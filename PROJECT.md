@@ -15,7 +15,7 @@
 > **Golden rule:** commit + push this file after any work; fetch it before any session.
 > A session that changes code but not `PROJECT.md` is incomplete.
 
-Last updated: 2026-08-05 by (setup — no dev assigned yet)
+Last updated: 2026-08-05 by (setup — no dev assigned yet) — SSD committed to `docs/SSD.md`
 
 ---
 
@@ -23,8 +23,8 @@ Last updated: 2026-08-05 by (setup — no dev assigned yet)
 
 **P0 — Foundations.** Started: —. Target exit: —.
 
-**Status: NOT STARTED.** The repository is empty apart from `README.md` and this file.
-The monorepo scaffold does not exist yet. Nothing below the root is built.
+**Status: NOT STARTED.** The repository holds only `README.md`, this file, `CLAUDE.md` and
+`docs/SSD.md`. The monorepo scaffold does not exist yet. No code is built.
 
 **Exit criterion (P0):** a developer can clone the repo, run **one** command, and get the
 mobile app, web app, API and solver stub all running locally with seeded data.
@@ -36,7 +36,7 @@ mobile app, web app, API and solver stub all running locally with seeded data.
 - [x] `PROJECT.md` and `CLAUDE.md` created (this file + the working agreement at root).
 - [ ] The three contracts drafted: `packages/contracts/openapi.yaml` skeleton, `packages/contracts/solver.schema.json`, initial `packages/db/migrations`.
 - [ ] `docs/adr/ADR-001` (React Native + Expo) and `docs/adr/ADR-002` (PowerSync sync strategy) written with the whole team present.
-- [ ] `docs/SSD.md` — commit the spec into the repo (currently only a local `.docx`).
+- [x] `docs/SSD.md` — spec committed to the repo (converted from `Kairos-SSD.docx`, v1.0, full text).
 - [ ] Each dev installs 3 competitor apps, uses them a week, files 1 "worth stealing" issue.
 
 ---
@@ -76,7 +76,10 @@ _No issues created yet. First action is P0: create the board and the P0 checklis
 
 ## Known problems / debt
 
-- _None yet — nothing is built._
+- SSD §8.3 (issues table, "Milestones" row) says exit criteria are in "Section 9"; they are
+  in **§10**. Carried over verbatim from the `.docx` — fix in the next SSD amendment PR.
+- `Kairos-SSD.docx` still sits at the repo root; it is not in the §8.1 layout. Decide whether
+  to delete it (markdown is now authoritative) or move it under `docs/`.
 
 ---
 
