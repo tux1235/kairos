@@ -409,7 +409,7 @@ kairos/
 |---|---|
 | Issue title | `[P3][FR-12] Natural language parser: relative dates` — phase and requirement tag first, so the spec and the board stay linked. |
 | Labels | `stream:client` / `stream:platform` / `stream:scheduling`; `phase:P0–P7`; `type:feat\|bug\|chore\|spike`; `blocked`; `good-first-session`. |
-| Milestones | One milestone per phase. A phase closes only when its exit criteria (Section 9) are met — not when the issues happen to be done. |
+| Milestones | One milestone per phase. A phase closes only when its exit criteria (Section 10) are met — not when the issues happen to be done. |
 | Project board | GitHub Projects with columns Backlog → Ready → In progress → In review → Done, and a per-stream swimlane view. |
 | WIP limit | Two issues in progress per developer, maximum. Enforced socially, checked at the weekly checkpoint. |
 | Issue template | Must include: context, acceptance criteria, which contract it touches, and how to verify manually. An issue without acceptance criteria is not `Ready`. |

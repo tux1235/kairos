@@ -1,0 +1,32 @@
+# Local Postgres for development. [Dev B]
+#
+# P0 does not use this: services/api serves the seed from @kairos/db in-process, so `pnpm dev`
+# needs no Docker. It is here so the P1 Supabase migration work has somewhere to run
+# `packages/db/migrations` against before touching a hosted project.
+#
+#   docker compose -f infra/docker-compose.yml up -d
+#   psql postgresql://kairos:kairos@localhost:5432/kairos -f packages/db/migrations/0001_init.sql
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: kairos-postgres
+    environment:
+      POSTGRES_USER: kairos
+      POSTGRES_PASSWORD: kairos
+      POSTGRES_DB: kairos
+      # Keep the container in UTC. A database that is not UTC is a class of bug we refuse to have.
+      TZ: UTC
+      PGTZ: UTC
+    ports:
+      - '5432:5432'
+    volumes:
+      - kairos-postgres:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U kairos -d kairos']
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  kairos-postgres:

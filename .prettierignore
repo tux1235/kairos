@@ -1,0 +1,7 @@
+**/dist/**
+**/node_modules/**
+**/.turbo/**
+**/coverage/**
+**/.venv/**
+pnpm-lock.yaml
+docs/SSD.md

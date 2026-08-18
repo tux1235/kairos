@@ -1,0 +1,198 @@
+openapi: 3.1.0
+
+# P0 SKELETON (SSD §7.3). Endpoints are declared here before either side is implemented;
+# client types are generated from this file, so a breaking change breaks Dev A's build
+# immediately rather than silently at runtime.
+#
+# Changing this file requires a pull request with ALL THREE developers as reviewers.
+# CI runs an OpenAPI diff and fails on an unannounced breaking change (SSD §8.4).
+
+info:
+  title: Kairos API
+  version: 0.1.0
+  description: |
+    The Kairos platform API (SSD §6.2, owned by Dev B).
+    Only the P0 surface is filled in. Event write paths land in P2, external calendar
+    connections in P3, schedule jobs in P4.
+
+servers:
+  - url: http://localhost:3001
+    description: Local development
+
+tags:
+  - name: system
+  - name: calendars
+  - name: events
+  - name: schedule-jobs
+
+paths:
+  /health:
+    get:
+      tags: [system]
+      operationId: getHealth
+      summary: Liveness probe used by CI and the local dev orchestration
+      responses:
+        '200':
+          description: Service is up
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+
+  /v1/calendars:
+    get:
+      tags: [calendars]
+      operationId: listCalendars
+      summary: Calendars visible to the caller
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Calendar' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/events:
+    get:
+      tags: [events]
+      operationId: listEvents
+      summary: Events overlapping a time range
+      description: |
+        Returns series masters, not expanded instances. Expansion is the client's job via
+        `packages/core` so that it works offline (NFR-2).
+      parameters:
+        - name: from
+          in: query
+          required: true
+          schema: { type: string, format: date-time }
+          description: UTC instant, inclusive.
+        - name: to
+          in: query
+          required: true
+          schema: { type: string, format: date-time }
+          description: UTC instant, exclusive.
+        - name: calendar_id
+          in: query
+          required: false
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Event' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/schedule-jobs/validate:
+    post:
+      tags: [schedule-jobs]
+      operationId: validateScheduleJob
+      summary: Synchronous feasibility check, proxied to the solver service
+      description: |
+        Thin pass-through to the solver's POST /validate (SSD §6.5). The request body is
+        governed by `packages/contracts/solver.schema.json`, NOT by this file — the solver
+        contract is the single source of truth for solver I/O.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'https://kairos.app/contracts/solver.schema.json#/$defs/SolveRequest'
+      responses:
+        '200':
+          description: Validation result
+          content:
+            application/json:
+              schema:
+                $ref: 'https://kairos.app/contracts/solver.schema.json#/$defs/ValidateResult'
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+components:
+  responses:
+    BadRequest:
+      description: Malformed request
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    Unauthorized:
+      description: Missing or invalid credentials
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    UpstreamUnavailable:
+      description: A dependency (solver, database) did not respond
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+
+  schemas:
+    Health:
+      type: object
+      required: [status, service, version]
+      properties:
+        status: { type: string, enum: [ok, degraded] }
+        service: { type: string }
+        version: { type: string }
+        dependencies:
+          type: object
+          additionalProperties: { type: string, enum: [ok, unreachable, skipped] }
+
+    Problem:
+      description: RFC 9457 problem details.
+      type: object
+      required: [title, status]
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+
+    Calendar:
+      type: object
+      required: [id, name, colour, visible, writable, source]
+      properties:
+        id: { type: string }
+        name: { type: string }
+        colour:
+          type: string
+          pattern: '^#[0-9a-fA-F]{6}$'
+        visible: { type: boolean }
+        writable: { type: boolean }
+        source:
+          type: string
+          enum: [local, google, microsoft, caldav]
+
+    Event:
+      description: |
+        One row per series master. `start_utc`/`end_utc` are UTC instants and `tz` is the
+        IANA zone the event was authored in — never a naive local time (SSD §6.4).
+      type: object
+      required: [id, calendar_id, title, start_utc, end_utc, tz, all_day]
+      properties:
+        id: { type: string }
+        calendar_id: { type: string }
+        title: { type: string }
+        start_utc: { type: string, format: date-time }
+        end_utc: { type: string, format: date-time }
+        tz: { type: string }
+        all_day: { type: boolean }
+        rrule:
+          type: [string, 'null']
+          description: RFC 5545 RRULE, expanded client-side by packages/core.
+        location: { type: [string, 'null'] }
+        busy_status:
+          type: string
+          enum: [busy, free, tentative]

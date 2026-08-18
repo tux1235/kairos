@@ -1,0 +1,12 @@
+{
+  "name": "@kairos/solver",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Python OR-Tools solver service. The package.json exists only so Turborepo can run it as part of `pnpm dev` / `pnpm test` — there is no JavaScript here.",
+  "scripts": {
+    "setup": "node scripts/venv.mjs setup",
+    "dev": "node scripts/venv.mjs dev",
+    "test": "node scripts/venv.mjs test",
+    "lint": "node scripts/venv.mjs lint"
+  }
+}

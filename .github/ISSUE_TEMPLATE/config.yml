@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Something worth stealing from a competitor
+    url: https://github.com/tux1235/kairos/issues/new?template=feature.yml&labels=type:spike
+    about: P0 asks each developer to use three competitor apps for a week and file one of these.
+  - name: Read the spec first
+    url: https://github.com/tux1235/kairos/blob/main/docs/SSD.md
+    about: Scope questions are usually already answered in SSD §3.3 (out of scope) or §5.3 (deferred).

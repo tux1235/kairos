@@ -1,0 +1,50 @@
+name: Bug
+description: Something behaves differently from the spec or from what a user would expect.
+title: '[P?] '
+labels: ['type:bug']
+body:
+  - type: dropdown
+    id: stream
+    attributes:
+      label: Stream
+      options:
+        - 'stream:client (Dev A)'
+        - 'stream:platform (Dev B)'
+        - 'stream:scheduling (Dev C)'
+        - 'Unknown — needs triage'
+    validations:
+      required: true
+
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: Steps to reproduce
+      description: Include the time zone and device if either could matter — for a calendar they usually do.
+      placeholder: |
+        1. Set device zone to America/New_York
+        2. Create an all-day event on 2026-11-01
+        3. Switch device zone to Europe/Zagreb
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs actual
+    validations:
+      required: true
+
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: iOS 18 / Pixel 6a Android 15 / web Firefox, app version, time zone
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: severity
+    attributes:
+      label: Severity
+      options:
+        - label: Data loss, a wrong time shown to a user, or a sync failure that is not surfaced — these jump the queue

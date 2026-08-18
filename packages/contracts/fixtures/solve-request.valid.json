@@ -1,0 +1,56 @@
+{
+  "horizon": {
+    "start": "2026-09-07T06:00:00.000Z",
+    "end": "2026-09-11T18:00:00.000Z",
+    "tz": "Europe/Zagreb"
+  },
+  "sessions": [
+    {
+      "id": "exam-maths",
+      "duration_min": 120,
+      "participants": ["stu-1", "stu-2"],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "exam-physics",
+      "duration_min": 90,
+      "participants": ["stu-2"],
+      "resource_class": "exam_hall"
+    }
+  ],
+  "participants": [
+    {
+      "id": "stu-1",
+      "busy": [{ "start": "2026-09-07T08:00:00.000Z", "end": "2026-09-07T10:00:00.000Z" }],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-2",
+      "busy": [],
+      "preferences": [
+        {
+          "interval": { "start": "2026-09-08T06:00:00.000Z", "end": "2026-09-08T10:00:00.000Z" },
+          "score": 2
+        }
+      ],
+      "max_per_day": 1
+    }
+  ],
+  "resources": [
+    {
+      "id": "hall-a",
+      "class": "exam_hall",
+      "capacity": 60,
+      "busy": []
+    }
+  ],
+  "hard": [
+    { "type": "no_double_booking" },
+    { "type": "min_gap_between_sessions", "params": { "min_gap_min": 60 } }
+  ],
+  "soft": [
+    { "type": "compactness", "weight": 1 },
+    { "type": "max_sessions_per_day", "params": { "max": 1 }, "weight": 3 }
+  ],
+  "objective": "compact"
+}

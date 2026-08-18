@@ -1,3 +1,20 @@
 # Local working artifacts (not part of the repo)
 Kairos-SSD.docx
 _ssd_extract/
+
+# Dependencies and build output
+node_modules/
+dist/
+.turbo/
+coverage/
+
+# Python solver environment
+.venv/
+__pycache__/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+
+# Local environment
+.env
+.env.local

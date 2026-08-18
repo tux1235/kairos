@@ -1,0 +1,11 @@
+{
+  "horizon": {
+    "start": "2026-09-07T06:00:00.000Z",
+    "end": "2026-09-11T18:00:00.000Z",
+    "tz": "Europe/Zagreb"
+  },
+  "sessions": [{ "id": "exam-maths", "duration_min": 120, "participants": ["stu-1"] }],
+  "participants": [{ "id": "stu-1", "busy": [] }],
+  "hard": [{ "type": "students_must_be_well_rested" }],
+  "objective": "balanced"
+}

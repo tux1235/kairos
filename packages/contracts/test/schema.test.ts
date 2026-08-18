@@ -1,0 +1,109 @@
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import ajv2020Module from 'ajv/dist/2020.js';
+import type { Ajv2020 as Ajv2020Instance } from 'ajv/dist/2020.js';
+import type { Options } from 'ajv';
+import ajvFormatsModule from 'ajv-formats';
+import type { FormatsPlugin } from 'ajv-formats';
+import { parse as parseYaml } from 'yaml';
+
+// ajv and ajv-formats are CommonJS. Under NodeNext resolution TypeScript models a default
+// import as `module.exports`, which is the namespace object, not the callable — so the
+// constructor has to be taken off `.default`. Both packages alias `.default` back to
+// themselves, so this is the one form that works under Node ESM *and* under the bundler
+// interop vitest applies. Reaching for the plain default import typechecks nowhere and
+// works only by accident under vitest.
+type Ajv2020Constructor = new (options?: Options) => Ajv2020Instance;
+
+const Ajv2020 = (ajv2020Module as unknown as { default: Ajv2020Constructor }).default;
+const addFormats = (ajvFormatsModule as unknown as { default: FormatsPlugin }).default;
+import {
+  OPENAPI_PATH,
+  SOLVER_CONTRACT_VERSION,
+  loadFixture,
+  solverSchema,
+  type SolveRequest,
+} from '../src/index.js';
+
+function compileSolverSchema() {
+  const ajv = new Ajv2020({ strict: false, allErrors: true });
+  addFormats(ajv);
+  return ajv.compile(solverSchema);
+}
+
+describe('solver.schema.json', () => {
+  it('is a compilable draft 2020-12 schema', () => {
+    expect(() => compileSolverSchema()).not.toThrow();
+  });
+
+  it('carries a contract version that consumers can pin a job to', () => {
+    expect(SOLVER_CONTRACT_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+  });
+
+  it('accepts the exam-week fixture', () => {
+    const validate = compileSolverSchema();
+    // The same file is validated by the Python solver's test suite. If the two ever disagree,
+    // the TS and Python sides of the seam have drifted.
+    const fixture = loadFixture<SolveRequest>('solve-request.valid.json');
+    expect(validate(fixture), JSON.stringify(validate.errors)).toBe(true);
+  });
+
+  it('rejects an unknown constraint type rather than ignoring it (SSD §6.5)', () => {
+    const validate = compileSolverSchema();
+    const fixture = loadFixture('solve-request.unknown-constraint.json');
+    expect(validate(fixture)).toBe(false);
+    expect(JSON.stringify(validate.errors)).toContain('hard/0/type');
+  });
+
+  it('rejects a naive local time where a UTC instant is required', () => {
+    const validate = compileSolverSchema();
+    const fixture = loadFixture<SolveRequest>('solve-request.valid.json');
+    const naive = {
+      ...fixture,
+      horizon: { ...fixture.horizon, start: '2026-09-07T08:00:00' },
+    };
+    expect(validate(naive)).toBe(false);
+  });
+
+  it('rejects unknown top-level properties so typos cannot pass silently', () => {
+    const validate = compileSolverSchema();
+    const fixture = loadFixture<SolveRequest>('solve-request.valid.json');
+    expect(validate({ ...fixture, objectives: 'compact' })).toBe(false);
+  });
+});
+
+describe('TypeScript types mirror the schema', () => {
+  it('the valid fixture satisfies the SolveRequest type', () => {
+    // Compile-time assertion: `pnpm typecheck` fails if types.ts and the schema disagree
+    // about a required field.
+    const fixture = loadFixture<SolveRequest>('solve-request.valid.json');
+    const objective: SolveRequest['objective'] = fixture.objective;
+    expect(['compact', 'max_attendance', 'balanced']).toContain(objective);
+    expect(fixture.sessions[0]?.duration_min).toBeGreaterThan(0);
+  });
+});
+
+describe('openapi.yaml', () => {
+  const spec = parseYaml(readFileSync(OPENAPI_PATH, 'utf8')) as {
+    openapi: string;
+    paths: Record<string, Record<string, { operationId?: string }>>;
+  };
+
+  it('parses and declares an OpenAPI 3.1 version', () => {
+    expect(spec.openapi).toMatch(/^3\.1\./);
+  });
+
+  it('gives every operation a unique operationId, which client codegen depends on', () => {
+    const ids = Object.values(spec.paths)
+      .flatMap((methods) => Object.values(methods))
+      .map((op) => op.operationId);
+    expect(ids.every((id) => typeof id === 'string' && id.length > 0)).toBe(true);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it('exposes the P0 surface the local dev orchestration depends on', () => {
+    expect(Object.keys(spec.paths)).toEqual(
+      expect.arrayContaining(['/health', '/v1/calendars', '/v1/events']),
+    );
+  });
+});

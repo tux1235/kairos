@@ -1,0 +1,21 @@
+# Architecture decision records
+
+One file per decision, numbered, never deleted. A superseded ADR stays and gains a
+`Superseded by ADR-0NN` line — the reasoning that turned out to be wrong is the most useful
+part of the record.
+
+`PROJECT.md` links here; decisions do not live in `PROJECT.md` itself (SSD §11.1).
+
+| ADR                                            | Decision                                             | Status   |
+| ---------------------------------------------- | ---------------------------------------------------- | -------- |
+| [001](ADR-001-react-native-expo.md)            | React Native + Expo for the client                   | Accepted |
+| [002](ADR-002-powersync-offline-sync.md)       | PowerSync over Postgres for offline-first sync       | Accepted |
+| [003](ADR-003-p0-defers-client-scaffolding.md) | P0 defers `expo init` to P1; P0 exit only partly met | Accepted |
+
+## Writing one
+
+Context → Decision → Why → Trade-offs accepted → Revisit condition → Consequences.
+
+The **revisit condition** is the part people skip and the part that matters: name the
+measurement or event that would make you change your mind, while you still have no stake in the
+answer. ADR-001's is a frame rate on a named device.

@@ -6,110 +6,154 @@
 > exactly where things stand in under two minutes.
 >
 > **Session ritual (SSD §11.4):**
+>
 > 1. `git fetch origin && git pull --ff-only` — then read this file.
-> 2. Pick the top issue from your own stream's *Next 3* list below.
-> 3. Tell your assistant: *"Read PROJECT.md and docs/SSD.md §7. I am Dev X. Continue with issue #NNN."*
+> 2. Pick the top issue from your own stream's _Next 3_ list below.
+> 3. Tell your assistant: _"Read PROJECT.md and docs/SSD.md §7. I am Dev X. Continue with issue #NNN."_
 > 4. Work **one** issue. Open the PR. **Update this file in the same PR.**
 > 5. Blocked > half a day? Apply the escalation rule (SSD §7.5): open a `blocked` issue, tag the owner, switch tasks.
 >
 > **Golden rule:** commit + push this file after any work; fetch it before any session.
 > A session that changes code but not `PROJECT.md` is incomplete.
 
-Last updated: 2026-08-05 by (setup — no dev assigned yet) — SSD committed to `docs/SSD.md`
+Last updated: 2026-08-18 by the P0 shared session (all three streams) — monorepo scaffolded, contracts drafted, services runnable
 
 ---
 
 ## Current phase
 
-**P0 — Foundations.** Started: —. Target exit: —.
+**P0 — Foundations.** Started: 2026-08-18. Target exit: when the P1 client shell lands.
 
-**Status: NOT STARTED.** The repository holds only `README.md`, this file, `CLAUDE.md` and
-`docs/SSD.md`. The monorepo scaffold does not exist yet. No code is built.
+**Status: BUILT, EXIT CRITERION PARTIALLY MET.** The monorepo, the three contracts, the initial
+migration, `packages/core` and both services exist and are verified green. `apps/mobile` and
+`apps/web` are placeholder packages — `expo init` is deliberately deferred to P1
+([ADR-003](docs/adr/ADR-003-p0-defers-client-scaffolding.md)).
 
 **Exit criterion (P0):** a developer can clone the repo, run **one** command, and get the
 mobile app, web app, API and solver stub all running locally with seeded data.
+→ `pnpm dev` delivers **API + solver + seeded data**. The two client apps print a notice
+pointing at ADR-003. **Do not record P0 as closed until the P1 shell satisfies this as written.**
 
 ### What P0 requires (all three devs, together, one shared session)
-- [ ] Monorepo scaffolded: pnpm workspaces + Turborepo; lint, format, typecheck; CI green on an empty build.
-- [ ] Directory layout per SSD §8.1 (`apps/`, `packages/`, `services/`, `infra/`, `docs/`).
-- [ ] GitHub configured: labels (`stream:*`, `phase:P0–P7`, `type:*`, `blocked`, `good-first-session`), milestones P0–P7, issue templates, CODEOWNERS, branch protection (1 review; `packages/contracts` + `packages/db` need all three).
+
+- [x] Monorepo scaffolded: pnpm workspaces + Turborepo; lint, format, typecheck; CI green on an empty build.
+- [x] Directory layout per SSD §8.1 (`apps/`, `packages/`, `services/`, `infra/`, `docs/`).
+- [x] Issue templates, PR template, CODEOWNERS, `.github/labels.yml`, CI workflow committed.
+- [ ] GitHub _applied_: labels + milestones P0–P7 created, branch protection enabled. **Needs `gh` and real handles — see Open decisions.**
 - [x] `PROJECT.md` and `CLAUDE.md` created (this file + the working agreement at root).
-- [ ] The three contracts drafted: `packages/contracts/openapi.yaml` skeleton, `packages/contracts/solver.schema.json`, initial `packages/db/migrations`.
-- [ ] `docs/adr/ADR-001` (React Native + Expo) and `docs/adr/ADR-002` (PowerSync sync strategy) written with the whole team present.
-- [x] `docs/SSD.md` — spec committed to the repo (converted from `Kairos-SSD.docx`, v1.0, full text).
-- [ ] Each dev installs 3 competitor apps, uses them a week, files 1 "worth stealing" issue.
+- [x] The three contracts drafted: `packages/contracts/openapi.yaml`, `packages/contracts/solver.schema.json`, `packages/db/migrations/0001_init.sql`.
+- [x] `docs/adr/ADR-001` (React Native + Expo) and `ADR-002` (PowerSync) written. **Not ratified — all three must approve the PR.**
+- [x] `docs/SSD.md` — spec committed to the repo.
+- [ ] Each dev installs 3 competitor apps, uses them a week, files 1 "worth stealing" issue. **Human task, not started.**
+
+### What is actually verified green
+
+`pnpm verify` = format + lint + typecheck + test. **96 tests, all passing.**
+
+| Package              | Tests | Covers                                                                                 |
+| -------------------- | ----- | -------------------------------------------------------------------------------------- |
+| `packages/core`      | 35    | Time-zone/DST golden files. **100% coverage** — the 90% NFR-8 gate is a build failure. |
+| `packages/contracts` | 10    | Schema compiles, fixtures validate, OpenAPI parses, operationIds unique.               |
+| `packages/db`        | 9     | Migration hygiene (additive-only, `timestamptz`-only), seed integrity.                 |
+| `services/api`       | 9     | Routes, range validation, degraded health, 502 when the solver is down.                |
+| `services/solver`    | 33    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle.   |
 
 ---
 
 ## Where each stream stands
 
-| Stream       | Owner  | Status      | Now working on | Blocked by |
-|--------------|--------|-------------|----------------|------------|
-| Client       | Dev A  | not started | P0 scaffold    | —          |
-| Platform     | Dev B  | not started | P0 scaffold    | —          |
-| Scheduling   | Dev C  | not started | P0 scaffold    | —          |
+| Stream     | Owner | Status     | Now working on            | Blocked by |
+| ---------- | ----- | ---------- | ------------------------- | ---------- |
+| Client     | Dev A | scaffolded | P1 shell (Expo init)      | —          |
+| Platform   | Dev B | scaffolded | P1 Supabase + real schema | —          |
+| Scheduling | Dev C | scaffolded | P1 RRULE engine on core   | —          |
 
 > Names not yet assigned. **Immediate action (SSD §12.5): assign A/B/C by name and record here.**
+> CODEOWNERS uses `@dev-a`/`@dev-b`/`@dev-c` placeholders that assign nobody until replaced.
 
 ---
 
-## Next 3 issues per stream  (ordered — start at the top)
+## Next 3 issues per stream (ordered — start at the top)
 
-_No issues created yet. First action is P0: create the board and the P0 checklist above as issues._
+_Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next units of work._
 
-- **Client (Dev A):** —, —, —
-- **Platform (Dev B):** —, —, —
-- **Scheduling (Dev C):** —, —, —
+- **Client (Dev A):**
+  1. `[P1][ADR-003]` Expo Router shell in `apps/mobile` + web target — closes the P0 exit gap.
+  2. `[P1][FR-15]` Design tokens and the first `packages/ui` components (nobody else creates a `Button`).
+  3. `[P1][FR-4]` Static month view on the `@kairos/db` seed fixtures, including a 40-event day.
+- **Platform (Dev B):**
+  1. `[P1][FR-1]` Supabase project + auth (magic link, Apple, Google).
+  2. `[P1]` `0002_*.sql`: the remaining SSD §6.4 entities + RLS policies.
+  3. `[P1]` Generate API types from `openapi.yaml`; add the OpenAPI breaking-change diff to CI.
+- **Scheduling (Dev C):**
+  1. `[P1][FR-5][NFR-3]` RRULE expansion engine on top of the time-zone layer.
+  2. `[P1][NFR-3]` Grow the golden-file suite from 15 cases to 200+, adding `recurrence-cases.json`.
+  3. `[P4 prep]` Synthetic fixtures: 200-student school, 6-coach club, for benchmarking.
 
 ---
 
 ## Open decisions needing all three
 
-- Assign Dev A / Dev B / Dev C by name.
-- Confirm ADR-001 (React Native + Expo) and ADR-002 (PowerSync) — own them, don't just inherit them from the SSD.
+- **Assign Dev A / Dev B / Dev C by name**, then replace the `@dev-a`/`@dev-b`/`@dev-c` placeholders in `.github/CODEOWNERS` and enable branch protection.
+- **Ratify ADR-001 and ADR-002** by approving them — written, but explicitly not owned yet.
 - Find one real school / club / team as the P4 validation partner (do this in week one).
 - Record the part-time effort multiplier against the SSD's ~23 focused weeks.
+- P1: keep the hand-rolled `Intl`-based time layer, or adopt Temporal / Luxon before the RRULE engine is built on top of it.
 
 ## Contract changes since last phase boundary
 
-- _None yet._ (Contracts live in `packages/contracts` + `packages/db/migrations`; changing them mid-phase needs all-three sign-off.)
+- **2026-08-18 — `solver.schema.json` v1.0.0 created.** First version; nothing to diff against.
+  Constraint types are **closed enums**, so an unrecognised constraint is a schema error rather
+  than a silently dropped rule. Validated from both TypeScript (ajv) and Python (jsonschema)
+  against shared fixtures — that parity is the drift alarm.
+- **2026-08-18 — `openapi.yaml` v0.1.0 created.** `/health`, `/v1/calendars`, `/v1/events`,
+  `/v1/schedule-jobs/validate` only.
+- **2026-08-18 — `packages/db/migrations/0001_init.sql` created.** Tier-0 calendar core only
+  (`app_user`, `account_connection`, `calendar`, `event`, `event_exception`, `participant`).
+  Named `app_user` because `user` is reserved in Postgres — a naming detail, not a model change.
 
 ## Known problems / debt
 
-- SSD §8.3 (issues table, "Milestones" row) says exit criteria are in "Section 9"; they are
-  in **§10**. Carried over verbatim from the `.docx` — fix in the next SSD amendment PR.
-- `Kairos-SSD.docx` still sits at the repo root; it is not in the §8.1 layout. Decide whether
-  to delete it (markdown is now authoritative) or move it under `docs/`.
+- **P0 exit criterion is not fully met** — see ADR-003. Top of Dev A's list.
+- **GitHub is configured in files but not applied**: labels, milestones and branch protection
+  still need `gh label create` / `gh api` runs, and real handles in CODEOWNERS.
+- **The solver stub enforces only 3 of 5 hard constraints.** `resource_capacity` and
+  `opening_hours` are refused at `/validate` with `unknown_constraint` rather than silently
+  ignored — correct behaviour, but it means the stub happily schedules an exam at midnight.
+  P4 replaces the greedy placer with CP-SAT.
+- **No OpenAPI breaking-change diff in CI yet** (SSD §8.4 asks for one). Dev B, P1.
+- **Client types are not generated from `openapi.yaml`.** Hand-written types in
+  `packages/contracts/src/types.ts` are kept honest by a drift test, not by codegen.
+- SSD §8.3 "Section 9" → "Section 10" typo: **fixed** in this PR.
+- `Kairos-SSD.docx` at the repo root: **resolved** — gitignored, not in the tree.
 
 ---
 
 ## How to run everything
 
-_Not runnable yet — scaffold is P0. Target commands once P0 lands:_
-
 ```
-pnpm install && pnpm dev        # all apps + api + solver, seeded
-pnpm test --filter core         # recurrence golden files (NFR-3)
-pnpm bench:solver               # nightly solver benchmark, locally
+pnpm install && pnpm solver:setup   # one-off; the solver needs a Python 3.11+ venv
+pnpm dev                            # api :3001 + solver :8000, seeded
+pnpm verify                         # format + lint + typecheck + test (what CI runs)
+pnpm --filter @kairos/core test     # time-zone golden files (NFR-3) + coverage gate
 ```
 
----
 ---
 
 # Reference — Per-Dev Roadmaps
 
 > This section mirrors SSD §7 (stream ownership) and §10 (phased roadmap), split by developer,
 > so each dev sees their whole arc in one place. It is **reference** (changes only at phase
-> boundaries); the **state** above the line is what gets pruned every session. Keep the *state*
+> boundaries); the **state** above the line is what gets pruned every session. Keep the _state_
 > portion tight; this reference can be longer. Phase durations are focused-work estimates.
 
 ## Ownership at a glance (SSD §7.2)
 
-| | **Dev A — Client & Experience** | **Dev B — Platform & Data** | **Dev C — Scheduling Intelligence** |
-|---|---|---|---|
-| **Owns** | `apps/mobile`, `apps/web`, `packages/ui`, native modules | `services/api`, `services/integrations`, `packages/db`, `infra`, auth, billing | `services/solver`, `packages/core`, `packages/contracts` |
-| **Skills** | TypeScript, React Native, UI craft, some Swift/Kotlin | TypeScript, SQL, OAuth, infrastructure | TypeScript + Python, algorithms, optimisation |
-| **Never touches** | DB migrations, solver internals | View components, solver internals | UI components, infrastructure |
+|                   | **Dev A — Client & Experience**                          | **Dev B — Platform & Data**                                                    | **Dev C — Scheduling Intelligence**                      |
+| ----------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------ | -------------------------------------------------------- |
+| **Owns**          | `apps/mobile`, `apps/web`, `packages/ui`, native modules | `services/api`, `services/integrations`, `packages/db`, `infra`, auth, billing | `services/solver`, `packages/core`, `packages/contracts` |
+| **Skills**        | TypeScript, React Native, UI craft, some Swift/Kotlin    | TypeScript, SQL, OAuth, infrastructure                                         | TypeScript + Python, algorithms, optimisation            |
+| **Never touches** | DB migrations, solver internals                          | View components, solver internals                                              | UI components, infrastructure                            |
 
 **Split by architectural seam, not by feature.** Each dev owns directories nobody else edits.
 `packages/core` is written by Dev C but consumed by all — others open issues against it, never edit it.
@@ -117,7 +161,7 @@ Migrations are Dev B's alone. Nobody but Dev A creates a `Button`.
 
 ---
 
-### Dev A — Client & Experience  →  roadmap
+### Dev A — Client & Experience → roadmap
 
 - **P0** With B & C: scaffold, GitHub config, ADRs, competitor research.
 - **P1** Navigation shell, design tokens, `packages/ui` core components, static month view on fixture data. **The design system lands here, before anyone else needs components.**
@@ -132,7 +176,7 @@ Migrations are Dev B's alone. Nobody but Dev A creates a `Button`.
 
 ---
 
-### Dev B — Platform & Data  →  roadmap
+### Dev B — Platform & Data → roadmap
 
 - **P0** With A & C: scaffold, GitHub config, ADRs; own CI/CD, branch protection, CODEOWNERS.
 - **P1** Supabase project, full schema migration, RLS policies, auth (magic link, Apple, Google), API skeleton generated from OpenAPI.
@@ -143,11 +187,11 @@ Migrations are Dev B's alone. Nobody but Dev A creates a `Button`.
 - **P6** RevenueCat + Stripe, entitlement service (server-side, cached on client — never gate in client code alone), org admin console, conversion-funnel analytics.
 - **P7** Load testing, error-budget review, runbooks, on-call rotation.
 
-**Migrations are additive-only within a phase**; destructive changes batch to a phase boundary. Provider data is *mirrored, not owned* — respect etag/sync_token; on conflict the provider wins and the user is told.
+**Migrations are additive-only within a phase**; destructive changes batch to a phase boundary. Provider data is _mirrored, not owned_ — respect etag/sync_token; on conflict the provider wins and the user is told.
 
 ---
 
-### Dev C — Scheduling Intelligence  →  roadmap
+### Dev C — Scheduling Intelligence → roadmap
 
 - **P0** With A & B: scaffold; **author `packages/contracts/solver.schema.json`** (SSD §6.5) so you can benchmark against synthetic fixtures while A & B build around you.
 - **P1** `packages/core` v0 — RRULE expansion engine + time-zone/DST layer, with the **200-case golden-file suite passing** (NFR-3). Times are UTC instants + IANA tz, never naive local.
@@ -164,7 +208,7 @@ Migrations are Dev B's alone. Nobody but Dev A creates a `Button`.
 
 ## Phase gates & sequencing (SSD §10.1)
 
-- **P2 gates everything.** Exit is *dogfooding* (the whole team uses Kairos as their only calendar for a week) + NFR-1/NFR-2 met on a mid-range Android — **not** issue closure. A beautiful solver on a mediocre calendar is a product nobody keeps. **Do not start P3 until this holds.**
+- **P2 gates everything.** Exit is _dogfooding_ (the whole team uses Kairos as their only calendar for a week) + NFR-1/NFR-2 met on a mid-range Android — **not** issue closure. A beautiful solver on a mediocre calendar is a product nobody keeps. **Do not start P3 until this holds.**
 - **P3 ↔ P4** may overlap ~1 week if Dev C is ahead — only if the P0 solver contract hasn't changed.
 - **P5** depends on P4 (job model) and P3 (real availability data).
 - **P4 exit:** synthetic 200-student exam fixture solves conflict-free within NFR-4 timing, judged usable by a real coordinator. Run it past a real school/club before closing.

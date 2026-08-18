@@ -1,0 +1,71 @@
+name: Feature / task
+description: A unit of work traceable to the spec. An issue without acceptance criteria is not Ready.
+title: '[P?][FR-?] '
+labels: ['type:feat']
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Title format: `[P3][FR-12] Natural language parser: relative dates` — phase and
+        requirement tag first, so the spec and the board stay linked (SSD §8.3).
+
+  - type: dropdown
+    id: stream
+    attributes:
+      label: Stream
+      description: One stream per issue. Work that spans two streams is two issues.
+      options:
+        - 'stream:client (Dev A)'
+        - 'stream:platform (Dev B)'
+        - 'stream:scheduling (Dev C)'
+    validations:
+      required: true
+
+  - type: input
+    id: requirement
+    attributes:
+      label: Requirement tag(s)
+      description: FR-x / NFR-x / D-x from the SSD. If nothing applies, say so and explain why.
+      placeholder: FR-4, NFR-1
+    validations:
+      required: true
+
+  - type: textarea
+    id: context
+    attributes:
+      label: Context
+      description: Why this, why now. Link the SSD section.
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      description: Observable outcomes. Not "it works" — what a reviewer can check.
+      placeholder: |
+        - [ ] Month view renders 40 events on one day without truncating
+        - [ ] Scrolls at 60fps on a Pixel 6a
+    validations:
+      required: true
+
+  - type: dropdown
+    id: contract
+    attributes:
+      label: Which contract does it touch?
+      description: Anything but "none" needs all three reviewers (SSD §7.3).
+      options:
+        - None
+        - 'packages/contracts — openapi.yaml'
+        - 'packages/contracts — solver.schema.json'
+        - 'packages/db/migrations'
+    validations:
+      required: true
+
+  - type: textarea
+    id: verify
+    attributes:
+      label: How to verify manually
+      description: The steps someone follows to see it working on a device or in a browser.
+    validations:
+      required: true

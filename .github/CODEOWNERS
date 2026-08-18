@@ -1,0 +1,32 @@
+# Enforces the ownership table in SSD §7.2, so reviewers are assigned automatically and nobody
+# merges into someone else's stream unnoticed.
+#
+# ⚠️  PLACEHOLDERS. Replace @dev-a / @dev-b / @dev-c with real GitHub handles before enabling
+#     branch protection — CODEOWNERS with unknown users silently assigns nobody.
+#     Tracked in PROJECT.md under "Open decisions needing all three".
+
+# Default: whoever is on release duty this week reviews anything unclaimed.
+*                           @dev-a @dev-b @dev-c
+
+# Dev A — Client & Experience
+/apps/                      @dev-a
+/packages/ui/               @dev-a
+
+# Dev B — Platform & Data
+/services/api/              @dev-b
+/services/integrations/     @dev-b
+/infra/                     @dev-b
+/.github/workflows/         @dev-b
+
+# Dev C — Scheduling Intelligence
+/services/solver/           @dev-c
+/packages/core/             @dev-c
+
+# Frozen surfaces — all three, every time (SSD §7.3)
+/packages/contracts/        @dev-a @dev-b @dev-c
+/packages/db/migrations/    @dev-a @dev-b @dev-c
+
+# The spec and the state file
+/docs/SSD.md                @dev-a @dev-b @dev-c
+/PROJECT.md                 @dev-a @dev-b @dev-c
+/CLAUDE.md                  @dev-a @dev-b @dev-c

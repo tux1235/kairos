@@ -13,21 +13,25 @@ seam, not by feature. The full spec is `docs/SSD.md`; the live state is `PROJECT
 ## 0. The PROJECT.md contract — do this every time (non-negotiable)
 
 **Before every session — fetch and read state first:**
+
 ```
 git fetch origin && git pull --ff-only
 ```
+
 Then read, in order: **`PROJECT.md`** → the relevant section of **`docs/SSD.md`** → the issue being worked on.
 **Do not begin coding before confirming the current phase and your stream boundary.**
 
 **After any work — commit and push, updating state in the same PR:**
+
 ```
 # ... your code changes ...
 # update PROJECT.md: phase, per-stream status, next issues, new debt
 git add -A && git commit -m "<conventional message>"
 git push
 ```
+
 A session that changes code but **not** `PROJECT.md` is **incomplete**. `PROJECT.md` records
-*state*, not history (git holds history); keep the state portion under ~150 lines and prune aggressively.
+_state_, not history (git holds history); keep the state portion under ~150 lines and prune aggressively.
 It must never contradict the SSD — if reality diverges, amend the SSD in the same PR and add an ADR.
 
 ---
@@ -88,6 +92,7 @@ imports/variables your own changes orphaned; mention pre-existing dead code, don
 ## 8. Goal-driven execution
 
 Turn tasks into verifiable goals with explicit success criteria, then loop until met:
+
 - "Add validation" → write tests for invalid inputs, then make them pass.
 - "Fix the bug" → write a test that reproduces it, then make it pass.
 - Phase work is done when the **phase exit criterion** (SSD §10) is demonstrably met — not when issues happen to be closed.

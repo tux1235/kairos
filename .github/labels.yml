@@ -1,0 +1,64 @@
+# The label set from SSD §8.3.
+#
+# Apply with the GitHub CLI once, from the repo root:
+#   gh label create "stream:client" --color 1D76DB --description "Dev A — apps, packages/ui" --force
+#   …or loop:
+#   yq -r '.[] | "gh label create \"\(.name)\" --color \(.color) --description \"\(.description)\" --force"' \
+#     .github/labels.yml | sh
+#
+# Milestones P0–P7 are created separately:
+#   for p in 0 1 2 3 4 5 6 7; do gh api repos/:owner/:repo/milestones -f title="P$p" >/dev/null; done
+
+- name: 'stream:client'
+  color: '1D76DB'
+  description: 'Dev A — apps/, packages/ui'
+- name: 'stream:platform'
+  color: '0E8A16'
+  description: 'Dev B — services/api, services/integrations, packages/db, infra'
+- name: 'stream:scheduling'
+  color: '5319E7'
+  description: 'Dev C — services/solver, packages/core, packages/contracts'
+
+- name: 'phase:P0'
+  color: 'C5DEF5'
+  description: 'Foundations'
+- name: 'phase:P1'
+  color: 'C5DEF5'
+  description: 'Skeleton & design system'
+- name: 'phase:P2'
+  color: 'C5DEF5'
+  description: 'The calendar works — gates everything'
+- name: 'phase:P3'
+  color: 'C5DEF5'
+  description: 'External calendars'
+- name: 'phase:P4'
+  color: 'C5DEF5'
+  description: 'The solver'
+- name: 'phase:P5'
+  color: 'C5DEF5'
+  description: 'Coordination & sharing'
+- name: 'phase:P6'
+  color: 'C5DEF5'
+  description: 'Monetisation & polish'
+- name: 'phase:P7'
+  color: 'C5DEF5'
+  description: 'Beta and launch'
+- name: 'phase:P8+'
+  color: 'EDEDED'
+  description: 'Backlog — not in v1.0 scope (SSD §5.3)'
+
+- name: 'type:feat'
+  color: 'A2EEEF'
+- name: 'type:bug'
+  color: 'D73A4A'
+- name: 'type:chore'
+  color: 'FEF2C0'
+- name: 'type:spike'
+  color: 'BFD4F2'
+
+- name: 'blocked'
+  color: 'B60205'
+  description: 'Blocked by another stream. Tag the owner and switch tasks (SSD §7.5).'
+- name: 'good-first-session'
+  color: '7057FF'
+  description: 'Self-contained, well specified, safe to pick up cold.'

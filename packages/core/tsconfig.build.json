@@ -1,0 +1,11 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rootDir": "src",
+    "outDir": "dist",
+    // The domain package must not reach for Node APIs — it runs on device and in a browser too.
+    "types": []
+  },
+  "include": ["src"]
+}

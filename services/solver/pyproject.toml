@@ -1,0 +1,32 @@
+[project]
+name = "kairos-solver"
+version = "0.1.0"
+description = "Kairos scheduling service (SSD §6.5). P0 stub; OR-Tools CP-SAT model lands in P4."
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.115",
+    "uvicorn[standard]>=0.32",
+    "jsonschema>=4.23",
+    # Not optional. Without it jsonschema's "date-time" format check silently does nothing,
+    # and the solver accepts naive local times that ajv rejects on the TypeScript side — the
+    # two halves of the contract then disagree about what is valid. test_contract.py guards it.
+    "rfc3339-validator>=0.1.4",
+    # Windows ships no system time-zone database, and slim Linux containers often drop it too,
+    # so zoneinfo raises ZoneInfoNotFoundError for any IANA id. A scheduling service cannot
+    # depend on the host happening to have one. Vendoring it also pins every developer and CI
+    # runner to the same tz rules, which matters when the answer is a DST boundary.
+    "tzdata>=2024.2",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.3",
+    "httpx>=0.28",
+    "ruff>=0.8",
+]
+
+[tool.ruff]
+line-length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

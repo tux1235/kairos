@@ -1,0 +1,121 @@
+{
+  "$comment": [
+    "Golden-file suite for the time-zone layer (NFR-3).",
+    "P0 seeds the RUNNER and a spine of hard cases. P1 grows this to the 200+ RFC 5545",
+    "recurrence + DST cases the SSD requires, and adds recurrence-cases.json alongside it.",
+    "",
+    "'local' is a naive wall-clock time — the thing we must never store. 'expected_utc' is the",
+    "instant it maps to in 'tz'. 'kind' records whether that mapping is unique, a spring-forward",
+    "gap (the local time does not exist), or a fall-back ambiguity (it happens twice)."
+  ],
+  "cases": [
+    {
+      "id": "zagreb-winter-cet",
+      "tz": "Europe/Zagreb",
+      "local": "2026-01-15T09:00:00",
+      "kind": "unique",
+      "expected_utc": "2026-01-15T08:00:00.000Z"
+    },
+    {
+      "id": "zagreb-summer-cest",
+      "tz": "Europe/Zagreb",
+      "local": "2026-07-15T09:00:00",
+      "kind": "unique",
+      "expected_utc": "2026-07-15T07:00:00.000Z"
+    },
+    {
+      "id": "utc-identity",
+      "tz": "UTC",
+      "local": "2026-03-01T00:00:00",
+      "kind": "unique",
+      "expected_utc": "2026-03-01T00:00:00.000Z"
+    },
+    {
+      "id": "kolkata-half-hour-offset",
+      "tz": "Asia/Kolkata",
+      "local": "2026-06-01T09:30:00",
+      "kind": "unique",
+      "expected_utc": "2026-06-01T04:00:00.000Z"
+    },
+    {
+      "id": "kiritimati-plus-fourteen",
+      "tz": "Pacific/Kiritimati",
+      "local": "2026-06-01T09:00:00",
+      "kind": "unique",
+      "expected_utc": "2026-05-31T19:00:00.000Z"
+    },
+    {
+      "id": "auckland-new-year-crosses-date",
+      "tz": "Pacific/Auckland",
+      "local": "2027-01-01T00:00:00",
+      "kind": "unique",
+      "expected_utc": "2026-12-31T11:00:00.000Z"
+    },
+    {
+      "id": "leap-day-2028",
+      "tz": "Europe/Zagreb",
+      "local": "2028-02-29T12:00:00",
+      "kind": "unique",
+      "expected_utc": "2028-02-29T11:00:00.000Z"
+    },
+    {
+      "id": "new-york-winter-est",
+      "tz": "America/New_York",
+      "local": "2026-01-15T09:00:00",
+      "kind": "unique",
+      "expected_utc": "2026-01-15T14:00:00.000Z"
+    },
+    {
+      "id": "new-york-summer-edt",
+      "tz": "America/New_York",
+      "local": "2026-07-15T09:00:00",
+      "kind": "unique",
+      "expected_utc": "2026-07-15T13:00:00.000Z"
+    },
+    {
+      "id": "new-york-spring-forward-gap",
+      "tz": "America/New_York",
+      "local": "2026-03-08T02:30:00",
+      "kind": "gap",
+      "comment": "02:30 does not exist; 'compatible' shifts forward to 03:30 EDT.",
+      "expected_utc": "2026-03-08T07:30:00.000Z"
+    },
+    {
+      "id": "new-york-fall-back-ambiguous",
+      "tz": "America/New_York",
+      "local": "2026-11-01T01:30:00",
+      "kind": "ambiguous",
+      "comment": "01:30 happens twice; 'compatible' takes the earlier (EDT) instant.",
+      "expected_utc": "2026-11-01T05:30:00.000Z"
+    },
+    {
+      "id": "zagreb-spring-forward-gap",
+      "tz": "Europe/Zagreb",
+      "local": "2026-03-29T02:30:00",
+      "kind": "gap",
+      "expected_utc": "2026-03-29T01:30:00.000Z"
+    },
+    {
+      "id": "zagreb-fall-back-ambiguous",
+      "tz": "Europe/Zagreb",
+      "local": "2026-10-25T02:30:00",
+      "kind": "ambiguous",
+      "expected_utc": "2026-10-25T00:30:00.000Z"
+    },
+    {
+      "id": "sydney-southern-hemisphere-gap",
+      "tz": "Australia/Sydney",
+      "local": "2026-10-04T02:30:00",
+      "kind": "gap",
+      "comment": "Southern hemisphere: DST starts in October, not March.",
+      "expected_utc": "2026-10-03T16:30:00.000Z"
+    },
+    {
+      "id": "sydney-southern-hemisphere-ambiguous",
+      "tz": "Australia/Sydney",
+      "local": "2026-04-05T02:30:00",
+      "kind": "ambiguous",
+      "expected_utc": "2026-04-04T15:30:00.000Z"
+    }
+  ]
+}

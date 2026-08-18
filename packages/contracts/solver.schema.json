@@ -1,0 +1,336 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kairos.app/contracts/solver.schema.json",
+  "title": "Kairos solver contract",
+  "description": "The versioned JSON boundary between the TypeScript world and the Python OR-Tools solver (SSD §6.5). Changing this file requires sign-off from all three developers (SSD §7.3).",
+  "x-contract-version": "1.0.0",
+
+  "$defs": {
+    "Instant": {
+      "description": "A UTC instant, RFC 3339. Never a naive local time (SSD §6.4).",
+      "type": "string",
+      "format": "date-time"
+    },
+
+    "TimeZone": {
+      "description": "IANA time zone identifier, e.g. 'Europe/Zagreb'.",
+      "type": "string",
+      "minLength": 1
+    },
+
+    "Id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+
+    "Interval": {
+      "description": "A half-open interval [start, end) of UTC instants.",
+      "type": "object",
+      "properties": {
+        "start": { "$ref": "#/$defs/Instant" },
+        "end": { "$ref": "#/$defs/Instant" }
+      },
+      "required": ["start", "end"],
+      "additionalProperties": false
+    },
+
+    "Horizon": {
+      "description": "The window inside which every session must be placed.",
+      "type": "object",
+      "properties": {
+        "start": { "$ref": "#/$defs/Instant" },
+        "end": { "$ref": "#/$defs/Instant" },
+        "tz": { "$ref": "#/$defs/TimeZone" }
+      },
+      "required": ["start", "end", "tz"],
+      "additionalProperties": false
+    },
+
+    "HardConstraintType": {
+      "description": "Closed set. An unknown type must fail loudly at /validate rather than be silently ignored (SSD §6.5).",
+      "enum": [
+        "no_double_booking",
+        "resource_capacity",
+        "session_window",
+        "min_gap_between_sessions",
+        "opening_hours"
+      ]
+    },
+
+    "SoftConstraintType": {
+      "description": "Closed set. Penalised and traded off against each other by the objective.",
+      "enum": [
+        "compactness",
+        "preferred_time_of_day",
+        "max_sessions_per_day",
+        "fair_load",
+        "minimise_span"
+      ]
+    },
+
+    "HardConstraint": {
+      "type": "object",
+      "properties": {
+        "type": { "$ref": "#/$defs/HardConstraintType" },
+        "params": { "type": "object" },
+        "applies_to": {
+          "description": "Ids of sessions/participants/resources this constrains. Omitted means all.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/Id" }
+        }
+      },
+      "required": ["type"],
+      "additionalProperties": false
+    },
+
+    "SoftConstraint": {
+      "type": "object",
+      "properties": {
+        "type": { "$ref": "#/$defs/SoftConstraintType" },
+        "params": { "type": "object" },
+        "applies_to": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Id" }
+        },
+        "weight": {
+          "description": "Relative penalty. Higher means the solver tries harder to satisfy it.",
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": ["type", "weight"],
+      "additionalProperties": false
+    },
+
+    "Session": {
+      "description": "One thing to be placed: an exam, lesson, match, shift or rehearsal.",
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "duration_min": { "type": "integer", "exclusiveMinimum": 0 },
+        "participants": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Id" }
+        },
+        "resource_class": { "type": "string" },
+        "window": { "$ref": "#/$defs/Interval" },
+        "fixed_at": { "$ref": "#/$defs/Instant" }
+      },
+      "required": ["id", "duration_min", "participants"],
+      "additionalProperties": false
+    },
+
+    "Participant": {
+      "description": "Busy intervals only — never event contents (SSD §12.2).",
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "busy": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Interval" }
+        },
+        "preferences": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "interval": { "$ref": "#/$defs/Interval" },
+              "score": {
+                "description": "Positive prefers, negative avoids.",
+                "type": "number"
+              }
+            },
+            "required": ["interval", "score"],
+            "additionalProperties": false
+          }
+        },
+        "max_per_day": { "type": "integer", "minimum": 0 }
+      },
+      "required": ["id", "busy"],
+      "additionalProperties": false
+    },
+
+    "Resource": {
+      "description": "A room, mat, pitch or piece of equipment.",
+      "type": "object",
+      "properties": {
+        "id": { "$ref": "#/$defs/Id" },
+        "class": { "type": "string", "minLength": 1 },
+        "capacity": { "type": "integer", "minimum": 1 },
+        "busy": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Interval" }
+        }
+      },
+      "required": ["id", "class", "capacity"],
+      "additionalProperties": false
+    },
+
+    "Objective": {
+      "enum": ["compact", "max_attendance", "balanced"]
+    },
+
+    "SolveRequest": {
+      "type": "object",
+      "properties": {
+        "horizon": { "$ref": "#/$defs/Horizon" },
+        "sessions": {
+          "type": "array",
+          "minItems": 1,
+          "items": { "$ref": "#/$defs/Session" }
+        },
+        "participants": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Participant" }
+        },
+        "resources": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Resource" }
+        },
+        "hard": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/HardConstraint" }
+        },
+        "soft": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/SoftConstraint" }
+        },
+        "objective": { "$ref": "#/$defs/Objective" }
+      },
+      "required": ["horizon", "sessions", "participants", "objective"],
+      "additionalProperties": false
+    },
+
+    "Assignment": {
+      "type": "object",
+      "properties": {
+        "session_id": { "$ref": "#/$defs/Id" },
+        "start": { "$ref": "#/$defs/Instant" },
+        "end": { "$ref": "#/$defs/Instant" },
+        "resource_id": { "$ref": "#/$defs/Id" }
+      },
+      "required": ["session_id", "start", "end"],
+      "additionalProperties": false
+    },
+
+    "Violation": {
+      "description": "A soft constraint the solution did not fully satisfy, and by how much.",
+      "type": "object",
+      "properties": {
+        "constraint_type": { "$ref": "#/$defs/SoftConstraintType" },
+        "subject_id": { "$ref": "#/$defs/Id" },
+        "magnitude": { "type": "number" },
+        "penalty": { "type": "number" }
+      },
+      "required": ["constraint_type", "magnitude", "penalty"],
+      "additionalProperties": false
+    },
+
+    "Explanation": {
+      "description": "Why this schedule looks the way it does. The deliberate answer to 'AI that creates more admin than it removes' (SSD §5.2 D-1).",
+      "type": "object",
+      "properties": {
+        "violations": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Violation" }
+        },
+        "binding_participant_id": {
+          "description": "The participant whose availability most constrained the result.",
+          "$ref": "#/$defs/Id"
+        },
+        "most_valuable_relaxation": {
+          "description": "The single change that would most improve the result, in plain language.",
+          "type": "string"
+        }
+      },
+      "required": ["violations"],
+      "additionalProperties": false
+    },
+
+    "Solution": {
+      "type": "object",
+      "properties": {
+        "rank": { "type": "integer", "minimum": 1 },
+        "score": { "type": "number" },
+        "assignments": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Assignment" }
+        },
+        "explanation": { "$ref": "#/$defs/Explanation" }
+      },
+      "required": ["rank", "score", "assignments", "explanation"],
+      "additionalProperties": false
+    },
+
+    "JobStatus": {
+      "enum": ["queued", "running", "succeeded", "infeasible", "failed"]
+    },
+
+    "SolveAccepted": {
+      "description": "POST /solve returns immediately; the job runs asynchronously (NFR-4).",
+      "type": "object",
+      "properties": {
+        "job_id": { "$ref": "#/$defs/Id" },
+        "solver_version": { "type": "string" }
+      },
+      "required": ["job_id", "solver_version"],
+      "additionalProperties": false
+    },
+
+    "SolveResult": {
+      "description": "GET /solve/{job_id}",
+      "type": "object",
+      "properties": {
+        "job_id": { "$ref": "#/$defs/Id" },
+        "status": { "$ref": "#/$defs/JobStatus" },
+        "progress": { "type": "number", "minimum": 0, "maximum": 1 },
+        "solver_version": { "type": "string" },
+        "solutions": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Solution" }
+        },
+        "error": { "type": "string" }
+      },
+      "required": ["job_id", "status", "progress", "solver_version", "solutions"],
+      "additionalProperties": false
+    },
+
+    "Conflict": {
+      "type": "object",
+      "properties": {
+        "code": {
+          "enum": [
+            "schema_invalid",
+            "unknown_constraint",
+            "session_outside_horizon",
+            "session_window_too_short",
+            "unknown_participant",
+            "unknown_resource",
+            "participant_fully_busy"
+          ]
+        },
+        "message": { "type": "string" },
+        "subject_id": { "$ref": "#/$defs/Id" }
+      },
+      "required": ["code", "message"],
+      "additionalProperties": false
+    },
+
+    "ValidateResult": {
+      "description": "POST /validate — fast and synchronous. Anything the solver cannot express fails here, loudly.",
+      "type": "object",
+      "properties": {
+        "feasible": { "type": "boolean" },
+        "conflicts": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/Conflict" }
+        }
+      },
+      "required": ["feasible", "conflicts"],
+      "additionalProperties": false
+    }
+  },
+
+  "$ref": "#/$defs/SolveRequest"
+}

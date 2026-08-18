@@ -1,0 +1,66 @@
+name: CI
+
+# SSD §8.4: on every pull request — typecheck, lint, unit tests for changed packages via the
+# Turborepo affected graph, and the packages/core golden-file suite.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: format · lint · typecheck · test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Turborepo needs history to compute the affected graph against the base branch.
+          fetch-depth: 0
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - run: pnpm install --frozen-lockfile
+
+      # The Python service is part of the workspace as far as Turborepo is concerned, so its
+      # virtualenv has to exist before `pnpm test` reaches it.
+      - run: pnpm solver:setup
+
+      - run: pnpm format:check
+      - run: pnpm lint
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  contracts-changed:
+    name: contract change notice
+    runs-on: ubuntu-latest
+    if: github.event_name == 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Flag changes to the frozen surfaces
+        run: |
+          base="origin/${{ github.base_ref }}"
+          git fetch --quiet origin "${{ github.base_ref }}"
+          changed=$(git diff --name-only "$base"...HEAD -- packages/contracts packages/db || true)
+          if [ -n "$changed" ]; then
+            echo "::warning::This PR changes a frozen surface and needs sign-off from all three developers (SSD §7.3):"
+            echo "$changed" | sed 's/^/::warning::  /'
+            echo "Record the change in PROJECT.md under 'Contract changes since last phase boundary'."
+          else
+            echo "No contract or migration changes."
+          fi
