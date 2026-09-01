@@ -18,8 +18,9 @@
 
 Last updated: 2026-09-01 (session end) — everything is on `main`, linear, one commit
 per issue. Dev B's Supabase + RLS work and Dev A's P1 shell / P2 test harness are both in.
-**Dev A started P2:** the day/week _time-grid layout engine_ has landed (logic + 31 tests);
-the views that draw it have not, and are held — see "Design work is gated on Impeccable" below.
+**Dev A started P2:** the day/week _time-grid layout engine_ has landed (logic + 31 tests) on
+branch `a/p2-time-grid-engine`, **open as PR #4 and not yet merged**. The views that draw it are
+not written: **Impeccable is now installed** and a session restart is all that stands in the way.
 Dev A's two merged branches were deleted; `abc/p0-scaffold-monorepo` and Dev B's two remain and
 are safe to delete. **`main` is the only source of truth now — branch from it, not from a peer.**
 GitHub PRs #1 and #2 (Dev B's RLS + auth work) were closed unmerged, not merged — their commits
@@ -77,11 +78,11 @@ and a Metro-level break would otherwise go green.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status         | Now working on                                          | Blocked by                                                                      |
-| ---------- | ----- | -------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 started** | P2 day/week: engine done, views held                    | **Impeccable skill not installed**; Dev B — signed-in `home_tz` for the P1 exit |
-| Platform   | Dev B | in progress    | P1 Supabase live, Google auth verified; Apple auth next | Dev C review on the RLS migration                                               |
-| Scheduling | Dev C | scaffolded     | P1 RRULE engine on core                                 | —                                                                               |
+| Stream     | Owner | Status         | Now working on                                          | Blocked by                                                                           |
+| ---------- | ----- | -------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Client     | Dev A | **P2 started** | P2 day/week: engine in PR #4, views next                | Restart the session so Impeccable loads; Dev B — signed-in `home_tz` for the P1 exit |
+| Platform   | Dev B | in progress    | P1 Supabase live, Google auth verified; Apple auth next | Dev C review on the RLS migration                                                    |
+| Scheduling | Dev C | scaffolded     | P1 RRULE engine on core                                 | —                                                                                    |
 
 > **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`** (from commit authorship). **Dev C is
 > still unassigned and has committed nothing since P0** — no `c/` branch exists.
@@ -97,11 +98,12 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
 - **Client (Dev A):** _P1 shell, tokens, month view, the test harness and the P2 time-grid
   **engine** are done. `buildTimeGrid` in `packages/ui/src/calendar/time-grid.ts` covers hour
   rows, event geometry and overlap resolution for 1/3/7-day runs, 31 tests._
-  1. `[P2][FR-4]` **Draw** the day and week views on `buildTimeGrid`. **Held: needs Impeccable**
-     (CLAUDE.md §5) — the engine is done, only the visual layer is outstanding. Also needs a
-     week-start rule: `buildTimeGrid` takes an explicit first day and does **not** align to a
-     week, so the week view must derive its own start (month grid's `weekStartsOn` is the
-     precedent). Pick this up the moment Impeccable is installed.
+  1. `[P2][FR-4]` **Draw** the day and week views on `buildTimeGrid`. **Ready — start here.**
+     Impeccable is installed; restart the session so it loads, then `/impeccable init` (writes
+     `PRODUCT.md`, offers `DESIGN.md`) before the first design decision. Kairos is an **Operate**
+     surface. Also needs a week-start rule: `buildTimeGrid` takes an explicit first day and does
+     **not** align to a week, so the week view must derive its own start (month grid's
+     `weekStartsOn` is the precedent). Merge PR #4 first, or branch from it.
   2. `[P1][FR-4]` Render the **signed-in** user's `home_tz` instead of the hard-coded fixture zone.
      **Blocked on Dev B's auth** — pick up the moment it lands; this is the last of Dev A's P1 exit.
   3. `[P2][FR-15]` The event editor, on top of that time grid.
@@ -128,24 +130,34 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
 ## Open decisions needing all three
 
 - **Assign Dev A / Dev B / Dev C by name**, then replace the `@dev-a`/`@dev-b`/`@dev-c` placeholders in `.github/CODEOWNERS` and enable branch protection.
+- **Impeccable is installed at _user_ scope, but CLAUDE.md §5 now binds the whole repo.** Dev B
+  and Dev C do not have it. The repo has no `.claude/` directory at all. Either commit a
+  `.claude/settings.json` declaring `extraKnownMarketplaces` + `enabledPlugins` so everyone gets
+  it on clone (it also pulls in 2 hooks and 4 agents for them — a real change to their harness,
+  hence all three), or narrow §5 to say design work is Dev A's alone. **Do not leave it as is:
+  a rule the other two cannot follow is worse than no rule.**
 - **Ratify ADR-001, ADR-002 and ADR-004.** ADR-004 (`apps/web` is the Expo Router web target, not
   a second app) commits the team to one component tree for mobile and web.
 - Find one real school / club / team as the P4 validation partner (do this in week one).
 - Record the part-time effort multiplier against the SSD's ~23 focused weeks.
 - P1: keep the hand-rolled `Intl`-based time layer, or adopt Temporal / Luxon before the RRULE engine is built on top of it.
 
-## Design work is gated on Impeccable
+## Design work goes through Impeccable — now installed
 
 **Every design decision in this repo — visual design, layout, spacing, type, colour, tokens,
-component appearance, dark mode — goes through the Impeccable skill (CLAUDE.md §5).** It is
-**not installed** in this toolchain yet. Until it is:
+component appearance, dark mode — goes through the Impeccable skill (CLAUDE.md §5).**
 
-- Do **not** substitute another design skill and do **not** improvise a look.
-- Split the work: ship the logic layer with its tests, name the visual layer as the next step.
-- This is why the P2 day/week _views_ are held while their _engine_ is merged.
+**Installed 2026-09-01:** `impeccable@impeccable` v4.1.2, user scope, enabled, from the
+`pbakaus/impeccable` marketplace (Apache 2.0). It brings 1 skill, 4 agents and 2 harness hooks
+(`PostToolUse`, `Stop`); ~527 tokens always-on. **It loads at session start, so the session that
+installed it cannot use it — restart first.**
 
-**Blocks:** `[P2][FR-4]` day/week views, `[P2]` dark-mode palette, the `colour.today` decision.
-**To unblock:** install Impeccable, then reopen the Client Next-3 list at item 1.
+Kairos is an **Operate** surface in Impeccable's terms: the visitor completes a task, so
+scanability, consistency and native expectations outrank expression.
+
+**This unblocks** `[P2][FR-4]` day/week views, `[P2]` dark mode, and the `colour.today` decision.
+**Before the first design PR:** run `/impeccable init`, which writes `PRODUCT.md` and offers
+`DESIGN.md`. ⚠️ `PRODUCT.md` is **not** this file — one letter apart. Keep them separate.
 
 ## Design-system changes
 
@@ -167,7 +179,7 @@ were all created at P0 and are unchanged since; the files and git hold the detai
 ## Known problems / debt
 
 - **`buildTimeGrid` has no renderer, so nothing exercises it on screen.** The engine is verified
-  by unit tests only; its geometry has never been drawn. Held on Impeccable — see above.
+  by unit tests only; its geometry has never been drawn. The views are the next unit of work.
 - **`buildTimeGrid` does not align to a week.** It takes an explicit first day; the caller picks
   the week start. Deliberate (the day and 3-day views have no week to align to), but it means
   `weekStartsOn` now lives in `buildMonthGrid` only. If the week view wants it, promote it then —
@@ -187,10 +199,10 @@ were all created at P0 and are unchanged since; the files and git hold the detai
 - **jsdom cannot check the type scale**: RNW's base rule sets the `font` shorthand, which jsdom
   will not let a `font-size` longhand override. Asserted against the token table instead.
 - **`colour.today` is defined but unused** — `MonthView` draws today with `tone="accent"`. Wire it
-  up or drop it. Dev A, P2. **Needs Impeccable** — it is a design decision, not a cleanup.
+  up or drop it. Dev A, P2. A design decision, not a cleanup — take it through Impeccable.
 - **Dark mode is not in the tokens.** `colour` is a single light palette. P2 adds the second
   palette behind the same token names (SSD §10) — no new names, or every component changes twice.
-  **Needs Impeccable.**
+  Take it through Impeccable.
 - **Only the first instance of the recurring seed event is shown.** The client will not hand-roll
   RRULE expansion; it renders one instance until Dev C's `packages/core` engine lands.
 - **The solver stub enforces only 3 of 5 hard constraints.** `resource_capacity` and

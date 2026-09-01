@@ -76,10 +76,24 @@ and not by eye.** This covers all of Dev A's design-system work in `packages/ui`
 in `apps/mobile`; it does not cover pure view _logic_ (grid bucketing, event geometry, overlap
 resolution), which is ordinary TypeScript with ordinary tests.
 
-**Status: Impeccable is not installed in this repo's toolchain yet.** Until it is, an assistant
-must **not** substitute another design skill or improvise the design — split the work, ship the
-logic layer with its tests, and leave the visual layer as a named next step. Do not guess a look
-and call it done.
+**Status: installed.** `impeccable@impeccable` v4.1.2 (Apache 2.0, `github.com/pbakaus/impeccable`),
+user scope, enabled. Invoke it as `/impeccable <command>` — `shape`, `audit`, `critique`,
+`typeset`, `colorize`, `layout`, `polish`, `distill`, `harden`, `document`, `live` and more.
+Kairos is an **Operate** surface (the visitor completes a task): scanability, consistency and
+native expectations outrank expression; brand lives in precise details.
+
+If it is ever missing again, an assistant must **not** substitute another design skill or
+improvise the design — split the work, ship the logic layer with its tests, and leave the visual
+layer as a named next step. Do not guess a look and call it done.
+
+Two repo-specific notes:
+
+- `/impeccable init` writes **`PRODUCT.md`** and offers `DESIGN.md`. `PRODUCT.md` is **not**
+  `PROJECT.md` — one letter apart, and only `PROJECT.md` is the state file this working
+  agreement is built on (§0). Do not let one overwrite or absorb the other.
+- `DESIGN.md` records the visual world. When it and `packages/ui/src/tokens.ts` disagree, the
+  tokens are the build and `DESIGN.md` is the intent — fix them together in the same PR, the
+  way §0 requires of the SSD.
 
 ---
 
