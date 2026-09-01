@@ -16,7 +16,7 @@
 > **Golden rule:** commit + push this file after any work; fetch it before any session.
 > A session that changes code but not `PROJECT.md` is incomplete.
 
-Last updated: 2026-09-01 by Dev B (P1) — RLS policies drafted on `packages/db` for the P0 core tables
+Last updated: 2026-09-01 by Dev B (P1) — Supabase project live, Google auth verified working; RLS policies drafted (PR #1, pending review)
 
 ---
 
@@ -68,7 +68,7 @@ due to CRLF vs. Prettier's LF default — see Known problems, not introduced by 
 | Stream     | Owner | Status     | Now working on            | Blocked by |
 | ---------- | ----- | ---------- | ------------------------- | ---------- |
 | Client     | Dev A | scaffolded | P1 shell (Expo init)      | —          |
-| Platform   | Dev B | in progress | P1 RLS drafted, branch `b/p1-schema-rls-policies` | needs A+C review |
+| Platform   | Dev B | in progress | P1 Supabase live, Google auth verified; Apple auth next | needs A+C review on PR #1 |
 | Scheduling | Dev C | scaffolded | P1 RRULE engine on core   | —          |
 
 > Names not yet assigned. **Immediate action (SSD §12.5): assign A/B/C by name and record here.**
@@ -85,13 +85,16 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
   2. `[P1][FR-15]` Design tokens and the first `packages/ui` components (nobody else creates a `Button`).
   3. `[P1][FR-4]` Static month view on the `@kairos/db` seed fixtures, including a 40-event day.
 - **Platform (Dev B):**
-  1. `[P1][FR-1]` Supabase project + auth (magic link, Apple, Google). **Blocked on a human with
-     cloud credentials** — an assistant session cannot create the hosted project or register
-     Apple/Google OAuth apps. Next person: create the project, then wire `SUPABASE_URL` /
-     `SUPABASE_ANON_KEY` into `services/api`.
+  1. `[P1][FR-1]` Supabase project + auth. **Partly done:** project live at
+     `izeepfiekmtttktvrqvp.supabase.co`; magic link (on by default) and Google both confirmed
+     working — `/auth/v1/settings` reports `google: true`, and `/auth/v1/authorize?provider=google`
+     302s to `accounts.google.com` with the right `client_id`/`redirect_uri`. **Remaining:**
+     Apple Sign In (needs a paid Apple Developer enrollment — human task), and wiring
+     `SUPABASE_URL` / `SUPABASE_ANON_KEY` into `services/api` (not started, no code changed yet).
   2. `[P1][NFR-10]` **Done, pending review:** `0002_rls_policies.sql` — RLS + policies for all six
-     P0 tables (branch `b/p1-schema-rls-policies`). Wording corrected: the old phrasing
-     ("remaining SSD §6.4 entities + RLS") overstated scope — `0001_init.sql` already defers
+     P0 tables (branch `b/p1-schema-rls-policies`, **PR #1** open against
+     `abc/p0-scaffold-monorepo`). Wording corrected: the old phrasing ("remaining SSD §6.4
+     entities + RLS") overstated scope — `0001_init.sql` already defers
      `group`/`resource`/`schedule_job`/etc. to P4/P5/P6, each bringing its own policies.
   3. `[P1]` Generate API types from `openapi.yaml`; add the OpenAPI breaking-change diff to CI.
 - **Scheduling (Dev C):**
@@ -145,8 +148,14 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
   eol=lf`). Flagged for Dev B, not applied here to keep this branch to one issue (CLAUDE.md §7).
 - **`0002_rls_policies.sql` needs Supabase, not vanilla Postgres** — policies call `auth.uid()`,
   which `infra/docker-compose.yml`'s plain `postgres:16-alpine` doesn't have. Verified via the
-  string-based hygiene tests instead (`pnpm --filter @kairos/db test`, 22/22 green); real
-  execution waits on the hosted Supabase project (Dev B issue 1 above).
+  string-based hygiene tests instead (`pnpm --filter @kairos/db test`, 22/22 green). The hosted
+  Supabase project now exists (`izeepfiekmtttktvrqvp.supabase.co`) — 0002 has not yet been applied
+  to it; still needs an actual `psql`/migration run against the real project, not just the string
+  checks.
+- **Credential hygiene reminder:** the `kairos.kalendar.app@gmail.com` password was pasted into an
+  AI chat session during Google OAuth setup — rotate it. The Google OAuth client secret and the
+  Apple `.p8` key (once created) must never be committed; they belong in Supabase's dashboard and
+  local `.env` files only.
 
 ---
 
