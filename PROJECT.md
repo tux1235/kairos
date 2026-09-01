@@ -20,6 +20,9 @@ Last updated: 2026-09-01 (session end) — everything is on `main` (`a1c6e5a`), 
 per issue. Dev B's Supabase + RLS work and Dev A's P1 shell / P2 test harness are both in.
 Dev A's two merged branches were deleted; `abc/p0-scaffold-monorepo` and Dev B's two remain and
 are safe to delete. **`main` is the only source of truth now — branch from it, not from a peer.**
+GitHub PRs #1 and #2 (Dev B's RLS + auth work) were closed unmerged, not merged — their commits
+reached `main` via the direct push above, confirmed with `git merge-base --is-ancestor`. PR #3
+(the P0 scaffold) is the only one of the three actually merged through GitHub.
 
 ---
 
