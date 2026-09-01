@@ -16,8 +16,10 @@
 > **Golden rule:** commit + push this file after any work; fetch it before any session.
 > A session that changes code but not `PROJECT.md` is incomplete.
 
-Last updated: 2026-09-01 — all six branches merged to `main`, oldest first. Dev B's Supabase +
-RLS work and Dev A's P1 shell / P2 test harness are now both on `main`.
+Last updated: 2026-09-01 (session end) — everything is on `main` (`a1c6e5a`), linear, one commit
+per issue. Dev B's Supabase + RLS work and Dev A's P1 shell / P2 test harness are both in.
+Dev A's two merged branches were deleted; `abc/p0-scaffold-monorepo` and Dev B's two remain and
+are safe to delete. **`main` is the only source of truth now — branch from it, not from a peer.**
 
 ---
 
@@ -38,7 +40,8 @@ Dev C's recurrence suite. **Dev A's P1 build work is done; the exit is cross-str
 
 ### Still open from P0
 
-- [ ] GitHub _applied_: labels + milestones P0–P7, branch protection. **Needs `gh` and real handles.**
+- [ ] GitHub _applied_: labels + milestones P0–P7, branch protection. `gh` 2.98.0 is now installed
+      but **not authenticated** — run `gh auth login` first, then apply `.github/labels.yml`.
 - [ ] Competitor research: 3 apps each, one "worth stealing" issue each. **Human task.**
 - [ ] ADR-001, ADR-002 and ADR-004 written but **not ratified**.
 
@@ -70,8 +73,10 @@ and a Metro-level break would otherwise go green.
 | Platform   | Dev B | in progress           | P1 Supabase live, Google auth verified; Apple auth next | Dev C review on the RLS migration           |
 | Scheduling | Dev C | scaffolded            | P1 RRULE engine on core                                 | —                                           |
 
-> Names not yet assigned. **Immediate action (SSD §12.5): assign A/B/C by name and record here.**
-> CODEOWNERS uses `@dev-a`/`@dev-b`/`@dev-c` placeholders that assign nobody until replaced.
+> **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`** (from commit authorship). **Dev C is
+> still unassigned and has committed nothing since P0** — no `c/` branch exists.
+> CODEOWNERS still uses `@dev-a`/`@dev-b`/`@dev-c` placeholders, which assign nobody. Replacing
+> them and enabling branch protection is now a minutes-long job — see Open decisions.
 
 ---
 
@@ -92,13 +97,13 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
      302s to `accounts.google.com` with the right `client_id`/`redirect_uri`. **Remaining:**
      Apple Sign In (needs a paid Apple Developer enrollment — human task), and wiring
      `SUPABASE_URL` / `SUPABASE_ANON_KEY` into `services/api` (not started, no code changed yet).
-  2. `[P1][NFR-10]` **Done, pending review:** `0002_rls_policies.sql` — RLS + policies for all six
-     P0 tables (branch `b/p1-schema-rls-policies`, **PR #1** open against
-     `abc/p0-scaffold-monorepo`). Wording corrected: the old phrasing ("remaining SSD §6.4
-     entities + RLS") overstated scope — `0001_init.sql` already defers
-     `group`/`resource`/`schedule_job`/etc. to P4/P5/P6, each bringing its own policies.
+  2. `[P1][NFR-10]` `0002_rls_policies.sql` — RLS + policies for all six P0 tables. **Merged to
+     `main`, but Dev C never signed off** (frozen surface, CLAUDE.md §2), and it has **not been
+     applied to the live Supabase project**. Both still outstanding.
   3. `[P1]` Generate API types from `openapi.yaml`; add the OpenAPI breaking-change diff to CI.
-- **Scheduling (Dev C):**
+- **Scheduling (Dev C):** ⚠️ **nothing delivered since P0 — this is the project's long pole.**
+  Recurrence gates the P1 exit, and P2 then asks for conflict detection, free/busy _and_ the
+  first NL parser. Worth a direct conversation before the phase gate, not at it.
   1. `[P1][FR-5][NFR-3]` RRULE expansion engine on top of the time-zone layer.
   2. `[P1][NFR-3]` Grow the golden-file suite from 15 cases to 200+, adding `recurrence-cases.json`.
   3. `[P4 prep]` Synthetic fixtures: 200-student school, 6-coach club, for benchmarking.
@@ -117,26 +122,19 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
 ## Design-system changes
 
 - **2026-09-01 — `colour.accent` `#3B82F6` → `#2563EB`, `accentPressed` → `#1D4ED8`.** The old
-  accent was 3.68:1 on white: it failed WCAG AA both as the fill behind a primary button's white
-  label and as the colour of the 11px "Today" marker in `MonthView`. Found by the new contrast
-  assertions in `packages/ui/test/tokens.test.ts`, which now hold the line. Visible change —
-  every accent surface is one step darker.
+  accent was 3.68:1 on white — failing WCAG AA both behind a primary button's white label and as
+  the 11px "Today" marker. Caught by the contrast assertions in `packages/ui/test/tokens.test.ts`,
+  which now hold the line. Visible: every accent surface is a step darker.
 
 ## Contract changes since last phase boundary
 
-- **2026-08-18 — `solver.schema.json` v1.0.0 created.** First version; nothing to diff against.
-  Constraint types are **closed enums**, so an unrecognised constraint is a schema error rather
-  than a silently dropped rule. Validated from both TypeScript (ajv) and Python (jsonschema)
-  against shared fixtures — that parity is the drift alarm.
-- **2026-08-18 — `openapi.yaml` v0.1.0 created.** `/health`, `/v1/calendars`, `/v1/events`,
-  `/v1/schedule-jobs/validate` only.
-- **2026-08-18 — `packages/db/migrations/0001_init.sql` created.** Tier-0 calendar core only
-  (`app_user`, `account_connection`, `calendar`, `event`, `event_exception`, `participant`).
-  Named `app_user` because `user` is reserved in Postgres — a naming detail, not a model change.
-- **2026-09-01 — `packages/db/migrations/0002_rls_policies.sql` drafted, NOT yet merged.**
-  Enables RLS + ownership/self-access policies for all six 0001 tables (SSD §12.2), additive-only.
-  Needs sign-off from **all three developers** (CLAUDE.md §2) — on branch
-  `b/p1-schema-rls-policies`, open for review from Dev A and Dev C.
+_Pre-P1 entries pruned — `solver.schema.json` v1.0.0, `openapi.yaml` v0.1.0 and `0001_init.sql`
+were all created at P0 and are unchanged since; the files and git hold the detail._
+
+- **2026-09-01 — `packages/db/migrations/0002_rls_policies.sql` merged to `main`.** RLS +
+  ownership/self-access policies for all six 0001 tables (SSD §12.2), additive-only. **It landed
+  without the all-three sign-off a frozen surface requires (CLAUDE.md §2)** — Dev A has reviewed
+  it, Dev C has not — and it has not been applied to the live Supabase project.
 
 ## Known problems / debt
 
@@ -153,8 +151,6 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
   palette behind the same token names (SSD §10) — no new names, or every component changes twice.
 - **Only the first instance of the recurring seed event is shown.** The client will not hand-roll
   RRULE expansion; it renders one instance until Dev C's `packages/core` engine lands.
-- **The `packages/db` RLS migration still needs Dev C's sign-off.** `0002_rls_policies.sql` is a
-  frozen surface (CLAUDE.md §2); Dev A has now reviewed it, Dev C has not.
 - **The solver stub enforces only 3 of 5 hard constraints.** `resource_capacity` and
   `opening_hours` are refused at `/validate` with `unknown_constraint` rather than silently
   ignored — correct behaviour, but it means the stub happily schedules an exam at midnight.
