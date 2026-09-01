@@ -16,8 +16,8 @@
 > **Golden rule:** commit + push this file after any work; fetch it before any session.
 > A session that changes code but not `PROJECT.md` is incomplete.
 
-Last updated: 2026-09-01 by Dev A (Client) — P1 client shell landed on top of Dev B's Supabase +
-RLS work; **P0 exit criterion now met**, phase is P1
+Last updated: 2026-09-01 — all six branches merged to `main`, oldest first. Dev B's Supabase +
+RLS work and Dev A's P1 shell / P2 test harness are now both on `main`.
 
 ---
 
@@ -25,11 +25,10 @@ RLS work; **P0 exit criterion now met**, phase is P1
 
 **P1 — Skeleton & design system.** Started: 2026-09-01. P0 closed the same day.
 
-**P0 status: CLOSED, exit criterion met as written.** The client shell landed, so
-[ADR-003](docs/adr/ADR-003-p0-defers-client-scaffolding.md) (which deferred `expo init` to P1)
-is closed. `pnpm dev` now brings up **mobile + web + API + solver against seeded data** — one
-command, all four surfaces. `apps/mobile` is a real Expo Router app; `apps/web` is its web
-target rather than a second application ([ADR-004](docs/adr/ADR-004-web-is-the-expo-router-target.md)).
+**P0 is closed** — `pnpm dev` brings up mobile + web + API + solver on seeded data, one command,
+all four surfaces ([ADR-003](docs/adr/ADR-003-p0-defers-client-scaffolding.md) closed;
+[ADR-004](docs/adr/ADR-004-web-is-the-expo-router-target.md) records that `apps/web` is the Expo
+Router web target, not a second app).
 
 **Exit criterion (P1):** a user can sign up on device and see an empty, correctly-labelled
 calendar in their own time zone; recurrence tests are green in CI.
@@ -37,16 +36,16 @@ calendar in their own time zone; recurrence tests are green in CI.
 _fixture_ data. Closing P1 needs Dev B's auth (to supply the signed-in user's `home_tz`) and
 Dev C's recurrence suite. **Dev A's P1 build work is done; the exit is cross-stream.**
 
-### Still open from P0 (everything else is done — git holds the history)
+### Still open from P0
 
 - [ ] GitHub _applied_: labels + milestones P0–P7, branch protection. **Needs `gh` and real handles.**
-- [ ] Each dev installs 3 competitor apps, uses them a week, files 1 "worth stealing" issue. **Human task.**
-- [ ] ADR-001 and ADR-002 written but **not ratified** — all three must approve.
+- [ ] Competitor research: 3 apps each, one "worth stealing" issue each. **Human task.**
+- [ ] ADR-001, ADR-002 and ADR-004 written but **not ratified**.
 
 ### What is actually verified green
 
-`pnpm verify` = format + lint + typecheck + test. **121 tests, all passing** — 96 at P0, plus 13
-from Dev B's RLS migration and 12 from the client's month grid.
+`pnpm verify` = format + lint + typecheck + test. **144 tests, all passing** — 96 at P0, plus 13
+from Dev B's RLS migration and 35 from the client's grid, components and tokens.
 
 | Package              | Tests | Covers                                                                                 |
 | -------------------- | ----- | -------------------------------------------------------------------------------------- |
@@ -55,21 +54,21 @@ from Dev B's RLS migration and 12 from the client's month grid.
 | `packages/db`        | 22    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.   |
 | `services/api`       | 9     | Routes, range validation, degraded health, 502 when the solver is down.                |
 | `services/solver`    | 33    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle.   |
-| `packages/ui`        | 12    | Month-grid day bucketing: DST crossings, viewer-zone placement, 40-event density.      |
+| `packages/ui`        | 35    | Grid bucketing (DST, viewer zone, density) + component behaviour, a11y, tokens.        |
 
-The web target is verified by `npx expo export --platform web` in `apps/mobile`: it statically
-renders all four routes, and the month view shows the fixtures on the correct local days.
-**This is not yet in CI** — see debt below.
+**The web bundle is now a CI step.** `pnpm --filter @kairos/mobile build:web` bundles every
+route and statically renders it; CI runs it after `pnpm test`, because `pnpm test` never bundles
+and a Metro-level break would otherwise go green.
 
 ---
 
 ## Where each stream stands
 
-| Stream     | Owner | Status       | Now working on                                          | Blocked by                         |
-| ---------- | ----- | ------------ | ------------------------------------------------------- | ---------------------------------- |
-| Client     | Dev A | **P1 built** | P1 exit wiring (needs Dev B auth)                       | Dev B — signed-in user's `home_tz` |
-| Platform   | Dev B | in progress  | P1 Supabase live, Google auth verified; Apple auth next | Dev C review on the RLS migration  |
-| Scheduling | Dev C | scaffolded   | P1 RRULE engine on core                                 | —                                  |
+| Stream     | Owner | Status                | Now working on                                          | Blocked by                                  |
+| ---------- | ----- | --------------------- | ------------------------------------------------------- | ------------------------------------------- |
+| Client     | Dev A | **P1 built + tested** | P2 views (day/week)                                     | Dev B — signed-in `home_tz` for the P1 exit |
+| Platform   | Dev B | in progress           | P1 Supabase live, Google auth verified; Apple auth next | Dev C review on the RLS migration           |
+| Scheduling | Dev C | scaffolded            | P1 RRULE engine on core                                 | —                                           |
 
 > Names not yet assigned. **Immediate action (SSD §12.5): assign A/B/C by name and record here.**
 > CODEOWNERS uses `@dev-a`/`@dev-b`/`@dev-c` placeholders that assign nobody until replaced.
@@ -80,12 +79,12 @@ renders all four routes, and the month view shows the fixtures on the correct lo
 
 _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next units of work._
 
-- **Client (Dev A):** _the three P1 items below are done — shell, tokens + components, month view._
+- **Client (Dev A):** _P1 shell, tokens, month view and the test harness are done._
   1. `[P1][FR-4]` Render the **signed-in** user's `home_tz` instead of the hard-coded fixture zone.
      **Blocked on Dev B's auth** — pick up the moment it lands; this is the last of Dev A's P1 exit.
-  2. `[P2][NFR-6]` A component-test harness for `packages/ui` (only the grid _logic_ is tested today;
-     `Button`, `Text` and `MonthView` have none) + the web export wired into CI.
-  3. `[P2][FR-4]` Day and week views on the same grid layer, then the event editor.
+  2. `[P2][FR-4]` Day and week views. Both need a _time-grid_ layer (hour rows, event geometry,
+     overlap resolution) the month grid does not have — that layer is the real unit of work.
+  3. `[P2][FR-15]` The event editor, on top of that time grid.
 - **Platform (Dev B):**
   1. `[P1][FR-1]` Supabase project + auth. **Partly done:** project live at
      `izeepfiekmtttktvrqvp.supabase.co`; magic link (on by default) and Google both confirmed
@@ -109,12 +108,19 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
 ## Open decisions needing all three
 
 - **Assign Dev A / Dev B / Dev C by name**, then replace the `@dev-a`/`@dev-b`/`@dev-c` placeholders in `.github/CODEOWNERS` and enable branch protection.
-- **Ratify ADR-001 and ADR-002** by approving them — written, but explicitly not owned yet.
-- **Ratify ADR-004** (`apps/web` is the Expo Router web target, not a second app). Dev A proposed it
-  while scaffolding; it commits the whole team to one component tree for mobile and web.
+- **Ratify ADR-001, ADR-002 and ADR-004.** ADR-004 (`apps/web` is the Expo Router web target, not
+  a second app) commits the team to one component tree for mobile and web.
 - Find one real school / club / team as the P4 validation partner (do this in week one).
 - Record the part-time effort multiplier against the SSD's ~23 focused weeks.
 - P1: keep the hand-rolled `Intl`-based time layer, or adopt Temporal / Luxon before the RRULE engine is built on top of it.
+
+## Design-system changes
+
+- **2026-09-01 — `colour.accent` `#3B82F6` → `#2563EB`, `accentPressed` → `#1D4ED8`.** The old
+  accent was 3.68:1 on white: it failed WCAG AA both as the fill behind a primary button's white
+  label and as the colour of the 11px "Today" marker in `MonthView`. Found by the new contrast
+  assertions in `packages/ui/test/tokens.test.ts`, which now hold the line. Visible change —
+  every accent surface is one step darker.
 
 ## Contract changes since last phase boundary
 
@@ -134,23 +140,21 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
 
 ## Known problems / debt
 
-- **The client fixture duplicates the `@kairos/db` seed by hand.**
-  `apps/mobile/src/fixtures/calendar.ts` copies five events value-for-value from
-  `packages/db/src/seed.ts` because `@kairos/db` imports `node:fs` and Metro cannot bundle it.
-  Nothing detects drift. **Needs an issue against Dev B: expose a browser-safe `@kairos/db/seed`
-  subpath.**
-- **`packages/ui` has no component tests.** The 12 tests cover `buildMonthGrid`, which is pure
-  logic; `Button`, `Text` and `MonthView` are unverified beyond typecheck and the web export.
-- **The web export is not in CI.** It is currently run by hand (`npx expo export --platform web`),
-  so a change that breaks web bundling would pass `pnpm verify`.
+- **The client fixture hand-copies the `@kairos/db` seed** (`apps/mobile/src/fixtures/calendar.ts`),
+  because `@kairos/db` imports `node:fs` and Metro cannot bundle it. Nothing detects drift.
+  **Issue for Dev B: expose a browser-safe `@kairos/db/seed` subpath.**
+- **Component tests render via `react-native-web` — no native layout coverage.** Behaviour, ARIA
+  and computed box properties only; an iOS/Android-only regression needs the P2 device pass (NFR-1).
+- **jsdom cannot check the type scale**: RNW's base rule sets the `font` shorthand, which jsdom
+  will not let a `font-size` longhand override. Asserted against the token table instead.
+- **`colour.today` is defined but unused** — `MonthView` draws today with `tone="accent"`. Wire it
+  up or drop it. Dev A, P2.
 - **Dark mode is not in the tokens.** `colour` is a single light palette. P2 adds the second
   palette behind the same token names (SSD §10) — no new names, or every component changes twice.
 - **Only the first instance of the recurring seed event is shown.** The client will not hand-roll
   RRULE expansion; it renders one instance until Dev C's `packages/core` engine lands.
 - **The `packages/db` RLS migration still needs Dev C's sign-off.** `0002_rls_policies.sql` is a
-  frozen surface (CLAUDE.md §2); Dev A has now seen it, Dev C has not.
-- **GitHub is configured in files but not applied**: labels, milestones and branch protection
-  still need `gh label create` / `gh api` runs, and real handles in CODEOWNERS.
+  frozen surface (CLAUDE.md §2); Dev A has now reviewed it, Dev C has not.
 - **The solver stub enforces only 3 of 5 hard constraints.** `resource_capacity` and
   `opening_hours` are refused at `/validate` with `unknown_constraint` rather than silently
   ignored — correct behaviour, but it means the stub happily schedules an exam at midnight.
@@ -158,22 +162,16 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
 - **No OpenAPI breaking-change diff in CI yet** (SSD §8.4 asks for one). Dev B, P1.
 - **Client types are not generated from `openapi.yaml`.** Hand-written types in
   `packages/contracts/src/types.ts` are kept honest by a drift test, not by codegen.
-- SSD §8.3 "Section 9" → "Section 10" typo: **fixed** in this PR.
-- `Kairos-SSD.docx` at the repo root: **resolved** — gitignored, not in the tree.
 - **No `.gitattributes`.** Windows checkouts (`core.autocrlf=true`, the Git default) get CRLF
-  everywhere, so `pnpm format:check` fails repo-wide against Prettier's LF default. Reproduces on
-  a clean clone, not caused by this session. Fix: repo-root `.gitattributes` (`* text=auto
-eol=lf`). Flagged for Dev B, not applied here to keep this branch to one issue (CLAUDE.md §7).
-- **`0002_rls_policies.sql` needs Supabase, not vanilla Postgres** — policies call `auth.uid()`,
-  which `infra/docker-compose.yml`'s plain `postgres:16-alpine` doesn't have. Verified via the
-  string-based hygiene tests instead (`pnpm --filter @kairos/db test`, 22/22 green). The hosted
-  Supabase project now exists (`izeepfiekmtttktvrqvp.supabase.co`) — 0002 has not yet been applied
-  to it; still needs an actual `psql`/migration run against the real project, not just the string
-  checks.
-- **Credential hygiene reminder:** the `kairos.kalendar.app@gmail.com` password was pasted into an
-  AI chat session during Google OAuth setup — rotate it. The Google OAuth client secret and the
-  Apple `.p8` key (once created) must never be committed; they belong in Supabase's dashboard and
-  local `.env` files only.
+  everywhere, so `pnpm format:check` can fail repo-wide against Prettier's LF default. Reproduces
+  on a clean clone. Fix: a repo-root `.gitattributes` (`* text=auto eol=lf`). Dev B.
+- **`0002_rls_policies.sql` needs Supabase, not vanilla Postgres** — its policies call `auth.uid()`,
+  which `infra/docker-compose.yml`'s plain `postgres:16-alpine` does not have. Covered by
+  string-based hygiene tests only; it has **not** been applied to the real project yet
+  (`izeepfiekmtttktvrqvp.supabase.co`) and still needs an actual migration run.
+- **Credential hygiene:** the `kairos.kalendar.app@gmail.com` password was pasted into an AI chat
+  during Google OAuth setup — **rotate it.** The Google OAuth client secret and the Apple `.p8`
+  key belong in Supabase's dashboard and local `.env` files, never in the repo.
 
 ---
 
@@ -181,9 +179,10 @@ eol=lf`). Flagged for Dev B, not applied here to keep this branch to one issue (
 
 ```
 pnpm install && pnpm solver:setup   # one-off; the solver needs a Python 3.11+ venv
-pnpm dev                            # api :3001 + solver :8000, seeded
+pnpm dev                            # all four: expo :8081 (mobile + web), api :3001, solver :8000
 pnpm verify                         # format + lint + typecheck + test (what CI runs)
-pnpm --filter @kairos/core test     # time-zone golden files (NFR-3) + coverage gate
+pnpm --filter @kairos/mobile build:web   # bundle + statically render the web target (CI runs this)
+pnpm --filter @kairos/core test          # time-zone golden files (NFR-3) + coverage gate
 ```
 
 ---

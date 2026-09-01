@@ -1,0 +1,110 @@
+// @vitest-environment jsdom
+/**
+ * `MonthView` renders whatever `buildMonthGrid` decided. The grid's own maths is covered in
+ * `month-grid.test.ts`; what matters here is that the view shows it — including the two things
+ * a month view gets wrong most often: collapsing a dense day, and leaning on colour alone.
+ */
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { MonthView } from '../src/calendar/MonthView';
+import { buildMonthGrid } from '../src/calendar/month-grid';
+import type { GridEvent } from '../src/calendar/month-grid';
+
+afterEach(cleanup);
+
+const ZAGREB = 'Europe/Zagreb';
+
+function grid(events: readonly GridEvent[] = []) {
+  return buildMonthGrid({ year: 2026, month: 9, timeZone: ZAGREB, events, weekStartsOn: 1 });
+}
+
+/** Day cells are the only elements carrying an accessibility label. */
+function dayCells(container: HTMLElement) {
+  return Array.from(container.querySelectorAll('[aria-label]'));
+}
+
+function cellFor(container: HTMLElement, key: string) {
+  const found = dayCells(container).find((node) =>
+    node.getAttribute('aria-label')?.startsWith(key),
+  );
+  if (!found) throw new Error('No cell labelled ' + key);
+  return found as HTMLElement;
+}
+
+describe('MonthView', () => {
+  it('renders the full six-week grid', () => {
+    const { container } = render(<MonthView grid={grid()} />);
+    expect(dayCells(container)).toHaveLength(42);
+  });
+
+  it('labels weekdays in the given locale, starting on the grid’s first day', () => {
+    // Passed explicitly: with no locale the header follows the host's, which makes the
+    // assertion pass or fail depending on whose machine runs it.
+    render(<MonthView grid={grid()} locale="en-GB" />);
+    for (const day of ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']) {
+      expect(screen.getByText(day)).toBeTruthy();
+    }
+  });
+
+  it('marks today with a text label, never colour alone (NFR-6)', () => {
+    const { container } = render(<MonthView grid={grid()} todayKey="2026-09-15" />);
+    expect(within(cellFor(container, '2026-09-15')).getByText('Today')).toBeTruthy();
+    expect(within(cellFor(container, '2026-09-16')).queryByText('Today')).toBeNull();
+    // And the label is in the announced text too, not just on screen.
+    expect(cellFor(container, '2026-09-15').getAttribute('aria-label')).toContain('today');
+  });
+
+  it('announces the date and the event count on every cell', () => {
+    const meeting: GridEvent = {
+      id: 'e1',
+      title: 'Coffee with Ana',
+      startMs: Date.parse('2026-09-10T13:00:00.000Z'),
+      endMs: Date.parse('2026-09-10T13:45:00.000Z'),
+      allDay: false,
+      colour: '#3B82F6',
+    };
+    const { container } = render(<MonthView grid={grid([meeting])} />);
+    expect(cellFor(container, '2026-09-10').getAttribute('aria-label')).toBe('2026-09-10, 1 event');
+    expect(cellFor(container, '2026-09-11').getAttribute('aria-label')).toBe(
+      '2026-09-11, 0 events',
+    );
+  });
+
+  it('collapses a dense day to the cap plus a "+N more" line (FR-4)', () => {
+    const dense: GridEvent[] = Array.from({ length: 40 }, (_, index) => {
+      const start = Date.parse('2026-09-17T07:00:00.000Z') + index * 900_000;
+      return {
+        id: 'dense-' + index,
+        title: 'Parent slot ' + (index + 1),
+        startMs: start,
+        endMs: start + 900_000,
+        allDay: false,
+        colour: '#10B981',
+      };
+    });
+    const { container } = render(<MonthView grid={grid(dense)} />);
+    const cell = cellFor(container, '2026-09-17');
+
+    expect(within(cell).getByText('Parent slot 3')).toBeTruthy();
+    expect(within(cell).queryByText('Parent slot 4')).toBeNull();
+    // The overflow line is assembled from several text nodes, so match on the cell's text.
+    expect(cell.textContent).toContain('+37 more');
+    // The count itself stays truthful even though only three are drawn.
+    expect(cell.getAttribute('aria-label')).toBe('2026-09-17, 40 events');
+  });
+
+  it('honours a caller-supplied chip cap', () => {
+    const events: GridEvent[] = Array.from({ length: 5 }, (_, index) => ({
+      id: 'e' + index,
+      title: 'Event ' + index,
+      startMs: Date.parse('2026-09-08T08:00:00.000Z') + index * 3_600_000,
+      endMs: Date.parse('2026-09-08T09:00:00.000Z') + index * 3_600_000,
+      allDay: false,
+      colour: '#3B82F6',
+    }));
+    const { container } = render(<MonthView grid={grid(events)} maxEventsPerCell={1} />);
+    const cell = cellFor(container, '2026-09-08');
+    expect(within(cell).getByText('Event 0')).toBeTruthy();
+    expect(cell.textContent).toContain('+4 more');
+  });
+});

@@ -37,9 +37,15 @@ export const colour = {
   text: '#111827',
   textMuted: '#6B7280',
   textInverse: '#FFFFFF',
-  /** Primary action. */
-  accent: '#3B82F6',
-  accentPressed: '#2563EB',
+  /**
+   * Primary action, and the colour the "Today" marker is drawn in.
+   *
+   * One step darker than it looks like it should be: at 11px the today marker and the white
+   * label on a primary button both have to clear WCAG AA (4.5:1, NFR-6), and the lighter blue
+   * a step up this ramp reaches only 3.68:1 on both counts. `tokens.test.ts` is the guard.
+   */
+  accent: '#2563EB',
+  accentPressed: '#1D4ED8',
   /** Today's date. Always paired with the "Today" label — never colour alone (NFR-6). */
   today: '#B45309',
   danger: '#DC2626',

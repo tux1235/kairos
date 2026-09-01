@@ -43,6 +43,12 @@ jobs:
       - run: pnpm typecheck
       - run: pnpm test
 
+      # `pnpm test` never bundles, so a change that breaks Metro or trips over a package the
+      # web target cannot resolve would otherwise go green. The export is the client's build
+      # step: it bundles every route and statically renders each one (ADR-004).
+      - name: Bundle the web target
+        run: pnpm --filter @kairos/mobile build:web
+
   contracts-changed:
     name: contract change notice
     runs-on: ubuntu-latest
