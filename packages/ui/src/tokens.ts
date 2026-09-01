@@ -1,12 +1,18 @@
 /**
- * Design tokens — the seed of the design system (Dev A, P1).
+ * Design tokens — Station Time (Dev A, P2).
  *
- * Only the values P1 actually commits to are here. Colour must never be the sole carrier of
- * information (NFR-6), so every semantic token below ships alongside a non-colour affordance
- * (icon, label, or pattern) in the components that use it.
+ * The world is Swiss railway signage: timetables, platform boards, the Hilfiker station clock.
+ * Two rules from that system do most of the work here, and neither is decoration:
  *
- * The palette is light-only. Dark mode is P2 (SSD §10), and lands as a second palette behind
- * the same token names rather than as new names.
+ * 1. **Colour is a signage code.** `field` is the departure-board yellow — a ground you set ink
+ *    on, never a text colour. `accent` is the station red and it means *the moment*: now, live,
+ *    the mark. Everything else is ink, paper and rule. A token used outside its role is a bug.
+ * 2. **Rank comes from weight, case and rule, not from size.** The scale below is deliberately
+ *    tight; `Text`'s `caps` and `numeric` props carry the signage and timetable treatments.
+ *
+ * `palettes.light` is the day board and `palettes.dark` the illuminated night board — the same
+ * token names in both, as SSD §10 requires, so a component is written once. Components read the
+ * live palette through `useColour()`; nothing imports a palette directly.
  */
 export const spacing = {
   xs: 4,
@@ -18,47 +24,133 @@ export const spacing = {
 
 export type Spacing = keyof typeof spacing;
 
+/**
+ * Tighter than the previous table. A station board is squared off; rounding is a small courtesy
+ * on pressable things, not a style.
+ */
 export const radius = {
-  sm: 6,
-  md: 10,
-  lg: 16,
+  sm: 3,
+  md: 6,
+  lg: 10,
 } as const;
 
 export type Radius = keyof typeof radius;
 
-export const colour = {
-  /** Page background. */
-  background: '#FFFFFF',
-  /** Raised surfaces: cards, day cells, the tab bar. */
-  surface: '#FFFFFF',
-  /** Recessed surfaces: days outside the displayed month, disabled controls. */
-  surfaceMuted: '#F4F5F7',
-  border: '#E2E5EA',
-  text: '#111827',
-  textMuted: '#6B7280',
-  textInverse: '#FFFFFF',
+/**
+ * One palette shape, two boards. Every role below is named for what it does, not what it looks
+ * like, so the dark board is a second set of values rather than a second set of components.
+ */
+export interface Palette {
+  /** Page ground. */
+  background: string;
+  /** Raised surfaces: the board, cards, the header. */
+  surface: string;
+  /** Recessed: days outside the displayed month, disabled controls, an ended day. */
+  surfaceMuted: string;
+  /** Hairline rules. The board is divided by rules, not by boxes. */
+  border: string;
+  /** A rule carrying more weight: under the header, and every sixth hour on the board. */
+  borderStrong: string;
+  text: string;
+  textMuted: string;
+  /** Ink on a saturated fill (`accent`, `danger`). */
+  textInverse: string;
   /**
-   * Primary action, and the colour the "Today" marker is drawn in.
-   *
-   * One step darker than it looks like it should be: at 11px the today marker and the white
-   * label on a primary button both have to clear WCAG AA (4.5:1, NFR-6), and the lighter blue
-   * a step up this ramp reaches only 3.68:1 on both counts. `tokens.test.ts` is the guard.
+   * The station red. **The moment, and only the moment**: the now rail, the today mark, focus,
+   * selection. Legible as text on `background` in both boards, because it is drawn at 11px.
    */
-  accent: '#2563EB',
-  accentPressed: '#1D4ED8',
-  /** Today's date. Always paired with the "Today" label — never colour alone (NFR-6). */
-  today: '#B45309',
-  danger: '#DC2626',
-} as const;
+  accent: string;
+  accentPressed: string;
+  /**
+   * The departure-board yellow. **A ground, never a text colour** — its contrast budget is spent
+   * on `onField`, which is the only thing that may sit on it. This is the primary-action
+   * treatment across every Kairos surface.
+   */
+  field: string;
+  fieldPressed: string;
+  /** Ink on `field`. */
+  onField: string;
+  /** The poster tint behind the current day's column. A ground, like `field`. */
+  today: string;
+  danger: string;
+}
 
-export type Colour = keyof typeof colour;
+/** The day board: ink on paper, in daylight. */
+const light: Palette = {
+  background: '#FFFFFF',
+  surface: '#FFFFFF',
+  surfaceMuted: '#F2F3F5',
+  border: '#DBDEE3',
+  borderStrong: '#14161A',
+  text: '#14161A',
+  textMuted: '#5B6169',
+  textInverse: '#FFFFFF',
+  accent: '#C8102E',
+  accentPressed: '#9E0C23',
+  field: '#F5C400',
+  fieldPressed: '#DDB000',
+  onField: '#14161A',
+  today: '#FFF7DA',
+  danger: '#B3200E',
+};
 
+/**
+ * The night board: the concourse sign lit from behind. Not an inversion — the reds and yellows
+ * are lifted, because the same ink that reads on paper disappears against black.
+ */
+const dark: Palette = {
+  background: '#0A0C0F',
+  surface: '#12151A',
+  surfaceMuted: '#1A1E25',
+  border: '#2A303A',
+  borderStrong: '#8B95A3',
+  text: '#F0F2F5',
+  textMuted: '#9AA3AE',
+  textInverse: '#0A0C0F',
+  accent: '#FF4B55',
+  accentPressed: '#E03A44',
+  field: '#F0BF00',
+  fieldPressed: '#CCA100',
+  onField: '#14161A',
+  today: '#241F0A',
+  danger: '#FF6B5A',
+};
+
+export const palettes = { light, dark } as const;
+
+export type ColourScheme = keyof typeof palettes;
+
+/**
+ * The light board, for the handful of places that genuinely cannot read context — the Expo
+ * splash and `app.json`'s static chrome. Screens and components use `useColour()`; reaching for
+ * this instead is how a surface stops following the toggle.
+ */
+export const colour = light;
+
+export type Colour = keyof Palette;
+
+/**
+ * A tight neo-grotesque scale. Rank is carried by weight, case and rule — see `Text`'s `caps`
+ * prop for the tracked uppercase signage treatment, and `numeric` for the tabular lining
+ * figures every time on the board is set in.
+ */
 export const typography = {
-  title: { fontSize: 22, lineHeight: 28, fontWeight: '700' },
-  heading: { fontSize: 17, lineHeight: 22, fontWeight: '600' },
-  body: { fontSize: 15, lineHeight: 20, fontWeight: '400' },
-  label: { fontSize: 13, lineHeight: 16, fontWeight: '600' },
-  caption: { fontSize: 11, lineHeight: 14, fontWeight: '400' },
+  title: { fontSize: 22, lineHeight: 28, fontWeight: '700', letterSpacing: -0.3 },
+  heading: { fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: -0.1 },
+  body: { fontSize: 15, lineHeight: 20, fontWeight: '400', letterSpacing: 0 },
+  label: { fontSize: 13, lineHeight: 16, fontWeight: '600', letterSpacing: 0.2 },
+  caption: { fontSize: 11, lineHeight: 14, fontWeight: '400', letterSpacing: 0.2 },
 } as const;
 
 export type TypographyVariant = keyof typeof typography;
+
+/** Tracking for the uppercase signage treatment. Caps need air that lower case does not. */
+export const CAPS_LETTER_SPACING = 0.9;
+
+/** How long a state change takes. Operate mode: users are in flow, not watching choreography. */
+export const duration = {
+  /** Press feedback, theme change. */
+  fast: 150,
+  /** The segmented indicator sliding between segments. */
+  base: 200,
+} as const;

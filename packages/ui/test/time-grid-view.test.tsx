@@ -6,8 +6,9 @@
  * the same height as its neighbours, an overlap drawn at full width, and "now" carried by a
  * coloured line and nothing else.
  */
-import { cleanup, render, screen, within } from '@testing-library/react';
+import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { renderBoard } from './board';
 import { TimeGridView, initialScrollMinute } from '../src/calendar/TimeGridView';
 import { buildTimeGrid } from '../src/calendar/time-grid';
 import type { GridEvent } from '../src/calendar/month-grid';
@@ -45,7 +46,7 @@ function px(node: HTMLElement, property: 'top' | 'height'): number {
 
 describe('TimeGridView', () => {
   it('draws one labelled column per day', () => {
-    const { container } = render(<TimeGridView grid={grid('2026-09-14', 7)} locale="en-GB" />);
+    const { container } = renderBoard(<TimeGridView grid={grid('2026-09-14', 7)} locale="en-GB" />);
     const headers = Array.from(container.querySelectorAll('[aria-label]'));
     expect(headers).toHaveLength(7);
     expect(headers[0]?.getAttribute('aria-label')).toBe('2026-09-14, Mon');
@@ -53,7 +54,7 @@ describe('TimeGridView', () => {
   });
 
   it('marks today with a text label, never colour alone (NFR-6)', () => {
-    const { container } = render(
+    const { container } = renderBoard(
       <TimeGridView grid={grid('2026-09-14', 3)} todayKey="2026-09-15" locale="en-GB" />,
     );
     expect(within(labelled(container, '2026-09-15')).getByText('Today')).toBeTruthy();
@@ -69,7 +70,7 @@ describe('TimeGridView', () => {
       startMs: Date.parse('2026-09-14T07:00:00.000Z'),
       endMs: Date.parse('2026-09-14T08:00:00.000Z'),
     });
-    const { container } = render(
+    const { container } = renderBoard(
       <TimeGridView grid={grid('2026-09-14', 1, [meeting])} locale="en-GB" />,
     );
     const block = labelled(container, 'Standup');
@@ -100,7 +101,7 @@ describe('TimeGridView', () => {
         endMs: Date.parse('2026-09-14T11:00:00.000Z'),
       }),
     ];
-    const { container } = render(
+    const { container } = renderBoard(
       <TimeGridView grid={grid('2026-09-14', 1, events)} locale="en-GB" />,
     );
 
@@ -120,7 +121,7 @@ describe('TimeGridView', () => {
       startMs: Date.parse('2026-09-14T21:00:00.000Z'),
       endMs: Date.parse('2026-09-14T23:00:00.000Z'),
     });
-    const { container } = render(
+    const { container } = renderBoard(
       <TimeGridView grid={grid('2026-09-14', 2, [overnight])} locale="en-GB" />,
     );
     const labels = Array.from(container.querySelectorAll('[aria-label]'))
@@ -133,7 +134,7 @@ describe('TimeGridView', () => {
   });
 
   it('shows the all-day band only when the range has an all-day event', () => {
-    const plain = render(<TimeGridView grid={grid('2026-11-02', 1)} locale="en-GB" />);
+    const plain = renderBoard(<TimeGridView grid={grid('2026-11-02', 1)} locale="en-GB" />);
     expect(plain.queryByText('All-day')).toBeNull();
     cleanup();
 
@@ -145,14 +146,14 @@ describe('TimeGridView', () => {
       endMs: Date.parse('2026-11-01T23:00:00.000Z'),
       allDay: true,
     });
-    render(<TimeGridView grid={grid('2026-11-01', 1, [holiday])} locale="en-GB" />);
+    renderBoard(<TimeGridView grid={grid('2026-11-01', 1, [holiday])} locale="en-GB" />);
     expect(screen.getByText('All-day')).toBeTruthy();
     expect(screen.getByText('Public holiday')).toBeTruthy();
   });
 
   it('draws a fall-back day taller than its neighbours, and marks where the short ones end', () => {
     // 25 October 2026: Europe/Zagreb repeats 02:00, so the day is 1500 minutes long.
-    const { container } = render(<TimeGridView grid={grid('2026-10-24', 3)} locale="en-GB" />);
+    const { container } = renderBoard(<TimeGridView grid={grid('2026-10-24', 3)} locale="en-GB" />);
     const body = container.querySelector('[data-testid="time-grid-body"]') as HTMLElement;
 
     // Every other column is 1440 minutes, so the body takes the longest day's height.
@@ -167,7 +168,7 @@ describe('TimeGridView', () => {
   });
 
   it('draws the current-time line on today’s column only, with the time beside it', () => {
-    const { container } = render(
+    const { container } = renderBoard(
       <TimeGridView
         grid={grid('2026-09-14', 3)}
         todayKey="2026-09-15"
@@ -190,7 +191,7 @@ describe('TimeGridView', () => {
   });
 
   it('drops the hour label the current-time reading would be drawn through', () => {
-    render(
+    renderBoard(
       <TimeGridView
         grid={grid('2026-09-14', 1)}
         todayKey="2026-09-14"
@@ -207,7 +208,7 @@ describe('TimeGridView', () => {
   });
 
   it('labels hour rows in the viewer’s locale and zone', () => {
-    render(<TimeGridView grid={grid('2026-09-14', 1)} locale="en-GB" />);
+    renderBoard(<TimeGridView grid={grid('2026-09-14', 1)} locale="en-GB" />);
     expect(screen.getByText('09:00')).toBeTruthy();
     expect(screen.getByText('23:00')).toBeTruthy();
   });

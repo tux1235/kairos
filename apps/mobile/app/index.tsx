@@ -4,29 +4,43 @@ import { instantToZoned } from '@kairos/core';
 import {
   Button,
   MonthView,
+  Segmented,
   Text,
+  ThemeSwitch,
   TimeGridView,
   buildMonthGrid,
   buildTimeGrid,
-  colour,
   spacing,
   startOfWeekKey,
+  useColour,
+  useMinuteTick,
 } from '@kairos/ui';
 import { fixtureEvents, homeTimeZone } from '../src/fixtures/calendar';
 
 type View3 = 'day' | 'week' | 'month';
 
+const VIEW_OPTIONS = [
+  { value: 'day', label: 'Day' },
+  { value: 'week', label: 'Week' },
+  { value: 'month', label: 'Month' },
+] as const satisfies readonly { value: View3; label: string }[];
+
 /**
- * The calendar screen (P2, FR-4): day, week and month over the same fixture data.
+ * The calendar screen (P2, FR-4): day, week and month over the same fixture data, set as a
+ * departure board.
  *
- * Paging is by whole units of whatever is on screen, and the zone is always on the header —
- * a calendar that hides which zone it is drawing is a calendar that lies. The data layer and
- * the event editor arrive later in P2; nothing here is tappable yet.
+ * The header is the board header — the range in tabular figures, the zone as a tracked label
+ * beneath it, one heavy rule closing it off. A calendar that hides which zone it is drawing is a
+ * calendar that lies, so the zone is never off screen. Paging moves by whole units of whatever
+ * is showing. The data layer and the event editor arrive later in P2; nothing here is tappable.
  */
 export default function CalendarScreen() {
+  const colour = useColour();
   const { width } = useWindowDimensions();
   const today = useMemo(() => instantToZoned(Date.now(), homeTimeZone), []);
   const todayKey = dayKey(today.year, today.month, today.day);
+  // The now rail steps with the wall clock rather than with whatever else happens to re-render.
+  const minute = useMinuteTick();
 
   const [view, setView] = useState<View3>('month');
   // The first day on screen for the day and week views, and any day of the shown month for the
@@ -35,7 +49,7 @@ export default function CalendarScreen() {
   const [anchorKey, setAnchorKey] = useState(todayKey);
 
   // Seven 44dp columns plus the hour gutter need roughly this much room; below it the week
-  // shows three days rather than seven unreadable ones. The header says which days those are.
+  // shows three days rather than seven unreadable ones. The header names the span it is showing.
   const weekDayCount = width >= 600 ? 7 : 3;
   const dayCount = view === 'day' ? 1 : weekDayCount;
 
@@ -61,47 +75,46 @@ export default function CalendarScreen() {
     });
   }, [anchorKey]);
 
-  // Read once per render rather than ticked: the line is right when the screen is drawn, and a
-  // per-minute re-render is a battery decision this unit of work has not made (NFR-1).
   const todayColumn = timeGrid.columns.find((column) => column.key === todayKey);
-  const nowMinute = todayColumn ? (Date.now() - todayColumn.startMs) / 60_000 : undefined;
+  const nowMinute = todayColumn ? (minute - todayColumn.startMs) / 60_000 : undefined;
 
   return (
-    <View style={styles.screen}>
-      <View style={styles.titleRow}>
-        <View style={styles.titleText}>
-          <Text variant="title">{rangeLabel(view, timeGrid.columns, anchorKey)}</Text>
-          <Text variant="caption" tone="muted">
-            {homeTimeZone}
-          </Text>
+    <View style={[styles.screen, { backgroundColor: colour.background }]}>
+      <View style={[styles.board, { borderBottomColor: colour.borderStrong }]}>
+        <View style={styles.titleRow}>
+          <View style={styles.titleText}>
+            <Text variant="title" numeric numberOfLines={1}>
+              {rangeLabel(view, timeGrid.columns, anchorKey)}
+            </Text>
+            <Text variant="caption" tone="muted" caps numberOfLines={1}>
+              {homeTimeZone}
+            </Text>
+          </View>
         </View>
-        <Button
-          label="Today"
-          variant="quiet"
-          disabled={isShowingToday(view, timeGrid.columns, anchorKey, todayKey)}
-          onPress={() => setAnchorKey(snapTo(view, todayKey))}
-        />
-      </View>
 
-      <View style={styles.controlRow}>
-        <View style={styles.switcher} accessibilityRole="tablist">
-          {(['day', 'week', 'month'] as const).map((option) => (
-            <Button
-              key={option}
-              label={VIEW_LABELS[option]}
-              variant={view === option ? 'primary' : 'quiet'}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: view === option }}
-              onPress={() => {
+        <View style={styles.controlRow}>
+          <View style={styles.switcher}>
+            <Segmented
+              label="Calendar view"
+              options={VIEW_OPTIONS}
+              value={view}
+              onChange={(option) => {
                 setAnchorKey(snapTo(option, anchorKey));
                 setView(option);
               }}
             />
-          ))}
-        </View>
-        <View style={styles.pager}>
-          <Button label="Prev" variant="quiet" onPress={() => setAnchorKey(step(-1))} />
-          <Button label="Next" variant="quiet" onPress={() => setAnchorKey(step(1))} />
+          </View>
+          <View style={styles.pager}>
+            <Button label="Prev" variant="quiet" onPress={() => setAnchorKey(step(-1))} />
+            <Button
+              label="Today"
+              variant="primary"
+              disabled={isShowingToday(view, timeGrid.columns, anchorKey, todayKey)}
+              onPress={() => setAnchorKey(snapTo(view, todayKey))}
+            />
+            <Button label="Next" variant="quiet" onPress={() => setAnchorKey(step(1))} />
+            <ThemeSwitch />
+          </View>
         </View>
       </View>
 
@@ -127,8 +140,6 @@ function snapTo(view: View3, key: string): string {
 
 /** 0 = Sunday, 1 = Monday, matching `buildMonthGrid`. FR-15 makes it a setting. */
 const WEEK_STARTS_ON = 1;
-
-const VIEW_LABELS: Record<View3, string> = { day: 'Day', week: 'Week', month: 'Month' };
 
 function civilParts(key: string): [number, number, number] {
   return key.split('-').map(Number) as [number, number, number];
@@ -199,22 +210,28 @@ function format(key: string, options: Intl.DateTimeFormatOptions): string {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colour.background, padding: spacing.sm },
+  screen: { flex: 1 },
+  board: {
+    paddingHorizontal: spacing.sm,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.sm,
+    borderBottomWidth: 2,
+    gap: spacing.sm,
+  },
   titleRow: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'flex-start',
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
-  titleText: { flexShrink: 1 },
+  titleText: { flexShrink: 1, gap: 2 },
   controlRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     flexWrap: 'wrap',
     gap: spacing.xs,
-    paddingVertical: spacing.sm,
   },
-  switcher: { flexDirection: 'row', gap: spacing.xs },
-  pager: { flexDirection: 'row', gap: spacing.xs },
+  switcher: { flexGrow: 1, flexBasis: 220, maxWidth: 320 },
+  pager: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
 });

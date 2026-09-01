@@ -134,12 +134,15 @@ attendance tracking, payment collection.
 
 - **Name: Kairos.** Fixed and in use — Expo `name` "Kairos", slug/scheme `kairos`, bundle id
   `app.kairos.client`. No logo, wordmark, icon or other brand asset exists yet.
-- **`packages/ui/src/tokens.ts` is binding**, confirmed by Dev A this session. The committed
-  spacing, radius, colour and type scales are the visual world; P2 work **extends** them rather
-  than re-picking them. Dark mode lands as a second palette behind the same token names (SSD §10) —
-  no new names, or every component changes twice. `colour.accent` `#2563EB` is not a free choice:
-  it is one step darker than it looks like it should be so that an 11px marker and a white button
-  label both clear WCAG AA, and `packages/ui/test/tokens.test.ts` fails the build if it drifts.
+- **The visual world is Station Time**, recorded in `DESIGN.md` and built in
+  `packages/ui/src/tokens.ts`. It replaced the P1 palette on 2026-09-01 at Dev A's direction,
+  through the Impeccable direction round: the earlier entry here declared the P1 tokens binding,
+  and that decision was reversed the same day. **The tokens are binding now** — P2 work extends
+  them rather than re-picking them, and `DESIGN.md` is the intent while the tokens are the build.
+  Two rules from that world are product-level, not styling: **`field` (the departure-board
+  yellow) is a ground and never a text colour**, and **`accent` (the station red) means _now_ and
+  nothing else**, so it cannot be spent on ordinary actions. `packages/ui/test/tokens.test.ts`
+  asserts every contrast pair on both the day and night boards and fails the build if one drifts.
 - **British English throughout**, in code and in copy — `colour`, `localisation`, `synchronisation`.
   The token names encode this (`colour`, not `color`).
 - **Product terminology to use consistently:** a _Schedule Job_ contains _sessions_, _participants_

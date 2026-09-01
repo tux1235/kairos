@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Easing, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
-import { colour, radius, spacing, typography } from '../tokens';
+import { useColour } from '../theme';
+import { useReducedMotion } from '../motion';
+import { radius, spacing, typography } from '../tokens';
+import type { Palette } from '../tokens';
 import type { TimeGrid, TimeGridColumn, TimeGridHourRow, TimeGridPlacement } from './time-grid';
 
 /**
@@ -18,16 +21,21 @@ const MINUTE_HEIGHT = HOUR_HEIGHT / 60;
 const GUTTER_WIDTH = 56;
 /**
  * A five-minute event is 6dp of real estate, so blocks have a floor: one line of caption text
- * inside its 1dp border and 1dp padding. It is exactly a quarter-hour at `HOUR_HEIGHT`, so a run
- * of quarter-hour slots tiles against its neighbours instead of overlapping them.
+ * inside its border and padding. It is exactly a quarter-hour at `HOUR_HEIGHT`, so a run of
+ * quarter-hour slots tiles against its neighbours instead of overlapping them.
  */
 const MIN_BLOCK_HEIGHT = typography.caption.lineHeight + 4;
-/** Where the view opens when the current time is not on screen (FR-15 makes this a setting). */
-const WORKING_DAY_START_MINUTE = 8 * 60;
 /** Minutes either side of the current-time reading in which an hour label would overlap it. */
 const HOUR_LABEL_CLEARANCE = 20;
+/** Where the view opens when the current time is not on screen (FR-15 makes this a setting). */
+const WORKING_DAY_START_MINUTE = 8 * 60;
 /** Lead-in above the anchor, so the current time does not sit flush against the top edge. */
 const ANCHOR_LEAD_MINUTES = 30;
+/** Hours between the heavier rails. The board stays countable in blocks without being read. */
+const RULE_BLOCK_HOURS = 6;
+/** The Hilfiker sweep: a revolution in 58.5s, then a wait at the top for the minute to arrive. */
+const SWEEP_MS = 58_500;
+const SWEEP_PAUSE_MS = 1_500;
 
 export interface TimeGridViewProps {
   grid: TimeGrid;
@@ -35,7 +43,7 @@ export interface TimeGridViewProps {
   todayKey?: string;
   /**
    * Minutes since local midnight of the current time, when it falls inside `todayKey`'s column.
-   * Drives both the current-time line and where the view opens.
+   * Drives the now rail, the sweep, and where the view opens.
    */
   nowMinute?: number;
   /** BCP 47 tag for headers and clock labels. Defaults to the platform locale. */
@@ -43,7 +51,7 @@ export interface TimeGridViewProps {
 }
 
 /**
- * The day and week views (FR-4): the drawn half of `buildTimeGrid`.
+ * The day and week views (FR-4): the drawn half of `buildTimeGrid`, as a departure board.
  *
  * It renders what the grid decided and makes no time decisions of its own. Everything is
  * positioned on the grid's own minute scale, so a DST day is genuinely shorter or longer than
@@ -51,10 +59,11 @@ export interface TimeGridViewProps {
  * drawn as out-of-day rather than left as empty grid the user could mistake for free time.
  *
  * Hour labels in the gutter come from the first column. Across a DST boundary the later columns
- * carry their own hour lines, which is why the lines are drawn per column and not once behind
+ * carry their own hour rails, which is why the rails are drawn per column and not once behind
  * all of them.
  */
 export function TimeGridView({ grid, todayKey, nowMinute, locale }: TimeGridViewProps) {
+  const colour = useColour();
   const scroller = useRef<ScrollView>(null);
   const columns = grid.columns;
   const bodyMinutes = Math.max(...columns.map((column) => column.lengthMinutes));
@@ -76,8 +85,8 @@ export function TimeGridView({ grid, todayKey, nowMinute, locale }: TimeGridView
   // reading is the one the user asked for, so the hour it lands on gives way.
   const clearOfNow = (row: TimeGridHourRow): boolean =>
     nowMinute === undefined || Math.abs(row.offsetMinute - nowMinute) > HOUR_LABEL_CLEARANCE;
-  // The line's own clock reading, from the column it sits in — never `Date.now()`, which would
-  // disagree with the line by however long the screen has been open.
+  // The rail's own clock reading, from the column it sits in — never `Date.now()`, which would
+  // disagree with the rail by however long the screen has been open.
   const nowLabel =
     todayColumn && nowMinute !== undefined
       ? clock.format(new Date(todayColumn.startMs + nowMinute * 60_000))
@@ -90,32 +99,55 @@ export function TimeGridView({ grid, todayKey, nowMinute, locale }: TimeGridView
   }, [anchorMinute]);
 
   return (
-    <View style={styles.container}>
-      <View style={styles.headerRow}>
+    <View style={[styles.container, { backgroundColor: colour.background }]}>
+      <View
+        style={[
+          styles.headerRow,
+          { borderBottomColor: colour.borderStrong, backgroundColor: colour.surface },
+        ]}
+      >
         <View style={styles.gutter} />
         {columns.map((column) => (
           <ColumnHeader
             key={column.key}
             column={column}
             isToday={column.key === todayKey}
+            colour={colour}
             locale={locale}
           />
         ))}
       </View>
 
       {hasAllDay ? (
-        <View style={styles.allDayRow}>
+        <View
+          style={[
+            styles.allDayRow,
+            { borderBottomColor: colour.border, backgroundColor: colour.surface },
+          ]}
+        >
           <View style={[styles.gutter, styles.allDayGutter]}>
-            <Text variant="caption" tone="muted" numberOfLines={1}>
+            <Text variant="caption" tone="muted" caps numberOfLines={1}>
               All-day
             </Text>
           </View>
           {columns.map((column) => (
-            <View key={column.key} style={styles.allDayCell}>
+            <View
+              key={column.key}
+              style={[
+                styles.allDayCell,
+                column.key === todayKey && { backgroundColor: colour.today },
+              ]}
+            >
               {column.allDay.map((event) => (
                 <View
                   key={event.id}
-                  style={[styles.allDayChip, { backgroundColor: tint(event.colour, 0.14) }]}
+                  style={[
+                    styles.allDayChip,
+                    {
+                      backgroundColor: tint(event.colour, 0.16, colour),
+                      borderLeftColor: event.colour,
+                    },
+                  ]}
                 >
                   <Text variant="caption" numberOfLines={1}>
                     {event.title}
@@ -138,6 +170,7 @@ export function TimeGridView({ grid, todayKey, nowMinute, locale }: TimeGridView
                 key={row.offsetMinute}
                 variant="caption"
                 tone="muted"
+                numeric
                 numberOfLines={1}
                 style={[styles.hourLabel, { top: row.offsetMinute * MINUTE_HEIGHT }]}
               >
@@ -150,42 +183,73 @@ export function TimeGridView({ grid, todayKey, nowMinute, locale }: TimeGridView
               <Text
                 variant="caption"
                 tone="accent"
+                numeric
                 numberOfLines={1}
-                style={[styles.nowLabel, { top: (nowMinute as number) * MINUTE_HEIGHT }]}
+                style={[
+                  styles.nowLabel,
+                  {
+                    top: (nowMinute as number) * MINUTE_HEIGHT,
+                    backgroundColor: colour.background,
+                  },
+                ]}
               >
                 {nowLabel}
               </Text>
             )}
           </View>
 
-          {columns.map((column) => (
-            <View key={column.key} style={styles.column}>
-              {column.hours.map((row) => (
-                <View
-                  key={row.offsetMinute}
-                  style={[styles.hourLine, { top: row.offsetMinute * MINUTE_HEIGHT }]}
-                />
-              ))}
+          {columns.map((column) => {
+            const isToday = column.key === todayKey;
+            return (
+              <View
+                key={column.key}
+                style={[
+                  styles.column,
+                  { borderLeftColor: colour.border },
+                  isToday && { backgroundColor: colour.today },
+                ]}
+              >
+                {column.hours.map((row) => (
+                  <View
+                    key={row.offsetMinute}
+                    style={[
+                      styles.hourLine,
+                      { top: row.offsetMinute * MINUTE_HEIGHT, backgroundColor: colour.border },
+                      // Rank by rule weight, not by colour: every sixth rail is the one the eye
+                      // counts blocks against.
+                      row.hour % RULE_BLOCK_HOURS === 0 && styles.hourLineStrong,
+                    ]}
+                  />
+                ))}
 
-              {column.lengthMinutes < bodyMinutes ? (
-                <View
-                  testID="outside-day"
-                  style={[styles.outsideDay, { top: column.lengthMinutes * MINUTE_HEIGHT }]}
-                />
-              ) : null}
+                {column.lengthMinutes < bodyMinutes ? (
+                  <View
+                    testID="outside-day"
+                    style={[
+                      styles.outsideDay,
+                      {
+                        top: column.lengthMinutes * MINUTE_HEIGHT,
+                        backgroundColor: colour.surfaceMuted,
+                      },
+                    ]}
+                  />
+                ) : null}
 
-              {column.timed.map((placement) => (
-                <EventBlock key={placement.event.id} placement={placement} clock={clock} />
-              ))}
+                {column.timed.map((placement) => (
+                  <EventBlock
+                    key={placement.event.id}
+                    placement={placement}
+                    clock={clock}
+                    colour={colour}
+                  />
+                ))}
 
-              {column.key === todayKey && nowLabel !== undefined ? (
-                <View
-                  accessibilityLabel={`Now, ${nowLabel}`}
-                  style={[styles.nowLine, { top: (nowMinute as number) * MINUTE_HEIGHT }]}
-                />
-              ) : null}
-            </View>
-          ))}
+                {isToday && nowLabel !== undefined ? (
+                  <NowRail minute={nowMinute as number} label={nowLabel} colour={colour} />
+                ) : null}
+              </View>
+            );
+          })}
         </View>
       </ScrollView>
     </View>
@@ -200,13 +264,77 @@ export function initialScrollMinute(nowMinute?: number): number {
   return Math.max(0, (nowMinute ?? WORKING_DAY_START_MINUTE) - ANCHOR_LEAD_MINUTES);
 }
 
+interface NowRailProps {
+  minute: number;
+  label: string;
+  colour: Palette;
+}
+
+/**
+ * Now, as the station clock draws it: one red rail across the day, with a disc that sweeps its
+ * width in 58.5 seconds and then **waits** for the minute to arrive.
+ *
+ * That pause is the whole character of the Hilfiker clock and the only continuous motion in
+ * Kairos. Under Reduce Motion the disc is not drawn at all and the rail simply steps each
+ * minute, which is the honest fallback: the information was always the rail.
+ */
+function NowRail({ minute, label, colour }: NowRailProps) {
+  const reducedMotion = useReducedMotion();
+  const sweep = useRef(new Animated.Value(0)).current;
+
+  useEffect(() => {
+    if (reducedMotion) return;
+    sweep.setValue(0);
+    const loop = Animated.loop(
+      Animated.sequence([
+        Animated.timing(sweep, {
+          toValue: 1,
+          duration: SWEEP_MS,
+          easing: Easing.linear,
+          useNativeDriver: true,
+        }),
+        Animated.delay(SWEEP_PAUSE_MS),
+      ]),
+    );
+    loop.start();
+    return () => loop.stop();
+  }, [reducedMotion, sweep]);
+
+  return (
+    <View
+      accessibilityLabel={`Now, ${label}`}
+      style={[styles.nowRail, { top: minute * MINUTE_HEIGHT }]}
+    >
+      <View style={[styles.nowLine, { backgroundColor: colour.accent }]} />
+      {reducedMotion ? null : (
+        <Animated.View
+          aria-hidden
+          style={[
+            styles.sweep,
+            {
+              backgroundColor: colour.accent,
+              // Percentages are not interpolatable, so the disc travels a distance wider than
+              // any column and is clipped by the rail: it leaves the column at the end of its
+              // revolution, which is exactly when the clock is waiting anyway.
+              transform: [
+                { translateX: sweep.interpolate({ inputRange: [0, 1], outputRange: [0, 400] }) },
+              ],
+            },
+          ]}
+        />
+      )}
+    </View>
+  );
+}
+
 interface ColumnHeaderProps {
   column: TimeGridColumn;
   isToday: boolean;
+  colour: Palette;
   locale?: string;
 }
 
-function ColumnHeader({ column, isToday, locale }: ColumnHeaderProps) {
+function ColumnHeader({ column, isToday, colour, locale }: ColumnHeaderProps) {
   // Civil fields formatted in UTC: the weekday is already decided, and a zone here could only
   // move it by a day.
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(
@@ -214,15 +342,18 @@ function ColumnHeader({ column, isToday, locale }: ColumnHeaderProps) {
   );
 
   return (
-    <View style={styles.headerCell} accessibilityLabel={headerLabel(column, weekday, isToday)}>
-      <Text variant="caption" tone="muted" numberOfLines={1}>
+    <View
+      style={[styles.headerCell, isToday && { backgroundColor: colour.today }]}
+      accessibilityLabel={headerLabel(column, weekday, isToday)}
+    >
+      <Text variant="caption" tone="muted" caps numberOfLines={1}>
         {weekday}
       </Text>
-      <Text variant="heading" tone={isToday ? 'accent' : 'default'} numberOfLines={1}>
+      <Text variant="heading" tone={isToday ? 'accent' : 'default'} numeric numberOfLines={1}>
         {column.day}
       </Text>
       {isToday ? (
-        <Text variant="caption" tone="accent" numberOfLines={1}>
+        <Text variant="caption" tone="accent" caps numberOfLines={1}>
           Today
         </Text>
       ) : null}
@@ -233,9 +364,10 @@ function ColumnHeader({ column, isToday, locale }: ColumnHeaderProps) {
 interface EventBlockProps {
   placement: TimeGridPlacement;
   clock: Intl.DateTimeFormat;
+  colour: Palette;
 }
 
-function EventBlock({ placement, clock }: EventBlockProps) {
+function EventBlock({ placement, clock, colour }: EventBlockProps) {
   const { event, startMinute, endMinute, continuesBefore, continuesAfter } = placement;
   const height = Math.max(MIN_BLOCK_HEIGHT, (endMinute - startMinute) * MINUTE_HEIGHT);
   const width = 100 / placement.columnCount;
@@ -251,12 +383,13 @@ function EventBlock({ placement, clock }: EventBlockProps) {
           height,
           left: `${placement.column * width}%`,
           width: `${width}%`,
-          backgroundColor: tint(event.colour, 0.14),
-          borderColor: tint(event.colour, 0.5),
+          backgroundColor: tint(event.colour, 0.16, colour),
+          borderColor: tint(event.colour, 0.45, colour),
         },
-        // A clipped edge is flat, so an event running into the next day reads as continuing
-        // rather than as one that happens to start at midnight.
-        continuesBefore && styles.blockOpenTop,
+        // The event starts at its top edge, so that is where its calendar's colour is stated at
+        // full strength. A block clipped by midnight loses the edge and the radius, which is how
+        // a continuing event reads as continuing rather than as one that begins at 00:00.
+        continuesBefore ? styles.blockOpenTop : { borderTopWidth: 3, borderTopColor: event.colour },
         continuesAfter && styles.blockOpenBottom,
       ]}
     >
@@ -264,7 +397,7 @@ function EventBlock({ placement, clock }: EventBlockProps) {
         {event.title}
       </Text>
       {height >= MIN_BLOCK_HEIGHT * 2 ? (
-        <Text variant="caption" tone="muted" numberOfLines={1}>
+        <Text variant="caption" tone="muted" numeric numberOfLines={1}>
           {range}
         </Text>
       ) : null}
@@ -291,11 +424,11 @@ const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 /**
  * A calendar colour at low opacity, so an event block carries its calendar's identity while its
- * text stays on the token foreground. Over a near-white surface any hue at these alphas leaves
- * the label far above the 4.5:1 NFR-6 floor, which a filled block in an arbitrary calendar
- * colour could not promise.
+ * text stays on the token foreground. Over either board any hue at these alphas leaves the label
+ * far above the 4.5:1 NFR-6 floor, which a filled block in an arbitrary calendar colour could
+ * not promise — and it keeps the only saturated red on the board the one that means *now*.
  */
-function tint(value: string, alpha: number): string {
+function tint(value: string, alpha: number, colour: Palette): string {
   if (!HEX.test(value)) return colour.surfaceMuted;
   const hex = value.slice(1);
   const full = hex.length === 3 ? hex.replace(/./g, (char) => char + char) : hex;
@@ -304,29 +437,16 @@ function tint(value: string, alpha: number): string {
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: colour.background },
-  headerRow: {
-    flexDirection: 'row',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colour.border,
-  },
-  headerCell: {
-    flex: 1,
-    minWidth: 0,
-    alignItems: 'center',
-    paddingVertical: spacing.xs,
-  },
+  container: { flex: 1 },
+  headerRow: { flexDirection: 'row', borderBottomWidth: 2 },
+  headerCell: { flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: spacing.xs },
   gutter: { width: GUTTER_WIDTH },
-  allDayRow: {
-    flexDirection: 'row',
-    borderBottomWidth: StyleSheet.hairlineWidth,
-    borderBottomColor: colour.border,
-    backgroundColor: colour.surface,
-  },
+  allDayRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
   allDayGutter: { paddingVertical: spacing.xs, paddingRight: spacing.xs, alignItems: 'flex-end' },
   allDayCell: { flex: 1, minWidth: 0, padding: 2, gap: 2 },
   allDayChip: {
     borderRadius: radius.sm,
+    borderLeftWidth: 3,
     paddingHorizontal: spacing.xs,
     paddingVertical: 1,
   },
@@ -335,36 +455,20 @@ const styles = StyleSheet.create({
   hourLabel: {
     position: 'absolute',
     right: spacing.xs,
-    // Half a line up, so the label sits on its hour line rather than under it.
+    // Half a line up, so the label sits on its hour rail rather than under it.
     marginTop: -typography.caption.lineHeight / 2,
   },
   nowLabel: {
     position: 'absolute',
     right: spacing.xs,
     marginTop: -typography.caption.lineHeight / 2,
-    backgroundColor: colour.background,
     paddingHorizontal: 2,
+    fontWeight: '700',
   },
-  column: {
-    flex: 1,
-    minWidth: 0,
-    borderLeftWidth: StyleSheet.hairlineWidth,
-    borderLeftColor: colour.border,
-  },
-  hourLine: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    height: StyleSheet.hairlineWidth,
-    backgroundColor: colour.border,
-  },
-  outsideDay: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    bottom: 0,
-    backgroundColor: colour.surfaceMuted,
-  },
+  column: { flex: 1, minWidth: 0, borderLeftWidth: StyleSheet.hairlineWidth },
+  hourLine: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
+  hourLineStrong: { height: 1 },
+  outsideDay: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   block: {
     position: 'absolute',
     overflow: 'hidden',
@@ -376,11 +480,7 @@ const styles = StyleSheet.create({
   blockOpenTop: { borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTopWidth: 0 },
   blockOpenBottom: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, borderBottomWidth: 0 },
   blockTitle: { fontWeight: typography.label.fontWeight },
-  nowLine: {
-    position: 'absolute',
-    left: 0,
-    right: 0,
-    height: 2,
-    backgroundColor: colour.accent,
-  },
+  nowRail: { position: 'absolute', left: 0, right: 0, overflow: 'hidden' },
+  nowLine: { height: 2 },
+  sweep: { position: 'absolute', left: -3, top: -2, width: 6, height: 6, borderRadius: 3 },
 });

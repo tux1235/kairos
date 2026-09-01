@@ -1,7 +1,8 @@
 import { useMemo } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
-import { colour, radius, spacing, typography } from '../tokens';
+import { useColour } from '../theme';
+import { spacing, typography } from '../tokens';
 import type { MonthDayCell, MonthGrid } from './month-grid';
 
 export interface MonthViewProps {
@@ -15,10 +16,14 @@ export interface MonthViewProps {
 }
 
 /**
- * A static month. It renders what `buildMonthGrid` decided and makes no time-zone decisions of
- * its own; paging, gestures and the event editor arrive in P2.
+ * A static month, set as a board: tracked uppercase weekday labels over a ruled grid, day
+ * numbers in tabular figures so the columns hold their place, and today on the poster tint.
+ *
+ * It renders what `buildMonthGrid` decided and makes no time-zone decisions of its own; paging,
+ * gestures and the event editor arrive in P2.
  */
 export function MonthView({ grid, todayKey, maxEventsPerCell = 3, locale }: MonthViewProps) {
+  const colour = useColour();
   const weekdayLabels = useMemo(
     () => weekdayNames(grid.weekStartsOn, locale),
     [grid.weekStartsOn, locale],
@@ -26,10 +31,10 @@ export function MonthView({ grid, todayKey, maxEventsPerCell = 3, locale }: Mont
 
   return (
     <View style={styles.container}>
-      <View style={styles.weekdayRow}>
+      <View style={[styles.weekdayRow, { borderBottomColor: colour.borderStrong }]}>
         {weekdayLabels.map((label) => (
           <View key={label} style={styles.weekdayCell}>
-            <Text variant="caption" tone="muted">
+            <Text variant="caption" tone="muted" caps numberOfLines={1}>
               {label}
             </Text>
           </View>
@@ -59,28 +64,37 @@ interface DayCellProps {
 }
 
 function DayCell({ day, isToday, maxEvents }: DayCellProps) {
+  const colour = useColour();
   const shown = day.events.slice(0, maxEvents);
   const hidden = day.events.length - shown.length;
 
   return (
     <View
-      style={[styles.day, day.inDisplayedMonth ? null : styles.dayOutside]}
+      style={[
+        styles.day,
+        { borderColor: colour.border, backgroundColor: colour.surface },
+        !day.inDisplayedMonth && { backgroundColor: colour.surfaceMuted },
+        isToday && { backgroundColor: colour.today },
+      ]}
       accessibilityLabel={cellLabel(day, isToday)}
     >
       <View style={styles.dayHeader}>
-        <Text variant="label" tone={day.inDisplayedMonth ? 'default' : 'muted'}>
+        <Text
+          variant="label"
+          tone={isToday ? 'accent' : day.inDisplayedMonth ? 'default' : 'muted'}
+          numeric
+        >
           {day.day}
         </Text>
         {isToday ? (
-          <Text variant="caption" tone="accent">
+          <Text variant="caption" tone="accent" caps>
             Today
           </Text>
         ) : null}
       </View>
 
       {shown.map((event) => (
-        <View key={event.id} style={styles.chip}>
-          <View style={[styles.chipDot, { backgroundColor: event.colour }]} />
+        <View key={event.id} style={[styles.chip, { borderLeftColor: event.colour }]}>
           <Text variant="caption" numberOfLines={1} style={styles.chipLabel}>
             {event.title}
           </Text>
@@ -88,7 +102,7 @@ function DayCell({ day, isToday, maxEvents }: DayCellProps) {
       ))}
 
       {hidden > 0 ? (
-        <Text variant="caption" tone="muted">
+        <Text variant="caption" tone="muted" numeric>
           +{hidden} more
         </Text>
       ) : null}
@@ -114,27 +128,19 @@ function weekdayNames(weekStartsOn: number, locale?: string): string[] {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  weekdayRow: { flexDirection: 'row', paddingBottom: spacing.xs },
+  weekdayRow: { flexDirection: 'row', paddingBottom: spacing.xs, borderBottomWidth: 2 },
   weekdayCell: { flex: 1, alignItems: 'center' },
   week: { flex: 1, flexDirection: 'row' },
   day: {
     flex: 1,
     minWidth: 0,
     borderWidth: StyleSheet.hairlineWidth,
-    borderColor: colour.border,
-    backgroundColor: colour.surface,
     padding: spacing.xs,
     gap: 2,
   },
-  dayOutside: { backgroundColor: colour.surfaceMuted },
   dayHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  chip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.xs / 2,
-    borderRadius: radius.sm,
-    paddingHorizontal: 2,
-  },
-  chipDot: { width: 6, height: 6, borderRadius: 3 },
+  // The calendar's colour states itself as a rule down the leading edge rather than as a dot:
+  // the same edge the time grid puts on the top of a block, turned for a list.
+  chip: { borderLeftWidth: 3, paddingLeft: spacing.xs / 2, borderRadius: 1 },
   chipLabel: { flexShrink: 1, lineHeight: typography.caption.lineHeight },
 });

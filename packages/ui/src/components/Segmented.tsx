@@ -1,0 +1,124 @@
+import { useEffect, useRef, useState } from 'react';
+import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
+import { Text } from './Text';
+import { useColour } from '../theme';
+import { duration, radius, spacing } from '../tokens';
+
+export interface SegmentedOption<T extends string> {
+  value: T;
+  label: string;
+}
+
+export interface SegmentedProps<T extends string> {
+  options: readonly SegmentedOption<T>[];
+  value: T;
+  onChange: (value: T) => void;
+  /** Announced as the group's purpose, e.g. "Calendar view". */
+  label: string;
+}
+
+/**
+ * One connected control, the way a station board offers its few destinations: a ruled box divided
+ * into cells, the live cell on the departure-board yellow.
+ *
+ * The indicator **slides** between cells rather than cutting, which is the whole difference
+ * between a control that feels mechanical and one that feels like a switch being thrown. It is
+ * the only place in the product where a fill is animated, and it moves in `duration.base`.
+ *
+ * Selection is carried by the fill *and* by the label's weight and `aria-selected`, never by
+ * colour alone (NFR-6).
+ */
+export function Segmented<T extends string>({
+  options,
+  value,
+  onChange,
+  label,
+}: SegmentedProps<T>) {
+  const colour = useColour();
+  const [cellWidth, setCellWidth] = useState(0);
+  const index = Math.max(
+    0,
+    options.findIndex((option) => option.value === value),
+  );
+  const offset = useRef(new Animated.Value(0)).current;
+  const settled = useRef(false);
+
+  useEffect(() => {
+    const target = index * cellWidth;
+    // The first paint places the indicator; only later changes are worth animating, or the
+    // control slides in from the left every time the screen mounts.
+    if (!settled.current) {
+      settled.current = true;
+      offset.setValue(target);
+      return;
+    }
+    Animated.timing(offset, {
+      toValue: target,
+      duration: duration.base,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [index, cellWidth, offset]);
+
+  return (
+    <View
+      accessibilityRole="tablist"
+      accessibilityLabel={label}
+      style={[styles.group, { borderColor: colour.border, backgroundColor: colour.surface }]}
+      onLayout={(event) => setCellWidth(event.nativeEvent.layout.width / options.length)}
+    >
+      {cellWidth > 0 ? (
+        <Animated.View
+          // Decorative: the selected cell already announces itself through `aria-selected`.
+          aria-hidden
+          style={[
+            styles.indicator,
+            {
+              width: cellWidth,
+              backgroundColor: colour.field,
+              transform: [{ translateX: offset }],
+            },
+          ]}
+        />
+      ) : null}
+
+      {options.map((option) => {
+        const selected = option.value === value;
+        return (
+          <Pressable
+            key={option.value}
+            accessibilityRole="tab"
+            // `aria-selected` rather than `accessibilityState`: `react-native-web` maps the
+            // `disabled` state but silently drops `selected`, which would leave the live view
+            // unannounced on the target most likely to be read with a screen reader.
+            aria-selected={selected}
+            onPress={() => onChange(option.value)}
+            style={styles.cell}
+          >
+            <Text variant="label" tone={selected ? 'onField' : 'muted'} caps numberOfLines={1}>
+              {option.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  group: {
+    flexDirection: 'row',
+    borderWidth: 1,
+    borderRadius: radius.md,
+    overflow: 'hidden',
+    minHeight: 44,
+  },
+  indicator: { position: 'absolute', top: 0, bottom: 0, left: 0 },
+  cell: {
+    flex: 1,
+    minWidth: 0,
+    paddingHorizontal: spacing.sm,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+});
