@@ -9,7 +9,8 @@
     "web": "expo start --web --port 8082",
     "build:web": "expo export --platform web --output-dir dist",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint app src"
+    "test": "vitest run",
+    "lint": "eslint app src test"
   },
   "dependencies": {
     "@expo/metro-runtime": "~57.0.14",
@@ -31,8 +32,12 @@
   },
   "devDependencies": {
     "@react-native/metro-config": "0.86.3",
+    "@testing-library/dom": "^10.4.0",
+    "@testing-library/react": "^16.1.0",
     "@types/react": "^19.1.1",
+    "jsdom": "^25.0.1",
     "react-native-worklets": "0.10.1",
-    "typescript": "^5.7.2"
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
   }
 }
