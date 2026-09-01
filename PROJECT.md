@@ -16,8 +16,11 @@
 > **Golden rule:** commit + push this file after any work; fetch it before any session.
 > A session that changes code but not `PROJECT.md` is incomplete.
 
-Last updated: 2026-09-01 (session end) — everything is on `main` (`a1c6e5a`), linear, one commit
+Last updated: 2026-09-01 (session end) — everything is on `main`, linear, one commit
 per issue. Dev B's Supabase + RLS work and Dev A's P1 shell / P2 test harness are both in.
+**Dev A started P2:** the day/week _time-grid layout engine_ has landed (logic + 31 tests) on
+branch `a/p2-time-grid-engine`, **open as PR #4 and not yet merged**. The views that draw it are
+not written: **Impeccable is now installed** and a session restart is all that stands in the way.
 Dev A's two merged branches were deleted; `abc/p0-scaffold-monorepo` and Dev B's two remain and
 are safe to delete. **`main` is the only source of truth now — branch from it, not from a peer.**
 GitHub PRs #1 and #2 (Dev B's RLS + auth work) were closed unmerged, not merged — their commits
@@ -43,24 +46,29 @@ Dev C's recurrence suite. **Dev A's P1 build work is done; the exit is cross-str
 
 ### Still open from P0
 
-- [ ] GitHub _applied_: labels + milestones P0–P7, branch protection. `gh` 2.98.0 is now installed
-      but **not authenticated** — run `gh auth login` first, then apply `.github/labels.yml`.
+- [ ] GitHub _applied_: labels + milestones P0–P7, branch protection. `gh` is installed **and now
+      authenticated** as `tux1235` (scopes `repo`, `workflow`, `read:org`, `gist`) — the earlier
+      "not authenticated" note is stale. Nothing stops `gh label create` from `.github/labels.yml`,
+      the milestones, or branch protection now; they are simply not applied yet.
 - [ ] Competitor research: 3 apps each, one "worth stealing" issue each. **Human task.**
 - [ ] ADR-001, ADR-002 and ADR-004 written but **not ratified**.
 
 ### What is actually verified green
 
-`pnpm verify` = format + lint + typecheck + test. **144 tests, all passing** — 96 at P0, plus 13
-from Dev B's RLS migration and 35 from the client's grid, components and tokens.
+`pnpm verify` = format + lint + typecheck + test. **175 tests, all passing** — 144 as of last
+session, plus 31 for the new day/week time-grid engine. Lint, typecheck, `pnpm test` and the web
+bundle are all green. ⚠️ **`pnpm format:check` fails repo-wide (78 files) on a Windows checkout**
+— that is the pre-existing missing-`.gitattributes` debt listed below, not new breakage; files
+touched this session are LF and pass Prettier individually.
 
-| Package              | Tests | Covers                                                                                 |
-| -------------------- | ----- | -------------------------------------------------------------------------------------- |
-| `packages/core`      | 35    | Time-zone/DST golden files. **100% coverage** — the 90% NFR-8 gate is a build failure. |
-| `packages/contracts` | 10    | Schema compiles, fixtures validate, OpenAPI parses, operationIds unique.               |
-| `packages/db`        | 22    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.   |
-| `services/api`       | 9     | Routes, range validation, degraded health, 502 when the solver is down.                |
-| `services/solver`    | 33    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle.   |
-| `packages/ui`        | 35    | Grid bucketing (DST, viewer zone, density) + component behaviour, a11y, tokens.        |
+| Package              | Tests | Covers                                                                                     |
+| -------------------- | ----- | ------------------------------------------------------------------------------------------ |
+| `packages/core`      | 35    | Time-zone/DST golden files. **100% coverage** — the 90% NFR-8 gate is a build failure.     |
+| `packages/contracts` | 10    | Schema compiles, fixtures validate, OpenAPI parses, operationIds unique.                   |
+| `packages/db`        | 22    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.       |
+| `services/api`       | 9     | Routes, range validation, degraded health, 502 when the solver is down.                    |
+| `services/solver`    | 33    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle.       |
+| `packages/ui`        | 66    | Month + time grid (DST, viewer zone, overlap, density), component behaviour, a11y, tokens. |
 
 **The web bundle is now a CI step.** `pnpm --filter @kairos/mobile build:web` bundles every
 route and statically renders it; CI runs it after `pnpm test`, because `pnpm test` never bundles
@@ -70,11 +78,11 @@ and a Metro-level break would otherwise go green.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                | Now working on                                          | Blocked by                                  |
-| ---------- | ----- | --------------------- | ------------------------------------------------------- | ------------------------------------------- |
-| Client     | Dev A | **P1 built + tested** | P2 views (day/week)                                     | Dev B — signed-in `home_tz` for the P1 exit |
-| Platform   | Dev B | in progress           | P1 Supabase live, Google auth verified; Apple auth next | Dev C review on the RLS migration           |
-| Scheduling | Dev C | scaffolded            | P1 RRULE engine on core                                 | —                                           |
+| Stream     | Owner | Status         | Now working on                                          | Blocked by                                                                           |
+| ---------- | ----- | -------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| Client     | Dev A | **P2 started** | P2 day/week: engine in PR #4, views next                | Restart the session so Impeccable loads; Dev B — signed-in `home_tz` for the P1 exit |
+| Platform   | Dev B | in progress    | P1 Supabase live, Google auth verified; Apple auth next | Dev C review on the RLS migration                                                    |
+| Scheduling | Dev C | scaffolded     | P1 RRULE engine on core                                 | —                                                                                    |
 
 > **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`** (from commit authorship). **Dev C is
 > still unassigned and has committed nothing since P0** — no `c/` branch exists.
@@ -87,11 +95,17 @@ and a Metro-level break would otherwise go green.
 
 _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next units of work._
 
-- **Client (Dev A):** _P1 shell, tokens, month view and the test harness are done._
-  1. `[P1][FR-4]` Render the **signed-in** user's `home_tz` instead of the hard-coded fixture zone.
+- **Client (Dev A):** _P1 shell, tokens, month view, the test harness and the P2 time-grid
+  **engine** are done. `buildTimeGrid` in `packages/ui/src/calendar/time-grid.ts` covers hour
+  rows, event geometry and overlap resolution for 1/3/7-day runs, 31 tests._
+  1. `[P2][FR-4]` **Draw** the day and week views on `buildTimeGrid`. **Ready — start here.**
+     Impeccable is installed; restart the session so it loads, then `/impeccable init` (writes
+     `PRODUCT.md`, offers `DESIGN.md`) before the first design decision. Kairos is an **Operate**
+     surface. Also needs a week-start rule: `buildTimeGrid` takes an explicit first day and does
+     **not** align to a week, so the week view must derive its own start (month grid's
+     `weekStartsOn` is the precedent). Merge PR #4 first, or branch from it.
+  2. `[P1][FR-4]` Render the **signed-in** user's `home_tz` instead of the hard-coded fixture zone.
      **Blocked on Dev B's auth** — pick up the moment it lands; this is the last of Dev A's P1 exit.
-  2. `[P2][FR-4]` Day and week views. Both need a _time-grid_ layer (hour rows, event geometry,
-     overlap resolution) the month grid does not have — that layer is the real unit of work.
   3. `[P2][FR-15]` The event editor, on top of that time grid.
 - **Platform (Dev B):**
   1. `[P1][FR-1]` Supabase project + auth. **Partly done:** project live at
@@ -116,11 +130,34 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
 ## Open decisions needing all three
 
 - **Assign Dev A / Dev B / Dev C by name**, then replace the `@dev-a`/`@dev-b`/`@dev-c` placeholders in `.github/CODEOWNERS` and enable branch protection.
+- **Impeccable is installed at _user_ scope, but CLAUDE.md §5 now binds the whole repo.** Dev B
+  and Dev C do not have it. The repo has no `.claude/` directory at all. Either commit a
+  `.claude/settings.json` declaring `extraKnownMarketplaces` + `enabledPlugins` so everyone gets
+  it on clone (it also pulls in 2 hooks and 4 agents for them — a real change to their harness,
+  hence all three), or narrow §5 to say design work is Dev A's alone. **Do not leave it as is:
+  a rule the other two cannot follow is worse than no rule.**
 - **Ratify ADR-001, ADR-002 and ADR-004.** ADR-004 (`apps/web` is the Expo Router web target, not
   a second app) commits the team to one component tree for mobile and web.
 - Find one real school / club / team as the P4 validation partner (do this in week one).
 - Record the part-time effort multiplier against the SSD's ~23 focused weeks.
 - P1: keep the hand-rolled `Intl`-based time layer, or adopt Temporal / Luxon before the RRULE engine is built on top of it.
+
+## Design work goes through Impeccable — now installed
+
+**Every design decision in this repo — visual design, layout, spacing, type, colour, tokens,
+component appearance, dark mode — goes through the Impeccable skill (CLAUDE.md §5).**
+
+**Installed 2026-09-01:** `impeccable@impeccable` v4.1.2, user scope, enabled, from the
+`pbakaus/impeccable` marketplace (Apache 2.0). It brings 1 skill, 4 agents and 2 harness hooks
+(`PostToolUse`, `Stop`); ~527 tokens always-on. **It loads at session start, so the session that
+installed it cannot use it — restart first.**
+
+Kairos is an **Operate** surface in Impeccable's terms: the visitor completes a task, so
+scanability, consistency and native expectations outrank expression.
+
+**This unblocks** `[P2][FR-4]` day/week views, `[P2]` dark mode, and the `colour.today` decision.
+**Before the first design PR:** run `/impeccable init`, which writes `PRODUCT.md` and offers
+`DESIGN.md`. ⚠️ `PRODUCT.md` is **not** this file — one letter apart. Keep them separate.
 
 ## Design-system changes
 
@@ -141,6 +178,19 @@ were all created at P0 and are unchanged since; the files and git hold the detai
 
 ## Known problems / debt
 
+- **`buildTimeGrid` has no renderer, so nothing exercises it on screen.** The engine is verified
+  by unit tests only; its geometry has never been drawn. The views are the next unit of work.
+- **`buildTimeGrid` does not align to a week.** It takes an explicit first day; the caller picks
+  the week start. Deliberate (the day and 3-day views have no week to align to), but it means
+  `weekStartsOn` now lives in `buildMonthGrid` only. If the week view wants it, promote it then —
+  don't add it speculatively.
+- **Hour rows step by one _real_ hour**, so in a zone whose DST shift is not a whole hour
+  (Lord Howe, +30 min) the row labels drift off the hour for part of the day. Correct for every
+  zone Kairos targets today; tested for Europe/Zagreb only. Revisit if such a zone matters.
+- **The month grid and the time grid each own a copy of the civil-date helpers**
+  (`civilKey`/`civilAt`/`civilDayNumber`/`localDayNumber`). Duplication is deliberate for now —
+  the natural home is `packages/core`, which is Dev C's (CLAUDE.md §1). **Issue for Dev C: take
+  the day-bucketing helpers into `packages/core`,** as `month-grid.ts` already anticipated.
 - **The client fixture hand-copies the `@kairos/db` seed** (`apps/mobile/src/fixtures/calendar.ts`),
   because `@kairos/db` imports `node:fs` and Metro cannot bundle it. Nothing detects drift.
   **Issue for Dev B: expose a browser-safe `@kairos/db/seed` subpath.**
@@ -149,9 +199,10 @@ were all created at P0 and are unchanged since; the files and git hold the detai
 - **jsdom cannot check the type scale**: RNW's base rule sets the `font` shorthand, which jsdom
   will not let a `font-size` longhand override. Asserted against the token table instead.
 - **`colour.today` is defined but unused** — `MonthView` draws today with `tone="accent"`. Wire it
-  up or drop it. Dev A, P2.
+  up or drop it. Dev A, P2. A design decision, not a cleanup — take it through Impeccable.
 - **Dark mode is not in the tokens.** `colour` is a single light palette. P2 adds the second
   palette behind the same token names (SSD §10) — no new names, or every component changes twice.
+  Take it through Impeccable.
 - **Only the first instance of the recurring seed event is shown.** The client will not hand-roll
   RRULE expansion; it renders one instance until Dev C's `packages/core` engine lands.
 - **The solver stub enforces only 3 of 5 hard constraints.** `resource_capacity` and
