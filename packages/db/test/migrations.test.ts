@@ -69,6 +69,29 @@ describe('migration hygiene (SSD §7.3)', () => {
   });
 });
 
+describe('row level security (SSD §12.2)', () => {
+  // The six tables 0001 created. group/resource/schedule_job/etc. arrive with the phases that
+  // use them (P4/P5/P6) and bring their own RLS policies at that point — not this list.
+  const p0Tables = [
+    'app_user',
+    'account_connection',
+    'calendar',
+    'event',
+    'event_exception',
+    'participant',
+  ];
+
+  const rls = read('0002_rls_policies.sql').toLowerCase();
+
+  it.each(p0Tables)('enables row level security on %s', (table) => {
+    expect(rls).toMatch(new RegExp(`alter table ${table} enable row level security`));
+  });
+
+  it.each(p0Tables)('defines at least one policy on %s', (table) => {
+    expect(rls).toMatch(new RegExp(`create policy \\w+ on ${table}\\b`));
+  });
+});
+
 describe('development seed', () => {
   it('belongs to one user and references only real calendars', () => {
     const calendarIds = new Set(seedCalendars.map((calendar) => calendar.id));

@@ -16,7 +16,7 @@
 > **Golden rule:** commit + push this file after any work; fetch it before any session.
 > A session that changes code but not `PROJECT.md` is incomplete.
 
-Last updated: 2026-08-18 by the P0 shared session (all three streams) — monorepo scaffolded, contracts drafted, services runnable
+Last updated: 2026-09-01 by Dev B (P1) — RLS policies drafted on `packages/db` for the P0 core tables
 
 ---
 
@@ -48,13 +48,16 @@ pointing at ADR-003. **Do not record P0 as closed until the P1 shell satisfies t
 
 ### What is actually verified green
 
-`pnpm verify` = format + lint + typecheck + test. **96 tests, all passing.**
+`pnpm verify` = format + lint + typecheck + test. **109 tests, all passing** (was 96 — `packages/db`
+gained 13 with the RLS migration below). `packages/db` lint/typecheck/test reverified on this
+branch 2026-09-01; the repo-wide `format:check` fails on this Windows checkout on unrelated files
+due to CRLF vs. Prettier's LF default — see Known problems, not introduced by this change.
 
 | Package              | Tests | Covers                                                                                 |
 | -------------------- | ----- | -------------------------------------------------------------------------------------- |
 | `packages/core`      | 35    | Time-zone/DST golden files. **100% coverage** — the 90% NFR-8 gate is a build failure. |
 | `packages/contracts` | 10    | Schema compiles, fixtures validate, OpenAPI parses, operationIds unique.               |
-| `packages/db`        | 9     | Migration hygiene (additive-only, `timestamptz`-only), seed integrity.                 |
+| `packages/db`        | 22    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.   |
 | `services/api`       | 9     | Routes, range validation, degraded health, 502 when the solver is down.                |
 | `services/solver`    | 33    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle.   |
 
@@ -65,7 +68,7 @@ pointing at ADR-003. **Do not record P0 as closed until the P1 shell satisfies t
 | Stream     | Owner | Status     | Now working on            | Blocked by |
 | ---------- | ----- | ---------- | ------------------------- | ---------- |
 | Client     | Dev A | scaffolded | P1 shell (Expo init)      | —          |
-| Platform   | Dev B | scaffolded | P1 Supabase + real schema | —          |
+| Platform   | Dev B | in progress | P1 RLS drafted, branch `b/p1-schema-rls-policies` | needs A+C review |
 | Scheduling | Dev C | scaffolded | P1 RRULE engine on core   | —          |
 
 > Names not yet assigned. **Immediate action (SSD §12.5): assign A/B/C by name and record here.**
@@ -82,8 +85,14 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
   2. `[P1][FR-15]` Design tokens and the first `packages/ui` components (nobody else creates a `Button`).
   3. `[P1][FR-4]` Static month view on the `@kairos/db` seed fixtures, including a 40-event day.
 - **Platform (Dev B):**
-  1. `[P1][FR-1]` Supabase project + auth (magic link, Apple, Google).
-  2. `[P1]` `0002_*.sql`: the remaining SSD §6.4 entities + RLS policies.
+  1. `[P1][FR-1]` Supabase project + auth (magic link, Apple, Google). **Blocked on a human with
+     cloud credentials** — an assistant session cannot create the hosted project or register
+     Apple/Google OAuth apps. Next person: create the project, then wire `SUPABASE_URL` /
+     `SUPABASE_ANON_KEY` into `services/api`.
+  2. `[P1][NFR-10]` **Done, pending review:** `0002_rls_policies.sql` — RLS + policies for all six
+     P0 tables (branch `b/p1-schema-rls-policies`). Wording corrected: the old phrasing
+     ("remaining SSD §6.4 entities + RLS") overstated scope — `0001_init.sql` already defers
+     `group`/`resource`/`schedule_job`/etc. to P4/P5/P6, each bringing its own policies.
   3. `[P1]` Generate API types from `openapi.yaml`; add the OpenAPI breaking-change diff to CI.
 - **Scheduling (Dev C):**
   1. `[P1][FR-5][NFR-3]` RRULE expansion engine on top of the time-zone layer.
@@ -111,6 +120,10 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
 - **2026-08-18 — `packages/db/migrations/0001_init.sql` created.** Tier-0 calendar core only
   (`app_user`, `account_connection`, `calendar`, `event`, `event_exception`, `participant`).
   Named `app_user` because `user` is reserved in Postgres — a naming detail, not a model change.
+- **2026-09-01 — `packages/db/migrations/0002_rls_policies.sql` drafted, NOT yet merged.**
+  Enables RLS + ownership/self-access policies for all six 0001 tables (SSD §12.2), additive-only.
+  Needs sign-off from **all three developers** (CLAUDE.md §2) — on branch
+  `b/p1-schema-rls-policies`, open for review from Dev A and Dev C.
 
 ## Known problems / debt
 
@@ -126,6 +139,14 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
   `packages/contracts/src/types.ts` are kept honest by a drift test, not by codegen.
 - SSD §8.3 "Section 9" → "Section 10" typo: **fixed** in this PR.
 - `Kairos-SSD.docx` at the repo root: **resolved** — gitignored, not in the tree.
+- **No `.gitattributes`.** Windows checkouts (`core.autocrlf=true`, the Git default) get CRLF
+  everywhere, so `pnpm format:check` fails repo-wide against Prettier's LF default. Reproduces on
+  a clean clone, not caused by this session. Fix: repo-root `.gitattributes` (`* text=auto
+  eol=lf`). Flagged for Dev B, not applied here to keep this branch to one issue (CLAUDE.md §7).
+- **`0002_rls_policies.sql` needs Supabase, not vanilla Postgres** — policies call `auth.uid()`,
+  which `infra/docker-compose.yml`'s plain `postgres:16-alpine` doesn't have. Verified via the
+  string-based hygiene tests instead (`pnpm --filter @kairos/db test`, 22/22 green); real
+  execution waits on the hosted Supabase project (Dev B issue 1 above).
 
 ---
 
