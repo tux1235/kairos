@@ -16,7 +16,7 @@
 > **Golden rule:** commit + push this file after any work; fetch it before any session.
 > A session that changes code but not `PROJECT.md` is incomplete.
 
-Last updated: 2026-09-01 by Dev B (P1) — Supabase project live, Google auth verified working; RLS policies drafted (PR #1, pending review)
+Last updated: 2026-09-01 by Dev B (P1) — opened PR #3 (`abc/p0-scaffold-monorepo` → `main`), which had sat 14 days with no PR and was blocking PR #1 and PR #2 from ever reaching `main`
 
 ---
 
@@ -130,6 +130,19 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
 
 ## Known problems / debt
 
+- **PR chain to `main` was broken — PR #3 now opened to fix it.** `abc/p0-scaffold-monorepo`
+  (the whole P0 scaffold: contracts, migration, `packages/core`, GitHub config) had no PR against
+  `main` for 14 days — past the 2-day branch-life convention (CLAUDE.md Conventions). PR #1 (RLS)
+  targets `abc/p0-scaffold-monorepo`, and PR #2 (this branch, Supabase/Google auth) targets PR #1
+  — so neither could ever land on `main` until the base branch did. Opened
+  **[PR #3](https://github.com/tux1235/kairos/pull/3)** (`abc/p0-scaffold-monorepo` → `main`) this
+  session. Merge order matters: **#3 first, then #1, then #2** — all three still need the
+  all-hands review CLAUDE.md §2 requires for `packages/contracts` + `packages/db`.
+- **Three divergent `PROJECT.md` versions currently exist** — this file (Dev B), `main`'s (stale,
+  pre-P0), and `a/p1-001-client-shell`'s (Dev A, no PR yet). Dev A's branch forked from
+  `c0be530` before the RLS/Supabase work existed, so its `PROJECT.md` doesn't know about PR #1/#2
+  and separately declares P0 closed. **Whoever merges next will hit a real conflict here** — read
+  all three before resolving, don't just take the latest timestamp.
 - **P0 exit criterion is not fully met** — see ADR-003. Top of Dev A's list.
 - **GitHub is configured in files but not applied**: labels, milestones and branch protection
   still need `gh label create` / `gh api` runs, and real handles in CODEOWNERS.
