@@ -16,15 +16,17 @@
 > **Golden rule:** commit + push this file after any work; fetch it before any session.
 > A session that changes code but not `PROJECT.md` is incomplete.
 
-Last updated: 2026-09-01 (session end, second sitting) — everything is on `main`, linear, one commit per issue.
-**PR #4 is merged**, so the time-grid engine is on `main`. **Dev A's `[P2][FR-4]` day and week
-views are now drawn on it** — `TimeGridView` in `packages/ui`, wired into a Day/Week/Month
-calendar screen — on branch `a/p2-day-week-views`. **Impeccable was used for the first time this
-session:** `/impeccable init` wrote **`PRODUCT.md`** at the repo root, and a full direction round
-then **replaced the P1 visual world** — the client now ships _Station Time_ with a day and night
-board and an appearance toggle, recorded in **`DESIGN.md`** (see the design section below). PR #5 (`.claude/settings.json`, declaring Impeccable to the team) is **still open and
-unmerged** — it is independent of this work. **`main` is the only source of truth — branch from
-it, not from a peer.** PRs #1 and #2 were closed unmerged; #3 and #4 merged through GitHub.
+Last updated: 2026-09-01 (session end, third sitting) — everything is on `main`, linear, one commit per issue.
+**PR #6 is merged**, so Dev A's `[P2][FR-4]` day and week views and the _Station Time_ visual
+world are both on `main`: `TimeGridView` in `packages/ui`, a Day/Week/Month calendar screen in
+`apps/mobile`, a day and a night board with an appearance toggle, and `DESIGN.md` recording all
+of it. **`apps/mobile` now has a test harness** — the screen's view switching, paging and
+week-start snap were the last unguarded logic in the client, and the paging bug that shipped
+past the unit tests last sitting is now a failing test if it ever returns. PR #5
+(`.claude/settings.json`, declaring Impeccable to the team) is **still open and unmerged** — it
+is independent of this work and still needs all three. **`main` is the only source of truth —
+branch from it, not from a peer.** PRs #1 and #2 were closed unmerged; #3, #4 and #6 merged
+through GitHub.
 
 ---
 
@@ -54,12 +56,14 @@ Dev C's recurrence suite. **Dev A's P1 build work is done; the exit is cross-str
 
 ### What is actually verified green
 
-`pnpm verify` = format + lint + typecheck + test. **215 tests, all passing** — 175 at the start
-of the day, plus 18 for the day/week views and the week-start rule, plus 22 for the redesign
-(both palettes' contrast, the theme provider, `Segmented`, `ThemeSwitch`, the type treatments). Lint, typecheck, `pnpm test` and
-the web bundle are all green. ⚠️ **`pnpm format:check` fails repo-wide (78 files) on a Windows
+`pnpm verify` = format + lint + typecheck + test. **226 tests, all passing** — 215 at the end of
+the last sitting, plus 11 for the calendar screen's navigation. Lint, typecheck, `pnpm test` and
+the web bundle are all green. ⚠️ **`pnpm format:check` fails repo-wide (67 files) on a Windows
 checkout** — unchanged from last session: that is the pre-existing missing-`.gitattributes` debt
 listed below, not new breakage; files touched this session are LF and pass Prettier individually.
+Note what this costs: `pnpm format:check` is the **first** step of `pnpm verify`, so on Windows
+`pnpm verify` never reaches lint, typecheck or test at all. Run the four separately until Dev B's
+`.gitattributes` lands.
 
 | Package              | Tests | Covers                                                                                 |
 | -------------------- | ----- | -------------------------------------------------------------------------------------- |
@@ -69,6 +73,7 @@ listed below, not new breakage; files touched this session are LF and pass Prett
 | `services/api`       | 9     | Routes, range validation, degraded health, 502 when the solver is down.                |
 | `services/solver`    | 33    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle.   |
 | `packages/ui`        | 107   | Month + time grid + day/week view, week-start rule, a11y, **both palettes**, theme.    |
+| `apps/mobile`        | 11    | The calendar screen: which view opens, the week-start snap, how far a page moves.      |
 
 **The web bundle is now a CI step.** `pnpm --filter @kairos/mobile build:web` bundles every
 route and statically renders it; CI runs it after `pnpm test`, because `pnpm test` never bundles
@@ -80,7 +85,7 @@ and a Metro-level break would otherwise go green.
 
 | Stream     | Owner | Status             | Now working on                                               | Blocked by                                  |
 | ---------- | ----- | ------------------ | ------------------------------------------------------------ | ------------------------------------------- |
-| Client     | Dev A | **P2 in progress** | Day/week views **and the visual overhaul done**; editor next | Dev B — signed-in `home_tz` for the P1 exit |
+| Client     | Dev A | **P2 in progress** | Views, visual world and the screen harness done; editor next | Dev B — signed-in `home_tz` for the P1 exit |
 | Platform   | Dev B | in progress        | P1 Supabase live, Google auth verified; Apple auth next      | Dev C review on the RLS migration           |
 | Scheduling | Dev C | scaffolded         | P1 RRULE engine on core                                      | —                                           |
 
@@ -95,18 +100,20 @@ and a Metro-level break would otherwise go green.
 
 _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next units of work._
 
-- **Client (Dev A):** _P1 shell, tokens, month view, the test harness, the P2 time-grid engine
-  **and now the day/week views that draw it** are done. `TimeGridView` renders hour rows, the
-  all-day band, event geometry, overlap lanes, the current-time line and DST-correct day heights;
-  `startOfWeekKey` is the week-start rule the engine deliberately left to its caller._
+- **Client (Dev A):** _P1 shell, tokens, month view, the P2 time-grid engine, the day/week views
+  that draw it, the Station Time visual world **and now the `apps/mobile` screen harness** are
+  done. Every layer of the client that exists has a test that fails when it breaks; what is left
+  is interaction, and none of it exists yet._
   1. `[P2][FR-15]` **The event editor, on top of that time grid. Start here.** Blocks are inert
      today. Note the target-size problem it inherits: a 15-minute block is 18dp tall, well under
-     the 44pt/48dp minimum, so tapping cannot simply be "the block is the target".
+     the 44pt/48dp minimum, so tapping cannot simply be "the block is the target". It is a design
+     unit as much as a logic one — take it through Impeccable (CLAUDE.md §5), and note that
+     `apps/mobile/test` can now hold it to its behaviour the same way `packages/ui/test` does.
   2. `[P1][FR-4]` Render the **signed-in** user's `home_tz` instead of the hard-coded fixture zone.
      **Blocked on Dev B's auth** — pick up the moment it lands; this is the last of Dev A's P1 exit.
-  3. `[P2]` **A test harness for `apps/mobile`** — mirror `packages/ui`'s `vitest.config.ts`.
-     The calendar screen's view switching, paging and week-start snap have no automated guard,
-     and a real paging bug shipped past the unit tests this session (see debt below).
+  3. `[P2][FR-15]` **Persist the appearance choice.** `ThemeProvider` is in-memory only, so the
+     day/night toggle does not survive a restart. Needs the first storage dependency in the
+     client, which is why it was not folded into the redesign.
 - **Platform (Dev B):**
   1. `[P1][FR-1]` Supabase project + auth. **Partly done:** project live at
      `izeepfiekmtttktvrqvp.supabase.co`; magic link (on by default) and Google both confirmed
@@ -254,13 +261,12 @@ were all created at P0 and are unchanged since; the files and git hold the detai
 - **The appearance choice does not survive a restart.** `ThemeProvider` holds it in memory only;
   there is no `AsyncStorage` in the project and adding one was not in this unit. On a cold start
   the app follows the OS again. Dev A, with the rest of FR-15's settings persistence.
-- **⚠️ `apps/mobile` has no test harness, so the calendar screen is unguarded.** `packages/ui` is
-  well covered, but view switching, paging and the week-start snap live in
-  `apps/mobile/app/index.tsx` and have **no automated test at all**. This is not theoretical: the
-  week view's Prev/Next were a silent no-op on any screen under 600dp (it re-derived the week
-  start every render, pinning a 3-day week to one Monday) and only a browser pass caught it.
-  **Next unit of work for Dev A after the editor, or before it:** mirror `packages/ui`'s
-  `vitest.config.ts` into `apps/mobile` and pin that behaviour down.
+- **`react-native-safe-area-context` is stubbed in the `apps/mobile` harness**
+  (`test/safe-area-context.tsx`). Vitest loads that package through Node's own CJS loader before
+  any Vite alias can redirect it, so it lands on the _native_ provider, whose codegen specs
+  import Flow-typed React Native source. The stub substitutes only the source of the insets —
+  the screen still reads them through the same hook — but it is the one place this harness is
+  not running the real dependency. Revisit if a second native module needs the same treatment.
 - **Nothing in the time grid is tappable, and a 15-minute block is 18dp.** Blocks are inert until
   the event editor. When it lands, the block cannot simply _be_ the tap target — 18dp is far
   under the 44pt/48dp minimum PRODUCT.md commits to.

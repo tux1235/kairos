@@ -1,0 +1,170 @@
+// @vitest-environment jsdom
+/**
+ * The calendar screen's navigation (P2, FR-4).
+ *
+ * `packages/ui` already proves that a grid it is handed is drawn correctly. What lives only
+ * here, and had no guard at all before this file, is which grid the screen asks for: the view
+ * it opens on, the week-start snap, and how far a page moves. The last of those shipped broken —
+ * Prev/Next were a silent no-op on the narrow week — so it is the case this file exists for.
+ *
+ * Assertions read day keys off the rendered cells rather than the header's range label: the
+ * label is formatted with `Intl` in the viewer's locale and would otherwise make these tests
+ * depend on the machine running them.
+ */
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import CalendarScreen from '../app/index';
+import { renderScreen, shownDayKeys } from './screen';
+
+/** 11:00 on Thursday 10 September 2026 in Europe/Zagreb, the fixture's home zone. */
+const NOW = Date.parse('2026-09-10T09:00:00.000Z');
+const TODAY = '2026-09-10';
+/** The Monday of that week: `WEEK_STARTS_ON` is 1 until FR-15 makes it a setting. */
+const WEEK_START = '2026-09-07';
+
+/** Narrow enough for the three-day week, wide enough for the full seven. */
+const PHONE = 390;
+const DESKTOP = 1280;
+
+beforeEach(() => {
+  // Only `Date` is faked: the now rail's `useMinuteTick` schedules a real timeout to the next
+  // minute boundary, and faking timers would leave that scheduled interval hanging in every test.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+function press(name: string) {
+  fireEvent.click(screen.getByRole('button', { name }));
+}
+
+function switchTo(view: 'Day' | 'Week' | 'Month') {
+  fireEvent.click(screen.getByRole('tab', { name: view }));
+}
+
+/** `Button` announces its disabled state with `aria-disabled`; there is no `jest-dom` here. */
+function todayIsInert(): boolean {
+  return screen.getByRole('button', { name: 'Today' }).getAttribute('aria-disabled') === 'true';
+}
+
+describe('the view it opens on', () => {
+  it('opens on the week, snapped to the week start and with today on screen', () => {
+    renderScreen(<CalendarScreen />, DESKTOP);
+
+    const keys = shownDayKeys();
+    expect(keys).toHaveLength(7);
+    expect(keys[0]).toBe(WEEK_START);
+    expect(keys).toContain(TODAY);
+  });
+
+  it('shows three days rather than seven unreadable ones under 600dp', () => {
+    renderScreen(<CalendarScreen />, PHONE);
+
+    expect(shownDayKeys()).toEqual(['2026-09-07', '2026-09-08', '2026-09-09']);
+  });
+});
+
+describe('paging', () => {
+  it('moves the narrow week by the three days it is actually showing', () => {
+    // The regression this harness was written for: the anchor used to be re-derived from the
+    // week start on every render, which pinned the board to one Monday and made both pagers
+    // do nothing at all on a phone.
+    renderScreen(<CalendarScreen />, PHONE);
+
+    press('Next');
+    expect(shownDayKeys()).toEqual(['2026-09-10', '2026-09-11', '2026-09-12']);
+
+    press('Prev');
+    press('Prev');
+    expect(shownDayKeys()).toEqual(['2026-09-04', '2026-09-05', '2026-09-06']);
+  });
+
+  it('moves the wide week by seven days', () => {
+    renderScreen(<CalendarScreen />, DESKTOP);
+
+    press('Next');
+    expect(shownDayKeys()[0]).toBe('2026-09-14');
+
+    press('Prev');
+    expect(shownDayKeys()[0]).toBe(WEEK_START);
+  });
+
+  it('moves the day view by one day', () => {
+    renderScreen(<CalendarScreen />, DESKTOP);
+    switchTo('Day');
+
+    expect(shownDayKeys()).toEqual([WEEK_START]);
+
+    press('Next');
+    expect(shownDayKeys()).toEqual(['2026-09-08']);
+  });
+
+  it('moves the month view by a whole month, not by days', () => {
+    renderScreen(<CalendarScreen />, DESKTOP);
+    switchTo('Month');
+
+    // A mid-month day is always inside the shown month rather than one of the grid's
+    // leading or trailing outside days, so it identifies the month unambiguously.
+    expect(shownDayKeys()).toContain('2026-09-15');
+
+    press('Next');
+    expect(shownDayKeys()).toContain('2026-10-15');
+    expect(shownDayKeys()).not.toContain('2026-09-15');
+  });
+});
+
+describe('switching views', () => {
+  it('snaps to a week start when the week is entered, and only then', () => {
+    renderScreen(<CalendarScreen />, DESKTOP);
+    switchTo('Day');
+    press('Next');
+    expect(shownDayKeys()).toEqual(['2026-09-08']);
+
+    switchTo('Week');
+    expect(shownDayKeys()[0]).toBe(WEEK_START);
+  });
+
+  it('keeps the day the week was left on when the day view is entered', () => {
+    renderScreen(<CalendarScreen />, DESKTOP);
+    press('Next');
+    switchTo('Day');
+
+    expect(shownDayKeys()).toEqual(['2026-09-14']);
+  });
+});
+
+describe('the Today button', () => {
+  it('is inert while today is already on screen', () => {
+    renderScreen(<CalendarScreen />, DESKTOP);
+
+    expect(todayIsInert()).toBe(true);
+  });
+
+  it('comes back to today from wherever the board has been paged', () => {
+    renderScreen(<CalendarScreen />, DESKTOP);
+    press('Next');
+    press('Next');
+
+    expect(todayIsInert()).toBe(false);
+
+    press('Today');
+    expect(shownDayKeys()[0]).toBe(WEEK_START);
+    expect(shownDayKeys()).toContain(TODAY);
+  });
+
+  it('tracks the month rather than the day once the month view is showing', () => {
+    renderScreen(<CalendarScreen />, DESKTOP);
+    switchTo('Month');
+
+    // Still September, so there is nowhere to go back to even though today's own cell is one
+    // of forty-two rather than one of seven.
+    expect(todayIsInert()).toBe(true);
+
+    press('Next');
+    expect(todayIsInert()).toBe(false);
+  });
+});
