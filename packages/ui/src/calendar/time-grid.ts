@@ -20,7 +20,7 @@
  * The caller supplies the first day: a week view decides for itself where its week begins.
  */
 import { instantToZoned, zonedToInstant } from '@kairos/core';
-import type { GridEvent } from './month-grid';
+import type { GridEvent, WeekStart } from './month-grid';
 
 export type { GridEvent };
 
@@ -276,4 +276,24 @@ export function buildTimeGrid(options: BuildTimeGridOptions): TimeGrid {
   for (const column of columns) assignLanes(column.timed);
 
   return { timeZone, columns };
+}
+
+/**
+ * The civil date the week containing `key` begins on, in the same `YYYY-MM-DD` form
+ * `buildTimeGrid` takes as its `start`.
+ *
+ * The grid deliberately does not align to a week — the day and three-day views have no week to
+ * align to, so the caller picks the first day. A week view is the caller that has to derive one,
+ * and this is the derivation; `buildMonthGrid`'s `weekStartsOn` is the same rule and the same
+ * two permitted values.
+ */
+export function startOfWeekKey(key: string, weekStartsOn: WeekStart): string {
+  const parsed = CIVIL_DATE.exec(key);
+  if (!parsed) throw new RangeError(`Week start must be a YYYY-MM-DD civil date, got: ${key}`);
+
+  const dayNumber = civilDayNumber(Number(parsed[1]), Number(parsed[2]), Number(parsed[3]));
+  const { weekday } = civilAt(dayNumber);
+  const back = (weekday - weekStartsOn + 7) % 7;
+  const civil = civilAt(dayNumber - back);
+  return civilKey(civil.year, civil.month, civil.day);
 }

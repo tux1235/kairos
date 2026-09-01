@@ -22,3 +22,7 @@ __pycache__/
 # Expo local state
 .expo/
 expo-env.d.ts
+
+# Impeccable design-skill working state. `config.local.json` is per-machine:
+# this checkout has no image generation, so builds here are code-led.
+.impeccable/

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { zonedToInstant } from '@kairos/core';
-import { buildTimeGrid } from '../src/calendar/time-grid';
+import { buildTimeGrid, startOfWeekKey } from '../src/calendar/time-grid';
 import type { GridEvent, TimeGrid, TimeGridColumn } from '../src/calendar/time-grid';
 
 const ZAGREB = 'Europe/Zagreb';
@@ -448,5 +448,36 @@ describe('buildTimeGrid — overlap resolution', () => {
     expect(day.timed).toHaveLength(40);
     expect(day.timed.map((placed) => placed.column)).toEqual([...Array(40).keys()]);
     for (const placed of day.timed) expect(placed.columnCount).toBe(40);
+  });
+});
+
+describe('startOfWeekKey', () => {
+  // 14 September 2026 is a Monday, so the week it starts is the one every case below lands in.
+  it('walks back to the configured first day of the week', () => {
+    expect(startOfWeekKey('2026-09-17', 1)).toBe('2026-09-14');
+    expect(startOfWeekKey('2026-09-17', 0)).toBe('2026-09-13');
+  });
+
+  it('leaves a date that already is the first day alone', () => {
+    expect(startOfWeekKey('2026-09-14', 1)).toBe('2026-09-14');
+    expect(startOfWeekKey('2026-09-13', 0)).toBe('2026-09-13');
+  });
+
+  it('treats Sunday as the end of a Monday week, not the start of the next', () => {
+    expect(startOfWeekKey('2026-09-20', 1)).toBe('2026-09-14');
+  });
+
+  it('crosses a month and a year boundary', () => {
+    expect(startOfWeekKey('2026-10-01', 1)).toBe('2026-09-28');
+    expect(startOfWeekKey('2027-01-01', 1)).toBe('2026-12-28');
+  });
+
+  it('is civil arithmetic, so a DST week starts where the calendar says', () => {
+    expect(startOfWeekKey(FALL_BACK, 1)).toBe('2026-10-19');
+    expect(startOfWeekKey(SPRING_FORWARD, 1)).toBe('2026-03-23');
+  });
+
+  it('refuses anything that is not a civil date', () => {
+    expect(() => startOfWeekKey('2026-9-1', 1)).toThrow(RangeError);
   });
 });

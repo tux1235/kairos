@@ -1,9 +1,14 @@
 /**
  * Invariants the design system relies on. Not a restatement of the values — these catch the
- * two ways a token table rots: a variant added out of order, and a line height that clips.
+ * three ways a token table rots: a variant added out of order, a line height that clips, and a
+ * colour that stops clearing WCAG AA on the board it is drawn against.
+ *
+ * Every contrast pair below is asserted on **both** boards. A palette that only holds in
+ * daylight is how a dark theme ships broken, and nobody notices until it is on someone's phone.
  */
 import { describe, expect, it } from 'vitest';
-import { colour, radius, spacing, typography } from '../src/tokens';
+import { palettes, radius, spacing, typography } from '../src/tokens';
+import type { Palette } from '../src/tokens';
 
 describe('typography', () => {
   it('is a scale — every step is smaller than the one above it', () => {
@@ -20,6 +25,11 @@ describe('typography', () => {
       expect(style.lineHeight, name).toBeGreaterThan(style.fontSize);
     }
   });
+
+  it('tightens tracking as the type grows, the way a grotesque is set', () => {
+    expect(typography.title.letterSpacing).toBeLessThan(typography.body.letterSpacing);
+    expect(typography.caption.letterSpacing).toBeGreaterThan(typography.body.letterSpacing);
+  });
 });
 
 describe('spacing and radius', () => {
@@ -29,21 +39,69 @@ describe('spacing and radius', () => {
   });
 });
 
-describe('colour', () => {
+describe.each(Object.entries(palettes))('the %s board', (_name, palette: Palette) => {
   it('is expressed as six-digit hex, so the rgb() conversion in the component tests holds', () => {
-    for (const [name, value] of Object.entries(colour)) {
-      expect(value, name).toMatch(/^#[0-9A-F]{6}$/);
+    for (const [role, value] of Object.entries(palette)) {
+      expect(value, role).toMatch(/^#[0-9A-F]{6}$/);
     }
   });
 
-  it('keeps body text legible on the page background (WCAG AA, NFR-6)', () => {
-    expect(contrast(colour.text, colour.background)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(colour.textMuted, colour.background)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(colour.textInverse, colour.accent)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(colour.danger, colour.background)).toBeGreaterThanOrEqual(4.5);
-    // MonthView draws the "Today" marker with `tone="accent"` at caption size, so the accent
-    // has to survive as *text* on the page, not only as a fill behind white.
-    expect(contrast(colour.accent, colour.background)).toBeGreaterThanOrEqual(4.5);
+  it('keeps text legible on the ground it is drawn on (WCAG AA, NFR-6)', () => {
+    expect(contrast(palette.text, palette.background)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(palette.textMuted, palette.background)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(palette.text, palette.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(palette.textMuted, palette.surfaceMuted)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('keeps the accent legible as text, because it is drawn at 11px', () => {
+    // The now reading, the today marker and the column header all set the accent as *type* on
+    // the page, not only as a fill behind something white.
+    expect(contrast(palette.accent, palette.background)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(palette.accent, palette.today)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(palette.danger, palette.background)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('spends the field’s contrast budget on its ink, which is all that may sit on it', () => {
+    // `field` is a ground, never a text colour: the primary button is ink on the departure
+    // board, so this pair is the one that has to hold.
+    expect(contrast(palette.onField, palette.field)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(palette.onField, palette.fieldPressed)).toBeGreaterThanOrEqual(4.5);
+    // Secondary ink is a *token*, not `onField` at reduced opacity: a blend cannot be asserted
+    // here, and the version that was one fell to ~4.0:1 over the night board's today cell.
+    expect(contrast(palette.onFieldMuted, palette.field)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(palette.onFieldMuted, palette.fieldPressed)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(palette.textInverse, palette.accent)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(palette.textInverse, palette.danger)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('keeps today’s tint distinguishable from the surface it sits among', () => {
+    // The today column is a ground, so it does not owe 4.5:1 — but a tint nobody can see is a
+    // token that is not doing anything. The first pass sat at ~1.05 and read as a smudge in
+    // daylight and an olive cast at night; this floor is what keeps it a lit field.
+    expect(contrast(palette.today, palette.surface)).toBeGreaterThan(1.1);
+  });
+
+  it('rules read against the surface they divide', () => {
+    expect(contrast(palette.border, palette.surface)).toBeGreaterThan(1.15);
+    // The header rule outranks the hairlines, which is how rank is carried without colour.
+    expect(contrast(palette.borderStrong, palette.surface)).toBeGreaterThan(
+      contrast(palette.border, palette.surface),
+    );
+  });
+});
+
+describe('the two boards together', () => {
+  it('name exactly the same roles, so a component is written once (SSD §10)', () => {
+    expect(Object.keys(palettes.dark).sort()).toEqual(Object.keys(palettes.light).sort());
+  });
+
+  it('are genuinely two boards and not one palette twice', () => {
+    for (const role of Object.keys(palettes.light) as (keyof Palette)[]) {
+      // The two inks on the departure yellow are the exception on purpose: the yellow is still
+      // yellow at night, so what reads on it does not change.
+      if (role === 'onField' || role === 'onFieldMuted') continue;
+      expect(palettes.dark[role], role).not.toBe(palettes.light[role]);
+    }
   });
 });
 

@@ -1,65 +1,160 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { instantToZoned } from '@kairos/core';
-import { Button, MonthView, Text, buildMonthGrid, colour, spacing } from '@kairos/ui';
+import {
+  Button,
+  MonthView,
+  Segmented,
+  Text,
+  ThemeSwitch,
+  TimeGridView,
+  buildMonthGrid,
+  buildTimeGrid,
+  spacing,
+  startOfWeekKey,
+  useColour,
+  useMinuteTick,
+} from '@kairos/ui';
 import { fixtureEvents, homeTimeZone } from '../src/fixtures/calendar';
 
+type View3 = 'day' | 'week' | 'month';
+
+const VIEW_OPTIONS = [
+  { value: 'day', label: 'Day' },
+  { value: 'week', label: 'Week' },
+  { value: 'month', label: 'Month' },
+] as const satisfies readonly { value: View3; label: string }[];
+
 /**
- * The static month view (P1). It renders fixture data in the user's home zone; the data layer,
- * paging gestures and the event editor arrive in P2.
+ * The calendar screen (P2, FR-4): day, week and month over the same fixture data, set as a
+ * departure board.
+ *
+ * The header is the board header — the range in tabular figures, the zone as a tracked label
+ * beneath it, one heavy rule closing it off. A calendar that hides which zone it is drawing is a
+ * calendar that lies, so the zone is never off screen. Paging moves by whole units of whatever
+ * is showing. The data layer and the event editor arrive later in P2; nothing here is tappable.
  */
 export default function CalendarScreen() {
+  const colour = useColour();
+  const { width } = useWindowDimensions();
+  // The navigator header is off, so nothing else is supplying the top inset: without this the
+  // board title sits under the Dynamic Island on iOS and the status bar on Android. A browser
+  // capture cannot show it, which is exactly why it has to be reasoned about rather than seen.
+  const insets = useSafeAreaInsets();
   const today = useMemo(() => instantToZoned(Date.now(), homeTimeZone), []);
-  const [month, setMonth] = useState({ year: today.year, month: today.month });
+  const todayKey = dayKey(today.year, today.month, today.day);
+  // The now rail steps with the wall clock rather than with whatever else happens to re-render.
+  const minute = useMinuteTick();
 
-  const grid = useMemo(
+  // The board is what opens, not the month: the time grid with the current hour and the now rail
+  // on screen is the answer to "what is happening", and it is the reason the rest exists.
+  const [view, setView] = useState<View3>('week');
+  // The first day on screen for the day and week views, and any day of the shown month for the
+  // month view. The week view snaps it to a week start when it is entered, not on every render:
+  // re-deriving it each time would pin a three-day week to one Monday and make paging a no-op.
+  const [anchorKey, setAnchorKey] = useState(() => snapTo('week', todayKey));
+
+  // Seven 44dp columns plus the hour gutter need roughly this much room; below it the week
+  // shows three days rather than seven unreadable ones. The header names the span it is showing.
+  const weekDayCount = width >= 600 ? 7 : 3;
+  const dayCount = view === 'day' ? 1 : weekDayCount;
+
+  const timeGrid = useMemo(
     () =>
-      buildMonthGrid({
-        year: month.year,
-        month: month.month,
+      buildTimeGrid({
+        start: anchorKey,
+        dayCount,
         timeZone: homeTimeZone,
         events: fixtureEvents,
-        weekStartsOn: 1,
       }),
-    [month],
+    [anchorKey, dayCount],
   );
 
-  const todayKey = dayKey(today.year, today.month, today.day);
-  const isCurrentMonth = month.year === today.year && month.month === today.month;
+  const monthGrid = useMemo(() => {
+    const [year, month] = civilParts(anchorKey);
+    return buildMonthGrid({
+      year,
+      month,
+      timeZone: homeTimeZone,
+      events: fixtureEvents,
+      weekStartsOn: WEEK_STARTS_ON,
+    });
+  }, [anchorKey]);
+
+  const todayColumn = timeGrid.columns.find((column) => column.key === todayKey);
+  const nowMinute = todayColumn ? (minute - todayColumn.startMs) / 60_000 : undefined;
 
   return (
-    <View style={styles.screen}>
-      <View style={styles.header}>
-        <View style={styles.headerText}>
-          <Text variant="title">{monthLabel(month.year, month.month)}</Text>
-          {/* The zone is always on screen: a calendar that hides it is a calendar that lies. */}
-          <Text variant="caption" tone="muted">
-            {homeTimeZone}
-          </Text>
+    <View style={[styles.screen, { backgroundColor: colour.background }]}>
+      <View
+        style={[
+          styles.board,
+          { borderBottomColor: colour.borderStrong, paddingTop: insets.top + spacing.sm },
+        ]}
+      >
+        <View style={styles.titleRow}>
+          <View style={styles.titleText}>
+            <Text variant="title" numeric numberOfLines={1}>
+              {rangeLabel(view, timeGrid.columns, anchorKey)}
+            </Text>
+            <Text variant="caption" tone="muted" caps numberOfLines={1}>
+              {homeTimeZone}
+            </Text>
+          </View>
         </View>
-        <View style={styles.headerActions}>
-          <Button label="←" variant="quiet" onPress={() => setMonth(step(month, -1))} />
-          <Button
-            label="Today"
-            variant="quiet"
-            disabled={isCurrentMonth}
-            onPress={() => setMonth({ year: today.year, month: today.month })}
-          />
-          <Button label="→" variant="quiet" onPress={() => setMonth(step(month, 1))} />
+
+        <View style={styles.controlRow}>
+          <View style={styles.switcher}>
+            <Segmented
+              label="Calendar view"
+              options={VIEW_OPTIONS}
+              value={view}
+              onChange={(option) => {
+                setAnchorKey(snapTo(option, anchorKey));
+                setView(option);
+              }}
+            />
+          </View>
+          <View style={styles.pager}>
+            <Button label="Prev" variant="quiet" onPress={() => setAnchorKey(step(-1))} />
+            <Button
+              label="Today"
+              variant="primary"
+              disabled={isShowingToday(view, timeGrid.columns, anchorKey, todayKey)}
+              onPress={() => setAnchorKey(snapTo(view, todayKey))}
+            />
+            <Button label="Next" variant="quiet" onPress={() => setAnchorKey(step(1))} />
+            <ThemeSwitch />
+          </View>
         </View>
       </View>
 
-      <MonthView grid={grid} todayKey={todayKey} />
+      {view === 'month' ? (
+        <MonthView grid={monthGrid} todayKey={todayKey} />
+      ) : (
+        <TimeGridView grid={timeGrid} todayKey={todayKey} nowMinute={nowMinute} />
+      )}
     </View>
   );
+
+  /** Page by whole units of whatever is on screen: a day, the days the week shows, a month. */
+  function step(direction: -1 | 1): string {
+    if (view === 'month') return addMonths(anchorKey, direction);
+    return addDays(anchorKey, direction * dayCount);
+  }
 }
 
-function step(current: { year: number; month: number }, delta: number) {
-  const zeroBased = current.month - 1 + delta;
-  return {
-    year: current.year + Math.floor(zeroBased / 12),
-    month: (((zeroBased % 12) + 12) % 12) + 1,
-  };
+/** Entering the week view lands on a week start; the other two views take the day as given. */
+function snapTo(view: View3, key: string): string {
+  return view === 'week' ? startOfWeekKey(key, WEEK_STARTS_ON) : key;
+}
+
+/** 0 = Sunday, 1 = Monday, matching `buildMonthGrid`. FR-15 makes it a setting. */
+const WEEK_STARTS_ON = 1;
+
+function civilParts(key: string): [number, number, number] {
+  return key.split('-').map(Number) as [number, number, number];
 }
 
 function dayKey(year: number, month: number, day: number): string {
@@ -72,24 +167,82 @@ function dayKey(year: number, month: number, day: number): string {
   );
 }
 
-function monthLabel(year: number, month: number): string {
-  // Civil fields only — formatted in UTC so the label cannot drift by a day.
-  return new Intl.DateTimeFormat(undefined, {
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'UTC',
-  }).format(new Date(Date.UTC(year, month - 1, 1)));
+/** Civil-date arithmetic: no zone is involved, so UTC is just a convenient calendar. */
+function addDays(key: string, days: number): string {
+  const [year, month, day] = civilParts(key);
+  const moved = new Date(Date.UTC(year, month - 1, day) + days * 86_400_000);
+  return dayKey(moved.getUTCFullYear(), moved.getUTCMonth() + 1, moved.getUTCDate());
+}
+
+/** Clamped to the target month's length, so 31 January plus a month is 28 February. */
+function addMonths(key: string, months: number): string {
+  const [year, month, day] = civilParts(key);
+  const zeroBased = month - 1 + months;
+  const targetYear = year + Math.floor(zeroBased / 12);
+  const targetMonth = ((zeroBased % 12) + 12) % 12;
+  const lastDay = new Date(Date.UTC(targetYear, targetMonth + 1, 0)).getUTCDate();
+  return dayKey(targetYear, targetMonth + 1, Math.min(day, lastDay));
+}
+
+function isShowingToday(
+  view: View3,
+  columns: readonly { key: string }[],
+  anchorKey: string,
+  todayKey: string,
+): boolean {
+  if (view === 'month') return anchorKey.slice(0, 7) === todayKey.slice(0, 7);
+  return columns.some((column) => column.key === todayKey);
+}
+
+/**
+ * What the header says the user is looking at. The week view names its own span rather than
+ * saying "week", because on a narrow screen that span is three days and claiming otherwise
+ * would be the lie the zone caption exists to avoid.
+ */
+function rangeLabel(view: View3, columns: readonly { key: string }[], anchorKey: string): string {
+  if (view === 'month') return format(anchorKey, { month: 'long', year: 'numeric' });
+  const first = columns[0]?.key ?? anchorKey;
+  const last = columns[columns.length - 1]?.key ?? first;
+  if (first === last) return format(first, { weekday: 'long', day: 'numeric', month: 'long' });
+
+  const sameMonth = first.slice(0, 7) === last.slice(0, 7);
+  return (
+    format(first, sameMonth ? { day: 'numeric' } : { day: 'numeric', month: 'short' }) +
+    ' – ' +
+    format(last, { day: 'numeric', month: 'short', year: 'numeric' })
+  );
+}
+
+/** Civil fields formatted in UTC, so the label cannot drift by a day. */
+function format(key: string, options: Intl.DateTimeFormatOptions): string {
+  const [year, month, day] = civilParts(key);
+  return new Intl.DateTimeFormat(undefined, { ...options, timeZone: 'UTC' }).format(
+    new Date(Date.UTC(year, month - 1, day)),
+  );
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colour.background, padding: spacing.sm },
-  header: {
+  screen: { flex: 1 },
+  board: {
+    paddingHorizontal: spacing.sm,
+    paddingBottom: spacing.sm,
+    borderBottomWidth: 2,
+    gap: spacing.sm,
+  },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  titleText: { flexShrink: 1, gap: 2 },
+  controlRow: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    gap: spacing.sm,
-    paddingBottom: spacing.sm,
+    flexWrap: 'wrap',
+    gap: spacing.xs,
   },
-  headerText: { flexShrink: 1 },
-  headerActions: { flexDirection: 'row', gap: spacing.xs },
+  switcher: { flexGrow: 1, flexBasis: 220, maxWidth: 320 },
+  pager: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
 });

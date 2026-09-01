@@ -16,16 +16,15 @@
 > **Golden rule:** commit + push this file after any work; fetch it before any session.
 > A session that changes code but not `PROJECT.md` is incomplete.
 
-Last updated: 2026-09-01 (session end) — everything is on `main`, linear, one commit
-per issue. Dev B's Supabase + RLS work and Dev A's P1 shell / P2 test harness are both in.
-**Dev A started P2:** the day/week _time-grid layout engine_ has landed (logic + 31 tests) on
-branch `a/p2-time-grid-engine`, **open as PR #4 and not yet merged**. The views that draw it are
-not written: **Impeccable is now installed** and a session restart is all that stands in the way.
-Dev A's two merged branches were deleted; `abc/p0-scaffold-monorepo` and Dev B's two remain and
-are safe to delete. **`main` is the only source of truth now — branch from it, not from a peer.**
-GitHub PRs #1 and #2 (Dev B's RLS + auth work) were closed unmerged, not merged — their commits
-reached `main` via the direct push above, confirmed with `git merge-base --is-ancestor`. PR #3
-(the P0 scaffold) is the only one of the three actually merged through GitHub.
+Last updated: 2026-09-01 (session end, second sitting) — everything is on `main`, linear, one commit per issue.
+**PR #4 is merged**, so the time-grid engine is on `main`. **Dev A's `[P2][FR-4]` day and week
+views are now drawn on it** — `TimeGridView` in `packages/ui`, wired into a Day/Week/Month
+calendar screen — on branch `a/p2-day-week-views`. **Impeccable was used for the first time this
+session:** `/impeccable init` wrote **`PRODUCT.md`** at the repo root, and a full direction round
+then **replaced the P1 visual world** — the client now ships _Station Time_ with a day and night
+board and an appearance toggle, recorded in **`DESIGN.md`** (see the design section below). PR #5 (`.claude/settings.json`, declaring Impeccable to the team) is **still open and
+unmerged** — it is independent of this work. **`main` is the only source of truth — branch from
+it, not from a peer.** PRs #1 and #2 were closed unmerged; #3 and #4 merged through GitHub.
 
 ---
 
@@ -55,20 +54,21 @@ Dev C's recurrence suite. **Dev A's P1 build work is done; the exit is cross-str
 
 ### What is actually verified green
 
-`pnpm verify` = format + lint + typecheck + test. **175 tests, all passing** — 144 as of last
-session, plus 31 for the new day/week time-grid engine. Lint, typecheck, `pnpm test` and the web
-bundle are all green. ⚠️ **`pnpm format:check` fails repo-wide (78 files) on a Windows checkout**
-— that is the pre-existing missing-`.gitattributes` debt listed below, not new breakage; files
-touched this session are LF and pass Prettier individually.
+`pnpm verify` = format + lint + typecheck + test. **215 tests, all passing** — 175 at the start
+of the day, plus 18 for the day/week views and the week-start rule, plus 22 for the redesign
+(both palettes' contrast, the theme provider, `Segmented`, `ThemeSwitch`, the type treatments). Lint, typecheck, `pnpm test` and
+the web bundle are all green. ⚠️ **`pnpm format:check` fails repo-wide (78 files) on a Windows
+checkout** — unchanged from last session: that is the pre-existing missing-`.gitattributes` debt
+listed below, not new breakage; files touched this session are LF and pass Prettier individually.
 
-| Package              | Tests | Covers                                                                                     |
-| -------------------- | ----- | ------------------------------------------------------------------------------------------ |
-| `packages/core`      | 35    | Time-zone/DST golden files. **100% coverage** — the 90% NFR-8 gate is a build failure.     |
-| `packages/contracts` | 10    | Schema compiles, fixtures validate, OpenAPI parses, operationIds unique.                   |
-| `packages/db`        | 22    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.       |
-| `services/api`       | 9     | Routes, range validation, degraded health, 502 when the solver is down.                    |
-| `services/solver`    | 33    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle.       |
-| `packages/ui`        | 66    | Month + time grid (DST, viewer zone, overlap, density), component behaviour, a11y, tokens. |
+| Package              | Tests | Covers                                                                                 |
+| -------------------- | ----- | -------------------------------------------------------------------------------------- |
+| `packages/core`      | 35    | Time-zone/DST golden files. **100% coverage** — the 90% NFR-8 gate is a build failure. |
+| `packages/contracts` | 10    | Schema compiles, fixtures validate, OpenAPI parses, operationIds unique.               |
+| `packages/db`        | 22    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.   |
+| `services/api`       | 9     | Routes, range validation, degraded health, 502 when the solver is down.                |
+| `services/solver`    | 33    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle.   |
+| `packages/ui`        | 107   | Month + time grid + day/week view, week-start rule, a11y, **both palettes**, theme.    |
 
 **The web bundle is now a CI step.** `pnpm --filter @kairos/mobile build:web` bundles every
 route and statically renders it; CI runs it after `pnpm test`, because `pnpm test` never bundles
@@ -78,11 +78,11 @@ and a Metro-level break would otherwise go green.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status         | Now working on                                          | Blocked by                                                                           |
-| ---------- | ----- | -------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------ |
-| Client     | Dev A | **P2 started** | P2 day/week: engine in PR #4, views next                | Restart the session so Impeccable loads; Dev B — signed-in `home_tz` for the P1 exit |
-| Platform   | Dev B | in progress    | P1 Supabase live, Google auth verified; Apple auth next | Dev C review on the RLS migration                                                    |
-| Scheduling | Dev C | scaffolded     | P1 RRULE engine on core                                 | —                                                                                    |
+| Stream     | Owner | Status             | Now working on                                               | Blocked by                                  |
+| ---------- | ----- | ------------------ | ------------------------------------------------------------ | ------------------------------------------- |
+| Client     | Dev A | **P2 in progress** | Day/week views **and the visual overhaul done**; editor next | Dev B — signed-in `home_tz` for the P1 exit |
+| Platform   | Dev B | in progress        | P1 Supabase live, Google auth verified; Apple auth next      | Dev C review on the RLS migration           |
+| Scheduling | Dev C | scaffolded         | P1 RRULE engine on core                                      | —                                           |
 
 > **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`** (from commit authorship). **Dev C is
 > still unassigned and has committed nothing since P0** — no `c/` branch exists.
@@ -95,18 +95,18 @@ and a Metro-level break would otherwise go green.
 
 _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next units of work._
 
-- **Client (Dev A):** _P1 shell, tokens, month view, the test harness and the P2 time-grid
-  **engine** are done. `buildTimeGrid` in `packages/ui/src/calendar/time-grid.ts` covers hour
-  rows, event geometry and overlap resolution for 1/3/7-day runs, 31 tests._
-  1. `[P2][FR-4]` **Draw** the day and week views on `buildTimeGrid`. **Ready — start here.**
-     Impeccable is installed; restart the session so it loads, then `/impeccable init` (writes
-     `PRODUCT.md`, offers `DESIGN.md`) before the first design decision. Kairos is an **Operate**
-     surface. Also needs a week-start rule: `buildTimeGrid` takes an explicit first day and does
-     **not** align to a week, so the week view must derive its own start (month grid's
-     `weekStartsOn` is the precedent). Merge PR #4 first, or branch from it.
+- **Client (Dev A):** _P1 shell, tokens, month view, the test harness, the P2 time-grid engine
+  **and now the day/week views that draw it** are done. `TimeGridView` renders hour rows, the
+  all-day band, event geometry, overlap lanes, the current-time line and DST-correct day heights;
+  `startOfWeekKey` is the week-start rule the engine deliberately left to its caller._
+  1. `[P2][FR-15]` **The event editor, on top of that time grid. Start here.** Blocks are inert
+     today. Note the target-size problem it inherits: a 15-minute block is 18dp tall, well under
+     the 44pt/48dp minimum, so tapping cannot simply be "the block is the target".
   2. `[P1][FR-4]` Render the **signed-in** user's `home_tz` instead of the hard-coded fixture zone.
      **Blocked on Dev B's auth** — pick up the moment it lands; this is the last of Dev A's P1 exit.
-  3. `[P2][FR-15]` The event editor, on top of that time grid.
+  3. `[P2]` **A test harness for `apps/mobile`** — mirror `packages/ui`'s `vitest.config.ts`.
+     The calendar screen's view switching, paging and week-start snap have no automated guard,
+     and a real paging bug shipped past the unit tests this session (see debt below).
 - **Platform (Dev B):**
   1. `[P1][FR-1]` Supabase project + auth. **Partly done:** project live at
      `izeepfiekmtttktvrqvp.supabase.co`; magic link (on by default) and Google both confirmed
@@ -128,6 +128,15 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
 ---
 
 ## Open decisions needing all three
+
+- **⚠️ The typeface for _Station Time_.** The world is Swiss signage and it has **no grotesque of
+  its own**: the build falls through to the platform sans, rendering as SF on iOS, Roboto on
+  Android and the browser default on web — three faces where `PRODUCT.md` commits to one design
+  language. Raised by the Impeccable finish review and deliberately not fixed there, because
+  self-hosting a face is a licensing commitment for the whole team. **This is the single largest
+  thing standing between the client and its own craft ceiling**, and the reviewer's disposition
+  stayed at `fix` on this item alone. Decide the face and the licence together, then it is a
+  one-file change (`tokens.ts` + `Text.tsx`) plus an asset.
 
 - **Assign Dev A / Dev B / Dev C by name**, then replace the `@dev-a`/`@dev-b`/`@dev-c` placeholders in `.github/CODEOWNERS` and enable branch protection.
 - **Impeccable is installed at _user_ scope, but CLAUDE.md §5 now binds the whole repo.** Dev B
@@ -155,12 +164,76 @@ installed it cannot use it — restart first.**
 Kairos is an **Operate** surface in Impeccable's terms: the visitor completes a task, so
 scanability, consistency and native expectations outrank expression.
 
-**This unblocks** `[P2][FR-4]` day/week views, `[P2]` dark mode, and the `colour.today` decision.
-**Before the first design PR:** run `/impeccable init`, which writes `PRODUCT.md` and offers
-`DESIGN.md`. ⚠️ `PRODUCT.md` is **not** this file — one letter apart. Keep them separate.
+**Used three times on 2026-09-01: the day/week views, a full visual overhaul, and its finish
+review.** The shipped `impeccable-finish-reviewer` was run against the built world and returned
+`fix` with eight material items. Seven were applied; the eighth is the typeface above. The review
+also caught **three regressions the fix batch itself introduced** — a contrast failure hidden in
+an opacity blend, a lost safe-area inset, and the tab bar left carrying selection on ink value
+alone — all three repaired in the same commit. A second scoring pass marked every one resolved.
+**Its disposition is still `fix`, not a pass**, because the typeface stays open: that is the
+honest state to hand over. `/impeccable init` wrote
+**`PRODUCT.md` at the repo root** — durable product truth (personas, positioning, the FR/NFR
+constraints that shape interface work, and what is deliberately _absent_: no logo, no voice, no
+real users, no design partner, so nothing downstream fabricates them). ⚠️ `PRODUCT.md` is **not**
+this file — one letter apart. Keep them separate.
+
+Two answers were recorded there as durable product truth, both Dev A's call inside Dev A's stream:
+
+- **One Kairos design language on iOS, Android and web** (platform _affordances_ still honoured:
+  system back, sheets, safe areas, Dynamic Type, 44pt/48dp targets). Follows ADR-004's single
+  component tree; per-OS divergence would double the design and test surface for three people.
+- **`packages/ui/src/tokens.ts` is binding** — P2 extends it, never re-picks it.
+
+**`DESIGN.md` is now written**, from the built world rather than from intentions. Per CLAUDE.md
+§5, when it and `tokens.ts` disagree the tokens are the build — fix both in one PR.
+
+**The visual world is _Station Time_** (Swiss railway timetables, the Hilfiker station clock),
+chosen by Dev A from the Impeccable direction round, seed `bada1860`. It **replaced** the P1
+palette: a decision recorded as binding earlier the same day and deliberately reversed. Two of
+its rules are product-level, not styling, and `DESIGN.md` explains why:
+
+- **`field`, the departure-board yellow, is a ground and never a text colour.** It is the primary
+  action treatment on every surface.
+- **`accent`, the station red, means _now_ and nothing else** — the now rail, today, selection.
+  Spending it on an ordinary button costs the now rail its meaning.
+
+The build ran **code-led**: this machine has no image generation, so no comp round was possible
+and `.impeccable/config.local.json` records `buildPath: code` as a per-machine fact. `.impeccable/`
+is gitignored. The direction contract is at `.impeccable/build/contract.md` — **local only**, so
+copy it into the PR description if the team wants it reviewable.
 
 ## Design-system changes
 
+- **2026-09-01 — ⚠️ the typeface is the top open design decision.** Station Time is a Swiss
+  signage world with **no grotesque of its own**: the build falls through to the platform sans, so
+  it renders as SF on iOS, Roboto on Android and the browser default on web — three faces where
+  PRODUCT.md commits to one design language. Raised by the Impeccable finish review and
+  deliberately **not** fixed in that pass: self-hosting a face is a licensing commitment for the
+  whole team. **Needs all three, and it is the single biggest thing standing between this world
+  and its own craft ceiling.**
+- **2026-09-01 — the column-header strip is the departure plate.** The `field` yellow runs the
+  full width of the board with ink on it, today deepened to `fieldPressed`. Before this the two
+  identifying grounds of the world occupied about 2% of the surface and the result read as the
+  category default with a red pixel — which was the honest risk named on the direction card, and
+  it had landed.
+- **2026-09-01 — the P1 palette was replaced wholesale by _Station Time_.** `colour` is no longer
+  a single exported object: `palettes.light` / `palettes.dark` hold the same token names and
+  components read the live one through `useColour()` inside a `ThemeProvider`. Anything importing
+  `colour` directly now gets the day board and stops following the toggle — the export is kept
+  only for `app.json`-level chrome. Three names are new (`borderStrong`, `field`, `fieldPressed`,
+  `onField`), and `today` changed role from a marker colour to the tint behind the current day,
+  which closes the "defined but unused" debt.
+- **2026-09-01 — `Text` gained `caps` and `numeric`.** `numeric` is not cosmetic: it is the
+  tabular-figures rule the whole timetable world rests on, and it needs a platform split because
+  `react-native-web` silently drops React Native's `fontVariant`.
+- **2026-09-01 — the day/week time grid's density is 72dp per hour.** Not a free number: a
+  15-minute slot is then exactly 18dp, which is one line of `typography.caption` plus its 1dp
+  border and 1dp padding. At the 56dp first tried, every slot on a 40-appointment day clipped its
+  own label. FR-15's density control moves this later; until then it is load-bearing.
+- **2026-09-01 — event blocks are the calendar colour at 14% over the surface, with a 50% border
+  and the label in `colour.text`.** A block filled with an arbitrary calendar colour cannot
+  promise 4.5:1 for its label (NFR-6); a near-white tint can, for any hue. Blocks clipped by
+  midnight lose the radius and border on that edge, so a continuing event reads as continuing.
 - **2026-09-01 — `colour.accent` `#3B82F6` → `#2563EB`, `accentPressed` → `#1D4ED8`.** The old
   accent was 3.68:1 on white — failing WCAG AA both behind a primary button's white label and as
   the 11px "Today" marker. Caught by the contrast assertions in `packages/ui/test/tokens.test.ts`,
@@ -178,12 +251,32 @@ were all created at P0 and are unchanged since; the files and git hold the detai
 
 ## Known problems / debt
 
-- **`buildTimeGrid` has no renderer, so nothing exercises it on screen.** The engine is verified
-  by unit tests only; its geometry has never been drawn. The views are the next unit of work.
-- **`buildTimeGrid` does not align to a week.** It takes an explicit first day; the caller picks
-  the week start. Deliberate (the day and 3-day views have no week to align to), but it means
-  `weekStartsOn` now lives in `buildMonthGrid` only. If the week view wants it, promote it then —
-  don't add it speculatively.
+- **The appearance choice does not survive a restart.** `ThemeProvider` holds it in memory only;
+  there is no `AsyncStorage` in the project and adding one was not in this unit. On a cold start
+  the app follows the OS again. Dev A, with the rest of FR-15's settings persistence.
+- **⚠️ `apps/mobile` has no test harness, so the calendar screen is unguarded.** `packages/ui` is
+  well covered, but view switching, paging and the week-start snap live in
+  `apps/mobile/app/index.tsx` and have **no automated test at all**. This is not theoretical: the
+  week view's Prev/Next were a silent no-op on any screen under 600dp (it re-derived the week
+  start every render, pinning a 3-day week to one Monday) and only a browser pass caught it.
+  **Next unit of work for Dev A after the editor, or before it:** mirror `packages/ui`'s
+  `vitest.config.ts` into `apps/mobile` and pin that behaviour down.
+- **Nothing in the time grid is tappable, and a 15-minute block is 18dp.** Blocks are inert until
+  the event editor. When it lands, the block cannot simply _be_ the tap target — 18dp is far
+  under the 44pt/48dp minimum PRODUCT.md commits to.
+- **The current-time line does not tick.** It is read once per render, so it is correct when the
+  screen is drawn and drifts while it stays open. A per-minute re-render is a battery decision
+  this unit did not make.
+- **Kairos has no icon set.** The navigator's placeholder triangles are now suppressed
+  (`tabBarIcon: () => null`) rather than replaced, so the tab bar is labels only. Authoring a real
+  mark is a design decision alongside the typeface, not a cleanup.
+- **The day/week views and the new palette have never run on a device.** Verified by the `react-native-web` component
+  tests, the web bundle, and a headless-Chromium pass at 1280 and 390 wide. There is no macOS or
+  Android SDK on the machine that built them, so no Simulator or emulator capture exists — this
+  is the same P2 device pass (NFR-1) the harness debt below already names.
+- **"Week" shows three days under 600dp.** Deliberate: seven columns on a 360dp phone leaves ~44dp
+  each, which is below a usable target. The header names the span it is actually showing rather
+  than claiming a week.
 - **Hour rows step by one _real_ hour**, so in a zone whose DST shift is not a whole hour
   (Lord Howe, +30 min) the row labels drift off the hour for part of the day. Correct for every
   zone Kairos targets today; tested for Europe/Zagreb only. Revisit if such a zone matters.
