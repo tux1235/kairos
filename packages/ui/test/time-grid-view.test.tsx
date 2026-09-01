@@ -1,0 +1,228 @@
+// @vitest-environment jsdom
+/**
+ * `TimeGridView` draws whatever `buildTimeGrid` decided. The geometry maths is covered in
+ * `time-grid.test.ts`; what matters here is that the view puts it on screen on one minute
+ * scale — including the three things a day/week view gets wrong most often: a DST day drawn
+ * the same height as its neighbours, an overlap drawn at full width, and "now" carried by a
+ * coloured line and nothing else.
+ */
+import { cleanup, render, screen, within } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { TimeGridView, initialScrollMinute } from '../src/calendar/TimeGridView';
+import { buildTimeGrid } from '../src/calendar/time-grid';
+import type { GridEvent } from '../src/calendar/month-grid';
+
+afterEach(cleanup);
+
+const ZAGREB = 'Europe/Zagreb';
+/** 72dp per hour, the view's own scale. An hour of grid is this many px of layout. */
+const HOUR_PX = 72;
+
+function grid(start: string, dayCount: number, events: readonly GridEvent[] = []) {
+  return buildTimeGrid({ start, dayCount, timeZone: ZAGREB, events });
+}
+
+function event(partial: Partial<GridEvent> & Pick<GridEvent, 'id' | 'startMs' | 'endMs'>) {
+  return {
+    title: 'Meeting',
+    allDay: false,
+    colour: '#3B82F6',
+    ...partial,
+  } satisfies GridEvent;
+}
+
+function labelled(container: HTMLElement, prefix: string) {
+  const found = Array.from(container.querySelectorAll('[aria-label]')).find((node) =>
+    node.getAttribute('aria-label')?.startsWith(prefix),
+  );
+  if (!found) throw new Error('Nothing labelled ' + prefix);
+  return found as HTMLElement;
+}
+
+function px(node: HTMLElement, property: 'top' | 'height'): number {
+  return Number.parseFloat(node.style[property]);
+}
+
+describe('TimeGridView', () => {
+  it('draws one labelled column per day', () => {
+    const { container } = render(<TimeGridView grid={grid('2026-09-14', 7)} locale="en-GB" />);
+    const headers = Array.from(container.querySelectorAll('[aria-label]'));
+    expect(headers).toHaveLength(7);
+    expect(headers[0]?.getAttribute('aria-label')).toBe('2026-09-14, Mon');
+    expect(headers[6]?.getAttribute('aria-label')).toBe('2026-09-20, Sun');
+  });
+
+  it('marks today with a text label, never colour alone (NFR-6)', () => {
+    const { container } = render(
+      <TimeGridView grid={grid('2026-09-14', 3)} todayKey="2026-09-15" locale="en-GB" />,
+    );
+    expect(within(labelled(container, '2026-09-15')).getByText('Today')).toBeTruthy();
+    expect(within(labelled(container, '2026-09-14')).queryByText('Today')).toBeNull();
+    expect(labelled(container, '2026-09-15').getAttribute('aria-label')).toContain('today');
+  });
+
+  it('positions a timed event on the grid’s own minute scale', () => {
+    // 09:00–10:00 Europe/Zagreb, CEST (+2).
+    const meeting = event({
+      id: 'e1',
+      title: 'Standup',
+      startMs: Date.parse('2026-09-14T07:00:00.000Z'),
+      endMs: Date.parse('2026-09-14T08:00:00.000Z'),
+    });
+    const { container } = render(
+      <TimeGridView grid={grid('2026-09-14', 1, [meeting])} locale="en-GB" />,
+    );
+    const block = labelled(container, 'Standup');
+
+    expect(px(block, 'top')).toBeCloseTo(9 * HOUR_PX, 1);
+    expect(px(block, 'height')).toBeCloseTo(HOUR_PX, 1);
+    expect(block.getAttribute('aria-label')).toBe('Standup, 09:00 – 10:00');
+  });
+
+  it('divides the column between overlapping events, and leaves touching ones full width', () => {
+    const events = [
+      event({
+        id: 'a',
+        title: 'Interview',
+        startMs: Date.parse('2026-09-14T07:00:00.000Z'),
+        endMs: Date.parse('2026-09-14T09:00:00.000Z'),
+      }),
+      event({
+        id: 'b',
+        title: 'Overlap',
+        startMs: Date.parse('2026-09-14T08:00:00.000Z'),
+        endMs: Date.parse('2026-09-14T10:00:00.000Z'),
+      }),
+      event({
+        id: 'c',
+        title: 'After',
+        startMs: Date.parse('2026-09-14T10:00:00.000Z'),
+        endMs: Date.parse('2026-09-14T11:00:00.000Z'),
+      }),
+    ];
+    const { container } = render(
+      <TimeGridView grid={grid('2026-09-14', 1, events)} locale="en-GB" />,
+    );
+
+    expect(labelled(container, 'Interview').style.width).toBe('50%');
+    expect(labelled(container, 'Interview').style.left).toBe('0%');
+    expect(labelled(container, 'Overlap').style.width).toBe('50%');
+    expect(labelled(container, 'Overlap').style.left).toBe('50%');
+    // The cluster ends when nothing is still running, so the next event gets the column back.
+    expect(labelled(container, 'After').style.width).toBe('100%');
+  });
+
+  it('announces an event that runs across midnight as continuing', () => {
+    const overnight = event({
+      id: 'n',
+      title: 'Deploy window',
+      // 23:00 → 01:00 Europe/Zagreb.
+      startMs: Date.parse('2026-09-14T21:00:00.000Z'),
+      endMs: Date.parse('2026-09-14T23:00:00.000Z'),
+    });
+    const { container } = render(
+      <TimeGridView grid={grid('2026-09-14', 2, [overnight])} locale="en-GB" />,
+    );
+    const labels = Array.from(container.querySelectorAll('[aria-label]'))
+      .map((node) => node.getAttribute('aria-label'))
+      .filter((label) => label?.startsWith('Deploy window'));
+
+    expect(labels).toHaveLength(2);
+    expect(labels[0]).toContain('continues into the next day');
+    expect(labels[1]).toContain('continues from the previous day');
+  });
+
+  it('shows the all-day band only when the range has an all-day event', () => {
+    const plain = render(<TimeGridView grid={grid('2026-11-02', 1)} locale="en-GB" />);
+    expect(plain.queryByText('All-day')).toBeNull();
+    cleanup();
+
+    const holiday = event({
+      id: 'h',
+      title: 'Public holiday',
+      // A whole local day: 1 Nov 2026 is CET (+1).
+      startMs: Date.parse('2026-10-31T23:00:00.000Z'),
+      endMs: Date.parse('2026-11-01T23:00:00.000Z'),
+      allDay: true,
+    });
+    render(<TimeGridView grid={grid('2026-11-01', 1, [holiday])} locale="en-GB" />);
+    expect(screen.getByText('All-day')).toBeTruthy();
+    expect(screen.getByText('Public holiday')).toBeTruthy();
+  });
+
+  it('draws a fall-back day taller than its neighbours, and marks where the short ones end', () => {
+    // 25 October 2026: Europe/Zagreb repeats 02:00, so the day is 1500 minutes long.
+    const { container } = render(<TimeGridView grid={grid('2026-10-24', 3)} locale="en-GB" />);
+    const body = container.querySelector('[data-testid="time-grid-body"]') as HTMLElement;
+
+    // Every other column is 1440 minutes, so the body takes the longest day's height.
+    expect(px(body, 'height')).toBeCloseTo(1500 * (HOUR_PX / 60), 1);
+
+    // Two of the three days end early on that scale, and say so rather than reading as free time.
+    const shortfalls = Array.from(
+      container.querySelectorAll<HTMLElement>('[data-testid="outside-day"]'),
+    );
+    expect(shortfalls).toHaveLength(2);
+    for (const marker of shortfalls) expect(px(marker, 'top')).toBeCloseTo(24 * HOUR_PX, 1);
+  });
+
+  it('draws the current-time line on today’s column only, with the time beside it', () => {
+    const { container } = render(
+      <TimeGridView
+        grid={grid('2026-09-14', 3)}
+        todayKey="2026-09-15"
+        nowMinute={14 * 60 + 30}
+        locale="en-GB"
+      />,
+    );
+    const line = labelled(container, 'Now');
+
+    expect(line.getAttribute('aria-label')).toBe('Now, 14:30');
+    expect(px(line, 'top')).toBeCloseTo(14.5 * HOUR_PX, 1);
+    // One line, not one per column.
+    expect(
+      Array.from(container.querySelectorAll('[aria-label]')).filter((node) =>
+        node.getAttribute('aria-label')?.startsWith('Now'),
+      ),
+    ).toHaveLength(1);
+    // And the reading is on screen as text, so the line is never the only signal (NFR-6).
+    expect(screen.getByText('14:30')).toBeTruthy();
+  });
+
+  it('drops the hour label the current-time reading would be drawn through', () => {
+    render(
+      <TimeGridView
+        grid={grid('2026-09-14', 1)}
+        todayKey="2026-09-14"
+        nowMinute={15 * 60 + 51}
+        locale="en-GB"
+      />,
+    );
+    // 15:51 sits nine minutes from the 16:00 row, which is less than a line of caption text.
+    expect(screen.getByText('15:51')).toBeTruthy();
+    expect(screen.queryByText('16:00')).toBeNull();
+    // The rows either side are far enough away to keep theirs.
+    expect(screen.getByText('15:00')).toBeTruthy();
+    expect(screen.getByText('17:00')).toBeTruthy();
+  });
+
+  it('labels hour rows in the viewer’s locale and zone', () => {
+    render(<TimeGridView grid={grid('2026-09-14', 1)} locale="en-GB" />);
+    expect(screen.getByText('09:00')).toBeTruthy();
+    expect(screen.getByText('23:00')).toBeTruthy();
+  });
+});
+
+describe('initialScrollMinute', () => {
+  it('opens just above the working day when the current time is not on screen', () => {
+    expect(initialScrollMinute()).toBe(8 * 60 - 30);
+  });
+
+  it('opens just above the current time when it is', () => {
+    expect(initialScrollMinute(14 * 60)).toBe(14 * 60 - 30);
+  });
+
+  it('never scrolls above the top of the day', () => {
+    expect(initialScrollMinute(10)).toBe(0);
+  });
+});
