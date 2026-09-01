@@ -16,17 +16,16 @@
 > **Golden rule:** commit + push this file after any work; fetch it before any session.
 > A session that changes code but not `PROJECT.md` is incomplete.
 
-Last updated: 2026-09-01 (session end, third sitting) — everything is on `main`, linear, one commit per issue.
-**PR #6 is merged**, so Dev A's `[P2][FR-4]` day and week views and the _Station Time_ visual
-world are both on `main`: `TimeGridView` in `packages/ui`, a Day/Week/Month calendar screen in
-`apps/mobile`, a day and a night board with an appearance toggle, and `DESIGN.md` recording all
-of it. **`apps/mobile` now has a test harness** — the screen's view switching, paging and
-week-start snap were the last unguarded logic in the client, and the paging bug that shipped
-past the unit tests last sitting is now a failing test if it ever returns. PR #5
-(`.claude/settings.json`, declaring Impeccable to the team) is **still open and unmerged** — it
-is independent of this work and still needs all three. **`main` is the only source of truth —
-branch from it, not from a peer.** PRs #1 and #2 were closed unmerged; #3, #4 and #6 merged
-through GitHub.
+Last updated: 2026-09-01 (session end, fourth sitting) — everything is on `main`, linear, one commit per issue.
+**PR #7 is merged**, so the `apps/mobile` screen harness is on `main`. **Dev A's event editor is
+built** on branch `a/p2-event-editor`: the board is writable — create, edit and delete, from a
+sheet over the grid, with the 18dp tap-target problem solved by a touch band rather than by
+drawing a quarter-hour as though it were longer. **Note the tag correction:** the editor is
+**`[P2][FR-3]` (Event CRUD)**, not FR-15 — SSD §5.1 gives FR-15 to _Settings & appearance_, which
+is what last sitting's dark-mode work was. PR #5 (`.claude/settings.json`, declaring Impeccable to
+the team) is **still open and unmerged** — it is independent of this work and still needs all
+three. **`main` is the only source of truth — branch from it, not from a peer.** PRs #1 and #2
+were closed unmerged; #3, #4, #6 and #7 merged through GitHub.
 
 ---
 
@@ -56,8 +55,9 @@ Dev C's recurrence suite. **Dev A's P1 build work is done; the exit is cross-str
 
 ### What is actually verified green
 
-`pnpm verify` = format + lint + typecheck + test. **226 tests, all passing** — 215 at the end of
-the last sitting, plus 11 for the calendar screen's navigation. Lint, typecheck, `pnpm test` and
+`pnpm verify` = format + lint + typecheck + test. **277 tests, all passing** — 227 at the end of
+the last sitting, plus 41 for the editor and its primitives in `packages/ui` and 9 more for the
+editor loop on the real screen. Lint, typecheck, `pnpm test` and
 the web bundle are all green. ⚠️ **`pnpm format:check` fails repo-wide (67 files) on a Windows
 checkout** — unchanged from last session: that is the pre-existing missing-`.gitattributes` debt
 listed below, not new breakage; files touched this session are LF and pass Prettier individually.
@@ -65,15 +65,15 @@ Note what this costs: `pnpm format:check` is the **first** step of `pnpm verify`
 `pnpm verify` never reaches lint, typecheck or test at all. Run the four separately until Dev B's
 `.gitattributes` lands.
 
-| Package              | Tests | Covers                                                                                 |
-| -------------------- | ----- | -------------------------------------------------------------------------------------- |
-| `packages/core`      | 35    | Time-zone/DST golden files. **100% coverage** — the 90% NFR-8 gate is a build failure. |
-| `packages/contracts` | 10    | Schema compiles, fixtures validate, OpenAPI parses, operationIds unique.               |
-| `packages/db`        | 22    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.   |
-| `services/api`       | 9     | Routes, range validation, degraded health, 502 when the solver is down.                |
-| `services/solver`    | 33    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle.   |
-| `packages/ui`        | 107   | Month + time grid + day/week view, week-start rule, a11y, **both palettes**, theme.    |
-| `apps/mobile`        | 11    | The calendar screen: which view opens, the week-start snap, how far a page moves.      |
+| Package              | Tests | Covers                                                                                                |
+| -------------------- | ----- | ----------------------------------------------------------------------------------------------------- |
+| `packages/core`      | 35    | Time-zone/DST golden files. **100% coverage** — the 90% NFR-8 gate is a build failure.                |
+| `packages/contracts` | 10    | Schema compiles, fixtures validate, OpenAPI parses, operationIds unique.                              |
+| `packages/db`        | 22    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                  |
+| `services/api`       | 9     | Routes, range validation, degraded health, 502 when the solver is down.                               |
+| `services/solver`    | 33    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle.                  |
+| `packages/ui`        | 148   | The views, the week-start rule, a11y, **both palettes**, theme, **the editor and the 44dp hit test**. |
+| `apps/mobile`        | 20    | The calendar screen: which view opens, the week-start snap, paging, **the edit loop**.                |
 
 **The web bundle is now a CI step.** `pnpm --filter @kairos/mobile build:web` bundles every
 route and statically renders it; CI runs it after `pnpm test`, because `pnpm test` never bundles
@@ -83,11 +83,11 @@ and a Metro-level break would otherwise go green.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status             | Now working on                                               | Blocked by                                  |
-| ---------- | ----- | ------------------ | ------------------------------------------------------------ | ------------------------------------------- |
-| Client     | Dev A | **P2 in progress** | Views, visual world and the screen harness done; editor next | Dev B — signed-in `home_tz` for the P1 exit |
-| Platform   | Dev B | in progress        | P1 Supabase live, Google auth verified; Apple auth next      | Dev C review on the RLS migration           |
-| Scheduling | Dev C | scaffolded         | P1 RRULE engine on core                                      | —                                           |
+| Stream     | Owner | Status             | Now working on                                          | Blocked by                                  |
+| ---------- | ----- | ------------------ | ------------------------------------------------------- | ------------------------------------------- |
+| Client     | Dev A | **P2 in progress** | Editor done; the board is writable. Persistence next    | Dev B — signed-in `home_tz` for the P1 exit |
+| Platform   | Dev B | in progress        | P1 Supabase live, Google auth verified; Apple auth next | Dev C review on the RLS migration           |
+| Scheduling | Dev C | scaffolded         | P1 RRULE engine on core                                 | —                                           |
 
 > **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`** (from commit authorship). **Dev C is
 > still unassigned and has committed nothing since P0** — no `c/` branch exists.
@@ -100,20 +100,21 @@ and a Metro-level break would otherwise go green.
 
 _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next units of work._
 
-- **Client (Dev A):** _P1 shell, tokens, month view, the P2 time-grid engine, the day/week views
-  that draw it, the Station Time visual world **and now the `apps/mobile` screen harness** are
-  done. Every layer of the client that exists has a test that fails when it breaks; what is left
-  is interaction, and none of it exists yet._
-  1. `[P2][FR-15]` **The event editor, on top of that time grid. Start here.** Blocks are inert
-     today. Note the target-size problem it inherits: a 15-minute block is 18dp tall, well under
-     the 44pt/48dp minimum, so tapping cannot simply be "the block is the target". It is a design
-     unit as much as a logic one — take it through Impeccable (CLAUDE.md §5), and note that
-     `apps/mobile/test` can now hold it to its behaviour the same way `packages/ui/test` does.
+- **Client (Dev A):** _P1 shell, tokens, month view, the P2 time-grid engine, the day/week views,
+  the Station Time visual world, the `apps/mobile` screen harness **and now the event editor** are
+  done. The board is writable: create, edit and delete, on a sheet over the grid. What it still
+  cannot do is remember anything._
+  1. `[P2][FR-3]` **Persistence for the editor. Start here.** Edits live in
+     `apps/mobile/src/calendar-store.ts` and are gone on reload — the client has no data layer and
+     `services/api` is across the seam. The store is deliberately one small interface
+     (`save` / `remove` / `find`) so the offline-first queue NFR-2 asks for replaces its body
+     without touching the screen. **Needs a decision with Dev B first:** local store now, or wait
+     for the API. It also unblocks FR-15's appearance persistence, which needs the same dependency.
   2. `[P1][FR-4]` Render the **signed-in** user's `home_tz` instead of the hard-coded fixture zone.
      **Blocked on Dev B's auth** — pick up the moment it lands; this is the last of Dev A's P1 exit.
-  3. `[P2][FR-15]` **Persist the appearance choice.** `ThemeProvider` is in-memory only, so the
-     day/night toggle does not survive a restart. Needs the first storage dependency in the
-     client, which is why it was not folded into the redesign.
+  3. `[P2]` **The narrow-width layout bug below ~503dp** (see debt). It predates this work but it
+     is now the most visible thing wrong with the client on a phone-width browser, and it makes
+     the New button unreachable there.
 - **Platform (Dev B):**
   1. `[P1][FR-1]` Supabase project + auth. **Partly done:** project live at
      `izeepfiekmtttktvrqvp.supabase.co`; magic link (on by default) and Google both confirmed
@@ -211,6 +212,29 @@ copy it into the PR description if the team wants it reviewable.
 
 ## Design-system changes
 
+- **2026-09-01 — the drawn size of a thing and its tap target are two measurements.** A
+  quarter-hour block is 18dp against a 44dp minimum, so the block keeps its true height and
+  carries a 44dp touch band centred on it (`time-grid-hit.ts`). Where bands overlap the product
+  **asks** rather than resolving to the nearest — a calendar that silently opens the wrong event
+  teaches people not to trust it. Lanes disambiguate horizontally first, so a busy day is
+  ambiguous only where blocks genuinely stack.
+- **2026-09-01 — forms are ruled rows, never boxed fields**, and a sheet's depth is a 2dp
+  `borderStrong` rule plus the new `scrim` token, never a shadow. `scrim` is a token rather than a
+  hardcoded black because black over the night board's `#0A0C0F` is very nearly no scrim at all.
+- **2026-09-01 — times are set by stepping, not by a picker.** The platform pickers are native
+  modules; ADR-004 commits to one component tree including web, so a native picker would break the
+  web target or fork the editor per platform.
+- **2026-09-01 — `Button` gained a `danger` variant: a ruled box in the destructive token, not a
+  filled red one.** A solid red button would put a second saturated red on a board where the
+  station red already means _now_.
+- **2026-09-01 — fixed: `Segmented`'s indicator never left the first cell.** The "place without
+  animating" guard was spent on the first render, when the control had not been measured and the
+  cell width was still 0, so the real placement became an animation from 0. Any board opening on a
+  segment other than the first left its indicator under the first one — which put the live cell's
+  ink on an unlit ground and **made that label invisible**. The board opens on Week, so the word
+  WEEK was missing from the shipped client. jsdom fires no `onLayout`, so no component test could
+  have caught it; the browser pass did.
+
 - **2026-09-01 — ⚠️ the typeface is the top open design decision.** Station Time is a Swiss
   signage world with **no grotesque of its own**: the build falls through to the platform sans, so
   it renders as SF on iOS, Roboto on Android and the browser default on web — three faces where
@@ -261,15 +285,31 @@ were all created at P0 and are unchanged since; the files and git hold the detai
 - **The appearance choice does not survive a restart.** `ThemeProvider` holds it in memory only;
   there is no `AsyncStorage` in the project and adding one was not in this unit. On a cold start
   the app follows the OS again. Dev A, with the rest of FR-15's settings persistence.
+- **⚠️ The web build does not lay out below ~503dp.** At a 390dp viewport the third day column,
+  the right-hand controls and the New button are all pushed off screen, and the bottom tab labels
+  clip. **Pre-existing, not caused by the editor** — captured from `main` at the same width to be
+  sure — and it is very likely `react-native-web`-only, because native has no CSS layout and the
+  columns are plain `flex: 1`. Bisected to a hard minimum of roughly 503px: at 520 everything
+  fits exactly and the layout is fluid above it. Dev A, and it should come before more surface
+  area lands on that header.
+- **Nothing the editor writes survives a reload.** `apps/mobile/src/calendar-store.ts` is
+  in-memory. See Dev A's next issue; this is the stopping point the seam forced, not an oversight.
+- **The editor sheet has never been captured in a browser.** It is covered by 26 tests that drive
+  the real component tree through `react-native-web`, but the visual pass this session could not
+  open it: `react-native-web`'s pointer responder ignores synthetic clicks and CDP-injected mouse
+  events alike, so no automated capture of the open sheet exists. The board behind it _was_
+  captured at 1280 and 390 on both boards. Anyone with a browser should open it by hand once.
+- **A fifth control does not fit the board header at 390dp.** New sits in the title row rather
+  than the pager for that reason — worth remembering before FR-15 adds a density control.
 - **`react-native-safe-area-context` is stubbed in the `apps/mobile` harness**
   (`test/safe-area-context.tsx`). Vitest loads that package through Node's own CJS loader before
   any Vite alias can redirect it, so it lands on the _native_ provider, whose codegen specs
   import Flow-typed React Native source. The stub substitutes only the source of the insets —
   the screen still reads them through the same hook — but it is the one place this harness is
   not running the real dependency. Revisit if a second native module needs the same treatment.
-- **Nothing in the time grid is tappable, and a 15-minute block is 18dp.** Blocks are inert until
-  the event editor. When it lands, the block cannot simply _be_ the tap target — 18dp is far
-  under the 44pt/48dp minimum PRODUCT.md commits to.
+- **Drag-to-move and drag-to-resize do not exist.** An event's time is changed by stepping in the
+  editor, in quarter-hours. Retargeting something months away is genuinely slow — the trade
+  `DESIGN.md` records against adopting a native date picker, which would break the web target.
 - **The current-time line does not tick.** It is read once per render, so it is correct when the
   screen is drawn and drifts while it stays open. A per-minute re-render is a battery decision
   this unit did not make.

@@ -87,6 +87,14 @@ export interface Palette {
    * wanted. `tokens.test.ts` holds the floor.
    */
   today: string;
+  /**
+   * The ground a modal is laid over, drawn at `SCRIM_OPACITY`.
+   *
+   * It is a token rather than a hardcoded black because the two boards need different inks:
+   * black over the night board's `#0A0C0F` is very nearly no scrim at all, and a surface that
+   * does not visibly recede leaves the user unsure which layer their next tap reaches.
+   */
+  scrim: string;
   danger: string;
 }
 
@@ -107,6 +115,7 @@ const light: Palette = {
   onField: '#14161A',
   onFieldMuted: '#333429',
   today: '#FFF1C4',
+  scrim: '#14161A',
   danger: '#B3200E',
 };
 
@@ -130,6 +139,9 @@ const dark: Palette = {
   onField: '#14161A',
   onFieldMuted: '#333429',
   today: '#26241C',
+  // Not the day board's ink: over `#0A0C0F` that is a scrim nobody can see. The night board
+  // recedes towards true black, which is the only direction left to it.
+  scrim: '#000000',
   danger: '#FF6B5A',
 };
 
@@ -163,6 +175,15 @@ export type TypographyVariant = keyof typeof typography;
 
 /** Tracking for the uppercase signage treatment. Caps need air that lower case does not. */
 export const CAPS_LETTER_SPACING = 0.9;
+
+/**
+ * How far a modal's ground is pushed back.
+ *
+ * A scrim carries no type, so it is the one place in this system an opacity is not a contrast
+ * risk — the pair that has to hold is the sheet's own ink on its own surface, which
+ * `tokens.test.ts` asserts like every other pair.
+ */
+export const SCRIM_OPACITY = 0.5;
 
 /** How long a state change takes. Operate mode: users are in flow, not watching choreography. */
 export const duration = {
