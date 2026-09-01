@@ -45,6 +45,7 @@ Nothing imports a palette directly; components read the live one through `useCol
 | `fieldPressed`  | `#DDB000` | `#CCA100`   | Its pressed state.                                                                             |
 | `onField`       | `#14161A` | `#14161A`   | The only ink allowed on `field` — the same on both boards, because the yellow is still yellow. |
 | `today`         | `#FFF1C4` | `#26241C`   | The poster tint behind the current day. A ground, like `field`.                                |
+| `scrim`         | `#14161A` | `#000000`   | The ground a modal is laid over, at `SCRIM_OPACITY` (0.5).                                     |
 | `danger`        | `#B3200E` | `#FF6B5A`   | Destructive and error.                                                                         |
 
 **The rules that make this a system rather than a list:**
@@ -57,6 +58,14 @@ Nothing imports a palette directly; components read the live one through `useCol
   (16% fill, 45% border) with the label on `colour.text`. A block filled with an arbitrary
   calendar colour cannot promise 4.5:1 for its label; a near-white or near-black tint can, for
   any hue. It also keeps the only saturated red on the board the one that means now.
+- `scrim` is the one place an opacity is not a contrast risk, because nothing is set on it. It is
+  still a **token rather than a hardcoded black**: black over the night board's `#0A0C0F` is very
+  nearly no scrim at all, and a modal whose ground does not visibly recede leaves the user unsure
+  which layer their next tap reaches.
+- **Destructive is stated, not amplified.** `Button`'s `danger` variant is a ruled button in
+  `danger` ink, never a filled red one — a solid red button would put a second saturated red on a
+  board where the station red already means _now_, and would shout from a footer whose other
+  action is the one the user probably wants.
 - `packages/ui/test/tokens.test.ts` asserts every contrast pair **on both boards**, in the role
   each colour actually plays. A palette that only holds in daylight is how a dark theme ships
   broken.
@@ -111,6 +120,50 @@ Tracking tightens as the type grows, the way a grotesque is set. Two treatments 
   continuing event reads as continuing rather than as one beginning at 00:00. In the month view,
   where a chip has no duration, the same edge turns to the leading side.
 
+## Touch
+
+**The drawn size of a thing and its target are two different measurements.** At 72dp per hour a
+quarter-hour event is 18dp tall, against the 44pt/48dp minimum PRODUCT.md commits to. Growing the
+block to meet the minimum would draw fifteen minutes as though they were thirty-seven, so the
+block keeps its true height and carries a **44dp touch band centred on the drawn box** instead
+(`time-grid-hit.ts`).
+
+Two rules follow, and both are product decisions rather than styling:
+
+- **Bands overlap where blocks are short and consecutive, and the product says so.** The hit test
+  returns _every_ candidate rather than the nearest one, and a picker sheet asks which was meant.
+  Resolving silently would open the wrong event on a stacked morning and give the user no way to
+  tell that it had. Asking costs one tap and is never wrong.
+- **Lanes disambiguate horizontally first**, so a busy day is ambiguous only where blocks
+  genuinely stack, not everywhere.
+
+A tap that lands _on_ a drawn block is handled by the block itself and is never ambiguous. That
+also makes every event its own labelled button, which is what a screen reader and a keyboard
+reach — the column's geometry is for pointers only.
+
+## Forms
+
+Forms are built from the board's own construction: **rows divided by hairline rules, never boxed
+fields**. Boxing each input would put a border around every value and turn a short form into a
+grid of cells competing with the grid behind it. Rows have no fixed height, because Dynamic Type
+is a commitment and a pinned row is the first thing to break under it.
+
+- **A sheet rises over the board rather than replacing it.** What is being edited sits on a grid
+  the user is still reading. Depth is the world's own: a **2dp `borderStrong` rule closes the
+  sheet's top edge**, the same device the board header ends with, plus the scrim — never a
+  shadow, which would be invisible on the night board anyway.
+- **Times are set by stepping, not by a picker.** The platform pickers are native modules and
+  Kairos ships one component tree to iOS, Android and web (ADR-004); a native picker would break
+  the web target or fork the editor per platform. The quarter-hour is also the honest unit, since
+  it is what the grid behind the sheet is cut into. The cost is real: retargeting an event three
+  months out is slow, and that is the trade.
+- **A step that would break an interval is disabled, not refused after the fact.** The end can
+  never be dragged below its own start and then reported as an error, so the editor carries no
+  validation message at all.
+- **An empty title saves as `(No title)`.** Blocking the save behind a required field puts a
+  disabled button in front of someone who has already said what they meant; keeping the slot is
+  the calendar's job and naming it is optional.
+
 ## Motion
 
 Operate mode: the product loads into a task, so there is no entrance choreography.
@@ -127,8 +180,15 @@ Operate mode: the product loads into a task, so there is no entrance choreograph
 
 ## Components
 
-`Text` · `Button` (primary = ink on the field; quiet = a ruled box) · `Segmented` (a connected
-ruled control whose indicator _slides_) · `ThemeSwitch` · `MonthView` · `TimeGridView`.
+`Text` · `Button` (primary = ink on the field; quiet = a ruled box; danger = a ruled box in the
+destructive token) · `Segmented` (a connected ruled control whose indicator _slides_) · `Switch` ·
+`Stepper` · `TextField` · `Field` · `Sheet` · `ThemeSwitch` · `MonthView` · `TimeGridView` ·
+`EventEditor` · `EventPicker`.
+
+`TextField` themes the two browser surfaces a form cannot leave at their defaults: the **caret and
+selection take the station red** — the closest thing this world has to a live cursor, and the one
+place the accent is not about _now_ — and the placeholder takes `textMuted`, an asserted token,
+rather than the platform grey that is chosen against a white page and fails on the night board.
 
 Every interactive component ships default, pressed and disabled — `Segmented`'s cells included,
 with a different pressed ground for the live cell and the quiet ones. **Disabled drops to

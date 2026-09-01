@@ -44,9 +44,19 @@ export function Segmented<T extends string>({
   const settled = useRef(false);
 
   useEffect(() => {
+    // Nothing can be placed before the control has been measured: `onLayout` is what supplies
+    // `cellWidth`, and it arrives a paint after the first render.
+    if (cellWidth === 0) return;
+
     const target = index * cellWidth;
-    // The first paint places the indicator; only later changes are worth animating, or the
-    // control slides in from the left every time the screen mounts.
+    // The first *measured* paint places the indicator; only later changes are worth animating,
+    // or the control slides in from the left every time the screen mounts.
+    //
+    // The guard is on the measurement, not merely on the first effect run. It used to be spent
+    // on the render where `cellWidth` was still 0 — so the placing branch set the indicator to
+    // 0, and the real placement became an animation instead. Any board that opened on a segment
+    // other than the first then left its indicator under the first one, which put the live
+    // cell's ink on an unlit ground and made that label invisible.
     if (!settled.current) {
       settled.current = true;
       offset.setValue(target);

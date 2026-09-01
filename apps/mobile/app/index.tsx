@@ -4,6 +4,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { instantToZoned } from '@kairos/core';
 import {
   Button,
+  EventEditor,
+  EventPicker,
   MonthView,
   Segmented,
   Text,
@@ -11,12 +13,16 @@ import {
   TimeGridView,
   buildMonthGrid,
   buildTimeGrid,
+  draftAtSlot,
+  draftFromEvent,
   spacing,
   startOfWeekKey,
   useColour,
   useMinuteTick,
 } from '@kairos/ui';
-import { fixtureEvents, homeTimeZone } from '../src/fixtures/calendar';
+import type { EventDraft, GridEvent, TimeGridColumn } from '@kairos/ui';
+import { calendarColours, homeTimeZone } from '../src/fixtures/calendar';
+import { useCalendarEvents } from '../src/calendar-store';
 
 type View3 = 'day' | 'week' | 'month';
 
@@ -38,6 +44,7 @@ const VIEW_OPTIONS = [
 export default function CalendarScreen() {
   const colour = useColour();
   const { width } = useWindowDimensions();
+  const store = useCalendarEvents();
   // The navigator header is off, so nothing else is supplying the top inset: without this the
   // board title sits under the Dynamic Island on iOS and the status bar on Android. A browser
   // capture cannot show it, which is exactly why it has to be reasoned about rather than seen.
@@ -54,6 +61,11 @@ export default function CalendarScreen() {
   // month view. The week view snaps it to a week start when it is entered, not on every render:
   // re-deriving it each time would pin a three-day week to one Monday and make paging a no-op.
   const [anchorKey, setAnchorKey] = useState(() => snapTo('week', todayKey));
+  // The editor is open exactly when there is a draft; the picker is open exactly when a touch
+  // was ambiguous. Two nullable values rather than a mode enum, because they cannot both be
+  // meaningful at once and each carries the data its own sheet needs.
+  const [draft, setDraft] = useState<EventDraft | null>(null);
+  const [ambiguous, setAmbiguous] = useState<readonly GridEvent[]>([]);
 
   // Seven 44dp columns plus the hour gutter need roughly this much room; below it the week
   // shows three days rather than seven unreadable ones. The header names the span it is showing.
@@ -66,9 +78,9 @@ export default function CalendarScreen() {
         start: anchorKey,
         dayCount,
         timeZone: homeTimeZone,
-        events: fixtureEvents,
+        events: store.events,
       }),
-    [anchorKey, dayCount],
+    [anchorKey, dayCount, store.events],
   );
 
   const monthGrid = useMemo(() => {
@@ -77,10 +89,10 @@ export default function CalendarScreen() {
       year,
       month,
       timeZone: homeTimeZone,
-      events: fixtureEvents,
+      events: store.events,
       weekStartsOn: WEEK_STARTS_ON,
     });
-  }, [anchorKey]);
+  }, [anchorKey, store.events]);
 
   const todayColumn = timeGrid.columns.find((column) => column.key === todayKey);
   const nowMinute = todayColumn ? (minute - todayColumn.startMs) / 60_000 : undefined;
@@ -102,6 +114,12 @@ export default function CalendarScreen() {
               {homeTimeZone}
             </Text>
           </View>
+          {/* New sits with the title, not with the pager. The pager answers "where am I
+              looking"; this is the one thing on the board that *makes* something, and the
+              distinction is worth a row of its own. It is also the only placement that fits:
+              a fifth control in the pager overflows a 390dp phone, which then widens the board
+              and pushes the third day of a narrow week off screen. */}
+          <Button label="New" onPress={openNewEvent} />
         </View>
 
         <View style={styles.controlRow}>
@@ -133,10 +151,78 @@ export default function CalendarScreen() {
       {view === 'month' ? (
         <MonthView grid={monthGrid} todayKey={todayKey} />
       ) : (
-        <TimeGridView grid={timeGrid} todayKey={todayKey} nowMinute={nowMinute} />
+        <TimeGridView
+          grid={timeGrid}
+          todayKey={todayKey}
+          nowMinute={nowMinute}
+          onSelectSlot={openSlot}
+          onSelectEvents={openEvents}
+        />
       )}
+
+      <EventEditor
+        draft={draft}
+        onChange={setDraft}
+        onSave={saveDraft}
+        onDismiss={() => setDraft(null)}
+        onDelete={
+          draft?.id === null || draft === null ? undefined : () => deleteDraft(draft.id as string)
+        }
+        timeZone={homeTimeZone}
+        bottomInset={insets.bottom}
+      />
+
+      <EventPicker
+        events={ambiguous}
+        onSelect={(event) => {
+          setAmbiguous([]);
+          openEvents([event]);
+        }}
+        onDismiss={() => setAmbiguous([])}
+        timeZone={homeTimeZone}
+        bottomInset={insets.bottom}
+      />
     </View>
   );
+
+  /** A touch on open grid: a new event in the quarter-hour under the finger. */
+  function openSlot(column: TimeGridColumn, startMinute: number) {
+    setDraft(draftAtSlot(column.startMs, startMinute, calendarColours.personal));
+  }
+
+  /**
+   * A touch that found events. One opens it; more than one asks, because consecutive
+   * quarter-hour blocks have overlapping touch targets and guessing between them would open the
+   * wrong event without ever saying so.
+   */
+  function openEvents(events: readonly GridEvent[]) {
+    const first = events[0];
+    if (first === undefined) return;
+    if (events.length > 1) {
+      setAmbiguous(events);
+      return;
+    }
+    const stored = store.find(first.id);
+    setDraft(draftFromEvent(first, stored?.location, stored?.notes));
+  }
+
+  /** The New button has no time under the finger, so it starts the working day it can see. */
+  function openNewEvent() {
+    const column = timeGrid.columns.find((it) => it.key === todayKey) ?? timeGrid.columns[0];
+    if (column === undefined) return;
+    setDraft(draftAtSlot(column.startMs, NEW_EVENT_MINUTE, calendarColours.personal));
+  }
+
+  function saveDraft() {
+    if (draft === null) return;
+    store.save(draft);
+    setDraft(null);
+  }
+
+  function deleteDraft(id: string) {
+    store.remove(id);
+    setDraft(null);
+  }
 
   /** Page by whole units of whatever is on screen: a day, the days the week shows, a month. */
   function step(direction: -1 | 1): string {
@@ -152,6 +238,14 @@ function snapTo(view: View3, key: string): string {
 
 /** 0 = Sunday, 1 = Monday, matching `buildMonthGrid`. FR-15 makes it a setting. */
 const WEEK_STARTS_ON = 1;
+
+/**
+ * Where an event created from the New button starts: 09:00 local.
+ *
+ * The grid's own opening anchor, so a new event lands where the board already looks rather than
+ * at whatever minute the clock happens to read. FR-15's working-hours setting replaces it.
+ */
+const NEW_EVENT_MINUTE = 9 * 60;
 
 function civilParts(key: string): [number, number, number] {
   return key.split('-').map(Number) as [number, number, number];
@@ -231,7 +325,7 @@ const styles = StyleSheet.create({
   },
   titleRow: {
     flexDirection: 'row',
-    alignItems: 'flex-start',
+    alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
   },

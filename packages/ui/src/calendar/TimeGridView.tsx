@@ -1,10 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, ScrollView, StyleSheet, View } from 'react-native';
+import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
 import { useReducedMotion } from '../motion';
 import { radius, spacing, typography } from '../tokens';
 import type { Palette } from '../tokens';
+import { clampToColumn, hitTest, slotStartMinute } from './time-grid-hit';
+import { SLOT_MINUTES } from './event-draft';
+import type { GridEvent } from './month-grid';
 import type { TimeGrid, TimeGridColumn, TimeGridHourRow, TimeGridPlacement } from './time-grid';
 
 /**
@@ -36,6 +39,15 @@ const RULE_BLOCK_HOURS = 6;
 /** The Hilfiker sweep: a revolution in 58.5s, then a wait at the top for the minute to arrive. */
 const SWEEP_MS = 58_500;
 const SWEEP_PAUSE_MS = 1_500;
+/**
+ * The minimum touch target PRODUCT.md commits to, expressed on the grid's own minute scale.
+ *
+ * A quarter-hour is 18dp here, so a block cannot be its own target without drawing 15 minutes as
+ * though they were 37. The block keeps its true height and the *target* grows instead — see
+ * `time-grid-hit.ts`, which owns the resolution and the ambiguity it creates.
+ */
+const MIN_TOUCH_MINUTES = 44 / MINUTE_HEIGHT;
+const MIN_BLOCK_MINUTES = MIN_BLOCK_HEIGHT / MINUTE_HEIGHT;
 
 export interface TimeGridViewProps {
   grid: TimeGrid;
@@ -48,6 +60,18 @@ export interface TimeGridViewProps {
   nowMinute?: number;
   /** BCP 47 tag for headers and clock labels. Defaults to the platform locale. */
   locale?: string;
+  /**
+   * A touch landed on open grid: the quarter-hour under the finger, ready to become an event.
+   */
+  onSelectSlot?: (column: TimeGridColumn, startMinute: number) => void;
+  /**
+   * A touch landed on one or more events, nearest first.
+   *
+   * More than one is not a failure of the hit test — it is the honest answer where consecutive
+   * quarter-hour blocks have overlapping touch targets, and the caller resolves it by asking
+   * rather than by guessing.
+   */
+  onSelectEvents?: (events: GridEvent[]) => void;
 }
 
 /**
@@ -62,9 +86,20 @@ export interface TimeGridViewProps {
  * carry their own hour rails, which is why the rails are drawn per column and not once behind
  * all of them.
  */
-export function TimeGridView({ grid, todayKey, nowMinute, locale }: TimeGridViewProps) {
+export function TimeGridView({
+  grid,
+  todayKey,
+  nowMinute,
+  locale,
+  onSelectSlot,
+  onSelectEvents,
+}: TimeGridViewProps) {
   const colour = useColour();
   const scroller = useRef<ScrollView>(null);
+  // Every column is the same width, so one measurement serves all of them. It is needed to turn
+  // a touch's x into a lane: overlapping events are drawn side by side, and a touch in one lane
+  // cannot have meant an event in another.
+  const [columnWidth, setColumnWidth] = useState(0);
   const columns = grid.columns;
   const bodyMinutes = Math.max(...columns.map((column) => column.lengthMinutes));
   const hasAllDay = columns.some((column) => column.allDay.length > 0);
@@ -203,8 +238,35 @@ export function TimeGridView({ grid, todayKey, nowMinute, locale }: TimeGridView
           {columns.map((column) => {
             const isToday = column.key === todayKey;
             return (
-              <View
+              // `accessible={false}` keeps the column from collapsing into a single
+              // screen-reader node: the blocks inside it are the things worth reaching, and each
+              // one is its own button. This Pressable exists for *pointer* geometry only —
+              // resolving a touch that landed near a block, or on open grid.
+              <Pressable
                 key={column.key}
+                accessible={false}
+                onLayout={(event) => setColumnWidth(event.nativeEvent.layout.width)}
+                onPress={(event) => {
+                  const { locationX, locationY } = event.nativeEvent;
+                  const minute = locationY / MINUTE_HEIGHT;
+                  if (minute < 0 || minute > column.lengthMinutes) return;
+
+                  const hits = hitTest(
+                    column,
+                    minute,
+                    columnWidth > 0 ? locationX / columnWidth : 0,
+                    { minBlockMinutes: MIN_BLOCK_MINUTES, minTouchMinutes: MIN_TOUCH_MINUTES },
+                  );
+
+                  if (hits.length > 0) {
+                    onSelectEvents?.(hits.map((hit) => hit.event));
+                    return;
+                  }
+                  onSelectSlot?.(
+                    column,
+                    clampToColumn(column, slotStartMinute(minute, SLOT_MINUTES), SLOT_MINUTES),
+                  );
+                }}
                 style={[
                   styles.column,
                   { borderLeftColor: colour.border },
@@ -240,6 +302,11 @@ export function TimeGridView({ grid, todayKey, nowMinute, locale }: TimeGridView
                     placement={placement}
                     clock={clock}
                     colour={colour}
+                    onPress={
+                      onSelectEvents === undefined
+                        ? undefined
+                        : () => onSelectEvents([placement.event])
+                    }
                   />
                 ))}
 
@@ -266,7 +333,7 @@ export function TimeGridView({ grid, todayKey, nowMinute, locale }: TimeGridView
                 {isToday && nowLabel !== undefined ? (
                   <NowRail minute={nowMinute as number} label={nowLabel} colour={colour} />
                 ) : null}
-              </View>
+              </Pressable>
             );
           })}
         </View>
@@ -402,25 +469,43 @@ interface EventBlockProps {
   placement: TimeGridPlacement;
   clock: Intl.DateTimeFormat;
   colour: Palette;
+  onPress?: () => void;
 }
 
-function EventBlock({ placement, clock, colour }: EventBlockProps) {
+/**
+ * A block is a button when there is somewhere for it to lead.
+ *
+ * The direct hit is handled here rather than by the column's geometry, because a touch that
+ * actually landed on the drawn block is never ambiguous — it can only have meant this event.
+ * The column's 44dp band exists for the touches that land *near* a block, which is where a
+ * quarter-hour needs help.
+ *
+ * This is also what makes the grid reachable without a pointer: each block is its own labelled
+ * button, so a screen reader and a keyboard get the events themselves rather than one large
+ * region whose geometry they cannot see.
+ */
+function EventBlock({ placement, clock, colour, onPress }: EventBlockProps) {
   const { event, startMinute, endMinute, continuesBefore, continuesAfter } = placement;
   const height = Math.max(MIN_BLOCK_HEIGHT, (endMinute - startMinute) * MINUTE_HEIGHT);
   const width = 100 / placement.columnCount;
   const range = `${clock.format(new Date(event.startMs))} – ${clock.format(new Date(event.endMs))}`;
 
   return (
-    <View
+    <Pressable
+      accessibilityRole={onPress === undefined ? undefined : 'button'}
       accessibilityLabel={blockLabel(placement, range)}
-      style={[
+      disabled={onPress === undefined}
+      onPress={onPress}
+      style={({ pressed }) => [
         styles.block,
         {
           top: startMinute * MINUTE_HEIGHT,
           height,
           left: `${placement.column * width}%`,
           width: `${width}%`,
-          backgroundColor: tint(event.colour, 0.16, colour),
+          // Pressed deepens the same tint rather than introducing a colour: the block's identity
+          // is its calendar, and a press is that identity stated harder for a moment.
+          backgroundColor: tint(event.colour, pressed ? 0.3 : 0.16, colour),
         },
         // The event starts at its top edge, so that is where its calendar's colour is stated at
         // full strength. A block clipped by midnight loses the edge and the radius, which is how
@@ -437,7 +522,7 @@ function EventBlock({ placement, clock, colour }: EventBlockProps) {
           {range}
         </Text>
       ) : null}
-    </View>
+    </Pressable>
   );
 }
 
