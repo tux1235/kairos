@@ -110,11 +110,24 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
      (`save` / `remove` / `find`) so the offline-first queue NFR-2 asks for replaces its body
      without touching the screen. **Needs a decision with Dev B first:** local store now, or wait
      for the API. It also unblocks FR-15's appearance persistence, which needs the same dependency.
-  2. `[P1][FR-4]` Render the **signed-in** user's `home_tz` instead of the hard-coded fixture zone.
-     **Blocked on Dev B's auth** — pick up the moment it lands; this is the last of Dev A's P1 exit.
+  2. `[P2][FR-4]` **Tapping a date in the month view should open that day.** Asked for directly
+     this session. The month view is now the only inert surface left: the time grid became
+     tappable with the editor, but a month cell still does nothing, so the one gesture everybody
+     tries first — point at a busy day to see what is in it — has no answer. Small and mostly
+     already built: `MonthView` needs an `onSelectDay` in the shape `TimeGridView` now has, and
+     the screen already knows how to move the anchor and switch views (`snapTo`, `setView`), so
+     this is a callback and a state change rather than new machinery. Two things to decide rather
+     than assume: whether it lands on **day** or on the **week containing that day**, and whether
+     a cell's own events stay individually tappable underneath it (they are not tappable today).
+     Guard it in `apps/mobile/test` — that harness exists for exactly this kind of screen wiring.
   3. `[P2]` **The narrow-width layout bug below ~503dp** (see debt). It predates this work but it
      is now the most visible thing wrong with the client on a phone-width browser, and it makes
      the New button unreachable there.
+
+  Still owed and still blocked: `[P1][FR-4]` render the **signed-in** user's `home_tz` instead of
+  the hard-coded fixture zone. **Waiting on Dev B's auth** — pick it up the moment that lands, as
+  it is the last of Dev A's P1 exit.
+
 - **Platform (Dev B):**
   1. `[P1][FR-1]` Supabase project + auth. **Partly done:** project live at
      `izeepfiekmtttktvrqvp.supabase.co`; magic link (on by default) and Google both confirmed
