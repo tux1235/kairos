@@ -6,11 +6,12 @@ part of the record.
 
 `PROJECT.md` links here; decisions do not live in `PROJECT.md` itself (SSD §11.1).
 
-| ADR                                            | Decision                                             | Status   |
-| ---------------------------------------------- | ---------------------------------------------------- | -------- |
-| [001](ADR-001-react-native-expo.md)            | React Native + Expo for the client                   | Accepted |
-| [002](ADR-002-powersync-offline-sync.md)       | PowerSync over Postgres for offline-first sync       | Accepted |
-| [003](ADR-003-p0-defers-client-scaffolding.md) | P0 defers `expo init` to P1; P0 exit only partly met | Accepted |
+| ADR                                             | Decision                                             | Status   |
+| ----------------------------------------------- | ---------------------------------------------------- | -------- |
+| [001](ADR-001-react-native-expo.md)             | React Native + Expo for the client                   | Accepted |
+| [002](ADR-002-powersync-offline-sync.md)        | PowerSync over Postgres for offline-first sync       | Accepted |
+| [003](ADR-003-p0-defers-client-scaffolding.md)  | P0 defers `expo init` to P1; P0 exit only partly met | Closed   |
+| [004](ADR-004-web-is-the-expo-router-target.md) | `apps/web` is the Expo Router web target, not an app | Accepted |
 
 ## Writing one
 

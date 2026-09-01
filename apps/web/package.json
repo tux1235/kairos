@@ -3,16 +3,8 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "react-native-web app. [Dev A] — scaffolded in P1, see docs/adr/ADR-003.",
+  "description": "The web surface: Expo Router's web target, served from apps/mobile. Holds no sources of its own. [Dev A] — see docs/adr/ADR-004.",
   "scripts": {
-    "dev": "node ../../scripts/not-yet-scaffolded.mjs @kairos/web",
-    "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint src"
-  },
-  "dependencies": {
-    "@kairos/core": "workspace:*"
-  },
-  "devDependencies": {
-    "typescript": "^5.7.2"
+    "dev": "echo \"@kairos/web has no server of its own: the web app is the Expo Router web target (ADR-004). 'pnpm dev' starts it with @kairos/mobile — open http://localhost:8081.\""
   }
 }

@@ -16,42 +16,37 @@
 > **Golden rule:** commit + push this file after any work; fetch it before any session.
 > A session that changes code but not `PROJECT.md` is incomplete.
 
-Last updated: 2026-09-01 by Dev B (P1) — opened PR #3 (`abc/p0-scaffold-monorepo` → `main`), which had sat 14 days with no PR and was blocking PR #1 and PR #2 from ever reaching `main`
+Last updated: 2026-09-01 by Dev A (Client) — P1 client shell landed on top of Dev B's Supabase +
+RLS work; **P0 exit criterion now met**, phase is P1
 
 ---
 
 ## Current phase
 
-**P0 — Foundations.** Started: 2026-08-18. Target exit: when the P1 client shell lands.
+**P1 — Skeleton & design system.** Started: 2026-09-01. P0 closed the same day.
 
-**Status: BUILT, EXIT CRITERION PARTIALLY MET.** The monorepo, the three contracts, the initial
-migration, `packages/core` and both services exist and are verified green. `apps/mobile` and
-`apps/web` are placeholder packages — `expo init` is deliberately deferred to P1
-([ADR-003](docs/adr/ADR-003-p0-defers-client-scaffolding.md)).
+**P0 status: CLOSED, exit criterion met as written.** The client shell landed, so
+[ADR-003](docs/adr/ADR-003-p0-defers-client-scaffolding.md) (which deferred `expo init` to P1)
+is closed. `pnpm dev` now brings up **mobile + web + API + solver against seeded data** — one
+command, all four surfaces. `apps/mobile` is a real Expo Router app; `apps/web` is its web
+target rather than a second application ([ADR-004](docs/adr/ADR-004-web-is-the-expo-router-target.md)).
 
-**Exit criterion (P0):** a developer can clone the repo, run **one** command, and get the
-mobile app, web app, API and solver stub all running locally with seeded data.
-→ `pnpm dev` delivers **API + solver + seeded data**. The two client apps print a notice
-pointing at ADR-003. **Do not record P0 as closed until the P1 shell satisfies this as written.**
+**Exit criterion (P1):** a user can sign up on device and see an empty, correctly-labelled
+calendar in their own time zone; recurrence tests are green in CI.
+→ The calendar renders correctly-labelled in a time zone, but it is the _seeded_ user's zone on
+_fixture_ data. Closing P1 needs Dev B's auth (to supply the signed-in user's `home_tz`) and
+Dev C's recurrence suite. **Dev A's P1 build work is done; the exit is cross-stream.**
 
-### What P0 requires (all three devs, together, one shared session)
+### Still open from P0 (everything else is done — git holds the history)
 
-- [x] Monorepo scaffolded: pnpm workspaces + Turborepo; lint, format, typecheck; CI green on an empty build.
-- [x] Directory layout per SSD §8.1 (`apps/`, `packages/`, `services/`, `infra/`, `docs/`).
-- [x] Issue templates, PR template, CODEOWNERS, `.github/labels.yml`, CI workflow committed.
-- [ ] GitHub _applied_: labels + milestones P0–P7 created, branch protection enabled. **Needs `gh` and real handles — see Open decisions.**
-- [x] `PROJECT.md` and `CLAUDE.md` created (this file + the working agreement at root).
-- [x] The three contracts drafted: `packages/contracts/openapi.yaml`, `packages/contracts/solver.schema.json`, `packages/db/migrations/0001_init.sql`.
-- [x] `docs/adr/ADR-001` (React Native + Expo) and `ADR-002` (PowerSync) written. **Not ratified — all three must approve the PR.**
-- [x] `docs/SSD.md` — spec committed to the repo.
-- [ ] Each dev installs 3 competitor apps, uses them a week, files 1 "worth stealing" issue. **Human task, not started.**
+- [ ] GitHub _applied_: labels + milestones P0–P7, branch protection. **Needs `gh` and real handles.**
+- [ ] Each dev installs 3 competitor apps, uses them a week, files 1 "worth stealing" issue. **Human task.**
+- [ ] ADR-001 and ADR-002 written but **not ratified** — all three must approve.
 
 ### What is actually verified green
 
-`pnpm verify` = format + lint + typecheck + test. **109 tests, all passing** (was 96 — `packages/db`
-gained 13 with the RLS migration below). `packages/db` lint/typecheck/test reverified on this
-branch 2026-09-01; the repo-wide `format:check` fails on this Windows checkout on unrelated files
-due to CRLF vs. Prettier's LF default — see Known problems, not introduced by this change.
+`pnpm verify` = format + lint + typecheck + test. **121 tests, all passing** — 96 at P0, plus 13
+from Dev B's RLS migration and 12 from the client's month grid.
 
 | Package              | Tests | Covers                                                                                 |
 | -------------------- | ----- | -------------------------------------------------------------------------------------- |
@@ -60,16 +55,21 @@ due to CRLF vs. Prettier's LF default — see Known problems, not introduced by 
 | `packages/db`        | 22    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.   |
 | `services/api`       | 9     | Routes, range validation, degraded health, 502 when the solver is down.                |
 | `services/solver`    | 33    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle.   |
+| `packages/ui`        | 12    | Month-grid day bucketing: DST crossings, viewer-zone placement, 40-event density.      |
+
+The web target is verified by `npx expo export --platform web` in `apps/mobile`: it statically
+renders all four routes, and the month view shows the fixtures on the correct local days.
+**This is not yet in CI** — see debt below.
 
 ---
 
 ## Where each stream stands
 
-| Stream     | Owner | Status      | Now working on                                          | Blocked by                |
-| ---------- | ----- | ----------- | ------------------------------------------------------- | ------------------------- |
-| Client     | Dev A | scaffolded  | P1 shell (Expo init)                                    | —                         |
-| Platform   | Dev B | in progress | P1 Supabase live, Google auth verified; Apple auth next | needs A+C review on PR #1 |
-| Scheduling | Dev C | scaffolded  | P1 RRULE engine on core                                 | —                         |
+| Stream     | Owner | Status       | Now working on                                          | Blocked by                         |
+| ---------- | ----- | ------------ | ------------------------------------------------------- | ---------------------------------- |
+| Client     | Dev A | **P1 built** | P1 exit wiring (needs Dev B auth)                       | Dev B — signed-in user's `home_tz` |
+| Platform   | Dev B | in progress  | P1 Supabase live, Google auth verified; Apple auth next | Dev C review on the RLS migration  |
+| Scheduling | Dev C | scaffolded   | P1 RRULE engine on core                                 | —                                  |
 
 > Names not yet assigned. **Immediate action (SSD §12.5): assign A/B/C by name and record here.**
 > CODEOWNERS uses `@dev-a`/`@dev-b`/`@dev-c` placeholders that assign nobody until replaced.
@@ -80,10 +80,12 @@ due to CRLF vs. Prettier's LF default — see Known problems, not introduced by 
 
 _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next units of work._
 
-- **Client (Dev A):**
-  1. `[P1][ADR-003]` Expo Router shell in `apps/mobile` + web target — closes the P0 exit gap.
-  2. `[P1][FR-15]` Design tokens and the first `packages/ui` components (nobody else creates a `Button`).
-  3. `[P1][FR-4]` Static month view on the `@kairos/db` seed fixtures, including a 40-event day.
+- **Client (Dev A):** _the three P1 items below are done — shell, tokens + components, month view._
+  1. `[P1][FR-4]` Render the **signed-in** user's `home_tz` instead of the hard-coded fixture zone.
+     **Blocked on Dev B's auth** — pick up the moment it lands; this is the last of Dev A's P1 exit.
+  2. `[P2][NFR-6]` A component-test harness for `packages/ui` (only the grid _logic_ is tested today;
+     `Button`, `Text` and `MonthView` have none) + the web export wired into CI.
+  3. `[P2][FR-4]` Day and week views on the same grid layer, then the event editor.
 - **Platform (Dev B):**
   1. `[P1][FR-1]` Supabase project + auth. **Partly done:** project live at
      `izeepfiekmtttktvrqvp.supabase.co`; magic link (on by default) and Google both confirmed
@@ -108,6 +110,8 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
 
 - **Assign Dev A / Dev B / Dev C by name**, then replace the `@dev-a`/`@dev-b`/`@dev-c` placeholders in `.github/CODEOWNERS` and enable branch protection.
 - **Ratify ADR-001 and ADR-002** by approving them — written, but explicitly not owned yet.
+- **Ratify ADR-004** (`apps/web` is the Expo Router web target, not a second app). Dev A proposed it
+  while scaffolding; it commits the whole team to one component tree for mobile and web.
 - Find one real school / club / team as the P4 validation partner (do this in week one).
 - Record the part-time effort multiplier against the SSD's ~23 focused weeks.
 - P1: keep the hand-rolled `Intl`-based time layer, or adopt Temporal / Luxon before the RRULE engine is built on top of it.
@@ -130,20 +134,21 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
 
 ## Known problems / debt
 
-- **PR chain to `main` was broken — PR #3 now opened to fix it.** `abc/p0-scaffold-monorepo`
-  (the whole P0 scaffold: contracts, migration, `packages/core`, GitHub config) had no PR against
-  `main` for 14 days — past the 2-day branch-life convention (CLAUDE.md Conventions). PR #1 (RLS)
-  targets `abc/p0-scaffold-monorepo`, and PR #2 (this branch, Supabase/Google auth) targets PR #1
-  — so neither could ever land on `main` until the base branch did. Opened
-  **[PR #3](https://github.com/tux1235/kairos/pull/3)** (`abc/p0-scaffold-monorepo` → `main`) this
-  session. Merge order matters: **#3 first, then #1, then #2** — all three still need the
-  all-hands review CLAUDE.md §2 requires for `packages/contracts` + `packages/db`.
-- **Three divergent `PROJECT.md` versions currently exist** — this file (Dev B), `main`'s (stale,
-  pre-P0), and `a/p1-001-client-shell`'s (Dev A, no PR yet). Dev A's branch forked from
-  `c0be530` before the RLS/Supabase work existed, so its `PROJECT.md` doesn't know about PR #1/#2
-  and separately declares P0 closed. **Whoever merges next will hit a real conflict here** — read
-  all three before resolving, don't just take the latest timestamp.
-- **P0 exit criterion is not fully met** — see ADR-003. Top of Dev A's list.
+- **The client fixture duplicates the `@kairos/db` seed by hand.**
+  `apps/mobile/src/fixtures/calendar.ts` copies five events value-for-value from
+  `packages/db/src/seed.ts` because `@kairos/db` imports `node:fs` and Metro cannot bundle it.
+  Nothing detects drift. **Needs an issue against Dev B: expose a browser-safe `@kairos/db/seed`
+  subpath.**
+- **`packages/ui` has no component tests.** The 12 tests cover `buildMonthGrid`, which is pure
+  logic; `Button`, `Text` and `MonthView` are unverified beyond typecheck and the web export.
+- **The web export is not in CI.** It is currently run by hand (`npx expo export --platform web`),
+  so a change that breaks web bundling would pass `pnpm verify`.
+- **Dark mode is not in the tokens.** `colour` is a single light palette. P2 adds the second
+  palette behind the same token names (SSD §10) — no new names, or every component changes twice.
+- **Only the first instance of the recurring seed event is shown.** The client will not hand-roll
+  RRULE expansion; it renders one instance until Dev C's `packages/core` engine lands.
+- **The `packages/db` RLS migration still needs Dev C's sign-off.** `0002_rls_policies.sql` is a
+  frozen surface (CLAUDE.md §2); Dev A has now seen it, Dev C has not.
 - **GitHub is configured in files but not applied**: labels, milestones and branch protection
   still need `gh label create` / `gh api` runs, and real handles in CODEOWNERS.
 - **The solver stub enforces only 3 of 5 hard constraints.** `resource_capacity` and

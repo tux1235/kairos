@@ -18,3 +18,7 @@ __pycache__/
 # Local environment
 .env
 .env.local
+
+# Expo local state
+.expo/
+expo-env.d.ts

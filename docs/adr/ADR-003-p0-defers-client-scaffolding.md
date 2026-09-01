@@ -1,6 +1,6 @@
 # ADR-003 — P0 ships the workspace and the services; the client apps are scaffolded in P1
 
-- **Status:** Accepted
+- **Status:** Accepted — **closed 2026-09-01**, revisit condition met (see below)
 - **Date:** 2026-08-18
 - **Deciders:** Dev A, Dev B, Dev C
 - **Related:** SSD §10 (P0 exit criterion), ADR-001
@@ -52,3 +52,7 @@ This is a real gap, not a redefinition. It is tracked as the top item on Dev A's
 
 Closed automatically when the P1 shell lands and `pnpm dev` brings up all four surfaces. At that
 point this ADR becomes history and the P0 exit criterion is satisfied as written.
+
+**Closed 2026-09-01.** The P1 shell landed: `apps/mobile` is an Expo Router app whose web target
+serves `apps/web` (ADR-004), and `pnpm dev` brings up mobile, web, API and solver against seeded
+data. The P0 exit criterion is now met as written. This ADR is history.

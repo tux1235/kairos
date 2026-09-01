@@ -5,3 +5,4 @@
 **/.venv/**
 pnpm-lock.yaml
 docs/SSD.md
+**/.expo/**

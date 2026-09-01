@@ -1,0 +1,27 @@
+{
+  "expo": {
+    "name": "Kairos",
+    "slug": "kairos",
+    "scheme": "kairos",
+    "version": "0.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "ios": {
+      "bundleIdentifier": "app.kairos.client",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "app.kairos.client",
+      "edgeToEdgeEnabled": true
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static"
+    },
+    "plugins": ["expo-router", "expo-font"],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
