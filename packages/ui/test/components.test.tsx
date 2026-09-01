@@ -152,13 +152,13 @@ describe('Segmented', () => {
 });
 
 describe('ThemeSwitch', () => {
-  it('names the board it is on and where pressing goes', () => {
+  it('names the board it takes you to, in the label and the announcement alike', () => {
     renderOn('light', <ThemeSwitch />);
     const button = screen.getByRole('button');
-    expect(button.getAttribute('aria-label')).toBe('Day board');
-    // The label is on screen as text too, so the control is never a bare glyph (NFR-6) — and
-    // it says "board", because the view switcher next to it already has a Day segment.
-    expect(button.textContent).toBe('Day board');
+    // Both name the *action*. Naming the current board instead described the obvious — the
+    // board is the whole screen — and disagreed with the announcement, which named the target.
+    expect(button.textContent).toBe('Night board');
+    expect(button.getAttribute('aria-label')).toBe('Switch to the night board');
   });
 
   it('flips the board, and every component on it, when pressed', () => {
@@ -173,6 +173,7 @@ describe('ThemeSwitch', () => {
 
     fireEvent.click(screen.getByRole('button'));
     expect(screen.getByText('board').style.color).toBe(rgb(night.text));
-    expect(screen.getByRole('button').getAttribute('aria-label')).toBe('Night board');
+    // And it now offers the way back.
+    expect(screen.getByRole('button').textContent).toBe('Day board');
   });
 });

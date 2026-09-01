@@ -44,7 +44,7 @@ Nothing imports a palette directly; components read the live one through `useCol
 | `field`         | `#F5C400` | `#F0BF00`   | **The departure-board yellow. A ground, never a text colour.** The primary action.             |
 | `fieldPressed`  | `#DDB000` | `#CCA100`   | Its pressed state.                                                                             |
 | `onField`       | `#14161A` | `#14161A`   | The only ink allowed on `field` — the same on both boards, because the yellow is still yellow. |
-| `today`         | `#FFF7DA` | `#241F0A`   | The poster tint behind the current day. A ground, like `field`.                                |
+| `today`         | `#FFF1C4` | `#26241C`   | The poster tint behind the current day. A ground, like `field`.                                |
 | `danger`        | `#B3200E` | `#FF6B5A`   | Destructive and error.                                                                         |
 
 **The rules that make this a system rather than a list:**
@@ -63,7 +63,13 @@ Nothing imports a palette directly; components read the live one through `useCol
 
 ## Type
 
-One family — the platform sans. The discipline is in the treatment, not the typeface.
+One family. **Which family is the top open decision on this world** — the build currently falls
+through to the platform sans, which means SF on iOS, Roboto on Android and the browser default on
+web: three faces where PRODUCT.md commits to one design language. A Swiss signage world without a
+grotesque of its own is the world's most identifying device left on the table. Sourcing and
+self-hosting one is a licensing commitment for the whole team, so it belongs in a decision with
+Dev B and Dev C, not in a styling pass. Until then the discipline below is carrying the world
+alone, and it is doing more than its share.
 
 | Variant   | Size / line | Weight | Tracking |
 | --------- | ----------- | ------ | -------- |
@@ -86,17 +92,22 @@ Tracking tightens as the type grows, the way a grotesque is set. Two treatments 
 
 ## Structure
 
+- **The column-header strip is the departure plate**: the `field` yellow full width, with ink on
+  it and today's cell deepened to `fieldPressed`. This is where the yellow earns its place as a
+  ground rather than surviving only as button fills.
 - **Hairline rules divide, one heavy rule closes.** The board header ends in a 2dp `borderStrong`
-  rule; the column-header band sits on `surface` between it and the grid.
-- **Rank by rule weight.** Hour rails are hairlines; every sixth is 1dp, so the day is countable
-  in blocks without being read.
+  rule.
+- **Rank by rule weight.** Hour rails are hairlines in `border`; every sixth is 1dp in
+  `borderStrong`, and **drawn after the events** — on a 40-appointment day the fills cover every
+  hairline, and a board you cannot find an hour on is the state that most needed the hours.
 - **`radius` is 3 / 6 / 10.** A station board is squared off; rounding is a small courtesy on
   pressable things, not a style.
 - **The time grid is 72dp per hour.** Chosen against the quarter-hour: a 15-minute event is then
   exactly 18dp, one line of caption text plus its border and padding. Denser and every slot on a
   40-appointment day clips its own label.
 - **An event states its calendar's colour at its top edge**, at full strength, 3dp — the edge
-  where it starts. A block clipped by midnight loses the edge and its radius, which is how a
+  where it starts, and the only rule a block owns. It carries no all-round border: boxing every
+  block turned a booking day into a barcode. A block clipped by midnight loses the edge and its radius, which is how a
   continuing event reads as continuing rather than as one beginning at 00:00. In the month view,
   where a chip has no duration, the same edge turns to the leading side.
 
@@ -108,6 +119,9 @@ Operate mode: the product loads into a task, so there is no entrance choreograph
 - **The signature interaction is the Hilfiker sweep.** The station clock's seconds hand travels a
   full revolution in 58.5 seconds and then _waits at the top_ for the minute to arrive. The now
   rail carries a disc with exactly that timing, and it is the only continuous motion in Kairos.
+  The disc travels the rail's **measured** width and comes to rest at its end, so the wait — which
+  is the whole character of the clock — happens on screen; and it picks up from the current second
+  and re-syncs on every minute step, so its arrival and the rail's step coincide.
 - Under **Reduce Motion** the disc is not drawn and the rail simply steps each minute. The
   information was always the rail.
 
@@ -116,9 +130,13 @@ Operate mode: the product loads into a task, so there is no entrance choreograph
 `Text` · `Button` (primary = ink on the field; quiet = a ruled box) · `Segmented` (a connected
 ruled control whose indicator _slides_) · `ThemeSwitch` · `MonthView` · `TimeGridView`.
 
-Every interactive component ships default, pressed and disabled. **Disabled drops to
+Every interactive component ships default, pressed and disabled — `Segmented`'s cells included,
+with a different pressed ground for the live cell and the quiet ones. **Disabled drops to
 `surfaceMuted` with muted ink rather than dimming the fill** — the departure yellow at 40% over
 the night board is a muddy olive that reads as a rendering fault.
+
+`ThemeSwitch` names its **action**, not the board you are on: the board is the whole screen, and a
+control describing it disagreed with its own announcement.
 
 Selection and state are never carried by colour alone (NFR-6): the live segment has the field
 _and_ `aria-selected`; today has the tint _and_ a red number _and_ the word TODAY; the now rail
@@ -128,9 +146,11 @@ has the red _and_ its clock reading in the gutter.
 
 - No gradients, no glass, no elevation shadows. Depth is rule weight and ground.
 - No icon set. Controls are labelled, following the shell's own rule that a destination is never
-  carried by a glyph. **The tab bar's placeholder triangles are unresolved** — see PROJECT.md.
-- No display face. The world's character is in tracking, case, rule and tabular figures. A
-  self-hosted grotesque is a real option later; it is a licensing decision, not a styling one.
+  carried by a glyph. The navigator's placeholder triangles are suppressed rather than replaced;
+  authoring a real mark is an open decision alongside the typeface.
+- No kicker. The navigator's own header is off: the board header is the first thing on screen.
+- No display face **yet** — see Type. The world's character is currently carried by tracking,
+  case, rule and tabular figures alone.
 
 ## Honest risk, carried from the direction round
 

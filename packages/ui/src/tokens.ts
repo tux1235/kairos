@@ -70,7 +70,22 @@ export interface Palette {
   fieldPressed: string;
   /** Ink on `field`. */
   onField: string;
-  /** The poster tint behind the current day's column. A ground, like `field`. */
+  /**
+   * Secondary ink on `field` — the weekday above the date, and anything else on the plate that
+   * ranks below the thing beside it.
+   *
+   * It exists because the first pass got this wrong: `onField` at 70% opacity, which blended to
+   * roughly 4.0:1 over `fieldPressed` on the night board and broke NFR-6 on today's own cell.
+   * A token pair can be asserted; an opacity blend living in a stylesheet cannot.
+   */
+  onFieldMuted: string;
+  /**
+   * The poster tint behind the current day's column. A ground, like `field`.
+   *
+   * Deep enough to read as a lit field rather than a smudge: the first pass was a 3% step in
+   * daylight and an olive-brown cast at night, which is a tint nobody sees and a colour nobody
+   * wanted. `tokens.test.ts` holds the floor.
+   */
   today: string;
   danger: string;
 }
@@ -90,7 +105,8 @@ const light: Palette = {
   field: '#F5C400',
   fieldPressed: '#DDB000',
   onField: '#14161A',
-  today: '#FFF7DA',
+  onFieldMuted: '#333429',
+  today: '#FFF1C4',
   danger: '#B3200E',
 };
 
@@ -112,7 +128,8 @@ const dark: Palette = {
   field: '#F0BF00',
   fieldPressed: '#CCA100',
   onField: '#14161A',
-  today: '#241F0A',
+  onFieldMuted: '#333429',
+  today: '#26241C',
   danger: '#FF6B5A',
 };
 

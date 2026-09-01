@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { instantToZoned } from '@kairos/core';
 import {
   Button,
@@ -37,16 +38,22 @@ const VIEW_OPTIONS = [
 export default function CalendarScreen() {
   const colour = useColour();
   const { width } = useWindowDimensions();
+  // The navigator header is off, so nothing else is supplying the top inset: without this the
+  // board title sits under the Dynamic Island on iOS and the status bar on Android. A browser
+  // capture cannot show it, which is exactly why it has to be reasoned about rather than seen.
+  const insets = useSafeAreaInsets();
   const today = useMemo(() => instantToZoned(Date.now(), homeTimeZone), []);
   const todayKey = dayKey(today.year, today.month, today.day);
   // The now rail steps with the wall clock rather than with whatever else happens to re-render.
   const minute = useMinuteTick();
 
-  const [view, setView] = useState<View3>('month');
+  // The board is what opens, not the month: the time grid with the current hour and the now rail
+  // on screen is the answer to "what is happening", and it is the reason the rest exists.
+  const [view, setView] = useState<View3>('week');
   // The first day on screen for the day and week views, and any day of the shown month for the
   // month view. The week view snaps it to a week start when it is entered, not on every render:
   // re-deriving it each time would pin a three-day week to one Monday and make paging a no-op.
-  const [anchorKey, setAnchorKey] = useState(todayKey);
+  const [anchorKey, setAnchorKey] = useState(() => snapTo('week', todayKey));
 
   // Seven 44dp columns plus the hour gutter need roughly this much room; below it the week
   // shows three days rather than seven unreadable ones. The header names the span it is showing.
@@ -80,7 +87,12 @@ export default function CalendarScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colour.background }]}>
-      <View style={[styles.board, { borderBottomColor: colour.borderStrong }]}>
+      <View
+        style={[
+          styles.board,
+          { borderBottomColor: colour.borderStrong, paddingTop: insets.top + spacing.sm },
+        ]}
+      >
         <View style={styles.titleRow}>
           <View style={styles.titleText}>
             <Text variant="title" numeric numberOfLines={1}>
@@ -213,7 +225,6 @@ const styles = StyleSheet.create({
   screen: { flex: 1 },
   board: {
     paddingHorizontal: spacing.sm,
-    paddingTop: spacing.sm,
     paddingBottom: spacing.sm,
     borderBottomWidth: 2,
     gap: spacing.sm,

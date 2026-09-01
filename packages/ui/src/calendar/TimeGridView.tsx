@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Animated, Easing, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
@@ -100,10 +100,12 @@ export function TimeGridView({ grid, todayKey, nowMinute, locale }: TimeGridView
 
   return (
     <View style={[styles.container, { backgroundColor: colour.background }]}>
+      {/* A departure board is a yellow plate with ink on it. The column headers are that plate:
+          the field earns its place as a ground rather than surviving only as two button fills. */}
       <View
         style={[
           styles.headerRow,
-          { borderBottomColor: colour.borderStrong, backgroundColor: colour.surface },
+          { borderBottomColor: colour.borderStrong, backgroundColor: colour.field },
         ]}
       >
         <View style={styles.gutter} />
@@ -215,9 +217,6 @@ export function TimeGridView({ grid, todayKey, nowMinute, locale }: TimeGridView
                     style={[
                       styles.hourLine,
                       { top: row.offsetMinute * MINUTE_HEIGHT, backgroundColor: colour.border },
-                      // Rank by rule weight, not by colour: every sixth rail is the one the eye
-                      // counts blocks against.
-                      row.hour % RULE_BLOCK_HOURS === 0 && styles.hourLineStrong,
                     ]}
                   />
                 ))}
@@ -243,6 +242,26 @@ export function TimeGridView({ grid, todayKey, nowMinute, locale }: TimeGridView
                     colour={colour}
                   />
                 ))}
+
+                {/* The block rules are drawn *after* the events, in their own token: on a
+                    40-appointment day the fills cover every hairline, and a board you cannot
+                    find an hour on is the state that most needed the hours. */}
+                {column.hours
+                  .filter((row) => row.hour % RULE_BLOCK_HOURS === 0)
+                  .map((row) => (
+                    <View
+                      key={`rule-${row.offsetMinute}`}
+                      pointerEvents="none"
+                      style={[
+                        styles.hourLine,
+                        styles.hourLineStrong,
+                        {
+                          top: row.offsetMinute * MINUTE_HEIGHT,
+                          backgroundColor: colour.borderStrong,
+                        },
+                      ]}
+                    />
+                  ))}
 
                 {isToday && nowLabel !== undefined ? (
                   <NowRail minute={nowMinute as number} label={nowLabel} colour={colour} />
@@ -270,6 +289,9 @@ interface NowRailProps {
   colour: Palette;
 }
 
+/** Diameter of the sweep disc, and the travel it has to give back at the end of the rail. */
+const SWEEP_DISC = 6;
+
 /**
  * Now, as the station clock draws it: one red rail across the day, with a disc that sweeps its
  * width in 58.5 seconds and then **waits** for the minute to arrive.
@@ -281,45 +303,56 @@ interface NowRailProps {
 function NowRail({ minute, label, colour }: NowRailProps) {
   const reducedMotion = useReducedMotion();
   const sweep = useRef(new Animated.Value(0)).current;
+  const [railWidth, setRailWidth] = useState(0);
 
   useEffect(() => {
-    if (reducedMotion) return;
-    sweep.setValue(0);
-    const loop = Animated.loop(
+    if (reducedMotion || railWidth === 0) return;
+
+    const travel = Math.max(0, railWidth - SWEEP_DISC);
+    let live = true;
+
+    // One revolution, then the wait at the top, then the next. The wait *is* the Hilfiker clock,
+    // so it happens at rest at the end of the rail — on screen, where it can be seen.
+    const revolution = (from: number, duration: number) => {
+      sweep.setValue(from);
       Animated.sequence([
         Animated.timing(sweep, {
-          toValue: 1,
-          duration: SWEEP_MS,
+          toValue: travel,
+          duration,
           easing: Easing.linear,
           useNativeDriver: true,
         }),
         Animated.delay(SWEEP_PAUSE_MS),
-      ]),
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [reducedMotion, sweep]);
+      ]).start(({ finished }) => {
+        if (finished && live) revolution(0, SWEEP_MS);
+      });
+    };
+
+    // Pick up mid-minute rather than restarting: the disc's position is a reading of the current
+    // second, so it lands at the end of the rail when the minute actually turns.
+    const elapsed = Math.min(Date.now() % 60_000, SWEEP_MS);
+    revolution((elapsed / SWEEP_MS) * travel, SWEEP_MS - elapsed);
+
+    return () => {
+      live = false;
+      sweep.stopAnimation();
+    };
+    // `minute` re-syncs the loop to the wall clock every time the rail steps.
+  }, [reducedMotion, railWidth, minute, sweep]);
 
   return (
     <View
       accessibilityLabel={`Now, ${label}`}
       style={[styles.nowRail, { top: minute * MINUTE_HEIGHT }]}
+      onLayout={(event) => setRailWidth(event.nativeEvent.layout.width)}
     >
       <View style={[styles.nowLine, { backgroundColor: colour.accent }]} />
-      {reducedMotion ? null : (
+      {reducedMotion || railWidth === 0 ? null : (
         <Animated.View
           aria-hidden
           style={[
             styles.sweep,
-            {
-              backgroundColor: colour.accent,
-              // Percentages are not interpolatable, so the disc travels a distance wider than
-              // any column and is clipped by the rail: it leaves the column at the end of its
-              // revolution, which is exactly when the clock is waiting anyway.
-              transform: [
-                { translateX: sweep.interpolate({ inputRange: [0, 1], outputRange: [0, 400] }) },
-              ],
-            },
+            { backgroundColor: colour.accent, transform: [{ translateX: sweep }] },
           ]}
         />
       )}
@@ -343,17 +376,21 @@ function ColumnHeader({ column, isToday, colour, locale }: ColumnHeaderProps) {
 
   return (
     <View
-      style={[styles.headerCell, isToday && { backgroundColor: colour.today }]}
+      style={[
+        styles.headerCell,
+        { borderLeftColor: colour.onField },
+        isToday && { backgroundColor: colour.fieldPressed },
+      ]}
       accessibilityLabel={headerLabel(column, weekday, isToday)}
     >
-      <Text variant="caption" tone="muted" caps numberOfLines={1}>
+      <Text variant="caption" tone="onFieldMuted" caps numberOfLines={1}>
         {weekday}
       </Text>
-      <Text variant="heading" tone={isToday ? 'accent' : 'default'} numeric numberOfLines={1}>
+      <Text variant="heading" tone="onField" numeric numberOfLines={1}>
         {column.day}
       </Text>
       {isToday ? (
-        <Text variant="caption" tone="accent" caps numberOfLines={1}>
+        <Text variant="caption" tone="onField" caps numberOfLines={1} style={styles.headerToday}>
           Today
         </Text>
       ) : null}
@@ -384,7 +421,6 @@ function EventBlock({ placement, clock, colour }: EventBlockProps) {
           left: `${placement.column * width}%`,
           width: `${width}%`,
           backgroundColor: tint(event.colour, 0.16, colour),
-          borderColor: tint(event.colour, 0.45, colour),
         },
         // The event starts at its top edge, so that is where its calendar's colour is stated at
         // full strength. A block clipped by midnight loses the edge and the radius, which is how
@@ -439,14 +475,21 @@ function tint(value: string, alpha: number, colour: Palette): string {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   headerRow: { flexDirection: 'row', borderBottomWidth: 2 },
-  headerCell: { flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: spacing.xs },
+  headerCell: {
+    flex: 1,
+    minWidth: 0,
+    alignItems: 'center',
+    paddingVertical: spacing.xs,
+    borderLeftWidth: StyleSheet.hairlineWidth,
+  },
+  headerToday: { fontWeight: '700' },
   gutter: { width: GUTTER_WIDTH },
   allDayRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
   allDayGutter: { paddingVertical: spacing.xs, paddingRight: spacing.xs, alignItems: 'flex-end' },
   allDayCell: { flex: 1, minWidth: 0, padding: 2, gap: 2 },
   allDayChip: {
     borderRadius: radius.sm,
-    borderLeftWidth: 3,
+    borderLeftWidth: 1,
     paddingHorizontal: spacing.xs,
     paddingVertical: 1,
   },
@@ -469,18 +512,26 @@ const styles = StyleSheet.create({
   hourLine: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
   hourLineStrong: { height: 1 },
   outsideDay: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  // No all-round border: the leading edge is the only rule an event owns, and boxing every
+  // block turned a booking day into a barcode.
   block: {
     position: 'absolute',
     overflow: 'hidden',
-    borderWidth: 1,
     borderRadius: radius.sm,
     paddingHorizontal: spacing.xs,
     paddingVertical: 1,
   },
   blockOpenTop: { borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTopWidth: 0 },
-  blockOpenBottom: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0, borderBottomWidth: 0 },
+  blockOpenBottom: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   blockTitle: { fontWeight: typography.label.fontWeight },
   nowRail: { position: 'absolute', left: 0, right: 0, overflow: 'hidden' },
   nowLine: { height: 2 },
-  sweep: { position: 'absolute', left: -3, top: -2, width: 6, height: 6, borderRadius: 3 },
+  sweep: {
+    position: 'absolute',
+    left: 0,
+    top: -2,
+    width: SWEEP_DISC,
+    height: SWEEP_DISC,
+    borderRadius: SWEEP_DISC / 2,
+  },
 });

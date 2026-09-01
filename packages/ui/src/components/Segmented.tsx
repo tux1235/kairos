@@ -82,7 +82,7 @@ export function Segmented<T extends string>({
         />
       ) : null}
 
-      {options.map((option) => {
+      {options.map((option, index) => {
         const selected = option.value === value;
         return (
           <Pressable
@@ -93,7 +93,14 @@ export function Segmented<T extends string>({
             // unannounced on the target most likely to be read with a screen reader.
             aria-selected={selected}
             onPress={() => onChange(option.value)}
-            style={styles.cell}
+            style={({ pressed }) => [
+              styles.cell,
+              // A ruled box divided into cells: the rule between them is what makes the
+              // indicator read as sliding inside a container rather than cutting a pill.
+              index > 0 && { borderLeftWidth: 1, borderLeftColor: colour.border },
+              pressed && !selected && { backgroundColor: colour.surfaceMuted },
+              pressed && selected && { backgroundColor: colour.fieldPressed },
+            ]}
           >
             <Text variant="label" tone={selected ? 'onField' : 'muted'} caps numberOfLines={1}>
               {option.label}
@@ -109,7 +116,9 @@ const styles = StyleSheet.create({
   group: {
     flexDirection: 'row',
     borderWidth: 1,
-    borderRadius: radius.md,
+    // Squared off. A station board has corners; the rounded pill was the category default
+    // showing through, and it made the square indicator read as a cut rather than a slide.
+    borderRadius: radius.sm,
     overflow: 'hidden',
     minHeight: 44,
   },

@@ -66,14 +66,19 @@ describe.each(Object.entries(palettes))('the %s board', (_name, palette: Palette
     // board, so this pair is the one that has to hold.
     expect(contrast(palette.onField, palette.field)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(palette.onField, palette.fieldPressed)).toBeGreaterThanOrEqual(4.5);
+    // Secondary ink is a *token*, not `onField` at reduced opacity: a blend cannot be asserted
+    // here, and the version that was one fell to ~4.0:1 over the night board's today cell.
+    expect(contrast(palette.onFieldMuted, palette.field)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(palette.onFieldMuted, palette.fieldPressed)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(palette.textInverse, palette.accent)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(palette.textInverse, palette.danger)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('keeps today’s tint distinguishable from the surface it sits among', () => {
     // The today column is a ground, so it does not owe 4.5:1 — but a tint nobody can see is a
-    // token that is not doing anything. 1.04 is roughly the point it stops being visible.
-    expect(contrast(palette.today, palette.surface)).toBeGreaterThan(1.04);
+    // token that is not doing anything. The first pass sat at ~1.05 and read as a smudge in
+    // daylight and an olive cast at night; this floor is what keeps it a lit field.
+    expect(contrast(palette.today, palette.surface)).toBeGreaterThan(1.1);
   });
 
   it('rules read against the surface they divide', () => {
@@ -92,9 +97,9 @@ describe('the two boards together', () => {
 
   it('are genuinely two boards and not one palette twice', () => {
     for (const role of Object.keys(palettes.light) as (keyof Palette)[]) {
-      // `onField` is the exception on purpose: ink on the departure yellow is the same ink at
-      // night, because the yellow is still yellow.
-      if (role === 'onField') continue;
+      // The two inks on the departure yellow are the exception on purpose: the yellow is still
+      // yellow at night, so what reads on it does not change.
+      if (role === 'onField' || role === 'onFieldMuted') continue;
       expect(palettes.dark[role], role).not.toBe(palettes.light[role]);
     }
   });

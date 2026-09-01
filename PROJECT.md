@@ -188,6 +188,18 @@ copy it into the PR description if the team wants it reviewable.
 
 ## Design-system changes
 
+- **2026-09-01 — ⚠️ the typeface is the top open design decision.** Station Time is a Swiss
+  signage world with **no grotesque of its own**: the build falls through to the platform sans, so
+  it renders as SF on iOS, Roboto on Android and the browser default on web — three faces where
+  PRODUCT.md commits to one design language. Raised by the Impeccable finish review and
+  deliberately **not** fixed in that pass: self-hosting a face is a licensing commitment for the
+  whole team. **Needs all three, and it is the single biggest thing standing between this world
+  and its own craft ceiling.**
+- **2026-09-01 — the column-header strip is the departure plate.** The `field` yellow runs the
+  full width of the board with ink on it, today deepened to `fieldPressed`. Before this the two
+  identifying grounds of the world occupied about 2% of the surface and the result read as the
+  category default with a red pixel — which was the honest risk named on the direction card, and
+  it had landed.
 - **2026-09-01 — the P1 palette was replaced wholesale by _Station Time_.** `colour` is no longer
   a single exported object: `palettes.light` / `palettes.dark` hold the same token names and
   components read the live one through `useColour()` inside a `ThemeProvider`. Anything importing
@@ -239,9 +251,9 @@ were all created at P0 and are unchanged since; the files and git hold the detai
 - **The current-time line does not tick.** It is read once per render, so it is correct when the
   screen is drawn and drifts while it stays open. A per-minute re-render is a battery decision
   this unit did not make.
-- **The tab bar still shows placeholder triangles where icons belong.** Pre-existing, from the P1
-  shell, and now more conspicuous against a committed visual world. `DESIGN.md` records that
-  Kairos has no icon set; picking one is a design decision, not a cleanup.
+- **Kairos has no icon set.** The navigator's placeholder triangles are now suppressed
+  (`tabBarIcon: () => null`) rather than replaced, so the tab bar is labels only. Authoring a real
+  mark is a design decision alongside the typeface, not a cleanup.
 - **The day/week views and the new palette have never run on a device.** Verified by the `react-native-web` component
   tests, the web bundle, and a headless-Chromium pass at 1280 and 390 wide. There is no macOS or
   Android SDK on the machine that built them, so no Simulator or emulator capture exists — this

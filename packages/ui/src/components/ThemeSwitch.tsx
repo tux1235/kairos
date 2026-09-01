@@ -15,13 +15,15 @@ import { radius, spacing } from '../tokens';
  */
 export function ThemeSwitch() {
   const { colour, scheme, toggle } = useTheme();
-  const other = scheme === 'dark' ? 'Day' : 'Night';
+  // The label names where pressing takes you, not the board you are already looking at. The
+  // board you are on is the whole screen; a control that names it is describing the obvious
+  // while its own hint promises the opposite.
+  const target = scheme === 'dark' ? 'Day board' : 'Night board';
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={scheme === 'dark' ? 'Night board' : 'Day board'}
-      accessibilityHint={`Switches to the ${other.toLowerCase()} board`}
+      accessibilityLabel={`Switch to the ${target.toLowerCase()}`}
       onPress={toggle}
       style={({ pressed }) => [
         styles.base,
@@ -31,10 +33,8 @@ export function ThemeSwitch() {
         },
       ]}
     >
-      {/* "Day board", not "Day": the calendar's own view switcher has a Day segment, and two
-          adjacent controls reading DAY is the kind of collision that only shows up on screen. */}
       <Text variant="label" tone="muted" caps numberOfLines={1}>
-        {scheme === 'dark' ? 'Night board' : 'Day board'}
+        {target}
       </Text>
     </Pressable>
   );

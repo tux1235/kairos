@@ -4,7 +4,8 @@ import { useColour } from '../theme';
 import { CAPS_LETTER_SPACING, typography } from '../tokens';
 import type { Palette, TypographyVariant } from '../tokens';
 
-export type TextTone = 'default' | 'muted' | 'inverse' | 'accent' | 'onField' | 'danger';
+export type TextTone =
+  'default' | 'muted' | 'inverse' | 'accent' | 'onField' | 'onFieldMuted' | 'danger';
 
 export interface TextProps extends RNTextProps {
   variant?: TypographyVariant;
@@ -45,6 +46,8 @@ function toneColour(palette: Palette, tone: TextTone): string {
       return palette.accent;
     case 'onField':
       return palette.onField;
+    case 'onFieldMuted':
+      return palette.onFieldMuted;
     case 'danger':
       return palette.danger;
     default:

@@ -1,4 +1,5 @@
 import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Segmented, Text, spacing, useColour, useTheme } from '@kairos/ui';
 import type { ThemePreference } from '@kairos/ui';
 import { homeTimeZone } from '../src/fixtures/calendar';
@@ -16,11 +17,17 @@ const APPEARANCE_OPTIONS = [
  */
 export default function SettingsScreen() {
   const colour = useColour();
+  const insets = useSafeAreaInsets();
   const { preference, setPreference } = useTheme();
   const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   return (
-    <View style={[styles.screen, { backgroundColor: colour.background }]}>
+    <View
+      style={[
+        styles.screen,
+        { backgroundColor: colour.background, paddingTop: insets.top + spacing.md },
+      ]}
+    >
       <View style={styles.row}>
         <Text variant="label" tone="muted" caps>
           Appearance
@@ -55,6 +62,6 @@ function Row({ label, value }: { label: string; value: string }) {
 }
 
 const styles = StyleSheet.create({
-  screen: { flex: 1, padding: spacing.md, gap: spacing.lg },
+  screen: { flex: 1, paddingHorizontal: spacing.md, paddingBottom: spacing.md, gap: spacing.lg },
   row: { gap: spacing.xs },
 });
