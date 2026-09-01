@@ -65,11 +65,11 @@ due to CRLF vs. Prettier's LF default — see Known problems, not introduced by 
 
 ## Where each stream stands
 
-| Stream     | Owner | Status     | Now working on            | Blocked by |
-| ---------- | ----- | ---------- | ------------------------- | ---------- |
-| Client     | Dev A | scaffolded | P1 shell (Expo init)      | —          |
+| Stream     | Owner | Status      | Now working on                                          | Blocked by                |
+| ---------- | ----- | ----------- | ------------------------------------------------------- | ------------------------- |
+| Client     | Dev A | scaffolded  | P1 shell (Expo init)                                    | —                         |
 | Platform   | Dev B | in progress | P1 Supabase live, Google auth verified; Apple auth next | needs A+C review on PR #1 |
-| Scheduling | Dev C | scaffolded | P1 RRULE engine on core   | —          |
+| Scheduling | Dev C | scaffolded  | P1 RRULE engine on core                                 | —                         |
 
 > Names not yet assigned. **Immediate action (SSD §12.5): assign A/B/C by name and record here.**
 > CODEOWNERS uses `@dev-a`/`@dev-b`/`@dev-c` placeholders that assign nobody until replaced.
@@ -158,7 +158,7 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
 - **No `.gitattributes`.** Windows checkouts (`core.autocrlf=true`, the Git default) get CRLF
   everywhere, so `pnpm format:check` fails repo-wide against Prettier's LF default. Reproduces on
   a clean clone, not caused by this session. Fix: repo-root `.gitattributes` (`* text=auto
-  eol=lf`). Flagged for Dev B, not applied here to keep this branch to one issue (CLAUDE.md §7).
+eol=lf`). Flagged for Dev B, not applied here to keep this branch to one issue (CLAUDE.md §7).
 - **`0002_rls_policies.sql` needs Supabase, not vanilla Postgres** — policies call `auth.uid()`,
   which `infra/docker-compose.yml`'s plain `postgres:16-alpine` doesn't have. Verified via the
   string-based hygiene tests instead (`pnpm --filter @kairos/db test`, 22/22 green). The hosted
