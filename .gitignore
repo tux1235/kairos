@@ -26,3 +26,6 @@ expo-env.d.ts
 # Impeccable design-skill working state. `config.local.json` is per-machine:
 # this checkout has no image generation, so builds here are code-led.
 .impeccable/
+
+# Claude Code: project settings are committed; personal overrides are not
+.claude/settings.local.json
