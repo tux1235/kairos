@@ -129,6 +129,15 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
 
 ## Open decisions needing all three
 
+- **⚠️ The typeface for _Station Time_.** The world is Swiss signage and it has **no grotesque of
+  its own**: the build falls through to the platform sans, rendering as SF on iOS, Roboto on
+  Android and the browser default on web — three faces where `PRODUCT.md` commits to one design
+  language. Raised by the Impeccable finish review and deliberately not fixed there, because
+  self-hosting a face is a licensing commitment for the whole team. **This is the single largest
+  thing standing between the client and its own craft ceiling**, and the reviewer's disposition
+  stayed at `fix` on this item alone. Decide the face and the licence together, then it is a
+  one-file change (`tokens.ts` + `Text.tsx`) plus an asset.
+
 - **Assign Dev A / Dev B / Dev C by name**, then replace the `@dev-a`/`@dev-b`/`@dev-c` placeholders in `.github/CODEOWNERS` and enable branch protection.
 - **Impeccable is installed at _user_ scope, but CLAUDE.md §5 now binds the whole repo.** Dev B
   and Dev C do not have it. The repo has no `.claude/` directory at all. Either commit a
@@ -155,7 +164,14 @@ installed it cannot use it — restart first.**
 Kairos is an **Operate** surface in Impeccable's terms: the visitor completes a task, so
 scanability, consistency and native expectations outrank expression.
 
-**Used twice on 2026-09-01: for the day/week views, then for a full visual overhaul.** `/impeccable init` wrote
+**Used three times on 2026-09-01: the day/week views, a full visual overhaul, and its finish
+review.** The shipped `impeccable-finish-reviewer` was run against the built world and returned
+`fix` with eight material items. Seven were applied; the eighth is the typeface above. The review
+also caught **three regressions the fix batch itself introduced** — a contrast failure hidden in
+an opacity blend, a lost safe-area inset, and the tab bar left carrying selection on ink value
+alone — all three repaired in the same commit. A second scoring pass marked every one resolved.
+**Its disposition is still `fix`, not a pass**, because the typeface stays open: that is the
+honest state to hand over. `/impeccable init` wrote
 **`PRODUCT.md` at the repo root** — durable product truth (personas, positioning, the FR/NFR
 constraints that shape interface work, and what is deliberately _absent_: no logo, no voice, no
 real users, no design partner, so nothing downstream fabricates them). ⚠️ `PRODUCT.md` is **not**
