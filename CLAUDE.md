@@ -68,28 +68,41 @@ If something seems missing from the spec, **say so — do not build it.** The de
 current phase and not in the SSD goes to the backlog with a `phase:P8+` label. Requirements are
 tagged FR-x / NFR-x / D-x; reference these tags in issues and commits so spec and board stay linked.
 
+## 5. Design requirements go through the Impeccable skill
+
+**Any work that decides how something looks — visual design, layout, spacing, type, colour,
+tokens, component appearance, dark mode — is done with the Impeccable skill, not from memory
+and not by eye.** This covers all of Dev A's design-system work in `packages/ui` and every view
+in `apps/mobile`; it does not cover pure view _logic_ (grid bucketing, event geometry, overlap
+resolution), which is ordinary TypeScript with ordinary tests.
+
+**Status: Impeccable is not installed in this repo's toolchain yet.** Until it is, an assistant
+must **not** substitute another design skill or improvise the design — split the work, ship the
+logic layer with its tests, and leave the visual layer as a named next step. Do not guess a look
+and call it done.
+
 ---
 
-## 5. Think before coding
+## 6. Think before coding
 
 - State assumptions explicitly; if uncertain, ask. If multiple interpretations exist, present them — don't pick silently.
 - If a simpler approach exists, say so. Push back when warranted.
 - If something is unclear, stop, name what's confusing, ask.
 
-## 6. Simplicity first
+## 7. Simplicity first
 
 Minimum code that solves the problem — nothing speculative. No features beyond what was asked,
 no abstractions for single-use code, no unrequested "flexibility," no error handling for
 impossible scenarios. We deliberately avoid CRDTs and hand-built sync protocols (SSD §6.6) —
 match that bias. If a senior engineer would call it overcomplicated, simplify.
 
-## 7. Surgical changes
+## 8. Surgical changes
 
 Touch only what the task requires; every changed line should trace to the request. Don't
 "improve" adjacent code, don't refactor what isn't broken, match existing style. Remove only the
 imports/variables your own changes orphaned; mention pre-existing dead code, don't delete it.
 
-## 8. Goal-driven execution
+## 9. Goal-driven execution
 
 Turn tasks into verifiable goals with explicit success criteria, then loop until met:
 

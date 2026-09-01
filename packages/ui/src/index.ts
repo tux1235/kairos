@@ -8,4 +8,5 @@ export * from './tokens';
 export * from './components/Text';
 export * from './components/Button';
 export * from './calendar/month-grid';
+export * from './calendar/time-grid';
 export * from './calendar/MonthView';
