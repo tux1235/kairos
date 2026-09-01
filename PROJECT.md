@@ -159,6 +159,37 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
   stayed at `fix` on this item alone. Decide the face and the licence together, then it is a
   one-file change (`tokens.ts` + `Text.tsx`) plus an asset.
 
+- **⚠️ The Expo SDK pin has locked the whole team out of Expo Go, so nobody can run Kairos on a
+  phone.** The project is on **SDK 57** (`expo@57.0.18`, `react-native@0.86.3`, `react@19.2.3`);
+  the newest Expo Go on the App Store is **SDK 54**. Expo Go only loads the SDK it ships with, so
+  three versions is not review lag anyone can wait out. **Confirmed end to end on 2026-09-01** on
+  an iPhone 17: a tunnel connects, Expo Go opens, reads the manifest and refuses the project.
+  Nothing about the network is in the way — LAN, firewall and QR were all ruled out first.
+
+  This reclassifies the "never run on a device" debt below. It has been recorded as something
+  nobody got round to; it is actually **structural**, and it puts the P2 device pass (NFR-1)
+  outside the team's reach without a decision here. The options, cheapest first:
+
+  1. **Android dev build via EAS.** Builds in Expo's cloud from Windows, installs as an APK, needs
+     no paid account. The only free route to real hardware — but it needs an Android device, and
+     it never exercises iOS.
+  2. **iOS dev build via EAS — the recommended one.** Needs the **$99/yr Apple Developer
+     enrolment this file already lists as owed** for Dev B's Apple Sign In, which SSD FR-1 makes
+     mandatory for the App Store once any social login exists. That enrolment is already on the
+     critical path and merely deferred, so one payment unblocks device testing _and_ FR-1.
+  3. **Downgrade the monorepo to SDK 54.** The only free way to give all three developers Expo Go
+     on both platforms. It drags React Native from 0.86 back to ~0.81 and disturbs Reanimated 4,
+     `react-native-worklets` and the New Architecture setup — a monorepo-wide dependency decision,
+     not a branch-sized one.
+  4. **Stay on web.** ADR-004 makes `apps/web` the same component tree, so it stays useful for
+     logic and layout. It can never exercise native touch targets, Dynamic Type or real gestures —
+     which is exactly what the FR-3 editor's 44dp touch band is made of. That code is tested and
+     has never been touched by a finger.
+
+  **Also worth settling: was SDK 57 chosen deliberately at P0, or is it just what the scaffold
+  produced?** If the latter, the team pinned itself out of Expo Go by accident. Either answer
+  deserves an ADR.
+
 - **Assign Dev A / Dev B / Dev C by name**, then replace the `@dev-a`/`@dev-b`/`@dev-c` placeholders in `.github/CODEOWNERS` and enable branch protection.
 - **Impeccable is installed at _user_ scope, but CLAUDE.md §5 now binds the whole repo.** Dev B
   and Dev C do not have it. The repo has no `.claude/` directory at all. Either commit a
@@ -329,10 +360,12 @@ were all created at P0 and are unchanged since; the files and git hold the detai
 - **Kairos has no icon set.** The navigator's placeholder triangles are now suppressed
   (`tabBarIcon: () => null`) rather than replaced, so the tab bar is labels only. Authoring a real
   mark is a design decision alongside the typeface, not a cleanup.
-- **The day/week views and the new palette have never run on a device.** Verified by the `react-native-web` component
-  tests, the web bundle, and a headless-Chromium pass at 1280 and 390 wide. There is no macOS or
-  Android SDK on the machine that built them, so no Simulator or emulator capture exists — this
-  is the same P2 device pass (NFR-1) the harness debt below already names.
+- **⚠️ Nothing in the client has ever run on a device, and it currently cannot.** Verified by the
+  `react-native-web` component tests, the web bundle, and headless-Chromium passes at 1280 and 390
+  wide. There is no macOS or Android SDK on the machine that built them, so no Simulator or
+  emulator capture exists — **and Expo Go is not a way round it**: the SDK 57 pin is three
+  versions ahead of the newest Expo Go, proven on hardware on 2026-09-01. See the open decision
+  above; this is no longer a scheduling matter.
 - **"Week" shows three days under 600dp.** Deliberate: seven columns on a 360dp phone leaves ~44dp
   each, which is below a usable target. The header names the span it is actually showing rather
   than claiming a week.
