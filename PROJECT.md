@@ -45,8 +45,10 @@ Dev C's recurrence suite. **Dev A's P1 build work is done; the exit is cross-str
 
 ### Still open from P0
 
-- [ ] GitHub _applied_: labels + milestones P0–P7, branch protection. `gh` 2.98.0 is now installed
-      but **not authenticated** — run `gh auth login` first, then apply `.github/labels.yml`.
+- [ ] GitHub _applied_: labels + milestones P0–P7, branch protection. `gh` is installed **and now
+      authenticated** as `tux1235` (scopes `repo`, `workflow`, `read:org`, `gist`) — the earlier
+      "not authenticated" note is stale. Nothing stops `gh label create` from `.github/labels.yml`,
+      the milestones, or branch protection now; they are simply not applied yet.
 - [ ] Competitor research: 3 apps each, one "worth stealing" issue each. **Human task.**
 - [ ] ADR-001, ADR-002 and ADR-004 written but **not ratified**.
 
