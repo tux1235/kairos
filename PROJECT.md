@@ -51,6 +51,26 @@ passed on the first run after that fix — the oracle found nothing further wron
 The oracle/generator scripts live in this session's scratchpad, not the repo — they're a one-off
 generation tool, not something the suite re-runs.
 
+**Same sitting, third branch (`c/p4-benchmark-fixtures`): the two `[P4 prep]` synthetic
+fixtures SSD §5.2 (D-1) names exist now** —
+`services/solver/benchmarks/fixtures/school-200-students.json` (25 subjects, 200 students,
+6 exam halls, 2-week horizon, `max_per_day: 1` per student — the contract's actual expression
+of "no two exams for one student on the same day", since that hard-constraint type doesn't
+exist in the closed enum) and `club-6-coaches.json` (6 coaches, 4 mats, 20 classes, each coach
+carrying a busy block so the fixture isn't trivially easy). Both generated deterministically by
+`services/solver/benchmarks/generate_fixtures.py` (seeded, reproducible) — **not** placed in
+`packages/contracts/fixtures/`, which is the frozen, three-way-signed-off contract-conformance
+directory (CLAUDE.md §2); these are Dev C's own solver-benchmark inputs and belong in
+`services/solver`. 6 new pytest cases in `test_benchmark_fixtures.py`: schema conformance,
+SSD-scenario shape, referential integrity, and (usefully) which fixtures the _current_ P0
+enforcement subset can actually run. **Smoke-tested against the real service, not just
+asserted:** `/validate` reports both feasible (0 conflicts); `/solve` places the club fixture
+in one attempt (~0.01s) but reports the school fixture infeasible — the P0 greedy placer
+(longest-first, no backtracking) genuinely cannot pack 25 two-hour exams against 200 students
+each capped at one exam/day. **That's not a fixture bug** — it's the fixture doing its job: a
+real case the P4 CP-SAT model needs to beat, not one to water down until the stub happens to
+solve it. `services/solver` now 39 tests; whole-repo `pnpm verify` clean again.
+
 En route, reviewed (not signed off — that needs the actual humans, CLAUDE.md §2) the two
 outstanding frozen-surface merges flagged below: #17's `openapi.yaml` additions and
 `0002_rls_policies.sql`. Both read correctly from a Dev C perspective; neither touches
@@ -137,12 +157,12 @@ and until it is installed `@kairos/api`'s whole suite fails to load with
 one. It has now bitten twice on new-dependency pulls; it is the first thing to try, not the last.
 
 `pnpm verify` = format + lint + typecheck + test. Re-run in full this sitting (format:check, lint,
-typecheck, test all green, 10/10 turbo tasks): **577 tests, all passing, in every package** —
+typecheck, test all green, 10/10 turbo tasks): **583 tests, all passing, in every package** —
 `packages/core` 284 (was 35 at sitting start; +45 hand-written recurrence tests, +204 golden-file
-cases, this sitting), `packages/contracts` 10, `packages/db` 38, `services/api` 24,
-`services/solver` 33, `packages/ui` 156, `apps/mobile` 32. Counted from this run, not from the
-arithmetic in older sittings' notes, which had drifted. The web bundle (`build:web`) was not
-re-run this sitting — no client-stream file changed.
+cases), `packages/contracts` 10, `packages/db` 38, `services/api` 24, `services/solver` 39 (was
+33; +6 benchmark-fixture tests), `packages/ui` 156, `apps/mobile` 32. Counted from this run, not
+from the arithmetic in older sittings' notes, which had drifted. The web bundle (`build:web`)
+was not re-run this sitting — no client-stream file changed.
 
 **The board is measured, not eyeballed.** `document.scrollWidth` equals the viewport at 320 / 360
 / 390 / 430 / 503 / 520 / 1280, with no element overflowing, verified through CDP device-metrics
@@ -175,7 +195,7 @@ OneDrive pnpm store path, so it is a workstation fix (clone outside OneDrive), n
 | `packages/contracts` | 10    | Schema compiles, fixtures validate, OpenAPI parses, operationIds unique.                                                                                                                          |
 | `packages/db`        | 38    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                                                                                                              |
 | `services/api`       | 24    | Routes, range validation, degraded health (solver **and now Supabase**), 502 when the solver is down.                                                                                             |
-| `services/solver`    | 33    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle.                                                                                                              |
+| `services/solver`    | 39    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle, **the two `[P4 prep]` benchmark fixtures**.                                                                  |
 | `packages/ui`        | 152   | The views, the week-start rule, a11y, **both palettes**, theme, the editor, the 44dp hit test, **the tapped month cell**.                                                                         |
 | `apps/mobile`        | 23    | The calendar screen: which view opens, the week-start snap, paging, the edit loop, **month → day**.                                                                                               |
 
@@ -187,11 +207,11 @@ and a Metro-level break would otherwise go green.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                | Now working on                                                   | Blocked by                                                                                                    |
-| ---------- | ----- | --------------------- | ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 in progress**    | Shipped on a phone. Persistence next, now unblocked              | Nothing technical — persistence deferred by choice until Dev B's layer settles; signed-in `home_tz`           |
-| Platform   | Dev B | **PR open, unmerged** | Event write API + data layer (`b/p2-event-write-api`)            | Dev A + Dev C sign-off on the openapi.yaml change; Apple enrolment (human); Dev C review on the RLS migration |
-| Scheduling | Dev C | **P1 in progress**    | RRULE engine + 200+ golden-file suite done, both awaiting review | —                                                                                                             |
+| Stream     | Owner | Status                | Now working on                                                                   | Blocked by                                                                                                    |
+| ---------- | ----- | --------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Client     | Dev A | **P2 in progress**    | Shipped on a phone. Persistence next, now unblocked                              | Nothing technical — persistence deferred by choice until Dev B's layer settles; signed-in `home_tz`           |
+| Platform   | Dev B | **PR open, unmerged** | Event write API + data layer (`b/p2-event-write-api`)                            | Dev A + Dev C sign-off on the openapi.yaml change; Apple enrolment (human); Dev C review on the RLS migration |
+| Scheduling | Dev C | **P1 in progress**    | RRULE engine, golden-file suite, benchmark fixtures — 3 branches awaiting review | —                                                                                                             |
 
 > **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`** (from commit authorship). **Dev C is
 > still unassigned and has committed nothing since P0** — no `c/` branch exists.
@@ -261,19 +281,23 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
      `main`, but Dev C never signed off** (frozen surface, CLAUDE.md §2), and it has **not been
      applied to the live Supabase project**. Both still outstanding.
   4. `[P1]` Generate API types from `openapi.yaml`; add the OpenAPI breaking-change diff to CI.
-- **Scheduling (Dev C):** ✅ **RRULE expansion engine (`c/p1-rrule-engine`) and the 200+-case
-  golden-file suite (`c/p1-recurrence-golden-suite`) have both landed**, ending the since-P0
-  silence flagged in every prior sitting. **Neither branch has been opened as a PR yet** — do
-  that before picking up new work, so `main` catches up. Recurrence-suite green in CI is the
-  literal wording of the P1 exit criterion (§ above); it now is, once one of these branches
-  merges. P2 then asks for conflict detection, free/busy _and_ the first NL parser.
-  1. `[P2 prep]` Pick up conflict detection / free/busy design once both branches are reviewed
-     and merged — that's the next P2 milestone item, not a P1 loose end.
-  2. `[P4 prep]` Synthetic fixtures: 200-student school, 6-coach club, for benchmarking.
-  3. `[P2 prep]` The month/time-grid civil-date helper duplication debt below
+- **Scheduling (Dev C):** ✅ **Three branches landed this sitting**, ending the since-P0 silence
+  flagged in every prior sitting: RRULE expansion engine (`c/p1-rrule-engine`), the 200+-case
+  golden-file suite (`c/p1-recurrence-golden-suite`), and the two `[P4 prep]` synthetic
+  benchmark fixtures (`c/p4-benchmark-fixtures`). **None has been opened as a PR yet** — do
+  that before picking up new work, so `main` catches up; the branches are stacked in that
+  dependency order (golden-suite needs the engine, but the fixtures branch is independent of
+  both and could merge first if that's easier). Recurrence-suite green in CI is the literal
+  wording of the P1 exit criterion (§ above); it now is, pending merge.
+  1. `[P2 prep]` Pick up conflict detection / free/busy design once the branches above are
+     reviewed and merged — that's the next P2 milestone item, not a P1 loose end.
+  2. `[P2 prep]` The month/time-grid civil-date helper duplication debt below
      (`civilKey`/`civilAt`/`civilDayNumber`/`localDayNumber`) has a natural home next to
      `recurrence.ts` now that it exists — pull it into `packages/core` when picking up P2
      conflict detection, not as a detour before it.
+  3. `[P4 prep]` Once CP-SAT design starts, the school fixture's genuine infeasibility under the
+     P0 greedy placer (see above) is a ready-made regression case: solving it is a real exit
+     signal for the new model, not just "does it run."
 
 ---
 
