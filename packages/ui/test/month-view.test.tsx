@@ -4,7 +4,7 @@
  * `month-grid.test.ts`; what matters here is that the view shows it — including the two things
  * a month view gets wrong most often: collapsing a dense day, and leaning on colour alone.
  */
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { renderBoard } from './board';
 import { MonthView } from '../src/calendar/MonthView';
@@ -107,5 +107,51 @@ describe('MonthView', () => {
     const cell = cellFor(container, '2026-09-08');
     expect(within(cell).getByText('Event 0')).toBeTruthy();
     expect(cell.textContent).toContain('+4 more');
+  });
+});
+
+describe('MonthView, tapped (FR-4)', () => {
+  it('hands the caller the cell that was pressed', () => {
+    const selected: string[] = [];
+    const { container } = renderBoard(
+      <MonthView grid={grid()} onSelectDay={(day) => selected.push(day.key)} />,
+    );
+
+    fireEvent.click(cellFor(container, '2026-09-14'));
+    expect(selected).toEqual(['2026-09-14']);
+  });
+
+  it('reaches the lead and trail days too, so paging is not the only way out of a month', () => {
+    const selected: string[] = [];
+    const { container } = renderBoard(
+      <MonthView grid={grid()} onSelectDay={(day) => selected.push(day.key)} />,
+    );
+
+    // September 2026 opens on a Tuesday, so the first cell is 31 August.
+    fireEvent.click(cellFor(container, '2026-08-31'));
+    expect(selected).toEqual(['2026-08-31']);
+  });
+
+  it('announces every cell as a button, and only the cells', () => {
+    const meeting: GridEvent = {
+      id: 'e1',
+      title: 'Coffee with Ana',
+      startMs: Date.parse('2026-09-10T13:00:00.000Z'),
+      endMs: Date.parse('2026-09-10T13:45:00.000Z'),
+      allDay: false,
+      colour: '#3B82F6',
+    };
+    renderBoard(<MonthView grid={grid([meeting])} onSelectDay={() => {}} />);
+
+    // 42 cells and nothing else: a chip is one caption line inside a cell, far under the 44dp
+    // minimum, so it is not its own target. The cell opens the day; the day view is where an
+    // event is reached.
+    expect(screen.getAllByRole('button')).toHaveLength(42);
+    expect(screen.getByRole('button', { name: '2026-09-10, 1 event' })).toBeTruthy();
+  });
+
+  it('stays inert, and unannounced, when no handler is given', () => {
+    renderBoard(<MonthView grid={grid()} />);
+    expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
 });

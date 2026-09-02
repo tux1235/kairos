@@ -20,7 +20,7 @@ import {
   useColour,
   useMinuteTick,
 } from '@kairos/ui';
-import type { EventDraft, GridEvent, TimeGridColumn } from '@kairos/ui';
+import type { EventDraft, GridEvent, MonthDayCell, TimeGridColumn } from '@kairos/ui';
 import { calendarColours, homeTimeZone } from '../src/fixtures/calendar';
 import { useCalendarEvents } from '../src/calendar-store';
 
@@ -39,7 +39,8 @@ const VIEW_OPTIONS = [
  * The header is the board header — the range in tabular figures, the zone as a tracked label
  * beneath it, one heavy rule closing it off. A calendar that hides which zone it is drawing is a
  * calendar that lies, so the zone is never off screen. Paging moves by whole units of whatever
- * is showing. The data layer and the event editor arrive later in P2; nothing here is tappable.
+ * is showing. Every surface on the board is now a target: the grid opens the editor, and a date
+ * in the month view opens that day.
  */
 export default function CalendarScreen() {
   const colour = useColour();
@@ -149,7 +150,7 @@ export default function CalendarScreen() {
       </View>
 
       {view === 'month' ? (
-        <MonthView grid={monthGrid} todayKey={todayKey} />
+        <MonthView grid={monthGrid} todayKey={todayKey} onSelectDay={openDay} />
       ) : (
         <TimeGridView
           grid={timeGrid}
@@ -184,6 +185,18 @@ export default function CalendarScreen() {
       />
     </View>
   );
+
+  /**
+   * A date in the month view: open that day.
+   *
+   * The day rather than the week around it. The gesture is "what is in this day", and the week
+   * view would answer a different question — it snaps the anchor to the week start, and under
+   * 600dp its span is three days, so the date that was actually tapped could end up off screen.
+   */
+  function openDay(day: MonthDayCell) {
+    setAnchorKey(day.key);
+    setView('day');
+  }
 
   /** A touch on open grid: a new event in the quarter-hour under the finger. */
   function openSlot(column: TimeGridColumn, startMinute: number) {

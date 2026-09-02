@@ -141,6 +141,21 @@ A tap that lands _on_ a drawn block is handled by the block itself and is never 
 also makes every event its own labelled button, which is what a screen reader and a keyboard
 reach — the column's geometry is for pointers only.
 
+**In the month view the whole cell is the target, and a chip inside it is not.** A chip is one
+caption line in a cell that is itself barely above the minimum, so giving each chip its own 44dp
+band is the conflict `time-grid-hit.ts` exists to resolve, with none of the room that file has to
+resolve it in. The cell opens the day; the day view is where an event is reached. Lead and trail
+cells are targets too — a day is reachable without paging to its month first.
+
+**A pressed month cell is stated as a rule, not as a ground.** The cell already carries three
+grounds — `surface`, `surfaceMuted` outside the month, `today` — and the recessed one has nowhere
+left to recede to, so a pressed ground would need a fourth, fifth and sixth value for one
+interaction. Instead the press draws the **board header's own 2dp `borderStrong` rule** inset over
+the cell: one treatment that reads identically over all three grounds, leaves today's tint and its
+red number exactly where they are, costs the palette nothing, and is the depth device this world
+already commits to. It is an overlay rather than the cell's own border, so the day number does not
+shift 2dp under the finger.
+
 ## Forms
 
 Forms are built from the board's own construction: **rows divided by hairline rules, never boxed
