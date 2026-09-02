@@ -209,3 +209,35 @@ describe('tapping a date in the month view (FR-4)', () => {
     expect(shownDayKeys()).toEqual(['2026-09-21', '2026-09-22', '2026-09-23']);
   });
 });
+
+describe('the board header on a small phone', () => {
+  /**
+   * React Native defaults a flex item to `flexShrink: 0`, so a wrapping row inside a wrapping row
+   * does not wrap: the inner one sizes to its contents and overflows instead. That put the
+   * appearance control off the right edge of a 320dp screen — an iPhone SE is exactly that wide —
+   * while every capture taken at 390 and above looked correct.
+   *
+   * jsdom does no layout, so this asserts the property that permits the wrap rather than the wrap
+   * itself. The overflow was found, and the fix confirmed, by measuring in Chrome.
+   */
+  it('lets the pager shrink, so its own wrap can engage', () => {
+    renderScreen(<CalendarScreen />, 320);
+
+    const pager = screen.getByRole('button', { name: 'Prev' }).parentElement;
+    if (pager === null) throw new Error('The pager row is not the Prev button’s parent');
+
+    const style = getComputedStyle(pager);
+    expect(style.flexWrap).toBe('wrap');
+    expect(style.flexShrink).toBe('1');
+  });
+
+  it('still puts every control on the board at 320dp', () => {
+    renderScreen(<CalendarScreen />, 320);
+
+    // Nothing is dropped or collapsed at the small end — the row rewraps, it does not thin out.
+    for (const name of ['New', 'Prev', 'Today', 'Next']) {
+      expect(screen.getByRole('button', { name })).toBeTruthy();
+    }
+    expect(shownDayKeys()).toHaveLength(3);
+  });
+});

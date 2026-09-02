@@ -20,7 +20,10 @@ Last updated: 2026-09-02 (session end, sixth sitting, Dev A) — two PRs, both C
 **PR #9: the month view is tappable** — a date opens that day in the day view, the last inert
 surface on the board. **PR #10 (stacked on #9): the Android device pass is unblocked** —
 `userInterfaceStyle` no longer pins native to the day board, and `eas.json` is committed, so an
-Android dev build is a command rather than a decision. ⚠️ **Both are open; #9 merges first.**
+Android dev build is a command rather than a decision. **PR #11 (stacked on #10): the narrow-width
+debt was a mis-measurement** — there is no 503dp floor and never was; the correct measurement
+found two real defects instead, both fixed. ⚠️ **All three are open, and they merge in order:
+#9 → #10 → #11.**
 Two corrections to the fifth sitting's notes are folded in below: `apps/mobile`'s tests are
 **green**, and `format:check` does **not** pass on a checkout made before `.gitattributes` landed.
 **PR #7 is merged**, so the `apps/mobile` screen harness is on `main`. **Dev A's event editor is
@@ -61,10 +64,16 @@ Dev C's recurrence suite. **Dev A's P1 build work is done; the exit is cross-str
 
 ### What is actually verified green
 
-`pnpm verify` = format + lint + typecheck + test. **289 tests, all passing, in every package** —
+`pnpm verify` = format + lint + typecheck + test. **292 tests, all passing, in every package** —
 279 at the end of the fifth sitting, plus 4 for the tapped month cell in `packages/ui`, 3 for the
-month-to-day wiring on the real screen, and 3 guarding `app.json`. The web bundle (`build:web`)
-exports all four routes.
+month-to-day wiring on the real screen, 3 guarding `app.json`, 1 on the gutter's width and 2 on
+the header at 320dp. The web bundle (`build:web`) exports all four routes.
+
+**The board is measured, not eyeballed.** `document.scrollWidth` equals the viewport at 320 / 360
+/ 390 / 430 / 503 / 520 / 1280, with no element overflowing, verified through CDP device-metrics
+emulation. Anyone repeating this: **`--window-size` is not a viewport** — Chrome will not open a
+headless window under ~500px on Windows and silently crops the capture instead, which is what
+produced the phantom "503dp floor" this file carried for two sittings.
 
 ⚠️ **`pnpm format:check` fails on any checkout made before `.gitattributes` landed**, on ~86
 files, and the fifth sitting's note that it "now passes" holds only on the machine that did the
@@ -130,10 +139,10 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
      (`save` / `remove` / `find`) so the offline-first queue NFR-2 asks for replaces its body
      without touching the screen. **Needs a decision with Dev B first:** local store now, or wait
      for the API. It also unblocks FR-15's appearance persistence, which needs the same dependency.
-  2. `[P2]` **The narrow-width layout bug below ~503dp** (see debt). It predates this work but it
-     is now the most visible thing wrong with the client on a phone-width browser, and it makes
-     the New button unreachable there. **Do this before the device pass**, not after: 390dp is a
-     phone, and it is the first thing an Android build will show.
+  2. `[P2][FR-15]` **Appearance persistence**, once item 1's storage decision lands — it needs
+     the same dependency. `ThemeProvider` holds the choice in memory, so a cold start follows the
+     OS again. Now that `userInterfaceStyle` is `automatic` this is the last thing standing
+     between the night board and behaving like a setting rather than a toggle.
   3. `[P2][NFR-1]` **Run the Android device pass.** Everything blocking it is now in the repo
      (PR #10): `userInterfaceStyle` is `automatic`, `eas.json` carries a `development` profile,
      and `expo-dev-client` is installed. **The one remaining step needs a human**: a free Expo
@@ -372,13 +381,24 @@ were all created at P0 and are unchanged since; the files and git hold the detai
 - **The appearance choice does not survive a restart.** `ThemeProvider` holds it in memory only;
   there is no `AsyncStorage` in the project and adding one was not in this unit. On a cold start
   the app follows the OS again. Dev A, with the rest of FR-15's settings persistence.
-- **⚠️ The web build does not lay out below ~503dp.** At a 390dp viewport the third day column,
-  the right-hand controls and the New button are all pushed off screen, and the bottom tab labels
-  clip. **Pre-existing, not caused by the editor** — captured from `main` at the same width to be
-  sure — and it is very likely `react-native-web`-only, because native has no CSS layout and the
-  columns are plain `flex: 1`. Bisected to a hard minimum of roughly 503px: at 520 everything
-  fits exactly and the layout is fluid above it. Dev A, and it should come before more surface
-  area lands on that header.
+- **✅ Resolved (PR #11), and the "~503dp" diagnosis was wrong.** There was never a layout floor
+  at 503px. Chrome cannot open a headless window narrower than about 500px on Windows, so
+  `--window-size=390,844` rendered the page at ~503 and cropped the PNG to 390 — the earlier
+  bisection measured Chrome's minimum window width, not Kairos. Re-measured through CDP
+  `Emulation.setDeviceMetricsOverride`, which sets a real viewport, `document.scrollWidth` equals
+  the viewport at **320 / 360 / 390 / 430 / 503 / 520 / 1280** and always did. **The lesson is
+  the tooling one: `--window-size` is not a viewport. Use device-metrics emulation for any
+  narrow-width claim in this repo.**
+
+  The correct measurement then found two defects the wrong one had masked, both now fixed:
+  - **The now reading was clipped at every width.** The 56dp gutter was sized against the hour
+    labels (regular weight, 46.8dp); the now reading is bold and padded at 55.2dp, so it hung
+    3.2dp off the left edge of the screen — on every viewport, since it was written. Gutter is
+    now 60dp.
+  - **The pager overflowed at 320dp**, putting the appearance control off the right edge. The row
+    wraps, but React Native defaults a flex item to `flexShrink: 0`, so it sized to its four
+    controls and never wrapped. `flexShrink: 1` engages it.
+
 - **Nothing the editor writes survives a reload.** `apps/mobile/src/calendar-store.ts` is
   in-memory. See Dev A's next issue; this is the stopping point the seam forced, not an oversight.
 - **✅ Fixed (PR #10): `app.json` pinned `userInterfaceStyle` to `"light"`, keeping native on the
