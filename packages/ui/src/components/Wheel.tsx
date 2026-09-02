@@ -6,6 +6,7 @@ import { Text } from './Text';
 import { useColour } from '../theme';
 import { radius, spacing, wash } from '../tokens';
 import {
+  WHEEL_EDGE_OPACITY,
   WHEEL_HEIGHT,
   WHEEL_ITEM_HEIGHT,
   WHEEL_PADDING,
@@ -25,9 +26,8 @@ import type { WheelOption } from './wheel-geometry';
  */
 const SETTLE_MS = 140;
 
-/** How far a row fades and shrinks as it leaves the band. Two rows out, it is nearly gone. */
+/** How far from the band a row has fallen all the way to `WHEEL_EDGE_OPACITY`. */
 const FADE_DISTANCE = 2 * WHEEL_ITEM_HEIGHT;
-const EDGE_OPACITY = 0.28;
 const EDGE_SCALE = 0.82;
 /** The band the value rests in, and the paper it is masked back into at either end. */
 const MASK_HEIGHT = WHEEL_PADDING;
@@ -119,7 +119,7 @@ export function Wheel({ label, options, value, onChange, align = 'center' }: Whe
               style={{
                 opacity: offset.interpolate({
                   ...range,
-                  outputRange: [EDGE_OPACITY, 1, EDGE_OPACITY],
+                  outputRange: [WHEEL_EDGE_OPACITY, 1, WHEEL_EDGE_OPACITY],
                 }),
                 transform: [
                   {

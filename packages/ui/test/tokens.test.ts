@@ -8,6 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import { palettes, radius, spacing, typography } from '../src/tokens';
+import { WHEEL_EDGE_OPACITY } from '../src/components/wheel-geometry';
 import type { Palette } from '../src/tokens';
 
 describe('typography', () => {
@@ -97,6 +98,19 @@ describe.each(Object.entries(palettes))('the %s board', (_name, palette: Palette
   });
 });
 
+describe('the wheel’s falloff', () => {
+  it('dims its outer rows without dissolving them', () => {
+    // A wheel exists so the values you are about to land on can be read before you land on
+    // them. The first build faded them to 1.85:1 — dimmer than the flat list it replaced — so
+    // the floor is asserted here rather than left to a screenshot: the outermost visible row
+    // clears 3:1 against the plate it is drawn on, on both benches.
+    for (const [name, palette] of Object.entries(palettes)) {
+      const faded = blend(palette.text, palette.surface, WHEEL_EDGE_OPACITY);
+      expect(contrast(faded, palette.surface), name).toBeGreaterThanOrEqual(3);
+    }
+  });
+});
+
 describe('the two boards together', () => {
   it('name exactly the same roles, so a component is written once (SSD §10)', () => {
     expect(Object.keys(palettes.dark).sort()).toEqual(Object.keys(palettes.light).sort());
@@ -126,6 +140,21 @@ function isNeutral(hex: string): boolean {
   const channels = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   const high = Math.max(...channels);
   return high - Math.min(...channels) <= 4 + 0.06 * high;
+}
+
+/** `over` seen through `under` at `alpha`, which is what an opacity actually draws. */
+function blend(over: string, under: string, alpha: number): string {
+  const a = Number.parseInt(over.slice(1), 16);
+  const b = Number.parseInt(under.slice(1), 16);
+  const channel = (shift: number) =>
+    Math.round(alpha * ((a >> shift) & 255) + (1 - alpha) * ((b >> shift) & 255));
+  return (
+    '#' +
+    [16, 8, 0]
+      .map((shift) => channel(shift).toString(16).padStart(2, '0'))
+      .join('')
+      .toUpperCase()
+  );
 }
 
 /** WCAG 2.1 relative luminance. */

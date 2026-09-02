@@ -28,6 +28,16 @@ export const WHEEL_HEIGHT = WHEEL_ITEM_HEIGHT * WHEEL_VISIBLE_ITEMS;
  */
 export const WHEEL_PADDING = ((WHEEL_VISIBLE_ITEMS - 1) / 2) * WHEEL_ITEM_HEIGHT;
 
+/**
+ * How visible a row is once it has fallen fully away from the band.
+ *
+ * A **contrast** floor rather than a taste one, which is why it lives beside the geometry and is
+ * asserted in `tokens.test.ts`: the first build faded the outer rows to 1.85:1 on the day bench,
+ * dimmer than the flat list the fade was meant to improve on. At 0.5 the outermost visible row
+ * clears 3:1 on both benches and the band still plainly owns the eye.
+ */
+export const WHEEL_EDGE_OPACITY = 0.5;
+
 /** One value on a wheel: what it means, and how it reads. */
 export interface WheelOption {
   value: number;
