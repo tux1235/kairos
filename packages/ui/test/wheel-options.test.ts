@@ -1,0 +1,108 @@
+/**
+ * What the wheels are made of.
+ *
+ * Two kinds of thing can be wrong here and neither needs a screen: the arithmetic (how many days
+ * February has, where a scroll offset lands) and the locale (which column comes first, what an
+ * hour reads as). Both are asserted here so the components above can be about behaviour.
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  WHEEL_ITEM_HEIGHT,
+  indexAtOffset,
+  indexOfValue,
+  offsetForIndex,
+} from '../src/components/wheel-geometry';
+import {
+  dateFieldOrder,
+  dayOptions,
+  daysInMonth,
+  hourOptions,
+  minuteOptions,
+  monthOptions,
+  yearOptions,
+} from '../src/calendar/wheel-options';
+
+describe('where a wheel comes to rest', () => {
+  it('reads the nearest row, in both directions', () => {
+    expect(indexAtOffset(0, 10)).toBe(0);
+    expect(indexAtOffset(WHEEL_ITEM_HEIGHT * 3, 10)).toBe(3);
+    expect(indexAtOffset(WHEEL_ITEM_HEIGHT * 3 + 1, 10)).toBe(3);
+    expect(indexAtOffset(WHEEL_ITEM_HEIGHT * 2.6, 10)).toBe(3);
+  });
+
+  it('clamps an overscroll rather than reporting a row that is not there', () => {
+    // Both platforms rubber-band past the ends, and a picker that answered "row 12 of 10" would
+    // hand the editor an undefined value at the exact moment the user let go.
+    expect(indexAtOffset(WHEEL_ITEM_HEIGHT * 40, 10)).toBe(9);
+    expect(indexAtOffset(-WHEEL_ITEM_HEIGHT * 3, 10)).toBe(0);
+  });
+
+  it('survives a scroll position read before there is anything to measure', () => {
+    expect(indexAtOffset(Number.NaN, 10)).toBe(0);
+    expect(indexAtOffset(0, 0)).toBe(0);
+  });
+
+  it('puts a row back where it was read from', () => {
+    expect(offsetForIndex(indexAtOffset(offsetForIndex(7), 10))).toBe(offsetForIndex(7));
+  });
+
+  it('falls back to the first row for a value the wheel does not carry', () => {
+    const options = [{ value: 5, label: '5' }];
+    expect(indexOfValue(options, 5)).toBe(0);
+    expect(indexOfValue(options, 9)).toBe(0);
+  });
+});
+
+describe('the clock wheels', () => {
+  it('offers every hour, read in the viewer’s own clock', () => {
+    expect(hourOptions('en-GB')).toHaveLength(24);
+    expect(hourOptions('en-GB')[9]).toEqual({ value: 9, label: '09' });
+    // A 12-hour locale gets the day period on the hour itself rather than a third column, so
+    // there is no way to land on an hour that means two different times.
+    expect(hourOptions('en-US')[9]).toEqual({ value: 9, label: '09 AM' });
+    expect(hourOptions('en-US')[21]?.label).toBe('09 PM');
+  });
+
+  it('offers every minute, which is the reason it replaced the stepper', () => {
+    const minutes = minuteOptions('en-GB');
+
+    expect(minutes).toHaveLength(60);
+    expect(minutes[7]).toEqual({ value: 7, label: '07' });
+    expect(minutes[59]?.label).toBe('59');
+  });
+});
+
+describe('the date wheels', () => {
+  it('gives each month the days it actually has', () => {
+    expect(daysInMonth(2026, 2)).toBe(28);
+    expect(daysInMonth(2028, 2)).toBe(29);
+    expect(daysInMonth(2026, 9)).toBe(30);
+    expect(daysInMonth(2026, 12)).toBe(31);
+
+    expect(dayOptions(2026, 2, 'en-GB')).toHaveLength(28);
+    expect(dayOptions(2028, 2, 'en-GB')).toHaveLength(29);
+  });
+
+  it('names the months rather than numbering them', () => {
+    const months = monthOptions('en-GB');
+
+    expect(months).toHaveLength(12);
+    expect(months[1]).toEqual({ value: 2, label: 'Feb' });
+  });
+
+  it('centres the years on the one showing, so the far end is always walkable', () => {
+    const years = yearOptions(2026, 'en-GB');
+
+    expect(years[0]?.value).toBe(2024);
+    expect(years[years.length - 1]?.value).toBe(2031);
+    // Grouped digits would read 2,026 in most locales, which is not a year.
+    expect(years[2]).toEqual({ value: 2026, label: '2026' });
+  });
+
+  it('orders the columns the way the locale writes a date', () => {
+    // A picker that reads day–month–year to someone who writes month/day/year is the same class
+    // of error as a naive local time: legible, and about a different date.
+    expect(dateFieldOrder('en-GB')).toEqual(['day', 'month', 'year']);
+    expect(dateFieldOrder('en-US')).toEqual(['month', 'day', 'year']);
+  });
+});

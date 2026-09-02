@@ -22,7 +22,7 @@ const TODAY = '2026-09-10';
 /** The Monday of that week: `WEEK_STARTS_ON` is 1 until FR-15 makes it a setting. */
 const WEEK_START = '2026-09-07';
 
-/** Narrow enough for the three-day week, wide enough for the full seven. */
+/** A phone and a desktop. The week is seven days on both, which is what these two now guard. */
 const PHONE = 390;
 const DESKTOP = 1280;
 
@@ -61,26 +61,31 @@ describe('the view it opens on', () => {
     expect(keys).toContain(TODAY);
   });
 
-  it('shows three days rather than seven unreadable ones under 600dp', () => {
+  it('shows the whole week on a phone, not a slice of it', () => {
+    // The board used to drop to three columns under 600dp to keep them readable, which meant the
+    // view whose job is "where does this week have room" could not show a week. Columns are
+    // narrow now; the day view is one tap away for anything that needs reading.
     renderScreen(<CalendarScreen />, PHONE);
 
-    expect(shownDayKeys()).toEqual(['2026-09-07', '2026-09-08', '2026-09-09']);
+    const keys = shownDayKeys();
+    expect(keys).toHaveLength(7);
+    expect(keys[0]).toBe(WEEK_START);
   });
 });
 
 describe('paging', () => {
-  it('moves the narrow week by the three days it is actually showing', () => {
+  it('moves a phone week by a whole week', () => {
     // The regression this harness was written for: the anchor used to be re-derived from the
     // week start on every render, which pinned the board to one Monday and made both pagers
     // do nothing at all on a phone.
     renderScreen(<CalendarScreen />, PHONE);
 
     press('Next');
-    expect(shownDayKeys()).toEqual(['2026-09-10', '2026-09-11', '2026-09-12']);
+    expect(shownDayKeys()[0]).toBe('2026-09-14');
 
     press('Prev');
     press('Prev');
-    expect(shownDayKeys()).toEqual(['2026-09-04', '2026-09-05', '2026-09-06']);
+    expect(shownDayKeys()[0]).toBe('2026-08-31');
   });
 
   it('moves the wide week by seven days', () => {
@@ -206,7 +211,7 @@ describe('tapping a date in the month view (FR-4)', () => {
     // Entering the week still snaps, which is the existing rule — the point is that it snaps
     // around the day the month view chose rather than around wherever the board had been.
     switchTo('Week');
-    expect(shownDayKeys()).toEqual(['2026-09-21', '2026-09-22', '2026-09-23']);
+    expect(shownDayKeys()[0]).toBe('2026-09-21');
   });
 });
 
@@ -238,6 +243,6 @@ describe('the board header on a small phone', () => {
     for (const name of ['New', 'Prev', 'Today', 'Next']) {
       expect(screen.getByRole('button', { name })).toBeTruthy();
     }
-    expect(shownDayKeys()).toHaveLength(3);
+    expect(shownDayKeys()).toHaveLength(7);
   });
 });

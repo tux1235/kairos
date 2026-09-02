@@ -10,7 +10,7 @@ import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { renderBoard } from './board';
 import { GUTTER_WIDTH, TimeGridView, initialScrollMinute } from '../src/calendar/TimeGridView';
-import { spacing } from '../src/tokens';
+import { spacing, typography } from '../src/tokens';
 import { buildTimeGrid } from '../src/calendar/time-grid';
 import type { GridEvent } from '../src/calendar/month-grid';
 
@@ -247,6 +247,23 @@ describe('the hour gutter', () => {
     expect(GUTTER_WIDTH).toBeGreaterThanOrEqual(
       RIGHT_OFFSET + WIDEST_BOLD_READING + NOW_LABEL_PADDING,
     );
+  });
+
+  it('pins the midnight reading inside the body instead of over the day headers', () => {
+    renderBoard(<TimeGridView grid={grid('2026-09-14', 1)} locale="en-GB" />);
+    const halfLine = typography.caption.lineHeight / 2;
+
+    // Centring used to be a negative `marginTop` on the shared style, which is why this reads
+    // the box rather than the `top` alone: `top` was already 0 at midnight and the label was
+    // still drawn seven pixels above the body.
+    const boxTop = (node: HTMLElement) =>
+      px(node, 'top') + Number.parseFloat(getComputedStyle(node).marginTop || '0');
+
+    // Every reading is centred on the rail it names — half a line of caption text above it.
+    expect(boxTop(screen.getByText('09:00'))).toBeCloseTo(9 * HOUR_PX - halfLine, 1);
+    // Except midnight, whose rail is the top edge of the body: half a line above *that* is the
+    // header band, and a gutter reading drawn there lands on top of the day it belongs to.
+    expect(boxTop(screen.getByText('00:00'))).toBe(0);
   });
 });
 

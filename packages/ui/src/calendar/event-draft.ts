@@ -11,16 +11,18 @@
  * the step, which is correct and is the behaviour the timetable should show: the event moved by
  * the time the user asked for, and the clock is what changed underneath it.
  *
- * The invariant every function here preserves: `endMs` is at least one slot after `startMs`.
- * An interval cannot be made invalid and then reported as invalid — the control that would
- * break it is the control that refuses, which is why `canShiftEnd` exists alongside `shiftEnd`.
+ * The invariant every function here preserves: **`endMs` is after `startMs`**. An interval cannot
+ * be made invalid and then reported as invalid — a control that could break it either cannot
+ * (moving the start moves the end with it) or reads the other way instead (`setEndTime` puts an
+ * end that is not after its start on the following day, which is what "17:00 to 01:00" means).
  */
 import { instantToZoned, zonedToInstant } from '@kairos/core';
 import type { GridEvent } from './month-grid';
 
 /**
  * The unit the grid is cut into. 72dp per hour was chosen so a quarter-hour is exactly one line
- * of caption type, so the quarter-hour is also the unit times are set in.
+ * of caption type, so a touch on open grid lands on the quarter-hour under the finger. It is no
+ * longer the unit times are *set* in — the editor's wheels set the minute.
  */
 export const SLOT_MINUTES = 15;
 
@@ -97,27 +99,91 @@ export function draftFromEvent(event: GridEvent, location = '', notes = ''): Eve
   };
 }
 
-/** Moving the start moves the end with it: the user asked to move the event, not to stretch it. */
-export function shiftStart(draft: EventDraft, deltaMinutes: number): EventDraft {
-  const delta = deltaMinutes * MS_PER_MINUTE;
-  return { ...draft, startMs: draft.startMs + delta, endMs: draft.endMs + delta };
+/** A wall-clock reading, as the time wheels set it. */
+export interface TimeOfDay {
+  hour: number;
+  minute: number;
 }
 
-/** Whether the end can take this step without crossing its own start. */
-export function canShiftEnd(draft: EventDraft, deltaMinutes: number): boolean {
-  return draft.endMs + deltaMinutes * MS_PER_MINUTE >= draft.startMs + SLOT_MINUTES * MS_PER_MINUTE;
+/** A civil date, as the date wheels set it. No zone: this is the day a person means. */
+export interface CivilDate {
+  year: number;
+  month: number;
+  day: number;
+}
+
+/** What the start reads on the wall, in the viewer's zone. */
+export function startTime(draft: EventDraft, timeZone: string): TimeOfDay {
+  return timeOfDay(draft.startMs, timeZone);
+}
+
+/** What the end reads on the wall, in the viewer's zone. */
+export function endTime(draft: EventDraft, timeZone: string): TimeOfDay {
+  return timeOfDay(draft.endMs, timeZone);
+}
+
+/** The civil day the event starts on, in the viewer's zone. */
+export function startDate(draft: EventDraft, timeZone: string): CivilDate {
+  const zoned = instantToZoned(draft.startMs, timeZone);
+  return { year: zoned.year, month: zoned.month, day: zoned.day };
 }
 
 /**
- * Moving the end changes the duration, and stops one slot after the start.
+ * Set the start's time of day. The event keeps the length it had.
  *
- * The stop is silent because the control that would break the interval is the control that
- * refuses: `canShiftEnd` disables the step before it is ever taken, so nothing here has to
- * explain a rejection the user was not allowed to make.
+ * Keeping the duration rather than the end is the same decision the old stepper made: someone
+ * moving a 30-minute meeting from 09:00 to 11:00 is moving a 30-minute meeting, and an end that
+ * stayed put would silently make it two and a half hours long.
  */
-export function shiftEnd(draft: EventDraft, deltaMinutes: number): EventDraft {
-  const floor = draft.startMs + SLOT_MINUTES * MS_PER_MINUTE;
-  return { ...draft, endMs: Math.max(floor, draft.endMs + deltaMinutes * MS_PER_MINUTE) };
+export function setStartTime(draft: EventDraft, time: TimeOfDay, timeZone: string): EventDraft {
+  const zoned = instantToZoned(draft.startMs, timeZone);
+  const startMs = zonedToInstant({ ...zoned, ...time, second: 0 }, timeZone);
+  return { ...draft, startMs, endMs: startMs + (draft.endMs - draft.startMs) };
+}
+
+/**
+ * Set the end's time of day, on the day the event starts — or the next one.
+ *
+ * An end at or before its own start is not an error to report; on a calendar it is the ordinary
+ * way of saying the event runs past midnight, which is why the editor already labels an end
+ * that falls on another day. So the roll to the next day is the reading, not a repair, and the
+ * interval stays valid without any control ever having to refuse.
+ */
+export function setEndTime(draft: EventDraft, time: TimeOfDay, timeZone: string): EventDraft {
+  const day = startDate(draft, timeZone);
+  const sameDay = zonedToInstant({ ...day, ...time, second: 0 }, timeZone);
+  if (sameDay > draft.startMs) return { ...draft, endMs: sameDay };
+
+  const next = plusOneDay(day);
+  return { ...draft, endMs: zonedToInstant({ ...next, ...time, second: 0 }, timeZone) };
+}
+
+/**
+ * Move the event to another civil date. Its time of day and its length come with it.
+ *
+ * The date is resolved through the zone rather than by adding days of milliseconds, so an event
+ * moved across a DST boundary keeps the wall-clock time it was set at — which is what a person
+ * moving a 09:00 meeting to next Sunday means by it.
+ */
+export function setDate(draft: EventDraft, date: CivilDate, timeZone: string): EventDraft {
+  const zoned = instantToZoned(draft.startMs, timeZone);
+  const startMs = zonedToInstant({ ...zoned, ...date }, timeZone);
+  return { ...draft, startMs, endMs: startMs + (draft.endMs - draft.startMs) };
+}
+
+function timeOfDay(instantMs: number, timeZone: string): TimeOfDay {
+  const zoned = instantToZoned(instantMs, timeZone);
+  return { hour: zoned.hour, minute: zoned.minute };
+}
+
+/** Civil arithmetic: no zone is involved, so UTC is just a convenient calendar. */
+function plusOneDay(date: CivilDate): CivilDate {
+  const moved = new Date(Date.UTC(date.year, date.month - 1, date.day + 1));
+  return {
+    year: moved.getUTCFullYear(),
+    month: moved.getUTCMonth() + 1,
+    day: moved.getUTCDate(),
+  };
 }
 
 /**

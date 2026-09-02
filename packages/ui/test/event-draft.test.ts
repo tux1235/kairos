@@ -2,19 +2,21 @@
  * The rules that keep an event a valid interval while it is being edited.
  *
  * The interesting cases are all time-zone cases, because that is where a calendar editor
- * usually breaks: an all-day event that is 24 hours long on a 23-hour day, and a step that
- * quietly becomes a wall-clock step instead of a real one.
+ * usually breaks: an all-day event that is 24 hours long on a 23-hour day, and a wall-clock
+ * time that has to be resolved through a zone rather than by adding milliseconds.
  */
 import { describe, expect, it } from 'vitest';
 import {
-  SLOT_MINUTES,
   UNTITLED,
-  canShiftEnd,
   draftAtSlot,
   draftFromEvent,
+  endTime,
   setAllDay,
-  shiftEnd,
-  shiftStart,
+  setDate,
+  setEndTime,
+  setStartTime,
+  startDate,
+  startTime,
   toEvent,
 } from '../src/calendar/event-draft';
 import type { EventDraft } from '../src/calendar/event-draft';
@@ -39,47 +41,94 @@ describe('a new draft', () => {
   });
 });
 
-describe('moving the start', () => {
-  it('takes the end with it, because the event moved rather than stretched', () => {
-    const moved = shiftStart(draft(), SLOT_MINUTES);
+describe('reading a draft back', () => {
+  it('reports the wall-clock fields the wheels are set from', () => {
+    const it15 = draft();
 
-    expect((moved.endMs - moved.startMs) / MINUTE).toBe(30);
-    expect(moved.startMs).toBe(SEP_10 + (15 * 60 + 15) * MINUTE);
+    expect(startTime(it15, ZAGREB)).toEqual({ hour: 15, minute: 0 });
+    expect(endTime(it15, ZAGREB)).toEqual({ hour: 15, minute: 30 });
+    expect(startDate(it15, ZAGREB)).toEqual({ year: 2026, month: 9, day: 10 });
   });
 
-  it('steps by real minutes across a spring-forward boundary, not by wall-clock ones', () => {
-    // 29 March 2026, 01:45 local. An hour later on the wall clock is 03:45, not 02:45 — the
-    // hour does not exist. Stepping the instant is what makes that come out right.
-    const before = Date.UTC(2026, 2, 29, 0, 45);
-    const stepped = shiftStart(draft({ startMs: before, endMs: before + 30 * MINUTE }), 60);
-
-    expect(stepped.startMs - before).toBe(60 * MINUTE);
-    const reading = new Intl.DateTimeFormat('en-GB', {
-      hour: '2-digit',
-      minute: '2-digit',
-      timeZone: ZAGREB,
-    }).format(new Date(stepped.startMs));
-    expect(reading).toBe('03:45');
+  it('reads them in the zone it is given, not the one the machine is in', () => {
+    // The same instant is the previous day in Los Angeles. A calendar that read the machine's
+    // zone here would show a different date to the one it drew the event on.
+    expect(startDate(draft(), 'America/Los_Angeles')).toEqual({ year: 2026, month: 9, day: 10 });
+    expect(startTime(draft(), 'America/Los_Angeles')).toEqual({ hour: 6, minute: 0 });
   });
 });
 
-describe('moving the end', () => {
-  it('changes the duration and leaves the start alone', () => {
-    const stretched = shiftEnd(draft(), SLOT_MINUTES);
+describe('setting the start time', () => {
+  it('keeps the length, because the event moved rather than stretched', () => {
+    const moved = setStartTime(draft(), { hour: 9, minute: 7 }, ZAGREB);
 
-    expect((stretched.endMs - stretched.startMs) / MINUTE).toBe(45);
+    expect((moved.endMs - moved.startMs) / MINUTE).toBe(30);
+    expect(startTime(moved, ZAGREB)).toEqual({ hour: 9, minute: 7 });
+  });
+
+  it('sets a minute, not a quarter of an hour', () => {
+    // The whole reason the stepper was replaced: 09:07 was not a time this editor could express.
+    const odd = setStartTime(draft(), { hour: 9, minute: 7 }, ZAGREB);
+
+    expect(odd.startMs).toBe(Date.UTC(2026, 8, 10, 7, 7));
+  });
+
+  it('resolves the reading through the zone, so a skipped hour lands after the gap', () => {
+    // 29 March 2026: 02:30 local does not exist in Zagreb. `compatible` disambiguation pushes
+    // it past the gap rather than inventing an instant that no clock in the zone ever showed.
+    const springForward = Date.UTC(2026, 2, 28, 23);
+    const set = setStartTime(
+      draft({ startMs: springForward, endMs: springForward + 30 * MINUTE }),
+      { hour: 2, minute: 30 },
+      ZAGREB,
+    );
+
+    expect(startTime(set, ZAGREB)).toEqual({ hour: 3, minute: 30 });
+  });
+});
+
+describe('setting the end time', () => {
+  it('changes the length and leaves the start alone', () => {
+    const stretched = setEndTime(draft(), { hour: 16, minute: 45 }, ZAGREB);
+
+    expect((stretched.endMs - stretched.startMs) / MINUTE).toBe(105);
     expect(stretched.startMs).toBe(draft().startMs);
   });
 
-  it('refuses the step that would cross the start, rather than reporting it afterwards', () => {
-    // A 30-minute event can give back one slot and no more.
-    const shortened = shiftEnd(draft(), -SLOT_MINUTES);
-    expect((shortened.endMs - shortened.startMs) / MINUTE).toBe(SLOT_MINUTES);
+  it('reads an end at or before its start as the next day, which is what it means', () => {
+    // 15:00 to 01:00 is an event that runs past midnight — the ordinary reading, and the one
+    // the sheet already labels with the end's own date. Nothing has to refuse anything.
+    const overnight = setEndTime(draft(), { hour: 1, minute: 0 }, ZAGREB);
 
-    expect(canShiftEnd(shortened, -SLOT_MINUTES)).toBe(false);
-    expect(canShiftEnd(shortened, SLOT_MINUTES)).toBe(true);
-    // And if it is called anyway it clamps rather than inverting the interval.
-    expect(shiftEnd(shortened, -SLOT_MINUTES).endMs).toBe(shortened.endMs);
+    expect(endTime(overnight, ZAGREB)).toEqual({ hour: 1, minute: 0 });
+    expect(overnight.endMs).toBeGreaterThan(overnight.startMs);
+    expect((overnight.endMs - overnight.startMs) / MINUTE).toBe(10 * 60);
+  });
+
+  it('never leaves an end on its own start', () => {
+    const same = setEndTime(draft(), { hour: 15, minute: 0 }, ZAGREB);
+
+    expect(same.endMs).toBeGreaterThan(same.startMs);
+  });
+});
+
+describe('setting the date', () => {
+  it('carries the time of day and the length across', () => {
+    const moved = setDate(draft(), { year: 2026, month: 12, day: 1 }, ZAGREB);
+
+    expect(startDate(moved, ZAGREB)).toEqual({ year: 2026, month: 12, day: 1 });
+    expect(startTime(moved, ZAGREB)).toEqual({ hour: 15, minute: 0 });
+    expect((moved.endMs - moved.startMs) / MINUTE).toBe(30);
+  });
+
+  it('keeps the wall-clock time across a change of offset, not the instant', () => {
+    // 1 December is CET; 10 September is CEST. Adding days of milliseconds would land the
+    // meeting at 14:00 — the hour the clocks moved, which is not what "move it to December"
+    // means to the person who set it for 15:00.
+    const moved = setDate(draft(), { year: 2026, month: 12, day: 1 }, ZAGREB);
+
+    expect(moved.startMs).toBe(Date.UTC(2026, 11, 1, 14));
+    expect(startTime(moved, ZAGREB)).toEqual({ hour: 15, minute: 0 });
   });
 });
 

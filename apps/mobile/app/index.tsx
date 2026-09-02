@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { instantToZoned } from '@kairos/core';
 import {
@@ -43,7 +43,6 @@ const VIEW_OPTIONS = [
  */
 export default function CalendarScreen() {
   const colour = useColour();
-  const { width } = useWindowDimensions();
   const store = useCalendarEvents();
   // The navigator header is off, so nothing else is supplying the top inset: without this the
   // board title sits under the Dynamic Island on iOS and the status bar on Android. A browser
@@ -59,7 +58,7 @@ export default function CalendarScreen() {
   const [view, setView] = useState<View3>('week');
   // The first day on screen for the day and week views, and any day of the shown month for the
   // month view. The week view snaps it to a week start when it is entered, not on every render:
-  // re-deriving it each time would pin a three-day week to one Monday and make paging a no-op.
+  // re-deriving it each time would pin the week to one Monday and make paging a no-op.
   const [anchorKey, setAnchorKey] = useState(() => snapTo('week', todayKey));
   // The editor is open exactly when there is a draft; the picker is open exactly when a touch
   // was ambiguous. Two nullable values rather than a mode enum, because they cannot both be
@@ -67,10 +66,11 @@ export default function CalendarScreen() {
   const [draft, setDraft] = useState<EventDraft | null>(null);
   const [ambiguous, setAmbiguous] = useState<readonly GridEvent[]>([]);
 
-  // Seven 44dp columns plus the hour gutter need roughly this much room; below it the week
-  // shows three days rather than seven unreadable ones. The header names the span it is showing.
-  const weekDayCount = width >= 600 ? 7 : 3;
-  const dayCount = view === 'day' ? 1 : weekDayCount;
+  // A week is seven days on every screen. The earlier build dropped to three below 600dp to keep
+  // columns wide, and the cost was that the one view whose job is "where does this week have
+  // room" could not show a week — a person looking for Saturday had to page to find it. Narrow
+  // columns are the honest trade: the day view is one tap away for anything that needs reading.
+  const dayCount = view === 'day' ? 1 : DAYS_IN_WEEK;
 
   const timeGrid = useMemo(
     () =>
@@ -117,8 +117,8 @@ export default function CalendarScreen() {
           {/* New sits with the title, not with the pager. The pager answers "where am I
               looking"; this is the one thing on the board that *makes* something, and the
               distinction is worth a row of its own. It also keeps the pager to the three
-              controls that answer that one question, which is what lets a narrow week keep its
-              third day on screen. */}
+              controls that answer that one question, which is what lets the board's controls
+              fit one row on a 320dp screen. */}
           <Button label="New" onPress={openNewEvent} />
         </View>
 
@@ -188,8 +188,9 @@ export default function CalendarScreen() {
    * A date in the month view: open that day.
    *
    * The day rather than the week around it. The gesture is "what is in this day", and the week
-   * view would answer a different question — it snaps the anchor to the week start, and under
-   * 600dp its span is three days, so the date that was actually tapped could end up off screen.
+   * view would answer a different question — it snaps the anchor to the week start and draws the
+   * tapped date as one of seven narrow columns, which is not what a person who tapped a date
+   * asked to see.
    */
   function openDay(day: MonthDayCell) {
     setAnchorKey(day.key);
@@ -250,6 +251,9 @@ function snapTo(view: View3, key: string): string {
 /** 0 = Sunday, 1 = Monday, matching `buildMonthGrid`. FR-15 makes it a setting. */
 const WEEK_STARTS_ON = 1;
 
+/** The week view shows a whole week, at every width. */
+const DAYS_IN_WEEK = 7;
+
 /**
  * Where an event created from the New button starts: 09:00 local.
  *
@@ -300,9 +304,9 @@ function isShowingToday(
 }
 
 /**
- * What the header says the user is looking at. The week view names its own span rather than
- * saying "week", because on a narrow screen that span is three days and claiming otherwise
- * would be the lie the zone caption exists to avoid.
+ * What the header says the user is looking at. The range is named by its dates rather than by
+ * the word "week": the dates are what the columns below are, and a person checking which week
+ * they have paged to reads them off the header rather than counting columns.
  */
 function rangeLabel(view: View3, columns: readonly { key: string }[], anchorKey: string): string {
   if (view === 'month') return format(anchorKey, { month: 'long', year: 'numeric' });

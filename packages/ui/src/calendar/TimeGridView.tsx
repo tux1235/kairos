@@ -222,7 +222,7 @@ export function TimeGridView({
                 tone="muted"
                 numeric
                 numberOfLines={1}
-                style={[styles.hourLabel, { top: row.offsetMinute * MINUTE_HEIGHT }]}
+                style={[styles.hourLabel, { top: labelTop(row.offsetMinute) }]}
               >
                 {clock.format(
                   new Date((columns[0] as TimeGridColumn).startMs + row.offsetMinute * 60_000),
@@ -237,10 +237,7 @@ export function TimeGridView({
                 numberOfLines={1}
                 style={[
                   styles.nowLabel,
-                  {
-                    top: (nowMinute as number) * MINUTE_HEIGHT,
-                    backgroundColor: colour.background,
-                  },
+                  { top: labelTop(nowMinute as number), backgroundColor: colour.background },
                 ]}
               >
                 {nowLabel}
@@ -405,6 +402,18 @@ function pressPoint(event: GestureResponderEvent): { x: number; y: number } | nu
   }
   const rect = target.getBoundingClientRect();
   return { x: (dom.clientX as number) - rect.left, y: (dom.clientY as number) - rect.top };
+}
+
+/**
+ * Where a gutter reading's box starts, in dp down the body.
+ *
+ * A reading is centred on the rail it names, which for midnight would put half of it above the
+ * top of the body — over the day headers, which is the one thing in the gutter that is not the
+ * gutter's to draw on. The hour a day begins on gives up its centring and sits flush instead:
+ * its rail is the edge of the day, and no label can straddle an edge.
+ */
+function labelTop(offsetMinute: number): number {
+  return Math.max(0, offsetMinute * MINUTE_HEIGHT - typography.caption.lineHeight / 2);
 }
 
 /**
@@ -645,19 +654,8 @@ const styles = StyleSheet.create({
   },
   scrollContent: { flexGrow: 1 },
   body: { flexDirection: 'row' },
-  hourLabel: {
-    position: 'absolute',
-    right: spacing.xs,
-    // Half a line up, so the label sits on its hour rail rather than under it.
-    marginTop: -typography.caption.lineHeight / 2,
-  },
-  nowLabel: {
-    position: 'absolute',
-    right: spacing.xs,
-    marginTop: -typography.caption.lineHeight / 2,
-    paddingHorizontal: 2,
-    fontWeight: '700',
-  },
+  hourLabel: { position: 'absolute', right: spacing.xs },
+  nowLabel: { position: 'absolute', right: spacing.xs, paddingHorizontal: 2, fontWeight: '700' },
   column: { flex: 1, minWidth: 0, borderLeftWidth: StyleSheet.hairlineWidth },
   hourLine: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
   hourLineStrong: { height: 1 },
