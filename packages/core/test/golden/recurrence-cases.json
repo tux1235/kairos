@@ -1,0 +1,3072 @@
+{
+  "cases": [
+    {
+      "id": "daily-interval-1",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=DAILY;INTERVAL=1;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-06T09:00:00.000Z",
+        "2026-01-07T09:00:00.000Z",
+        "2026-01-08T09:00:00.000Z",
+        "2026-01-09T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "daily-interval-2",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=DAILY;INTERVAL=2;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-07T09:00:00.000Z",
+        "2026-01-09T09:00:00.000Z",
+        "2026-01-11T09:00:00.000Z",
+        "2026-01-13T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "daily-interval-3",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=DAILY;INTERVAL=3;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-08T09:00:00.000Z",
+        "2026-01-11T09:00:00.000Z",
+        "2026-01-14T09:00:00.000Z",
+        "2026-01-17T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "daily-interval-5",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=DAILY;INTERVAL=5;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-10T09:00:00.000Z",
+        "2026-01-15T09:00:00.000Z",
+        "2026-01-20T09:00:00.000Z",
+        "2026-01-25T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "daily-interval-7",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=DAILY;INTERVAL=7;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-12T09:00:00.000Z",
+        "2026-01-19T09:00:00.000Z",
+        "2026-01-26T09:00:00.000Z",
+        "2026-02-02T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "daily-interval-10",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=DAILY;INTERVAL=10;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-15T09:00:00.000Z",
+        "2026-01-25T09:00:00.000Z",
+        "2026-02-04T09:00:00.000Z",
+        "2026-02-14T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "daily-interval-14",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=DAILY;INTERVAL=14;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-19T09:00:00.000Z",
+        "2026-02-02T09:00:00.000Z",
+        "2026-02-16T09:00:00.000Z",
+        "2026-03-02T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "daily-count-1",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=DAILY;COUNT=1",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": ["2026-01-05T09:00:00.000Z"]
+    },
+    {
+      "id": "daily-count-30",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=DAILY;COUNT=30",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-06T09:00:00.000Z",
+        "2026-01-07T09:00:00.000Z",
+        "2026-01-08T09:00:00.000Z",
+        "2026-01-09T09:00:00.000Z",
+        "2026-01-10T09:00:00.000Z",
+        "2026-01-11T09:00:00.000Z",
+        "2026-01-12T09:00:00.000Z",
+        "2026-01-13T09:00:00.000Z",
+        "2026-01-14T09:00:00.000Z",
+        "2026-01-15T09:00:00.000Z",
+        "2026-01-16T09:00:00.000Z",
+        "2026-01-17T09:00:00.000Z",
+        "2026-01-18T09:00:00.000Z",
+        "2026-01-19T09:00:00.000Z",
+        "2026-01-20T09:00:00.000Z",
+        "2026-01-21T09:00:00.000Z",
+        "2026-01-22T09:00:00.000Z",
+        "2026-01-23T09:00:00.000Z",
+        "2026-01-24T09:00:00.000Z",
+        "2026-01-25T09:00:00.000Z",
+        "2026-01-26T09:00:00.000Z",
+        "2026-01-27T09:00:00.000Z",
+        "2026-01-28T09:00:00.000Z",
+        "2026-01-29T09:00:00.000Z",
+        "2026-01-30T09:00:00.000Z",
+        "2026-01-31T09:00:00.000Z",
+        "2026-02-01T09:00:00.000Z",
+        "2026-02-02T09:00:00.000Z",
+        "2026-02-03T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "daily-until",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=DAILY;UNTIL=20260112T090000Z",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-06T09:00:00.000Z",
+        "2026-01-07T09:00:00.000Z",
+        "2026-01-08T09:00:00.000Z",
+        "2026-01-09T09:00:00.000Z",
+        "2026-01-10T09:00:00.000Z",
+        "2026-01-11T09:00:00.000Z",
+        "2026-01-12T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "daily-until-exact-boundary",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=DAILY;UNTIL=20260107T090000Z",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-06T09:00:00.000Z",
+        "2026-01-07T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "daily-until-one-second-short",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=DAILY;UNTIL=20260107T085959Z",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": ["2026-01-05T09:00:00.000Z", "2026-01-06T09:00:00.000Z"]
+    },
+    {
+      "id": "daily-with-exdate",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=DAILY;COUNT=6",
+      "exdate_local": ["2026-01-07T09:00:00", "2026-01-09T09:00:00"],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-06T09:00:00.000Z",
+        "2026-01-08T09:00:00.000Z",
+        "2026-01-10T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "daily-with-rdate",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=DAILY;COUNT=3",
+      "exdate_local": [],
+      "rdate_local": ["2026-01-20T09:00:00"],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-06T09:00:00.000Z",
+        "2026-01-07T09:00:00.000Z",
+        "2026-01-20T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "daily-with-exdate-and-rdate",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=DAILY;COUNT=4",
+      "exdate_local": ["2026-01-06T09:00:00"],
+      "rdate_local": ["2026-02-01T09:00:00"],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-07T09:00:00.000Z",
+        "2026-01-08T09:00:00.000Z",
+        "2026-02-01T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "daily-across-month-boundary",
+      "dtstart_local": "2026-01-28T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=DAILY;COUNT=6",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-28T09:00:00.000Z",
+        "2026-01-29T09:00:00.000Z",
+        "2026-01-30T09:00:00.000Z",
+        "2026-01-31T09:00:00.000Z",
+        "2026-02-01T09:00:00.000Z",
+        "2026-02-02T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "daily-across-year-boundary",
+      "dtstart_local": "2025-12-29T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=DAILY;COUNT=6",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2025-12-29T09:00:00.000Z",
+        "2025-12-30T09:00:00.000Z",
+        "2025-12-31T09:00:00.000Z",
+        "2026-01-01T09:00:00.000Z",
+        "2026-01-02T09:00:00.000Z",
+        "2026-01-03T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "daily-across-leap-day",
+      "dtstart_local": "2024-02-27T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=DAILY;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2024-02-27T09:00:00.000Z",
+        "2024-02-28T09:00:00.000Z",
+        "2024-02-29T09:00:00.000Z",
+        "2024-03-01T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "weekly-default-byday-start-SU",
+      "dtstart_local": "2026-01-04T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-04T09:00:00.000Z",
+        "2026-01-11T09:00:00.000Z",
+        "2026-01-18T09:00:00.000Z",
+        "2026-01-25T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "weekly-default-byday-start-MO",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-12T09:00:00.000Z",
+        "2026-01-19T09:00:00.000Z",
+        "2026-01-26T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "weekly-default-byday-start-TU",
+      "dtstart_local": "2026-01-06T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-06T09:00:00.000Z",
+        "2026-01-13T09:00:00.000Z",
+        "2026-01-20T09:00:00.000Z",
+        "2026-01-27T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "weekly-default-byday-start-WE",
+      "dtstart_local": "2026-01-07T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-07T09:00:00.000Z",
+        "2026-01-14T09:00:00.000Z",
+        "2026-01-21T09:00:00.000Z",
+        "2026-01-28T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "weekly-default-byday-start-TH",
+      "dtstart_local": "2026-01-08T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-08T09:00:00.000Z",
+        "2026-01-15T09:00:00.000Z",
+        "2026-01-22T09:00:00.000Z",
+        "2026-01-29T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "weekly-default-byday-start-FR",
+      "dtstart_local": "2026-01-09T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-09T09:00:00.000Z",
+        "2026-01-16T09:00:00.000Z",
+        "2026-01-23T09:00:00.000Z",
+        "2026-01-30T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "weekly-default-byday-start-SA",
+      "dtstart_local": "2026-01-10T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-10T09:00:00.000Z",
+        "2026-01-17T09:00:00.000Z",
+        "2026-01-24T09:00:00.000Z",
+        "2026-01-31T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "weekly-byday-mwf",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=9",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-07T09:00:00.000Z",
+        "2026-01-09T09:00:00.000Z",
+        "2026-01-12T09:00:00.000Z",
+        "2026-01-14T09:00:00.000Z",
+        "2026-01-16T09:00:00.000Z",
+        "2026-01-19T09:00:00.000Z",
+        "2026-01-21T09:00:00.000Z",
+        "2026-01-23T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "weekly-byday-tuth",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;BYDAY=TU,TH;COUNT=6",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-06T09:00:00.000Z",
+        "2026-01-08T09:00:00.000Z",
+        "2026-01-13T09:00:00.000Z",
+        "2026-01-15T09:00:00.000Z",
+        "2026-01-20T09:00:00.000Z",
+        "2026-01-22T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "weekly-byday-weekend",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;BYDAY=SA,SU;COUNT=6",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-10T09:00:00.000Z",
+        "2026-01-11T09:00:00.000Z",
+        "2026-01-17T09:00:00.000Z",
+        "2026-01-18T09:00:00.000Z",
+        "2026-01-24T09:00:00.000Z",
+        "2026-01-25T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "weekly-byday-all-weekdays",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR;COUNT=10",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-06T09:00:00.000Z",
+        "2026-01-07T09:00:00.000Z",
+        "2026-01-08T09:00:00.000Z",
+        "2026-01-09T09:00:00.000Z",
+        "2026-01-12T09:00:00.000Z",
+        "2026-01-13T09:00:00.000Z",
+        "2026-01-14T09:00:00.000Z",
+        "2026-01-15T09:00:00.000Z",
+        "2026-01-16T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "weekly-byday-all-seven",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU;COUNT=10",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-06T09:00:00.000Z",
+        "2026-01-07T09:00:00.000Z",
+        "2026-01-08T09:00:00.000Z",
+        "2026-01-09T09:00:00.000Z",
+        "2026-01-10T09:00:00.000Z",
+        "2026-01-11T09:00:00.000Z",
+        "2026-01-12T09:00:00.000Z",
+        "2026-01-13T09:00:00.000Z",
+        "2026-01-14T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "weekly-interval-2-byday-mo-we",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO,WE;COUNT=6",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-07T09:00:00.000Z",
+        "2026-01-19T09:00:00.000Z",
+        "2026-01-21T09:00:00.000Z",
+        "2026-02-02T09:00:00.000Z",
+        "2026-02-04T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "weekly-interval-3-byday-mo-we",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;INTERVAL=3;BYDAY=MO,WE;COUNT=6",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-07T09:00:00.000Z",
+        "2026-01-26T09:00:00.000Z",
+        "2026-01-28T09:00:00.000Z",
+        "2026-02-16T09:00:00.000Z",
+        "2026-02-18T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "weekly-interval-4-byday-mo-we",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;INTERVAL=4;BYDAY=MO,WE;COUNT=6",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-07T09:00:00.000Z",
+        "2026-02-02T09:00:00.000Z",
+        "2026-02-04T09:00:00.000Z",
+        "2026-03-02T09:00:00.000Z",
+        "2026-03-04T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "weekly-interval-2-wkst-su-byday-sa-su",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2;WKST=SU;BYDAY=SA,SU;COUNT=6",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-10T09:00:00.000Z",
+        "2026-01-18T09:00:00.000Z",
+        "2026-01-24T09:00:00.000Z",
+        "2026-02-01T09:00:00.000Z",
+        "2026-02-07T09:00:00.000Z",
+        "2026-02-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "weekly-interval-2-wkst-mo-byday-sa-su",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2;WKST=MO;BYDAY=SA,SU;COUNT=6",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-10T09:00:00.000Z",
+        "2026-01-11T09:00:00.000Z",
+        "2026-01-24T09:00:00.000Z",
+        "2026-01-25T09:00:00.000Z",
+        "2026-02-07T09:00:00.000Z",
+        "2026-02-08T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "weekly-until",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;UNTIL=20260209T090000Z",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-12T09:00:00.000Z",
+        "2026-01-19T09:00:00.000Z",
+        "2026-01-26T09:00:00.000Z",
+        "2026-02-02T09:00:00.000Z",
+        "2026-02-09T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "weekly-until-byday",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,FR;UNTIL=20260130T090000Z",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-09T09:00:00.000Z",
+        "2026-01-12T09:00:00.000Z",
+        "2026-01-16T09:00:00.000Z",
+        "2026-01-19T09:00:00.000Z",
+        "2026-01-23T09:00:00.000Z",
+        "2026-01-26T09:00:00.000Z",
+        "2026-01-30T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "weekly-with-exdate",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;COUNT=5",
+      "exdate_local": ["2026-01-19T09:00:00"],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-12T09:00:00.000Z",
+        "2026-01-26T09:00:00.000Z",
+        "2026-02-02T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "weekly-with-rdate",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;COUNT=3",
+      "exdate_local": [],
+      "rdate_local": ["2026-01-08T09:00:00"],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-08T09:00:00.000Z",
+        "2026-01-12T09:00:00.000Z",
+        "2026-01-19T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "weekly-byday-mwf-with-exdate",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=9",
+      "exdate_local": ["2026-01-14T09:00:00"],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-07T09:00:00.000Z",
+        "2026-01-09T09:00:00.000Z",
+        "2026-01-12T09:00:00.000Z",
+        "2026-01-16T09:00:00.000Z",
+        "2026-01-19T09:00:00.000Z",
+        "2026-01-21T09:00:00.000Z",
+        "2026-01-23T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "rfc-weekly-tu-th-5-weeks",
+      "dtstart_local": "1997-09-02T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;COUNT=10;WKST=SU;BYDAY=TU,TH",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "1997-09-02T09:00:00.000Z",
+        "1997-09-04T09:00:00.000Z",
+        "1997-09-09T09:00:00.000Z",
+        "1997-09-11T09:00:00.000Z",
+        "1997-09-16T09:00:00.000Z",
+        "1997-09-18T09:00:00.000Z",
+        "1997-09-23T09:00:00.000Z",
+        "1997-09-25T09:00:00.000Z",
+        "1997-09-30T09:00:00.000Z",
+        "1997-10-02T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "rfc-weekly-interval2-tu-th-8occ",
+      "dtstart_local": "1997-09-02T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;INTERVAL=2;COUNT=8;WKST=SU;BYDAY=TU,TH",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "1997-09-02T09:00:00.000Z",
+        "1997-09-04T09:00:00.000Z",
+        "1997-09-16T09:00:00.000Z",
+        "1997-09-18T09:00:00.000Z",
+        "1997-09-30T09:00:00.000Z",
+        "1997-10-02T09:00:00.000Z",
+        "1997-10-14T09:00:00.000Z",
+        "1997-10-16T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-bymonthday-1",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=1;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-02-01T09:00:00.000Z",
+        "2026-03-01T09:00:00.000Z",
+        "2026-04-01T09:00:00.000Z",
+        "2026-05-01T09:00:00.000Z",
+        "2026-06-01T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-bymonthday-5",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=5;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-02-05T09:00:00.000Z",
+        "2026-03-05T09:00:00.000Z",
+        "2026-04-05T09:00:00.000Z",
+        "2026-05-05T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-bymonthday-10",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=10;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-10T09:00:00.000Z",
+        "2026-02-10T09:00:00.000Z",
+        "2026-03-10T09:00:00.000Z",
+        "2026-04-10T09:00:00.000Z",
+        "2026-05-10T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-bymonthday-15",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=15;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-15T09:00:00.000Z",
+        "2026-02-15T09:00:00.000Z",
+        "2026-03-15T09:00:00.000Z",
+        "2026-04-15T09:00:00.000Z",
+        "2026-05-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-bymonthday-20",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=20;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-20T09:00:00.000Z",
+        "2026-02-20T09:00:00.000Z",
+        "2026-03-20T09:00:00.000Z",
+        "2026-04-20T09:00:00.000Z",
+        "2026-05-20T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-bymonthday-25",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=25;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-25T09:00:00.000Z",
+        "2026-02-25T09:00:00.000Z",
+        "2026-03-25T09:00:00.000Z",
+        "2026-04-25T09:00:00.000Z",
+        "2026-05-25T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-bymonthday-28",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=28;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-28T09:00:00.000Z",
+        "2026-02-28T09:00:00.000Z",
+        "2026-03-28T09:00:00.000Z",
+        "2026-04-28T09:00:00.000Z",
+        "2026-05-28T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-bymonthday-29",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=29;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-29T09:00:00.000Z",
+        "2026-03-29T09:00:00.000Z",
+        "2026-04-29T09:00:00.000Z",
+        "2026-05-29T09:00:00.000Z",
+        "2026-06-29T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-bymonthday-30",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=30;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-30T09:00:00.000Z",
+        "2026-03-30T09:00:00.000Z",
+        "2026-04-30T09:00:00.000Z",
+        "2026-05-30T09:00:00.000Z",
+        "2026-06-30T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-bymonthday-31",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=31;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-31T09:00:00.000Z",
+        "2026-03-31T09:00:00.000Z",
+        "2026-05-31T09:00:00.000Z",
+        "2026-07-31T09:00:00.000Z",
+        "2026-08-31T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-bymonthday--1",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=-1;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-31T09:00:00.000Z",
+        "2026-02-28T09:00:00.000Z",
+        "2026-03-31T09:00:00.000Z",
+        "2026-04-30T09:00:00.000Z",
+        "2026-05-31T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-bymonthday--2",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=-2;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-30T09:00:00.000Z",
+        "2026-02-27T09:00:00.000Z",
+        "2026-03-30T09:00:00.000Z",
+        "2026-04-29T09:00:00.000Z",
+        "2026-05-30T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-bymonthday--5",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=-5;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-27T09:00:00.000Z",
+        "2026-02-24T09:00:00.000Z",
+        "2026-03-27T09:00:00.000Z",
+        "2026-04-26T09:00:00.000Z",
+        "2026-05-27T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-bymonthday--15",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=-15;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-17T09:00:00.000Z",
+        "2026-02-14T09:00:00.000Z",
+        "2026-03-17T09:00:00.000Z",
+        "2026-04-16T09:00:00.000Z",
+        "2026-05-17T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-bymonthday--28",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=-28;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-02-01T09:00:00.000Z",
+        "2026-03-04T09:00:00.000Z",
+        "2026-04-03T09:00:00.000Z",
+        "2026-05-04T09:00:00.000Z",
+        "2026-06-03T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-bymonthday-multi-1-15",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=1,15;COUNT=8",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-15T09:00:00.000Z",
+        "2026-02-01T09:00:00.000Z",
+        "2026-02-15T09:00:00.000Z",
+        "2026-03-01T09:00:00.000Z",
+        "2026-03-15T09:00:00.000Z",
+        "2026-04-01T09:00:00.000Z",
+        "2026-04-15T09:00:00.000Z",
+        "2026-05-01T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-bymonthday-multi-first-last",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=1,-1;COUNT=8",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-31T09:00:00.000Z",
+        "2026-02-01T09:00:00.000Z",
+        "2026-02-28T09:00:00.000Z",
+        "2026-03-01T09:00:00.000Z",
+        "2026-03-31T09:00:00.000Z",
+        "2026-04-01T09:00:00.000Z",
+        "2026-04-30T09:00:00.000Z",
+        "2026-05-01T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-bymonthday-range-10-15",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=10,11,12,13,14,15;COUNT=12",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-10T09:00:00.000Z",
+        "2026-01-11T09:00:00.000Z",
+        "2026-01-12T09:00:00.000Z",
+        "2026-01-13T09:00:00.000Z",
+        "2026-01-14T09:00:00.000Z",
+        "2026-01-15T09:00:00.000Z",
+        "2026-02-10T09:00:00.000Z",
+        "2026-02-11T09:00:00.000Z",
+        "2026-02-12T09:00:00.000Z",
+        "2026-02-13T09:00:00.000Z",
+        "2026-02-14T09:00:00.000Z",
+        "2026-02-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-byday-1st-SU",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=1SU;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-02-01T09:00:00.000Z",
+        "2026-03-01T09:00:00.000Z",
+        "2026-04-05T09:00:00.000Z",
+        "2026-05-03T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-byday-1st-MO",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=1MO;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-02-02T09:00:00.000Z",
+        "2026-03-02T09:00:00.000Z",
+        "2026-04-06T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-byday-1st-TU",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=1TU;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-06T09:00:00.000Z",
+        "2026-02-03T09:00:00.000Z",
+        "2026-03-03T09:00:00.000Z",
+        "2026-04-07T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-byday-1st-WE",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=1WE;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-07T09:00:00.000Z",
+        "2026-02-04T09:00:00.000Z",
+        "2026-03-04T09:00:00.000Z",
+        "2026-04-01T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-byday-1st-TH",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=1TH;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-02-05T09:00:00.000Z",
+        "2026-03-05T09:00:00.000Z",
+        "2026-04-02T09:00:00.000Z",
+        "2026-05-07T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-byday-1st-FR",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=1FR;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-02-06T09:00:00.000Z",
+        "2026-03-06T09:00:00.000Z",
+        "2026-04-03T09:00:00.000Z",
+        "2026-05-01T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-byday-1st-SA",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=1SA;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-02-07T09:00:00.000Z",
+        "2026-03-07T09:00:00.000Z",
+        "2026-04-04T09:00:00.000Z",
+        "2026-05-02T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-byday-2fr",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=2FR;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-09T09:00:00.000Z",
+        "2026-02-13T09:00:00.000Z",
+        "2026-03-13T09:00:00.000Z",
+        "2026-04-10T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-byday-3fr",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=3FR;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-16T09:00:00.000Z",
+        "2026-02-20T09:00:00.000Z",
+        "2026-03-20T09:00:00.000Z",
+        "2026-04-17T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-byday-4fr",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=4FR;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-23T09:00:00.000Z",
+        "2026-02-27T09:00:00.000Z",
+        "2026-03-27T09:00:00.000Z",
+        "2026-04-24T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-byday--1fr",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=-1FR;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-30T09:00:00.000Z",
+        "2026-02-27T09:00:00.000Z",
+        "2026-03-27T09:00:00.000Z",
+        "2026-04-24T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-byday--2fr",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=-2FR;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-23T09:00:00.000Z",
+        "2026-02-20T09:00:00.000Z",
+        "2026-03-20T09:00:00.000Z",
+        "2026-04-17T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-byday--3fr",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=-3FR;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-16T09:00:00.000Z",
+        "2026-02-13T09:00:00.000Z",
+        "2026-03-13T09:00:00.000Z",
+        "2026-04-10T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-byday-bare-mo",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=MO;COUNT=8",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-12T09:00:00.000Z",
+        "2026-01-19T09:00:00.000Z",
+        "2026-01-26T09:00:00.000Z",
+        "2026-02-02T09:00:00.000Z",
+        "2026-02-09T09:00:00.000Z",
+        "2026-02-16T09:00:00.000Z",
+        "2026-02-23T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-byday-bare-fr",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=FR;COUNT=8",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-09T09:00:00.000Z",
+        "2026-01-16T09:00:00.000Z",
+        "2026-01-23T09:00:00.000Z",
+        "2026-01-30T09:00:00.000Z",
+        "2026-02-06T09:00:00.000Z",
+        "2026-02-13T09:00:00.000Z",
+        "2026-02-20T09:00:00.000Z",
+        "2026-02-27T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-interval-2-bymonthday-15",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;INTERVAL=2;BYMONTHDAY=15;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-15T09:00:00.000Z",
+        "2026-03-15T09:00:00.000Z",
+        "2026-05-15T09:00:00.000Z",
+        "2026-07-15T09:00:00.000Z",
+        "2026-09-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-interval-3-bymonthday-15",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;INTERVAL=3;BYMONTHDAY=15;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-15T09:00:00.000Z",
+        "2026-04-15T09:00:00.000Z",
+        "2026-07-15T09:00:00.000Z",
+        "2026-10-15T09:00:00.000Z",
+        "2027-01-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-interval-6-bymonthday-15",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;INTERVAL=6;BYMONTHDAY=15;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-15T09:00:00.000Z",
+        "2026-07-15T09:00:00.000Z",
+        "2027-01-15T09:00:00.000Z",
+        "2027-07-15T09:00:00.000Z",
+        "2028-01-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-default-day-31",
+      "dtstart_local": "2026-01-31T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-31T09:00:00.000Z",
+        "2026-03-31T09:00:00.000Z",
+        "2026-05-31T09:00:00.000Z",
+        "2026-07-31T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-default-day-30",
+      "dtstart_local": "2026-01-30T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;COUNT=6",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-30T09:00:00.000Z",
+        "2026-03-30T09:00:00.000Z",
+        "2026-04-30T09:00:00.000Z",
+        "2026-05-30T09:00:00.000Z",
+        "2026-06-30T09:00:00.000Z",
+        "2026-07-30T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-default-day-29",
+      "dtstart_local": "2024-01-29T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;COUNT=6",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2024-01-29T09:00:00.000Z",
+        "2024-02-29T09:00:00.000Z",
+        "2024-03-29T09:00:00.000Z",
+        "2024-04-29T09:00:00.000Z",
+        "2024-05-29T09:00:00.000Z",
+        "2024-06-29T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-default-day-15",
+      "dtstart_local": "2026-03-15T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;COUNT=6",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-03-15T09:00:00.000Z",
+        "2026-04-15T09:00:00.000Z",
+        "2026-05-15T09:00:00.000Z",
+        "2026-06-15T09:00:00.000Z",
+        "2026-07-15T09:00:00.000Z",
+        "2026-08-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-until",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;UNTIL=20260605T090000Z",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-02-05T09:00:00.000Z",
+        "2026-03-05T09:00:00.000Z",
+        "2026-04-05T09:00:00.000Z",
+        "2026-05-05T09:00:00.000Z",
+        "2026-06-05T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-until-byday",
+      "dtstart_local": "2026-01-02T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=1FR;UNTIL=20260605T090000Z",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-02T09:00:00.000Z",
+        "2026-02-06T09:00:00.000Z",
+        "2026-03-06T09:00:00.000Z",
+        "2026-04-03T09:00:00.000Z",
+        "2026-05-01T09:00:00.000Z",
+        "2026-06-05T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-with-exdate",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;COUNT=6",
+      "exdate_local": ["2026-03-05T09:00:00"],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-02-05T09:00:00.000Z",
+        "2026-04-05T09:00:00.000Z",
+        "2026-05-05T09:00:00.000Z",
+        "2026-06-05T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-with-rdate",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;COUNT=3",
+      "exdate_local": [],
+      "rdate_local": ["2026-01-20T09:00:00"],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-20T09:00:00.000Z",
+        "2026-02-05T09:00:00.000Z",
+        "2026-03-05T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "monthly-bymonthday-31-with-exdate",
+      "dtstart_local": "2026-01-31T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=31;COUNT=5",
+      "exdate_local": ["2026-03-31T09:00:00"],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-31T09:00:00.000Z",
+        "2026-05-31T09:00:00.000Z",
+        "2026-07-31T09:00:00.000Z",
+        "2026-08-31T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "rfc-monthly-1st-friday-10occ",
+      "dtstart_local": "2026-01-02T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;COUNT=10;BYDAY=1FR",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-02T09:00:00.000Z",
+        "2026-02-06T09:00:00.000Z",
+        "2026-03-06T09:00:00.000Z",
+        "2026-04-03T09:00:00.000Z",
+        "2026-05-01T09:00:00.000Z",
+        "2026-06-05T09:00:00.000Z",
+        "2026-07-03T09:00:00.000Z",
+        "2026-08-07T09:00:00.000Z",
+        "2026-09-04T09:00:00.000Z",
+        "2026-10-02T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "rfc-monthly-every-other-1st-last-sunday",
+      "dtstart_local": "2026-01-04T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;INTERVAL=2;COUNT=10;BYDAY=1SU,-1SU",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-04T09:00:00.000Z",
+        "2026-01-25T09:00:00.000Z",
+        "2026-03-01T09:00:00.000Z",
+        "2026-03-29T09:00:00.000Z",
+        "2026-05-03T09:00:00.000Z",
+        "2026-05-31T09:00:00.000Z",
+        "2026-07-05T09:00:00.000Z",
+        "2026-07-26T09:00:00.000Z",
+        "2026-09-06T09:00:00.000Z",
+        "2026-09-27T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "rfc-monthly-2nd-to-last-monday-6mo",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;COUNT=6;BYDAY=-2MO",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-19T09:00:00.000Z",
+        "2026-02-16T09:00:00.000Z",
+        "2026-03-23T09:00:00.000Z",
+        "2026-04-20T09:00:00.000Z",
+        "2026-05-18T09:00:00.000Z",
+        "2026-06-22T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "rfc-monthly-3rd-to-last-day-6mo",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;COUNT=6;BYMONTHDAY=-3",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-29T09:00:00.000Z",
+        "2026-02-26T09:00:00.000Z",
+        "2026-03-29T09:00:00.000Z",
+        "2026-04-28T09:00:00.000Z",
+        "2026-05-29T09:00:00.000Z",
+        "2026-06-28T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "rfc-monthly-2nd-and-15th-10occ",
+      "dtstart_local": "2026-01-02T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;COUNT=10;BYMONTHDAY=2,15",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-02T09:00:00.000Z",
+        "2026-01-15T09:00:00.000Z",
+        "2026-02-02T09:00:00.000Z",
+        "2026-02-15T09:00:00.000Z",
+        "2026-03-02T09:00:00.000Z",
+        "2026-03-15T09:00:00.000Z",
+        "2026-04-02T09:00:00.000Z",
+        "2026-04-15T09:00:00.000Z",
+        "2026-05-02T09:00:00.000Z",
+        "2026-05-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "rfc-monthly-first-and-last-day-10occ",
+      "dtstart_local": "2026-01-01T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;COUNT=10;BYMONTHDAY=1,-1",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-01T09:00:00.000Z",
+        "2026-01-31T09:00:00.000Z",
+        "2026-02-01T09:00:00.000Z",
+        "2026-02-28T09:00:00.000Z",
+        "2026-03-01T09:00:00.000Z",
+        "2026-03-31T09:00:00.000Z",
+        "2026-04-01T09:00:00.000Z",
+        "2026-04-30T09:00:00.000Z",
+        "2026-05-01T09:00:00.000Z",
+        "2026-05-31T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "rfc-monthly-every18mo-10thru15-10occ",
+      "dtstart_local": "2026-01-10T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;INTERVAL=18;COUNT=10;BYMONTHDAY=10,11,12,13,14,15",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-10T09:00:00.000Z",
+        "2026-01-11T09:00:00.000Z",
+        "2026-01-12T09:00:00.000Z",
+        "2026-01-13T09:00:00.000Z",
+        "2026-01-14T09:00:00.000Z",
+        "2026-01-15T09:00:00.000Z",
+        "2027-07-10T09:00:00.000Z",
+        "2027-07-11T09:00:00.000Z",
+        "2027-07-12T09:00:00.000Z",
+        "2027-07-13T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "rfc-monthly-every-tuesday-interval2-6occ",
+      "dtstart_local": "2026-01-06T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;INTERVAL=2;COUNT=6;BYDAY=TU",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-06T09:00:00.000Z",
+        "2026-01-13T09:00:00.000Z",
+        "2026-01-20T09:00:00.000Z",
+        "2026-01-27T09:00:00.000Z",
+        "2026-03-03T09:00:00.000Z",
+        "2026-03-10T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "yearly-default-anniversary",
+      "dtstart_local": "2026-06-15T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-06-15T09:00:00.000Z",
+        "2027-06-15T09:00:00.000Z",
+        "2028-06-15T09:00:00.000Z",
+        "2029-06-15T09:00:00.000Z",
+        "2030-06-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "yearly-default-jan1",
+      "dtstart_local": "2026-01-01T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-01T09:00:00.000Z",
+        "2027-01-01T09:00:00.000Z",
+        "2028-01-01T09:00:00.000Z",
+        "2029-01-01T09:00:00.000Z",
+        "2030-01-01T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "yearly-default-dec31",
+      "dtstart_local": "2026-12-31T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-12-31T09:00:00.000Z",
+        "2027-12-31T09:00:00.000Z",
+        "2028-12-31T09:00:00.000Z",
+        "2029-12-31T09:00:00.000Z",
+        "2030-12-31T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "yearly-leap-day-default",
+      "dtstart_local": "2024-02-29T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2024-02-29T09:00:00.000Z",
+        "2028-02-29T09:00:00.000Z",
+        "2032-02-29T09:00:00.000Z",
+        "2036-02-29T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "yearly-bymonth-single",
+      "dtstart_local": "2026-06-15T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;BYMONTH=6;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-06-15T09:00:00.000Z",
+        "2027-06-15T09:00:00.000Z",
+        "2028-06-15T09:00:00.000Z",
+        "2029-06-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "yearly-bymonth-multi-quarterly",
+      "dtstart_local": "2026-01-15T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;BYMONTH=1,4,7,10;COUNT=8",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-15T09:00:00.000Z",
+        "2026-04-15T09:00:00.000Z",
+        "2026-07-15T09:00:00.000Z",
+        "2026-10-15T09:00:00.000Z",
+        "2027-01-15T09:00:00.000Z",
+        "2027-04-15T09:00:00.000Z",
+        "2027-07-15T09:00:00.000Z",
+        "2027-10-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "yearly-bymonth-bymonthday-christmas",
+      "dtstart_local": "2026-12-25T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;BYMONTH=12;BYMONTHDAY=25;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-12-25T09:00:00.000Z",
+        "2027-12-25T09:00:00.000Z",
+        "2028-12-25T09:00:00.000Z",
+        "2029-12-25T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "yearly-bymonth-bymonthday-leap-feb29",
+      "dtstart_local": "2024-02-29T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;BYMONTH=2;BYMONTHDAY=29;COUNT=3",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2024-02-29T09:00:00.000Z",
+        "2028-02-29T09:00:00.000Z",
+        "2032-02-29T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "yearly-bymonth-byday-4th-thursday-november",
+      "dtstart_local": "2026-11-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;BYMONTH=11;BYDAY=4TH;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-11-26T09:00:00.000Z",
+        "2027-11-25T09:00:00.000Z",
+        "2028-11-23T09:00:00.000Z",
+        "2029-11-22T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "yearly-bymonth-byday-last-monday-may",
+      "dtstart_local": "2026-05-04T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;BYMONTH=5;BYDAY=-1MO;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-05-25T09:00:00.000Z",
+        "2027-05-31T09:00:00.000Z",
+        "2028-05-29T09:00:00.000Z",
+        "2029-05-28T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "yearly-interval-2",
+      "dtstart_local": "2026-03-10T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;INTERVAL=2;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-03-10T09:00:00.000Z",
+        "2028-03-10T09:00:00.000Z",
+        "2030-03-10T09:00:00.000Z",
+        "2032-03-10T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "yearly-interval-3",
+      "dtstart_local": "2026-03-10T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;INTERVAL=3;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-03-10T09:00:00.000Z",
+        "2029-03-10T09:00:00.000Z",
+        "2032-03-10T09:00:00.000Z",
+        "2035-03-10T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "yearly-interval-4",
+      "dtstart_local": "2026-03-10T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;INTERVAL=4;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-03-10T09:00:00.000Z",
+        "2030-03-10T09:00:00.000Z",
+        "2034-03-10T09:00:00.000Z",
+        "2038-03-10T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "yearly-until",
+      "dtstart_local": "2026-03-10T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;UNTIL=20300310T090000Z",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-03-10T09:00:00.000Z",
+        "2027-03-10T09:00:00.000Z",
+        "2028-03-10T09:00:00.000Z",
+        "2029-03-10T09:00:00.000Z",
+        "2030-03-10T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "yearly-with-exdate",
+      "dtstart_local": "2026-03-10T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;COUNT=5",
+      "exdate_local": ["2028-03-10T09:00:00"],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-03-10T09:00:00.000Z",
+        "2027-03-10T09:00:00.000Z",
+        "2029-03-10T09:00:00.000Z",
+        "2030-03-10T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "yearly-with-rdate",
+      "dtstart_local": "2026-03-10T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;COUNT=3",
+      "exdate_local": [],
+      "rdate_local": ["2027-06-01T09:00:00"],
+      "expected_utc": [
+        "2026-03-10T09:00:00.000Z",
+        "2027-03-10T09:00:00.000Z",
+        "2027-06-01T09:00:00.000Z",
+        "2028-03-10T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "yearly-bymonth-multi-interval2",
+      "dtstart_local": "2026-01-15T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;INTERVAL=2;COUNT=6;BYMONTH=1,2,3",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-15T09:00:00.000Z",
+        "2026-02-15T09:00:00.000Z",
+        "2026-03-15T09:00:00.000Z",
+        "2028-01-15T09:00:00.000Z",
+        "2028-02-15T09:00:00.000Z",
+        "2028-03-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "rfc-yearly-june-july-10occ",
+      "dtstart_local": "2026-06-10T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;COUNT=10;BYMONTH=6,7",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-06-10T09:00:00.000Z",
+        "2026-07-10T09:00:00.000Z",
+        "2027-06-10T09:00:00.000Z",
+        "2027-07-10T09:00:00.000Z",
+        "2028-06-10T09:00:00.000Z",
+        "2028-07-10T09:00:00.000Z",
+        "2029-06-10T09:00:00.000Z",
+        "2029-07-10T09:00:00.000Z",
+        "2030-06-10T09:00:00.000Z",
+        "2030-07-10T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "rfc-yearly-every-other-jan-feb-mar-10occ",
+      "dtstart_local": "2026-03-10T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;INTERVAL=2;COUNT=10;BYMONTH=1,2,3",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-03-10T09:00:00.000Z",
+        "2028-01-10T09:00:00.000Z",
+        "2028-02-10T09:00:00.000Z",
+        "2028-03-10T09:00:00.000Z",
+        "2030-01-10T09:00:00.000Z",
+        "2030-02-10T09:00:00.000Z",
+        "2030-03-10T09:00:00.000Z",
+        "2032-01-10T09:00:00.000Z",
+        "2032-02-10T09:00:00.000Z",
+        "2032-03-10T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-1-SU",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=1SU;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-02-01T09:00:00.000Z",
+        "2026-03-01T09:00:00.000Z",
+        "2026-04-05T09:00:00.000Z",
+        "2026-05-03T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-1-MO",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=1MO;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-02-02T09:00:00.000Z",
+        "2026-03-02T09:00:00.000Z",
+        "2026-04-06T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-1-TU",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=1TU;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-06T09:00:00.000Z",
+        "2026-02-03T09:00:00.000Z",
+        "2026-03-03T09:00:00.000Z",
+        "2026-04-07T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-1-WE",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=1WE;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-07T09:00:00.000Z",
+        "2026-02-04T09:00:00.000Z",
+        "2026-03-04T09:00:00.000Z",
+        "2026-04-01T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-1-TH",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=1TH;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-02-05T09:00:00.000Z",
+        "2026-03-05T09:00:00.000Z",
+        "2026-04-02T09:00:00.000Z",
+        "2026-05-07T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-1-FR",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=1FR;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-02-06T09:00:00.000Z",
+        "2026-03-06T09:00:00.000Z",
+        "2026-04-03T09:00:00.000Z",
+        "2026-05-01T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-1-SA",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=1SA;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-02-07T09:00:00.000Z",
+        "2026-03-07T09:00:00.000Z",
+        "2026-04-04T09:00:00.000Z",
+        "2026-05-02T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-2-SU",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=2SU;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-11T09:00:00.000Z",
+        "2026-02-08T09:00:00.000Z",
+        "2026-03-08T09:00:00.000Z",
+        "2026-04-12T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-2-MO",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=2MO;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-12T09:00:00.000Z",
+        "2026-02-09T09:00:00.000Z",
+        "2026-03-09T09:00:00.000Z",
+        "2026-04-13T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-2-TU",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=2TU;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-13T09:00:00.000Z",
+        "2026-02-10T09:00:00.000Z",
+        "2026-03-10T09:00:00.000Z",
+        "2026-04-14T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-2-WE",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=2WE;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-14T09:00:00.000Z",
+        "2026-02-11T09:00:00.000Z",
+        "2026-03-11T09:00:00.000Z",
+        "2026-04-08T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-2-TH",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=2TH;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-08T09:00:00.000Z",
+        "2026-02-12T09:00:00.000Z",
+        "2026-03-12T09:00:00.000Z",
+        "2026-04-09T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-2-FR",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=2FR;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-09T09:00:00.000Z",
+        "2026-02-13T09:00:00.000Z",
+        "2026-03-13T09:00:00.000Z",
+        "2026-04-10T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-2-SA",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=2SA;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-10T09:00:00.000Z",
+        "2026-02-14T09:00:00.000Z",
+        "2026-03-14T09:00:00.000Z",
+        "2026-04-11T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-3-SU",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=3SU;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-18T09:00:00.000Z",
+        "2026-02-15T09:00:00.000Z",
+        "2026-03-15T09:00:00.000Z",
+        "2026-04-19T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-3-MO",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=3MO;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-19T09:00:00.000Z",
+        "2026-02-16T09:00:00.000Z",
+        "2026-03-16T09:00:00.000Z",
+        "2026-04-20T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-3-TU",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=3TU;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-20T09:00:00.000Z",
+        "2026-02-17T09:00:00.000Z",
+        "2026-03-17T09:00:00.000Z",
+        "2026-04-21T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-3-WE",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=3WE;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-21T09:00:00.000Z",
+        "2026-02-18T09:00:00.000Z",
+        "2026-03-18T09:00:00.000Z",
+        "2026-04-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-3-TH",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=3TH;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-15T09:00:00.000Z",
+        "2026-02-19T09:00:00.000Z",
+        "2026-03-19T09:00:00.000Z",
+        "2026-04-16T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-3-FR",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=3FR;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-16T09:00:00.000Z",
+        "2026-02-20T09:00:00.000Z",
+        "2026-03-20T09:00:00.000Z",
+        "2026-04-17T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-3-SA",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=3SA;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-17T09:00:00.000Z",
+        "2026-02-21T09:00:00.000Z",
+        "2026-03-21T09:00:00.000Z",
+        "2026-04-18T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-m1-SU",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=-1SU;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-25T09:00:00.000Z",
+        "2026-02-22T09:00:00.000Z",
+        "2026-03-29T09:00:00.000Z",
+        "2026-04-26T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-m1-MO",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=-1MO;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-26T09:00:00.000Z",
+        "2026-02-23T09:00:00.000Z",
+        "2026-03-30T09:00:00.000Z",
+        "2026-04-27T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-m1-TU",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=-1TU;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-27T09:00:00.000Z",
+        "2026-02-24T09:00:00.000Z",
+        "2026-03-31T09:00:00.000Z",
+        "2026-04-28T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-m1-WE",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=-1WE;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-28T09:00:00.000Z",
+        "2026-02-25T09:00:00.000Z",
+        "2026-03-25T09:00:00.000Z",
+        "2026-04-29T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-m1-TH",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=-1TH;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-29T09:00:00.000Z",
+        "2026-02-26T09:00:00.000Z",
+        "2026-03-26T09:00:00.000Z",
+        "2026-04-30T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-m1-FR",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=-1FR;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-30T09:00:00.000Z",
+        "2026-02-27T09:00:00.000Z",
+        "2026-03-27T09:00:00.000Z",
+        "2026-04-24T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-m1-SA",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=-1SA;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-31T09:00:00.000Z",
+        "2026-02-28T09:00:00.000Z",
+        "2026-03-28T09:00:00.000Z",
+        "2026-04-25T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-m2-SU",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=-2SU;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-18T09:00:00.000Z",
+        "2026-02-15T09:00:00.000Z",
+        "2026-03-22T09:00:00.000Z",
+        "2026-04-19T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-m2-MO",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=-2MO;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-19T09:00:00.000Z",
+        "2026-02-16T09:00:00.000Z",
+        "2026-03-23T09:00:00.000Z",
+        "2026-04-20T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-m2-TU",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=-2TU;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-20T09:00:00.000Z",
+        "2026-02-17T09:00:00.000Z",
+        "2026-03-24T09:00:00.000Z",
+        "2026-04-21T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-m2-WE",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=-2WE;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-21T09:00:00.000Z",
+        "2026-02-18T09:00:00.000Z",
+        "2026-03-18T09:00:00.000Z",
+        "2026-04-22T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-m2-TH",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=-2TH;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-22T09:00:00.000Z",
+        "2026-02-19T09:00:00.000Z",
+        "2026-03-19T09:00:00.000Z",
+        "2026-04-23T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-m2-FR",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=-2FR;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-23T09:00:00.000Z",
+        "2026-02-20T09:00:00.000Z",
+        "2026-03-20T09:00:00.000Z",
+        "2026-04-17T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-byday-m2-SA",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYDAY=-2SA;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-24T09:00:00.000Z",
+        "2026-02-21T09:00:00.000Z",
+        "2026-03-21T09:00:00.000Z",
+        "2026-04-18T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-yearly-single-month-1",
+      "dtstart_local": "2026-01-15T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;BYMONTH=1;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-15T09:00:00.000Z",
+        "2027-01-15T09:00:00.000Z",
+        "2028-01-15T09:00:00.000Z",
+        "2029-01-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-yearly-single-month-2",
+      "dtstart_local": "2026-01-15T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;BYMONTH=2;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-02-15T09:00:00.000Z",
+        "2027-02-15T09:00:00.000Z",
+        "2028-02-15T09:00:00.000Z",
+        "2029-02-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-yearly-single-month-3",
+      "dtstart_local": "2026-01-15T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;BYMONTH=3;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-03-15T09:00:00.000Z",
+        "2027-03-15T09:00:00.000Z",
+        "2028-03-15T09:00:00.000Z",
+        "2029-03-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-yearly-single-month-4",
+      "dtstart_local": "2026-01-15T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;BYMONTH=4;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-04-15T09:00:00.000Z",
+        "2027-04-15T09:00:00.000Z",
+        "2028-04-15T09:00:00.000Z",
+        "2029-04-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-yearly-single-month-5",
+      "dtstart_local": "2026-01-15T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;BYMONTH=5;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-05-15T09:00:00.000Z",
+        "2027-05-15T09:00:00.000Z",
+        "2028-05-15T09:00:00.000Z",
+        "2029-05-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-yearly-single-month-6",
+      "dtstart_local": "2026-01-15T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;BYMONTH=6;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-06-15T09:00:00.000Z",
+        "2027-06-15T09:00:00.000Z",
+        "2028-06-15T09:00:00.000Z",
+        "2029-06-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-yearly-single-month-7",
+      "dtstart_local": "2026-01-15T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;BYMONTH=7;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-07-15T09:00:00.000Z",
+        "2027-07-15T09:00:00.000Z",
+        "2028-07-15T09:00:00.000Z",
+        "2029-07-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-yearly-single-month-8",
+      "dtstart_local": "2026-01-15T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;BYMONTH=8;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-08-15T09:00:00.000Z",
+        "2027-08-15T09:00:00.000Z",
+        "2028-08-15T09:00:00.000Z",
+        "2029-08-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-yearly-single-month-9",
+      "dtstart_local": "2026-01-15T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;BYMONTH=9;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-09-15T09:00:00.000Z",
+        "2027-09-15T09:00:00.000Z",
+        "2028-09-15T09:00:00.000Z",
+        "2029-09-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-yearly-single-month-10",
+      "dtstart_local": "2026-01-15T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;BYMONTH=10;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-10-15T09:00:00.000Z",
+        "2027-10-15T09:00:00.000Z",
+        "2028-10-15T09:00:00.000Z",
+        "2029-10-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-yearly-single-month-11",
+      "dtstart_local": "2026-01-15T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;BYMONTH=11;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-11-15T09:00:00.000Z",
+        "2027-11-15T09:00:00.000Z",
+        "2028-11-15T09:00:00.000Z",
+        "2029-11-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-yearly-single-month-12",
+      "dtstart_local": "2026-01-15T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=YEARLY;BYMONTH=12;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-12-15T09:00:00.000Z",
+        "2027-12-15T09:00:00.000Z",
+        "2028-12-15T09:00:00.000Z",
+        "2029-12-15T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-weekly-explicit-byday-SU",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;BYDAY=SU;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-11T09:00:00.000Z",
+        "2026-01-18T09:00:00.000Z",
+        "2026-01-25T09:00:00.000Z",
+        "2026-02-01T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-weekly-explicit-byday-MO",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;BYDAY=MO;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-12T09:00:00.000Z",
+        "2026-01-19T09:00:00.000Z",
+        "2026-01-26T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-weekly-explicit-byday-TU",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;BYDAY=TU;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-06T09:00:00.000Z",
+        "2026-01-13T09:00:00.000Z",
+        "2026-01-20T09:00:00.000Z",
+        "2026-01-27T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-weekly-explicit-byday-WE",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;BYDAY=WE;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-07T09:00:00.000Z",
+        "2026-01-14T09:00:00.000Z",
+        "2026-01-21T09:00:00.000Z",
+        "2026-01-28T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-weekly-explicit-byday-TH",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;BYDAY=TH;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-08T09:00:00.000Z",
+        "2026-01-15T09:00:00.000Z",
+        "2026-01-22T09:00:00.000Z",
+        "2026-01-29T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-weekly-explicit-byday-FR",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;BYDAY=FR;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-09T09:00:00.000Z",
+        "2026-01-16T09:00:00.000Z",
+        "2026-01-23T09:00:00.000Z",
+        "2026-01-30T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-weekly-explicit-byday-SA",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=WEEKLY;BYDAY=SA;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-10T09:00:00.000Z",
+        "2026-01-17T09:00:00.000Z",
+        "2026-01-24T09:00:00.000Z",
+        "2026-01-31T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-bymonthday--3",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=-3;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-29T09:00:00.000Z",
+        "2026-02-26T09:00:00.000Z",
+        "2026-03-29T09:00:00.000Z",
+        "2026-04-28T09:00:00.000Z",
+        "2026-05-29T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-bymonthday--4",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=-4;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-28T09:00:00.000Z",
+        "2026-02-25T09:00:00.000Z",
+        "2026-03-28T09:00:00.000Z",
+        "2026-04-27T09:00:00.000Z",
+        "2026-05-28T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-bymonthday--6",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=-6;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-26T09:00:00.000Z",
+        "2026-02-23T09:00:00.000Z",
+        "2026-03-26T09:00:00.000Z",
+        "2026-04-25T09:00:00.000Z",
+        "2026-05-26T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-bymonthday--7",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=-7;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-25T09:00:00.000Z",
+        "2026-02-22T09:00:00.000Z",
+        "2026-03-25T09:00:00.000Z",
+        "2026-04-24T09:00:00.000Z",
+        "2026-05-25T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-bymonthday--8",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=-8;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-24T09:00:00.000Z",
+        "2026-02-21T09:00:00.000Z",
+        "2026-03-24T09:00:00.000Z",
+        "2026-04-23T09:00:00.000Z",
+        "2026-05-24T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-bymonthday--9",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=-9;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-23T09:00:00.000Z",
+        "2026-02-20T09:00:00.000Z",
+        "2026-03-23T09:00:00.000Z",
+        "2026-04-22T09:00:00.000Z",
+        "2026-05-23T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-bymonthday--10",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=-10;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-22T09:00:00.000Z",
+        "2026-02-19T09:00:00.000Z",
+        "2026-03-22T09:00:00.000Z",
+        "2026-04-21T09:00:00.000Z",
+        "2026-05-22T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-bymonthday--20",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=-20;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-12T09:00:00.000Z",
+        "2026-02-09T09:00:00.000Z",
+        "2026-03-12T09:00:00.000Z",
+        "2026-04-11T09:00:00.000Z",
+        "2026-05-12T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-monthly-bymonthday--25",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=-25;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-07T09:00:00.000Z",
+        "2026-02-04T09:00:00.000Z",
+        "2026-03-07T09:00:00.000Z",
+        "2026-04-06T09:00:00.000Z",
+        "2026-05-07T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-daily-interval-6",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=DAILY;INTERVAL=6;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-11T09:00:00.000Z",
+        "2026-01-17T09:00:00.000Z",
+        "2026-01-23T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-daily-interval-9",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=DAILY;INTERVAL=9;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-14T09:00:00.000Z",
+        "2026-01-23T09:00:00.000Z",
+        "2026-02-01T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-daily-interval-12",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=DAILY;INTERVAL=12;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-17T09:00:00.000Z",
+        "2026-01-29T09:00:00.000Z",
+        "2026-02-10T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-daily-interval-15",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=DAILY;INTERVAL=15;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-20T09:00:00.000Z",
+        "2026-02-04T09:00:00.000Z",
+        "2026-02-19T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-daily-interval-20",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=DAILY;INTERVAL=20;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-01-25T09:00:00.000Z",
+        "2026-02-14T09:00:00.000Z",
+        "2026-03-06T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "matrix-daily-interval-30",
+      "dtstart_local": "2026-01-05T09:00:00",
+      "tz": "UTC",
+      "rrule": "FREQ=DAILY;INTERVAL=30;COUNT=4",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-05T09:00:00.000Z",
+        "2026-02-04T09:00:00.000Z",
+        "2026-03-06T09:00:00.000Z",
+        "2026-04-05T09:00:00.000Z"
+      ]
+    },
+    {
+      "id": "dst-zagreb-weekly-spring-forward",
+      "dtstart_local": "2026-03-09T09:00:00",
+      "tz": "Europe/Zagreb",
+      "rrule": "FREQ=WEEKLY;COUNT=6",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-03-09T08:00:00.000Z",
+        "2026-03-16T08:00:00.000Z",
+        "2026-03-23T08:00:00.000Z",
+        "2026-03-30T07:00:00.000Z",
+        "2026-04-06T07:00:00.000Z",
+        "2026-04-13T07:00:00.000Z"
+      ]
+    },
+    {
+      "id": "dst-zagreb-weekly-fall-back",
+      "dtstart_local": "2026-10-05T09:00:00",
+      "tz": "Europe/Zagreb",
+      "rrule": "FREQ=WEEKLY;COUNT=6",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-10-05T07:00:00.000Z",
+        "2026-10-12T07:00:00.000Z",
+        "2026-10-19T07:00:00.000Z",
+        "2026-10-26T08:00:00.000Z",
+        "2026-11-02T08:00:00.000Z",
+        "2026-11-09T08:00:00.000Z"
+      ]
+    },
+    {
+      "id": "dst-newyork-weekly-spring-forward",
+      "dtstart_local": "2026-02-16T09:00:00",
+      "tz": "America/New_York",
+      "rrule": "FREQ=WEEKLY;COUNT=6",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-02-16T14:00:00.000Z",
+        "2026-02-23T14:00:00.000Z",
+        "2026-03-02T14:00:00.000Z",
+        "2026-03-09T13:00:00.000Z",
+        "2026-03-16T13:00:00.000Z",
+        "2026-03-23T13:00:00.000Z"
+      ]
+    },
+    {
+      "id": "dst-newyork-weekly-fall-back",
+      "dtstart_local": "2026-10-12T09:00:00",
+      "tz": "America/New_York",
+      "rrule": "FREQ=WEEKLY;COUNT=6",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-10-12T13:00:00.000Z",
+        "2026-10-19T13:00:00.000Z",
+        "2026-10-26T13:00:00.000Z",
+        "2026-11-02T14:00:00.000Z",
+        "2026-11-09T14:00:00.000Z",
+        "2026-11-16T14:00:00.000Z"
+      ]
+    },
+    {
+      "id": "dst-zagreb-daily-spring-forward",
+      "dtstart_local": "2026-03-26T09:00:00",
+      "tz": "Europe/Zagreb",
+      "rrule": "FREQ=DAILY;COUNT=8",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-03-26T08:00:00.000Z",
+        "2026-03-27T08:00:00.000Z",
+        "2026-03-28T08:00:00.000Z",
+        "2026-03-29T07:00:00.000Z",
+        "2026-03-30T07:00:00.000Z",
+        "2026-03-31T07:00:00.000Z",
+        "2026-04-01T07:00:00.000Z",
+        "2026-04-02T07:00:00.000Z"
+      ]
+    },
+    {
+      "id": "dst-zagreb-daily-fall-back",
+      "dtstart_local": "2026-10-22T09:00:00",
+      "tz": "Europe/Zagreb",
+      "rrule": "FREQ=DAILY;COUNT=8",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-10-22T07:00:00.000Z",
+        "2026-10-23T07:00:00.000Z",
+        "2026-10-24T07:00:00.000Z",
+        "2026-10-25T08:00:00.000Z",
+        "2026-10-26T08:00:00.000Z",
+        "2026-10-27T08:00:00.000Z",
+        "2026-10-28T08:00:00.000Z",
+        "2026-10-29T08:00:00.000Z"
+      ]
+    },
+    {
+      "id": "dst-newyork-daily-spring-forward",
+      "dtstart_local": "2026-03-05T09:00:00",
+      "tz": "America/New_York",
+      "rrule": "FREQ=DAILY;COUNT=8",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-03-05T14:00:00.000Z",
+        "2026-03-06T14:00:00.000Z",
+        "2026-03-07T14:00:00.000Z",
+        "2026-03-08T13:00:00.000Z",
+        "2026-03-09T13:00:00.000Z",
+        "2026-03-10T13:00:00.000Z",
+        "2026-03-11T13:00:00.000Z",
+        "2026-03-12T13:00:00.000Z"
+      ]
+    },
+    {
+      "id": "dst-newyork-daily-fall-back",
+      "dtstart_local": "2026-10-29T09:00:00",
+      "tz": "America/New_York",
+      "rrule": "FREQ=DAILY;COUNT=8",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-10-29T13:00:00.000Z",
+        "2026-10-30T13:00:00.000Z",
+        "2026-10-31T13:00:00.000Z",
+        "2026-11-01T14:00:00.000Z",
+        "2026-11-02T14:00:00.000Z",
+        "2026-11-03T14:00:00.000Z",
+        "2026-11-04T14:00:00.000Z",
+        "2026-11-05T14:00:00.000Z"
+      ]
+    },
+    {
+      "id": "dst-zagreb-monthly-day15-full-year",
+      "dtstart_local": "2026-01-15T09:00:00",
+      "tz": "Europe/Zagreb",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=15;COUNT=12",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-15T08:00:00.000Z",
+        "2026-02-15T08:00:00.000Z",
+        "2026-03-15T08:00:00.000Z",
+        "2026-04-15T07:00:00.000Z",
+        "2026-05-15T07:00:00.000Z",
+        "2026-06-15T07:00:00.000Z",
+        "2026-07-15T07:00:00.000Z",
+        "2026-08-15T07:00:00.000Z",
+        "2026-09-15T07:00:00.000Z",
+        "2026-10-15T07:00:00.000Z",
+        "2026-11-15T08:00:00.000Z",
+        "2026-12-15T08:00:00.000Z"
+      ]
+    },
+    {
+      "id": "dst-newyork-monthly-day15-full-year",
+      "dtstart_local": "2026-01-15T09:00:00",
+      "tz": "America/New_York",
+      "rrule": "FREQ=MONTHLY;BYMONTHDAY=15;COUNT=12",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-15T14:00:00.000Z",
+        "2026-02-15T14:00:00.000Z",
+        "2026-03-15T13:00:00.000Z",
+        "2026-04-15T13:00:00.000Z",
+        "2026-05-15T13:00:00.000Z",
+        "2026-06-15T13:00:00.000Z",
+        "2026-07-15T13:00:00.000Z",
+        "2026-08-15T13:00:00.000Z",
+        "2026-09-15T13:00:00.000Z",
+        "2026-10-15T13:00:00.000Z",
+        "2026-11-15T14:00:00.000Z",
+        "2026-12-15T14:00:00.000Z"
+      ]
+    },
+    {
+      "id": "dst-zagreb-monthly-2nd-tuesday-full-year",
+      "dtstart_local": "2026-01-13T09:00:00",
+      "tz": "Europe/Zagreb",
+      "rrule": "FREQ=MONTHLY;BYDAY=2TU;COUNT=12",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-13T08:00:00.000Z",
+        "2026-02-10T08:00:00.000Z",
+        "2026-03-10T08:00:00.000Z",
+        "2026-04-14T07:00:00.000Z",
+        "2026-05-12T07:00:00.000Z",
+        "2026-06-09T07:00:00.000Z",
+        "2026-07-14T07:00:00.000Z",
+        "2026-08-11T07:00:00.000Z",
+        "2026-09-08T07:00:00.000Z",
+        "2026-10-13T07:00:00.000Z",
+        "2026-11-10T08:00:00.000Z",
+        "2026-12-08T08:00:00.000Z"
+      ]
+    },
+    {
+      "id": "dst-newyork-monthly-last-friday-full-year",
+      "dtstart_local": "2026-01-30T09:00:00",
+      "tz": "America/New_York",
+      "rrule": "FREQ=MONTHLY;BYDAY=-1FR;COUNT=12",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-01-30T14:00:00.000Z",
+        "2026-02-27T14:00:00.000Z",
+        "2026-03-27T13:00:00.000Z",
+        "2026-04-24T13:00:00.000Z",
+        "2026-05-29T13:00:00.000Z",
+        "2026-06-26T13:00:00.000Z",
+        "2026-07-31T13:00:00.000Z",
+        "2026-08-28T13:00:00.000Z",
+        "2026-09-25T13:00:00.000Z",
+        "2026-10-30T13:00:00.000Z",
+        "2026-11-27T14:00:00.000Z",
+        "2026-12-25T14:00:00.000Z"
+      ]
+    },
+    {
+      "id": "dst-zagreb-weekly-lands-on-spring-gap",
+      "dtstart_local": "2026-03-29T02:30:00",
+      "tz": "Europe/Zagreb",
+      "rrule": "FREQ=WEEKLY;COUNT=3",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-03-29T01:30:00.000Z",
+        "2026-04-05T00:30:00.000Z",
+        "2026-04-12T00:30:00.000Z"
+      ]
+    },
+    {
+      "id": "dst-newyork-weekly-lands-on-spring-gap",
+      "dtstart_local": "2026-03-08T02:30:00",
+      "tz": "America/New_York",
+      "rrule": "FREQ=WEEKLY;COUNT=3",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-03-08T07:30:00.000Z",
+        "2026-03-15T06:30:00.000Z",
+        "2026-03-22T06:30:00.000Z"
+      ]
+    },
+    {
+      "id": "dst-newyork-weekly-lands-on-fallback-ambiguity",
+      "dtstart_local": "2026-11-01T01:30:00",
+      "tz": "America/New_York",
+      "rrule": "FREQ=WEEKLY;COUNT=3",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-11-01T05:30:00.000Z",
+        "2026-11-08T06:30:00.000Z",
+        "2026-11-15T06:30:00.000Z"
+      ]
+    },
+    {
+      "id": "dst-zagreb-weekly-lands-on-fallback-ambiguity",
+      "dtstart_local": "2026-10-25T02:30:00",
+      "tz": "Europe/Zagreb",
+      "rrule": "FREQ=WEEKLY;COUNT=3",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-10-25T00:30:00.000Z",
+        "2026-11-01T01:30:00.000Z",
+        "2026-11-08T01:30:00.000Z"
+      ]
+    },
+    {
+      "id": "dst-zagreb-yearly-mar30-anniversary",
+      "dtstart_local": "2026-03-30T09:00:00",
+      "tz": "Europe/Zagreb",
+      "rrule": "FREQ=YEARLY;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-03-30T07:00:00.000Z",
+        "2027-03-30T07:00:00.000Z",
+        "2028-03-30T07:00:00.000Z",
+        "2029-03-30T07:00:00.000Z",
+        "2030-03-30T08:00:00.000Z"
+      ]
+    },
+    {
+      "id": "dst-newyork-yearly-nov2-anniversary",
+      "dtstart_local": "2026-11-02T09:00:00",
+      "tz": "America/New_York",
+      "rrule": "FREQ=YEARLY;COUNT=5",
+      "exdate_local": [],
+      "rdate_local": [],
+      "expected_utc": [
+        "2026-11-02T14:00:00.000Z",
+        "2027-11-02T13:00:00.000Z",
+        "2028-11-02T13:00:00.000Z",
+        "2029-11-02T13:00:00.000Z",
+        "2030-11-02T13:00:00.000Z"
+      ]
+    }
+  ]
+}
