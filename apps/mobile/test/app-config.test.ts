@@ -26,6 +26,7 @@ interface AppConfig {
     newArchEnabled?: boolean;
     android?: { package?: string; edgeToEdgeEnabled?: boolean };
     ios?: { bundleIdentifier?: string };
+    extra?: { eas?: { projectId?: string } };
   };
 }
 
@@ -51,5 +52,9 @@ describe('app.json', () => {
     // a different install rather than an update.
     expect(config.expo.android?.package).toBe('app.kairos.client');
     expect(config.expo.ios?.bundleIdentifier).toBe('app.kairos.client');
+    // And the EAS project the builds belong to. Losing this does not fail a build — it starts a
+    // *new* project, on a fresh credential set, and the team's build history stops accruing
+    // anywhere anyone is looking.
+    expect(config.expo.extra?.eas?.projectId).toBe('e2806439-abe3-4b09-84de-a5f0ed7b322f');
   });
 });
