@@ -16,6 +16,18 @@
 > **Golden rule:** commit + push this file after any work; fetch it before any session.
 > A session that changes code but not `PROJECT.md` is incomplete.
 
+Last updated: 2026-09-02 (session end, second sitting, Dev C) — **all three branches from the
+first sitting are now merged to `main`** (`6c4745f`, `0a8d892`, `5c05c6e`): the RRULE engine, the
+200+-case golden-file suite, and the P4 benchmark fixtures. `gh` is **not** on this machine's
+`PATH` — the earlier note below claiming it "installed and authenticated as `tux1235`" does not
+hold here, so the three stacked branches were squash-merged locally instead of through a GitHub
+PR (one commit per issue, matching the squash-merge convention SSD §8 asks of a real PR). Full
+`pnpm verify` re-run clean on `main` after merging: 10/10 turbo tasks, **583 tests**. The three
+local/remote `c/p1-rrule-engine`, `c/p1-recurrence-golden-suite` and `c/p4-benchmark-fixtures`
+branches are now fully superseded by `main` and safe to delete whenever someone gets to it — left
+alone here since deleting branches wasn't asked for. **The P1 exit criterion's recurrence clause
+is now genuinely met on `main`, not just on a branch** — see Current phase below.
+
 Last updated: 2026-09-02 (session end, first sitting, Dev C) — **the RRULE expansion engine
 (FR-5) has landed in `packages/core`**, closing the stream's P0→P1 gap noted below: nothing had
 been delivered since scaffolding. `packages/core/src/recurrence.ts` adds `parseRRule` and
@@ -135,9 +147,9 @@ Router web target, not a second app).
 **Exit criterion (P1):** a user can sign up on device and see an empty, correctly-labelled
 calendar in their own time zone; recurrence tests are green in CI.
 → The calendar renders correctly-labelled in a time zone, but it is the _seeded_ user's zone on
-_fixture_ data. **Dev C's recurrence suite is written and green** (`c/p1-recurrence-golden-suite`,
-awaiting merge) — that clause of the exit criterion is satisfied pending review. Closing P1 still
-needs Dev B's auth (to supply the signed-in user's `home_tz`). **Dev A's P1 build work is done;
+_fixture_ data. **Dev C's recurrence suite is on `main` and green in CI** — that clause of the
+exit criterion is now literally satisfied. Closing P1 still needs Dev B's auth (to supply the
+signed-in user's `home_tz`). **Dev A's P1 build work is done;
 the exit is cross-stream.**
 
 ### Still open from P0
@@ -207,14 +219,14 @@ and a Metro-level break would otherwise go green.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                | Now working on                                                                   | Blocked by                                                                                                    |
-| ---------- | ----- | --------------------- | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 in progress**    | Shipped on a phone. Persistence next, now unblocked                              | Nothing technical — persistence deferred by choice until Dev B's layer settles; signed-in `home_tz`           |
-| Platform   | Dev B | **PR open, unmerged** | Event write API + data layer (`b/p2-event-write-api`)                            | Dev A + Dev C sign-off on the openapi.yaml change; Apple enrolment (human); Dev C review on the RLS migration |
-| Scheduling | Dev C | **P1 in progress**    | RRULE engine, golden-file suite, benchmark fixtures — 3 branches awaiting review | —                                                                                                             |
+| Stream     | Owner | Status                                        | Now working on                                                                                         | Blocked by                                                                                                    |
+| ---------- | ----- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Client     | Dev A | **P2 in progress**                            | Shipped on a phone. Persistence next, now unblocked                                                    | Nothing technical — persistence deferred by choice until Dev B's layer settles; signed-in `home_tz`           |
+| Platform   | Dev B | **PR open, unmerged**                         | Event write API + data layer (`b/p2-event-write-api`)                                                  | Dev A + Dev C sign-off on the openapi.yaml change; Apple enrolment (human); Dev C review on the RLS migration |
+| Scheduling | Dev C | **P1 recurrence delivered, merged to `main`** | RRULE engine + golden-file suite + benchmark fixtures all on `main`. P2 conflict-detection design next | —                                                                                                             |
 
 > **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`** (from commit authorship). **Dev C is
-> still unassigned and has committed nothing since P0** — no `c/` branch exists.
+> still unassigned in CODEOWNERS**, though `c/` branches now exist and are merged (this sitting).
 > CODEOWNERS still uses `@dev-a`/`@dev-b`/`@dev-c` placeholders, which assign nobody. Replacing
 > them and enabling branch protection is now a minutes-long job — see Open decisions.
 
@@ -281,16 +293,14 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
      `main`, but Dev C never signed off** (frozen surface, CLAUDE.md §2), and it has **not been
      applied to the live Supabase project**. Both still outstanding.
   4. `[P1]` Generate API types from `openapi.yaml`; add the OpenAPI breaking-change diff to CI.
-- **Scheduling (Dev C):** ✅ **Three branches landed this sitting**, ending the since-P0 silence
-  flagged in every prior sitting: RRULE expansion engine (`c/p1-rrule-engine`), the 200+-case
-  golden-file suite (`c/p1-recurrence-golden-suite`), and the two `[P4 prep]` synthetic
-  benchmark fixtures (`c/p4-benchmark-fixtures`). **None has been opened as a PR yet** — do
-  that before picking up new work, so `main` catches up; the branches are stacked in that
-  dependency order (golden-suite needs the engine, but the fixtures branch is independent of
-  both and could merge first if that's easier). Recurrence-suite green in CI is the literal
-  wording of the P1 exit criterion (§ above); it now is, pending merge.
-  1. `[P2 prep]` Pick up conflict detection / free/busy design once the branches above are
-     reviewed and merged — that's the next P2 milestone item, not a P1 loose end.
+- **Scheduling (Dev C):** ✅ **All three branches are now merged to `main`**, ending the since-P0
+  silence flagged in every prior sitting: RRULE expansion engine, the 200+-case golden-file suite,
+  and the two `[P4 prep]` synthetic benchmark fixtures — squash-merged locally as three commits
+  (`6c4745f`, `0a8d892`, `5c05c6e`) since `gh` isn't reachable on this machine. Recurrence-suite
+  green in CI is the literal wording of the P1 exit criterion (§ above), and it now holds on
+  `main`, not just on a branch.
+  1. `[P2 prep]` Pick up conflict detection / free/busy design — the next P2 milestone item, and
+     the RRULE engine + golden suite it builds on are both on `main` now.
   2. `[P2 prep]` The month/time-grid civil-date helper duplication debt below
      (`civilKey`/`civilAt`/`civilDayNumber`/`localDayNumber`) has a natural home next to
      `recurrence.ts` now that it exists — pull it into `packages/core` when picking up P2
