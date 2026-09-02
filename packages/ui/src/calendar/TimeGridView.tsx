@@ -8,6 +8,7 @@ import type { Palette } from '../tokens';
 import { clampToColumn, hitTest, slotStartMinute } from './time-grid-hit';
 import { SLOT_MINUTES } from './event-draft';
 import type { GridEvent } from './month-grid';
+import type { GestureResponderEvent } from 'react-native';
 import type { TimeGrid, TimeGridColumn, TimeGridHourRow, TimeGridPlacement } from './time-grid';
 
 /**
@@ -259,14 +260,22 @@ export function TimeGridView({
                 accessible={false}
                 onLayout={(event) => setColumnWidth(event.nativeEvent.layout.width)}
                 onPress={(event) => {
-                  const { locationX, locationY } = event.nativeEvent;
-                  const minute = locationY / MINUTE_HEIGHT;
-                  if (minute < 0 || minute > column.lengthMinutes) return;
+                  const point = pressPoint(event);
+                  if (point === null) return;
+                  const minute = point.y / MINUTE_HEIGHT;
+                  // `Number.isFinite` first, and not as belt and braces: `NaN` fails *both*
+                  // comparisons below, so a range check alone reports an unusable value as
+                  // being in range and lets it travel. This one did, as far as `new Date(NaN)`
+                  // in the editor, which threw `RangeError: Invalid time value` — six functions
+                  // and one component away from the pointer that produced it.
+                  if (!Number.isFinite(minute) || minute < 0 || minute > column.lengthMinutes) {
+                    return;
+                  }
 
                   const hits = hitTest(
                     column,
                     minute,
-                    columnWidth > 0 ? locationX / columnWidth : 0,
+                    columnWidth > 0 ? point.x / columnWidth : 0,
                     { minBlockMinutes: MIN_BLOCK_MINUTES, minTouchMinutes: MIN_TOUCH_MINUTES },
                   );
 
@@ -352,6 +361,50 @@ export function TimeGridView({
       </ScrollView>
     </View>
   );
+}
+
+/**
+ * Where a press landed inside the column, in dp from its top-left corner.
+ *
+ * React Native answers this with `locationX`/`locationY`, and `NativeTouchEvent` declares both
+ * as plain `number`s — so TypeScript will never warn you that on the web target they do not
+ * exist. `react-native-web` does not route `onPress` through the responder system that computes
+ * them; its `PressResponder` calls `onPress` from the DOM **`click`** handler, and says so in
+ * its own source: *"The event's `nativeEvent` is a `MouseEvent` not a `TouchEvent`."* A
+ * `MouseEvent` has no `locationX`/`locationY`, so both are `undefined`, and `undefined` divided
+ * by anything is `NaN`.
+ *
+ * So the native reading is used when it is real, and otherwise the point is measured the way
+ * the responder system would have: the DOM event's viewport coordinates against the rect of the
+ * element the handler is attached to. Capability detection rather than a `Platform` fork, so
+ * there is one path to read and ADR-004's single component tree stays single.
+ *
+ * `null` means neither reading was available, which is not an error worth reporting — it is a
+ * press whose position cannot be known, and a calendar that invents a time for it would be
+ * worse than one that ignores it.
+ */
+function pressPoint(event: GestureResponderEvent): { x: number; y: number } | null {
+  const native: Partial<{ locationX: number; locationY: number }> = event.nativeEvent;
+  if (Number.isFinite(native.locationX) && Number.isFinite(native.locationY)) {
+    return { x: native.locationX as number, y: native.locationY as number };
+  }
+
+  // The web fallback. `currentTarget` is typed as a native node handle, and on this target it
+  // is the DOM element the press handler sits on — the column itself, never a child, because
+  // `PressResponder` only fires on the first ancestor using it.
+  // Through `unknown`: `NativeTouchEvent` shares no property with a DOM `MouseEvent`, which is
+  // the type mismatch this whole function exists to bridge.
+  const dom = event.nativeEvent as unknown as Partial<{ clientX: number; clientY: number }>;
+  const target = event.currentTarget as unknown as Partial<Element>;
+  if (
+    typeof target?.getBoundingClientRect !== 'function' ||
+    !Number.isFinite(dom.clientX) ||
+    !Number.isFinite(dom.clientY)
+  ) {
+    return null;
+  }
+  const rect = target.getBoundingClientRect();
+  return { x: (dom.clientX as number) - rect.left, y: (dom.clientY as number) - rect.top };
 }
 
 /**

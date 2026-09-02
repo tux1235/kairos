@@ -24,6 +24,11 @@ device pass is unblocked** — `userInterfaceStyle` no longer pins native to the
 narrow-width debt was a mis-measurement** — there is no 503dp floor and never was; the correct
 measurement found two real defects instead, both fixed.
 
+**#14 then fixed the first bug an actual browser click found:** a press on open grid threw
+`RangeError: Invalid time value` on the web target, because `locationX`/`locationY` do not exist
+there and `NaN` walks straight through a range check. Native was never affected. See the top of
+the debt list — the trap is repo-wide, not local to the grid.
+
 ⚠️ **Do not stack PRs on a branch you intend to delete on merge.** #10 was this sitting's device
 -pass PR; squash-merging #9 with `--delete-branch` removed the base #10 pointed at, and GitHub
 **auto-closed** it — a closed PR can be neither reopened (its base is gone) nor retargeted, so it
@@ -70,10 +75,11 @@ Dev C's recurrence suite. **Dev A's P1 build work is done; the exit is cross-str
 
 ### What is actually verified green
 
-`pnpm verify` = format + lint + typecheck + test. **292 tests, all passing, in every package** —
+`pnpm verify` = format + lint + typecheck + test. **296 tests, all passing, in every package** —
 279 at the end of the fifth sitting, plus 4 for the tapped month cell in `packages/ui`, 3 for the
-month-to-day wiring on the real screen, 3 guarding `app.json`, 1 on the gutter's width and 2 on
-the header at 320dp. The web bundle (`build:web`) exports all four routes.
+month-to-day wiring on the real screen, 3 guarding `app.json`, 1 on the gutter's width, 2 on the
+header at 320dp, and 4 on the press geometry that crashed the web target. The web bundle
+(`build:web`) exports all four routes.
 
 **The board is measured, not eyeballed.** `document.scrollWidth` equals the viewport at 320 / 360
 / 390 / 430 / 503 / 520 / 1280, with no element overflowing, verified through CDP device-metrics
@@ -384,6 +390,22 @@ were all created at P0 and are unchanged since; the files and git hold the detai
 
 ## Known problems / debt
 
+- **⚠️ `locationX` / `locationY` do not exist on the web target, and the types say they do.**
+  Fixed for the grid in #14, but the trap is repo-wide and worth knowing before the next pointer
+  feature. React Native's `NativeTouchEvent` declares both as non-optional `number`s, so
+  TypeScript will never warn you. `react-native-web` does not route `Pressable`'s `onPress`
+  through the responder system that computes them — its `PressResponder` calls `onPress` from the
+  DOM **`click`** handler, and says so in its own source: _"The event's `nativeEvent` is a
+  `MouseEvent` not a `TouchEvent`."_ A `MouseEvent` has neither field, so both read `undefined`
+  and any arithmetic on them yields `NaN`.
+
+  **And `NaN` defeats a range check.** `NaN < 0 || NaN > max` is `false`, so a guard written to
+  reject out-of-range values reports an unusable one as valid. It then survived `hitTest`
+  (matching nothing, so the touch looked like empty grid), `slotStartMinute`, and
+  `clampToColumn` — `Math.min`/`Math.max` propagate `NaN` — before surfacing four functions and
+  one component later as a date error. **Guard with `Number.isFinite` before comparing, not
+  after.**
+
 - **The appearance choice does not survive a restart.** `ThemeProvider` holds it in memory only;
   there is no `AsyncStorage` in the project and adding one was not in this unit. On a cold start
   the app follows the OS again. Dev A, with the rest of FR-15's settings persistence.
@@ -418,11 +440,13 @@ were all created at P0 and are unchanged since; the files and git hold the detai
   `react-native-web` ignores synthetic clicks for its pointer responder, so `pressed` cannot be
   captured headlessly. It is covered behaviourally by 4 component tests and 3 screen tests; the
   _rule_ itself wants one human look, on the device pass.
-- **The editor sheet has never been captured in a browser.** It is covered by 26 tests that drive
-  the real component tree through `react-native-web`, but the visual pass this session could not
-  open it: `react-native-web`'s pointer responder ignores synthetic clicks and CDP-injected mouse
-  events alike, so no automated capture of the open sheet exists. The board behind it _was_
-  captured at 1280 and 390 on both boards. Anyone with a browser should open it by hand once.
+- **✅ The editor sheet has now been opened and captured in a browser, and doing it found a
+  crash.** The old note here said `react-native-web`'s pointer responder "ignores synthetic clicks
+  and CDP-injected mouse events alike". **That is wrong about CDP:** `Input.dispatchMouseEvent`
+  drives the responder perfectly well — it is only `fireEvent`-style synthetic DOM events that do
+  not. The first real click on open grid took the screen down with `RangeError: Invalid time
+value`; see the entry below. **The whole class of pointer bug is automatable, and was not being
+  automated.**
 - **A fifth control does not fit the board header at 390dp.** New sits in the title row rather
   than the pager for that reason — worth remembering before FR-15 adds a density control.
 - **`react-native-safe-area-context` is stubbed in the `apps/mobile` harness**

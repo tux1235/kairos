@@ -160,3 +160,46 @@ describe('the dense day', () => {
     expect(titleInput().value).toBe('Parent slot 5');
   });
 });
+
+describe('a press on open grid', () => {
+  /**
+   * The gap the file above described, now closed.
+   *
+   * Every other test here reaches the editor through the New button, which starts from a
+   * constant minute, or through a block, which carries its own event and needs no coordinates.
+   * Neither touches the geometry — so the one path that reads the pointer shipped broken to the
+   * web target and 292 tests stayed green over it.
+   *
+   * The failure was not a wrong time. `react-native-web` calls `onPress` from the DOM `click`
+   * handler with a `MouseEvent`, which has no `locationY`, so the minute under the finger was
+   * `NaN`; `NaN` fails every comparison in the range guard, so it was treated as in range and
+   * travelled as far as `new Date(NaN)` in the editor, which threw `RangeError: Invalid time
+   * value` and took the screen down.
+   */
+  function pressGridAt(clientY: number) {
+    const body = document.querySelector('[data-testid="time-grid-body"]');
+    if (body === null) throw new Error('The grid body is not on screen');
+    const column = body.querySelectorAll(':scope > div')[1];
+    if (column === undefined) throw new Error('The grid has no day column');
+    // No `locationX`/`locationY`: this is the event shape the web target actually delivers.
+    fireEvent.click(column, { clientX: 40, clientY });
+  }
+
+  it('opens a draft rather than throwing on an invalid date', () => {
+    renderScreen(<CalendarScreen />, DESKTOP);
+
+    // 72dp an hour, so 360dp down the column is 05:00. jsdom reports a zero rect, which is the
+    // origin the fallback measures against.
+    expect(() => pressGridAt(360)).not.toThrow();
+    expect(screen.getByText('New event')).toBeTruthy();
+  });
+
+  it('starts the draft on the quarter-hour under the pointer', () => {
+    renderScreen(<CalendarScreen />, DESKTOP);
+    pressGridAt(360);
+
+    // The editor sets times in quarter-hours and shows the one it opened on.
+    expect(screen.getByText('New event')).toBeTruthy();
+    expect(document.body.textContent).toMatch(/05:00|5:00/);
+  });
+});
