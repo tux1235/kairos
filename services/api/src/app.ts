@@ -1,11 +1,20 @@
-import Fastify, { type FastifyInstance } from 'fastify';
-import { seedCalendars, seedEvents } from '@kairos/db';
+import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
+import {
+  createInMemoryEventStore,
+  createSupabaseEventStore,
+  seedCalendars,
+  seedEvents,
+  type EventInput,
+  type EventPatch,
+  type EventStore,
+} from '@kairos/db';
 import type { SolveRequest, ValidateResult } from '@kairos/contracts';
 
 export interface BuildOptions {
   /** Base URL of the solver service. Requests are proxied, never re-implemented here. */
   solverUrl?: string;
-  /** Supabase project URL, e.g. https://xyz.supabase.co. Health-checked only — no queries yet. */
+  /** Supabase project URL, e.g. https://xyz.supabase.co. Backs the calendar/event data layer;
+   * unset means fall back to the in-memory dev store (see `buildApp`). */
   supabaseUrl?: string;
   supabaseAnonKey?: string;
   logger?: boolean;
@@ -48,11 +57,162 @@ async function checkDatabase(
   }
 }
 
+const BUSY_STATUSES = new Set(['busy', 'free', 'tentative']);
+
+function bearerToken(header: string | undefined): string | undefined {
+  const match = header === undefined ? null : /^Bearer\s+(.+)$/i.exec(header);
+  return match?.[1];
+}
+
+type ValidationResult<T> = { ok: true; value: T } | { ok: false; error: string };
+
+function validateEventInput(body: unknown): ValidationResult<EventInput> {
+  if (typeof body !== 'object' || body === null) {
+    return { ok: false, error: 'Body must be an object' };
+  }
+  const b = body as Record<string, unknown>;
+
+  if (typeof b.calendar_id !== 'string' || b.calendar_id === '') {
+    return { ok: false, error: '`calendar_id` is required' };
+  }
+  if (typeof b.title !== 'string') return { ok: false, error: '`title` is required' };
+  if (typeof b.start_utc !== 'string' || Number.isNaN(Date.parse(b.start_utc))) {
+    return { ok: false, error: '`start_utc` must be an RFC 3339 instant' };
+  }
+  if (typeof b.end_utc !== 'string' || Number.isNaN(Date.parse(b.end_utc))) {
+    return { ok: false, error: '`end_utc` must be an RFC 3339 instant' };
+  }
+  if (Date.parse(b.end_utc) < Date.parse(b.start_utc)) {
+    return { ok: false, error: '`end_utc` must not be before `start_utc`' };
+  }
+  if (typeof b.tz !== 'string' || b.tz === '') return { ok: false, error: '`tz` is required' };
+  if (typeof b.all_day !== 'boolean') return { ok: false, error: '`all_day` must be a boolean' };
+  const busyStatus = b.busy_status ?? 'busy';
+  if (typeof busyStatus !== 'string' || !BUSY_STATUSES.has(busyStatus)) {
+    return { ok: false, error: '`busy_status` must be one of busy, free, tentative' };
+  }
+  if (b.rrule !== undefined && b.rrule !== null && typeof b.rrule !== 'string') {
+    return { ok: false, error: '`rrule` must be a string or null' };
+  }
+  if (b.location !== undefined && b.location !== null && typeof b.location !== 'string') {
+    return { ok: false, error: '`location` must be a string or null' };
+  }
+  if (b.notes !== undefined && b.notes !== null && typeof b.notes !== 'string') {
+    return { ok: false, error: '`notes` must be a string or null' };
+  }
+  if (b.url !== undefined && b.url !== null && typeof b.url !== 'string') {
+    return { ok: false, error: '`url` must be a string or null' };
+  }
+
+  return {
+    ok: true,
+    value: {
+      calendar_id: b.calendar_id,
+      title: b.title,
+      start_utc: b.start_utc,
+      end_utc: b.end_utc,
+      tz: b.tz,
+      all_day: b.all_day,
+      rrule: typeof b.rrule === 'string' ? b.rrule : null,
+      location: typeof b.location === 'string' ? b.location : null,
+      notes: typeof b.notes === 'string' ? b.notes : null,
+      url: typeof b.url === 'string' ? b.url : null,
+      busy_status: busyStatus as EventInput['busy_status'],
+    },
+  };
+}
+
+function validateEventPatch(body: unknown): ValidationResult<EventPatch> {
+  if (typeof body !== 'object' || body === null) {
+    return { ok: false, error: 'Body must be an object' };
+  }
+  const b = body as Record<string, unknown>;
+  const patch: EventPatch = {};
+
+  if ('title' in b) {
+    if (typeof b.title !== 'string') return { ok: false, error: '`title` must be a string' };
+    patch.title = b.title;
+  }
+  if ('start_utc' in b) {
+    if (typeof b.start_utc !== 'string' || Number.isNaN(Date.parse(b.start_utc))) {
+      return { ok: false, error: '`start_utc` must be an RFC 3339 instant' };
+    }
+    patch.start_utc = b.start_utc;
+  }
+  if ('end_utc' in b) {
+    if (typeof b.end_utc !== 'string' || Number.isNaN(Date.parse(b.end_utc))) {
+      return { ok: false, error: '`end_utc` must be an RFC 3339 instant' };
+    }
+    patch.end_utc = b.end_utc;
+  }
+  if (
+    patch.start_utc !== undefined &&
+    patch.end_utc !== undefined &&
+    Date.parse(patch.end_utc) < Date.parse(patch.start_utc)
+  ) {
+    return { ok: false, error: '`end_utc` must not be before `start_utc`' };
+  }
+  if ('tz' in b) {
+    if (typeof b.tz !== 'string' || b.tz === '') return { ok: false, error: '`tz` is required' };
+    patch.tz = b.tz;
+  }
+  if ('all_day' in b) {
+    if (typeof b.all_day !== 'boolean') return { ok: false, error: '`all_day` must be a boolean' };
+    patch.all_day = b.all_day;
+  }
+  if ('rrule' in b) {
+    if (b.rrule !== null && typeof b.rrule !== 'string') {
+      return { ok: false, error: '`rrule` must be a string or null' };
+    }
+    patch.rrule = b.rrule;
+  }
+  if ('location' in b) {
+    if (b.location !== null && typeof b.location !== 'string') {
+      return { ok: false, error: '`location` must be a string or null' };
+    }
+    patch.location = b.location;
+  }
+  if ('notes' in b) {
+    if (b.notes !== null && typeof b.notes !== 'string') {
+      return { ok: false, error: '`notes` must be a string or null' };
+    }
+    patch.notes = b.notes;
+  }
+  if ('url' in b) {
+    if (b.url !== null && typeof b.url !== 'string') {
+      return { ok: false, error: '`url` must be a string or null' };
+    }
+    patch.url = b.url;
+  }
+  if ('busy_status' in b) {
+    if (typeof b.busy_status !== 'string' || !BUSY_STATUSES.has(b.busy_status)) {
+      return { ok: false, error: '`busy_status` must be one of busy, free, tentative' };
+    }
+    patch.busy_status = b.busy_status as EventInput['busy_status'];
+  }
+
+  return { ok: true, value: patch };
+}
+
 export function buildApp(options: BuildOptions = {}): FastifyInstance {
   const app = Fastify({ logger: options.logger ?? false });
   const solverUrl = options.solverUrl ?? process.env.KAIROS_SOLVER_URL ?? 'http://127.0.0.1:8000';
   const supabaseUrl = options.supabaseUrl ?? process.env.SUPABASE_URL;
   const supabaseAnonKey = options.supabaseAnonKey ?? process.env.SUPABASE_ANON_KEY;
+  // The dev-mode data layer: in-memory, unauthenticated, seeded from @kairos/db's fixtures.
+  // Used whenever Supabase isn't configured — local dev and most of this file's own tests.
+  const devStore = createInMemoryEventStore(seedCalendars, seedEvents);
+
+  // Picks the store a request should use. When Supabase is configured, every request must carry
+  // the caller's own access token so Postgres RLS (0002_rls_policies.sql) evaluates as that
+  // user — the API never queries with the anon key alone (SSD §12.2). Returns undefined when
+  // auth is required but missing, which the route maps to 401.
+  function storeFor(request: FastifyRequest): EventStore | undefined {
+    if (supabaseUrl === undefined || supabaseAnonKey === undefined) return devStore;
+    const token = bearerToken(request.headers.authorization);
+    if (token === undefined) return undefined;
+    return createSupabaseEventStore(supabaseUrl, supabaseAnonKey, token);
+  }
 
   app.get('/health', async () => {
     const [solver, database] = await Promise.all([
@@ -68,11 +228,23 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     };
   });
 
-  app.get('/v1/calendars', async () => ({ data: seedCalendars }));
+  app.get('/v1/calendars', async (request, reply) => {
+    const store = storeFor(request);
+    if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+
+    try {
+      return { data: await store.listCalendars() };
+    } catch {
+      return reply.code(502).send(problem('Database unavailable', 502));
+    }
+  });
 
   app.get<{ Querystring: { from?: string; to?: string; calendar_id?: string } }>(
     '/v1/events',
     async (request, reply) => {
+      const store = storeFor(request);
+      if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+
       const { from, to, calendar_id: calendarId } = request.query;
 
       const fromMs = from === undefined ? NaN : Date.parse(from);
@@ -86,17 +258,64 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
         return reply.code(400).send(problem('Invalid range', 400, '`to` must be after `from`'));
       }
 
-      const data = seedEvents.filter((event) => {
-        if (calendarId !== undefined && event.calendar_id !== calendarId) return false;
-        // A recurring series is always a candidate: its occurrences are expanded client-side by
-        // packages/core, so the server cannot filter it on the master's own end instant.
-        if (event.rrule !== null) return true;
-        return Date.parse(event.start_utc) < toMs && Date.parse(event.end_utc) > fromMs;
-      });
-
-      return { data };
+      try {
+        // Not undefined: the checks above already returned 400 for that case.
+        const data = await store.listEvents({ from: from!, to: to!, calendarId });
+        return { data };
+      } catch {
+        return reply.code(502).send(problem('Database unavailable', 502));
+      }
     },
   );
+
+  app.post<{ Body: unknown }>('/v1/events', async (request, reply) => {
+    const store = storeFor(request);
+    if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+
+    const input = validateEventInput(request.body);
+    if (!input.ok) return reply.code(400).send(problem('Invalid event', 400, input.error));
+
+    try {
+      const result = await store.createEvent(input.value);
+      if (!result.ok) {
+        return reply
+          .code(400)
+          .send(problem('Invalid calendar', 400, '`calendar_id` does not exist or is not yours'));
+      }
+      return reply.code(201).send({ data: result.value });
+    } catch {
+      return reply.code(502).send(problem('Database unavailable', 502));
+    }
+  });
+
+  app.patch<{ Params: { id: string }; Body: unknown }>('/v1/events/:id', async (request, reply) => {
+    const store = storeFor(request);
+    if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+
+    const patch = validateEventPatch(request.body);
+    if (!patch.ok) return reply.code(400).send(problem('Invalid event', 400, patch.error));
+
+    try {
+      const result = await store.updateEvent(request.params.id, patch.value);
+      if (!result.ok) return reply.code(404).send(problem('Not found', 404));
+      return { data: result.value };
+    } catch {
+      return reply.code(502).send(problem('Database unavailable', 502));
+    }
+  });
+
+  app.delete<{ Params: { id: string } }>('/v1/events/:id', async (request, reply) => {
+    const store = storeFor(request);
+    if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+
+    try {
+      const result = await store.deleteEvent(request.params.id);
+      if (!result.ok) return reply.code(404).send(problem('Not found', 404));
+      return reply.code(204).send();
+    } catch {
+      return reply.code(502).send(problem('Database unavailable', 502));
+    }
+  });
 
   app.post<{ Body: SolveRequest }>('/v1/schedule-jobs/validate', async (request, reply) => {
     try {

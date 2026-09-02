@@ -2,6 +2,9 @@ import { readdirSync } from 'node:fs';
 import { join } from 'node:path';
 
 export * from './seed.js';
+export * from './event-store.js';
+export * from './in-memory-event-store.js';
+export * from './supabase-event-store.js';
 
 const packageRoot = join(import.meta.dirname, '..');
 

@@ -1,0 +1,90 @@
+import { createClient } from '@supabase/supabase-js';
+import type { SeedCalendar } from './seed.js';
+import {
+  overlapsRange,
+  type EventInput,
+  type EventStore,
+  type StoredEvent,
+} from './event-store.js';
+
+const CALENDAR_COLUMNS = 'id, owner_id, source, name, colour, visible, writable';
+const EVENT_COLUMNS =
+  'id, calendar_id, title, start_utc, end_utc, tz, all_day, rrule, location, notes, url, busy_status';
+
+/** Postgres error codes RLS/constraints raise that this store treats as "not your calendar". */
+const CALENDAR_REJECTED_CODES = new Set([
+  '42501', // insufficient_privilege — the `with check` on `event_all_via_calendar` failed.
+  '23503', // foreign_key_violation — calendar_id doesn't exist at all.
+]);
+
+/**
+ * A Supabase-backed event store, scoped to one signed-in user's access token.
+ *
+ * Every query runs through PostgREST carrying the caller's JWT, never the anon key alone, so Row
+ * Level Security (`0002_rls_policies.sql`) is the actual authorisation boundary (SSD §12.2) —
+ * this file trusts Postgres, it does not re-implement its checks. A write to a calendar the
+ * caller doesn't own is indistinguishable from a write to one that doesn't exist: RLS makes the
+ * row invisible, and reporting `forbidden` instead of `not_found` would leak more than the 404
+ * a caller already gets.
+ */
+export function createSupabaseEventStore(
+  url: string,
+  anonKey: string,
+  accessToken: string,
+): EventStore {
+  const client = createClient(url, anonKey, {
+    global: { headers: { Authorization: `Bearer ${accessToken}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  return {
+    async listCalendars() {
+      const { data, error } = await client.from('calendar').select(CALENDAR_COLUMNS);
+      if (error) throw new Error(error.message);
+      return (data ?? []) as SeedCalendar[];
+    },
+
+    async listEvents({ from, to, calendarId }) {
+      let query = client.from('event').select(EVENT_COLUMNS);
+      if (calendarId !== undefined) query = query.eq('calendar_id', calendarId);
+      const { data, error } = await query;
+      if (error) throw new Error(error.message);
+      const fromMs = Date.parse(from);
+      const toMs = Date.parse(to);
+      return ((data ?? []) as StoredEvent[]).filter((event) => overlapsRange(event, fromMs, toMs));
+    },
+
+    async createEvent(input: EventInput) {
+      const { data, error } = await client
+        .from('event')
+        .insert(input)
+        .select(EVENT_COLUMNS)
+        .single();
+      if (error) {
+        if (CALENDAR_REJECTED_CODES.has(error.code))
+          return { ok: false, error: 'invalid_calendar' };
+        throw new Error(error.message);
+      }
+      return { ok: true, value: data as StoredEvent };
+    },
+
+    async updateEvent(id, patch) {
+      const { data, error } = await client
+        .from('event')
+        .update(patch)
+        .eq('id', id)
+        .select(EVENT_COLUMNS);
+      if (error) throw new Error(error.message);
+      const [row] = (data ?? []) as StoredEvent[];
+      if (!row) return { ok: false, error: 'not_found' };
+      return { ok: true, value: row };
+    },
+
+    async deleteEvent(id) {
+      const { data, error } = await client.from('event').delete().eq('id', id).select('id');
+      if (error) throw new Error(error.message);
+      if (!data || data.length === 0) return { ok: false, error: 'not_found' };
+      return { ok: true, value: undefined };
+    },
+  };
+}
