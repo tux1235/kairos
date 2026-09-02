@@ -16,11 +16,13 @@
 > **Golden rule:** commit + push this file after any work; fetch it before any session.
 > A session that changes code but not `PROJECT.md` is incomplete.
 
-Last updated: 2026-09-02 (session end, sixth sitting, Dev A) — everything is on `main`, linear,
-one commit per issue. This sitting: **the month view is tappable** — a date opens that day in the
-day view, which was the last inert surface on the board (detail under Client). Two corrections to
-the fifth sitting's notes are folded in below: `apps/mobile`'s tests are **green**, and
-`format:check` does **not** pass on a checkout made before `.gitattributes` landed.
+Last updated: 2026-09-02 (session end, sixth sitting, Dev A) — two PRs, both Client stream.
+**PR #9: the month view is tappable** — a date opens that day in the day view, the last inert
+surface on the board. **PR #10 (stacked on #9): the Android device pass is unblocked** —
+`userInterfaceStyle` no longer pins native to the day board, and `eas.json` is committed, so an
+Android dev build is a command rather than a decision. ⚠️ **Both are open; #9 merges first.**
+Two corrections to the fifth sitting's notes are folded in below: `apps/mobile`'s tests are
+**green**, and `format:check` does **not** pass on a checkout made before `.gitattributes` landed.
 **PR #7 is merged**, so the `apps/mobile` screen harness is on `main`. **Dev A's event editor is
 built** on branch `a/p2-event-editor`: the board is writable — create, edit and delete, from a
 sheet over the grid, with the 18dp tap-target problem solved by a touch band rather than by
@@ -59,9 +61,10 @@ Dev C's recurrence suite. **Dev A's P1 build work is done; the exit is cross-str
 
 ### What is actually verified green
 
-`pnpm verify` = format + lint + typecheck + test. **286 tests, all passing, in every package** —
-279 at the end of the fifth sitting plus 4 for the tapped month cell in `packages/ui` and 3 for
-the month-to-day wiring on the real screen. The web bundle (`build:web`) exports all four routes.
+`pnpm verify` = format + lint + typecheck + test. **289 tests, all passing, in every package** —
+279 at the end of the fifth sitting, plus 4 for the tapped month cell in `packages/ui`, 3 for the
+month-to-day wiring on the real screen, and 3 guarding `app.json`. The web bundle (`build:web`)
+exports all four routes.
 
 ⚠️ **`pnpm format:check` fails on any checkout made before `.gitattributes` landed**, on ~86
 files, and the fifth sitting's note that it "now passes" holds only on the machine that did the
@@ -131,15 +134,16 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
      is now the most visible thing wrong with the client on a phone-width browser, and it makes
      the New button unreachable there. **Do this before the device pass**, not after: 390dp is a
      phone, and it is the first thing an Android build will show.
-  3. `[P2][NFR-1][FR-15]` **`app.json` pins `userInterfaceStyle` to `"light"`, so the night board
-     can never follow the OS on a device.** Found while preparing the Android dev build, not yet
-     fixed — it is one word (`"automatic"`), but it is a shipped-appearance change and it belongs
-     in its own commit rather than folded into the month-view PR. `useColorScheme()` reads what
-     the app declares it supports, so on iOS and Android it returns `light` regardless of the
-     system setting and `ThemeProvider`'s `system` mode is stuck on the day board. The
-     `ThemeSwitch`'s explicit Day/Night choices still work, and web is unaffected (it reads
-     `matchMedia`), which is exactly why four browser passes never caught it. **Anyone testing
-     dark mode on hardware will read this as a code bug: fix it before the device pass.**
+  3. `[P2][NFR-1]` **Run the Android device pass.** Everything blocking it is now in the repo
+     (PR #10): `userInterfaceStyle` is `automatic`, `eas.json` carries a `development` profile,
+     and `expo-dev-client` is installed. **The one remaining step needs a human**: a free Expo
+     account, then `npx eas-cli@latest login && npx eas-cli@latest build:configure` from
+     `apps/mobile` (it writes `extra.eas.projectId` into `app.json` — commit that), then
+     `build --platform android --profile development`. What the pass is actually _for_, in order:
+     the 44dp touch band between two consecutive quarter-hour blocks (does the picker sheet
+     appear under a real finger?), the safe-area inset under the status bar, the night board
+     following the OS now the pin is gone, and the Hilfiker sweep at 60fps. Those four are the
+     ones `react-native-web` structurally cannot answer. **Do item 2 first** — 390dp is a phone.
 
   Still owed and still blocked: `[P1][FR-4]` render the **signed-in** user's `home_tz` instead of
   the hard-coded fixture zone. **Waiting on Dev B's auth** — pick it up the moment that lands, as
@@ -193,9 +197,12 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
   nobody got round to; it is actually **structural**, and it puts the P2 device pass (NFR-1)
   outside the team's reach without a decision here. The options, cheapest first:
 
-  1. **Android dev build via EAS.** Builds in Expo's cloud from Windows, installs as an APK, needs
-     no paid account. The only free route to real hardware — but it needs an Android device, and
-     it never exercises iOS.
+  1. **Android dev build via EAS. ✅ Scaffolded in PR #10 — this is the route taken.** Builds in
+     Expo's cloud from Windows, installs as an APK, needs no paid account and no local Android
+     SDK (this machine has none, and Java 21 but no `adb`). `eas.json` carries `development`,
+     `preview` and `production` profiles; `expo-dev-client` is installed. Only an Expo login and
+     `eas build:configure` remain, both human steps. It still needs an Android device, and it
+     still never exercises iOS — so it narrows the gap rather than closing it.
   2. **iOS dev build via EAS — the recommended one.** Needs the **$99/yr Apple Developer
      enrolment this file already lists as owed** for Dev B's Apple Sign In, which SSD FR-1 makes
      mandatory for the App Store once any social login exists. That enrolment is already on the
@@ -212,6 +219,11 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
   **Also worth settling: was SDK 57 chosen deliberately at P0, or is it just what the scaffold
   produced?** If the latter, the team pinned itself out of Expo Go by accident. Either answer
   deserves an ADR.
+
+  **What is still open after PR #10:** iOS. Option 2 (the $99 Apple enrolment) is unchanged and
+  still on the critical path for Dev B's Apple Sign In, so it is one payment for two blockers.
+  Android alone cannot check the iOS safe-area inset, Dynamic Type, or the sheet over the iOS
+  keyboard, and PRODUCT.md commits to one design language across both.
 
 - **Assign Dev A / Dev B / Dev C by name**, then replace the `@dev-a`/`@dev-b`/`@dev-c` placeholders in `.github/CODEOWNERS` and enable branch protection.
 - **Impeccable is installed at _user_ scope, but CLAUDE.md §5 now binds the whole repo.** Dev B
@@ -369,9 +381,13 @@ were all created at P0 and are unchanged since; the files and git hold the detai
   area lands on that header.
 - **Nothing the editor writes survives a reload.** `apps/mobile/src/calendar-store.ts` is
   in-memory. See Dev A's next issue; this is the stopping point the seam forced, not an oversight.
-- **⚠️ `app.json` sets `"userInterfaceStyle": "light"`, which pins native to the day board.**
-  See Dev A's next-3 item 3 — the night board cannot follow the OS on a phone until this is
-  `"automatic"`. Web is unaffected, so no browser pass could have found it.
+- **✅ Fixed (PR #10): `app.json` pinned `userInterfaceStyle` to `"light"`, keeping native on the
+  day board for the whole of P2.** `useColorScheme()` reports what the app declares it supports,
+  so `ThemeProvider`'s `system` preference could never resolve to the night board on hardware;
+  the web target reads `matchMedia` and was unaffected, which is why four browser passes and 286
+  tests all stayed green over it. `apps/mobile/test/app-config.test.ts` now guards it. **The
+  lesson generalises: `app.json` is the one input to this client that no test path here reads**,
+  so anything decided in it is unverified unless asserted directly.
 - **The month view's press state has never been seen.** Same cause as the editor sheet below:
   `react-native-web` ignores synthetic clicks for its pointer responder, so `pressed` cannot be
   captured headlessly. It is covered behaviourally by 4 component tests and 3 screen tests; the
