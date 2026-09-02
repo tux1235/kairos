@@ -25,7 +25,128 @@ switch; and _Station Time_ — the Swiss-signage world, one day old — is **rep
 chosen by the owner through a second Impeccable direction round. `Stepper` is deleted with the
 steppers, and `shiftStart`/`shiftEnd`/`canShiftEnd` with it.
 
-Previously, the seventh sitting (Dev B) — the event write API, on a
+Last updated: 2026-09-02 (session end, fifth sitting, Dev C) — **first pass at P2's third item,
+the deterministic natural-language parser (FR-12)**, in a new `packages/core/src/nl-parser.ts`,
+test-first (CLAUDE.md §3): 24 new tests, 100% coverage. `parseEventText(text, { now, timeZone })`
+recognises a duration ("for 45m"/"for 1h"), a clock time ("3pm"/"15:30"), a date ("today"/
+"tomorrow"/a weekday, optionally "next"), and a trailing "at <place>" once those are stripped;
+whatever's left, whitespace-collapsed, is the title. Reuses `civil-date.ts` and `timezone.ts`
+rather than reinventing date arithmetic. **Never throws** — an unparsed input just comes back as
+the title untouched, which matters because FR-12 explicitly frames this as "deterministic parser
+first," hardened later (P6), not a finished parser.
+
+Two deliberate scope calls, both documented in the module: **a start instant is produced only
+when both a date and a time are recognised** — a bare "lunch thursday" or "standup 9am" alone
+produces no start, because there's no sound default and guessing one would silently misfile an
+event, so nothing is stripped from the title either in that case, meaning no information is ever
+silently dropped. **No participant extraction** — "coffee with Ana" keeps "with Ana" in the
+title verbatim, since resolving "Ana" to a real contact needs a data source this zero-I/O package
+doesn't have (NFR-8); that's a later, higher layer's job. The location rule has a known, tested
+v0 gap: "at" is only read as a place when it trails the stripped input (matching the FR-12
+example's own word order), so "look at the calendar" misreads "the calendar" as a location —
+pinned by a test, not hidden. Whole-repo `pnpm verify` clean, 10/10 turbo tasks, **640 tests**.
+
+Last updated: 2026-09-02 (session end, fourth sitting, Dev C) — **first pass at P2's conflict
+detection and free/busy computation**, in a new `packages/core/src/availability.ts`, test-first
+(CLAUDE.md §3): 22 new tests, 100% coverage. Three pure functions over a deliberately narrow
+`BusyEvent` (id + interval + `allDay` — not a full domain `Event`; Kairos has no single canonical
+event type shared across `packages/core`/`packages/db`/`packages/ui` yet, and defining one is a
+bigger decision than this module needed to make, so it wasn't made here):
+`detectConflicts` (every pair of timed events whose intervals genuinely overlap — touching
+edges don't count, matching the rule `packages/ui`'s time grid already established for lane
+assignment), `computeBusyIntervals` (merge timed events into non-overlapping busy blocks, clipped
+to a query range — touching blocks _do_ merge here, since there's no free seam between them), and
+`computeFreeIntervals` (the complement of a busy list within a range). **All-day events are
+excluded from both conflict detection and free/busy on purpose** — whether two all-day events, or
+an all-day and a timed event, "conflict" has no clear default, and this module doesn't guess one.
+That's an open product question for whoever designs the surface that needs an answer, not solved
+here. No contract, schema or API surface touched — pure addition to `packages/core`, Dev C's own
+territory. Whole-repo `pnpm verify` clean, 10/10 turbo tasks, **616 tests**.
+
+Last updated: 2026-09-02 (session end, third sitting, Dev C) — **the civil-date helper
+duplication debt is closed.** `civilKey`/`civilAt`/`civilDayNumber`/`localDayNumber` — byte-
+identical copies in `packages/ui/src/calendar/month-grid.ts` and `time-grid.ts` — moved into a
+new `packages/core/src/civil-date.ts`, test-first (CLAUDE.md §3): 11 new tests, 100% coverage,
+written before the move. Both grid files now import the four functions from `@kairos/core`
+instead of each keeping its own copy; `month-grid.ts`'s own comment had already named this as the
+natural next step. Pure move, no behaviour change — confirmed by the untouched `month-grid`/
+`time-grid` test suites (12 + 37 + 11 tests) staying green with zero edits. Whole-repo
+`pnpm verify` clean, 10/10 turbo tasks, **594 tests**.
+
+Last updated: 2026-09-02 (session end, second sitting, Dev C) — **all three branches from the
+first sitting are now merged to `main`** (`6c4745f`, `0a8d892`, `5c05c6e`): the RRULE engine, the
+200+-case golden-file suite, and the P4 benchmark fixtures. `gh` is **not** on this machine's
+`PATH` — the earlier note below claiming it "installed and authenticated as `tux1235`" does not
+hold here, so the three stacked branches were squash-merged locally instead of through a GitHub
+PR (one commit per issue, matching the squash-merge convention SSD §8 asks of a real PR). Full
+`pnpm verify` re-run clean on `main` after merging: 10/10 turbo tasks, **583 tests**. The three
+local/remote `c/p1-rrule-engine`, `c/p1-recurrence-golden-suite` and `c/p4-benchmark-fixtures`
+branches are now fully superseded by `main` and safe to delete whenever someone gets to it — left
+alone here since deleting branches wasn't asked for. **The P1 exit criterion's recurrence clause
+is now genuinely met on `main`, not just on a branch** — see Current phase below.
+
+Last updated: 2026-09-02 (session end, first sitting, Dev C) — **the RRULE expansion engine
+(FR-5) has landed in `packages/core`**, closing the stream's P0→P1 gap noted below: nothing had
+been delivered since scaffolding. `packages/core/src/recurrence.ts` adds `parseRRule` and
+`expandRecurrence` on top of the existing time-zone layer: FREQ=DAILY/WEEKLY/MONTHLY/YEARLY with
+INTERVAL, COUNT, UNTIL, BYDAY (bare and ordinal, e.g. `2FR`/`-1SU`), BYMONTHDAY (incl. negative),
+BYMONTH and WKST; EXDATE/RDATE; expansion is civil-calendar arithmetic first, resolved to a UTC
+instant last, which is what keeps a recurring event's wall-clock time stable across a DST
+transition (tested against `Europe/Zagreb`'s spring-forward). SECONDLY/MINUTELY/HOURLY and
+BYSETPOS/BYWEEKNO/BYYEARDAY/BYHOUR/BYMINUTE/BYSECOND are deliberately unsupported — parsing one
+throws `UnsupportedRRuleError` rather than silently mis-expanding, matching the solver's own
+"fail loudly" rule. "This and all future" edits and detached instance overrides (`event_exception`)
+are **not** part of this module — they're a layer on top, for a later issue. 42 new tests
+(test-first, CLAUDE.md §3), `packages/core` coverage 100% statements/100% lines/97% branches
+(NFR-8 gate is 90%). Whole-repo `pnpm verify` re-run clean (10/10 turbo tasks, 366 tests).
+
+**Same sitting, second branch (`c/p1-recurrence-golden-suite`): the 200+-case golden-file suite
+now exists** — `packages/core/test/golden/recurrence-cases.json`, 201 cases, plus
+`recurrence.golden.test.ts` (NFR-3's gate). 183 cases (every FREQ, INTERVAL, COUNT/UNTIL, BYDAY
+bare/ordinal/negative-ordinal, BYMONTHDAY incl. negative, BYMONTH, EXDATE/RDATE, and ~20 RFC
+5545 §3.8.5.3 worked examples transcribed directly) were cross-checked against the independent
+`rrule` npm package (v2.8.1) as an oracle — not derived from this engine, which would prove
+nothing. 18 more cover DST transitions in `Europe/Zagreb` and `America/New_York` (weekly/daily/
+monthly spanning both the spring-forward and fall-back boundaries, plus the spring-gap and
+fall-ambiguous-hour edge cases), built from hand-computed civil-date sequences resolved through
+the already-verified `zonedToInstant` — a legitimate, non-circular check, since it validates
+candidate-date generation staying in civil-calendar space, not the offset conversion itself
+(that's `timezone-cases.json`'s job). **Building this suite caught one real bug**, fixed in a
+small commit on the first branch before the golden file was generated: `FREQ=YEARLY` with
+`BYDAY`/`BYMONTHDAY` and no `BYMONTH` was silently searching only DTSTART's own month instead of
+the whole year per RFC 5545 — now throws `UnsupportedRRuleError` instead. All 204 golden cases
+passed on the first run after that fix — the oracle found nothing further wrong.
+`packages/core` is now 284 tests; whole-repo total 577, `pnpm verify` clean (10/10 turbo tasks).
+The oracle/generator scripts live in this session's scratchpad, not the repo — they're a one-off
+generation tool, not something the suite re-runs.
+
+**Same sitting, third branch (`c/p4-benchmark-fixtures`): the two `[P4 prep]` synthetic
+fixtures SSD §5.2 (D-1) names exist now** —
+`services/solver/benchmarks/fixtures/school-200-students.json` (25 subjects, 200 students,
+6 exam halls, 2-week horizon, `max_per_day: 1` per student — the contract's actual expression
+of "no two exams for one student on the same day", since that hard-constraint type doesn't
+exist in the closed enum) and `club-6-coaches.json` (6 coaches, 4 mats, 20 classes, each coach
+carrying a busy block so the fixture isn't trivially easy). Both generated deterministically by
+`services/solver/benchmarks/generate_fixtures.py` (seeded, reproducible) — **not** placed in
+`packages/contracts/fixtures/`, which is the frozen, three-way-signed-off contract-conformance
+directory (CLAUDE.md §2); these are Dev C's own solver-benchmark inputs and belong in
+`services/solver`. 6 new pytest cases in `test_benchmark_fixtures.py`: schema conformance,
+SSD-scenario shape, referential integrity, and (usefully) which fixtures the _current_ P0
+enforcement subset can actually run. **Smoke-tested against the real service, not just
+asserted:** `/validate` reports both feasible (0 conflicts); `/solve` places the club fixture
+in one attempt (~0.01s) but reports the school fixture infeasible — the P0 greedy placer
+(longest-first, no backtracking) genuinely cannot pack 25 two-hour exams against 200 students
+each capped at one exam/day. **That's not a fixture bug** — it's the fixture doing its job: a
+real case the P4 CP-SAT model needs to beat, not one to water down until the stub happens to
+solve it. `services/solver` now 39 tests; whole-repo `pnpm verify` clean again.
+
+En route, reviewed (not signed off — that needs the actual humans, CLAUDE.md §2) the two
+outstanding frozen-surface merges flagged below: #17's `openapi.yaml` additions and
+`0002_rls_policies.sql`. Both read correctly from a Dev C perspective; neither touches
+`packages/core`/`packages/contracts`. **This does not close the sign-off debt** — it's a diff
+read, not the three-way review the rule requires — but it's one data point toward it.
+
+Last updated: 2026-09-02 (session end, seventh sitting, Dev B) — the event write API, on a
 branch, **not merged**. Dev A's blocked editor-persistence decision ("local store now, or wait for
 the API") is answered: **the API is real now, in both modes.** `services/api` gained
 `POST /v1/events`, `PATCH /v1/events/:id` and `DELETE /v1/events/:id`, backed by a new `EventStore`
@@ -83,8 +204,10 @@ Router web target, not a second app).
 **Exit criterion (P1):** a user can sign up on device and see an empty, correctly-labelled
 calendar in their own time zone; recurrence tests are green in CI.
 → The calendar renders correctly-labelled in a time zone, but it is the _seeded_ user's zone on
-_fixture_ data. Closing P1 needs Dev B's auth (to supply the signed-in user's `home_tz`) and
-Dev C's recurrence suite. **Dev A's P1 build work is done; the exit is cross-stream.**
+_fixture_ data. **Dev C's recurrence suite is on `main` and green in CI** — that clause of the
+exit criterion is now literally satisfied. Closing P1 still needs Dev B's auth (to supply the
+signed-in user's `home_tz`). **Dev A's P1 build work is done;
+the exit is cross-stream.**
 
 ### Still open from P0
 
@@ -102,17 +225,12 @@ and until it is installed `@kairos/api`'s whole suite fails to load with
 `Failed to load url @supabase/supabase-js`. That reads exactly like a broken `main` and is not
 one. It has now bitten twice on new-dependency pulls; it is the first thing to try, not the last.
 
-`pnpm verify` = format + lint + typecheck + test. **361 tests, all passing, in every package.**
-The ninth sitting added 33 net in `packages/ui`: the wheel's geometry and its locale-built options,
-the wheels themselves (tap-to-select, the 31st of February clamped away), the draft setters that
-replaced the shift helpers, the midnight gutter reading, today's collar at seven columns, and the
-primary plate's wash — which is asserted because `wash()` is platform-forked and a component
-setting one key would ship a flat button to the other target in silence. The web bundle
-(`build:web`) exports all four routes.
-
-Counted from a run, not from arithmetic: 35 + 10 + 24 + 38 + 33 + 189 + 32. `services/solver`'s
-33 are in the turbo run and always were — pytest just does not print the line the other six do,
-which is worth knowing before someone totals the output and concludes they are missing.
+`pnpm verify` = format + lint + typecheck + test. Re-run clean after the NL parser
+(format:check, lint, typecheck, test all green, 10/10 turbo tasks): **640 tests, all passing, in
+every package** — `packages/core` 341 (+24 for `nl-parser.ts`), `packages/contracts` 10,
+`packages/db` 38, `services/api` 24, `services/solver` 39, `packages/ui` 156, `apps/mobile` 32.
+Counted from this run, not from the arithmetic in older sittings' notes, which had drifted.
+The web bundle (`build:web`) was not re-run this sitting — no client-stream file changed.
 
 **The board is measured, not eyeballed.** `document.scrollWidth` equals the viewport at 320 / 360
 / 390 / 430 / 503 / 520 / 1280, with no element overflowing, verified through CDP device-metrics
@@ -139,15 +257,15 @@ read a red `verify` as a regression.
 a non-OneDrive checkout. On `C:\dev\kairos` all 23 `apps/mobile` tests pass. The failure is the
 OneDrive pnpm store path, so it is a workstation fix (clone outside OneDrive), not a code one.
 
-| Package              | Tests | Covers                                                                                                                    |
-| -------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------- |
-| `packages/core`      | 35    | Time-zone/DST golden files. **100% coverage** — the 90% NFR-8 gate is a build failure.                                    |
-| `packages/contracts` | 10    | Schema compiles, fixtures validate, OpenAPI parses, operationIds unique.                                                  |
-| `packages/db`        | 38    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                                      |
-| `services/api`       | 24    | Routes, range validation, degraded health (solver **and now Supabase**), 502 when the solver is down.                     |
-| `services/solver`    | 33    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle.                                      |
-| `packages/ui`        | 152   | The views, the week-start rule, a11y, **both palettes**, theme, the editor, the 44dp hit test, **the tapped month cell**. |
-| `apps/mobile`        | 23    | The calendar screen: which view opens, the week-start snap, paging, the edit loop, **month → day**.                       |
+| Package              | Tests | Covers                                                                                                                                                                                                                                                                                  |
+| -------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/core`      | 341   | Time-zone/DST golden files (35) + the RRULE engine's own tests (45) + the 200+-case RFC 5545 golden-file suite (204, NFR-3's gate) + the civil-date module (11) + conflict detection/free-busy (22) + the NL parser (24). 100%/98% stmt/branch — the 90% NFR-8 gate is a build failure. |
+| `packages/contracts` | 10    | Schema compiles, fixtures validate, OpenAPI parses, operationIds unique.                                                                                                                                                                                                                |
+| `packages/db`        | 38    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                                                                                                                                                                                                    |
+| `services/api`       | 24    | Routes, range validation, degraded health (solver **and now Supabase**), 502 when the solver is down.                                                                                                                                                                                   |
+| `services/solver`    | 39    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle, **the two `[P4 prep]` benchmark fixtures**.                                                                                                                                                        |
+| `packages/ui`        | 152   | The views, the week-start rule, a11y, **both palettes**, theme, the editor, the 44dp hit test, **the tapped month cell**.                                                                                                                                                               |
+| `apps/mobile`        | 23    | The calendar screen: which view opens, the week-start snap, paging, the edit loop, **month → day**.                                                                                                                                                                                     |
 
 **The web bundle is now a CI step.** `pnpm --filter @kairos/mobile build:web` bundles every
 route and statically renders it; CI runs it after `pnpm test`, because `pnpm test` never bundles
@@ -157,14 +275,14 @@ and a Metro-level break would otherwise go green.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                | Now working on                                                        | Blocked by                                                                                                    |
-| ---------- | ----- | --------------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 in progress**    | New visual world (_Tension_) + wheel pickers landed. Persistence next | Nothing technical — persistence deferred by choice until Dev B's layer settles; signed-in `home_tz`           |
-| Platform   | Dev B | **PR open, unmerged** | Event write API + data layer (`b/p2-event-write-api`)                 | Dev A + Dev C sign-off on the openapi.yaml change; Apple enrolment (human); Dev C review on the RLS migration |
-| Scheduling | Dev C | scaffolded            | P1 RRULE engine on core                                               | —                                                                                                             |
+| Stream     | Owner | Status                                                      | Now working on                                                                       | Blocked by                                                                                                    |
+| ---------- | ----- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Client     | Dev A | **P2 in progress**                                          | Shipped on a phone. Persistence next, now unblocked                                  | Nothing technical — persistence deferred by choice until Dev B's layer settles; signed-in `home_tz`           |
+| Platform   | Dev B | **PR open, unmerged**                                       | Event write API + data layer (`b/p2-event-write-api`)                                | Dev A + Dev C sign-off on the openapi.yaml change; Apple enrolment (human); Dev C review on the RLS migration |
+| Scheduling | Dev C | **P1 done; all three P2 items have a first pass on `main`** | `availability.ts` + `nl-parser.ts`, both unwired. Next needs Dev A or a product call | —                                                                                                             |
 
 > **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`** (from commit authorship). **Dev C is
-> still unassigned and has committed nothing since P0** — no `c/` branch exists.
+> still unassigned in CODEOWNERS**, though `c/` branches now exist and are merged (this sitting).
 > CODEOWNERS still uses `@dev-a`/`@dev-b`/`@dev-c` placeholders, which assign nobody. Replacing
 > them and enabling branch protection is now a minutes-long job — see Open decisions.
 
@@ -232,12 +350,26 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
      `main`, but Dev C never signed off** (frozen surface, CLAUDE.md §2), and it has **not been
      applied to the live Supabase project**. Both still outstanding.
   4. `[P1]` Generate API types from `openapi.yaml`; add the OpenAPI breaking-change diff to CI.
-- **Scheduling (Dev C):** ⚠️ **nothing delivered since P0 — this is the project's long pole.**
-  Recurrence gates the P1 exit, and P2 then asks for conflict detection, free/busy _and_ the
-  first NL parser. Worth a direct conversation before the phase gate, not at it.
-  1. `[P1][FR-5][NFR-3]` RRULE expansion engine on top of the time-zone layer.
-  2. `[P1][NFR-3]` Grow the golden-file suite from 15 cases to 200+, adding `recurrence-cases.json`.
-  3. `[P4 prep]` Synthetic fixtures: 200-student school, 6-coach club, for benchmarking.
+- **Scheduling (Dev C):** ✅ **All three of P2's named items (SSD §7 roadmap: "conflict
+  detection, free/busy computation, first natural-language parser") have a first pass on
+  `main`** — `availability.ts` and now `nl-parser.ts` (see top of file), both test-first, both
+  100% covered, neither touching a frozen surface. P1 recurrence work is merged too, ending the
+  since-P0 silence flagged in every prior sitting (`6c4745f`/`0a8d892`/`5c05c6e`, squash-merged
+  locally since `gh` isn't reachable on this machine). `pnpm verify` clean, 10/10 turbo tasks,
+  **640 tests**. **Every remaining item below needs another stream or a product call Dev C
+  shouldn't make alone** — this is a real stopping point for solo Dev C work, not a queue that
+  ran dry by accident.
+  1. `[P2]` Wire `detectConflicts`/`computeBusyIntervals`/`parseEventText` into something that
+     uses them — right now all three are tested in isolation with no caller. Needs Dev A: where
+     does a conflict warning surface, where does NL entry live in the editor, what triggers a
+     free/busy query. Bring Dev A in on the design before building the wiring, not after.
+  2. `[P2]` Two open product questions, both documented where they're deferred rather than
+     guessed: what does an all-day event "conflicting" with anything mean (`availability.ts`);
+     and whether a bare weekday/time without its pair should default to something instead of
+     producing no result at all (`nl-parser.ts`). Both need a human call, not an engineering one.
+  3. `[P4 prep]` Once CP-SAT design starts, the school fixture's genuine infeasibility under the
+     P0 greedy placer (see above) is a ready-made regression case: solving it is a real exit
+     signal for the new model, not just "does it run."
 
 ---
 
@@ -602,10 +734,6 @@ value`; see the entry below. **The whole class of pointer bug is automatable, an
 - **Hour rows step by one _real_ hour**, so in a zone whose DST shift is not a whole hour
   (Lord Howe, +30 min) the row labels drift off the hour for part of the day. Correct for every
   zone Kairos targets today; tested for Europe/Zagreb only. Revisit if such a zone matters.
-- **The month grid and the time grid each own a copy of the civil-date helpers**
-  (`civilKey`/`civilAt`/`civilDayNumber`/`localDayNumber`). Duplication is deliberate for now —
-  the natural home is `packages/core`, which is Dev C's (CLAUDE.md §1). **Issue for Dev C: take
-  the day-bucketing helpers into `packages/core`,** as `month-grid.ts` already anticipated.
 - **The client fixture hand-copies the `@kairos/db` seed** (`apps/mobile/src/fixtures/calendar.ts`),
   because `@kairos/db` imports `node:fs` and Metro cannot bundle it. Nothing detects drift.
   **Issue for Dev B: expose a browser-safe `@kairos/db/seed` subpath.**

@@ -1,0 +1,233 @@
+{
+  "horizon": {
+    "start": "2026-09-07T06:00:00.000Z",
+    "end": "2026-09-14T21:00:00.000Z",
+    "tz": "Europe/Zagreb"
+  },
+  "sessions": [
+    {
+      "id": "class-01",
+      "duration_min": 60,
+      "participants": ["coach-2"],
+      "resource_class": "mat"
+    },
+    {
+      "id": "class-02",
+      "duration_min": 60,
+      "participants": ["coach-2"],
+      "resource_class": "mat"
+    },
+    {
+      "id": "class-03",
+      "duration_min": 60,
+      "participants": ["coach-4"],
+      "resource_class": "mat"
+    },
+    {
+      "id": "class-04",
+      "duration_min": 60,
+      "participants": ["coach-2"],
+      "resource_class": "mat"
+    },
+    {
+      "id": "class-05",
+      "duration_min": 60,
+      "participants": ["coach-6"],
+      "resource_class": "mat"
+    },
+    {
+      "id": "class-06",
+      "duration_min": 60,
+      "participants": ["coach-5"],
+      "resource_class": "mat"
+    },
+    {
+      "id": "class-07",
+      "duration_min": 60,
+      "participants": ["coach-2"],
+      "resource_class": "mat"
+    },
+    {
+      "id": "class-08",
+      "duration_min": 60,
+      "participants": ["coach-4"],
+      "resource_class": "mat"
+    },
+    {
+      "id": "class-09",
+      "duration_min": 60,
+      "participants": ["coach-3"],
+      "resource_class": "mat"
+    },
+    {
+      "id": "class-10",
+      "duration_min": 60,
+      "participants": ["coach-5"],
+      "resource_class": "mat"
+    },
+    {
+      "id": "class-11",
+      "duration_min": 60,
+      "participants": ["coach-1"],
+      "resource_class": "mat"
+    },
+    {
+      "id": "class-12",
+      "duration_min": 60,
+      "participants": ["coach-2"],
+      "resource_class": "mat"
+    },
+    {
+      "id": "class-13",
+      "duration_min": 60,
+      "participants": ["coach-2"],
+      "resource_class": "mat"
+    },
+    {
+      "id": "class-14",
+      "duration_min": 60,
+      "participants": ["coach-3"],
+      "resource_class": "mat"
+    },
+    {
+      "id": "class-15",
+      "duration_min": 60,
+      "participants": ["coach-5"],
+      "resource_class": "mat"
+    },
+    {
+      "id": "class-16",
+      "duration_min": 60,
+      "participants": ["coach-3"],
+      "resource_class": "mat"
+    },
+    {
+      "id": "class-17",
+      "duration_min": 60,
+      "participants": ["coach-5"],
+      "resource_class": "mat"
+    },
+    {
+      "id": "class-18",
+      "duration_min": 60,
+      "participants": ["coach-3"],
+      "resource_class": "mat"
+    },
+    {
+      "id": "class-19",
+      "duration_min": 60,
+      "participants": ["coach-1"],
+      "resource_class": "mat"
+    },
+    {
+      "id": "class-20",
+      "duration_min": 60,
+      "participants": ["coach-2"],
+      "resource_class": "mat"
+    }
+  ],
+  "participants": [
+    {
+      "id": "coach-1",
+      "busy": [
+        {
+          "start": "2026-09-09T15:00:00.000Z",
+          "end": "2026-09-09T18:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "coach-2",
+      "busy": [
+        {
+          "start": "2026-09-13T15:00:00.000Z",
+          "end": "2026-09-13T18:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "coach-3",
+      "busy": [
+        {
+          "start": "2026-09-07T06:00:00.000Z",
+          "end": "2026-09-07T09:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "coach-4",
+      "busy": [
+        {
+          "start": "2026-09-07T06:00:00.000Z",
+          "end": "2026-09-07T09:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "coach-5",
+      "busy": [
+        {
+          "start": "2026-09-11T06:00:00.000Z",
+          "end": "2026-09-11T09:00:00.000Z"
+        }
+      ]
+    },
+    {
+      "id": "coach-6",
+      "busy": [
+        {
+          "start": "2026-09-08T06:00:00.000Z",
+          "end": "2026-09-08T09:00:00.000Z"
+        }
+      ]
+    }
+  ],
+  "resources": [
+    {
+      "id": "mat-1",
+      "class": "mat",
+      "capacity": 1,
+      "busy": []
+    },
+    {
+      "id": "mat-2",
+      "class": "mat",
+      "capacity": 1,
+      "busy": []
+    },
+    {
+      "id": "mat-3",
+      "class": "mat",
+      "capacity": 1,
+      "busy": []
+    },
+    {
+      "id": "mat-4",
+      "class": "mat",
+      "capacity": 1,
+      "busy": []
+    }
+  ],
+  "hard": [
+    {
+      "type": "no_double_booking"
+    },
+    {
+      "type": "min_gap_between_sessions",
+      "params": {
+        "min_gap_min": 15
+      }
+    }
+  ],
+  "soft": [
+    {
+      "type": "fair_load",
+      "weight": 3
+    },
+    {
+      "type": "preferred_time_of_day",
+      "weight": 1
+    }
+  ],
+  "objective": "balanced"
+}

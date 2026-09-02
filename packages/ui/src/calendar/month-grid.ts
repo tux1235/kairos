@@ -5,10 +5,8 @@
  * inside a cell) and delegates every time-zone question to `@kairos/core`. Events arrive as
  * UTC instants plus the viewer's IANA zone; nothing here ever handles a naive local time.
  *
- * When P2 adds the day, week and agenda views, the day-bucketing half of this file is the
- * candidate for promotion into `packages/core` — that is Dev C's call, via an issue.
  */
-import { instantToZoned } from '@kairos/core';
+import { civilAt, civilDayNumber, civilKey, localDayNumber } from '@kairos/core';
 
 /** An event as the views consume it: a UTC half-open interval plus display fields. */
 export interface GridEvent {
@@ -63,39 +61,6 @@ export interface BuildMonthGridOptions {
 }
 
 const CELLS = 42;
-const MS_PER_DAY = 86_400_000;
-
-/** Civil-date arithmetic only: no zone is involved, so UTC is just a convenient calendar. */
-function civilKey(year: number, month: number, day: number): string {
-  return (
-    String(year).padStart(4, '0') +
-    '-' +
-    String(month).padStart(2, '0') +
-    '-' +
-    String(day).padStart(2, '0')
-  );
-}
-
-function civilAt(dayNumber: number): { year: number; month: number; day: number; weekday: number } {
-  const date = new Date(dayNumber * MS_PER_DAY);
-  return {
-    year: date.getUTCFullYear(),
-    month: date.getUTCMonth() + 1,
-    day: date.getUTCDate(),
-    weekday: date.getUTCDay(),
-  };
-}
-
-/** Days since the epoch for a civil date — the index the grid is built on. */
-function civilDayNumber(year: number, month: number, day: number): number {
-  return Date.UTC(year, month - 1, day) / MS_PER_DAY;
-}
-
-/** The civil day an instant falls on, as seen in `timeZone`. */
-function localDayNumber(instantMs: number, timeZone: string): number {
-  const zoned = instantToZoned(instantMs, timeZone);
-  return civilDayNumber(zoned.year, zoned.month, zoned.day);
-}
 
 function compareEvents(a: GridEvent, b: GridEvent): number {
   if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
