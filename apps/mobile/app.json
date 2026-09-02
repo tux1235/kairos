@@ -5,7 +5,7 @@
     "scheme": "kairos",
     "version": "0.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "newArchEnabled": true,
     "ios": {
       "bundleIdentifier": "app.kairos.client",
