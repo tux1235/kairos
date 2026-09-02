@@ -62,14 +62,18 @@ describe.each(Object.entries(palettes))('the %s board', (_name, palette: Palette
   });
 
   it('spends the field’s contrast budget on its ink, which is all that may sit on it', () => {
-    // `field` is a ground, never a text colour: the primary button is ink on the departure
-    // board, so this pair is the one that has to hold.
+    // `field` is a ground, never a text colour: the primary button is ink on a loaded member,
+    // so this pair is the one that has to hold.
     expect(contrast(palette.onField, palette.field)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(palette.onField, palette.fieldPressed)).toBeGreaterThanOrEqual(4.5);
     // Secondary ink is a *token*, not `onField` at reduced opacity: a blend cannot be asserted
     // here, and the version that was one fell to ~4.0:1 over the night board's today cell.
     expect(contrast(palette.onFieldMuted, palette.field)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(palette.onFieldMuted, palette.fieldPressed)).toBeGreaterThanOrEqual(4.5);
+    // The plate is washed, so its ink sits over two grounds rather than one. The lit end is the
+    // harder of the two, and it is exactly where an unasserted gradient fails quietly.
+    expect(contrast(palette.onField, palette.fieldLift)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(palette.onFieldMuted, palette.fieldLift)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(palette.textInverse, palette.accent)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(palette.textInverse, palette.danger)).toBeGreaterThanOrEqual(4.5);
   });

@@ -16,6 +16,7 @@ import { Button } from '../src/components/Button';
 import { Segmented } from '../src/components/Segmented';
 import { Text } from '../src/components/Text';
 import { ThemeProvider, useTheme } from '../src/theme';
+import { radius } from '../src/tokens';
 import { day, night, renderBoard, renderOn, rgb } from './board';
 
 // Testing Library only auto-cleans when vitest runs with `globals: true`. This package keeps
@@ -104,7 +105,7 @@ describe('Button', () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
-  it('carries the departure-board field on primary and no fill on quiet', () => {
+  it('carries the loaded member on primary and no fill on quiet', () => {
     const { rerender } = renderBoard(<Button label="Save" onPress={() => {}} />);
     expect(getComputedStyle(screen.getByRole('button')).backgroundColor).toBe(rgb(day.field));
     cleanup();
@@ -113,6 +114,30 @@ describe('Button', () => {
     // Transparent, so a quiet button reads as secondary against any surface.
     expect(getComputedStyle(screen.getByRole('button')).backgroundColor).toBe('rgba(0, 0, 0, 0)');
     void rerender;
+  });
+
+  it('washes the loaded member along its load, and only that one', () => {
+    // The gradient is the one place this world uses one, and it is a *material* rather than a
+    // decoration — so it has to be on the primary plate and nowhere else. It also has to survive
+    // the platform fork in `wash()`: `react-native-web` compiles CSS and never sees React
+    // Native's `experimental_backgroundImage`, so a component that set only that key would ship
+    // a flat button to the web target and nobody would find out from a native build.
+    renderBoard(<Button label="Save" onPress={() => {}} />);
+    const washed = getComputedStyle(screen.getByRole('button')).backgroundImage;
+    expect(washed).toContain('linear-gradient');
+    expect(washed).toContain(day.field);
+    expect(washed).toContain(day.fieldLift);
+    cleanup();
+
+    renderBoard(<Button label="Save" variant="quiet" onPress={() => {}} />);
+    expect(getComputedStyle(screen.getByRole('button')).backgroundImage).not.toContain('gradient');
+  });
+
+  it('is shaped like a member: end caps, not a squared-off box', () => {
+    renderBoard(<Button label="Save" onPress={() => {}} />);
+    const box = getComputedStyle(screen.getByRole('button'));
+    expect(Number.parseInt(box.borderTopLeftRadius, 10)).toBe(radius.pill);
+    expect(Number.parseInt(box.borderBottomRightRadius, 10)).toBe(radius.pill);
   });
 });
 

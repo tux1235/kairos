@@ -4,10 +4,10 @@ import { AccessibilityInfo } from 'react-native';
 /**
  * Whether the platform has been asked to reduce motion.
  *
- * The station clock's sweep is the one continuous animation in Kairos, so it is also the one
- * thing that has to stop cleanly when a user has said no to movement (NFR-6). Defaults to `true`
- * until the platform answers: a frame of stillness is a better failure than a frame of motion
- * someone asked not to see.
+ * The give a member has under load is the product's only spring, so it is also the thing that
+ * has to stop cleanly when a user has said no to movement (NFR-6). Defaults to `true` until the
+ * platform answers: a frame of stillness is a better failure than a frame of motion someone
+ * asked not to see.
  */
 export function useReducedMotion(): boolean {
   const [reduced, setReduced] = useState(true);

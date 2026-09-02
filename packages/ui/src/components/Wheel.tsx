@@ -104,11 +104,12 @@ export function Wheel({ label, options, value, onChange }: WheelProps) {
       </ScrollView>
 
       {/* The band is drawn over the list and takes no touches: the rows underneath are still
-          the buttons. It is the whole affordance — without it a wheel is a list that happens
-          to have stopped somewhere. */}
+          the buttons. It is the whole affordance — without it a wheel is a list that happens to
+          have stopped somewhere — and it is drawn in the cord, because what it marks is a
+          selection, which is the cord's job everywhere else in the product. */}
       <View style={styles.band}>
-        <View style={[styles.bandRule, { backgroundColor: colour.borderStrong }]} />
-        <View style={[styles.bandRule, { backgroundColor: colour.borderStrong }]} />
+        <View style={[styles.bandRule, { backgroundColor: colour.accent }]} />
+        <View style={[styles.bandRule, { backgroundColor: colour.accent }]} />
       </View>
     </View>
   );

@@ -249,9 +249,11 @@ interface DisclosureProps {
  * A reading that opens the wheel which sets it.
  *
  * The value *is* the control — no chevron, no pencil beside it. The row already names what it
- * holds, and a glyph would only repeat the label. Open is carried by the accent, by the wheel
- * that appears under it, and by `expanded` for a screen reader: three channels where NFR-6 asks
- * for two.
+ * holds, and a glyph would only repeat the label. So the reading is drawn in the cord **whether
+ * or not its picker is open**: a value that only turns blue once you have found it is a control
+ * nobody knows is there, which is what the first build of this row got wrong. Open is then
+ * carried by weight, by the wheel that appears under it, and by `expanded` for a screen reader —
+ * three channels, none of them colour on its own (NFR-6).
  */
 function Disclosure({ name, value, open, onPress }: DisclosureProps) {
   return (
@@ -263,7 +265,13 @@ function Disclosure({ name, value, open, onPress }: DisclosureProps) {
       onPress={onPress}
       style={styles.disclosure}
     >
-      <Text variant="body" tone={open ? 'accent' : 'default'} numeric numberOfLines={1}>
+      <Text
+        variant="body"
+        tone="accent"
+        numeric
+        numberOfLines={1}
+        style={open ? styles.disclosureOpen : null}
+      >
         {value}
       </Text>
     </Pressable>
@@ -280,6 +288,7 @@ const styles = StyleSheet.create({
   // The whole width of the row is the target, and it clears 44dp on its own: a reading that has
   // to be hit exactly is a reading nobody edits twice.
   disclosure: { flex: 1, minHeight: 44, justifyContent: 'center' },
+  disclosureOpen: { fontWeight: '700' },
   deleteSlot: { marginRight: 'auto' },
   note: { paddingTop: spacing.sm },
 });

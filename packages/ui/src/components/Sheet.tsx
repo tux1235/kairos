@@ -34,9 +34,9 @@ export interface SheetProps {
  * and a full-screen form would take that away to gain room this scope does not need.
  *
  * The world has no elevation shadows — depth here is rule and ground, the way the rest of the
- * board is built. A **2dp `borderStrong` rule closes the sheet's top edge**, the same device the
+ * board is built. A **2dp `borderStrong` rule closes the sheet's top edge**, the same rod the
  * board header ends with, and the scrim pushes everything behind it back. That is the whole
- * depth system, and it works identically on the night board, where a drop shadow would be
+ * depth system, and it works identically on the night bench, where a drop shadow would be
  * invisible and a lighter surface alone would not be enough.
  *
  * Dismissal is offered three ways because three platforms expect different ones: the scrim for
@@ -143,7 +143,7 @@ const styles = StyleSheet.create({
   grabber: {
     width: 36,
     height: 4,
-    borderRadius: radius.sm,
+    borderRadius: radius.pill,
     alignSelf: 'center',
     marginTop: spacing.sm,
   },

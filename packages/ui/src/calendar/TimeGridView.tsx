@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
-import { useReducedMotion } from '../motion';
 import { radius, spacing, typography } from '../tokens';
 import type { Palette } from '../tokens';
 import { clampToColumn, hitTest, slotStartMinute } from './time-grid-hit';
@@ -49,9 +48,10 @@ const WORKING_DAY_START_MINUTE = 8 * 60;
 const ANCHOR_LEAD_MINUTES = 30;
 /** Hours between the heavier rails. The board stays countable in blocks without being read. */
 const RULE_BLOCK_HOURS = 6;
-/** The Hilfiker sweep: a revolution in 58.5s, then a wait at the top for the minute to arrive. */
-const SWEEP_MS = 58_500;
-const SWEEP_PAUSE_MS = 1_500;
+/** The node where the now cord anchors into the gutter, and the collar around today's date. */
+const NODE = 8;
+/** Columns at or below which the today cell has room for the word as well as the collar. */
+const TODAY_LABEL_MAX_COLUMNS = 3;
 /**
  * The minimum touch target PRODUCT.md commits to, expressed on the grid's own minute scale.
  *
@@ -148,12 +148,12 @@ export function TimeGridView({
 
   return (
     <View style={[styles.container, { backgroundColor: colour.background }]}>
-      {/* A departure board is a yellow plate with ink on it. The column headers are that plate:
-          the field earns its place as a ground rather than surviving only as two button fills. */}
+      {/* The bench the structure stands on: a raised surface closed by one rod. The days are
+          named on it, and the only mark it carries is the collar around today. */}
       <View
         style={[
           styles.headerRow,
-          { borderBottomColor: colour.borderStrong, backgroundColor: colour.field },
+          { borderBottomColor: colour.borderStrong, backgroundColor: colour.surface },
         ]}
       >
         <View style={styles.gutter} />
@@ -162,6 +162,7 @@ export function TimeGridView({
             key={column.key}
             column={column}
             isToday={column.key === todayKey}
+            withLabel={columns.length <= TODAY_LABEL_MAX_COLUMNS}
             colour={colour}
             locale={locale}
           />
@@ -288,7 +289,8 @@ export function TimeGridView({
                 style={[
                   styles.column,
                   { borderLeftColor: colour.border },
-                  isToday && { backgroundColor: colour.today },
+                  isToday && { backgroundColor: colour.today, borderLeftColor: colour.accent },
+                  isToday && styles.todayColumn,
                 ]}
               >
                 {column.hours.map((row) => (
@@ -430,73 +432,25 @@ interface NowRailProps {
   colour: Palette;
 }
 
-/** Diameter of the sweep disc, and the travel it has to give back at the end of the rail. */
-const SWEEP_DISC = 6;
-
 /**
- * Now, as the station clock draws it: one red rail across the day, with a disc that sweeps its
- * width in 58.5 seconds and then **waits** for the minute to arrive.
+ * Now: the cord, drawn across the day at the current minute and anchored at a node.
  *
- * That pause is the whole character of the Hilfiker clock and the only continuous motion in
- * Kairos. Under Reduce Motion the disc is not drawn at all and the rail simply steps each
- * minute, which is the honest fallback: the information was always the rail.
+ * It is a line and not a field, which is the whole distinction between the two blues in this
+ * system — a loaded member is a plate you press, and the cord is tension you read. The node is
+ * where it anchors into the gutter, the same disc the today collar is cut from.
+ *
+ * There is **no continuous animation**, deliberately. The rail steps each minute and nothing
+ * else on the board moves; this world's motion is the give a member has under load, and that
+ * lives on the controls, where a press asked for it.
  */
 function NowRail({ minute, label, colour }: NowRailProps) {
-  const reducedMotion = useReducedMotion();
-  const sweep = useRef(new Animated.Value(0)).current;
-  const [railWidth, setRailWidth] = useState(0);
-
-  useEffect(() => {
-    if (reducedMotion || railWidth === 0) return;
-
-    const travel = Math.max(0, railWidth - SWEEP_DISC);
-    let live = true;
-
-    // One revolution, then the wait at the top, then the next. The wait *is* the Hilfiker clock,
-    // so it happens at rest at the end of the rail — on screen, where it can be seen.
-    const revolution = (from: number, duration: number) => {
-      sweep.setValue(from);
-      Animated.sequence([
-        Animated.timing(sweep, {
-          toValue: travel,
-          duration,
-          easing: Easing.linear,
-          useNativeDriver: true,
-        }),
-        Animated.delay(SWEEP_PAUSE_MS),
-      ]).start(({ finished }) => {
-        if (finished && live) revolution(0, SWEEP_MS);
-      });
-    };
-
-    // Pick up mid-minute rather than restarting: the disc's position is a reading of the current
-    // second, so it lands at the end of the rail when the minute actually turns.
-    const elapsed = Math.min(Date.now() % 60_000, SWEEP_MS);
-    revolution((elapsed / SWEEP_MS) * travel, SWEEP_MS - elapsed);
-
-    return () => {
-      live = false;
-      sweep.stopAnimation();
-    };
-    // `minute` re-syncs the loop to the wall clock every time the rail steps.
-  }, [reducedMotion, railWidth, minute, sweep]);
-
   return (
     <View
       accessibilityLabel={`Now, ${label}`}
       style={[styles.nowRail, { top: minute * MINUTE_HEIGHT }]}
-      onLayout={(event) => setRailWidth(event.nativeEvent.layout.width)}
     >
+      <View style={[styles.nowNode, { backgroundColor: colour.accent }]} />
       <View style={[styles.nowLine, { backgroundColor: colour.accent }]} />
-      {reducedMotion || railWidth === 0 ? null : (
-        <Animated.View
-          aria-hidden
-          style={[
-            styles.sweep,
-            { backgroundColor: colour.accent, transform: [{ translateX: sweep }] },
-          ]}
-        />
-      )}
     </View>
   );
 }
@@ -504,11 +458,22 @@ function NowRail({ minute, label, colour }: NowRailProps) {
 interface ColumnHeaderProps {
   column: TimeGridColumn;
   isToday: boolean;
+  /** Whether the columns are wide enough for today to be named as well as collared. */
+  withLabel: boolean;
   colour: Palette;
   locale?: string;
 }
 
-function ColumnHeader({ column, isToday, colour, locale }: ColumnHeaderProps) {
+/**
+ * A day, named on the bench — and today, held in a **node collar**.
+ *
+ * The collar is a filled cap around the date, which is a *shape* difference and not only a
+ * colour one: at seven columns on a 320dp phone a cell is barely 37dp wide, and the word TODAY
+ * set in tracked caps does not fit in it. So the shape carries today at every width, the word is
+ * added back wherever there is room for it, and the accessible name says it in every case — the
+ * three channels NFR-6 asks for, none of which is colour on its own.
+ */
+function ColumnHeader({ column, isToday, withLabel, colour, locale }: ColumnHeaderProps) {
   // Civil fields formatted in UTC: the weekday is already decided, and a zone here could only
   // move it by a day.
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(
@@ -517,21 +482,22 @@ function ColumnHeader({ column, isToday, colour, locale }: ColumnHeaderProps) {
 
   return (
     <View
-      style={[
-        styles.headerCell,
-        { borderLeftColor: colour.onField },
-        isToday && { backgroundColor: colour.fieldPressed },
-      ]}
+      style={[styles.headerCell, { borderLeftColor: colour.border }]}
       accessibilityLabel={headerLabel(column, weekday, isToday)}
     >
-      <Text variant="caption" tone="onFieldMuted" caps numberOfLines={1}>
+      <Text variant="caption" tone="muted" caps numberOfLines={1}>
         {weekday}
       </Text>
-      <Text variant="heading" tone="onField" numeric numberOfLines={1}>
-        {column.day}
-      </Text>
-      {isToday ? (
-        <Text variant="caption" tone="onField" caps numberOfLines={1} style={styles.headerToday}>
+      <View
+        testID={isToday ? 'today-collar' : undefined}
+        style={[styles.collar, isToday && { backgroundColor: colour.accent }]}
+      >
+        <Text variant="heading" tone={isToday ? 'inverse' : 'default'} numeric numberOfLines={1}>
+          {column.day}
+        </Text>
+      </View>
+      {isToday && withLabel ? (
+        <Text variant="caption" tone="accent" caps numberOfLines={1} style={styles.headerToday}>
           Today
         </Text>
       ) : null}
@@ -641,6 +607,14 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
     borderLeftWidth: StyleSheet.hairlineWidth,
   },
+  // The collar is sized from the type it holds rather than fixed, so it stays a collar and not a
+  // clip when the OS font scale grows (PRODUCT.md commits to Dynamic Type).
+  collar: {
+    minWidth: typography.heading.lineHeight + spacing.sm,
+    paddingHorizontal: spacing.xs,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+  },
   headerToday: { fontWeight: '700' },
   gutter: { width: GUTTER_WIDTH },
   allDayRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
@@ -657,6 +631,9 @@ const styles = StyleSheet.create({
   hourLabel: { position: 'absolute', right: spacing.xs },
   nowLabel: { position: 'absolute', right: spacing.xs, paddingHorizontal: 2, fontWeight: '700' },
   column: { flex: 1, minWidth: 0, borderLeftWidth: StyleSheet.hairlineWidth },
+  // Today's column is held by the cord down its leading edge: 2dp where every other column has a
+  // hairline, so the day reads as marked even where the tint is the first thing to be lost.
+  todayColumn: { borderLeftWidth: 2 },
   hourLine: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
   hourLineStrong: { height: 1 },
   outsideDay: { position: 'absolute', left: 0, right: 0, bottom: 0 },
@@ -672,14 +649,7 @@ const styles = StyleSheet.create({
   blockOpenTop: { borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTopWidth: 0 },
   blockOpenBottom: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   blockTitle: { fontWeight: typography.label.fontWeight },
-  nowRail: { position: 'absolute', left: 0, right: 0, overflow: 'hidden' },
-  nowLine: { height: 2 },
-  sweep: {
-    position: 'absolute',
-    left: 0,
-    top: -2,
-    width: SWEEP_DISC,
-    height: SWEEP_DISC,
-    borderRadius: SWEEP_DISC / 2,
-  },
+  nowRail: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center' },
+  nowNode: { width: NODE, height: NODE, borderRadius: NODE / 2, marginLeft: -NODE / 2 },
+  nowLine: { flex: 1, height: 2 },
 });

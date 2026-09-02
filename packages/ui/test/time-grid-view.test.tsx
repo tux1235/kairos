@@ -63,6 +63,21 @@ describe('TimeGridView', () => {
     expect(labelled(container, '2026-09-15').getAttribute('aria-label')).toContain('today');
   });
 
+  it('collars today at seven columns, where the word does not fit (NFR-6)', () => {
+    // A week column is ~37dp on a 320dp phone and TODAY set in tracked caps is wider than that,
+    // so the word is dropped and the *shape* carries it: a filled collar around the date, which
+    // is not a colour-only signal. The accessible name still says it in every case.
+    const { container } = renderBoard(
+      <TimeGridView grid={grid('2026-09-14', 7)} todayKey="2026-09-15" locale="en-GB" />,
+    );
+
+    expect(screen.queryByText('Today')).toBeNull();
+    const collars = container.querySelectorAll('[data-testid="today-collar"]');
+    expect(collars).toHaveLength(1);
+    expect(within(labelled(container, '2026-09-15')).getByText('15')).toBeTruthy();
+    expect(labelled(container, '2026-09-15').getAttribute('aria-label')).toContain('today');
+  });
+
   it('positions a timed event on the grid’s own minute scale', () => {
     // 09:00–10:00 Europe/Zagreb, CEST (+2).
     const meeting = event({

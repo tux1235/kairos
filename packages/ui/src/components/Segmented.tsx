@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { useColour } from '../theme';
-import { duration, radius, spacing } from '../tokens';
+import { duration, radius, spacing, wash } from '../tokens';
 
 export interface SegmentedOption<T extends string> {
   value: T;
@@ -86,6 +86,7 @@ export function Segmented<T extends string>({
             {
               width: cellWidth,
               backgroundColor: colour.field,
+              ...wash(colour.field, colour.fieldLift),
               transform: [{ translateX: offset }],
             },
           ]}
@@ -126,9 +127,10 @@ const styles = StyleSheet.create({
   group: {
     flexDirection: 'row',
     borderWidth: 1,
-    // Squared off. A station board has corners; the rounded pill was the category default
-    // showing through, and it made the square indicator read as a cut rather than a slide.
-    borderRadius: radius.sm,
+    // End caps, like every other pressable member. The group is one bar with the live segment
+    // loaded inside it; `overflow: 'hidden'` is what lets the indicator take the cap's shape at
+    // either end without a second radius to keep in step.
+    borderRadius: radius.pill,
     overflow: 'hidden',
     minHeight: 44,
   },

@@ -134,15 +134,18 @@ attendance tracking, payment collection.
 
 - **Name: Kairos.** Fixed and in use — Expo `name` "Kairos", slug/scheme `kairos`, bundle id
   `app.kairos.client`. No logo, wordmark, icon or other brand asset exists yet.
-- **The visual world is Station Time**, recorded in `DESIGN.md` and built in
-  `packages/ui/src/tokens.ts`. It replaced the P1 palette on 2026-09-01 at Dev A's direction,
-  through the Impeccable direction round: the earlier entry here declared the P1 tokens binding,
-  and that decision was reversed the same day. **The tokens are binding now** — P2 work extends
-  them rather than re-picking them, and `DESIGN.md` is the intent while the tokens are the build.
-  Two rules from that world are product-level, not styling: **`field` (the departure-board
-  yellow) is a ground and never a text colour**, and **`accent` (the station red) means _now_ and
-  nothing else**, so it cannot be spent on ordinary actions. `packages/ui/test/tokens.test.ts`
-  asserts every contrast pair on both the day and night boards and fails the build if one drifts.
+- **The visual world is Tension**, recorded in `DESIGN.md` and built in
+  `packages/ui/src/tokens.ts`. It replaced _Station Time_ on 2026-09-02 at Dev A's direction,
+  through a second Impeccable direction round: the owner rejected the departure-board yellow, asked
+  for a blue lead, and chose the dealt **tensegrity column** challenger over the roll's assignment.
+  Station Time lasted a day and is gone; do not restore its yellow, its red, or its squared-off
+  corners. **The tokens are binding now** — later work extends them rather than re-picking them,
+  and `DESIGN.md` is the intent while the tokens are the build.
+  Two rules from this world are product-level, not styling: **`field` is a loaded member — a
+  ground you press, never a text colour** — and **`accent` is the cord, which means tension:
+  now, today, selection, focus, and always drawn as a line or a mark rather than as a field**.
+  `packages/ui/test/tokens.test.ts` asserts every contrast pair on both the day and night benches
+  and fails the build if one drifts.
 - **British English throughout**, in code and in copy — `colour`, `localisation`, `synchronisation`.
   The token names encode this (`colour`, not `color`).
 - **Product terminology to use consistently:** a _Schedule Job_ contains _sessions_, _participants_
@@ -191,7 +194,11 @@ attendance tracking, payment collection.
   contrast assertions in `packages/ui/test/tokens.test.ts`.
 - **No information conveyed by colour alone.** This is load-bearing rather than boilerplate, because
   colour-coding is a core user-facing feature (FR-13): every semantic colour ships alongside an
-  icon, label or pattern. Today's date is drawn with the "Today" label, never the colour by itself.
+  icon, label or pattern. Today's date is drawn in a **node collar** — a filled cap around the
+  date, which is a difference in shape and not only in colour — plus the word "Today" wherever the
+  column is wide enough for it, and its name in every accessible label. It is never the colour by
+  itself. (Through P2 the collar did not exist and the word carried this alone; at seven columns
+  on a 390dp phone the word does not fit, and a rule that only holds on wide screens is not a rule.)
 - **Dynamic Type / OS font scaling must be supported**, which constrains fixed-height rows and
   dense grids — directly relevant to the day, week and month views.
 - **Localisation readiness from day one (NFR-7):** no hardcoded strings, and locale-aware date

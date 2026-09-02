@@ -1,18 +1,26 @@
+import { Platform } from 'react-native';
+import type { ViewStyle } from 'react-native';
+
 /**
- * Design tokens — Station Time (Dev A, P2).
+ * Design tokens — Tension (Dev A, P2).
  *
- * The world is Swiss railway signage: timetables, platform boards, the Hilfiker station clock.
- * Two rules from that system do most of the work here, and neither is decoration:
+ * The world is a tensegrity column: matte carbon rods held apart by cord under tension, standing
+ * on a pale concrete bench. Translated rather than themed, three rules do the work:
  *
- * 1. **Colour is a signage code.** `field` is the departure-board yellow — a ground you set ink
- *    on, never a text colour. `accent` is the station red and it means *the moment*: now, live,
- *    the mark. Everything else is ink, paper and rule. A token used outside its role is a bug.
- * 2. **Rank comes from weight, case and rule, not from size.** The scale below is deliberately
- *    tight; `Text`'s `caps` and `numeric` props carry the signage and timetable treatments.
+ * 1. **A day is a structure in balance.** An appointment is a rigid member — matte, bounded, with
+ *    a real end cap. The free time between appointments is the **cord**: the member actually
+ *    doing the work, and the reason `accent` is a line and never a fill. A calendar that draws
+ *    only the busy parts has drawn the rods and left out the thing holding them up.
+ * 2. **Compression and tension never wear the same clothes.** `field` is a loaded member — a
+ *    solid plate, washed along its load, that you press. `accent` is the cord — always a line,
+ *    never a ground. They share the blue because they are the same structure; they can never be
+ *    confused because they are never the same shape.
+ * 3. **Slack is a state, not an absence.** `surfaceMuted` and `textMuted` are the ash grey a
+ *    member takes when it is carrying nothing: disabled, outside the month, an ended day.
  *
- * `palettes.light` is the day board and `palettes.dark` the illuminated night board — the same
- * token names in both, as SSD §10 requires, so a component is written once. Components read the
- * live palette through `useColour()`; nothing imports a palette directly.
+ * `palettes.light` is the day bench and `palettes.dark` the night bench — the same token names in
+ * both, as SSD §10 requires, so a component is written once. Components read the live palette
+ * through `useColour()`; nothing imports a palette directly.
  */
 export const spacing = {
   xs: 4,
@@ -25,122 +33,129 @@ export const spacing = {
 export type Spacing = keyof typeof spacing;
 
 /**
- * Tighter than the previous table. A station board is squared off; rounding is a small courtesy
- * on pressable things, not a style.
+ * Machined, not squared off. A rod is turned on a lathe and terminates in a radius; a cord loops
+ * through a collar. So the shapes here are generous, and `pill` is not a decorative extreme — it
+ * is the end cap, and it is what a pressable member is shaped like.
  */
 export const radius = {
-  sm: 3,
-  md: 6,
-  lg: 10,
+  sm: 6,
+  md: 12,
+  lg: 20,
+  /** A member's end cap: the primary and quiet buttons, and the node collar around today. */
+  pill: 999,
 } as const;
 
 export type Radius = keyof typeof radius;
 
 /**
- * One palette shape, two boards. Every role below is named for what it does, not what it looks
- * like, so the dark board is a second set of values rather than a second set of components.
+ * One palette shape, two benches. Every role is named for the part it plays in the structure, not
+ * for what it looks like, so the night bench is a second set of values rather than a second set
+ * of components.
  */
 export interface Palette {
-  /** Page ground. */
+  /** The bench: the ground everything stands on. */
   background: string;
-  /** Raised surfaces: the board, cards, the header. */
+  /** Raised: the board, cards, the header band. */
   surface: string;
-  /** Recessed: days outside the displayed month, disabled controls, an ended day. */
+  /** Slack — carrying nothing: days outside the month, a disabled control, an ended day. */
   surfaceMuted: string;
-  /** Hairline rules. The board is divided by rules, not by boxes. */
+  /** Hairline rules. The structure is divided by lines, not by boxes. */
   border: string;
-  /** A rule carrying more weight: under the header, and every sixth hour on the board. */
+  /** The rod: a rule carrying real load — under the header, and every sixth hour. */
   borderStrong: string;
   text: string;
   textMuted: string;
-  /** Ink on a saturated fill (`accent`, `danger`). */
+  /** Ink on a saturated fill (`accent` as a mark, `danger`). */
   textInverse: string;
   /**
-   * The station red. **The moment, and only the moment**: the now rail, the today mark, focus,
-   * selection. Legible as text on `background` in both boards, because it is drawn at 11px.
+   * **The cord.** Tension, and only tension: the now line, today, selection, focus.
+   *
+   * Always drawn as a line or a mark, never as a field behind content — that is `field`'s job,
+   * and the two are told apart by shape rather than by hue. Legible as text on `background` in
+   * both benches, because the now reading is set in it at 11px.
    */
   accent: string;
   accentPressed: string;
   /**
-   * The departure-board yellow. **A ground, never a text colour** — its contrast budget is spent
-   * on `onField`, which is the only thing that may sit on it. This is the primary-action
-   * treatment across every Kairos surface.
+   * **A loaded member.** The primary-action plate: solid, radiused, pressed like a rod that gives
+   * a little. Its contrast budget is spent on `onField`, which is the only thing that may sit on
+   * it, and it is washed from here to `fieldLift` along the direction of load.
    */
   field: string;
+  /** The lit end of that wash. Ink on the plate has to clear AA here too, not only on `field`. */
+  fieldLift: string;
   fieldPressed: string;
-  /** Ink on `field`. */
+  /** Ink on a loaded member. */
   onField: string;
   /**
-   * Secondary ink on `field` — the weekday above the date, and anything else on the plate that
-   * ranks below the thing beside it.
+   * Secondary ink on a loaded member — anything on the plate that ranks below the thing beside it.
    *
-   * It exists because the first pass got this wrong: `onField` at 70% opacity, which blended to
-   * roughly 4.0:1 over `fieldPressed` on the night board and broke NFR-6 on today's own cell.
-   * A token pair can be asserted; an opacity blend living in a stylesheet cannot.
+   * A token rather than `onField` at reduced opacity, because a blend cannot be asserted and the
+   * pair that has to hold is the one over the *lit* end of the wash, which is the lightest ground
+   * on the plate.
    */
   onFieldMuted: string;
   /**
-   * The poster tint behind the current day's column. A ground, like `field`.
-   *
-   * Deep enough to read as a lit field rather than a smudge: the first pass was a 3% step in
-   * daylight and an olive-brown cast at night, which is a tint nobody sees and a colour nobody
-   * wanted. `tokens.test.ts` holds the floor.
+   * The wash behind today's column: the cord's own light falling on the bench. A ground, like
+   * `field`, and deep enough to read as a lit field rather than a smudge — `tokens.test.ts`
+   * holds the floor.
    */
   today: string;
   /**
    * The ground a modal is laid over, drawn at `SCRIM_OPACITY`.
    *
-   * It is a token rather than a hardcoded black because the two boards need different inks:
-   * black over the night board's `#0A0C0F` is very nearly no scrim at all, and a surface that
-   * does not visibly recede leaves the user unsure which layer their next tap reaches.
+   * A token rather than a hardcoded black because the two benches need different inks: black over
+   * the night bench's `#101216` is very nearly no scrim at all, and a surface that does not
+   * visibly recede leaves the user unsure which layer their next tap reaches.
    */
   scrim: string;
+  /** **A failed member.** Destructive and error — the one warm colour in the structure. */
   danger: string;
 }
 
-/** The day board: ink on paper, in daylight. */
+/** The day bench: carbon on concrete, under working light. */
 const light: Palette = {
-  background: '#FFFFFF',
-  surface: '#FFFFFF',
-  surfaceMuted: '#F2F3F5',
-  border: '#DBDEE3',
-  borderStrong: '#14161A',
-  text: '#14161A',
-  textMuted: '#5B6169',
+  background: '#EDEEE9',
+  surface: '#F8F8F5',
+  surfaceMuted: '#DEDFD8',
+  border: '#C6C7BF',
+  borderStrong: '#1A1B1E',
+  text: '#16171A',
+  textMuted: '#54565B',
   textInverse: '#FFFFFF',
-  accent: '#C8102E',
-  accentPressed: '#9E0C23',
-  field: '#F5C400',
-  fieldPressed: '#DDB000',
-  onField: '#14161A',
-  onFieldMuted: '#333429',
-  today: '#FFF1C4',
-  scrim: '#14161A',
-  danger: '#B3200E',
+  accent: '#1A4FD6',
+  accentPressed: '#123CA8',
+  field: '#1B44C4',
+  fieldLift: '#2A57D8',
+  fieldPressed: '#15359C',
+  onField: '#FFFFFF',
+  onFieldMuted: '#DDE6FF',
+  today: '#DCE3F7',
+  scrim: '#16171A',
+  danger: '#B3261E',
 };
 
 /**
- * The night board: the concourse sign lit from behind. Not an inversion — the reds and yellows
- * are lifted, because the same ink that reads on paper disappears against black.
+ * The night bench: the same structure under one lamp. Not an inversion — the concrete goes to
+ * graphite and the cord is lifted, because a blue that reads on concrete disappears against it.
  */
 const dark: Palette = {
-  background: '#0A0C0F',
-  surface: '#12151A',
-  surfaceMuted: '#1A1E25',
-  border: '#2A303A',
-  borderStrong: '#8B95A3',
-  text: '#F0F2F5',
-  textMuted: '#9AA3AE',
-  textInverse: '#0A0C0F',
-  accent: '#FF4B55',
-  accentPressed: '#E03A44',
-  field: '#F0BF00',
-  fieldPressed: '#CCA100',
-  onField: '#14161A',
-  onFieldMuted: '#333429',
-  today: '#26241C',
-  // Not the day board's ink: over `#0A0C0F` that is a scrim nobody can see. The night board
-  // recedes towards true black, which is the only direction left to it.
+  background: '#101216',
+  surface: '#171A20',
+  surfaceMuted: '#1F232B',
+  border: '#2C313B',
+  borderStrong: '#8B93A1',
+  text: '#EDEFF3',
+  textMuted: '#98A0AD',
+  textInverse: '#0B0D11',
+  accent: '#6E9BFF',
+  accentPressed: '#5580E6',
+  field: '#2450D2',
+  fieldLift: '#2E5CE0',
+  fieldPressed: '#1B3EA6',
+  onField: '#FFFFFF',
+  onFieldMuted: '#DDE6FF',
+  today: '#1B2333',
   scrim: '#000000',
   danger: '#FF6B5A',
 };
@@ -150,9 +165,9 @@ export const palettes = { light, dark } as const;
 export type ColourScheme = keyof typeof palettes;
 
 /**
- * The light board, for the handful of places that genuinely cannot read context — the Expo
- * splash and `app.json`'s static chrome. Screens and components use `useColour()`; reaching for
- * this instead is how a surface stops following the toggle.
+ * The day bench, for the handful of places that genuinely cannot read context — the Expo splash
+ * and `app.json`'s static chrome. Screens and components use `useColour()`; reaching for this
+ * instead is how a surface stops following the setting.
  */
 export const colour = light;
 
@@ -160,8 +175,8 @@ export type Colour = keyof Palette;
 
 /**
  * A tight neo-grotesque scale. Rank is carried by weight, case and rule — see `Text`'s `caps`
- * prop for the tracked uppercase signage treatment, and `numeric` for the tabular lining
- * figures every time on the board is set in.
+ * prop for the tracked uppercase treatment, and `numeric` for the tabular lining figures every
+ * time and every measured value is set in.
  */
 export const typography = {
   title: { fontSize: 22, lineHeight: 28, fontWeight: '700', letterSpacing: -0.3 },
@@ -173,7 +188,7 @@ export const typography = {
 
 export type TypographyVariant = keyof typeof typography;
 
-/** Tracking for the uppercase signage treatment. Caps need air that lower case does not. */
+/** Tracking for the uppercase treatment. Caps need air that lower case does not. */
 export const CAPS_LETTER_SPACING = 0.9;
 
 /**
@@ -187,8 +202,41 @@ export const SCRIM_OPACITY = 0.5;
 
 /** How long a state change takes. Operate mode: users are in flow, not watching choreography. */
 export const duration = {
-  /** Press feedback, theme change. */
+  /** The dip a member takes under load. */
+  press: 90,
+  /** Press release, appearance change. */
   fast: 150,
-  /** The segmented indicator sliding between segments. */
+  /** The segmented indicator moving between segments. */
   base: 200,
 } as const;
+
+/**
+ * How a member behaves when the load comes off it.
+ *
+ * The source world's column *breathes*: the cords tighten in sequence and the whole structure
+ * lengthens. A press is that at a single member's scale — it gives under the finger and rebounds
+ * past its rest length before settling. This is the one place in Kairos a spring is used rather
+ * than a curve, and it is why a press feels sprung rather than switched.
+ *
+ * Tuned so the overshoot is felt and not watched: it settles inside 200ms.
+ */
+export const PRESS_SCALE = 0.96;
+export const pressSpring = { stiffness: 420, damping: 18, mass: 0.7 } as const;
+
+/**
+ * A loaded member's wash: deep at the anchored end, lit where the load comes off.
+ *
+ * Two style keys for one effect, and the fork is real rather than lazy: React Native draws
+ * gradients through `experimental_backgroundImage` (0.76+), and `react-native-web` has no such
+ * prop — it compiles ordinary CSS, where the same value is `backgroundImage`. Neither target
+ * understands the other's key, so a component that set both would ship one dead property to each.
+ *
+ * A gradient is otherwise absent from this world: it appears on a loaded member and nowhere else,
+ * which is what keeps it structural rather than decorative.
+ */
+export function wash(from: string, to: string): ViewStyle {
+  const value = `linear-gradient(180deg, ${from} 0%, ${to} 100%)`;
+  return Platform.OS === 'web'
+    ? ({ backgroundImage: value } as unknown as ViewStyle)
+    : { experimental_backgroundImage: value };
+}
