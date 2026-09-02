@@ -1,5 +1,5 @@
 import { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
 import { spacing, typography } from '../tokens';
@@ -13,16 +13,30 @@ export interface MonthViewProps {
   maxEventsPerCell?: number;
   /** BCP 47 tag for the weekday header. Defaults to the platform locale. */
   locale?: string;
+  /**
+   * A date was tapped. The whole cell is the target — a chip is one caption line inside a cell
+   * barely taller than the 44dp minimum, so giving each chip its own band is the target conflict
+   * `time-grid-hit.ts` exists to avoid, with none of the room that file has to solve it. The
+   * cell opens the day; the day view is where an event is reached.
+   */
+  onSelectDay?: (day: MonthDayCell) => void;
 }
 
 /**
  * A static month, set as a board: tracked uppercase weekday labels over a ruled grid, day
  * numbers in tabular figures so the columns hold their place, and today on the poster tint.
  *
- * It renders what `buildMonthGrid` decided and makes no time-zone decisions of its own; paging,
- * gestures and the event editor arrive in P2.
+ * It renders what `buildMonthGrid` decided and makes no time-zone decisions of its own. Cells
+ * are pressable when `onSelectDay` is given and inert when it is not, so the view stays usable
+ * as a static month.
  */
-export function MonthView({ grid, todayKey, maxEventsPerCell = 3, locale }: MonthViewProps) {
+export function MonthView({
+  grid,
+  todayKey,
+  maxEventsPerCell = 3,
+  locale,
+  onSelectDay,
+}: MonthViewProps) {
   const colour = useColour();
   const weekdayLabels = useMemo(
     () => weekdayNames(grid.weekStartsOn, locale),
@@ -49,6 +63,7 @@ export function MonthView({ grid, todayKey, maxEventsPerCell = 3, locale }: Mont
               day={day}
               isToday={day.key === todayKey}
               maxEvents={maxEventsPerCell}
+              onPress={onSelectDay === undefined ? undefined : () => onSelectDay(day)}
             />
           ))}
         </View>
@@ -61,52 +76,75 @@ interface DayCellProps {
   day: MonthDayCell;
   isToday: boolean;
   maxEvents: number;
+  onPress?: () => void;
 }
 
-function DayCell({ day, isToday, maxEvents }: DayCellProps) {
+/**
+ * One day of the grid, and the whole of it is the target.
+ *
+ * Pressed is stated as the board header's own device — a 2dp `borderStrong` rule — rather than
+ * as a change of ground. The cell already has three grounds (`surface`, `surfaceMuted` outside
+ * the month, `today`), and the recessed one has nowhere left to recede to, so a ground swap
+ * would need a pressed value for each. The rule is one treatment that reads identically over all
+ * three, leaves today's tint and its red number where they are, and is the depth device
+ * DESIGN.md already commits to. It is drawn as an inset overlay rather than on the cell's own
+ * border so the day number does not shift 2dp under the finger.
+ */
+function DayCell({ day, isToday, maxEvents, onPress }: DayCellProps) {
   const colour = useColour();
   const shown = day.events.slice(0, maxEvents);
   const hidden = day.events.length - shown.length;
 
   return (
-    <View
+    <Pressable
+      accessibilityRole={onPress === undefined ? undefined : 'button'}
+      accessibilityLabel={cellLabel(day, isToday)}
+      disabled={onPress === undefined}
+      onPress={onPress}
       style={[
         styles.day,
         { borderColor: colour.border, backgroundColor: colour.surface },
         !day.inDisplayedMonth && { backgroundColor: colour.surfaceMuted },
         isToday && { backgroundColor: colour.today },
       ]}
-      accessibilityLabel={cellLabel(day, isToday)}
     >
-      <View style={styles.dayHeader}>
-        <Text
-          variant="label"
-          tone={isToday ? 'accent' : day.inDisplayedMonth ? 'default' : 'muted'}
-          numeric
-        >
-          {day.day}
-        </Text>
-        {isToday ? (
-          <Text variant="caption" tone="accent" caps>
-            Today
-          </Text>
-        ) : null}
-      </View>
+      {({ pressed }) => (
+        <>
+          <View style={styles.dayHeader}>
+            <Text
+              variant="label"
+              tone={isToday ? 'accent' : day.inDisplayedMonth ? 'default' : 'muted'}
+              numeric
+            >
+              {day.day}
+            </Text>
+            {isToday ? (
+              <Text variant="caption" tone="accent" caps>
+                Today
+              </Text>
+            ) : null}
+          </View>
 
-      {shown.map((event) => (
-        <View key={event.id} style={[styles.chip, { borderLeftColor: event.colour }]}>
-          <Text variant="caption" numberOfLines={1} style={styles.chipLabel}>
-            {event.title}
-          </Text>
-        </View>
-      ))}
+          {shown.map((event) => (
+            <View key={event.id} style={[styles.chip, { borderLeftColor: event.colour }]}>
+              <Text variant="caption" numberOfLines={1} style={styles.chipLabel}>
+                {event.title}
+              </Text>
+            </View>
+          ))}
 
-      {hidden > 0 ? (
-        <Text variant="caption" tone="muted" numeric>
-          +{hidden} more
-        </Text>
-      ) : null}
-    </View>
+          {hidden > 0 ? (
+            <Text variant="caption" tone="muted" numeric>
+              +{hidden} more
+            </Text>
+          ) : null}
+
+          {pressed ? (
+            <View style={[styles.pressRule, { borderColor: colour.borderStrong }]} />
+          ) : null}
+        </>
+      )}
+    </Pressable>
   );
 }
 
@@ -139,6 +177,16 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   dayHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  // The header's rule, turned into a press. Absolute so it costs the cell's contents no room.
+  pressRule: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderWidth: 2,
+    pointerEvents: 'none',
+  },
   // The calendar's colour states itself as a rule down the leading edge rather than as a dot:
   // the same edge the time grid puts on the top of a block, turned for a list.
   chip: { borderLeftWidth: 3, paddingLeft: spacing.xs / 2, borderRadius: 1 },

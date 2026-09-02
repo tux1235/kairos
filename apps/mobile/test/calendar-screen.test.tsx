@@ -168,3 +168,44 @@ describe('the Today button', () => {
     expect(todayIsInert()).toBe(false);
   });
 });
+
+describe('tapping a date in the month view (FR-4)', () => {
+  /** The month grid's cells are the only buttons whose name opens with a day key. */
+  function pressDay(key: string) {
+    const cell = screen
+      .getAllByRole('button')
+      .find((node) => node.getAttribute('aria-label')?.startsWith(key));
+    if (cell === undefined) throw new Error('No day cell for ' + key);
+    fireEvent.click(cell);
+  }
+
+  it('opens that day, not the week around it', () => {
+    renderScreen(<CalendarScreen />, DESKTOP);
+    switchTo('Month');
+    pressDay('2026-09-14');
+
+    // The day itself, and only it: a week would have snapped the anchor back to the Monday.
+    expect(shownDayKeys()).toEqual(['2026-09-14']);
+  });
+
+  it('follows a lead cell out of the displayed month', () => {
+    renderScreen(<CalendarScreen />, DESKTOP);
+    switchTo('Month');
+    // September 2026 opens on a Tuesday, so the grid's first cell belongs to August.
+    pressDay('2026-08-31');
+
+    expect(shownDayKeys()).toEqual(['2026-08-31']);
+  });
+
+  it('leaves the day it landed on in place when the week view is entered next', () => {
+    renderScreen(<CalendarScreen />, PHONE);
+    switchTo('Month');
+    pressDay('2026-09-24');
+    expect(shownDayKeys()).toEqual(['2026-09-24']);
+
+    // Entering the week still snaps, which is the existing rule — the point is that it snaps
+    // around the day the month view chose rather than around wherever the board had been.
+    switchTo('Week');
+    expect(shownDayKeys()).toEqual(['2026-09-21', '2026-09-22', '2026-09-23']);
+  });
+});

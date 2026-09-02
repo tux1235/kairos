@@ -16,10 +16,11 @@
 > **Golden rule:** commit + push this file after any work; fetch it before any session.
 > A session that changes code but not `PROJECT.md` is incomplete.
 
-Last updated: 2026-09-02 (session end, fifth sitting, Dev B) — everything is on `main`, linear,
-one commit per issue. Pulled Dev A's P2 work first (event editor, day/week views, Station Time
-redesign — see below); this sitting then did two small Platform-stream fixes on top: a
-`.gitattributes` fix and Supabase wiring into the API health check (detail further down).
+Last updated: 2026-09-02 (session end, sixth sitting, Dev A) — everything is on `main`, linear,
+one commit per issue. This sitting: **the month view is tappable** — a date opens that day in the
+day view, which was the last inert surface on the board (detail under Client). Two corrections to
+the fifth sitting's notes are folded in below: `apps/mobile`'s tests are **green**, and
+`format:check` does **not** pass on a checkout made before `.gitattributes` landed.
 **PR #7 is merged**, so the `apps/mobile` screen harness is on `main`. **Dev A's event editor is
 built** on branch `a/p2-event-editor`: the board is writable — create, edit and delete, from a
 sheet over the grid, with the 18dp tap-target problem solved by a touch band rather than by
@@ -58,32 +59,38 @@ Dev C's recurrence suite. **Dev A's P1 build work is done; the exit is cross-str
 
 ### What is actually verified green
 
-`pnpm verify` = format + lint + typecheck + test. **279 tests, all passing** in every package
-except `apps/mobile` (see below) — 227 at the end of the P2 sitting, plus 41 for the editor and
-its primitives in `packages/ui`, 9 more for the editor loop on the real screen, and 2 more this
-sitting for the API's Supabase health check. **`pnpm format:check` now passes on a Windows
-checkout** — Dev B's `.gitattributes` (`* text=auto eol=lf`) landed this sitting and the working
-tree was renormalized, so `pnpm verify`'s first step no longer blocks lint/typecheck/test on
-Windows (see debt, now resolved). Lint and typecheck are green repo-wide (confirmed after a fresh
-`pnpm install`, needed because Dev A's P2 pull added new deps this machine hadn't installed yet).
+`pnpm verify` = format + lint + typecheck + test. **286 tests, all passing, in every package** —
+279 at the end of the fifth sitting plus 4 for the tapped month cell in `packages/ui` and 3 for
+the month-to-day wiring on the real screen. The web bundle (`build:web`) exports all four routes.
 
-⚠️ **`apps/mobile`'s test run fails to resolve `react-native-safe-area-context` from
-`app/index.tsx`** (`calendar-screen.test.tsx`, `event-editor.test.tsx`) on this Windows/OneDrive
-checkout, even though the package is declared and present in `node_modules` (pnpm symlinks it via
-its long OneDrive-path store). **Not investigated further — `apps/mobile` is Dev A's stream
-(CLAUDE.md §1)** and this looks environment-specific (OneDrive path with spaces) rather than a
-code regression, since nothing in `apps/mobile` or `packages/ui` changed this sitting. Flag for
-Dev A to confirm on a non-OneDrive checkout before treating it as real.
+⚠️ **`pnpm format:check` fails on any checkout made before `.gitattributes` landed**, on ~86
+files, and the fifth sitting's note that it "now passes" holds only on the machine that did the
+renormalizing. Git stores LF, but `eol=lf` governs _future_ checkouts only — files already in a
+working tree keep their CRLF, and Prettier wants LF. It is a one-command local fix with **no git
+diff at all** (git normalizes CRLF working-tree content against an LF index, so nothing shows as
+modified):
 
-| Package              | Tests | Covers                                                                                                                            |
-| -------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/core`      | 35    | Time-zone/DST golden files. **100% coverage** — the 90% NFR-8 gate is a build failure.                                            |
-| `packages/contracts` | 10    | Schema compiles, fixtures validate, OpenAPI parses, operationIds unique.                                                          |
-| `packages/db`        | 22    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                                              |
-| `services/api`       | 11    | Routes, range validation, degraded health (solver **and now Supabase**), 502 when the solver is down.                             |
-| `services/solver`    | 33    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle.                                              |
-| `packages/ui`        | 148   | The views, the week-start rule, a11y, **both palettes**, theme, **the editor and the 44dp hit test**.                             |
-| `apps/mobile`        | 20    | The calendar screen: which view opens, the week-start snap, paging, **the edit loop**. ⚠️ not green on this checkout — see above. |
+```
+pnpm format        # rewrites the working tree to LF; `git diff --stat` stays clean
+```
+
+Worth Dev B knowing it is per-checkout rather than fixed, so the next person to clone does not
+read a red `verify` as a regression.
+
+✅ **Confirmed as environment-specific, not a code regression.** The fifth sitting flagged
+`apps/mobile`'s tests failing to resolve `react-native-safe-area-context` and asked Dev A to check
+a non-OneDrive checkout. On `C:\dev\kairos` all 23 `apps/mobile` tests pass. The failure is the
+OneDrive pnpm store path, so it is a workstation fix (clone outside OneDrive), not a code one.
+
+| Package              | Tests | Covers                                                                                                                    |
+| -------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------- |
+| `packages/core`      | 35    | Time-zone/DST golden files. **100% coverage** — the 90% NFR-8 gate is a build failure.                                    |
+| `packages/contracts` | 10    | Schema compiles, fixtures validate, OpenAPI parses, operationIds unique.                                                  |
+| `packages/db`        | 22    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                                      |
+| `services/api`       | 11    | Routes, range validation, degraded health (solver **and now Supabase**), 502 when the solver is down.                     |
+| `services/solver`    | 33    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle.                                      |
+| `packages/ui`        | 152   | The views, the week-start rule, a11y, **both palettes**, theme, the editor, the 44dp hit test, **the tapped month cell**. |
+| `apps/mobile`        | 23    | The calendar screen: which view opens, the week-start snap, paging, the edit loop, **month → day**.                       |
 
 **The web bundle is now a CI step.** `pnpm --filter @kairos/mobile build:web` bundles every
 route and statically renders it; CI runs it after `pnpm test`, because `pnpm test` never bundles
@@ -95,7 +102,7 @@ and a Metro-level break would otherwise go green.
 
 | Stream     | Owner | Status             | Now working on                                            | Blocked by                                                 |
 | ---------- | ----- | ------------------ | --------------------------------------------------------- | ---------------------------------------------------------- |
-| Client     | Dev A | **P2 in progress** | Editor done; the board is writable. Persistence next      | Dev B — signed-in `home_tz` for the P1 exit                |
+| Client     | Dev A | **P2 in progress** | Board fully tappable; month → day lands. Persistence next | Dev B — local store vs API, and signed-in `home_tz`        |
 | Platform   | Dev B | in progress        | Supabase wired into `/health`; OpenAPI types/CI diff next | Apple enrolment (human); Dev C review on the RLS migration |
 | Scheduling | Dev C | scaffolded         | P1 RRULE engine on core                                   | —                                                          |
 
@@ -111,28 +118,28 @@ and a Metro-level break would otherwise go green.
 _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next units of work._
 
 - **Client (Dev A):** _P1 shell, tokens, month view, the P2 time-grid engine, the day/week views,
-  the Station Time visual world, the `apps/mobile` screen harness **and now the event editor** are
-  done. The board is writable: create, edit and delete, on a sheet over the grid. What it still
-  cannot do is remember anything._
+  the Station Time visual world, the `apps/mobile` screen harness, the event editor **and now the
+  month view's tap** are done. **Every surface on the board is a target.** What it still cannot do
+  is remember anything, and it has still never run on a phone._
   1. `[P2][FR-3]` **Persistence for the editor. Start here.** Edits live in
      `apps/mobile/src/calendar-store.ts` and are gone on reload — the client has no data layer and
      `services/api` is across the seam. The store is deliberately one small interface
      (`save` / `remove` / `find`) so the offline-first queue NFR-2 asks for replaces its body
      without touching the screen. **Needs a decision with Dev B first:** local store now, or wait
      for the API. It also unblocks FR-15's appearance persistence, which needs the same dependency.
-  2. `[P2][FR-4]` **Tapping a date in the month view should open that day.** Asked for directly
-     this session. The month view is now the only inert surface left: the time grid became
-     tappable with the editor, but a month cell still does nothing, so the one gesture everybody
-     tries first — point at a busy day to see what is in it — has no answer. Small and mostly
-     already built: `MonthView` needs an `onSelectDay` in the shape `TimeGridView` now has, and
-     the screen already knows how to move the anchor and switch views (`snapTo`, `setView`), so
-     this is a callback and a state change rather than new machinery. Two things to decide rather
-     than assume: whether it lands on **day** or on the **week containing that day**, and whether
-     a cell's own events stay individually tappable underneath it (they are not tappable today).
-     Guard it in `apps/mobile/test` — that harness exists for exactly this kind of screen wiring.
-  3. `[P2]` **The narrow-width layout bug below ~503dp** (see debt). It predates this work but it
+  2. `[P2]` **The narrow-width layout bug below ~503dp** (see debt). It predates this work but it
      is now the most visible thing wrong with the client on a phone-width browser, and it makes
-     the New button unreachable there.
+     the New button unreachable there. **Do this before the device pass**, not after: 390dp is a
+     phone, and it is the first thing an Android build will show.
+  3. `[P2][NFR-1][FR-15]` **`app.json` pins `userInterfaceStyle` to `"light"`, so the night board
+     can never follow the OS on a device.** Found while preparing the Android dev build, not yet
+     fixed — it is one word (`"automatic"`), but it is a shipped-appearance change and it belongs
+     in its own commit rather than folded into the month-view PR. `useColorScheme()` reads what
+     the app declares it supports, so on iOS and Android it returns `light` regardless of the
+     system setting and `ThemeProvider`'s `system` mode is stuck on the day board. The
+     `ThemeSwitch`'s explicit Day/Night choices still work, and web is unaffected (it reads
+     `matchMedia`), which is exactly why four browser passes never caught it. **Anyone testing
+     dark mode on hardware will read this as a code bug: fix it before the device pass.**
 
   Still owed and still blocked: `[P1][FR-4]` render the **signed-in** user's `home_tz` instead of
   the hard-coded fixture zone. **Waiting on Dev B's auth** — pick it up the moment that lands, as
@@ -272,6 +279,14 @@ copy it into the PR description if the team wants it reviewable.
 
 ## Design-system changes
 
+- **2026-09-02 — a pressed month cell is a rule, not a ground, and the whole cell is the target.**
+  The cell carries three grounds already (`surface`, `surfaceMuted` outside the month, `today`) and
+  the recessed one cannot recede further, so a pressed ground needed three new tokens for one
+  interaction. It takes the board header's own 2dp `borderStrong` rule instead, inset as an overlay
+  so the day number does not shift under the finger — one treatment over all three grounds, today's
+  tint and red number untouched, no new token. Chips inside a cell stay inert: one caption line is
+  far under 44dp and there is no room to give it a band. Taken through Impeccable (`polish`).
+
 - **2026-09-01 — the drawn size of a thing and its tap target are two measurements.** A
   quarter-hour block is 18dp against a 44dp minimum, so the block keeps its true height and
   carries a 44dp touch band centred on it (`time-grid-hit.ts`). Where bands overlap the product
@@ -354,6 +369,13 @@ were all created at P0 and are unchanged since; the files and git hold the detai
   area lands on that header.
 - **Nothing the editor writes survives a reload.** `apps/mobile/src/calendar-store.ts` is
   in-memory. See Dev A's next issue; this is the stopping point the seam forced, not an oversight.
+- **⚠️ `app.json` sets `"userInterfaceStyle": "light"`, which pins native to the day board.**
+  See Dev A's next-3 item 3 — the night board cannot follow the OS on a phone until this is
+  `"automatic"`. Web is unaffected, so no browser pass could have found it.
+- **The month view's press state has never been seen.** Same cause as the editor sheet below:
+  `react-native-web` ignores synthetic clicks for its pointer responder, so `pressed` cannot be
+  captured headlessly. It is covered behaviourally by 4 component tests and 3 screen tests; the
+  _rule_ itself wants one human look, on the device pass.
 - **The editor sheet has never been captured in a browser.** It is covered by 26 tests that drive
   the real component tree through `react-native-web`, but the visual pass this session could not
   open it: `react-native-web`'s pointer responder ignores synthetic clicks and CDP-injected mouse
