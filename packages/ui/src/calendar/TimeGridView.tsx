@@ -88,7 +88,7 @@ export interface TimeGridViewProps {
 }
 
 /**
- * The day and week views (FR-4): the drawn half of `buildTimeGrid`, as a departure board.
+ * The day and week views (FR-4): the drawn half of `buildTimeGrid`, as a standing structure.
  *
  * It renders what the grid decided and makes no time decisions of its own. Everything is
  * positioned on the grid's own minute scale, so a DST day is genuinely shorter or longer than

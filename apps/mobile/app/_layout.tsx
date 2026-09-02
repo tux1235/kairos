@@ -9,9 +9,10 @@ import { Text, ThemeProvider, spacing, useTheme } from '@kairos/ui';
  * honestly a shell; P2 grows the calendar tab into the day/week/month/agenda views (FR-4) and
  * adds search.
  *
- * `ThemeProvider` sits above everything, so the day and night boards are one switch away for
+ * `ThemeProvider` sits above everything, so the day and night benches are one switch away for
  * every screen. Tabs are labelled, not icon-only, so the destination never depends on
- * recognising a glyph (NFR-6) — and the labels are set as signage, tracked and uppercase.
+ * recognising a glyph (NFR-6) — and the labels are tracked uppercase, the way every other
+ * control in the product names itself.
  */
 export default function RootLayout() {
   return (
@@ -86,7 +87,7 @@ function Shell() {
 const TAB_BAR_HEIGHT = 58;
 
 const styles = StyleSheet.create({
-  // The rule above the live destination is the signage version of a selected tab: rank by rule,
-  // the way the rest of the board does it.
+  // The rule above the live destination is the cord: a line under tension marking a selection,
+  // which is what the accent means everywhere else in the product.
   tabLabel: { borderTopWidth: 2, paddingTop: spacing.xs, textAlign: 'center' },
 });

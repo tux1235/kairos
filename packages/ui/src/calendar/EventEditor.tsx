@@ -46,7 +46,7 @@ export interface EventEditorProps {
  * existing one, and what keeps a component in `packages/ui` from knowing anything about where
  * events are stored — which today is client state and later is Dev B's API.
  *
- * **Colour discipline.** Save is ink on the departure yellow, the system's own "act here".
+ * **Colour discipline.** Save is a loaded member, the system's own "act here".
  * Delete is `danger` and appears only on an event that exists.
  *
  * **The day and the two clock rows disclose a wheel** rather than carrying steppers. Stepping was

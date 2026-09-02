@@ -19,7 +19,7 @@ export interface SegmentedProps<T extends string> {
 
 /**
  * One connected control, the way a station board offers its few destinations: a ruled box divided
- * into cells, the live cell on the departure-board yellow.
+ * into cells, the live cell drawn as the loaded member.
  *
  * The indicator **slides** between cells rather than cutting, which is the whole difference
  * between a control that feels mechanical and one that feels like a switch being thrown. It is

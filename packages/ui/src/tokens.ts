@@ -55,7 +55,7 @@ export type Radius = keyof typeof radius;
 export interface Palette {
   /** The bench: the ground everything stands on. */
   background: string;
-  /** Raised: the board, cards, the header band. */
+  /** Raised: the board, its cards, the header band. */
   surface: string;
   /** Slack — carrying nothing: days outside the month, a disabled control, an ended day. */
   surfaceMuted: string;

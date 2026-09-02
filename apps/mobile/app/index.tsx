@@ -33,7 +33,7 @@ const VIEW_OPTIONS = [
 
 /**
  * The calendar screen (P2, FR-4): day, week and month over the same fixture data, set as a
- * departure board.
+ * a standing structure.
  *
  * The header is the board header — the range in tabular figures, the zone as a tracked label
  * beneath it, one heavy rule closing it off. A calendar that hides which zone it is drawing is a
