@@ -206,7 +206,7 @@ Operate mode: the product loads into a task, so there is no entrance choreograph
 
 `Text` · `Button` (primary = ink on the field; quiet = a ruled box; danger = a ruled box in the
 destructive token) · `Segmented` (a connected ruled control whose indicator _slides_) · `Switch` ·
-`Stepper` · `TextField` · `Field` · `Sheet` · `ThemeSwitch` · `MonthView` · `TimeGridView` ·
+`Stepper` · `TextField` · `Field` · `Sheet` · `MonthView` · `TimeGridView` ·
 `EventEditor` · `EventPicker`.
 
 `TextField` themes the two browser surfaces a form cannot leave at their defaults: the **caret and
@@ -219,8 +219,21 @@ with a different pressed ground for the live cell and the quiet ones. **Disabled
 `surfaceMuted` with muted ink rather than dimming the fill** — the departure yellow at 40% over
 the night board is a muddy olive that reads as a rendering fault.
 
-`ThemeSwitch` names its **action**, not the board you are on: the board is the whole screen, and a
-control describing it disagreed with its own announcement.
+**Appearance is a setting, and it lives in Settings only.** The board carried a `ThemeSwitch`
+for one phase — a signage cell reading "Day board" / "Night board" in the pager. It is gone, and
+the component with it. Two reasons, and the second is the one that generalises:
+
+- One setting was reachable in two places under two vocabularies. The board said _night board_;
+  Settings said _Night_; a phone says _Dark_. Whichever is best, three cannot all be.
+- **The pager answers "where am I looking".** A preference nobody changes twice a day was
+  spending a slot in the one row a calendar needs for navigating time — on the row that already
+  could not fit a fifth control at 390dp.
+
+**Settings names things the way a phone names them: System · Light · Dark.** _Day board_ and
+_night board_ stay the names of the two palettes in this document and in the code, where they are
+precise and worth having. They are not interface copy. Settings is where someone goes to
+recognise a thing, not to admire it — and the helper text under it says one thing, "System
+follows the phone", because the control explains the rest by existing.
 
 Selection and state are never carried by colour alone (NFR-6): the live segment has the field
 _and_ `aria-selected`; today has the tint _and_ a red number _and_ the word TODAY; the now rail

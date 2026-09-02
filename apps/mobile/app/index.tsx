@@ -9,7 +9,6 @@ import {
   MonthView,
   Segmented,
   Text,
-  ThemeSwitch,
   TimeGridView,
   buildMonthGrid,
   buildTimeGrid,
@@ -117,9 +116,9 @@ export default function CalendarScreen() {
           </View>
           {/* New sits with the title, not with the pager. The pager answers "where am I
               looking"; this is the one thing on the board that *makes* something, and the
-              distinction is worth a row of its own. It is also the only placement that fits:
-              a fifth control in the pager overflows a 390dp phone, which then widens the board
-              and pushes the third day of a narrow week off screen. */}
+              distinction is worth a row of its own. It also keeps the pager to the three
+              controls that answer that one question, which is what lets a narrow week keep its
+              third day on screen. */}
           <Button label="New" onPress={openNewEvent} />
         </View>
 
@@ -144,7 +143,6 @@ export default function CalendarScreen() {
               onPress={() => setAnchorKey(snapTo(view, todayKey))}
             />
             <Button label="Next" variant="quiet" onPress={() => setAnchorKey(step(1))} />
-            <ThemeSwitch />
           </View>
         </View>
       </View>

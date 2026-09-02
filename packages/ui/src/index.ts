@@ -15,7 +15,6 @@ export * from './components/Sheet';
 export * from './components/Stepper';
 export * from './components/Switch';
 export * from './components/TextField';
-export * from './components/ThemeSwitch';
 export * from './calendar/month-grid';
 export * from './calendar/time-grid';
 export * from './calendar/time-grid-hit';

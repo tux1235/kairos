@@ -75,11 +75,15 @@ Dev C's recurrence suite. **Dev A's P1 build work is done; the exit is cross-str
 
 ### What is actually verified green
 
-`pnpm verify` = format + lint + typecheck + test. **296 tests, all passing, in every package** —
+`pnpm verify` = format + lint + typecheck + test. **299 tests, all passing, in every package** —
 279 at the end of the fifth sitting, plus 4 for the tapped month cell in `packages/ui`, 3 for the
 month-to-day wiring on the real screen, 3 guarding `app.json`, 1 on the gutter's width, 2 on the
-header at 320dp, and 4 on the press geometry that crashed the web target. The web bundle
-(`build:web`) exports all four routes.
+header at 320dp, 4 on the press geometry that crashed the web target, and 3 on appearance now
+that Settings is the only place it lives. The web bundle (`build:web`) exports all four routes.
+
+Counted from a run, not from arithmetic: 35 + 10 + 22 + 11 + 33 + 156 + 32. `services/solver`'s
+33 are in the turbo run and always were — pytest just does not print the line the other six do,
+which is worth knowing before someone totals the output and concludes they are missing.
 
 **The board is measured, not eyeballed.** `document.scrollWidth` equals the viewport at 320 / 360
 / 390 / 430 / 503 / 520 / 1280, with no element overflowing, verified through CDP device-metrics
@@ -311,6 +315,15 @@ is gitignored. The direction contract is at `.impeccable/build/contract.md` — 
 copy it into the PR description if the team wants it reviewable.
 
 ## Design-system changes
+
+- **2026-09-02 — appearance moved to Settings alone, and is named the way a phone names it.**
+  The board's `ThemeSwitch` ("Day board" / "Night board") is deleted, component and all. Settings
+  already had the full three-way control, so the header's was a second route to one setting under
+  a second vocabulary — the board said _night board_, Settings said _Night_, a phone says _Dark_.
+  Settings now reads **System · Light · Dark**; _day board_ / _night board_ stay the palette names
+  in `DESIGN.md` and the code, where they are precise, and stop being interface copy. It also
+  gives the pager back a slot on the row that could not fit a fifth control at 390dp. Taken
+  through Impeccable (`clarify`).
 
 - **2026-09-02 — a pressed month cell is a rule, not a ground, and the whole cell is the target.**
   The cell carries three grounds already (`surface`, `surfaceMuted` outside the month, `today`) and
