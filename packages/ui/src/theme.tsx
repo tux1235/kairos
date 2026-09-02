@@ -8,8 +8,8 @@ import type { ColourScheme, Palette } from './tokens';
  * Which board is showing, and who decided.
  *
  * `system` is the default and the honest one: a calendar should follow the phone it is on. The
- * other two are the user overriding that, which FR-15 lists as a setting and which the header's
- * day/night control writes directly.
+ * other two are the user overriding that, which FR-15 lists as a setting and which the
+ * appearance control in Settings writes directly.
  */
 export type ThemePreference = ColourScheme | 'system';
 

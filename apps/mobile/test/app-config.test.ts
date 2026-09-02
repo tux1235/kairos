@@ -36,7 +36,7 @@ describe('app.json', () => {
     // set to. Pinned to "light", `ThemeProvider`'s `system` preference can never resolve to the
     // night board on a device — and the web target reads `matchMedia` instead, so no browser
     // pass can fail on it. Kairos ships two palettes; this is what makes the second one
-    // reachable without the user reaching for `ThemeSwitch` first.
+    // reachable without the user opening Settings and choosing Dark by hand first.
     expect(config.expo.userInterfaceStyle).toBe('automatic');
   });
 

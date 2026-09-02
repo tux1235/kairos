@@ -9,12 +9,13 @@
  * the variant. The emitted rule is correct in a real browser; jsdom is the unreliable narrator.
  * The scale itself is asserted against the token table in `tokens.test.ts`.
  */
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { Pressable } from 'react-native';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button } from '../src/components/Button';
 import { Segmented } from '../src/components/Segmented';
 import { Text } from '../src/components/Text';
-import { ThemeSwitch } from '../src/components/ThemeSwitch';
+import { ThemeProvider, useTheme } from '../src/theme';
 import { day, night, renderBoard, renderOn, rgb } from './board';
 
 // Testing Library only auto-cleans when vitest runs with `globals: true`. This package keeps
@@ -151,29 +152,53 @@ describe('Segmented', () => {
   });
 });
 
-describe('ThemeSwitch', () => {
-  it('names the board it takes you to, in the label and the announcement alike', () => {
-    renderOn('light', <ThemeSwitch />);
-    const button = screen.getByRole('button');
-    // Both name the *action*. Naming the current board instead described the obvious — the
-    // board is the whole screen — and disagreed with the announcement, which named the target.
-    expect(button.textContent).toBe('Night board');
-    expect(button.getAttribute('aria-label')).toBe('Switch to the night board');
+describe('the appearance preference', () => {
+  /**
+   * Setting the preference re-colours everything under the provider.
+   *
+   * This assertion used to be made through `ThemeSwitch`, the board's own day/night button.
+   * That control is gone — appearance is a Settings concern and having it in two places meant
+   * two vocabularies for one setting — but what it proved is a property of the theme, not of
+   * any one control, so it is made against the theme directly and outlives the button.
+   */
+  function Harness({ to }: { to: 'light' | 'dark' }) {
+    const { setPreference } = useTheme();
+    return (
+      <>
+        <Pressable accessibilityRole="button" onPress={() => setPreference(to)}>
+          <Text>set</Text>
+        </Pressable>
+        <Text>board</Text>
+      </>
+    );
+  }
+
+  it('starts on the system, which is the honest default for a calendar', () => {
+    // Only the OS scheme is pinned here — the *preference* is left at whatever `ThemeProvider`
+    // defaults to, which is the thing under test. `app/_layout.tsx` renders a bare provider, so
+    // this default is what a phone actually gets, and it is why `userInterfaceStyle` had to be
+    // `automatic`: with it pinned, this resolved to the day board for ever.
+    render(
+      <ThemeProvider systemScheme="dark">
+        <Text>board</Text>
+      </ThemeProvider>,
+    );
+    expect(screen.getByText('board').style.color).toBe(rgb(night.text));
   });
 
-  it('flips the board, and every component on it, when pressed', () => {
-    renderOn(
-      'light',
-      <>
-        <ThemeSwitch />
-        <Text>board</Text>
-      </>,
-    );
+  it('re-colours every component under the provider', () => {
+    renderOn('light', <Harness to="dark" />);
     expect(screen.getByText('board').style.color).toBe(rgb(day.text));
 
     fireEvent.click(screen.getByRole('button'));
     expect(screen.getByText('board').style.color).toBe(rgb(night.text));
-    // And it now offers the way back.
-    expect(screen.getByRole('button').textContent).toBe('Day board');
+  });
+
+  it('follows the system again when the preference goes back to it', () => {
+    renderOn('dark', <Harness to="light" />);
+    expect(screen.getByText('board').style.color).toBe(rgb(night.text));
+
+    fireEvent.click(screen.getByRole('button'));
+    expect(screen.getByText('board').style.color).toBe(rgb(day.text));
   });
 });
