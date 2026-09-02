@@ -9,7 +9,8 @@
 import { cleanup, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { renderBoard } from './board';
-import { TimeGridView, initialScrollMinute } from '../src/calendar/TimeGridView';
+import { GUTTER_WIDTH, TimeGridView, initialScrollMinute } from '../src/calendar/TimeGridView';
+import { spacing } from '../src/tokens';
 import { buildTimeGrid } from '../src/calendar/time-grid';
 import type { GridEvent } from '../src/calendar/month-grid';
 
@@ -225,5 +226,26 @@ describe('initialScrollMinute', () => {
 
   it('never scrolls above the top of the day', () => {
     expect(initialScrollMinute(10)).toBe(0);
+  });
+});
+
+describe('the hour gutter', () => {
+  /**
+   * jsdom performs no layout, so the reading that overflowed cannot be caught by rendering it —
+   * it was found by measuring the real thing in Chrome. What is asserted here is the arithmetic
+   * that measurement produced, which is the same technique `tokens.test.ts` uses for the type
+   * scale: state the requirement independently, and let the constant fail against it.
+   */
+  it('holds the widest clock reading at the weight the now rail draws it in', () => {
+    // Measured in Chrome at `typography.caption` (11px, 0.2 tracking): "12:00 AM" is 47.7dp at
+    // weight 400 and 51.2dp at weight 700. The now reading is the bold one, and it is the only
+    // label in the gutter that also pads its own ground.
+    const WIDEST_BOLD_READING = 52;
+    const RIGHT_OFFSET = spacing.xs;
+    const NOW_LABEL_PADDING = 2 * 2;
+
+    expect(GUTTER_WIDTH).toBeGreaterThanOrEqual(
+      RIGHT_OFFSET + WIDEST_BOLD_READING + NOW_LABEL_PADDING,
+    );
   });
 });

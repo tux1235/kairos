@@ -20,8 +20,20 @@ import type { TimeGrid, TimeGridColumn, TimeGridHourRow, TimeGridPlacement } fro
  */
 const HOUR_HEIGHT = 72;
 const MINUTE_HEIGHT = HOUR_HEIGHT / 60;
-/** Wide enough for "12:00 AM" at the caption size without wrapping. */
-const GUTTER_WIDTH = 56;
+/**
+ * Wide enough for the widest clock reading **at the weight it is actually drawn in**.
+ *
+ * The first value, 56, was sized against the hour labels — regular weight, no padding, 46.8dp
+ * for "12:00 AM" — and the now reading does not look like that. It is bold, because it is the
+ * one time on the board the user asked for, and it carries 2dp of horizontal padding so its
+ * ground covers the hour rail it sits across. Measured in Chrome at the caption size that is
+ * 51.2 + 4 = 55.2dp against a 52dp opening, so the reading hung 3dp off the left edge of the
+ * screen at *every* viewport width, and had since it was written. 60 = 4 (`right`) + 52 + 4.
+ *
+ * Locale-dependent, and knowingly so: a 24-hour locale is narrower, and a locale that writes
+ * "12:00 a.m." is wider. This holds the format Kairos ships against today.
+ */
+export const GUTTER_WIDTH = 60;
 /**
  * A five-minute event is 6dp of real estate, so blocks have a floor: one line of caption text
  * inside its border and padding. It is exactly a quarter-hour at `HOUR_HEIGHT`, so a run of

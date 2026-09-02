@@ -351,5 +351,9 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   switcher: { flexGrow: 1, flexBasis: 220, maxWidth: 320 },
-  pager: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs },
+  // `flexShrink: 1` is what makes the wrap above it work. React Native defaults a flex item to
+  // `flexShrink: 0`, so without this the pager sizes to its four controls laid in a line and
+  // simply overflows the board — its own `flexWrap` never engages, because nothing ever asks it
+  // to be narrower. On a 320dp screen that put the appearance control off the right edge.
+  pager: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, flexShrink: 1 },
 });

@@ -111,6 +111,15 @@ Tracking tightens as the type grows, the way a grotesque is set. Two treatments 
   hairline, and a board you cannot find an hour on is the state that most needed the hours.
 - **`radius` is 3 / 6 / 10.** A station board is squared off; rounding is a small courtesy on
   pressable things, not a style.
+- **The hour gutter is 60dp, sized against the _bold_ reading.** The gutter holds two different
+  labels: the hour rails in regular weight, and the now reading in bold with 2dp of padding so its
+  ground covers the rail it sits across. Measured at the caption size, "12:00 AM" is 46.8dp
+  regular and 51.2dp bold, so a gutter sized against the hour labels clips the one label the user
+  actually asked for. Size it against the heaviest thing in it, not the most common.
+- **A wrapping row inside a wrapping row needs `flexShrink: 1`.** React Native defaults a flex
+  item to `flexShrink: 0`, so the inner row sizes to its contents and overflows the board rather
+  than wrapping — its own `flexWrap` is never asked to do anything. The board header's pager is
+  that row, and at 320dp it put the appearance control off screen.
 - **The time grid is 72dp per hour.** Chosen against the quarter-hour: a 15-minute event is then
   exactly 18dp, one line of caption text plus its border and padding. Denser and every slot on a
   40-appointment day clips its own label.
