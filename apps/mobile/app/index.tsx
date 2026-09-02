@@ -314,20 +314,31 @@ function rangeLabel(view: View3, columns: readonly { key: string }[], anchorKey:
   const last = columns[columns.length - 1]?.key ?? first;
   if (first === last) return format(first, { weekday: 'long', day: 'numeric', month: 'long' });
 
-  const sameMonth = first.slice(0, 7) === last.slice(0, 7);
-  return (
-    format(first, sameMonth ? { day: 'numeric' } : { day: 'numeric', month: 'short' }) +
-    ' – ' +
-    format(last, { day: 'numeric', month: 'short', year: 'numeric' })
-  );
+  // `Intl` knows how to write a date range in the viewer's language — "Sep 7 – 13, 2026" in
+  // en-US, "7–13 Sept 2026" in en-GB — including which parts to drop when both ends share them.
+  // Composing it by hand produced "7 – Sep 13, 2026": a bare number followed by a real date,
+  // which is how nobody writes a week.
+  const span = { day: 'numeric', month: 'short', year: 'numeric' } as const;
+  const formatter = new Intl.DateTimeFormat(undefined, { ...span, timeZone: 'UTC' });
+
+  // `formatRange` is ES2021 and every browser has it; Hermes ships a partial `Intl`, so on a
+  // release Android build it may not be there. The fallback is the old composition with the
+  // month on the *first* date, which is at least the right way round.
+  if (typeof formatter.formatRange === 'function') {
+    return formatter.formatRange(utcDate(first), utcDate(last));
+  }
+  return format(first, { day: 'numeric', month: 'short' }) + ' – ' + format(last, span);
 }
 
 /** Civil fields formatted in UTC, so the label cannot drift by a day. */
 function format(key: string, options: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat(undefined, { ...options, timeZone: 'UTC' }).format(utcDate(key));
+}
+
+/** A civil date as an instant, for the formatters that take one. No zone is involved. */
+function utcDate(key: string): Date {
   const [year, month, day] = civilParts(key);
-  return new Intl.DateTimeFormat(undefined, { ...options, timeZone: 'UTC' }).format(
-    new Date(Date.UTC(year, month - 1, day)),
-  );
+  return new Date(Date.UTC(year, month - 1, day));
 }
 
 const styles = StyleSheet.create({

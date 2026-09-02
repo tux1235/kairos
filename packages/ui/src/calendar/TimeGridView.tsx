@@ -8,6 +8,7 @@ import { clampToColumn, hitTest, slotStartMinute } from './time-grid-hit';
 import { SLOT_MINUTES } from './event-draft';
 import type { GridEvent } from './month-grid';
 import type { GestureResponderEvent } from 'react-native';
+import { slackIntervals } from './time-grid';
 import type { TimeGrid, TimeGridColumn, TimeGridHourRow, TimeGridPlacement } from './time-grid';
 
 /**
@@ -50,6 +51,19 @@ const ANCHOR_LEAD_MINUTES = 30;
 const RULE_BLOCK_HOURS = 6;
 /** The node where the now cord anchors into the gutter, and the collar around today's date. */
 const NODE = 8;
+/**
+ * The shortest gap between two appointments that is drawn as cord.
+ *
+ * Below this the line is shorter than the nodes at its ends and reads as a smudge rather than as
+ * a member — and a fifteen-minute turnaround is not the free time anybody is looking for.
+ */
+const MIN_SLACK_MINUTES = 30;
+/** The disc at each end of a cord, where it anchors to the appointment it holds. */
+const SLACK_NODE = 4;
+/** How present the cord is against the bench. It states the structure; it does not compete. */
+const SLACK_ALPHA = 0.45;
+/** Below this column width an event block has room for its title or its times, not both. */
+const RANGE_MIN_WIDTH = 96;
 /** Columns at or below which the today cell has room for the word as well as the collar. */
 const TODAY_LABEL_MAX_COLUMNS = 3;
 /**
@@ -186,7 +200,7 @@ export function TimeGridView({
               key={column.key}
               style={[
                 styles.allDayCell,
-                column.key === todayKey && { backgroundColor: colour.today },
+                column.key === todayKey && [styles.todayColumn, { borderLeftColor: colour.accent }],
               ]}
             >
               {column.allDay.map((event) => (
@@ -289,7 +303,7 @@ export function TimeGridView({
                 style={[
                   styles.column,
                   { borderLeftColor: colour.border },
-                  isToday && { backgroundColor: colour.today, borderLeftColor: colour.accent },
+                  isToday && { borderLeftColor: colour.accent },
                   isToday && styles.todayColumn,
                 ]}
               >
@@ -316,12 +330,21 @@ export function TimeGridView({
                   />
                 ) : null}
 
+                {/* The cord: what holds two appointments apart. It is drawn before the blocks
+                    so a member always sits over its own cord ends rather than under them. */}
+                {slackIntervals(column.timed)
+                  .filter((slack) => slack.endMinute - slack.startMinute >= MIN_SLACK_MINUTES)
+                  .map((slack) => (
+                    <SlackCord key={`slack-${slack.startMinute}`} slack={slack} colour={colour} />
+                  ))}
+
                 {column.timed.map((placement) => (
                   <EventBlock
                     key={placement.event.id}
                     placement={placement}
                     clock={clock}
                     colour={colour}
+                    narrow={columnWidth > 0 && columnWidth < RANGE_MIN_WIDTH}
                     onPress={
                       onSelectEvents === undefined
                         ? undefined
@@ -421,9 +444,16 @@ function labelTop(offsetMinute: number): number {
 /**
  * Where the grid opens: on the current time when it is on screen, otherwise on the start of the
  * working day. Anchoring on midnight would open every view on empty night.
+ *
+ * The offset is then backed off to the whole hour **and half a line above it**, so the first
+ * reading in the gutter is whole rather than sliced by the header rule. A view that opens on a
+ * half-cut hour is the same complaint as a midnight reading drawn over the day headers — it is
+ * just further down the day — and the only frame a person is guaranteed to see is this one.
  */
 export function initialScrollMinute(nowMinute?: number): number {
-  return Math.max(0, (nowMinute ?? WORKING_DAY_START_MINUTE) - ANCHOR_LEAD_MINUTES);
+  const anchor = (nowMinute ?? WORKING_DAY_START_MINUTE) - ANCHOR_LEAD_MINUTES;
+  const hour = Math.floor(anchor / 60) * 60;
+  return Math.max(0, hour - typography.caption.lineHeight / 2 / MINUTE_HEIGHT);
 }
 
 interface NowRailProps {
@@ -467,11 +497,13 @@ interface ColumnHeaderProps {
 /**
  * A day, named on the bench — and today, held in a **node collar**.
  *
- * The collar is a filled cap around the date, which is a *shape* difference and not only a
- * colour one: at seven columns on a 320dp phone a cell is barely 37dp wide, and the word TODAY
- * set in tracked caps does not fit in it. So the shape carries today at every width, the word is
- * added back wherever there is room for it, and the accessible name says it in every case — the
- * three channels NFR-6 asks for, none of which is colour on its own.
+ * The collar is a **ring**, not a filled disc: the cord loops through a collar, and a solid blue
+ * chip would be a third fill in a world whose one rule is that the blue is never a ground — as
+ * well as being the marker every stock calendar draws. It is a *shape* difference and not only a
+ * colour one, which matters at seven columns on a 320dp phone, where a cell is barely 37dp wide
+ * and the word TODAY set in tracked caps does not fit. So the ring carries today at every width,
+ * the word is added back wherever there is room for it, and the accessible name says it in every
+ * case — the three channels NFR-6 asks for, none of which is colour on its own.
  */
 function ColumnHeader({ column, isToday, withLabel, colour, locale }: ColumnHeaderProps) {
   // Civil fields formatted in UTC: the weekday is already decided, and a zone here could only
@@ -490,9 +522,9 @@ function ColumnHeader({ column, isToday, withLabel, colour, locale }: ColumnHead
       </Text>
       <View
         testID={isToday ? 'today-collar' : undefined}
-        style={[styles.collar, isToday && { backgroundColor: colour.accent }]}
+        style={[styles.collar, isToday && { borderColor: colour.accent }]}
       >
-        <Text variant="heading" tone={isToday ? 'inverse' : 'default'} numeric numberOfLines={1}>
+        <Text variant="heading" tone={isToday ? 'accent' : 'default'} numeric numberOfLines={1}>
           {column.day}
         </Text>
       </View>
@@ -505,10 +537,42 @@ function ColumnHeader({ column, isToday, withLabel, colour, locale }: ColumnHead
   );
 }
 
+interface SlackCordProps {
+  slack: { startMinute: number; endMinute: number };
+  colour: Palette;
+}
+
+/**
+ * The free time between two appointments, drawn as the member it is.
+ *
+ * This is the one idea the world is built on: a day is appointments held apart by the time
+ * between them, so the gaps are structure rather than background. A calendar that draws only
+ * what is booked has drawn the rods and left out what holds them up.
+ *
+ * It carries no reading of its own. Putting a duration on every gap is a different feature —
+ * FR/D-4's true free time, which is a product surface with its own rules — and a board that
+ * labels every empty stretch is a board nobody can scan.
+ */
+function SlackCord({ slack, colour }: SlackCordProps) {
+  const top = slack.startMinute * MINUTE_HEIGHT;
+  const height = (slack.endMinute - slack.startMinute) * MINUTE_HEIGHT;
+  const ink = tint(colour.borderStrong, SLACK_ALPHA, colour);
+
+  return (
+    <View aria-hidden testID="slack-cord" style={[styles.slack, { top, height }]}>
+      <View style={[styles.slackNode, { backgroundColor: ink }]} />
+      <View style={[styles.slackLine, { backgroundColor: ink }]} />
+      <View style={[styles.slackNode, { backgroundColor: ink }]} />
+    </View>
+  );
+}
+
 interface EventBlockProps {
   placement: TimeGridPlacement;
   clock: Intl.DateTimeFormat;
   colour: Palette;
+  /** A column too narrow for a title and a time range to both be readable. */
+  narrow: boolean;
   onPress?: () => void;
 }
 
@@ -524,7 +588,7 @@ interface EventBlockProps {
  * button, so a screen reader and a keyboard get the events themselves rather than one large
  * region whose geometry they cannot see.
  */
-function EventBlock({ placement, clock, colour, onPress }: EventBlockProps) {
+function EventBlock({ placement, clock, colour, narrow, onPress }: EventBlockProps) {
   const { event, startMinute, endMinute, continuesBefore, continuesAfter } = placement;
   const height = Math.max(MIN_BLOCK_HEIGHT, (endMinute - startMinute) * MINUTE_HEIGHT);
   const width = 100 / placement.columnCount;
@@ -554,10 +618,18 @@ function EventBlock({ placement, clock, colour, onPress }: EventBlockProps) {
         continuesAfter && styles.blockOpenBottom,
       ]}
     >
-      <Text variant="caption" numberOfLines={1} style={styles.blockTitle}>
+      {/* A 43dp column fits about five characters, so on a seven-day week the title takes the
+          second line rather than spending it on a time range that truncates to "03:00…". The
+          range is on the block's accessible name either way, and the grid behind it is drawn on
+          the minute the event actually starts. */}
+      <Text
+        variant="caption"
+        numberOfLines={narrow && height >= MIN_BLOCK_HEIGHT * 2 ? 2 : 1}
+        style={styles.blockTitle}
+      >
         {event.title}
       </Text>
-      {height >= MIN_BLOCK_HEIGHT * 2 ? (
+      {!narrow && height >= MIN_BLOCK_HEIGHT * 2 ? (
         <Text variant="caption" tone="muted" numeric numberOfLines={1}>
           {range}
         </Text>
@@ -614,7 +686,12 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xs,
     borderRadius: radius.pill,
     alignItems: 'center',
+    // Held on every cell, transparent on all but today, so the date does not shift 2dp sideways
+    // on the one day of the month that is marked.
+    borderWidth: 2,
+    borderColor: 'transparent',
   },
+
   headerToday: { fontWeight: '700' },
   gutter: { width: GUTTER_WIDTH },
   allDayRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
@@ -635,6 +712,16 @@ const styles = StyleSheet.create({
   // hairline, so the day reads as marked even where the tint is the first thing to be lost.
   todayColumn: { borderLeftWidth: 2 },
   hourLine: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
+  slack: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 2,
+  },
+  slackNode: { width: SLACK_NODE, height: SLACK_NODE, borderRadius: SLACK_NODE / 2 },
+  slackLine: { flex: 1, width: 1 },
   hourLineStrong: { height: 1 },
   outsideDay: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   // No all-round border: the leading edge is the only rule an event owns, and boxing every

@@ -23,6 +23,9 @@ export interface TimeWheelProps {
  *
  * Two columns rather than three: the hour column is read in the viewer's own clock, so a
  * 12-hour locale sees `09 AM` on the hour wheel and has no separate day period to spin.
+ *
+ * They **face each other** rather than each centring in half the sheet. Two centred columns on a
+ * 390dp phone put the hour and its own minute 300dp apart, which is two readings, not one time.
  */
 export function TimeWheel({ label, value, onChange, locale }: TimeWheelProps) {
   return (
@@ -32,12 +35,14 @@ export function TimeWheel({ label, value, onChange, locale }: TimeWheelProps) {
         options={hourOptions(locale)}
         value={value.hour}
         onChange={(hour) => onChange({ ...value, hour })}
+        align="end"
       />
       <Wheel
         label={`${label} minute`}
         options={minuteOptions(locale)}
         value={value.minute}
         onChange={(minute) => onChange({ ...value, minute })}
+        align="start"
       />
     </WheelGroup>
   );

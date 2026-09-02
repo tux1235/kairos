@@ -32,6 +32,19 @@ const seeded: GridEvent[] = [
     colour: calendarColours.personal,
   },
   {
+    id: '00000000-0000-4000-8000-000000000205',
+    title: 'Design review',
+    // The same day as the coffee, four hours earlier: an ordinary day with a morning and an
+    // afternoon in it. Every other fixture day holds one timed event or forty back-to-back ones,
+    // so until this existed the board had no gap *between* two appointments anywhere — which is
+    // the one thing this design draws (the cord), and the most common shape a real day takes.
+    // 09:30 Europe/Zagreb, CEST (+2).
+    startMs: Date.parse('2026-09-10T07:30:00.000Z'),
+    endMs: Date.parse('2026-09-10T08:30:00.000Z'),
+    allDay: false,
+    colour: calendarColours.work,
+  },
+  {
     id: '00000000-0000-4000-8000-000000000202',
     title: 'Weekly standup',
     // Recurring in the seed (FREQ=WEEKLY;BYDAY=MO). Only the first instance is shown: RRULE

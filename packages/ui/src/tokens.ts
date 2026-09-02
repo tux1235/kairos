@@ -12,9 +12,12 @@ import type { ViewStyle } from 'react-native';
  *    doing the work, and the reason `accent` is a line and never a fill. A calendar that draws
  *    only the busy parts has drawn the rods and left out the thing holding them up.
  * 2. **Compression and tension never wear the same clothes.** `field` is a loaded member — a
- *    solid plate, washed along its load, that you press. `accent` is the cord — always a line,
- *    never a ground. They share the blue because they are the same structure; they can never be
- *    confused because they are never the same shape.
+ *    solid plate, washed along its load, that you press. `accent` is the cord — **always a line
+ *    or a ring, never a ground**. They share the blue because they are the same structure; they
+ *    can never be confused because they are never the same shape. This is why today has no tint
+ *    behind it: a blue column is a field, and a neutral one that is actually visible against the
+ *    bench reads as slack, which is the opposite of what today means. The cord down its leading
+ *    edge and the ring around its date carry it instead.
  * 3. **Slack is a state, not an absence.** `surfaceMuted` and `textMuted` are the ash grey a
  *    member takes when it is carrying nothing: disabled, outside the month, an ended day.
  *
@@ -96,12 +99,6 @@ export interface Palette {
    */
   onFieldMuted: string;
   /**
-   * The wash behind today's column: the cord's own light falling on the bench. A ground, like
-   * `field`, and deep enough to read as a lit field rather than a smudge — `tokens.test.ts`
-   * holds the floor.
-   */
-  today: string;
-  /**
    * The ground a modal is laid over, drawn at `SCRIM_OPACITY`.
    *
    * A token rather than a hardcoded black because the two benches need different inks: black over
@@ -130,7 +127,6 @@ const light: Palette = {
   fieldPressed: '#15359C',
   onField: '#FFFFFF',
   onFieldMuted: '#DDE6FF',
-  today: '#DCE3F7',
   scrim: '#16171A',
   danger: '#B3261E',
 };
@@ -138,16 +134,20 @@ const light: Palette = {
 /**
  * The night bench: the same structure under one lamp. Not an inversion — the concrete goes to
  * graphite and the cord is lifted, because a blue that reads on concrete disappears against it.
+ *
+ * The greys are **neutral**, deliberately. The first pass built them on a blue-slate ramp, which
+ * is the dark theme every model reaches for and, worse here, put a second blue on a bench whose
+ * whole discipline is that one blue means tension. Carbon is not blue.
  */
 const dark: Palette = {
-  background: '#101216',
-  surface: '#171A20',
-  surfaceMuted: '#1F232B',
-  border: '#2C313B',
-  borderStrong: '#8B93A1',
-  text: '#EDEFF3',
-  textMuted: '#98A0AD',
-  textInverse: '#0B0D11',
+  background: '#0F0F11',
+  surface: '#17171A',
+  surfaceMuted: '#1F1F23',
+  border: '#2D2D32',
+  borderStrong: '#8C8D93',
+  text: '#EFEFF2',
+  textMuted: '#9A9AA2',
+  textInverse: '#0B0B0D',
   accent: '#6E9BFF',
   accentPressed: '#5580E6',
   field: '#2450D2',
@@ -155,7 +155,6 @@ const dark: Palette = {
   fieldPressed: '#1B3EA6',
   onField: '#FFFFFF',
   onFieldMuted: '#DDE6FF',
-  today: '#1B2333',
   scrim: '#000000',
   danger: '#FF6B5A',
 };

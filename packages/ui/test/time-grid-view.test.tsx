@@ -231,16 +231,82 @@ describe('TimeGridView', () => {
 });
 
 describe('initialScrollMinute', () => {
-  it('opens just above the working day when the current time is not on screen', () => {
-    expect(initialScrollMinute()).toBe(8 * 60 - 30);
+  /** Where the reading for that hour would be drawn, relative to the top of the viewport. */
+  const labelTopAt = (offsetMinute: number, hour: number) =>
+    (hour * 60 - offsetMinute) * (HOUR_PX / 60) - typography.caption.lineHeight / 2;
+
+  it('opens within half an hour of the working day when the current time is not on screen', () => {
+    const opened = initialScrollMinute();
+    expect(opened).toBeLessThanOrEqual(8 * 60 - 30);
+    expect(opened).toBeGreaterThan(7 * 60 - 10);
   });
 
-  it('opens just above the current time when it is', () => {
-    expect(initialScrollMinute(14 * 60)).toBe(14 * 60 - 30);
+  it('opens within half an hour of the current time when it is', () => {
+    const opened = initialScrollMinute(14 * 60);
+    expect(opened).toBeLessThanOrEqual(14 * 60 - 30);
+    expect(opened).toBeGreaterThan(13 * 60 - 10);
+  });
+
+  it('opens on a whole reading rather than slicing one on the header rule', () => {
+    // The frame every user is guaranteed to see. An offset that lands mid-label puts a cut hour
+    // against the header rule, which is the complaint that started this — one scroll position
+    // further down the day.
+    expect(labelTopAt(initialScrollMinute(14 * 60), 13)).toBeCloseTo(0, 1);
+    expect(labelTopAt(initialScrollMinute(), 7)).toBeCloseTo(0, 1);
   });
 
   it('never scrolls above the top of the day', () => {
     expect(initialScrollMinute(10)).toBe(0);
+  });
+});
+
+describe('the cord between appointments', () => {
+  it('draws the gap between two events, and nothing around a single one', () => {
+    const morning = event({
+      id: 'e1',
+      title: 'Standup',
+      startMs: Date.parse('2026-09-14T07:00:00.000Z'),
+      endMs: Date.parse('2026-09-14T08:00:00.000Z'),
+    });
+    const afternoon = event({
+      id: 'e2',
+      title: 'Review',
+      startMs: Date.parse('2026-09-14T12:00:00.000Z'),
+      endMs: Date.parse('2026-09-14T13:00:00.000Z'),
+    });
+
+    const one = renderBoard(<TimeGridView grid={grid('2026-09-14', 1, [morning])} />);
+    expect(one.container.querySelectorAll('[data-testid="slack-cord"]')).toHaveLength(0);
+    cleanup();
+
+    const { container } = renderBoard(
+      <TimeGridView grid={grid('2026-09-14', 1, [morning, afternoon])} />,
+    );
+    const cords = container.querySelectorAll<HTMLElement>('[data-testid="slack-cord"]');
+    expect(cords).toHaveLength(1);
+    // 10:00 to 14:00 local: it starts where the first event ends and stops where the next begins.
+    expect(px(cords[0] as HTMLElement, 'top')).toBeCloseTo(10 * HOUR_PX, 1);
+    expect(px(cords[0] as HTMLElement, 'height')).toBeCloseTo(4 * HOUR_PX, 1);
+  });
+
+  it('leaves a turnaround too short to read undrawn', () => {
+    // Fifteen minutes is shorter than the nodes at the ends of the cord; a line that short is a
+    // smudge, and it is not the free time anyone is looking for.
+    const first = event({
+      id: 'e1',
+      startMs: Date.parse('2026-09-14T07:00:00.000Z'),
+      endMs: Date.parse('2026-09-14T08:00:00.000Z'),
+    });
+    const second = event({
+      id: 'e2',
+      startMs: Date.parse('2026-09-14T08:15:00.000Z'),
+      endMs: Date.parse('2026-09-14T09:00:00.000Z'),
+    });
+    const { container } = renderBoard(
+      <TimeGridView grid={grid('2026-09-14', 1, [first, second])} />,
+    );
+
+    expect(container.querySelectorAll('[data-testid="slack-cord"]')).toHaveLength(0);
   });
 });
 

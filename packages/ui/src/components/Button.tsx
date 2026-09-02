@@ -74,7 +74,7 @@ export function Button({ label, variant = 'primary', disabled, ...rest }: Button
         primary && !disabled && !pressed ? wash(colour.field, colour.fieldLift) : null,
         {
           backgroundColor: disabled
-            ? colour.surfaceMuted
+            ? 'transparent'
             : primary
               ? pressed
                 ? colour.fieldPressed
@@ -96,8 +96,10 @@ export function Button({ label, variant = 'primary', disabled, ...rest }: Button
       ]}
       {...rest}
     >
-      {/* Disabled drops to the slack ground rather than dimming the plate: a member carrying
-          nothing is a different material, not a faded version of a loaded one. */}
+      {/* Disabled is an unloaded member: the plate is gone entirely, leaving the ruled outline
+          and slack ink. It is not the plate dimmed — and it is deliberately the *lightest* thing
+          in a row of controls, because a filled grey pill among two hairline ones reads as the
+          heaviest control on the row, which is a strange thing for the unavailable one to be. */}
       <Text
         variant="label"
         tone={disabled ? 'muted' : primary ? 'onField' : danger ? 'danger' : 'default'}

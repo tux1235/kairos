@@ -105,7 +105,6 @@ function DayCell({ day, isToday, maxEvents, onPress }: DayCellProps) {
         styles.day,
         { borderColor: colour.border, backgroundColor: colour.surface },
         !day.inDisplayedMonth && { backgroundColor: colour.surfaceMuted },
-        isToday && { backgroundColor: colour.today },
       ]}
     >
       {({ pressed }) => (
@@ -118,11 +117,11 @@ function DayCell({ day, isToday, maxEvents, onPress }: DayCellProps) {
                 accessible name says it. */}
             <View
               testID={isToday ? 'today-collar' : undefined}
-              style={[styles.collar, isToday && { backgroundColor: colour.accent }]}
+              style={[styles.collar, isToday && { borderColor: colour.accent }]}
             >
               <Text
                 variant="label"
-                tone={isToday ? 'inverse' : day.inDisplayedMonth ? 'default' : 'muted'}
+                tone={isToday ? 'accent' : day.inDisplayedMonth ? 'default' : 'muted'}
                 numeric
               >
                 {day.day}
@@ -176,6 +175,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.xs,
     borderRadius: radius.pill,
     alignItems: 'center',
+    borderWidth: 2,
+    borderColor: 'transparent',
   },
   container: { flex: 1 },
   weekdayRow: { flexDirection: 'row', paddingBottom: spacing.xs, borderBottomWidth: 2 },

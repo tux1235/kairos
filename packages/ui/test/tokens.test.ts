@@ -57,7 +57,7 @@ describe.each(Object.entries(palettes))('the %s board', (_name, palette: Palette
     // The now reading, the today marker and the column header all set the accent as *type* on
     // the page, not only as a fill behind something white.
     expect(contrast(palette.accent, palette.background)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(palette.accent, palette.today)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(palette.accent, palette.surface)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(palette.danger, palette.background)).toBeGreaterThanOrEqual(4.5);
   });
 
@@ -78,11 +78,14 @@ describe.each(Object.entries(palettes))('the %s board', (_name, palette: Palette
     expect(contrast(palette.textInverse, palette.danger)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('keeps today’s tint distinguishable from the surface it sits among', () => {
-    // The today column is a ground, so it does not owe 4.5:1 — but a tint nobody can see is a
-    // token that is not doing anything. The first pass sat at ~1.05 and read as a smudge in
-    // daylight and an olive cast at night; this floor is what keeps it a lit field.
-    expect(contrast(palette.today, palette.surface)).toBeGreaterThan(1.1);
+  it('keeps the blue out of the grounds, so a fill can never be mistaken for the cord', () => {
+    // The discipline this world is built on, asserted rather than trusted to review: every
+    // ground is neutral, and the only saturated colours in the palette are the ones that are
+    // drawn as a line, a plate or a mark. A `today` tint lived here once and is gone for exactly
+    // this reason.
+    for (const role of ['background', 'surface', 'surfaceMuted', 'border'] as const) {
+      expect(isNeutral(palette[role]), `${role} ${palette[role]}`).toBe(true);
+    }
   });
 
   it('rules read against the surface they divide', () => {
@@ -108,6 +111,22 @@ describe('the two boards together', () => {
     }
   });
 });
+
+/**
+ * Whether a colour is a grey rather than a tinted one.
+ *
+ * The spread between its widest channels, against a tolerance that grows with brightness: a few
+ * points apart is rounding at `#F8F8F5`, and the same few points at `#0F0F11` is all the colour
+ * such a dark value can hold. A flat ratio fails at both ends — it calls every near-black tinted
+ * and every near-white neutral. The blue-slate ramp this palette started on (`#171A20`,
+ * `#2C313B`) fails this; carbon passes it.
+ */
+function isNeutral(hex: string): boolean {
+  const n = Number.parseInt(hex.slice(1), 16);
+  const channels = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  const high = Math.max(...channels);
+  return high - Math.min(...channels) <= 4 + 0.06 * high;
+}
 
 /** WCAG 2.1 relative luminance. */
 function luminance(hex: string): number {
