@@ -32,12 +32,23 @@ the seed unauthenticated as before. 62 new tests, including an in-process fake-P
 (`packages/db/test/helpers/fake-postgrest.ts`) that exercises the RLS ownership boundary — one
 user's write to another's calendar/event — without a live project.
 
-**⚠️ Branch `b/p2-event-write-api` is not merged.** It adds three operations to
-`packages/contracts/openapi.yaml` — a frozen surface (CLAUDE.md §2) — so it needs Dev A and Dev C
-sign-off before landing on `main`, the same gap `0002_rls_policies.sql` is still sitting in below.
-**Dev A: this is what unblocks `apps/mobile/src/calendar-store.ts` — once reviewed and merged,
-point `save`/`remove` at these endpoints instead of `useState`.** The in-memory dev-store fallback
-means integration doesn't have to wait on a live Supabase project or on Dev B's auth wiring.
+**⚠️ That branch has since merged, as #17, and the sign-off it asked for did not happen.** The
+note above was written before the merge and is left standing because it states the requirement
+correctly: three operations were added to `packages/contracts/openapi.yaml`, a frozen surface
+(CLAUDE.md §2), and it is on `main` with neither Dev A nor Dev C review. **This is the second
+frozen-surface merge without sign-off**, after `0002_rls_policies.sql`; two is a pattern rather
+than an accident, and the rule is now either enforced by branch protection or dropped honestly.
+Nothing is wrong with the code — the point is that nobody checked, and client types are generated
+from this file. **Dev A: this is what unblocks `apps/mobile/src/calendar-store.ts` — point
+`save`/`remove` at these endpoints instead of `useState`.** The in-memory dev-store fallback means
+integration doesn't wait on a live Supabase project or on Dev B's auth wiring.
+
+**Eighth sitting (Dev A) closed the session here.** Two more merged Client PRs: **#15** commits the
+EAS `projectId` `build:configure` wrote, and **#16** moves appearance to Settings alone, named
+**System · Light · Dark** — Settings already had the full three-way control, so the board's
+"Day board"/"Night board" cell was a second route to one setting under a second vocabulary;
+`ThemeSwitch` is deleted. **And the Android device pass ran, on hardware, with no defects found**
+(see below) — the first time any of this has been touched by a finger.
 
 Sixth sitting (Dev A, prior) shipped three merged Client PRs: **#9** the month view is tappable,
 **#12** the Android device pass is unblocked (`userInterfaceStyle` no longer pins native to the day
@@ -77,7 +88,12 @@ Dev C's recurrence suite. **Dev A's P1 build work is done; the exit is cross-str
 
 ### What is actually verified green
 
-`pnpm verify` = format + lint + typecheck + test. **299 tests, all passing, in every package** —
+⚠️ **After pulling, run `pnpm install` before `pnpm verify`.** #17 added `@supabase/supabase-js`,
+and until it is installed `@kairos/api`'s whole suite fails to load with
+`Failed to load url @supabase/supabase-js`. That reads exactly like a broken `main` and is not
+one. It has now bitten twice on new-dependency pulls; it is the first thing to try, not the last.
+
+`pnpm verify` = format + lint + typecheck + test. **328 tests, all passing, in every package** —
 279 at the end of the fifth sitting, plus 4 for the tapped month cell in `packages/ui`, 3 for the
 month-to-day wiring on the real screen, 3 guarding `app.json`, 1 on the gutter's width, 2 on the
 header at 320dp, 4 on the press geometry that crashed the web target, and 3 on appearance now
@@ -116,8 +132,8 @@ OneDrive pnpm store path, so it is a workstation fix (clone outside OneDrive), n
 | -------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------- |
 | `packages/core`      | 35    | Time-zone/DST golden files. **100% coverage** — the 90% NFR-8 gate is a build failure.                                    |
 | `packages/contracts` | 10    | Schema compiles, fixtures validate, OpenAPI parses, operationIds unique.                                                  |
-| `packages/db`        | 22    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                                      |
-| `services/api`       | 11    | Routes, range validation, degraded health (solver **and now Supabase**), 502 when the solver is down.                     |
+| `packages/db`        | 38    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                                      |
+| `services/api`       | 24    | Routes, range validation, degraded health (solver **and now Supabase**), 502 when the solver is down.                     |
 | `services/solver`    | 33    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle.                                      |
 | `packages/ui`        | 152   | The views, the week-start rule, a11y, **both palettes**, theme, the editor, the 44dp hit test, **the tapped month cell**. |
 | `apps/mobile`        | 23    | The calendar screen: which view opens, the week-start snap, paging, the edit loop, **month → day**.                       |
@@ -132,7 +148,7 @@ and a Metro-level break would otherwise go green.
 
 | Stream     | Owner | Status                | Now working on                                        | Blocked by                                                                                                    |
 | ---------- | ----- | --------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 in progress**    | Board fully tappable; persistence next                | Sign-off on `b/p2-event-write-api` (Dev A + Dev C review it); signed-in `home_tz`                             |
+| Client     | Dev A | **P2 in progress**    | Shipped on a phone. Persistence next, now unblocked   | Nothing technical — persistence deferred by choice until Dev B's layer settles; signed-in `home_tz`           |
 | Platform   | Dev B | **PR open, unmerged** | Event write API + data layer (`b/p2-event-write-api`) | Dev A + Dev C sign-off on the openapi.yaml change; Apple enrolment (human); Dev C review on the RLS migration |
 | Scheduling | Dev C | scaffolded            | P1 RRULE engine on core                               | —                                                                                                             |
 
@@ -151,31 +167,31 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
   the Station Time visual world, the `apps/mobile` screen harness, the event editor **and now the
   month view's tap** are done. **Every surface on the board is a target.** What it still cannot do
   is remember anything, and it has still never run on a phone._
-  1. `[P2][FR-3]` **Persistence for the editor. Start here.** Edits live in
-     `apps/mobile/src/calendar-store.ts` and are gone on reload — the store is deliberately one
-     small interface (`save` / `remove` / `find`) so the offline-first queue NFR-2 asks for
-     replaces its body without touching the screen. **The local-store-vs-API decision is made:**
-     build against the real API. Dev B's branch `b/p2-event-write-api` adds
+  1. `[P2][FR-3]` **Persistence for the editor. Start here — and it is no longer blocked.** Edits
+     live in `apps/mobile/src/calendar-store.ts` and are gone on reload. The store is deliberately
+     one small interface (`save` / `remove` / `find`) so the offline-first queue NFR-2 asks for
+     replaces its body without touching the screen above it. #17 landed the endpoints:
      `POST`/`PATCH`/`DELETE /v1/events`, backed by an in-memory dev store that works today under
-     `pnpm dev` with no live Supabase project (a real Postgres+RLS-backed store takes over once one
-     is configured — same endpoints, no client-side change needed). **Waiting on Dev A + Dev C
-     review before it merges to `main`** — it touches the frozen `openapi.yaml` (CLAUDE.md §2).
-     Once merged, point `save`/`remove`/`find` at these endpoints instead of `useState`. It also
-     unblocks FR-15's appearance persistence, which needs the same dependency.
-  2. `[P2][FR-15]` **Appearance persistence**, once item 1's storage decision lands — it needs
-     the same dependency. `ThemeProvider` holds the choice in memory, so a cold start follows the
-     OS again. Now that `userInterfaceStyle` is `automatic` this is the last thing standing
-     between the night board and behaving like a setting rather than a toggle.
-  3. `[P2][NFR-1]` **Run the Android device pass.** Everything blocking it is now in the repo
-     (#12): `userInterfaceStyle` is `automatic`, `eas.json` carries a `development` profile,
-     and `expo-dev-client` is installed. **The one remaining step needs a human**: a free Expo
-     account, then `npx eas-cli@latest login && npx eas-cli@latest build:configure` from
-     `apps/mobile` (it writes `extra.eas.projectId` into `app.json` — commit that), then
-     `build --platform android --profile development`. What the pass is actually _for_, in order:
-     the 44dp touch band between two consecutive quarter-hour blocks (does the picker sheet
-     appear under a real finger?), the safe-area inset under the status bar, the night board
-     following the OS now the pin is gone, and the Hilfiker sweep at 60fps. Those four are the
-     ones `react-native-web` structurally cannot answer. **Do item 2 first** — 390dp is a phone.
+     `pnpm dev` with **no live Supabase project** — the Postgres+RLS store takes over once one is
+     configured, same endpoints, no client change.
+
+     ⚠️ **Held deliberately, not forgotten.** Dev A's call at the close of the eighth sitting was
+     to let Dev B's data layer settle before wiring the client to it, rather than integrate against
+     an API whose shape landed hours earlier without review. **Revisit at the next session**, and
+     do the `openapi.yaml` review as part of it — the client's types come from that file, so
+     reading it is the integration work, not a detour from it.
+
+     Note the ADR-002 tension worth resolving in the same pass: the endpoints are a REST client,
+     but ADR-002 makes **local SQLite the source of truth** with sync reconciling in the
+     background. Wiring `save` straight to `fetch` is the fastest path to an event that survives a
+     reload, and it is not the architecture NFR-2 asks for. Say which one is being built.
+
+  2. `[P2][FR-15]` **Appearance persistence.** `ThemeProvider` holds the choice in memory, so a
+     cold start follows the OS again. Same dependency as item 1, and now the only thing between
+     the night board and behaving like a setting rather than a toggle — #16 made Settings the one
+     place it lives, so this is where the gap is now visible.
+  3. `[P2]` **Pick up the `home_tz` item below the moment Dev B's auth lands** — it is the last of
+     Dev A's P1 exit, and P1 cannot close without it.
 
   Still owed and still blocked: `[P1][FR-4]` render the **signed-in** user's `home_tz` instead of
   the hard-coded fixture zone. **Waiting on Dev B's auth** — pick it up the moment that lands, as
@@ -224,6 +240,10 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
   stayed at `fix` on this item alone. Decide the face and the licence together, then it is a
   one-file change (`tokens.ts` + `Text.tsx`) plus an asset.
 
+- **✅ Largely settled for Android (2026-09-02): the dev-build route works and Kairos now runs on
+  a phone.** The decision below stands unchanged for **iOS**, which no free route reaches. Read the
+  rest as the record of how the Android answer was chosen.
+
 - **⚠️ The Expo SDK pin has locked the whole team out of Expo Go, so nobody can run Kairos on a
   phone.** The project is on **SDK 57** (`expo@57.0.18`, `react-native@0.86.3`, `react@19.2.3`);
   the newest Expo Go on the App Store is **SDK 54**. Expo Go only loads the SDK it ships with, so
@@ -263,7 +283,15 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
   Android alone cannot check the iOS safe-area inset, Dynamic Type, or the sheet over the iOS
   keyboard, and PRODUCT.md commits to one design language across both.
 
-- **Assign Dev A / Dev B / Dev C by name**, then replace the `@dev-a`/`@dev-b`/`@dev-c` placeholders in `.github/CODEOWNERS` and enable branch protection.
+- **⚠️ Enforce the frozen-surface rule or drop it. Two merges have now bypassed it** —
+  `0002_rls_policies.sql` and #17's `openapi.yaml` — so it is a pattern, not an accident. A rule
+  that is written down, required by CLAUDE.md §2 and SSD §7.3, and routinely ignored is worse than
+  no rule: it makes the working agreement unreliable everywhere else too. Nothing is wrong with
+  either change; the point is that nobody checked. **Assign Dev A / Dev B / Dev C by name**, replace
+  the `@dev-a`/`@dev-b`/`@dev-c` placeholders in `.github/CODEOWNERS` — they currently assign nobody,
+  which is why review never gets requested — and turn on branch protection requiring CODEOWNERS
+  review for `packages/contracts` and `packages/db/migrations`. It is a minutes-long job and it is
+  the only thing that will make the rule true.
 - **Impeccable is installed at _user_ scope, but CLAUDE.md §5 now binds the whole repo.** Dev B
   and Dev C do not have it. The repo has no `.claude/` directory at all. Either commit a
   `.claude/settings.json` declaring `extraKnownMarketplaces` + `enabledPlugins` so everyone gets
@@ -413,13 +441,21 @@ were all created at P0 and are unchanged since; the files and git hold the detai
   ownership/self-access policies for all six 0001 tables (SSD §12.2), additive-only. **It landed
   without the all-three sign-off a frozen surface requires (CLAUDE.md §2)** — Dev A has reviewed
   it, Dev C has not — and it has not been applied to the live Supabase project.
-- **2026-09-02 — `packages/contracts/openapi.yaml` gains `POST /v1/events` and
-  `PATCH`/`DELETE /v1/events/{id}`, plus `EventInput`/`EventPatch` schemas — on branch
-  `b/p2-event-write-api`, NOT merged.** Needs Dev A + Dev C sign-off (CLAUDE.md §2) before landing
-  on `main`. `GET /v1/calendars` and `GET /v1/events` also gained a documented `401` path they
+- **2026-09-02 — `packages/contracts/openapi.yaml` gained `POST /v1/events` and
+  `PATCH`/`DELETE /v1/events/{id}`, plus `EventInput`/`EventPatch` schemas. Merged as #17
+  ⚠️ without the all-three sign-off a frozen surface requires (CLAUDE.md §2, SSD §7.3)** — neither
+  Dev A nor Dev C reviewed it. Second occurrence after `0002_rls_policies.sql`. `GET /v1/calendars` and `GET /v1/events` also gained a documented `401` path they
   didn't exercise before (they were already declared in the spec, just unauthenticated in practice).
 
 ## Known problems / debt
+
+- **⚠️ This file is 674 lines against a ~150-line budget** (CLAUDE.md §0: "keep the state portion
+  under ~150 lines and prune aggressively"). It is still accurate, but accuracy is not the
+  constraint — it is meant to be readable top to bottom in under two minutes at the start of a
+  session, and it is not. Several sections are now history rather than state and belong in git:
+  the P0/P1 narrative, resolved debt marked ✅, and the design-system entries older than the
+  current phase. **Prune at the P1→P2 phase boundary**, which is the natural moment and stops this
+  becoming a rolling chore nobody owns.
 
 - **⚠️ `locationX` / `locationY` do not exist on the web target, and the types say they do.**
   Fixed for the grid in #14, but the trap is repo-wide and worth knowing before the next pointer
@@ -497,12 +533,23 @@ value`; see the entry below. **The whole class of pointer bug is automatable, an
 - **Kairos has no icon set.** The navigator's placeholder triangles are now suppressed
   (`tabBarIcon: () => null`) rather than replaced, so the tab bar is labels only. Authoring a real
   mark is a design decision alongside the typeface, not a cleanup.
-- **⚠️ Nothing in the client has ever run on a device, and it currently cannot.** Verified by the
-  `react-native-web` component tests, the web bundle, and headless-Chromium passes at 1280 and 390
-  wide. There is no macOS or Android SDK on the machine that built them, so no Simulator or
-  emulator capture exists — **and Expo Go is not a way round it**: the SDK 57 pin is three
-  versions ahead of the newest Expo Go, proven on hardware on 2026-09-01. See the open decision
-  above; this is no longer a scheduling matter.
+- **✅ 2026-09-02 — the client has run on an Android phone, and nothing was found wrong.** An EAS
+  `development` build (dev client, internal distribution, SDK 57) installed and ran; the reviewer
+  found no immediate bugs or major defects. **That is a real result, not an empty one**: it is the
+  first time the 44dp touch band, the safe-area insets, the tab bar and the Hilfiker sweep have
+  been touched by a finger rather than inferred from `react-native-web`.
+
+  **What it does _not_ yet cover**, so nobody reads more into it than it says: iOS entirely (still
+  needs the $99 enrolment); Dynamic Type at large sizes; a 40-appointment day under a real finger;
+  and NFR-1's actual numbers, which are _measured_ targets and were not measured. **NFR-2 cannot
+  be exercised at all until persistence exists** — an airplane-mode suite over an in-memory store
+  proves nothing.
+
+  Day-to-day this needs no rebuild: the dev client loads JS from Metro, and `metro.config.js`
+  watches the workspace root, so edits to `packages/ui` and `packages/core` hot-reload on the
+  phone. **A new build is needed only for native changes** — adding a native module (`expo-sqlite`
+  and AsyncStorage both count, so item 1 will need one), native `app.json` keys, or an SDK bump.
+
 - **"Week" shows three days under 600dp.** Deliberate: seven columns on a 360dp phone leaves ~44dp
   each, which is below a usable target. The header names the span it is actually showing rather
   than claiming a week.
