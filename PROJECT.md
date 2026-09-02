@@ -16,6 +16,29 @@
 > **Golden rule:** commit + push this file after any work; fetch it before any session.
 > A session that changes code but not `PROJECT.md` is incomplete.
 
+Last updated: 2026-09-02 (session end, first sitting, Dev C) — **the RRULE expansion engine
+(FR-5) has landed in `packages/core`**, closing the stream's P0→P1 gap noted below: nothing had
+been delivered since scaffolding. `packages/core/src/recurrence.ts` adds `parseRRule` and
+`expandRecurrence` on top of the existing time-zone layer: FREQ=DAILY/WEEKLY/MONTHLY/YEARLY with
+INTERVAL, COUNT, UNTIL, BYDAY (bare and ordinal, e.g. `2FR`/`-1SU`), BYMONTHDAY (incl. negative),
+BYMONTH and WKST; EXDATE/RDATE; expansion is civil-calendar arithmetic first, resolved to a UTC
+instant last, which is what keeps a recurring event's wall-clock time stable across a DST
+transition (tested against `Europe/Zagreb`'s spring-forward). SECONDLY/MINUTELY/HOURLY and
+BYSETPOS/BYWEEKNO/BYYEARDAY/BYHOUR/BYMINUTE/BYSECOND are deliberately unsupported — parsing one
+throws `UnsupportedRRuleError` rather than silently mis-expanding, matching the solver's own
+"fail loudly" rule. "This and all future" edits and detached instance overrides (`event_exception`)
+are **not** part of this module — they're a layer on top, for a later issue. 42 new tests
+(test-first, CLAUDE.md §3), `packages/core` coverage 100% statements/100% lines/97% branches
+(NFR-8 gate is 90%). Whole-repo `pnpm verify` re-run clean (10/10 turbo tasks, 366 tests).
+**No `recurrence-cases.json` golden file yet** — that 200+-case RFC 5545 conformance suite is the
+next issue below, deliberately separate from the engine itself.
+
+En route, reviewed (not signed off — that needs the actual humans, CLAUDE.md §2) the two
+outstanding frozen-surface merges flagged below: #17's `openapi.yaml` additions and
+`0002_rls_policies.sql`. Both read correctly from a Dev C perspective; neither touches
+`packages/core`/`packages/contracts`. **This does not close the sign-off debt** — it's a diff
+read, not the three-way review the rule requires — but it's one data point toward it.
+
 Last updated: 2026-09-02 (session end, seventh sitting, Dev B) — the event write API, on a
 branch, **not merged**. Dev A's blocked editor-persistence decision ("local store now, or wait for
 the API") is answered: **the API is real now, in both modes.** `services/api` gained
@@ -93,15 +116,12 @@ and until it is installed `@kairos/api`'s whole suite fails to load with
 `Failed to load url @supabase/supabase-js`. That reads exactly like a broken `main` and is not
 one. It has now bitten twice on new-dependency pulls; it is the first thing to try, not the last.
 
-`pnpm verify` = format + lint + typecheck + test. **328 tests, all passing, in every package** —
-279 at the end of the fifth sitting, plus 4 for the tapped month cell in `packages/ui`, 3 for the
-month-to-day wiring on the real screen, 3 guarding `app.json`, 1 on the gutter's width, 2 on the
-header at 320dp, 4 on the press geometry that crashed the web target, and 3 on appearance now
-that Settings is the only place it lives. The web bundle (`build:web`) exports all four routes.
-
-Counted from a run, not from arithmetic: 35 + 10 + 22 + 11 + 33 + 156 + 32. `services/solver`'s
-33 are in the turbo run and always were — pytest just does not print the line the other six do,
-which is worth knowing before someone totals the output and concludes they are missing.
+`pnpm verify` = format + lint + typecheck + test. Re-run in full this sitting (format:check, lint,
+typecheck, test all green, 10/10 turbo tasks): **370 tests, all passing, in every package** —
+`packages/core` 77 (was 35; +42 for `recurrence.ts`, this sitting), `packages/contracts` 10,
+`packages/db` 38, `services/api` 24, `services/solver` 33, `packages/ui` 156, `apps/mobile` 32.
+Counted from this run, not from the arithmetic in older sittings' notes, which had drifted. The
+web bundle (`build:web`) was not re-run this sitting — no client-stream file changed.
 
 **The board is measured, not eyeballed.** `document.scrollWidth` equals the viewport at 320 / 360
 / 390 / 430 / 503 / 520 / 1280, with no element overflowing, verified through CDP device-metrics
@@ -130,7 +150,7 @@ OneDrive pnpm store path, so it is a workstation fix (clone outside OneDrive), n
 
 | Package              | Tests | Covers                                                                                                                    |
 | -------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------- |
-| `packages/core`      | 35    | Time-zone/DST golden files. **100% coverage** — the 90% NFR-8 gate is a build failure.                                    |
+| `packages/core`      | 77    | Time-zone/DST golden files (35) + the RRULE engine (42): parsing, DAILY/WEEKLY/MONTHLY/YEARLY expansion, EXDATE/RDATE, a DST-crossing weekly case. 100%/97% stmt/branch — the 90% NFR-8 gate is a build failure. |
 | `packages/contracts` | 10    | Schema compiles, fixtures validate, OpenAPI parses, operationIds unique.                                                  |
 | `packages/db`        | 38    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                                      |
 | `services/api`       | 24    | Routes, range validation, degraded health (solver **and now Supabase**), 502 when the solver is down.                     |
@@ -150,7 +170,7 @@ and a Metro-level break would otherwise go green.
 | ---------- | ----- | --------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
 | Client     | Dev A | **P2 in progress**    | Shipped on a phone. Persistence next, now unblocked   | Nothing technical — persistence deferred by choice until Dev B's layer settles; signed-in `home_tz`           |
 | Platform   | Dev B | **PR open, unmerged** | Event write API + data layer (`b/p2-event-write-api`) | Dev A + Dev C sign-off on the openapi.yaml change; Apple enrolment (human); Dev C review on the RLS migration |
-| Scheduling | Dev C | scaffolded            | P1 RRULE engine on core                               | —                                                                                                             |
+| Scheduling | Dev C | **P1 in progress**    | RRULE engine done (`c/p1-rrule-engine`); golden-file suite next | —                                                                                                    |
 
 > **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`** (from commit authorship). **Dev C is
 > still unassigned and has committed nothing since P0** — no `c/` branch exists.
@@ -220,12 +240,17 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
      `main`, but Dev C never signed off** (frozen surface, CLAUDE.md §2), and it has **not been
      applied to the live Supabase project**. Both still outstanding.
   4. `[P1]` Generate API types from `openapi.yaml`; add the OpenAPI breaking-change diff to CI.
-- **Scheduling (Dev C):** ⚠️ **nothing delivered since P0 — this is the project's long pole.**
-  Recurrence gates the P1 exit, and P2 then asks for conflict detection, free/busy _and_ the
-  first NL parser. Worth a direct conversation before the phase gate, not at it.
-  1. `[P1][FR-5][NFR-3]` RRULE expansion engine on top of the time-zone layer.
-  2. `[P1][NFR-3]` Grow the golden-file suite from 15 cases to 200+, adding `recurrence-cases.json`.
-  3. `[P4 prep]` Synthetic fixtures: 200-student school, 6-coach club, for benchmarking.
+- **Scheduling (Dev C):** ✅ **RRULE expansion engine landed** (`c/p1-rrule-engine`, open a PR),
+  ending the since-P0 silence flagged in every prior sitting. Recurrence still gates the P1 exit
+  criterion, and P2 then asks for conflict detection, free/busy _and_ the first NL parser.
+  1. `[P1][NFR-3]` Grow the golden-file suite from 15 cases (all in `timezone-cases.json`; there
+     is no `recurrence-cases.json` yet) to 200+ RFC 5545 conformance cases against the engine
+     that just landed. **Start here.**
+  2. `[P4 prep]` Synthetic fixtures: 200-student school, 6-coach club, for benchmarking.
+  3. `[P2 prep]` The month/time-grid civil-date helper duplication debt below
+     (`civilKey`/`civilAt`/`civilDayNumber`/`localDayNumber`) has a natural home next to
+     `recurrence.ts` now that it exists — pull it into `packages/core` when picking up P2
+     conflict detection, not as a detour before it.
 
 ---
 
