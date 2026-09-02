@@ -8,4 +8,5 @@
  * free/busy land in P2.
  */
 export * from './timezone.js';
+export * from './civil-date.js';
 export * from './recurrence.js';

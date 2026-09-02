@@ -19,7 +19,14 @@
  *
  * The caller supplies the first day: a week view decides for itself where its week begins.
  */
-import { instantToZoned, zonedToInstant } from '@kairos/core';
+import {
+  civilAt,
+  civilDayNumber,
+  civilKey,
+  instantToZoned,
+  localDayNumber,
+  zonedToInstant,
+} from '@kairos/core';
 import type { GridEvent, WeekStart } from './month-grid';
 
 export type { GridEvent };
@@ -87,40 +94,7 @@ export interface BuildTimeGridOptions {
 
 const MS_PER_MINUTE = 60_000;
 const MS_PER_HOUR = 3_600_000;
-const MS_PER_DAY = 86_400_000;
 const CIVIL_DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
-
-/** Civil-date arithmetic only: no zone is involved, so UTC is just a convenient calendar. */
-function civilKey(year: number, month: number, day: number): string {
-  return (
-    String(year).padStart(4, '0') +
-    '-' +
-    String(month).padStart(2, '0') +
-    '-' +
-    String(day).padStart(2, '0')
-  );
-}
-
-function civilAt(dayNumber: number): { year: number; month: number; day: number; weekday: number } {
-  const date = new Date(dayNumber * MS_PER_DAY);
-  return {
-    year: date.getUTCFullYear(),
-    month: date.getUTCMonth() + 1,
-    day: date.getUTCDate(),
-    weekday: date.getUTCDay(),
-  };
-}
-
-/** Days since the epoch for a civil date — the index the grid is built on. */
-function civilDayNumber(year: number, month: number, day: number): number {
-  return Date.UTC(year, month - 1, day) / MS_PER_DAY;
-}
-
-/** The civil day an instant falls on, as seen in `timeZone`. */
-function localDayNumber(instantMs: number, timeZone: string): number {
-  const zoned = instantToZoned(instantMs, timeZone);
-  return civilDayNumber(zoned.year, zoned.month, zoned.day);
-}
 
 /**
  * The instant a civil day begins in `timeZone`.
