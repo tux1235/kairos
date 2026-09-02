@@ -10,3 +10,4 @@
 export * from './timezone.js';
 export * from './civil-date.js';
 export * from './recurrence.js';
+export * from './availability.js';
