@@ -6,7 +6,7 @@
  * the same height as its neighbours, an overlap drawn at full width, and "now" carried by a
  * coloured line and nothing else.
  */
-import { cleanup, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { renderBoard } from './board';
 import { GUTTER_WIDTH, TimeGridView, initialScrollMinute } from '../src/calendar/TimeGridView';
@@ -247,5 +247,55 @@ describe('the hour gutter', () => {
     expect(GUTTER_WIDTH).toBeGreaterThanOrEqual(
       RIGHT_OFFSET + WIDEST_BOLD_READING + NOW_LABEL_PADDING,
     );
+  });
+});
+
+describe('a press on open grid', () => {
+  /**
+   * The geometry the whole open-grid tap rests on, at the level where it broke.
+   *
+   * `locationX`/`locationY` are typed as plain numbers but do not exist on the web target —
+   * `react-native-web` calls `onPress` from the DOM `click` handler with a `MouseEvent`. So the
+   * event shape these tests send is the one the browser actually delivers: coordinates, and no
+   * location fields at all.
+   */
+  function column(container: HTMLElement): HTMLElement {
+    const body = container.querySelector('[data-testid="time-grid-body"]');
+    if (body === null) throw new Error('The grid body is not on screen');
+    // The gutter is first; the day columns follow it.
+    const found = body.querySelectorAll<HTMLElement>(':scope > div')[1];
+    if (found === undefined) throw new Error('The grid has no day column');
+    return found;
+  }
+
+  function grid() {
+    return buildTimeGrid({ start: '2026-09-10', dayCount: 1, timeZone: ZAGREB, events: [] });
+  }
+
+  it('resolves the minute under the pointer without a native location reading', () => {
+    const slots: number[] = [];
+    const { container } = renderBoard(
+      <TimeGridView grid={grid()} onSelectSlot={(_column, minute) => slots.push(minute)} />,
+    );
+
+    // jsdom reports a zero rect, so the viewport coordinate is the offset into the column.
+    // 360dp at 72dp an hour is 05:00.
+    fireEvent.click(column(container), { clientX: 40, clientY: 360 });
+
+    expect(slots).toEqual([300]);
+  });
+
+  it('never hands the caller a minute that is not a number', () => {
+    const slots: number[] = [];
+    const { container } = renderBoard(
+      <TimeGridView grid={grid()} onSelectSlot={(_column, minute) => slots.push(minute)} />,
+    );
+
+    // No coordinates and no location fields: nothing here can say where the press landed, and
+    // the honest answer is to do nothing rather than to invent a time. Before the guard this
+    // produced `NaN`, which passed the range check and reached `new Date()` in the editor.
+    fireEvent.click(column(container), { clientX: undefined, clientY: undefined });
+
+    for (const minute of slots) expect(Number.isFinite(minute)).toBe(true);
   });
 });
