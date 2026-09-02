@@ -21,6 +21,28 @@ describe('GET /health', () => {
     expect(body.status).toBe('degraded');
     expect(body.dependencies.solver).toBe('unreachable');
   });
+
+  it('reports the database as skipped when Supabase is not configured', async () => {
+    const response = await app.inject({ method: 'GET', url: '/health' });
+    expect(response.json().dependencies.database).toBe('skipped');
+  });
+
+  it('reports the database as unreachable, and degrades, when Supabase is configured but unreachable', async () => {
+    // Port 1 is never listening, same trick as the solver-unreachable app above.
+    const supabaseApp = buildApp({
+      solverUrl: 'http://127.0.0.1:1',
+      supabaseUrl: 'http://127.0.0.1:1',
+      supabaseAnonKey: 'test-anon-key',
+    });
+    try {
+      const response = await supabaseApp.inject({ method: 'GET', url: '/health' });
+      const body = response.json();
+      expect(body.status).toBe('degraded');
+      expect(body.dependencies.database).toBe('unreachable');
+    } finally {
+      await supabaseApp.close();
+    }
+  });
 });
 
 describe('GET /v1/calendars', () => {

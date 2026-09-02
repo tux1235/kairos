@@ -16,7 +16,10 @@
 > **Golden rule:** commit + push this file after any work; fetch it before any session.
 > A session that changes code but not `PROJECT.md` is incomplete.
 
-Last updated: 2026-09-01 (session end, fourth sitting) — everything is on `main`, linear, one commit per issue.
+Last updated: 2026-09-02 (session end, fifth sitting, Dev B) — everything is on `main`, linear,
+one commit per issue. Pulled Dev A's P2 work first (event editor, day/week views, Station Time
+redesign — see below); this sitting then did two small Platform-stream fixes on top: a
+`.gitattributes` fix and Supabase wiring into the API health check (detail further down).
 **PR #7 is merged**, so the `apps/mobile` screen harness is on `main`. **Dev A's event editor is
 built** on branch `a/p2-event-editor`: the board is writable — create, edit and delete, from a
 sheet over the grid, with the 18dp tap-target problem solved by a touch band rather than by
@@ -55,25 +58,32 @@ Dev C's recurrence suite. **Dev A's P1 build work is done; the exit is cross-str
 
 ### What is actually verified green
 
-`pnpm verify` = format + lint + typecheck + test. **277 tests, all passing** — 227 at the end of
-the last sitting, plus 41 for the editor and its primitives in `packages/ui` and 9 more for the
-editor loop on the real screen. Lint, typecheck, `pnpm test` and
-the web bundle are all green. ⚠️ **`pnpm format:check` fails repo-wide (67 files) on a Windows
-checkout** — unchanged from last session: that is the pre-existing missing-`.gitattributes` debt
-listed below, not new breakage; files touched this session are LF and pass Prettier individually.
-Note what this costs: `pnpm format:check` is the **first** step of `pnpm verify`, so on Windows
-`pnpm verify` never reaches lint, typecheck or test at all. Run the four separately until Dev B's
-`.gitattributes` lands.
+`pnpm verify` = format + lint + typecheck + test. **279 tests, all passing** in every package
+except `apps/mobile` (see below) — 227 at the end of the P2 sitting, plus 41 for the editor and
+its primitives in `packages/ui`, 9 more for the editor loop on the real screen, and 2 more this
+sitting for the API's Supabase health check. **`pnpm format:check` now passes on a Windows
+checkout** — Dev B's `.gitattributes` (`* text=auto eol=lf`) landed this sitting and the working
+tree was renormalized, so `pnpm verify`'s first step no longer blocks lint/typecheck/test on
+Windows (see debt, now resolved). Lint and typecheck are green repo-wide (confirmed after a fresh
+`pnpm install`, needed because Dev A's P2 pull added new deps this machine hadn't installed yet).
 
-| Package              | Tests | Covers                                                                                                |
-| -------------------- | ----- | ----------------------------------------------------------------------------------------------------- |
-| `packages/core`      | 35    | Time-zone/DST golden files. **100% coverage** — the 90% NFR-8 gate is a build failure.                |
-| `packages/contracts` | 10    | Schema compiles, fixtures validate, OpenAPI parses, operationIds unique.                              |
-| `packages/db`        | 22    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                  |
-| `services/api`       | 9     | Routes, range validation, degraded health, 502 when the solver is down.                               |
-| `services/solver`    | 33    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle.                  |
-| `packages/ui`        | 148   | The views, the week-start rule, a11y, **both palettes**, theme, **the editor and the 44dp hit test**. |
-| `apps/mobile`        | 20    | The calendar screen: which view opens, the week-start snap, paging, **the edit loop**.                |
+⚠️ **`apps/mobile`'s test run fails to resolve `react-native-safe-area-context` from
+`app/index.tsx`** (`calendar-screen.test.tsx`, `event-editor.test.tsx`) on this Windows/OneDrive
+checkout, even though the package is declared and present in `node_modules` (pnpm symlinks it via
+its long OneDrive-path store). **Not investigated further — `apps/mobile` is Dev A's stream
+(CLAUDE.md §1)** and this looks environment-specific (OneDrive path with spaces) rather than a
+code regression, since nothing in `apps/mobile` or `packages/ui` changed this sitting. Flag for
+Dev A to confirm on a non-OneDrive checkout before treating it as real.
+
+| Package              | Tests | Covers                                                                                                                            |
+| -------------------- | ----- | --------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/core`      | 35    | Time-zone/DST golden files. **100% coverage** — the 90% NFR-8 gate is a build failure.                                            |
+| `packages/contracts` | 10    | Schema compiles, fixtures validate, OpenAPI parses, operationIds unique.                                                          |
+| `packages/db`        | 22    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                                              |
+| `services/api`       | 11    | Routes, range validation, degraded health (solver **and now Supabase**), 502 when the solver is down.                             |
+| `services/solver`    | 33    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle.                                              |
+| `packages/ui`        | 148   | The views, the week-start rule, a11y, **both palettes**, theme, **the editor and the 44dp hit test**.                             |
+| `apps/mobile`        | 20    | The calendar screen: which view opens, the week-start snap, paging, **the edit loop**. ⚠️ not green on this checkout — see above. |
 
 **The web bundle is now a CI step.** `pnpm --filter @kairos/mobile build:web` bundles every
 route and statically renders it; CI runs it after `pnpm test`, because `pnpm test` never bundles
@@ -83,11 +93,11 @@ and a Metro-level break would otherwise go green.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status             | Now working on                                          | Blocked by                                  |
-| ---------- | ----- | ------------------ | ------------------------------------------------------- | ------------------------------------------- |
-| Client     | Dev A | **P2 in progress** | Editor done; the board is writable. Persistence next    | Dev B — signed-in `home_tz` for the P1 exit |
-| Platform   | Dev B | in progress        | P1 Supabase live, Google auth verified; Apple auth next | Dev C review on the RLS migration           |
-| Scheduling | Dev C | scaffolded         | P1 RRULE engine on core                                 | —                                           |
+| Stream     | Owner | Status             | Now working on                                            | Blocked by                                                 |
+| ---------- | ----- | ------------------ | --------------------------------------------------------- | ---------------------------------------------------------- |
+| Client     | Dev A | **P2 in progress** | Editor done; the board is writable. Persistence next      | Dev B — signed-in `home_tz` for the P1 exit                |
+| Platform   | Dev B | in progress        | Supabase wired into `/health`; OpenAPI types/CI diff next | Apple enrolment (human); Dev C review on the RLS migration |
+| Scheduling | Dev C | scaffolded         | P1 RRULE engine on core                                   | —                                                          |
 
 > **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`** (from commit authorship). **Dev C is
 > still unassigned and has committed nothing since P0** — no `c/` branch exists.
@@ -132,9 +142,15 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
   1. `[P1][FR-1]` Supabase project + auth. **Partly done:** project live at
      `izeepfiekmtttktvrqvp.supabase.co`; magic link (on by default) and Google both confirmed
      working — `/auth/v1/settings` reports `google: true`, and `/auth/v1/authorize?provider=google`
-     302s to `accounts.google.com` with the right `client_id`/`redirect_uri`. **Remaining:**
-     Apple Sign In (needs a paid Apple Developer enrollment — human task), and wiring
-     `SUPABASE_URL` / `SUPABASE_ANON_KEY` into `services/api` (not started, no code changed yet).
+     302s to `accounts.google.com` with the right `client_id`/`redirect_uri`. **`SUPABASE_URL` /
+     `SUPABASE_ANON_KEY` are now wired into `services/api`'s `/health` check** (2026-09-02): when
+     both are set, `/health` pings the project's PostgREST root with the anon key and reports
+     `dependencies.database` as `ok`/`unreachable` instead of the old hardcoded `'skipped'`; unset
+     stays `'skipped'`. This is a health check only — no `/v1/me` or auth middleware exists yet,
+     and none was added, because exposing the signed-in user (e.g. `home_tz`) needs a new endpoint
+     in `packages/contracts/openapi.yaml`, a frozen surface requiring all-three sign-off (CLAUDE.md
+     §2). **That sign-off conversation is the real next step for Dev A's blocked `home_tz` item.**
+     **Still remaining:** Apple Sign In (needs a paid Apple Developer enrolment — human task).
   2. `[P1][NFR-10]` `0002_rls_policies.sql` — RLS + policies for all six P0 tables. **Merged to
      `main`, but Dev C never signed off** (frozen surface, CLAUDE.md §2), and it has **not been
      applied to the live Supabase project**. Both still outstanding.
@@ -397,9 +413,6 @@ were all created at P0 and are unchanged since; the files and git hold the detai
 - **No OpenAPI breaking-change diff in CI yet** (SSD §8.4 asks for one). Dev B, P1.
 - **Client types are not generated from `openapi.yaml`.** Hand-written types in
   `packages/contracts/src/types.ts` are kept honest by a drift test, not by codegen.
-- **No `.gitattributes`.** Windows checkouts (`core.autocrlf=true`, the Git default) get CRLF
-  everywhere, so `pnpm format:check` can fail repo-wide against Prettier's LF default. Reproduces
-  on a clean clone. Fix: a repo-root `.gitattributes` (`* text=auto eol=lf`). Dev B.
 - **`0002_rls_policies.sql` needs Supabase, not vanilla Postgres** — its policies call `auth.uid()`,
   which `infra/docker-compose.yml`'s plain `postgres:16-alpine` does not have. Covered by
   string-based hygiene tests only; it has **not** been applied to the real project yet

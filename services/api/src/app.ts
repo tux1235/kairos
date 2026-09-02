@@ -5,6 +5,9 @@ import type { SolveRequest, ValidateResult } from '@kairos/contracts';
 export interface BuildOptions {
   /** Base URL of the solver service. Requests are proxied, never re-implemented here. */
   solverUrl?: string;
+  /** Supabase project URL, e.g. https://xyz.supabase.co. Health-checked only — no queries yet. */
+  supabaseUrl?: string;
+  supabaseAnonKey?: string;
   logger?: boolean;
 }
 
@@ -14,27 +17,54 @@ function problem(title: string, status: number, detail?: string) {
   return { title, status, ...(detail === undefined ? {} : { detail }) };
 }
 
+async function checkSolver(solverUrl: string): Promise<'ok' | 'unreachable'> {
+  try {
+    const response = await fetch(new URL('/health', solverUrl), {
+      signal: AbortSignal.timeout(1000),
+    });
+    return response.ok ? 'ok' : 'unreachable';
+  } catch {
+    return 'unreachable';
+  }
+}
+
+async function checkDatabase(
+  supabaseUrl: string | undefined,
+  supabaseAnonKey: string | undefined,
+): Promise<'ok' | 'unreachable' | 'skipped'> {
+  // P0 served the seed from @kairos/db in-process; Postgres (via Supabase) arrives in P1, and
+  // this stays 'skipped' rather than 'unreachable' until both env vars are actually configured.
+  if (!supabaseUrl || !supabaseAnonKey) return 'skipped';
+  try {
+    const response = await fetch(new URL('/rest/v1/', supabaseUrl), {
+      headers: { apikey: supabaseAnonKey },
+      signal: AbortSignal.timeout(1000),
+    });
+    // PostgREST answers 200 at its root with no table requested; anything else means the
+    // project or the key is wrong.
+    return response.ok ? 'ok' : 'unreachable';
+  } catch {
+    return 'unreachable';
+  }
+}
+
 export function buildApp(options: BuildOptions = {}): FastifyInstance {
   const app = Fastify({ logger: options.logger ?? false });
   const solverUrl = options.solverUrl ?? process.env.KAIROS_SOLVER_URL ?? 'http://127.0.0.1:8000';
+  const supabaseUrl = options.supabaseUrl ?? process.env.SUPABASE_URL;
+  const supabaseAnonKey = options.supabaseAnonKey ?? process.env.SUPABASE_ANON_KEY;
 
   app.get('/health', async () => {
-    let solver: 'ok' | 'unreachable' = 'unreachable';
-    try {
-      const response = await fetch(new URL('/health', solverUrl), {
-        signal: AbortSignal.timeout(1000),
-      });
-      if (response.ok) solver = 'ok';
-    } catch {
-      solver = 'unreachable';
-    }
+    const [solver, database] = await Promise.all([
+      checkSolver(solverUrl),
+      checkDatabase(supabaseUrl, supabaseAnonKey),
+    ]);
 
     return {
-      status: solver === 'ok' ? 'ok' : 'degraded',
+      status: solver === 'ok' && database !== 'unreachable' ? 'ok' : 'degraded',
       service: 'api',
       version: API_VERSION,
-      // P0 serves the seed from @kairos/db in-process; Postgres arrives in P1.
-      dependencies: { solver, database: 'skipped' },
+      dependencies: { solver, database },
     };
   });
 
