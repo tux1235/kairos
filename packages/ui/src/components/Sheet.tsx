@@ -24,6 +24,16 @@ export interface SheetProps {
    * sheet already has the provider, so it hands the number over.
    */
   bottomInset?: number;
+  /**
+   * Whether the form itself scrolls. `false` hands every vertical drag to whatever is inside it.
+   *
+   * The sheet holds a wheel, and a wheel is a scroller. Two scrollers stacked on one axis is an
+   * arbitration the platforms answer differently — Android gives the gesture to the parent
+   * outright — so while a picker is open the sheet stops competing for it. The form has nothing
+   * to scroll to in that moment anyway: the picker opened in the row the user just pressed, and
+   * the actions are in the footer, which never scrolled.
+   */
+  scrollEnabled?: boolean;
 }
 
 /**
@@ -50,6 +60,7 @@ export function Sheet({
   children,
   footer,
   bottomInset = 0,
+  scrollEnabled = true,
 }: SheetProps) {
   const colour = useColour();
   const reducedMotion = useReducedMotion();
@@ -113,9 +124,11 @@ export function Sheet({
           {/* The form scrolls; the footer does not. On a 390dp phone with the keyboard up there
               is not enough sheet left for the action to be somewhere the user has to find. */}
           <ScrollView
+            testID="sheet-content"
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
+            scrollEnabled={scrollEnabled}
           >
             {children}
           </ScrollView>

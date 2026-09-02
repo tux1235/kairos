@@ -9,6 +9,7 @@ import { Text } from '../components/Text';
 import { useColour } from '../theme';
 import { spacing } from '../tokens';
 import { DateWheel, TimeWheel } from './DateTimeWheels';
+import { clockFormat } from './clock';
 import {
   DEFAULT_DURATION_MINUTES,
   endTime,
@@ -69,10 +70,7 @@ export function EventEditor({
   // closing the sheet, and the caller has no use for it.
   const [open, setOpen] = useState<OpenRow>(null);
 
-  const clock = useMemo(
-    () => new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone }),
-    [locale, timeZone],
-  );
+  const clock = useMemo(() => clockFormat(locale, timeZone), [locale, timeZone]);
   const dayLabel = useMemo(
     () =>
       new Intl.DateTimeFormat(locale, {
@@ -108,6 +106,9 @@ export function EventEditor({
       title={draft.id === null ? 'New event' : 'Edit event'}
       onDismiss={onDismiss}
       bottomInset={bottomInset}
+      // A wheel is a scroller inside a scroller; while one is open the sheet stops competing for
+      // the drag, which is what makes a spin reach the wheel at all on Android.
+      scrollEnabled={showing === null}
       footer={
         <>
           {onDelete === undefined ? null : (

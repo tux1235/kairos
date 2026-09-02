@@ -10,7 +10,7 @@ import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { renderBoard } from './board';
 import { GUTTER_WIDTH, TimeGridView, initialScrollMinute } from '../src/calendar/TimeGridView';
-import { spacing, typography } from '../src/tokens';
+import { CAPS_LETTER_SPACING, spacing, typography } from '../src/tokens';
 import { buildTimeGrid } from '../src/calendar/time-grid';
 import type { GridEvent } from '../src/calendar/month-grid';
 
@@ -230,6 +230,78 @@ describe('TimeGridView', () => {
   });
 });
 
+describe('an all-day event', () => {
+  const holiday = event({
+    id: 'h',
+    title: 'Public holiday',
+    // A whole local day: 1 Nov 2026 is CET (+1).
+    startMs: Date.parse('2026-10-31T23:00:00.000Z'),
+    endMs: Date.parse('2026-11-01T23:00:00.000Z'),
+    allDay: true,
+  });
+
+  /**
+   * The band was a display case: turning an event all-day moved it out of the grid and into a
+   * chip that took no touches, so the All-day switch was a one-way door out of its own editor.
+   */
+  it('is a button, and reports itself the way a timed block does', () => {
+    const selected: string[][] = [];
+    renderBoard(
+      <TimeGridView
+        grid={grid('2026-11-01', 1, [holiday])}
+        onSelectEvents={(events) => selected.push(events.map((it) => it.id))}
+        locale="en-GB"
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Public holiday, all day' }));
+    expect(selected).toEqual([['h']]);
+  });
+
+  it('is inert, and says so, on a grid with nowhere for a press to lead', () => {
+    renderBoard(<TimeGridView grid={grid('2026-11-01', 1, [holiday])} locale="en-GB" />);
+
+    const chip = screen.getByLabelText('Public holiday, all day');
+    expect(chip.getAttribute('role')).not.toBe('button');
+  });
+});
+
+describe('the rule down a column', () => {
+  /**
+   * The bench, the all-day band and the grid are three stacked rows of the same seven columns,
+   * and the line down a day has to run through all three. It did not: the header drew a neutral
+   * hairline even on today, the all-day band drew nothing except on today, and only the body
+   * drew today's cord — so the line broke twice on its way from the date to the grid.
+   */
+  it('is the same rule in the header, the all-day band and the body', () => {
+    const holiday = event({
+      id: 'h',
+      title: 'Public holiday',
+      startMs: Date.parse('2026-10-31T23:00:00.000Z'),
+      endMs: Date.parse('2026-11-01T23:00:00.000Z'),
+      allDay: true,
+    });
+    const { container } = renderBoard(
+      <TimeGridView grid={grid('2026-11-01', 3, [holiday])} todayKey="2026-11-02" locale="en-GB" />,
+    );
+
+    const edge = (node: HTMLElement) => {
+      const style = getComputedStyle(node);
+      return [style.borderLeftWidth, style.borderLeftColor].join(' ');
+    };
+    const header = labelled(container, '2026-11-02');
+    const body = container.querySelector('[data-testid="time-grid-body"]') as HTMLElement;
+    // The gutter is first in both the band and the body; the three day columns follow it.
+    const allDayCell = header.parentElement?.nextElementSibling?.children[2] as HTMLElement;
+    const column = body.children[2] as HTMLElement;
+
+    expect(edge(header)).toBe(edge(column));
+    expect(edge(allDayCell)).toBe(edge(column));
+    // And a day that is not today carries the *other* rule, or the cord would mark nothing.
+    expect(edge(labelled(container, '2026-11-01'))).not.toBe(edge(header));
+  });
+});
+
 describe('initialScrollMinute', () => {
   /** Where the reading for that hour would be drawn, relative to the top of the viewport. */
   const labelTopAt = (offsetMinute: number, hour: number) =>
@@ -318,16 +390,51 @@ describe('the hour gutter', () => {
    * scale: state the requirement independently, and let the constant fail against it.
    */
   it('holds the widest clock reading at the weight the now rail draws it in', () => {
-    // Measured in Chrome at `typography.caption` (11px, 0.2 tracking): "12:00 AM" is 47.7dp at
-    // weight 400 and 51.2dp at weight 700. The now reading is the bold one, and it is the only
-    // label in the gutter that also pads its own ground.
-    const WIDEST_BOLD_READING = 52;
+    // Measured in Chrome at `typography.caption` (11px, 0.2 tracking): "12:00 AM" was 47.7dp at
+    // weight 400 and 51.2dp at weight 700. `clock.ts` dropped the day period, so the reading is
+    // now that string's first five glyphs — the digits are tabular, so "23:00" and "00:00" are
+    // the width of "12:00" exactly, about 32dp bold once " AM" comes off. The now reading is the
+    // bold one, and it is the only label in the gutter that also pads its own ground.
+    const WIDEST_BOLD_READING = 36;
     const RIGHT_OFFSET = spacing.xs;
     const NOW_LABEL_PADDING = 2 * 2;
 
     expect(GUTTER_WIDTH).toBeGreaterThanOrEqual(
       RIGHT_OFFSET + WIDEST_BOLD_READING + NOW_LABEL_PADDING,
     );
+  });
+
+  /**
+   * And the reason it did **not** shrink to fit that reading.
+   *
+   * The clock stopped being the widest thing in the gutter when it lost its day period, but the
+   * gutter has a second tenant: the band label above the grid, in tracked caps, naming a whole
+   * row rather than one line. Sizing to the clock alone truncates it to `ALL-…`. This is the
+   * constraint that is actually binding now, so it is the one stated here.
+   */
+  it('also holds the band label the all-day row is named by', () => {
+    // Seven caps glyphs at `typography.caption` with `CAPS_LETTER_SPACING`: ~46dp of letterforms
+    // plus 7 × 0.9 of tracking. Same technique as above — the requirement is stated
+    // independently and the constant is made to fail against it.
+    const BAND_LABEL = 46 + 7 * CAPS_LETTER_SPACING;
+
+    expect(GUTTER_WIDTH).toBeGreaterThanOrEqual(BAND_LABEL + spacing.xs);
+    // It is on screen whole, which is the failure the arithmetic is standing in for.
+    renderBoard(
+      <TimeGridView
+        grid={grid('2026-11-01', 7, [
+          event({
+            id: 'h',
+            title: 'Public holiday',
+            startMs: Date.parse('2026-10-31T23:00:00.000Z'),
+            endMs: Date.parse('2026-11-01T23:00:00.000Z'),
+            allDay: true,
+          }),
+        ])}
+        locale="en-GB"
+      />,
+    );
+    expect(screen.getByText('All-day')).toBeTruthy();
   });
 
   it('pins the midnight reading inside the body instead of over the day headers', () => {

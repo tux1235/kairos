@@ -130,6 +130,22 @@ describe('editing', () => {
     expect(reading('Start time', '15:00').getAttribute('aria-expanded')).toBe('false');
   });
 
+  /**
+   * A wheel is a scroller, and it opens inside the sheet's own scroller. Two of them stacked on
+   * one axis is an arbitration the platforms answer differently, and Android answers it by
+   * giving the drag to the parent — so on a phone the wheel never moved and tapping a row, one
+   * value at a time, was the only way to set a time. The sheet stops competing while a picker is
+   * open; the wheel's own half is `nestedScrollEnabled`, which jsdom cannot see.
+   */
+  it('stops scrolling itself while a picker is open, so the spin reaches the wheel', () => {
+    open(newDraft());
+    const form = () => screen.getByTestId('sheet-content');
+
+    expect(getComputedStyle(form()).overflowY).not.toBe('hidden');
+    fireEvent.click(reading('Start time', '15:00'));
+    expect(getComputedStyle(form()).overflowY).toBe('hidden');
+  });
+
   it('sets the start to the minute, which the quarter-hour stepper could not', () => {
     const draft = newDraft();
     const { onChange } = open(draft);

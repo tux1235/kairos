@@ -1,4 +1,4 @@
-import { Wheel, WheelGroup } from '../components/Wheel';
+import { Wheel, WheelGroup, WheelSeparator } from '../components/Wheel';
 import {
   dateFieldOrder,
   dayOptions,
@@ -21,11 +21,15 @@ export interface TimeWheelProps {
 /**
  * Hour and minute, set the way a phone sets an alarm.
  *
- * Two columns rather than three: the hour column is read in the viewer's own clock, so a
- * 12-hour locale sees `09 AM` on the hour wheel and has no separate day period to spin.
+ * Two columns rather than three, and **one reading across them**: `00`–`23` against `00`–`59`,
+ * facing each other across a fixed colon, exactly as `clock.ts` writes the same time everywhere
+ * else on the board. There is no day period to spin, and the hour column is not an `Intl` hour —
+ * a 12-hour locale used to put `09 AM` above a bare `00`, so the two columns answered different
+ * questions and the pair stopped reading as a time at all.
  *
- * They **face each other** rather than each centring in half the sheet. Two centred columns on a
- * 390dp phone put the hour and its own minute 300dp apart, which is two readings, not one time.
+ * The colon is the reason they read as one. It is the still point: the digits spin past it and it
+ * does not move, which is what a clock looks like. Two centred columns on a 390dp phone put an
+ * hour and its own minute 300dp apart with nothing between them — two readings, not one time.
  */
 export function TimeWheel({ label, value, onChange, locale }: TimeWheelProps) {
   return (
@@ -37,6 +41,7 @@ export function TimeWheel({ label, value, onChange, locale }: TimeWheelProps) {
         onChange={(hour) => onChange({ ...value, hour })}
         align="end"
       />
+      <WheelSeparator label=":" />
       <Wheel
         label={`${label} minute`}
         options={minuteOptions(locale)}

@@ -4,6 +4,29 @@ import { Text } from './Text';
 import { useColour } from '../theme';
 import { duration, radius, spacing, wash } from '../tokens';
 
+/**
+ * The rule around the group — and the reason the indicator has to subtract it.
+ *
+ * `onLayout` reports the **border box**, and the indicator is positioned inside the border, so a
+ * cell measured as `width / options.length` is one border wider than the cell it is meant to
+ * cover and starts one border further along for every segment past the first. At three segments
+ * the live cell's fill overhung the next one by 2dp — enough that WEEK visibly bled into MONTH,
+ * which is exactly where a person looks to check which view they are in.
+ */
+const GROUP_BORDER = 1;
+
+/**
+ * One cell's width, from the group's own measured box.
+ *
+ * Exported because it is the whole of the arithmetic and jsdom cannot reach the rest of it:
+ * `onLayout` is a `ResizeObserver` on the web target, which does not exist in the test
+ * environment, so the indicator is never measured and never drawn there. Same seam as
+ * `wheel-geometry.ts` — the sum is asserted where it can be, and the drawing is the device pass.
+ */
+export function segmentWidth(groupWidth: number, count: number): number {
+  return (groupWidth - 2 * GROUP_BORDER) / count;
+}
+
 export interface SegmentedOption<T extends string> {
   value: T;
   label: string;
@@ -75,7 +98,9 @@ export function Segmented<T extends string>({
       accessibilityRole="tablist"
       accessibilityLabel={label}
       style={[styles.group, { borderColor: colour.border, backgroundColor: colour.surface }]}
-      onLayout={(event) => setCellWidth(event.nativeEvent.layout.width / options.length)}
+      onLayout={(event) =>
+        setCellWidth(segmentWidth(event.nativeEvent.layout.width, options.length))
+      }
     >
       {cellWidth > 0 ? (
         <Animated.View
@@ -126,7 +151,7 @@ export function Segmented<T extends string>({
 const styles = StyleSheet.create({
   group: {
     flexDirection: 'row',
-    borderWidth: 1,
+    borderWidth: GROUP_BORDER,
     // End caps, like every other pressable member. The group is one bar with the live segment
     // loaded inside it; `overflow: 'hidden'` is what lets the indicator take the cap's shape at
     // either end without a second radius to keep in step.

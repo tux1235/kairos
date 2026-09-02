@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { Animated, Pressable, StyleSheet } from 'react-native';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import type { PressableProps } from 'react-native';
 import { Text } from './Text';
 import { useColour } from '../theme';
@@ -8,9 +8,22 @@ import { PRESS_SCALE, pressSpring, radius, spacing, wash } from '../tokens';
 
 export type ButtonVariant = 'primary' | 'quiet' | 'danger';
 
+/**
+ * A button that carries a drawn arm instead of a word: the two pager controls, and nothing else.
+ *
+ * The world has no icon set and does not want one — a destination is never carried by a glyph.
+ * These two are not destinations. They are *direction*, which is the one thing an arrow says
+ * faster than a word does, and the pager is a row of three controls on a 320dp phone where
+ * `PREV`/`NEXT` spent the width the view switcher beside them needed.
+ */
+export type ButtonIcon = 'previous' | 'next';
+
 export interface ButtonProps extends Omit<PressableProps, 'children' | 'style'> {
+  /** Always required. With an `icon` it is the accessible name rather than the visible one. */
   label: string;
   variant?: ButtonVariant;
+  /** Draws a chevron in place of the label. The label still names the control to a reader. */
+  icon?: ButtonIcon;
 }
 
 /**
@@ -38,7 +51,7 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
  * State is carried by the label and the pressed/disabled affordances, not by colour alone
  * (NFR-6), and the hit area is 44pt tall so it clears the minimum touch target.
  */
-export function Button({ label, variant = 'primary', disabled, ...rest }: ButtonProps) {
+export function Button({ label, variant = 'primary', icon, disabled, ...rest }: ButtonProps) {
   const colour = useColour();
   const reducedMotion = useReducedMotion();
   const load = useRef(new Animated.Value(0)).current;
@@ -47,6 +60,13 @@ export function Button({ label, variant = 'primary', disabled, ...rest }: Button
   const [pressed, setPressed] = useState(false);
   const primary = variant === 'primary';
   const danger = variant === 'danger';
+  const ink = disabled
+    ? colour.textMuted
+    : primary
+      ? colour.onField
+      : danger
+        ? colour.danger
+        : colour.text;
 
   const give = (to: number) => {
     if (reducedMotion) return;
@@ -56,6 +76,7 @@ export function Button({ label, variant = 'primary', disabled, ...rest }: Button
   return (
     <AnimatedPressable
       accessibilityRole="button"
+      accessibilityLabel={icon === undefined ? undefined : label}
       accessibilityState={{ disabled: disabled === true }}
       disabled={disabled}
       onPressIn={() => {
@@ -68,6 +89,7 @@ export function Button({ label, variant = 'primary', disabled, ...rest }: Button
       }}
       style={[
         styles.base,
+        icon !== undefined && styles.iconOnly,
         // The wash is the plate's own material, so it is applied before the pressed and disabled
         // grounds — both of them flat, because a member under load, or carrying none, is not lit
         // along its length.
@@ -100,14 +122,64 @@ export function Button({ label, variant = 'primary', disabled, ...rest }: Button
           and slack ink. It is not the plate dimmed — and it is deliberately the *lightest* thing
           in a row of controls, because a filled grey pill among two hairline ones reads as the
           heaviest control on the row, which is a strange thing for the unavailable one to be. */}
-      <Text
-        variant="label"
-        tone={disabled ? 'muted' : primary ? 'onField' : danger ? 'danger' : 'default'}
-        caps
-      >
-        {label}
-      </Text>
+      {icon === undefined ? (
+        <Text
+          variant="label"
+          tone={disabled ? 'muted' : primary ? 'onField' : danger ? 'danger' : 'default'}
+          caps
+        >
+          {label}
+        </Text>
+      ) : (
+        <Chevron direction={icon} ink={ink} />
+      )}
     </AnimatedPressable>
+  );
+}
+
+/**
+ * The arm the chevron is cut from, and the weight it is cut at.
+ *
+ * A **drawn** mark, not a glyph: `‹` and `›` are whatever the platform sans decides they
+ * are — three faces, three weights, three optical sizes, none of them this world's. Two borders
+ * of a square rotated a quarter turn is one stroke this file controls, and 2dp is the rod weight
+ * the board header and the sheet's own top edge are already closed with.
+ */
+const CHEVRON = 10;
+const CHEVRON_STROKE = 2;
+/**
+ * Half the width the rotated arm actually draws, so the mark sits on the button's centre.
+ *
+ * A square's top and right borders rotated 45° put their vertex a half-diagonal to one side
+ * of the box centre and both open ends on it, so the ink occupies only half the box's width. The
+ * box centres; the ink would not, and a 3.5dp list to one side is plain to see on a 44dp control.
+ * Rounded to the half-dp: `CHEVRON / 2 * Math.SQRT1_2` is 3.54.
+ */
+const CHEVRON_NUDGE = 3.5;
+
+interface ChevronProps {
+  direction: ButtonIcon;
+  ink: string;
+}
+
+/** The arm itself. Decorative — the button it sits in carries the name. */
+function Chevron({ direction, ink }: ChevronProps) {
+  const next = direction === 'next';
+  return (
+    <View
+      aria-hidden
+      style={[
+        styles.chevron,
+        {
+          borderColor: ink,
+          // Rotate first, then slide: the transforms compose right to left, as in CSS.
+          transform: [
+            { translateX: next ? -CHEVRON_NUDGE : CHEVRON_NUDGE },
+            { rotate: next ? '45deg' : '-135deg' },
+          ],
+        },
+      ]}
+    />
   );
 }
 
@@ -119,5 +191,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
+  },
+  // A square target for a square mark, still clearing the 44dp floor on its own.
+  iconOnly: { minWidth: 44, paddingHorizontal: spacing.sm },
+  chevron: {
+    width: CHEVRON,
+    height: CHEVRON,
+    borderTopWidth: CHEVRON_STROKE,
+    borderRightWidth: CHEVRON_STROKE,
   },
 });

@@ -33,26 +33,28 @@ export function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
 }
 
-/** The 24 hours of a day, read the way the viewer's locale reads a clock. */
+/**
+ * `00` … `23` and `00` … `59`, as `clock.ts` writes them everywhere else.
+ *
+ * Zero-padded numbers rather than a formatted hour, which is what removes the day period: an
+ * `Intl` hour in a 12-hour locale reads `09 AM`, so the hour column carried a word the minute
+ * column had no answer to and the two stopped reading as one time. Padded to two digits for the
+ * same reason every time in this product is — a column of readings that changes width as it
+ * spins is the one thing a timetable may never do.
+ */
+function twoDigitOptions(count: number, locale?: string): WheelOption[] {
+  const digits = new Intl.NumberFormat(locale, { minimumIntegerDigits: 2, useGrouping: false });
+  return Array.from({ length: count }, (_, value) => ({ value, label: digits.format(value) }));
+}
+
+/** The 24 hours of a day, `00` to `23`. */
 export function hourOptions(locale?: string): WheelOption[] {
-  // `hour: '2-digit'` is the same reading the board and the grid are set in: `09` where the
-  // locale is 24-hour, `09 AM` where it is 12-hour. A 12-hour locale therefore gets one column
-  // of 24 unambiguous rows rather than a separate AM/PM column — one fewer thing to spin, and
-  // no way to land on a time that means two different hours.
-  const clock = new Intl.DateTimeFormat(locale, { hour: '2-digit', timeZone: 'UTC' });
-  return Array.from({ length: 24 }, (_, hour) => ({
-    value: hour,
-    label: clock.format(Date.UTC(2021, 0, 1, hour)),
-  }));
+  return twoDigitOptions(24, locale);
 }
 
 /** Every minute of the hour. The whole point of the wheel: 15-minute steps are not a unit of time. */
 export function minuteOptions(locale?: string): WheelOption[] {
-  const digits = new Intl.NumberFormat(locale, { minimumIntegerDigits: 2, useGrouping: false });
-  return Array.from({ length: 60 }, (_, minute) => ({
-    value: minute,
-    label: digits.format(minute),
-  }));
+  return twoDigitOptions(60, locale);
 }
 
 /** The days that month actually has — 28, 29, 30 or 31 of them. */

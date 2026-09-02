@@ -150,7 +150,7 @@ describe('the dense day', () => {
     renderScreen(<CalendarScreen />, DESKTOP);
     // Thursday 17 September is the fixture's forty-appointment day: back-to-back quarter-hour
     // slots from 09:00, each drawn 18dp tall.
-    press('Next');
+    press(/^Next /);
 
     const slots = blockNames().filter((name) => name.startsWith('Parent slot'));
     expect(slots.length).toBeGreaterThan(30);

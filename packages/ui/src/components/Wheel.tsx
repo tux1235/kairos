@@ -91,7 +91,17 @@ export function Wheel({ label, options, value, onChange, align = 'center' }: Whe
         // is the same code path that reads the value, so the two cannot disagree about where
         // the wheel came to rest.
         snapToInterval={WHEEL_ITEM_HEIGHT}
-        decelerationRate="fast"
+        // **The wheel is inside the sheet's own scroller.** On Android a nested `ScrollView` does
+        // not receive a drag at all unless it says so: the parent claims the gesture, the wheel
+        // never moves, and the rows underneath are left as the only way to change a value — which
+        // is a wheel you can only tap, one row at a time. `scrollEnabled` on the sheet closes the
+        // other half of it (`Sheet`'s own `scrollEnabled`, set while a picker is open).
+        nestedScrollEnabled
+        // `normal` (0.998) rather than `fast` (0.99): the same flick carries roughly ten times as
+        // far, which is what makes a spin worth doing. A picker that stops within two rows of the
+        // finger however hard it is thrown is a stepper wearing a wheel's clothes, and crossing an
+        // hour on the minute column would take six flicks.
+        decelerationRate="normal"
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
         contentContainerStyle={styles.list}
@@ -194,6 +204,29 @@ function clearSettle(settle: { current: ReturnType<typeof setTimeout> | null }) 
   settle.current = null;
 }
 
+export interface WheelSeparatorProps {
+  /** What joins the two columns. A colon, on the one control that has two. */
+  label: string;
+}
+
+/**
+ * The fixed mark between two columns of one value.
+ *
+ * Set on the band's own line and never moved: an hour spinning past a still colon is a clock,
+ * and two columns with a gap between them is a pair of lists. It is `aria-hidden` and reachable
+ * by nothing — the rows either side carry their own names (`Start time hour, 09`), and a reader
+ * meeting a lone `:` between two lists would be told less than it already knows.
+ */
+export function WheelSeparator({ label }: WheelSeparatorProps) {
+  return (
+    <View aria-hidden style={styles.separator}>
+      <Text variant="heading" numeric>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
 export interface WheelGroupProps {
   /** The columns, in the order they are read. */
   children: ReactNode;
@@ -218,9 +251,12 @@ export function WheelGroup({ children }: WheelGroupProps) {
 }
 
 const ALIGNMENT = StyleSheet.create({
-  start: { alignItems: 'flex-start', paddingLeft: spacing.md },
+  // `start`/`end` are the two halves of one reading, so they close up against the separator
+  // between them rather than each centring in half the control: at `spacing.md` a 390dp phone
+  // put an hour and its own minute far enough apart to read as two numbers.
+  start: { alignItems: 'flex-start', paddingLeft: spacing.xs },
   center: { alignItems: 'center' },
-  end: { alignItems: 'flex-end', paddingRight: spacing.md },
+  end: { alignItems: 'flex-end', paddingRight: spacing.xs },
 });
 
 const styles = StyleSheet.create({
@@ -233,6 +269,9 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
   },
   column: { flex: 1, minWidth: 0 },
+  // Centring on the group centres it on the band: `WHEEL_PADDING` is exactly the head-room that
+  // puts the middle row in the middle, so the band's centre and the group's are the same line.
+  separator: { justifyContent: 'center' },
   list: { paddingVertical: WHEEL_PADDING },
   item: { height: WHEEL_ITEM_HEIGHT, justifyContent: 'center' },
   band: {

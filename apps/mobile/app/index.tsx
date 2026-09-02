@@ -135,14 +135,24 @@ export default function CalendarScreen() {
             />
           </View>
           <View style={styles.pager}>
-            <Button label="Prev" variant="quiet" onPress={() => setAnchorKey(step(-1))} />
+            <Button
+              label={pagerLabel(view, -1)}
+              icon="previous"
+              variant="quiet"
+              onPress={() => setAnchorKey(step(-1))}
+            />
             <Button
               label="Today"
               variant="primary"
               disabled={isShowingToday(view, timeGrid.columns, anchorKey, todayKey)}
               onPress={() => setAnchorKey(snapTo(view, todayKey))}
             />
-            <Button label="Next" variant="quiet" onPress={() => setAnchorKey(step(1))} />
+            <Button
+              label={pagerLabel(view, 1)}
+              icon="next"
+              variant="quiet"
+              onPress={() => setAnchorKey(step(1))}
+            />
           </View>
         </View>
       </View>
@@ -241,6 +251,19 @@ export default function CalendarScreen() {
     if (view === 'month') return addMonths(anchorKey, direction);
     return addDays(anchorKey, direction * dayCount);
   }
+}
+
+/**
+ * What the two arrows are called.
+ *
+ * They are drawn rather than written, so this is the only name they have — and a name that says
+ * only "next" leaves a reader to work out next *what*, on the one control whose answer changes
+ * with the view beside it. It names the unit `step` actually moves by, which is also the sentence
+ * that keeps the two honest: if the pager ever pages by something else, this reads wrong.
+ */
+function pagerLabel(view: View3, direction: -1 | 1): string {
+  const unit = view === 'month' ? 'month' : view === 'week' ? 'week' : 'day';
+  return `${direction === 1 ? 'Next' : 'Previous'} ${unit}`;
 }
 
 /** Entering the week view lands on a week start; the other two views take the day as given. */

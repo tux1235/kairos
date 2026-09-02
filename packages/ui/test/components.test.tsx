@@ -13,7 +13,7 @@ import { Pressable } from 'react-native';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button } from '../src/components/Button';
-import { Segmented } from '../src/components/Segmented';
+import { Segmented, segmentWidth } from '../src/components/Segmented';
 import { Text } from '../src/components/Text';
 import { ThemeProvider, useTheme } from '../src/theme';
 import { radius } from '../src/tokens';
@@ -141,6 +141,50 @@ describe('Button', () => {
   });
 });
 
+describe('a Button that carries an arm instead of a word', () => {
+  it('keeps its name for a reader that cannot see the arm', () => {
+    renderBoard(<Button label="Next week" icon="next" variant="quiet" onPress={() => {}} />);
+
+    const button = screen.getByRole('button', { name: 'Next week' });
+    // Named, and nothing written on it: the whole point of the change.
+    expect(button.textContent).toBe('');
+  });
+
+  it('draws the arm rather than setting a glyph, and squares its target', () => {
+    renderBoard(
+      <Button label="Previous week" icon="previous" variant="quiet" onPress={() => {}} />,
+    );
+
+    const button = screen.getByRole('button', { name: 'Previous week' });
+    const box = getComputedStyle(button);
+    expect(Number.parseInt(box.minWidth, 10)).toBeGreaterThanOrEqual(44);
+    expect(Number.parseInt(box.minHeight, 10)).toBeGreaterThanOrEqual(44);
+
+    // Two borders of a square, turned. A `‹` would be a text node and would be whatever the
+    // platform sans makes of it; this is one stroke this design system sets.
+    const arm = button.firstElementChild as HTMLElement;
+    const style = getComputedStyle(arm);
+    expect(Number.parseInt(style.borderTopWidth, 10)).toBe(2);
+    expect(Number.parseInt(style.borderRightWidth, 10)).toBe(2);
+    expect(Number.parseInt(style.borderBottomWidth || '0', 10)).toBe(0);
+    expect(style.transform).toContain('rotate');
+  });
+
+  it('still presses, and still refuses to when disabled', () => {
+    const onPress = vi.fn();
+    renderBoard(<Button label="Next week" icon="next" variant="quiet" onPress={onPress} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
+    expect(onPress).toHaveBeenCalledTimes(1);
+    cleanup();
+
+    renderBoard(
+      <Button label="Next week" icon="next" variant="quiet" disabled onPress={onPress} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
+    expect(onPress).toHaveBeenCalledTimes(1);
+  });
+});
+
 const VIEWS = [
   { value: 'day', label: 'Day' },
   { value: 'week', label: 'Week' },
@@ -166,6 +210,24 @@ describe('Segmented', () => {
     );
     fireEvent.click(screen.getAllByRole('tab')[0]!);
     expect(onChange).toHaveBeenCalledWith('day');
+  });
+
+  /**
+   * `onLayout` reports the **border box** and the indicator is placed inside the border, so an
+   * unadjusted `width / options.length` is one border too wide and starts one border late for
+   * every segment past the first. On the board's three-view switcher that put the live cell's
+   * fill 2dp into the next label — WEEK bleeding into MONTH, on the one control a person reads
+   * to know which view they are in.
+   *
+   * The measurement itself is a `ResizeObserver` on the web target and jsdom has none, so the
+   * indicator is never drawn here at all; the arithmetic is what is asserted, and where it is
+   * drawn is the device pass (NFR-1).
+   */
+  it('sizes a cell to the group’s inside, not to its border box', () => {
+    // Three cells inside a 1dp rule: 298 of usable width, not 300.
+    expect(segmentWidth(300, 3)).toBeCloseTo(298 / 3, 10);
+    // The error it replaces compounds: the third cell used to start 2dp past its own edge.
+    expect(2 * segmentWidth(300, 3)).toBeLessThan(2 * (300 / 3));
   });
 
   it('clears the minimum touch target (NFR-6)', () => {

@@ -54,13 +54,25 @@ describe('where a wheel comes to rest', () => {
 });
 
 describe('the clock wheels', () => {
-  it('offers every hour, read in the viewer’s own clock', () => {
+  it('offers every hour of a 24-hour day, with no day period in any locale', () => {
     expect(hourOptions('en-GB')).toHaveLength(24);
+    expect(hourOptions('en-GB')[0]).toEqual({ value: 0, label: '00' });
     expect(hourOptions('en-GB')[9]).toEqual({ value: 9, label: '09' });
-    // A 12-hour locale gets the day period on the hour itself rather than a third column, so
-    // there is no way to land on an hour that means two different times.
-    expect(hourOptions('en-US')[9]).toEqual({ value: 9, label: '09 AM' });
-    expect(hourOptions('en-US')[21]?.label).toBe('09 PM');
+    expect(hourOptions('en-GB')[23]?.label).toBe('23');
+
+    // The reading is the product's, not the locale's (`clock.ts`). A 12-hour locale used to put
+    // `09 AM` on the hour column beside a bare `00` on the minute one — two columns answering
+    // different questions, which is why the pair stopped reading as a single time.
+    expect(hourOptions('en-US')[9]).toEqual({ value: 9, label: '09' });
+    expect(hourOptions('en-US')[21]?.label).toBe('21');
+  });
+
+  it('sets both columns to the same width, so a spin does not make the reading move', () => {
+    // Tabular figures only hold a column still if every label is the same length: `9` under `09`
+    // shifts the whole reading sideways as the wheel passes it.
+    for (const option of [...hourOptions('en-GB'), ...minuteOptions('en-GB')]) {
+      expect(option.label).toHaveLength(2);
+    }
   });
 
   it('offers every minute, which is the reason it replaced the stepper', () => {
