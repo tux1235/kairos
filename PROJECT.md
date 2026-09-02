@@ -16,36 +16,38 @@
 > **Golden rule:** commit + push this file after any work; fetch it before any session.
 > A session that changes code but not `PROJECT.md` is incomplete.
 
-Last updated: 2026-09-02 (session end, sixth sitting, Dev A) — two PRs, both Client stream.
-**All three are merged to `main`, linear, one commit each.** **#9: the month view is tappable** —
-a date opens that day in the day view, the last inert surface on the board. **#12: the Android
-device pass is unblocked** — `userInterfaceStyle` no longer pins native to the day board, and
-`eas.json` is committed, so an Android dev build is a command rather than a decision. **#11: the
-narrow-width debt was a mis-measurement** — there is no 503dp floor and never was; the correct
-measurement found two real defects instead, both fixed.
+Last updated: 2026-09-02 (session end, seventh sitting, Dev B) — the event write API, on a
+branch, **not merged**. Dev A's blocked editor-persistence decision ("local store now, or wait for
+the API") is answered: **the API is real now, in both modes.** `services/api` gained
+`POST /v1/events`, `PATCH /v1/events/:id` and `DELETE /v1/events/:id`, backed by a new `EventStore`
+data layer in `@kairos/db` (`event-store.ts`) with two implementations — an in-memory one, seeded
+and unauthenticated, used whenever Supabase isn't configured (so it works today under `pnpm dev`
+with no live project), and a Supabase-backed one, built fresh per request from the caller's own
+bearer token, used once it is. Row Level Security (`0002_rls_policies.sql`) is the actual
+authorisation boundary (SSD §12.2) — the store never queries with the anon key alone — and a write
+to a calendar the caller doesn't own comes back `404`, never `403`: RLS makes the row invisible, so
+a 403 would leak more than the 404 does. `GET /v1/calendars`/`GET /v1/events` now go through the
+same store and require the bearer token once Supabase is configured; unconfigured, both still serve
+the seed unauthenticated as before. 62 new tests, including an in-process fake-PostgREST double
+(`packages/db/test/helpers/fake-postgrest.ts`) that exercises the RLS ownership boundary — one
+user's write to another's calendar/event — without a live project.
 
-**#14 then fixed the first bug an actual browser click found:** a press on open grid threw
-`RangeError: Invalid time value` on the web target, because `locationX`/`locationY` do not exist
-there and `NaN` walks straight through a range check. Native was never affected. See the top of
-the debt list — the trap is repo-wide, not local to the grid.
+**⚠️ Branch `b/p2-event-write-api` is not merged.** It adds three operations to
+`packages/contracts/openapi.yaml` — a frozen surface (CLAUDE.md §2) — so it needs Dev A and Dev C
+sign-off before landing on `main`, the same gap `0002_rls_policies.sql` is still sitting in below.
+**Dev A: this is what unblocks `apps/mobile/src/calendar-store.ts` — once reviewed and merged,
+point `save`/`remove` at these endpoints instead of `useState`.** The in-memory dev-store fallback
+means integration doesn't have to wait on a live Supabase project or on Dev B's auth wiring.
 
-⚠️ **Do not stack PRs on a branch you intend to delete on merge.** #10 was this sitting's device
--pass PR; squash-merging #9 with `--delete-branch` removed the base #10 pointed at, and GitHub
-**auto-closed** it — a closed PR can be neither reopened (its base is gone) nor retargeted, so it
-had to be recreated as **#12**. Either retarget the child to `main` _before_ merging the parent, or
-merge without deleting. Squash-merging also detaches a stacked branch's history, so each child was
-rebased with `git rebase --onto main <sha>~1` before it would merge cleanly.
-Two corrections to the fifth sitting's notes are folded in below: `apps/mobile`'s tests are
-**green**, and `format:check` does **not** pass on a checkout made before `.gitattributes` landed.
-**PR #7 is merged**, so the `apps/mobile` screen harness is on `main`. **Dev A's event editor is
-built** on branch `a/p2-event-editor`: the board is writable — create, edit and delete, from a
-sheet over the grid, with the 18dp tap-target problem solved by a touch band rather than by
-drawing a quarter-hour as though it were longer. **Note the tag correction:** the editor is
-**`[P2][FR-3]` (Event CRUD)**, not FR-15 — SSD §5.1 gives FR-15 to _Settings & appearance_, which
-is what last sitting's dark-mode work was. PR #5 (`.claude/settings.json`, declaring Impeccable to
-the team) is **still open and unmerged** — it is independent of this work and still needs all
-three. **`main` is the only source of truth — branch from it, not from a peer.** PRs #1 and #2
-were closed unmerged; #3, #4, #6 and #7 merged through GitHub.
+Sixth sitting (Dev A, prior) shipped three merged Client PRs: **#9** the month view is tappable,
+**#12** the Android device pass is unblocked (`userInterfaceStyle` no longer pins native to the day
+board, `eas.json` committed), **#11** the narrow-width debt was a mis-measurement (there is no
+503dp floor; see debt for the two real defects it found instead), and **#14** fixed the first bug a
+real browser click found (`locationX`/`locationY` don't exist on web; see debt, the trap is
+repo-wide). ⚠️ **Do not stack PRs on a branch you intend to delete on merge** — squash-merging a
+parent with `--delete-branch` auto-closes a child PR whose base just vanished, un-reopenable;
+retarget the child to `main` first, or don't delete. **`main` is the only source of truth — branch
+from it, not from a peer.**
 
 ---
 
@@ -124,11 +126,11 @@ and a Metro-level break would otherwise go green.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status             | Now working on                                            | Blocked by                                                 |
-| ---------- | ----- | ------------------ | --------------------------------------------------------- | ---------------------------------------------------------- |
-| Client     | Dev A | **P2 in progress** | Board fully tappable; month → day lands. Persistence next | Dev B — local store vs API, and signed-in `home_tz`        |
-| Platform   | Dev B | in progress        | Supabase wired into `/health`; OpenAPI types/CI diff next | Apple enrolment (human); Dev C review on the RLS migration |
-| Scheduling | Dev C | scaffolded         | P1 RRULE engine on core                                   | —                                                          |
+| Stream     | Owner | Status                | Now working on                                        | Blocked by                                                                                                    |
+| ---------- | ----- | --------------------- | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Client     | Dev A | **P2 in progress**    | Board fully tappable; persistence next                | Sign-off on `b/p2-event-write-api` (Dev A + Dev C review it); signed-in `home_tz`                             |
+| Platform   | Dev B | **PR open, unmerged** | Event write API + data layer (`b/p2-event-write-api`) | Dev A + Dev C sign-off on the openapi.yaml change; Apple enrolment (human); Dev C review on the RLS migration |
+| Scheduling | Dev C | scaffolded            | P1 RRULE engine on core                               | —                                                                                                             |
 
 > **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`** (from commit authorship). **Dev C is
 > still unassigned and has committed nothing since P0** — no `c/` branch exists.
@@ -146,11 +148,16 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
   month view's tap** are done. **Every surface on the board is a target.** What it still cannot do
   is remember anything, and it has still never run on a phone._
   1. `[P2][FR-3]` **Persistence for the editor. Start here.** Edits live in
-     `apps/mobile/src/calendar-store.ts` and are gone on reload — the client has no data layer and
-     `services/api` is across the seam. The store is deliberately one small interface
-     (`save` / `remove` / `find`) so the offline-first queue NFR-2 asks for replaces its body
-     without touching the screen. **Needs a decision with Dev B first:** local store now, or wait
-     for the API. It also unblocks FR-15's appearance persistence, which needs the same dependency.
+     `apps/mobile/src/calendar-store.ts` and are gone on reload — the store is deliberately one
+     small interface (`save` / `remove` / `find`) so the offline-first queue NFR-2 asks for
+     replaces its body without touching the screen. **The local-store-vs-API decision is made:**
+     build against the real API. Dev B's branch `b/p2-event-write-api` adds
+     `POST`/`PATCH`/`DELETE /v1/events`, backed by an in-memory dev store that works today under
+     `pnpm dev` with no live Supabase project (a real Postgres+RLS-backed store takes over once one
+     is configured — same endpoints, no client-side change needed). **Waiting on Dev A + Dev C
+     review before it merges to `main`** — it touches the frozen `openapi.yaml` (CLAUDE.md §2).
+     Once merged, point `save`/`remove`/`find` at these endpoints instead of `useState`. It also
+     unblocks FR-15's appearance persistence, which needs the same dependency.
   2. `[P2][FR-15]` **Appearance persistence**, once item 1's storage decision lands — it needs
      the same dependency. `ThemeProvider` holds the choice in memory, so a cold start follows the
      OS again. Now that `userInterfaceStyle` is `automatic` this is the last thing standing
@@ -171,7 +178,13 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
   it is the last of Dev A's P1 exit.
 
 - **Platform (Dev B):**
-  1. `[P1][FR-1]` Supabase project + auth. **Partly done:** project live at
+  1. `[P2][FR-3]` **Event write API + data layer — done, awaiting review.** Branch
+     `b/p2-event-write-api`: `POST`/`PATCH`/`DELETE /v1/events` in `services/api`, an `EventStore`
+     interface in `@kairos/db` with in-memory (dev) and Supabase (RLS-scoped, per-request bearer
+     token) implementations, and the corresponding `openapi.yaml` additions. **Open a PR and get
+     Dev A + Dev C sign-off** — it's a frozen-surface change (CLAUDE.md §2), same as the still-open
+     RLS sign-off below. Once merged: unblocks Dev A's editor persistence (previous section).
+  2. `[P1][FR-1]` Supabase project + auth. **Partly done:** project live at
      `izeepfiekmtttktvrqvp.supabase.co`; magic link (on by default) and Google both confirmed
      working — `/auth/v1/settings` reports `google: true`, and `/auth/v1/authorize?provider=google`
      302s to `accounts.google.com` with the right `client_id`/`redirect_uri`. **`SUPABASE_URL` /
@@ -183,10 +196,10 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
      in `packages/contracts/openapi.yaml`, a frozen surface requiring all-three sign-off (CLAUDE.md
      §2). **That sign-off conversation is the real next step for Dev A's blocked `home_tz` item.**
      **Still remaining:** Apple Sign In (needs a paid Apple Developer enrolment — human task).
-  2. `[P1][NFR-10]` `0002_rls_policies.sql` — RLS + policies for all six P0 tables. **Merged to
+  3. `[P1][NFR-10]` `0002_rls_policies.sql` — RLS + policies for all six P0 tables. **Merged to
      `main`, but Dev C never signed off** (frozen surface, CLAUDE.md §2), and it has **not been
      applied to the live Supabase project**. Both still outstanding.
-  3. `[P1]` Generate API types from `openapi.yaml`; add the OpenAPI breaking-change diff to CI.
+  4. `[P1]` Generate API types from `openapi.yaml`; add the OpenAPI breaking-change diff to CI.
 - **Scheduling (Dev C):** ⚠️ **nothing delivered since P0 — this is the project's long pole.**
   Recurrence gates the P1 exit, and P2 then asks for conflict detection, free/busy _and_ the
   first NL parser. Worth a direct conversation before the phase gate, not at it.
@@ -387,6 +400,11 @@ were all created at P0 and are unchanged since; the files and git hold the detai
   ownership/self-access policies for all six 0001 tables (SSD §12.2), additive-only. **It landed
   without the all-three sign-off a frozen surface requires (CLAUDE.md §2)** — Dev A has reviewed
   it, Dev C has not — and it has not been applied to the live Supabase project.
+- **2026-09-02 — `packages/contracts/openapi.yaml` gains `POST /v1/events` and
+  `PATCH`/`DELETE /v1/events/{id}`, plus `EventInput`/`EventPatch` schemas — on branch
+  `b/p2-event-write-api`, NOT merged.** Needs Dev A + Dev C sign-off (CLAUDE.md §2) before landing
+  on `main`. `GET /v1/calendars` and `GET /v1/events` also gained a documented `401` path they
+  didn't exercise before (they were already declared in the spec, just unauthenticated in practice).
 
 ## Known problems / debt
 
@@ -429,6 +447,8 @@ were all created at P0 and are unchanged since; the files and git hold the detai
 
 - **Nothing the editor writes survives a reload.** `apps/mobile/src/calendar-store.ts` is
   in-memory. See Dev A's next issue; this is the stopping point the seam forced, not an oversight.
+  **A working API now exists for it** (`b/p2-event-write-api`, unmerged) — the remaining work is
+  Dev A wiring the store to it once the branch is reviewed and merged.
 - **✅ Fixed (#12): `app.json` pinned `userInterfaceStyle` to `"light"`, keeping native on the
   day board for the whole of P2.** `useColorScheme()` reports what the app declares it supports,
   so `ThemeProvider`'s `system` preference could never resolve to the night board on hardware;

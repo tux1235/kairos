@@ -1,0 +1,126 @@
+import { createServer, type IncomingMessage } from 'node:http';
+
+/**
+ * A minimal PostgREST double for testing `createSupabaseEventStore` without a live Supabase
+ * project. It replicates exactly the slice of behaviour that store relies on: `eq` filters,
+ * `Accept: application/vnd.pgrst.object+json` for `.single()`, and — the part that actually
+ * matters here — Row Level Security. Ownership is derived from the unverified JWT payload's
+ * `sub` claim (real signature checking is Postgres's job, not this test double's), and every
+ * table access is scoped to it, exactly as `0002_rls_policies.sql` scopes `calendar`/`event`
+ * to `auth.uid()`. A request for someone else's row simply doesn't see it — the same behaviour
+ * the real RLS policies produce, and the reason `not_found` and "not yours" collapse into one
+ * error kind in `event-store.ts`.
+ */
+
+interface Row extends Record<string, unknown> {
+  id: string;
+}
+
+export interface FakePostgrest {
+  url: string;
+  calendars: Row[];
+  events: Row[];
+  close(): Promise<void>;
+}
+
+export function makeTestToken(sub: string): string {
+  const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ sub })).toString('base64url');
+  return `${header}.${payload}.`;
+}
+
+function decodeSub(authHeader: string | undefined): string | undefined {
+  const token = authHeader?.replace(/^Bearer\s+/i, '');
+  const payload = token?.split('.')[1];
+  if (!payload) return undefined;
+  try {
+    return (JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { sub?: string }).sub;
+  } catch {
+    return undefined;
+  }
+}
+
+async function readBody(req: IncomingMessage): Promise<unknown> {
+  const chunks: Buffer[] = [];
+  for await (const chunk of req) chunks.push(chunk as Buffer);
+  const raw = Buffer.concat(chunks).toString('utf8');
+  return raw ? (JSON.parse(raw) as unknown) : undefined;
+}
+
+export async function startFakePostgrest(
+  seedCalendars: Row[],
+  seedEvents: Row[],
+): Promise<FakePostgrest> {
+  const calendars = seedCalendars.map((row) => ({ ...row }));
+  const events = seedEvents.map((row) => ({ ...row }));
+
+  const ownsCalendar = (calendarId: unknown, sub: string) =>
+    calendars.some((row) => row.id === calendarId && row.owner_id === sub);
+
+  const server = createServer((req, res) => {
+    void (async () => {
+      const url = new URL(req.url ?? '/', 'http://localhost');
+      const table = url.pathname.replace('/rest/v1/', '');
+      const sub = decodeSub(req.headers.authorization);
+      const single = (req.headers.accept ?? '').includes('vnd.pgrst.object+json');
+      const body = await readBody(req);
+
+      const respond = (status: number, payload?: unknown) => {
+        res.writeHead(status, { 'content-type': 'application/json' });
+        res.end(payload === undefined ? '' : JSON.stringify(payload));
+      };
+
+      if (!sub) return respond(401, { message: 'missing bearer token' });
+
+      const eqFilters = [...url.searchParams]
+        .map(([key, value]) => [key, /^eq\.(.*)$/.exec(value)?.[1]] as const)
+        .filter((pair): pair is [string, string] => pair[1] !== undefined);
+
+      const rows = table === 'calendar' ? calendars : events;
+      const scoped =
+        table === 'calendar'
+          ? calendars.filter((row) => row.owner_id === sub)
+          : events.filter((row) => ownsCalendar(row.calendar_id, sub));
+      const matching = (candidates: Row[]) =>
+        candidates.filter((row) => eqFilters.every(([key, value]) => String(row[key]) === value));
+
+      if (req.method === 'GET') return respond(200, matching(scoped));
+
+      if (req.method === 'POST') {
+        const input = (Array.isArray(body) ? body[0] : body) as Record<string, unknown>;
+        if (table === 'event' && !ownsCalendar(input.calendar_id, sub)) {
+          return respond(403, { code: '42501', message: 'row-level security violation' });
+        }
+        const row: Row = { id: `generated-${rows.length + 1}`, ...input } as Row;
+        rows.push(row);
+        return respond(201, single ? row : [row]);
+      }
+
+      if (req.method === 'PATCH') {
+        const matched = matching(scoped);
+        for (const row of matched) Object.assign(row, body as Record<string, unknown>);
+        return respond(200, matched);
+      }
+
+      if (req.method === 'DELETE') {
+        const matched = matching(scoped);
+        for (const row of matched) rows.splice(rows.indexOf(row), 1);
+        return respond(200, matched);
+      }
+
+      respond(404, { message: 'no route' });
+    })();
+  });
+
+  await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  if (address === null || typeof address === 'string')
+    throw new Error('fake PostgREST failed to bind');
+
+  return {
+    url: `http://127.0.0.1:${address.port}`,
+    calendars,
+    events,
+    close: () => new Promise((resolve, reject) => server.close((e) => (e ? reject(e) : resolve()))),
+  };
+}

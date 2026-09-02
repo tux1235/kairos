@@ -12,8 +12,9 @@ info:
   version: 0.1.0
   description: |
     The Kairos platform API (SSD §6.2, owned by Dev B).
-    Only the P0 surface is filled in. Event write paths land in P2, external calendar
-    connections in P3, schedule jobs in P4.
+    P0 filled in the read-only surface. Event write paths (create/update/delete) land here
+    ahead of schedule to unblock Dev A's editor persistence (FR-3) — external calendar
+    connections are still P3, schedule jobs still P4.
 
 servers:
   - url: http://localhost:3001
@@ -94,6 +95,74 @@ paths:
                     items: { $ref: '#/components/schemas/Event' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [events]
+      operationId: createEvent
+      summary: Create an event (FR-3)
+      description: |
+        Writes a series master into the caller's own calendar. Row Level Security
+        (`packages/db/migrations/0002_rls_policies.sql`) is the authorisation boundary
+        (SSD §12.2): a `calendar_id` the caller doesn't own is rejected as if it didn't exist.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EventInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Event' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/events/{id}:
+    patch:
+      tags: [events]
+      operationId: updateEvent
+      summary: Edit an event in place (FR-3)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/EventPatch' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Event' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    delete:
+      tags: [events]
+      operationId: deleteEvent
+      summary: Delete an event (FR-3)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '204':
+          description: Deleted
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /v1/schedule-jobs/validate:
     post:
@@ -134,6 +203,11 @@ components:
           schema: { $ref: '#/components/schemas/Problem' }
     UpstreamUnavailable:
       description: A dependency (solver, database) did not respond
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    NotFound:
+      description: No such row, or one the caller does not own (RLS makes the two indistinguishable)
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -193,6 +267,47 @@ components:
           type: [string, 'null']
           description: RFC 5545 RRULE, expanded client-side by packages/core.
         location: { type: [string, 'null'] }
+        notes: { type: [string, 'null'] }
+        url: { type: [string, 'null'] }
+        busy_status:
+          type: string
+          enum: [busy, free, tentative]
+
+    EventInput:
+      description: The writable fields of an event — everything `POST /v1/events` needs.
+      type: object
+      required: [calendar_id, title, start_utc, end_utc, tz, all_day]
+      properties:
+        calendar_id: { type: string }
+        title: { type: string }
+        start_utc: { type: string, format: date-time }
+        end_utc: { type: string, format: date-time }
+        tz: { type: string }
+        all_day: { type: boolean }
+        rrule: { type: [string, 'null'] }
+        location: { type: [string, 'null'] }
+        notes: { type: [string, 'null'] }
+        url: { type: [string, 'null'] }
+        busy_status:
+          type: string
+          enum: [busy, free, tentative]
+          default: busy
+
+    EventPatch:
+      description: |
+        A partial update. `calendar_id` is deliberately not patchable — moving an event between
+        calendars is a different operation (and a different RLS check) from editing it in place.
+      type: object
+      properties:
+        title: { type: string }
+        start_utc: { type: string, format: date-time }
+        end_utc: { type: string, format: date-time }
+        tz: { type: string }
+        all_day: { type: boolean }
+        rrule: { type: [string, 'null'] }
+        location: { type: [string, 'null'] }
+        notes: { type: [string, 'null'] }
+        url: { type: [string, 'null'] }
         busy_status:
           type: string
           enum: [busy, free, tentative]

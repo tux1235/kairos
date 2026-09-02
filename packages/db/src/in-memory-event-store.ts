@@ -1,0 +1,63 @@
+import { randomUUID } from 'node:crypto';
+import type { SeedCalendar, SeedEvent } from './seed.js';
+import {
+  overlapsRange,
+  type EventInput,
+  type EventStore,
+  type StoredEvent,
+} from './event-store.js';
+
+/**
+ * An in-process event store, seeded from `@kairos/db`'s fixture data.
+ *
+ * This is the data layer `services/api` falls back to when no Supabase project is configured —
+ * the default for local dev (`pnpm dev`) and for tests. It gives Dev A's editor somewhere real
+ * to write during P1 without a live Postgres project or auth; nothing survives a process
+ * restart. `createSupabaseEventStore` is the persistent, RLS-enforced replacement, used once
+ * `SUPABASE_URL`/`SUPABASE_ANON_KEY` are set (see `services/api`'s `buildApp`).
+ */
+export function createInMemoryEventStore(
+  calendars: SeedCalendar[],
+  events: SeedEvent[],
+): EventStore {
+  const calendarIds = new Set(calendars.map((calendar) => calendar.id));
+  const store = new Map<string, StoredEvent>(
+    events.map((event) => [event.id, { ...event, notes: null, url: null }]),
+  );
+
+  return {
+    async listCalendars() {
+      return calendars;
+    },
+
+    async listEvents({ from, to, calendarId }) {
+      const fromMs = Date.parse(from);
+      const toMs = Date.parse(to);
+      return [...store.values()].filter((event) => {
+        if (calendarId !== undefined && event.calendar_id !== calendarId) return false;
+        return overlapsRange(event, fromMs, toMs);
+      });
+    },
+
+    async createEvent(input: EventInput) {
+      if (!calendarIds.has(input.calendar_id)) return { ok: false, error: 'invalid_calendar' };
+      const saved: StoredEvent = { ...input, id: randomUUID() };
+      store.set(saved.id, saved);
+      return { ok: true, value: saved };
+    },
+
+    async updateEvent(id, patch) {
+      const existing = store.get(id);
+      if (!existing) return { ok: false, error: 'not_found' };
+      const saved: StoredEvent = { ...existing, ...patch };
+      store.set(id, saved);
+      return { ok: true, value: saved };
+    },
+
+    async deleteEvent(id) {
+      if (!store.has(id)) return { ok: false, error: 'not_found' };
+      store.delete(id);
+      return { ok: true, value: undefined };
+    },
+  };
+}
