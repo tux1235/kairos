@@ -17,13 +17,19 @@
 > A session that changes code but not `PROJECT.md` is incomplete.
 
 Last updated: 2026-09-02 (session end, sixth sitting, Dev A) — two PRs, both Client stream.
-**PR #9: the month view is tappable** — a date opens that day in the day view, the last inert
-surface on the board. **PR #10 (stacked on #9): the Android device pass is unblocked** —
-`userInterfaceStyle` no longer pins native to the day board, and `eas.json` is committed, so an
-Android dev build is a command rather than a decision. **PR #11 (stacked on #10): the narrow-width
-debt was a mis-measurement** — there is no 503dp floor and never was; the correct measurement
-found two real defects instead, both fixed. ⚠️ **All three are open, and they merge in order:
-#9 → #10 → #11.**
+**All three are merged to `main`, linear, one commit each.** **#9: the month view is tappable** —
+a date opens that day in the day view, the last inert surface on the board. **#12: the Android
+device pass is unblocked** — `userInterfaceStyle` no longer pins native to the day board, and
+`eas.json` is committed, so an Android dev build is a command rather than a decision. **#11: the
+narrow-width debt was a mis-measurement** — there is no 503dp floor and never was; the correct
+measurement found two real defects instead, both fixed.
+
+⚠️ **Do not stack PRs on a branch you intend to delete on merge.** #10 was this sitting's device
+-pass PR; squash-merging #9 with `--delete-branch` removed the base #10 pointed at, and GitHub
+**auto-closed** it — a closed PR can be neither reopened (its base is gone) nor retargeted, so it
+had to be recreated as **#12**. Either retarget the child to `main` _before_ merging the parent, or
+merge without deleting. Squash-merging also detaches a stacked branch's history, so each child was
+rebased with `git rebase --onto main <sha>~1` before it would merge cleanly.
 Two corrections to the fifth sitting's notes are folded in below: `apps/mobile`'s tests are
 **green**, and `format:check` does **not** pass on a checkout made before `.gitattributes` landed.
 **PR #7 is merged**, so the `apps/mobile` screen harness is on `main`. **Dev A's event editor is
@@ -144,7 +150,7 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
      OS again. Now that `userInterfaceStyle` is `automatic` this is the last thing standing
      between the night board and behaving like a setting rather than a toggle.
   3. `[P2][NFR-1]` **Run the Android device pass.** Everything blocking it is now in the repo
-     (PR #10): `userInterfaceStyle` is `automatic`, `eas.json` carries a `development` profile,
+     (#12): `userInterfaceStyle` is `automatic`, `eas.json` carries a `development` profile,
      and `expo-dev-client` is installed. **The one remaining step needs a human**: a free Expo
      account, then `npx eas-cli@latest login && npx eas-cli@latest build:configure` from
      `apps/mobile` (it writes `extra.eas.projectId` into `app.json` — commit that), then
@@ -206,7 +212,7 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
   nobody got round to; it is actually **structural**, and it puts the P2 device pass (NFR-1)
   outside the team's reach without a decision here. The options, cheapest first:
 
-  1. **Android dev build via EAS. ✅ Scaffolded in PR #10 — this is the route taken.** Builds in
+  1. **Android dev build via EAS. ✅ Scaffolded in #12 — this is the route taken.** Builds in
      Expo's cloud from Windows, installs as an APK, needs no paid account and no local Android
      SDK (this machine has none, and Java 21 but no `adb`). `eas.json` carries `development`,
      `preview` and `production` profiles; `expo-dev-client` is installed. Only an Expo login and
@@ -229,7 +235,7 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
   produced?** If the latter, the team pinned itself out of Expo Go by accident. Either answer
   deserves an ADR.
 
-  **What is still open after PR #10:** iOS. Option 2 (the $99 Apple enrolment) is unchanged and
+  **What is still open after #12:** iOS. Option 2 (the $99 Apple enrolment) is unchanged and
   still on the critical path for Dev B's Apple Sign In, so it is one payment for two blockers.
   Android alone cannot check the iOS safe-area inset, Dynamic Type, or the sheet over the iOS
   keyboard, and PRODUCT.md commits to one design language across both.
@@ -381,7 +387,7 @@ were all created at P0 and are unchanged since; the files and git hold the detai
 - **The appearance choice does not survive a restart.** `ThemeProvider` holds it in memory only;
   there is no `AsyncStorage` in the project and adding one was not in this unit. On a cold start
   the app follows the OS again. Dev A, with the rest of FR-15's settings persistence.
-- **✅ Resolved (PR #11), and the "~503dp" diagnosis was wrong.** There was never a layout floor
+- **✅ Resolved (#11), and the "~503dp" diagnosis was wrong.** There was never a layout floor
   at 503px. Chrome cannot open a headless window narrower than about 500px on Windows, so
   `--window-size=390,844` rendered the page at ~503 and cropped the PNG to 390 — the earlier
   bisection measured Chrome's minimum window width, not Kairos. Re-measured through CDP
@@ -401,7 +407,7 @@ were all created at P0 and are unchanged since; the files and git hold the detai
 
 - **Nothing the editor writes survives a reload.** `apps/mobile/src/calendar-store.ts` is
   in-memory. See Dev A's next issue; this is the stopping point the seam forced, not an oversight.
-- **✅ Fixed (PR #10): `app.json` pinned `userInterfaceStyle` to `"light"`, keeping native on the
+- **✅ Fixed (#12): `app.json` pinned `userInterfaceStyle` to `"light"`, keeping native on the
   day board for the whole of P2.** `useColorScheme()` reports what the app declares it supports,
   so `ThemeProvider`'s `system` preference could never resolve to the night board on hardware;
   the web target reads `matchMedia` and was unaffected, which is why four browser passes and 286
