@@ -16,6 +16,37 @@
 > **Golden rule:** commit + push this file after any work; fetch it before any session.
 > A session that changes code but not `PROJECT.md` is incomplete.
 
+Last updated: 2026-09-03 (session end, eleventh sitting, Dev A) — **the design overhaul is on
+`main`, and the sheet scrolls on the web again.**
+
+**#19 is merged** (`053333c`, squash). That is the whole of the last two sittings in one commit:
+the **Tension** world, the week view, the wheels replacing the steppers, the appearance switch,
+and both rounds of owner feedback from the phone. `packages/ui` + `apps/mobile` only — no frozen
+surface touched. `Stepper` went with it.
+
+**Then one owner report, reproduced and fixed: scrolling in the New event sheet did not work on
+the web target.** It was ours, and it was the previous sitting's fix for the wheel:
+`EventEditor` closed `Sheet`'s `scrollEnabled` while a picker was open so a drag would reach the
+wheel on Android, and that lock was unconditional. On a browser it bought nothing — a wheel event
+already belongs to whatever is under the pointer — and it cost the rest of the form. Measured in
+headless Chrome at 390×780 with a picker open: **291dp of content below a bottom edge nothing
+could scroll past**, with Ends, Location and Notes on the far side of it. The lock is now a
+touch-platform measure (`Platform.OS === 'web' || showing === null`), and the same measurement
+after the change reads 291 → 0 stranded, while a pointer over the picker still moves the picker
+and not the sheet, so nothing chains. The test that asserted the old behaviour now asserts the
+new one; `packages/ui` tests run through `react-native-web`, so **the web branch is covered and
+the native branch is not** — that one is a device-pass check, below.
+
+**How it was reproduced, for whoever needs to do it again.** No browser tooling in this session
+either, so: `pnpm --filter @kairos/mobile build:web`, serve `dist` statically, and drive headless
+Chrome over CDP on port 9333 — `Emulation.setDeviceMetricsOverride` for the viewport (**not
+`--window-size`**, per the note further down), `Input.dispatchMouseEvent` with
+`type: 'mouseWheel'` for a real gesture through the input pipeline rather than a
+`scrollTop` assignment, which passes on a scroller no gesture can reach. The scripts were
+scratch, not checked in; the recipe is the part worth keeping.
+
+`pnpm verify` clean, 10/10 turbo tasks, **693 tests**, no count change (one test rewritten).
+
 Last updated: 2026-09-02 (session end, tenth sitting, Dev A) — **six more pieces of owner
 feedback from the phone, all closed on `a/p2-ui-feedback-round`.** Two were real bugs, three were
 geometry, one was a gesture.
@@ -328,11 +359,11 @@ and a Metro-level break would otherwise go green.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                      | Now working on                                                                       | Blocked by                                                                                                    |
-| ---------- | ----- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 in progress**                                          | Second owner-feedback round closed, unverified on a device                           | Nothing technical — persistence deferred by choice until Dev B's layer settles; signed-in `home_tz`           |
-| Platform   | Dev B | **PR open, unmerged**                                       | Event write API + data layer (`b/p2-event-write-api`)                                | Dev A + Dev C sign-off on the openapi.yaml change; Apple enrolment (human); Dev C review on the RLS migration |
-| Scheduling | Dev C | **P1 done; all three P2 items have a first pass on `main`** | `availability.ts` + `nl-parser.ts`, both unwired. Next needs Dev A or a product call | —                                                                                                             |
+| Stream     | Owner | Status                                                      | Now working on                                                                                                           | Blocked by                                                                                                    |
+| ---------- | ----- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
+| Client     | Dev A | **P2 in progress**                                          | #19 merged (the world, the week, the wheels, both feedback rounds); web sheet scroll fixed. Still unverified on a device | Nothing technical — persistence deferred by choice until Dev B's layer settles; signed-in `home_tz`           |
+| Platform   | Dev B | **PR open, unmerged**                                       | Event write API + data layer (`b/p2-event-write-api`)                                                                    | Dev A + Dev C sign-off on the openapi.yaml change; Apple enrolment (human); Dev C review on the RLS migration |
+| Scheduling | Dev C | **P1 done; all three P2 items have a first pass on `main`** | `availability.ts` + `nl-parser.ts`, both unwired. Next needs Dev A or a product call                                     | —                                                                                                             |
 
 > **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`** (from commit authorship). **Dev C is
 > still unassigned in CODEOWNERS**, though `c/` branches now exist and are merged (this sitting).
@@ -357,6 +388,14 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
      `PanResponder` + `Animated.decay`, which owes nothing to gesture arbitration. Check with it:
      the header rule meeting the column rule in the week view, the chevrons' optical centring in
      the pager, the segment fill not touching the next label, and `ALL-DAY` whole in the gutter.
+
+     **New, and it needs the same phone.** The sheet's scroll lock is now web-exempt (see the top
+     of this file), so the two platforms take different branches and only the web one has a test.
+     On the device, with a picker open, check both halves at once: **the spin still reaches the
+     wheel** (the lock is doing its job), and **Ends / Location / Notes are still reachable** —
+     they sit ~290dp below the fold with a picker open, and on native the sheet cannot be
+     scrolled to them. If that is a real problem on a phone, the answer is not to unlock the
+     sheet — it is to make an open picker not push the rest of the form down.
 
   2. `[P2][FR-3]` **Persistence for the editor. No longer blocked.** Edits
      live in `apps/mobile/src/calendar-store.ts` and are gone on reload. The store is deliberately
@@ -679,6 +718,21 @@ were all created at P0 and are unchanged since; the files and git hold the detai
   didn't exercise before (they were already declared in the spec, just unauthenticated in practice).
 
 ## Known problems / debt
+
+- **This file is 970-odd lines against a ~150-line contract.** CLAUDE.md §0 says `PROJECT.md`
+  records _state_, not history, and asks for aggressive pruning; instead every sitting has added
+  a `Last updated:` block on top of the last, so eight sittings of narrative now sit above the
+  sections anyone actually reads. Git holds the history. **The prune is a session of its own and
+  wants a human deciding what stops being true** — nobody should fold it into a feature branch,
+  and this sitting did not. Until then, the state starts at "## Current phase".
+
+- **The sheet's scroll lock now branches by platform, and only one branch has a test.**
+  `EventEditor` keeps `Sheet`'s scroll open on web and closes it on touch while a picker is open.
+  `packages/ui` renders through `react-native-web`, so its tests can only ever assert the web
+  branch; the native branch rests on the previous sitting's diagnosis of the Android nested-drag,
+  which is still unobserved. Both are in the device-pass item above. The underlying shape is the
+  real debt: an open picker pushes ~290dp of form below the fold, and the two platforms currently
+  disagree about whether you can get to it.
 
 - **⚠️ `DESIGN.md` still describes _Station Time_, a world that was replaced a sitting ago.**
   It opens "# Design — Station Time" and documents the Swiss-signage palette (the departure-board

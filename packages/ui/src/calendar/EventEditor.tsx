@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Sheet } from '../components/Sheet';
@@ -54,6 +54,11 @@ export interface EventEditorProps {
  * set to the quarter-hour because a press has to be worth taking, which put every other minute
  * out of reach and a date three weeks out thirty presses away. One picker is open at a time, in
  * the row it belongs to, so the sheet is never taller than the decision being made.
+ *
+ * **An open picker still leaves the sheet taller than it is**, by around 290dp on a 390x780
+ * board — Ends, Location and Notes all sit below the fold. So the scroll lock that lets a spin
+ * reach the wheel is a touch-platform measure only: on web it hid those rows behind an edge
+ * nothing could scroll past, which is a worse bug than the one it was fixing.
  */
 export function EventEditor({
   draft,
@@ -106,9 +111,11 @@ export function EventEditor({
       title={draft.id === null ? 'New event' : 'Edit event'}
       onDismiss={onDismiss}
       bottomInset={bottomInset}
-      // A wheel is a scroller inside a scroller; while one is open the sheet stops competing for
-      // the drag, which is what makes a spin reach the wheel at all on Android.
-      scrollEnabled={showing === null}
+      // A wheel is a scroller inside a scroller; on a touch platform, while one is open, the
+      // sheet stops competing for the drag, which is what makes a spin reach the wheel at all on
+      // Android. The browser needs none of that — it gives a wheel event to whatever is under
+      // the pointer — and paying it there strands the rows below an open picker (see below).
+      scrollEnabled={Platform.OS === 'web' || showing === null}
       footer={
         <>
           {onDelete === undefined ? null : (
