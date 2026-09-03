@@ -48,11 +48,11 @@ ADR-001, ADR-002 and ADR-004 written but **not ratified**.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                      | Now working on                                                                                                                                                                       | Blocked by                                                                                                                                |
-| ---------- | ----- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 in progress**                                          | Persistence landed; the calendar survives a relaunch, on the device rather than through the API. Unverified on a phone, and the dev build needs rebuilding for the new native module | Signed-in `home_tz` (Dev B's auth). Nothing else                                                                                          |
-| Platform   | Dev B | **P1 in progress**                                          | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged, still unreviewed                                                                                            | Dev A + Dev C sign-off on `openapi.yaml`; Dev C sign-off on the RLS migration; Apple enrolment and live Supabase credentials (both human) |
-| Scheduling | Dev C | **P1 done; all three P2 items have a first pass on `main`** | `availability.ts` + `nl-parser.ts`, both unwired                                                                                                                                     | Needs Dev A or a product call — this is a real stopping point, not a queue that ran dry                                                   |
+| Stream     | Owner | Status                                                      | Now working on                                                                                                                                                                                      | Blocked by                                                                                                                                |
+| ---------- | ----- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | Dev A | **P2 in progress**                                          | Persistence landed for both the calendar and the appearance choice — on the device rather than through the API. Unverified on a phone, and the dev build needs rebuilding for the new native module | Signed-in `home_tz` (Dev B's auth). Nothing else                                                                                          |
+| Platform   | Dev B | **P1 in progress**                                          | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged, still unreviewed                                                                                                           | Dev A + Dev C sign-off on `openapi.yaml`; Dev C sign-off on the RLS migration; Apple enrolment and live Supabase credentials (both human) |
+| Scheduling | Dev C | **P1 done; all three P2 items have a first pass on `main`** | `availability.ts` + `nl-parser.ts`, both unwired                                                                                                                                                    | Needs Dev A or a product call — this is a real stopping point, not a queue that ran dry                                                   |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C is unassigned.** `.github/CODEOWNERS`
 still uses `@dev-a`/`@dev-b`/`@dev-c` placeholders, which assign nobody — which is why review is
@@ -65,8 +65,8 @@ never requested. See Open decisions.
 _Not created on GitHub yet. These are the agreed next units of work._
 
 **Client (Dev A)** — the shell, tokens, all the views, the editor, the **Tension** world, the
-wheels and persistence are done. What is left is a phone, an appearance setting, and a signed-in
-user's zone.
+wheels, event persistence and the appearance setting are done. What is left is a phone, a review
+owed to Dev B, and a signed-in user's zone.
 
 1. `[P2][NFR-1]` **The device pass. Do this before anything else.** Three rounds have landed with
    jsdom or a headless browser as the only witness, and neither lays out a native screen.
@@ -81,15 +81,10 @@ user's zone.
      pushing the form down, not to unlock the sheet.
    - The header rule meeting the column rule, the chevrons' optical centring, the segment fill
      clear of the next label, `ALL-DAY` whole in the gutter.
-2. `[P2][FR-15]` **Appearance persistence.** `ThemeProvider` holds the choice in memory, so a cold
-   start follows the OS again and the one real setting in the product behaves like a toggle.
-   `apps/mobile/src/event-storage.ts` is the shape to copy. One genuine design question:
-   `ThemeProvider` lives in `packages/ui`, which is pure and has no storage, so the read and write
-   belong in `apps/mobile` and are handed down as props.
-3. `[P2][FR-3]` **The `openapi.yaml` review Dev A and Dev C owe Dev B** for #17's write endpoints.
+2. `[P2][FR-3]` **The `openapi.yaml` review Dev A and Dev C owe Dev B** for #17's write endpoints.
    Owed on its own terms — a frozen surface changed without sign-off, and the client's types come
    from that file. **Not** coupled to persistence, which is on the device by design.
-4. `[P1][FR-4]` **Render the signed-in user's `home_tz`** instead of the fixture zone, the moment
+3. `[P1][FR-4]` **Render the signed-in user's `home_tz`** instead of the fixture zone, the moment
    Dev B's auth lands. It is the last of Dev A's P1 exit.
 
 **Platform (Dev B)**
@@ -192,13 +187,13 @@ pnpm --filter @kairos/core test          # time-zone golden files (NFR-3) + cove
 
 ## Verified green
 
-**704 tests, all passing** (`pnpm verify` = format + lint + typecheck + test; 10/10 turbo tasks).
+**713 tests, all passing** (`pnpm verify` = format + lint + typecheck + test; 10/10 turbo tasks).
 
 | Package              | Tests | Covers                                                                                                                                                                                                        |
 | -------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/core`      | 341   | Time-zone/DST goldens, the RRULE engine, the 200+-case RFC 5545 suite (NFR-3's gate), civil dates, conflict detection/free-busy, the NL parser. 100%/98% stmt/branch — the 90% NFR-8 gate is a build failure. |
-| `packages/ui`        | 208   | The views, week-start, a11y, **both benches**, theme, the editor, the wheels, the 44dp hit test.                                                                                                              |
-| `apps/mobile`        | 44    | The calendar screen: which view opens, paging, the edit loop, month → day, **persistence across a relaunch**.                                                                                                 |
+| `packages/ui`        | 211   | The views, week-start, a11y, **both benches**, theme, the editor, the wheels, the 44dp hit test.                                                                                                              |
+| `apps/mobile`        | 50    | The calendar screen: which view opens, paging, the edit loop, month → day, **and what survives a relaunch — the calendar and the appearance choice**.                                                         |
 | `services/solver`    | 39    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle, the `[P4 prep]` benchmark fixtures.                                                                                      |
 | `packages/db`        | 38    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                                                                                                                          |
 | `services/api`       | 24    | Routes, range validation, degraded health (solver and Supabase), 502 when the solver is down.                                                                                                                 |
@@ -234,8 +229,10 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
   ADR-002 names local SQLite (WatermelonDB) with PowerSync reconciling. The blob is deliberate — a
   schema for a sync engine that is not here would be a guess — and the interface
   (`save`/`remove`/`find`) is what survives the swap. Re-read ADR-002 when sync actually starts.
-- **The appearance choice does not survive a restart** (`ThemeProvider` is memory-only). Dev A's
-  next-but-one item.
+- **~~The appearance choice does not survive a restart~~ — done.** `AppearanceProvider`
+  (`apps/mobile/src/appearance.tsx`) reads it off the device and hands it to `ThemeProvider` as
+  `initial`; the provider reports a new choice through `onPreferenceChange` and still holds no
+  storage of its own. Verified through a real browser reload against an opposite phone setting.
 - **Only the first instance of the recurring seed event is shown.** The client will not hand-roll
   RRULE expansion; it renders one instance until Dev C's engine is wired in.
 - **The solver stub enforces 3 of 5 hard constraints.** `resource_capacity` and `opening_hours`
@@ -290,13 +287,18 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
   header names the span it is actually showing rather than claiming a week.
 - **A fifth control does not fit the board header at 390dp.** New sits in the title row for that
   reason — worth remembering before FR-15 adds a density control.
-- **The web target's static pre-render no longer contains the board.** `store.ready` gates the
-  screen and `useEffect` does not run during static rendering, so `dist/index.html` holds the
-  shell and the tab bar only; the board appears on hydration. Arguably more honest — a server
-  cannot know what is on someone's device — but it was chosen, not broken.
-- **The dark-mode tab bar renders light on the _web export only_.** expo-router bakes the first
-  paint at build time with the light scheme; it corrects on the first in-app interaction and does
-  not occur on native. Belongs to whoever next owns the web shell.
+- **The web target's static pre-render is now the document shell alone** — not even the tab bar
+  (`index.html` 23KB -> 20KB). Two gates cause it and both are deliberate: `store.ready` for the
+  board, and the appearance read for the whole shell, since `useEffect` does not run during
+  static rendering. Everything appears on hydration. Arguably more honest — a server cannot know
+  what is on someone's device — but it was chosen, not broken.
+- **The dark-mode tab bar reportedly renders light on the _web export only_ — it did not
+  reproduce.** A cold load at 390x780 with `prefers-color-scheme: dark` set _before_ navigation
+  paints the night bench whole, tab bar included, with no interaction — on this branch **and on a
+  build of `main`**. Either the note is stale or it describes the pre-hydration frame, which a
+  screenshot taken after hydration cannot see. Left standing, unconfirmed, rather than claimed as
+  fixed. **Set the emulated scheme before navigating**: applied afterwards it is read too late,
+  and a "dark" run comes back rendering the day bench.
 - **`props.pointerEvents is deprecated`** on every `TimeGridView` render — pre-existing, from
   inside `react-native-web`, noise in every run, and a deprecation, so it has an expiry.
 - **`.impeccable/design.json` is gitignored, so only `DESIGN.md` is shared.** The sidecar

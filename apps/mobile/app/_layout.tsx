@@ -2,24 +2,25 @@ import { Tabs } from 'expo-router';
 import { StyleSheet } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Text, ThemeProvider, spacing, useTheme } from '@kairos/ui';
+import { Text, spacing, useTheme } from '@kairos/ui';
+import { AppearanceProvider } from '../src/appearance';
 
 /**
  * The navigation shell (P1, restyled P2). Two destinations is the smallest structure that is
  * honestly a shell; P2 grows the calendar tab into the day/week/month/agenda views (FR-4) and
  * adds search.
  *
- * `ThemeProvider` sits above everything, so the day and night benches are one switch away for
- * every screen. Tabs are labelled, not icon-only, so the destination never depends on
- * recognising a glyph (NFR-6) — and the labels are tracked uppercase, the way every other
- * control in the product names itself.
+ * `AppearanceProvider` sits above everything, so the day and night benches are one switch away
+ * for every screen — and so the switch is still where it was left after a restart (FR-15). Tabs
+ * are labelled, not icon-only, so the destination never depends on recognising a glyph (NFR-6) —
+ * and the labels are tracked uppercase, the way every other control in the product names itself.
  */
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <ThemeProvider>
+      <AppearanceProvider>
         <Shell />
-      </ThemeProvider>
+      </AppearanceProvider>
     </SafeAreaProvider>
   );
 }
