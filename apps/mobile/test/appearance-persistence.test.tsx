@@ -1,0 +1,132 @@
+// @vitest-environment jsdom
+/**
+ * What the appearance setting survives (FR-15).
+ *
+ * `settings-screen.test.tsx` proves the switch moves the board inside one session. This file
+ * proves the only thing that made it a setting rather than a toggle: that a second session opens
+ * on the first one's choice, and that it does so *against* the phone's own setting — which is
+ * the entire point of overriding it, and the case a test pinned to a matching system scheme
+ * would pass without exercising.
+ *
+ * Every test therefore does its work, unmounts the whole tree, mounts it again, and asserts on
+ * the board that came back. The device between the two mounts is `window.localStorage`, which is
+ * what AsyncStorage is on the web target this harness runs; `test/setup.ts` empties it between
+ * tests. The native backend is a different implementation behind the same interface — one more
+ * line for the P2 device pass (NFR-1).
+ */
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { ColourScheme } from '@kairos/ui';
+import SettingsScreen from '../app/settings';
+import { APPEARANCE_KEY, AppearanceProvider } from '../src/appearance';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
+
+afterEach(cleanup);
+
+const INSETS = { top: 47, left: 0, right: 0, bottom: 34 };
+
+/**
+ * The shell's own composition, minus the navigator.
+ *
+ * `app/_layout.tsx` is `SafeAreaProvider` → `AppearanceProvider` → the tabs; mounting expo-router
+ * here would test the navigator rather than the setting, so the provider under test is mounted
+ * the way the layout mounts it and Settings stands in for the screen below.
+ */
+function App({ systemScheme }: { systemScheme: ColourScheme }) {
+  return (
+    <SafeAreaProvider
+      initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 800 }, insets: INSETS }}
+    >
+      <AppearanceProvider systemScheme={systemScheme}>
+        <SettingsScreen />
+      </AppearanceProvider>
+    </SafeAreaProvider>
+  );
+}
+
+/** Launch the app on a phone set to this scheme, and wait for the device read to land. */
+async function launch(systemScheme: ColourScheme) {
+  render(<App systemScheme={systemScheme} />);
+  await screen.findByRole('switch', { name: 'Dark mode' });
+}
+
+/** Close the app and open it again. The device keeps whatever the last session left on it. */
+async function relaunch(systemScheme: ColourScheme) {
+  cleanup();
+  await launch(systemScheme);
+}
+
+/** The switch reads the bench actually showing, so this is the board, not the stored string. */
+function showingDark(): boolean {
+  return screen.getByRole('switch', { name: 'Dark mode' }).getAttribute('aria-checked') === 'true';
+}
+
+function pressSwitch() {
+  fireEvent.click(screen.getByRole('switch', { name: 'Dark mode' }));
+}
+
+describe('across a relaunch', () => {
+  it('follows the phone the first time a device runs Kairos', async () => {
+    expect(localStorage.getItem(APPEARANCE_KEY)).toBeNull();
+
+    await launch('dark');
+
+    expect(showingDark()).toBe(true);
+  });
+
+  it('writes nothing until the user chooses something', async () => {
+    // A cold start reads `null`, resolves it to `system`, and must not put that back on the
+    // disk: a device that has never been told a preference is different from one told to follow
+    // the phone, and only the second is a decision anybody made.
+    await launch('light');
+
+    expect(localStorage.getItem(APPEARANCE_KEY)).toBeNull();
+  });
+
+  it('keeps the choice against the phone, which is the whole point of making one', async () => {
+    await launch('light');
+    expect(showingDark()).toBe(false);
+
+    pressSwitch();
+    expect(showingDark()).toBe(true);
+
+    // The phone is still light. Before this landed, a restart went back to it.
+    await relaunch('light');
+    expect(showingDark()).toBe(true);
+  });
+
+  it('keeps a choice that happens to match the phone, and holds it when the phone changes', async () => {
+    await launch('dark');
+
+    // Pressing twice lands back on dark — but as a choice this time, not as the phone's answer.
+    pressSwitch();
+    pressSwitch();
+    expect(showingDark()).toBe(true);
+
+    await relaunch('light');
+    expect(showingDark()).toBe(true);
+  });
+
+  it('lets the phone decide again when what is stored is not a preference', async () => {
+    // An older build of this app, or a hand-edited localStorage on the web target. Falling
+    // through to the phone is the only answer that cannot render a palette that does not exist.
+    localStorage.setItem(APPEARANCE_KEY, 'sepia');
+
+    await launch('dark');
+
+    expect(showingDark()).toBe(true);
+  });
+
+  it('draws nothing until the device has answered, so no cold start flashes the wrong bench', async () => {
+    localStorage.setItem(APPEARANCE_KEY, 'dark');
+
+    // The read is a promise on every target, so the first commit is genuinely empty rather than
+    // merely usually empty. Rendering the light board here and correcting a frame later is the
+    // flash this gate exists to prevent.
+    render(<App systemScheme="light" />);
+    expect(screen.queryByRole('switch', { name: 'Dark mode' })).toBeNull();
+
+    await act(async () => {});
+    expect(showingDark()).toBe(true);
+  });
+});
