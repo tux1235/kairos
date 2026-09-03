@@ -1,0 +1,172 @@
+// @vitest-environment jsdom
+/**
+ * What survives closing the app (FR-3, NFR-2).
+ *
+ * `event-editor.test.tsx` proves the edit loop inside one session. This file proves the only
+ * thing that made it useful: that a second session opens on the first one's calendar. Every
+ * test therefore does its work, unmounts the whole screen, mounts it again, and asserts on what
+ * came back — never on the store, and never on what is in storage, because a calendar that
+ * writes correctly and reads back nothing is exactly as broken as one that never wrote.
+ *
+ * The device between the two mounts is `window.localStorage`, which is what AsyncStorage is on
+ * the web target this harness runs (`test/setup.ts` empties it between tests). The native
+ * targets take AsyncStorage's own native backend behind the same interface — a difference this
+ * suite cannot see, and one more line for the P2 device pass (NFR-1).
+ */
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import CalendarScreen from '../app/index';
+import { EVENTS_KEY } from '../src/event-storage';
+import { renderScreenReady } from './screen';
+
+/** 11:00 on Thursday 10 September 2026 in Europe/Zagreb, the fixture's home zone. */
+const NOW = Date.parse('2026-09-10T09:00:00.000Z');
+const DESKTOP = 1280;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+function press(name: string | RegExp) {
+  fireEvent.click(screen.getByRole('button', { name }));
+}
+
+/** The blocks currently drawn on the board, by their accessible name. */
+function blockNames(): string[] {
+  return screen
+    .queryAllByRole('button')
+    .map((node) => node.getAttribute('aria-label') ?? '')
+    .filter((label) => / – /.test(label));
+}
+
+function titleInput(): HTMLInputElement {
+  return screen.getByLabelText('Title') as HTMLInputElement;
+}
+
+/** Close the app and open it again. The device keeps whatever the last session left on it. */
+async function relaunch() {
+  cleanup();
+  await renderScreenReady(<CalendarScreen />, DESKTOP);
+}
+
+describe('across a relaunch', () => {
+  it('opens on the fixtures the first time a device runs Kairos', async () => {
+    expect(localStorage.getItem(EVENTS_KEY)).toBeNull();
+
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+
+    expect(blockNames().some((name) => name.startsWith('Coffee with Ana'))).toBe(true);
+  });
+
+  it('keeps an event that was created', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    press('New');
+    fireEvent.change(titleInput(), { target: { value: 'Dentist' } });
+    press('Save');
+
+    await relaunch();
+
+    expect(blockNames().some((name) => name.startsWith('Dentist'))).toBe(true);
+  });
+
+  it('keeps a rename, rather than restoring the name it had', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    press(/^Coffee with Ana/);
+    fireEvent.change(titleInput(), { target: { value: 'Coffee with Ana — moved' } });
+    press('Save');
+
+    await relaunch();
+
+    expect(blockNames().some((name) => name.startsWith('Coffee with Ana — moved'))).toBe(true);
+    expect(blockNames().some((name) => name.startsWith('Coffee with Ana,'))).toBe(false);
+  });
+
+  it('keeps the location and notes the grid never draws', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    press(/^Coffee with Ana/);
+    fireEvent.change(screen.getByLabelText('Location'), { target: { value: 'Kaffeine' } });
+    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'Bring the book' } });
+    press('Save');
+
+    await relaunch();
+    press(/^Coffee with Ana/);
+
+    expect((screen.getByLabelText('Location') as HTMLInputElement).value).toBe('Kaffeine');
+    expect((screen.getByLabelText('Notes') as HTMLInputElement).value).toBe('Bring the book');
+  });
+
+  /**
+   * A deletion is the one edit with nothing left on screen to show it worked, so it is the one
+   * most likely to be silently undone by a reseed on the next launch. It is not: the delete
+   * writes the remaining list, which is what makes storage non-empty and stops the fixtures
+   * coming back.
+   */
+  it('keeps a deleted fixture event deleted', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    press(/^Coffee with Ana/);
+    press('Delete');
+
+    await relaunch();
+
+    expect(blockNames().some((name) => name.startsWith('Coffee with Ana'))).toBe(false);
+  });
+
+  /**
+   * An emptied calendar is not an unwritten one. `readEvents` answers `null` for a device that
+   * has never run Kairos and `[]` for one whose calendar was emptied, and only the first seeds.
+   */
+  it('does not refill a calendar that was emptied', async () => {
+    localStorage.setItem(EVENTS_KEY, '[]');
+
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+
+    expect(blockNames()).toHaveLength(0);
+  });
+
+  /**
+   * The id counter used to live only in memory, which was correct while the events did too.
+   * Restarting it at 1 on a device that already holds `local-1` makes the next save land on top
+   * of an unrelated event instead of beside it — silently, and only ever after a relaunch.
+   */
+  it('does not mint an id a stored event already has', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    press('New');
+    fireEvent.change(titleInput(), { target: { value: 'First' } });
+    press('Save');
+
+    await relaunch();
+    press('New');
+    fireEvent.change(titleInput(), { target: { value: 'Second' } });
+    press('Save');
+
+    expect(blockNames().some((name) => name.startsWith('First'))).toBe(true);
+    expect(blockNames().some((name) => name.startsWith('Second'))).toBe(true);
+  });
+});
+
+describe('a device holding something that is not a calendar', () => {
+  /**
+   * Storage is JSON somebody else's code wrote — an older build, or a hand-edited
+   * `localStorage` on the web target. Anything that is not a whole list of events is discarded
+   * and the fixtures seeded over it: a half-read calendar is worse than a seeded one, because
+   * the half that is missing is invisible.
+   */
+  it.each([
+    ['not JSON at all', '{oh no'],
+    ['JSON that is not a list', '{"events":[]}'],
+    ['events missing a field the editor needs', '[{"id":"x","title":"x","startMs":1,"endMs":2}]'],
+    ['an event whose times arrived as strings', '[{"id":"x","title":"x","startMs":"1"}]'],
+  ])('falls back to the fixtures on %s', async (_name, raw) => {
+    localStorage.setItem(EVENTS_KEY, raw);
+
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+
+    expect(blockNames().some((name) => name.startsWith('Coffee with Ana'))).toBe(true);
+  });
+});

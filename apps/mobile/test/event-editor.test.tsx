@@ -10,7 +10,7 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CalendarScreen from '../app/index';
-import { renderScreen } from './screen';
+import { renderScreenReady } from './screen';
 
 /** 11:00 on Thursday 10 September 2026 in Europe/Zagreb, the fixture's home zone. */
 const NOW = Date.parse('2026-09-10T09:00:00.000Z');
@@ -43,8 +43,8 @@ function titleInput(): HTMLInputElement {
 }
 
 describe('creating an event', () => {
-  it('opens an empty draft from the New button and puts it on the board', () => {
-    renderScreen(<CalendarScreen />, DESKTOP);
+  it('opens an empty draft from the New button and puts it on the board', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
 
     press('New');
     expect(screen.getByText('New event')).toBeTruthy();
@@ -57,8 +57,8 @@ describe('creating an event', () => {
     expect(blockNames().some((name) => name.startsWith('Dentist'))).toBe(true);
   });
 
-  it('names an untitled event rather than drawing a blank block', () => {
-    renderScreen(<CalendarScreen />, DESKTOP);
+  it('names an untitled event rather than drawing a blank block', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
 
     press('New');
     press('Save');
@@ -66,8 +66,8 @@ describe('creating an event', () => {
     expect(blockNames().some((name) => name.startsWith('(No title)'))).toBe(true);
   });
 
-  it('throws the draft away on Cancel', () => {
-    renderScreen(<CalendarScreen />, DESKTOP);
+  it('throws the draft away on Cancel', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
     const before = blockNames().length;
 
     press('New');
@@ -80,8 +80,8 @@ describe('creating an event', () => {
 });
 
 describe('editing an existing event', () => {
-  it('opens the event that was tapped, with its own values', () => {
-    renderScreen(<CalendarScreen />, DESKTOP);
+  it('opens the event that was tapped, with its own values', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
 
     press(/^Coffee with Ana/);
 
@@ -89,8 +89,8 @@ describe('editing an existing event', () => {
     expect(titleInput().value).toBe('Coffee with Ana');
   });
 
-  it('renames it in place rather than adding a second block', () => {
-    renderScreen(<CalendarScreen />, DESKTOP);
+  it('renames it in place rather than adding a second block', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
     const before = blockNames().length;
 
     press(/^Coffee with Ana/);
@@ -102,8 +102,8 @@ describe('editing an existing event', () => {
     expect(blockNames().some((name) => name === 'Coffee with Ana')).toBe(false);
   });
 
-  it('keeps the location and notes it was given across a save', () => {
-    renderScreen(<CalendarScreen />, DESKTOP);
+  it('keeps the location and notes it was given across a save', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
 
     press(/^Coffee with Ana/);
     fireEvent.change(screen.getByLabelText('Location'), { target: { value: 'Kaffeine' } });
@@ -115,8 +115,8 @@ describe('editing an existing event', () => {
 });
 
 describe('deleting', () => {
-  it('takes the event off the board', () => {
-    renderScreen(<CalendarScreen />, DESKTOP);
+  it('takes the event off the board', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
 
     press(/^Coffee with Ana/);
     press('Delete');
@@ -124,8 +124,8 @@ describe('deleting', () => {
     expect(blockNames().some((name) => name.startsWith('Coffee with Ana'))).toBe(false);
   });
 
-  it('is not offered for an event that has never been saved', () => {
-    renderScreen(<CalendarScreen />, DESKTOP);
+  it('is not offered for an event that has never been saved', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
 
     press('New');
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
@@ -146,8 +146,8 @@ describe('the dense day', () => {
    * `packages/ui/test/event-picker.test.tsx`. What remains untested anywhere is the wiring
    * between a real touch and those two, which needs the P2 device pass (NFR-1).
    */
-  it('makes every one of forty back-to-back quarter-hours its own button', () => {
-    renderScreen(<CalendarScreen />, DESKTOP);
+  it('makes every one of forty back-to-back quarter-hours its own button', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
     // Thursday 17 September is the fixture's forty-appointment day: back-to-back quarter-hour
     // slots from 09:00, each drawn 18dp tall.
     press(/^Next /);
@@ -185,8 +185,8 @@ describe('a press on open grid', () => {
     fireEvent.click(column, { clientX: 40, clientY });
   }
 
-  it('opens a draft rather than throwing on an invalid date', () => {
-    renderScreen(<CalendarScreen />, DESKTOP);
+  it('opens a draft rather than throwing on an invalid date', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
 
     // 72dp an hour, so 360dp down the column is 05:00. jsdom reports a zero rect, which is the
     // origin the fallback measures against.
@@ -194,8 +194,8 @@ describe('a press on open grid', () => {
     expect(screen.getByText('New event')).toBeTruthy();
   });
 
-  it('starts the draft on the quarter-hour under the pointer', () => {
-    renderScreen(<CalendarScreen />, DESKTOP);
+  it('starts the draft on the quarter-hour under the pointer', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
     pressGridAt(360);
 
     // The editor sets times in quarter-hours and shows the one it opened on.

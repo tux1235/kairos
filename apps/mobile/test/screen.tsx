@@ -1,4 +1,4 @@
-import { render } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider } from '@kairos/ui';
@@ -45,6 +45,23 @@ function setViewportWidth(width: number) {
     configurable: true,
   });
   window.dispatchEvent(new Event('resize'));
+}
+
+/**
+ * Render a screen and wait until the calendar store has read the device's copy of the calendar.
+ *
+ * `useCalendarEvents` draws nothing until that read lands (it is a correctness gate — see the
+ * hook), and the read is a promise on every target including this one, where AsyncStorage is
+ * `localStorage` behind a `Promise`. So the board is genuinely absent on first commit and every
+ * assertion about it has to be made after an await, not merely by convention.
+ *
+ * The New button is the thing waited on because it is on the board at every width and in every
+ * view, so no test has to know which one it is about to assert on.
+ */
+export async function renderScreenReady(ui: ReactElement, width = 1280) {
+  const result = renderScreen(ui, width);
+  await screen.findByRole('button', { name: 'New' });
+  return result;
 }
 
 /**

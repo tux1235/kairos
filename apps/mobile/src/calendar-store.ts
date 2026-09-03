@@ -1,7 +1,8 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { toEvent } from '@kairos/ui';
 import type { EventDraft, GridEvent } from '@kairos/ui';
 import { fixtureEvents } from './fixtures/calendar';
+import { localId, nextLocalCounter, readEvents, writeEvents } from './event-storage';
 
 /** A grid event plus the FR-3 fields the board does not draw but the editor keeps. */
 export interface StoredEvent extends GridEvent {
@@ -10,6 +11,8 @@ export interface StoredEvent extends GridEvent {
 }
 
 export interface CalendarStore {
+  /** `false` until the device's copy has been read. Nothing may be saved before it is true. */
+  ready: boolean;
   events: StoredEvent[];
   /** Returns the saved event, so a caller can keep editing the thing it just created. */
   save: (draft: EventDraft) => StoredEvent;
@@ -18,47 +21,96 @@ export interface CalendarStore {
 }
 
 /**
- * The client's events, in memory.
+ * The client's events, on the device (FR-3, NFR-2).
  *
- * **Nothing here persists.** Kairos has no client data layer yet: the board renders a fixture
- * that hand-copies the `@kairos/db` seed, and `services/api` is across the stream seam
- * (CLAUDE.md §1), so Dev A cannot give the editor somewhere to write. Edits therefore live for
- * as long as the app does and are gone on reload.
+ * The interface is the one this hook has always had — `save`, `remove`, `find` — and only the
+ * body changed: it reads the device's copy on mount and writes the whole list back on every
+ * change. `event-storage.ts` says why that is device storage and not `POST /v1/events`.
  *
- * That is a deliberate stopping point rather than an oversight, and it is the reason this file
- * exists at all: putting the mutation behind one small interface — `save`, `remove`, `find` —
- * means the screen is already written against a store rather than against an array, and the
- * offline-first queue NFR-2 actually calls for replaces the body of this hook without touching
- * the screen above it.
+ * **`ready` is a correctness gate, not a spinner.** The read is asynchronous on every target,
+ * so there is a window between first render and the events arriving. Anything saved inside that
+ * window would be overwritten by the read landing on top of it — the one failure a calendar
+ * cannot have. The screen renders nothing until the read is in, which makes the window
+ * unreachable rather than merely unlikely, and costs a frame that a cold start spends loading
+ * the bundle anyway.
  */
 export function useCalendarEvents(): CalendarStore {
-  const [events, setEvents] = useState<StoredEvent[]>(() =>
-    fixtureEvents.map((event) => ({ ...event, location: '', notes: '' })),
-  );
-  // Local ids, not UUIDs: these events exist only in this process, and minting an identifier
-  // that looks like a database key would invite someone to treat it as one.
-  const nextId = useRef(1);
+  const [events, setEvents] = useState<StoredEvent[] | null>(null);
+  const nextCounter = useRef(1);
 
-  const save = useCallback((draft: EventDraft): StoredEvent => {
-    const id = draft.id ?? `local-${nextId.current++}`;
-    const saved: StoredEvent = {
-      ...toEvent(draft, id),
-      location: draft.location.trim(),
-      notes: draft.notes.trim(),
-    };
-    setEvents((current) => {
-      const index = current.findIndex((event) => event.id === saved.id);
-      if (index === -1) return [...current, saved];
-      return current.map((event, at) => (at === index ? saved : event));
+  useEffect(() => {
+    let cancelled = false;
+    void readEvents().then((stored) => {
+      if (cancelled) return;
+      // Nothing stored means a device that has never run this app, not an emptied calendar, so
+      // it opens on the fixtures. They are *not* written back: every mutation writes the whole
+      // list anyway, so the first edit — a deletion included — is what puts a calendar on this
+      // device, and seeding it a moment earlier would only be a write nothing reads.
+      const initial = stored ?? seedEvents();
+      nextCounter.current = nextLocalCounter(initial);
+      setEvents(initial);
     });
-    return saved;
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
-  const remove = useCallback((id: string) => {
-    setEvents((current) => current.filter((event) => event.id !== id));
+  /**
+   * Apply a change and persist the result.
+   *
+   * The write is fired off rather than awaited, because `save` answers the editor synchronously
+   * and the board redraws from state, not from storage. The list is small enough that writing
+   * all of it is cheaper than tracking which part changed.
+   *
+   * It writes from inside the updater, which is ordinarily the wrong place for a side effect.
+   * It is here because the updater is the only place that has both the current list and the
+   * next one, and the alternative — an effect watching `events` — cannot tell a change from the
+   * first read landing, so it would write back everything it had just read. Two calls in one
+   * tick still compose correctly, and a repeated call writes the same bytes.
+   */
+  const commit = useCallback((change: (current: StoredEvent[]) => StoredEvent[]) => {
+    setEvents((current) => {
+      if (current === null) return current;
+      const next = change(current);
+      void writeEvents(next);
+      return next;
+    });
   }, []);
 
-  const find = useCallback((id: string) => events.find((event) => event.id === id), [events]);
+  const save = useCallback(
+    (draft: EventDraft): StoredEvent => {
+      const id = draft.id ?? localId(nextCounter.current++);
+      const saved: StoredEvent = {
+        ...toEvent(draft, id),
+        location: draft.location.trim(),
+        notes: draft.notes.trim(),
+      };
+      commit((current) => {
+        const index = current.findIndex((event) => event.id === saved.id);
+        if (index === -1) return [...current, saved];
+        return current.map((event, at) => (at === index ? saved : event));
+      });
+      return saved;
+    },
+    [commit],
+  );
 
-  return { events, save, remove, find };
+  const remove = useCallback(
+    (id: string) => {
+      commit((current) => current.filter((event) => event.id !== id));
+    },
+    [commit],
+  );
+
+  const find = useCallback((id: string) => events?.find((event) => event.id === id), [events]);
+
+  return { ready: events !== null, events: events ?? EMPTY, save, remove, find };
+}
+
+/** One array rather than a fresh `[]` per render, so a `useMemo` over it is not defeated. */
+const EMPTY: StoredEvent[] = [];
+
+/** What a device that has never run Kairos opens on: the fixture calendar, made editable. */
+function seedEvents(): StoredEvent[] {
+  return fixtureEvents.map((event) => ({ ...event, location: '', notes: '' }));
 }

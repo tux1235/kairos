@@ -29,5 +29,6 @@ export default defineConfig({
     // `react-native-web` ships untranspiled JSX-free ESM, but its package entry is CJS —
     // Vite needs it pre-bundled rather than externalised.
     server: { deps: { inline: ['react-native-web'] } },
+    setupFiles: ['./test/setup.ts'],
   },
 });
