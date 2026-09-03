@@ -48,11 +48,11 @@ ADR-001, ADR-002 and ADR-004 written but **not ratified**.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                      | Now working on                                                                                                                                                                                      | Blocked by                                                                                                                                                                                                          |
-| ---------- | ----- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 in progress**                                          | Persistence landed for both the calendar and the appearance choice — on the device rather than through the API. Unverified on a phone, and the dev build needs rebuilding for the new native module | Signed-in `home_tz` (Dev B's auth). Nothing else                                                                                                                                                                    |
-| Platform   | Dev B | **P1 in progress**                                          | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged, still unreviewed                                                                                                           | Dev A sign-off on `openapi.yaml` (Dev C's half is done — clean); a fix to the `participant` RLS policy before it can be signed off (Dev C review below); Apple enrolment and live Supabase credentials (both human) |
-| Scheduling | Dev C | **P1 done; all three P2 items have a first pass on `main`** | `availability.ts` + `nl-parser.ts`, both unwired                                                                                                                                                    | Needs Dev A or a product call — this is a real stopping point, not a queue that ran dry                                                                                                                             |
+| Stream     | Owner | Status                                                      | Now working on                                                                                                                                                                                      | Blocked by                                                                                                                                                                                                                                                   |
+| ---------- | ----- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Client     | Dev A | **P2 in progress**                                          | Persistence landed for both the calendar and the appearance choice — on the device rather than through the API. Unverified on a phone, and the dev build needs rebuilding for the new native module | Signed-in `home_tz` (Dev B's auth). Nothing else                                                                                                                                                                                                             |
+| Platform   | Dev B | **P1 in progress**                                          | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged and now reviewed by both A and C                                                                                            | Nothing on `openapi.yaml` — both sign-offs are in, but Dev A's asks for three changes (below); a fix to the `participant` RLS policy before the migration can be signed off (Dev C review below); Apple enrolment and live Supabase credentials (both human) |
+| Scheduling | Dev C | **P1 done; all three P2 items have a first pass on `main`** | `availability.ts` + `nl-parser.ts`, both unwired                                                                                                                                                    | Needs Dev A or a product call — this is a real stopping point, not a queue that ran dry                                                                                                                                                                      |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C is unassigned.** `.github/CODEOWNERS`
 still uses `@dev-a`/`@dev-b`/`@dev-c` placeholders, which assign nobody — which is why review is
@@ -65,8 +65,8 @@ never requested. See Open decisions.
 _Not created on GitHub yet. These are the agreed next units of work._
 
 **Client (Dev A)** — the shell, tokens, all the views, the editor, the **Tension** world, the
-wheels, event persistence and the appearance setting are done. What is left is a phone, a review
-owed to Dev B, and a signed-in user's zone.
+wheels, event persistence and the appearance setting are done, and the review owed to Dev B is
+delivered. What is left is a phone and a signed-in user's zone.
 
 1. `[P2][NFR-1]` **The device pass. Do this before anything else.** Three rounds have landed with
    jsdom or a headless browser as the only witness, and neither lays out a native screen.
@@ -81,9 +81,7 @@ owed to Dev B, and a signed-in user's zone.
      pushing the form down, not to unlock the sheet.
    - The header rule meeting the column rule, the chevrons' optical centring, the segment fill
      clear of the next label, `ALL-DAY` whole in the gutter.
-2. `[P2][FR-3]` **The `openapi.yaml` review Dev A owes Dev B** for #17's write endpoints. Dev C's
-   half is done (2026-09-03, see below) — clean, no changes requested. Dev A's is still owed.
-3. `[P1][FR-4]` **Render the signed-in user's `home_tz`** instead of the fixture zone, the moment
+2. `[P1][FR-4]` **Render the signed-in user's `home_tz`** instead of the fixture zone, the moment
    Dev B's auth lands. It is the last of Dev A's P1 exit.
 
 **Platform (Dev B)**
@@ -147,6 +145,11 @@ elsewhere (below) rather than guessing at scope.
   language. Self-hosting is a licensing commitment for the whole team. **The single largest thing
   between the client and its craft ceiling**, and the one item the Impeccable finish review left
   at `fix`. Decide face and licence together; it is then a one-file change plus an asset.
+- **What `all_day` means on the wire.** The contract says `all_day: boolean` and nothing about
+  what `start_utc`/`end_utc` mean when it is true — midnight in `tz`, date-only, inclusive end?
+  `packages/core`'s `availability.ts` already drops all-day events from busy intervals, which is
+  one answer nobody ratified, and Dev C's second P2 item is the same question from the other end.
+  The answer belongs in `openapi.yaml`, or Dev A renders one reading and Dev C computes another.
 - **Ratify ADR-001, ADR-002, ADR-004.** ADR-004 commits the team to one component tree for mobile
   and web.
 - Find one real school / club / team as the P4 validation partner (week one).
@@ -170,9 +173,17 @@ were created at P0 and are unchanged._
   but `rsvp_status`. Dev B's to fix (CLAUDE.md §1) — flagged here, not fixed here.
 - **`packages/contracts/openapi.yaml`** gained `POST /v1/events`, `PATCH`/`DELETE /v1/events/{id}`
   and `EventInput`/`EventPatch` (#17); `GET /v1/calendars` and `GET /v1/events` gained a `401`
-  path. **Dev C reviewed 2026-09-03 — clean.** Types line up with `packages/core`'s UTC+IANA-`tz`
-  model; `busy_status` round-trips but nothing reads it yet (Dev C item 1 above). Dev A's half of
-  the sign-off is still owed.
+  path. **Both halves of the sign-off are now in, and they disagree — read both.**
+  **Dev C, 2026-09-03 — clean.** Types line up with `packages/core`'s UTC+IANA-`tz` model;
+  `busy_status` round-trips but nothing reads it yet (Dev C item 1 above).
+  **Dev A, 2026-09-03 — approves the shape, asks for three changes** before the client generates
+  types against it; 13 findings on the PR rather than repeated here
+  ([#17](https://github.com/tux1235/kairos/pull/17#issuecomment-5530295803)).
+  The two reviews looked at different things and neither is wrong: Dev C compared the schemas
+  against `packages/core`'s model, Dev A compared the contract against the API implementation and
+  `0001_init.sql`, which is where a reproduced `PATCH` bug and three undeclared status codes live
+  (see debt). **A frozen surface can be clean at the schema level and still not describe what
+  ships** — worth remembering the next time a review is split two ways.
 
 ---
 
@@ -230,6 +241,14 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
 
 **Correctness and product gaps**
 
+- **`PATCH /v1/events/{id}` accepts a one-sided `end_utc` that lands before the stored
+  `start_utc`, and the event then disappears from the day it is on.** `validateEventPatch`
+  compares the two only when both are in the body, so patching one is unchecked; `overlapsRange`
+  then needs `end > from` and the row stops matching its own window. Reproduced against the dev
+  store. `POST` rejects the identical interval with a 400, so create and update disagree about
+  the same invalid state. On Supabase the DB check raises `23514`, which no branch handles, so it
+  surfaces as `502 Database unavailable` — a status the contract does not declare on that path
+  and that invites a sync engine to retry for ever. **Dev B's stream**, from Dev A's #17 review.
 - **A failed storage write is silent, and NFR-9 says it must not be.** `writeEvents` catches and
   `console.warn`s: with site data blocked or a device out of space, the event is on the board and
   not on the disk and nothing says so. There is nowhere to say it yet — the NFR-9 banner is a
