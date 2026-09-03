@@ -58,6 +58,15 @@ jobs:
         with:
           fetch-depth: 0
 
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
       - name: Flag changes to the frozen surfaces
         run: |
           base="origin/${{ github.base_ref }}"
@@ -70,3 +79,12 @@ jobs:
           else
             echo "No contract or migration changes."
           fi
+
+      # SSD §8.4: fails the build on an unannounced breaking change to the API contract.
+      # A "before" copy comes from the PR's base branch; git show fails harmlessly (and the
+      # script treats a missing file as "nothing to compare") if the file is new on this PR.
+      - name: OpenAPI breaking-change diff
+        run: |
+          base="origin/${{ github.base_ref }}"
+          git show "$base:packages/contracts/openapi.yaml" > /tmp/openapi-base.yaml || true
+          node scripts/openapi-breaking-diff.mjs /tmp/openapi-base.yaml packages/contracts/openapi.yaml

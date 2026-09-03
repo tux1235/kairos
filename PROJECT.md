@@ -16,6 +16,49 @@
 > **Golden rule:** commit + push this file after any work; fetch it before any session.
 > A session that changes code but not `PROJECT.md` is incomplete.
 
+Last updated: 2026-09-03 (session end, thirteenth sitting, Dev B) — **the OpenAPI
+breaking-change diff SSD §8.4 asks for, and that `openapi.yaml`'s own header comment has
+promised since P0, now exists and runs in CI.**
+
+Session started by pulling 12 commits this checkout was behind (`e6197e2` → `d941b0a`) — a
+prior sitting had left uncommitted, stale WIP in the working tree that duplicated what had since
+merged as #17 (byte-identical, diffed to confirm) and conflicted with Dev A's later `packages/ui`
+rewrite (#19). Stashed rather than discarded (`git stash`, not dropped — still recoverable),
+then the tree was reset to a clean pull. Nothing here was lost; see git stash if it ever needs a
+second look, though the diff confirms there is nothing left to recover.
+
+New `scripts/openapi-breaking-diff.mjs` (root-level, not inside any stream's package — it is
+tooling, not product code) parses two versions of `packages/contracts/openapi.yaml` with the
+`yaml` package (added as a root devDependency) and flags: a removed path or operation, a renamed
+`operationId` (generated client method names change), a parameter or request body that went from
+optional to required, a removed response status, and — for named `components.schemas` — a
+removed or retyped property or one newly added to `required`. Exit 1 on any finding. **This adds
+no new endpoint, field or type — it only reads the existing contract, so it does not touch a
+frozen surface** (CLAUDE.md §2); `packages/contracts/` itself is untouched.
+
+Wired into `.github/workflows/ci.yml`'s existing `contracts-changed` job (`.github/workflows/`
+is Dev B's own territory per CODEOWNERS): a new step diffs the PR base branch's copy of
+`openapi.yaml` (via `git show`) against the working copy and fails the job on a breaking finding.
+**Verified two ways, not just asserted:** run against the actual base/head pair from #17
+(`2608be1^` → `main`, which added the event-write endpoints) — correctly reports zero breaking
+changes, confirming a real additive contract change passes clean; and against a synthetic mutation
+(a renamed `operationId` plus a removed `Event.title` property) — correctly caught both and
+exited non-zero. `pnpm format`/`lint`/`typecheck` all clean with the new files in the tree.
+
+**Deliberately not done, and why:** the same backlog line also asked to "generate API types from
+`openapi.yaml`." That output belongs in `packages/contracts/src/types.ts`, which — unlike this
+diff script — **is** the frozen surface (CLAUDE.md §2), and PROJECT.md already flags two prior
+unprompted changes to a frozen surface as a pattern to stop repeating, not extend. Client types
+stay hand-written, kept honest by the existing drift test, until codegen goes through the same
+sign-off the contract itself requires. Split into its own line below so it doesn't read as done.
+
+**Also not done, and needs a human:** applying `0002_rls_policies.sql` to the live Supabase
+project (`izeepfiekmtttktvrqvp.supabase.co`) is still outstanding and still needs Dev C's
+sign-off first (frozen surface, unchanged from prior sittings) — this session had no live
+project credentials in the environment and a migration against a shared production project is
+not something to run without both the sign-off and an explicit go-ahead. Left as open work below,
+not attempted.
+
 Last updated: 2026-09-03 (session end, twelfth sitting, Dev A) — **the editor remembers. An
 event created on the board is still there after the app is closed and opened again.**
 
@@ -415,11 +458,11 @@ and a Metro-level break would otherwise go green.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                      | Now working on                                                                                                                                                                                     | Blocked by                                                                                                    |
-| ---------- | ----- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 in progress**                                          | Editor persistence landed — the calendar survives a relaunch, on the device rather than through the API. Still unverified on a phone, and the dev build needs rebuilding for the new native module | Signed-in `home_tz` (Dev B's auth). Nothing else                                                              |
-| Platform   | Dev B | **PR open, unmerged**                                       | Event write API + data layer (`b/p2-event-write-api`)                                                                                                                                              | Dev A + Dev C sign-off on the openapi.yaml change; Apple enrolment (human); Dev C review on the RLS migration |
-| Scheduling | Dev C | **P1 done; all three P2 items have a first pass on `main`** | `availability.ts` + `nl-parser.ts`, both unwired. Next needs Dev A or a product call                                                                                                               | —                                                                                                             |
+| Stream     | Owner | Status                                                      | Now working on                                                                                                                                                                                     | Blocked by                                                                                                                                                             |
+| ---------- | ----- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | Dev A | **P2 in progress**                                          | Editor persistence landed — the calendar survives a relaunch, on the device rather than through the API. Still unverified on a phone, and the dev build needs rebuilding for the new native module | Signed-in `home_tz` (Dev B's auth). Nothing else                                                                                                                       |
+| Platform   | Dev B | **in progress**                                             | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged, still awaiting review                                                                                                     | Dev A + Dev C sign-off on the openapi.yaml change; Apple enrolment (human); Dev C review on the RLS migration; live Supabase access (human) to apply the RLS migration |
+| Scheduling | Dev C | **P1 done; all three P2 items have a first pass on `main`** | `availability.ts` + `nl-parser.ts`, both unwired. Next needs Dev A or a product call                                                                                                               | —                                                                                                                                                                      |
 
 > **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`** (from commit authorship). **Dev C is
 > still unassigned in CODEOWNERS**, though `c/` branches now exist and are merged (this sitting).
@@ -505,7 +548,15 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
   3. `[P1][NFR-10]` `0002_rls_policies.sql` — RLS + policies for all six P0 tables. **Merged to
      `main`, but Dev C never signed off** (frozen surface, CLAUDE.md §2), and it has **not been
      applied to the live Supabase project**. Both still outstanding.
-  4. `[P1]` Generate API types from `openapi.yaml`; add the OpenAPI breaking-change diff to CI.
+  4. `[P1][NFR-10]` **Apply `0002_rls_policies.sql` to the live Supabase project** — still
+     outstanding, still needs Dev C's sign-off first, and needs a human with live project
+     credentials; no environment in this session had them.
+  5. `[P1]` **Generate API types from `openapi.yaml`.** ✅ **The other half of this line — the
+     breaking-change diff in CI — is done** (thirteenth sitting, see top of file):
+     `scripts/openapi-breaking-diff.mjs`, wired into `.github/workflows/ci.yml`. Type generation
+     itself still isn't: its output belongs in `packages/contracts/src/types.ts`, a frozen
+     surface, and this stays undone until it goes through the same sign-off the contract itself
+     requires — not built unprompted, per the pattern already flagged below.
 - **Scheduling (Dev C):** ✅ **All three of P2's named items (SSD §7 roadmap: "conflict
   detection, free/busy computation, first natural-language parser") have a first pass on
   `main`** — `availability.ts` and now `nl-parser.ts` (see top of file), both test-first, both
@@ -983,7 +1034,10 @@ value`; see the entry below. **The whole class of pointer bug is automatable, an
   `opening_hours` are refused at `/validate` with `unknown_constraint` rather than silently
   ignored — correct behaviour, but it means the stub happily schedules an exam at midnight.
   P4 replaces the greedy placer with CP-SAT.
-- **No OpenAPI breaking-change diff in CI yet** (SSD §8.4 asks for one). Dev B, P1.
+- **✅ Resolved (thirteenth sitting, Dev B): the OpenAPI breaking-change diff SSD §8.4 asks for
+  is now in CI** — `scripts/openapi-breaking-diff.mjs`, run from `.github/workflows/ci.yml`'s
+  `contracts-changed` job against the PR's base-branch copy of `openapi.yaml`. See the top of
+  this file for what it checks and how it was verified.
 - **Client types are not generated from `openapi.yaml`.** Hand-written types in
   `packages/contracts/src/types.ts` are kept honest by a drift test, not by codegen.
 - **`0002_rls_policies.sql` needs Supabase, not vanilla Postgres** — its policies call `auth.uid()`,
