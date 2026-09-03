@@ -48,11 +48,11 @@ ADR-001, ADR-002 and ADR-004 written but **not ratified**.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                      | Now working on                                                                                                                                                                                      | Blocked by                                                                                                                                                                                                                                                   |
-| ---------- | ----- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Client     | Dev A | **P2 in progress**                                          | Persistence landed for both the calendar and the appearance choice — on the device rather than through the API. Unverified on a phone, and the dev build needs rebuilding for the new native module | Signed-in `home_tz` (Dev B's auth). Nothing else                                                                                                                                                                                                             |
-| Platform   | Dev B | **P1 in progress**                                          | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged and now reviewed by both A and C                                                                                            | Nothing on `openapi.yaml` — both sign-offs are in, but Dev A's asks for three changes (below); a fix to the `participant` RLS policy before the migration can be signed off (Dev C review below); Apple enrolment and live Supabase credentials (both human) |
-| Scheduling | Dev C | **P1 done; all three P2 items have a first pass on `main`** | `availability.ts` + `nl-parser.ts`, both unwired                                                                                                                                                    | Needs Dev A or a product call — this is a real stopping point, not a queue that ran dry                                                                                                                                                                      |
+| Stream     | Owner | Status                                                      | Now working on                                                                                                                                                                                     | Blocked by                                                                                                                                                                                                                                                   |
+| ---------- | ----- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Client     | Dev A | **P2 in progress**                                          | **The device pass is done** (2026-09-03, Android dev build). Everything on the list holds on a real phone except one: an open picker still buries Ends / Location / Notes until a time is selected | Signed-in `home_tz` (Dev B's auth). Nothing else                                                                                                                                                                                                             |
+| Platform   | Dev B | **P1 in progress**                                          | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged and now reviewed by both A and C                                                                                           | Nothing on `openapi.yaml` — both sign-offs are in, but Dev A's asks for three changes (below); a fix to the `participant` RLS policy before the migration can be signed off (Dev C review below); Apple enrolment and live Supabase credentials (both human) |
+| Scheduling | Dev C | **P1 done; all three P2 items have a first pass on `main`** | `availability.ts` + `nl-parser.ts`, both unwired                                                                                                                                                   | Needs Dev A or a product call — this is a real stopping point, not a queue that ran dry                                                                                                                                                                      |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C is unassigned.** `.github/CODEOWNERS`
 still uses `@dev-a`/`@dev-b`/`@dev-c` placeholders, which assign nobody — which is why review is
@@ -65,22 +65,20 @@ never requested. See Open decisions.
 _Not created on GitHub yet. These are the agreed next units of work._
 
 **Client (Dev A)** — the shell, tokens, all the views, the editor, the **Tension** world, the
-wheels, event persistence and the appearance setting are done, and the review owed to Dev B is
-delivered. What is left is a phone and a signed-in user's zone.
+wheels, event persistence and the appearance setting are done, the review owed to Dev B is
+delivered, and the device pass is through. What is left is one defect the phone found and a
+signed-in user's zone.
 
-1. `[P2][NFR-1]` **The device pass. Do this before anything else.** Three rounds have landed with
-   jsdom or a headless browser as the only witness, and neither lays out a native screen.
-   **Rebuild the Android dev build first** — AsyncStorage is native and the build on the phone
-   does not contain it. Then, in order:
-   - **The wheel spins under a real finger.** If a drag still cannot reach it, swap its
-     `ScrollView` for a `PanResponder` + `Animated.decay`, which owes nothing to gesture arbitration.
-   - **Create an event, force-quit, reopen — still there.** Verified on web through a real reload;
-     the native backend is a different implementation behind the same interface.
-   - **With a picker open, Ends / Location / Notes are still reachable** (~290dp below the fold;
-     the scroll lock is now touch-only). If they are not, the fix is to stop an open picker
-     pushing the form down, not to unlock the sheet.
-   - The header rule meeting the column rule, the chevrons' optical centring, the segment fill
-     clear of the next label, `ALL-DAY` whole in the gutter.
+1. `[P2][FR-3]` **An open picker still buries the rest of the editor.** The one thing the device
+   pass (2026-09-03) did not clear: with a picker open, **Ends / Location / Notes cannot be
+   reached until a time is selected** — choosing one closes the picker and the form comes back.
+   So the fields are reachable, but only by committing to a value first, which is the wrong order
+   for anyone who opened the picker to look rather than to decide.
+   **The fix is to stop an open picker pushing ~290dp of form below the fold — not to unlock the
+   sheet.** Unlocking is what the scroll-lock debt below warns against, and it treats the symptom;
+   the picker wants its own plane over the form (as #20 did for the web) rather than a row that
+   grows. Redesigning where a picker sits is appearance work, so it goes through Impeccable
+   (CLAUDE.md §5), not by eye.
 2. `[P1][FR-4]` **Render the signed-in user's `home_tz`** instead of the fixture zone, the moment
    Dev B's auth lands. It is the last of Dev A's P1 exit.
 
@@ -262,6 +260,9 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
   (`apps/mobile/src/appearance.tsx`) reads it off the device and hands it to `ThemeProvider` as
   `initial`; the provider reports a new choice through `onPreferenceChange` and still holds no
   storage of its own. Verified through a real browser reload against an opposite phone setting.
+  **Still not witnessed on a phone**: the line was never added to the device-pass list before that
+  pass ran, so the native AsyncStorage backend remains unobserved. One force-quit next time
+  anyone has the dev build open.
 - **Only the first instance of the recurring seed event is shown.** The client will not hand-roll
   RRULE expansion; it renders one instance until Dev C's engine is wired in.
 - **The solver stub enforces 3 of 5 hard constraints.** `resource_capacity` and `opening_hours`
@@ -283,11 +284,15 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
 
 - **Component tests render through `react-native-web`.** Behaviour, ARIA and computed box
   properties only; a native-only regression needs the device pass.
-- **The sheet's scroll lock branches by platform and only the web branch has a test.**
-  `packages/ui` renders through `react-native-web`, so its tests can only ever assert that branch;
-  the native branch rests on an unobserved diagnosis of Android's nested-drag. The real debt is
-  the shape underneath: an open picker pushes ~290dp of form below the fold and the two platforms
-  disagree about whether you can reach it.
+- **An open picker buries Ends / Location / Notes on Android until a time is selected.**
+  **Confirmed on the device pass, 2026-09-03** — the only item on that list the phone did not
+  clear. Selecting a time closes the picker and the form returns, so the fields are reachable
+  only by committing to a value first. The touch-only scroll lock was the previous attempt and it
+  is not enough; unlocking the sheet further would treat the symptom. The shape underneath is the
+  debt: an open picker pushes ~290dp of form below the fold, and only the web branch of that
+  platform-split lock has a test, because `packages/ui` renders through `react-native-web` and
+  its tests can only ever assert that branch. **Dev A's next item** — a picker on its own plane
+  over the form, designed through Impeccable, rather than a row that grows.
 - **The month view's press state has never been seen.** Covered behaviourally by 7 tests; the
   _rule_ wants one human look on the device pass.
 - **jsdom cannot check the type scale** (RNW's base rule sets the `font` shorthand, which jsdom
