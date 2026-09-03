@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Keyboard, Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Sheet } from '../components/Sheet';
@@ -52,13 +52,16 @@ export interface EventEditorProps {
  *
  * **The day and the two clock rows disclose a wheel** rather than carrying steppers. Stepping was
  * set to the quarter-hour because a press has to be worth taking, which put every other minute
- * out of reach and a date three weeks out thirty presses away. One picker is open at a time, in
- * the row it belongs to, so the sheet is never taller than the decision being made.
+ * out of reach and a date three weeks out thirty presses away. One picker is open at a time,
+ * because three open wheels are not a form.
  *
- * **An open picker still leaves the sheet taller than it is**, by around 290dp on a 390x780
- * board — Ends, Location and Notes all sit below the fold. So the scroll lock that lets a spin
- * reach the wheel is a touch-platform measure only: on web it hid those rows behind an edge
- * nothing could scroll past, which is a worse bug than the one it was fixing.
+ * **The picker opens in the sheet's tray, not in the row that discloses it.** Opening it in the
+ * row made the form ~230dp taller than the sheet can ever be — Ends, Location and Notes below a
+ * fold — and made the wheel a scroller inside the form's scroller, which Android resolves in the
+ * parent's favour and the browser in the pointer's. Both of those were the same mistake: a
+ * transient decision about one row was resizing the thing it was a row of. In the tray the form
+ * keeps every row it had and its own drag, and the wheel competes with nothing. What is lost is
+ * adjacency, so the tray names the row it is setting and offers the way out of it.
  */
 export function EventEditor({
   draft,
@@ -105,17 +108,58 @@ export function EventEditor({
     clock.format(new Date(draft.endMs)) +
     (endsOnAnotherDay ? ' (' + dayOnly.format(new Date(draft.endMs)) + ')' : '');
 
+  // Built where it is read rather than in the row that discloses it — the same shape `DateWheel`
+  // uses for its own columns. Only the open one is ever mounted.
+  const pickers = {
+    day: (
+      <DateWheel
+        label="Day"
+        value={startDate(draft, timeZone)}
+        onChange={(date) => onChange(setDate(draft, date, timeZone))}
+        locale={locale}
+      />
+    ),
+    start: (
+      <TimeWheel
+        label="Start time"
+        value={startTime(draft, timeZone)}
+        onChange={(time) => onChange(setStartTime(draft, time, timeZone))}
+        locale={locale}
+      />
+    ),
+    end: (
+      <TimeWheel
+        label="End time"
+        value={endTime(draft, timeZone)}
+        onChange={(time) => onChange(setEndTime(draft, time, timeZone))}
+        locale={locale}
+      />
+    ),
+  };
+
   return (
     <Sheet
       visible
       title={draft.id === null ? 'New event' : 'Edit event'}
       onDismiss={onDismiss}
       bottomInset={bottomInset}
-      // A wheel is a scroller inside a scroller; on a touch platform, while one is open, the
-      // sheet stops competing for the drag, which is what makes a spin reach the wheel at all on
-      // Android. The browser needs none of that — it gives a wheel event to whatever is under
-      // the pointer — and paying it there strands the rows below an open picker (see below).
-      scrollEnabled={Platform.OS === 'web' || showing === null}
+      tray={
+        showing === null ? undefined : (
+          <>
+            {/* The tray is not beside the row it sets, so it says which row that is. `Done` is
+                the way back to the form on the phone, where the row itself is now behind the
+                tray — pressing the reading again would work, and cannot be relied on to be
+                reachable. */}
+            <View style={styles.trayHead}>
+              <Text variant="label" tone="muted" caps numberOfLines={1}>
+                {TRAY_LABEL[showing]}
+              </Text>
+              <Button label="Done" variant="quiet" onPress={() => setOpen(null)} />
+            </View>
+            {pickers[showing]}
+          </>
+        )
+      }
       footer={
         <>
           {onDelete === undefined ? null : (
@@ -145,69 +189,32 @@ export function EventEditor({
         />
       </Field>
 
-      <Field
-        label="Day"
-        expanded={
-          showing !== 'day' ? undefined : (
-            <DateWheel
-              label="Day"
-              value={startDate(draft, timeZone)}
-              onChange={(date) => onChange(setDate(draft, date, timeZone))}
-              locale={locale}
-            />
-          )
-        }
-      >
+      <Field label="Day">
         <Disclosure
           name="Day"
           value={dayLabel.format(new Date(draft.startMs))}
           open={showing === 'day'}
-          onPress={() => setOpen(showing === 'day' ? null : 'day')}
+          onPress={() => disclose('day')}
         />
       </Field>
 
       {draft.allDay ? null : (
         <>
-          <Field
-            label="Starts"
-            expanded={
-              showing !== 'start' ? undefined : (
-                <TimeWheel
-                  label="Start time"
-                  value={startTime(draft, timeZone)}
-                  onChange={(time) => onChange(setStartTime(draft, time, timeZone))}
-                  locale={locale}
-                />
-              )
-            }
-          >
+          <Field label="Starts">
             <Disclosure
               name="Start time"
               value={clock.format(new Date(draft.startMs))}
               open={showing === 'start'}
-              onPress={() => setOpen(showing === 'start' ? null : 'start')}
+              onPress={() => disclose('start')}
             />
           </Field>
 
-          <Field
-            label="Ends"
-            last
-            expanded={
-              showing !== 'end' ? undefined : (
-                <TimeWheel
-                  label="End time"
-                  value={endTime(draft, timeZone)}
-                  onChange={(time) => onChange(setEndTime(draft, time, timeZone))}
-                  locale={locale}
-                />
-              )
-            }
-          >
+          <Field label="Ends" last>
             <Disclosure
               name="End time"
               value={endValue}
               open={showing === 'end'}
-              onPress={() => setOpen(showing === 'end' ? null : 'end')}
+              onPress={() => disclose('end')}
             />
           </Field>
         </>
@@ -242,7 +249,22 @@ export function EventEditor({
       ) : null}
     </Sheet>
   );
+
+  /** Open this row's picker, or shut it if it is the one already open. */
+  function disclose(row: Exclude<OpenRow, null>) {
+    // The tray occupies the bottom of the sheet, which is where the keyboard is. A picker
+    // disclosed from a row under an open keyboard would otherwise open behind it.
+    Keyboard.dismiss();
+    setOpen(showing === row ? null : row);
+  }
 }
+
+/** What the tray is setting, in the words its own row uses. */
+const TRAY_LABEL: Record<Exclude<OpenRow, null>, string> = {
+  day: 'Day',
+  start: 'Starts',
+  end: 'Ends',
+};
 
 interface DisclosureProps {
   /** What the picker sets, for the accessible name: `Start time`. */
@@ -297,6 +319,14 @@ const styles = StyleSheet.create({
   // to be hit exactly is a reading nobody edits twice.
   disclosure: { flex: 1, minHeight: 44, justifyContent: 'center' },
   disclosureOpen: { fontWeight: '700' },
+  // The name of the row on the left, the way out of it on the right — a header, not a footer,
+  // so the tray reads top-down like the form above it.
+  trayHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
   deleteSlot: { marginRight: 'auto' },
   note: { paddingTop: spacing.sm },
 });

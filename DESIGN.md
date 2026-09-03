@@ -287,8 +287,10 @@ product decision, not a locale one — the locale still chooses the digits and t
 - **Forms are rows divided by hairline rules, never boxed fields.** Boxing each input would put a
   border around every value and turn a short form into a grid of cells competing with the grid
   behind it. **Rows have no fixed height**, because Dynamic Type is a commitment and a pinned row
-  is the first thing to break under it. A disclosed picker opens _inside_ its row, so the rule
-  that closes the row still closes the whole of it.
+  is the first thing to break under it. **A disclosed picker does not open in its row** — it
+  opens in the sheet's tray, on its own plane. Opening it in the row put a 230dp control into a
+  form already taller than the sheet it lives in, which is a different question from where a
+  picker _reads_ as belonging.
 - **A wrapping row inside a wrapping row needs `flexShrink: 1`.** React Native defaults a flex
   item to `flexShrink: 0`, so the inner row sizes to its contents and overflows rather than
   wrapping — its own `flexWrap` is never asked to do anything. The board header's pager is that
@@ -422,11 +424,29 @@ bottom safe-area inset as a **prop** rather than reading it — `packages/ui` de
 native, and pulling `react-native-safe-area-context` in to reach one number would put a native
 module behind every component that imports a Button.
 
-Its `scrollEnabled` is the caller's decision, not the component's, because the sheet holds a wheel
-and a wheel is a scroller. Two scrollers stacked on one axis is an arbitration the platforms
-answer differently — Android hands the gesture to the parent outright — so on touch the sheet
-stops competing while a picker is open, and on web it does not, where the pointer already decides
-who gets the event.
+**The sheet has three bands, and only the middle one scrolls:** the title, the form, and — pinned
+under the form, above the footer — the **tray**, where a disclosed picker opens. The tray is
+closed above by the 2dp `borderStrong` rule this world states a plane change with, the same rod
+that closes the sheet's own top edge and the board header.
+
+The tray exists because a picker is a **transient decision about one row**, and the form is the
+thing being filled in. When the picker opened inside the row, the two were the same object: a
+230dp control landed in a form already taller than the sheet's 85% ceiling, three rows went below
+a fold, and the wheel — itself a scroller — became a child of the form's scroller, which Android
+resolves in the parent's favour and the browser in the pointer's. That difference is why the same
+sheet was once scrollable on the web and not on Android. On its own plane none of it arises: the
+form keeps every row and its own drag, the wheel is nobody's child, and the sheet needs no
+platform branch to decide who gets a gesture.
+
+What the tray gives up is adjacency, so it **names the row it is setting** in that row's own word
+(`STARTS`) and carries `Done` — the way back to a form the tray may now be covering.
+
+**The form is the only band that gives.** Against the 85% ceiling a column has to take the
+difference out of a child, and every other band is the size of what it holds, so all of them state
+`flexShrink: 0` and the form states 1. Left to defaults this is not even consistent across
+targets: React Native defaults a flex item to 0, while `react-native-web` compiles `Text` to a DOM
+element the browser will shrink at 1 — which is how the sheet's title first lost two pixels of its
+own baseline to make room for a picker.
 
 ### Wheel (signature component)
 

@@ -7,7 +7,7 @@
  * decisions rather than plumbing: Delete exists only when there is something to delete, and a
  * reading discloses the wheel that sets it, one at a time.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderBoard } from './board';
 import { ThemeProvider } from '../src/theme';
@@ -131,26 +131,41 @@ describe('editing', () => {
   });
 
   /**
-   * A wheel is a scroller, and it opens inside the sheet's own scroller. Two of them stacked on
-   * one axis is an arbitration the platforms answer differently, and Android answers it by
-   * giving the drag to the parent — so on a phone the wheel never moved and tapping a row, one
-   * value at a time, was the only way to set a time. The sheet stops competing while a picker is
-   * open; the wheel's own half is `nestedScrollEnabled`, which jsdom cannot see.
+   * The picker opens on its own plane, not in the row that discloses it.
    *
-   * **The browser arbitrates for itself, so it is exempt.** A wheel event belongs to whatever
-   * is under the pointer, and nothing has to stand down for that to work. Closing the sheet's
-   * scroll there bought nothing and cost the rest of the form: an open picker makes the content
-   * ~290dp taller than the sheet, and Ends, Location and Notes fell below a bottom edge that
-   * could no longer be scrolled to. These tests render through `react-native-web`, so this is
-   * the web branch — the native one is a device-pass check (NFR-1), not a jsdom one.
+   * Two things went wrong when it opened in the row, and they were the same thing: the form
+   * became ~230dp taller than the sheet can be (Ends, Location and Notes below the fold), and
+   * the wheel became a scroller inside the form's scroller — an arbitration Android resolves in
+   * the parent's favour, so the sheet had to stop competing there, which then hid those same
+   * rows behind an edge nothing could scroll past. In the tray neither is true: every row is
+   * still a child of the form, and the wheel is not.
    */
-  it('keeps scrolling on web while a picker is open, so the rest of the form stays reachable', () => {
+  it('opens the picker outside the form, so no row leaves it', () => {
     open(newDraft());
     const form = () => screen.getByTestId('sheet-content');
+    const rows = () => form().querySelectorAll('input').length;
 
-    expect(getComputedStyle(form()).overflowY).not.toBe('hidden');
+    expect(screen.queryByTestId('sheet-tray')).toBeNull();
+    const before = rows();
+
     fireEvent.click(reading('Start time', '15:00'));
-    expect(getComputedStyle(form()).overflowY).not.toBe('hidden');
+
+    const tray = screen.getByTestId('sheet-tray');
+    expect(tray.querySelector('[aria-label^="Start time hour"]')).toBeTruthy();
+    expect(form().contains(tray)).toBe(false);
+    // Title, Location and Notes are all still in the scroller the picker did not join.
+    expect(rows()).toBe(before);
+  });
+
+  it('names the row the tray is setting, and offers the way back to the form', () => {
+    open(newDraft());
+
+    fireEvent.click(reading('Start time', '15:00'));
+    expect(within(screen.getByTestId('sheet-tray')).getByText('Starts')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByTestId('sheet-tray')).toBeNull();
+    expect(reading('Start time', '15:00').getAttribute('aria-expanded')).toBe('false');
   });
 
   it('sets the start to the minute, which the quarter-hour stepper could not', () => {

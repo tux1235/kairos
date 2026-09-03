@@ -91,11 +91,10 @@ export function Wheel({ label, options, value, onChange, align = 'center' }: Whe
         // is the same code path that reads the value, so the two cannot disagree about where
         // the wheel came to rest.
         snapToInterval={WHEEL_ITEM_HEIGHT}
-        // **The wheel is inside the sheet's own scroller.** On Android a nested `ScrollView` does
-        // not receive a drag at all unless it says so: the parent claims the gesture, the wheel
-        // never moves, and the rows underneath are left as the only way to change a value — which
-        // is a wheel you can only tap, one row at a time. `scrollEnabled` on the sheet closes the
-        // other half of it (`Sheet`'s own `scrollEnabled`, set while a picker is open).
+        // On Android a `ScrollView` inside another one does not receive a drag at all unless it
+        // says so: the parent claims the gesture and the wheel never moves. `EventEditor` puts
+        // this outside the sheet's scroller so the question does not arise there, but a wheel is
+        // a component and the next caller may not — and the cost of saying so is one word.
         nestedScrollEnabled
         // `normal` (0.998) rather than `fast` (0.99): the same flick carries roughly ten times as
         // far, which is what makes a spin worth doing. A picker that stops within two rows of the

@@ -48,11 +48,11 @@ ADR-001, ADR-002 and ADR-004 written but **not ratified**.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                      | Now working on                                                                                                                                                                       | Blocked by                                                                                                                                |
-| ---------- | ----- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 in progress**                                          | Persistence landed; the calendar survives a relaunch, on the device rather than through the API. Unverified on a phone, and the dev build needs rebuilding for the new native module | Signed-in `home_tz` (Dev B's auth). Nothing else                                                                                          |
-| Platform   | Dev B | **P1 in progress**                                          | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged, still unreviewed                                                                                            | Dev A + Dev C sign-off on `openapi.yaml`; Dev C sign-off on the RLS migration; Apple enrolment and live Supabase credentials (both human) |
-| Scheduling | Dev C | **P1 done; all three P2 items have a first pass on `main`** | `availability.ts` + `nl-parser.ts`, both unwired                                                                                                                                     | Needs Dev A or a product call — this is a real stopping point, not a queue that ran dry                                                   |
+| Stream     | Owner | Status                                                      | Now working on                                                                                                                                                                                              | Blocked by                                                                                                                                |
+| ---------- | ----- | ----------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | Dev A | **P2 in progress**                                          | The editor's picker moved to a sheet tray, which closed the stranded-rows bug and deleted the platform branch under it. Unverified on a phone, and the dev build needs rebuilding for the new native module | Signed-in `home_tz` (Dev B's auth). Nothing else                                                                                          |
+| Platform   | Dev B | **P1 in progress**                                          | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged, still unreviewed                                                                                                                   | Dev A + Dev C sign-off on `openapi.yaml`; Dev C sign-off on the RLS migration; Apple enrolment and live Supabase credentials (both human) |
+| Scheduling | Dev C | **P1 done; all three P2 items have a first pass on `main`** | `availability.ts` + `nl-parser.ts`, both unwired                                                                                                                                                            | Needs Dev A or a product call — this is a real stopping point, not a queue that ran dry                                                   |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C is unassigned.** `.github/CODEOWNERS`
 still uses `@dev-a`/`@dev-b`/`@dev-c` placeholders, which assign nobody — which is why review is
@@ -76,9 +76,16 @@ user's zone.
      `ScrollView` for a `PanResponder` + `Animated.decay`, which owes nothing to gesture arbitration.
    - **Create an event, force-quit, reopen — still there.** Verified on web through a real reload;
      the native backend is a different implementation behind the same interface.
-   - **With a picker open, Ends / Location / Notes are still reachable** (~290dp below the fold;
-     the scroll lock is now touch-only). If they are not, the fix is to stop an open picker
-     pushing the form down, not to unlock the sheet.
+   - **With a picker open, the form still scrolls and every row is still reachable.** The picker
+     now opens in the sheet's tray rather than in its row, so there is no lock left to fight and
+     no platform branch — measured 0 stranded on the web at 390x780 and 320x568. What a phone
+     adds is the finger: a drag on the _form_ while the tray is open, which no pointer exercises.
+   - **The form is a narrow strip on a short screen** — 94dp at 320x568 with a picker open. It
+     scrolls, so nothing is lost, but whether it is _workable_ wants one look at an SE-sized
+     phone. If it is not, the lever is `WHEEL_VISIBLE_ITEMS` (5 rows, 220dp) on short viewports,
+     which is a design decision and goes through Impeccable.
+   - **The fold clips whatever row it lands on** — `ALL-DAY` is cut mid-glyph at 320x568. True of
+     the footer edge before the tray existed; more visible now the edge is 2dp and higher up.
    - The header rule meeting the column rule, the chevrons' optical centring, the segment fill
      clear of the next label, `ALL-DAY` whole in the gutter.
 2. `[P2][FR-15]` **Appearance persistence.** `ThemeProvider` holds the choice in memory, so a cold
@@ -192,12 +199,12 @@ pnpm --filter @kairos/core test          # time-zone golden files (NFR-3) + cove
 
 ## Verified green
 
-**704 tests, all passing** (`pnpm verify` = format + lint + typecheck + test; 10/10 turbo tasks).
+**705 tests, all passing** (`pnpm verify` = format + lint + typecheck + test; 10/10 turbo tasks).
 
 | Package              | Tests | Covers                                                                                                                                                                                                        |
 | -------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/core`      | 341   | Time-zone/DST goldens, the RRULE engine, the 200+-case RFC 5545 suite (NFR-3's gate), civil dates, conflict detection/free-busy, the NL parser. 100%/98% stmt/branch — the 90% NFR-8 gate is a build failure. |
-| `packages/ui`        | 208   | The views, week-start, a11y, **both benches**, theme, the editor, the wheels, the 44dp hit test.                                                                                                              |
+| `packages/ui`        | 209   | The views, week-start, a11y, **both benches**, theme, the editor, the wheels, the sheet tray, the 44dp hit test.                                                                                              |
 | `apps/mobile`        | 44    | The calendar screen: which view opens, paging, the edit loop, month → day, **persistence across a relaunch**.                                                                                                 |
 | `services/solver`    | 39    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle, the `[P4 prep]` benchmark fixtures.                                                                                      |
 | `packages/db`        | 38    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                                                                                                                          |
@@ -257,11 +264,10 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
 
 - **Component tests render through `react-native-web`.** Behaviour, ARIA and computed box
   properties only; a native-only regression needs the device pass.
-- **The sheet's scroll lock branches by platform and only the web branch has a test.**
-  `packages/ui` renders through `react-native-web`, so its tests can only ever assert that branch;
-  the native branch rests on an unobserved diagnosis of Android's nested-drag. The real debt is
-  the shape underneath: an open picker pushes ~290dp of form below the fold and the two platforms
-  disagree about whether you can reach it.
+- **~~The sheet's scroll lock branches by platform~~ — gone.** The picker opens in the sheet's
+  tray now, so the wheel is not inside the form's scroller and neither platform has to arbitrate.
+  `Sheet.scrollEnabled` and the `Platform.OS` branch are deleted, not disabled. What remains
+  unobserved is only the finger itself, which is the device pass.
 - **The month view's press state has never been seen.** Covered behaviourally by 7 tests; the
   _rule_ wants one human look on the device pass.
 - **jsdom cannot check the type scale** (RNW's base rule sets the `font` shorthand, which jsdom

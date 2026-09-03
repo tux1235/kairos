@@ -25,17 +25,20 @@ export interface SheetProps {
    */
   bottomInset?: number;
   /**
-   * Whether the form itself scrolls. `false` hands every vertical drag to whatever is inside it.
+   * A transient decision surface, pinned between the scrolling content and the footer: the
+   * picker a row of the form has disclosed.
    *
-   * The sheet holds a wheel, and a wheel is a scroller. Two scrollers stacked on one axis is an
-   * arbitration the platforms answer differently — Android gives the gesture to the parent
-   * outright — so on touch, while a picker is open, the sheet stops competing for it.
+   * **On its own plane rather than in the flow**, because a picker is a sub-decision about one
+   * row and the form is the thing being filled in. Opening one inside the flow made the content
+   * ~230dp taller than the sheet can ever be, put three rows below a fold, and stacked a wheel's
+   * scroller inside this one — an arbitration the platforms answer differently, which is how the
+   * same sheet came to be scrollable on the web and not on Android. Out here it is neither: the
+   * form keeps its whole height and its own drag, and the wheel is nobody's child.
    *
-   * Which platforms need that is the caller's call, not this component's: `EventEditor` is what
-   * knows a wheel is open, and it leaves the browser alone, where the pointer already decides
-   * who gets the event and an open picker pushes real rows below the fold.
+   * Closed above by the 2dp `borderStrong` rule this world states a plane change with — the same
+   * rod that closes the sheet's top edge and the board header.
    */
-  scrollEnabled?: boolean;
+  tray?: ReactNode;
 }
 
 /**
@@ -62,7 +65,7 @@ export function Sheet({
   children,
   footer,
   bottomInset = 0,
-  scrollEnabled = true,
+  tray,
 }: SheetProps) {
   const colour = useColour();
   const reducedMotion = useReducedMotion();
@@ -123,17 +126,27 @@ export function Sheet({
             {title}
           </Text>
 
-          {/* The form scrolls; the footer does not. On a 390dp phone with the keyboard up there
-              is not enough sheet left for the action to be somewhere the user has to find. */}
+          {/* The form scrolls; the tray and the footer do not. On a 390dp phone with the
+              keyboard up there is not enough sheet left for the action to be somewhere the user
+              has to find. */}
           <ScrollView
             testID="sheet-content"
+            style={styles.form}
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
-            scrollEnabled={scrollEnabled}
           >
             {children}
           </ScrollView>
+
+          {tray === undefined ? null : (
+            <View
+              testID="sheet-tray"
+              style={[styles.tray, { borderTopColor: colour.borderStrong }]}
+            >
+              {tray}
+            </View>
+          )}
 
           {footer === undefined ? null : (
             <View style={[styles.footer, { borderTopColor: colour.border }]}>{footer}</View>
@@ -161,9 +174,29 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     alignSelf: 'center',
     marginTop: spacing.sm,
+    flexShrink: 0,
   },
-  title: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xs },
+  title: {
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xs,
+    flexShrink: 0,
+  },
+  // **The form is the only thing on the sheet that gives.** Once the sheet is against its 85%
+  // ceiling the column has to take the difference out of a child, and every other child here is
+  // the size of what it holds — a title clipped by two pixels to make room for a picker is the
+  // kind of shrinkage nobody asked for. React Native defaults a flex item to `flexShrink: 0`,
+  // but `react-native-web` compiles `Text` to a DOM element the browser will shrink at 1, so
+  // both ends of this are stated rather than left to a default that differs by target.
+  form: { flexShrink: 1 },
   content: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
+  tray: {
+    borderTopWidth: 2,
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.sm,
+    flexShrink: 0,
+  },
   footer: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
@@ -172,5 +205,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     paddingBottom: spacing.sm,
     borderTopWidth: 1,
+    flexShrink: 0,
   },
 });
