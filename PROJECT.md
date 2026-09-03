@@ -592,12 +592,17 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
   which is why review never gets requested — and turn on branch protection requiring CODEOWNERS
   review for `packages/contracts` and `packages/db/migrations`. It is a minutes-long job and it is
   the only thing that will make the rule true.
-- **Impeccable is installed at _user_ scope, but CLAUDE.md §5 now binds the whole repo.** Dev B
-  and Dev C do not have it. The repo has no `.claude/` directory at all. Either commit a
-  `.claude/settings.json` declaring `extraKnownMarketplaces` + `enabledPlugins` so everyone gets
-  it on clone (it also pulls in 2 hooks and 4 agents for them — a real change to their harness,
-  hence all three), or narrow §5 to say design work is Dev A's alone. **Do not leave it as is:
-  a rule the other two cannot follow is worse than no rule.**
+- **⚠️ Ratify (or reverse) `.claude/settings.json` — decided by Dev A alone, needs B and C.**
+  Impeccable was installed at user scope while CLAUDE.md §5 binds the whole repo, so Dev B and
+  Dev C could not follow the rule. **Dev A resolved it by committing `.claude/settings.json`**
+  (the repo's first `.claude/` file) declaring the `pbakaus/impeccable` marketplace and enabling
+  `impeccable@impeccable`. On their next clone or restart, B and C are **prompted to trust and
+  install a third-party plugin**, which also brings **2 harness hooks (`PostToolUse`, `Stop`) and
+  4 agents** into their sessions. That is a real change to someone else's tooling and it was not
+  agreed by three. **Confirm at the next sync — or drop the file and narrow §5 to Dev A.**
+  It tracks the marketplace's `main`; upstream publishes no tags, and the `ref` field takes only
+  a branch or tag, so there is no version to pin to. Everyone can drift to a new Impeccable
+  version independently.
 - **Ratify ADR-001, ADR-002 and ADR-004.** ADR-004 (`apps/web` is the Expo Router web target, not
   a second app) commits the team to one component tree for mobile and web.
 - Find one real school / club / team as the P4 validation partner (do this in week one).
@@ -609,10 +614,16 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
 **Every design decision in this repo — visual design, layout, spacing, type, colour, tokens,
 component appearance, dark mode — goes through the Impeccable skill (CLAUDE.md §5).**
 
-**Installed 2026-09-01:** `impeccable@impeccable` v4.1.2, user scope, enabled, from the
-`pbakaus/impeccable` marketplace (Apache 2.0). It brings 1 skill, 4 agents and 2 harness hooks
-(`PostToolUse`, `Stop`); ~527 tokens always-on. **It loads at session start, so the session that
-installed it cannot use it — restart first.**
+**Installed 2026-09-01:** `impeccable@impeccable` v4.1.2, from the `pbakaus/impeccable`
+marketplace (Apache 2.0). It brings 1 skill, 4 agents and 2 harness hooks (`PostToolUse`,
+`Stop`); ~527 tokens always-on. **It loads at session start, so the session that installed it
+cannot use it — restart first.**
+
+**It is declared in `.claude/settings.json`, so a fresh clone offers it to everyone** — the repo's
+first `.claude/` file. New devs are prompted to trust and install it; nothing is installed
+silently. Personal overrides go in `.claude/settings.local.json`, which is gitignored: set
+`"impeccable@impeccable": false` there to opt out for yourself. **This was Dev A's call alone and
+still needs B and C — see Open decisions.**
 
 Kairos is an **Operate** surface in Impeccable's terms: the visitor completes a task, so
 scanability, consistency and native expectations outrank expression.
