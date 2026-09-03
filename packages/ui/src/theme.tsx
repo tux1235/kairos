@@ -29,31 +29,56 @@ const ThemeContext = createContext<Theme | null>(null);
 
 export interface ThemeProviderProps {
   children: ReactNode;
-  /** Starting preference. Tests pin this; the app leaves it at `system`. */
+  /** Starting preference. The app hands down what the device had; tests pin it. */
   initial?: ThemePreference;
   /**
    * Overrides the OS scheme. Only tests pass it — `useColorScheme()` reports `light` under
    * jsdom whatever the assertion needs.
    */
   systemScheme?: ColourScheme;
+  /**
+   * Told whenever the user chooses a preference, so somebody else can keep it.
+   *
+   * The provider still holds the choice for the life of the process and has no idea where it
+   * goes afterwards — that is deliberate. `packages/ui` depends on nothing native, so a store
+   * here would put AsyncStorage behind every component that imports a `Button`; the app reads
+   * the choice, passes it in as `initial`, and writes the new one from here. It fires on a
+   * *choice*, never on the initial value, so a cold start does not write back what it just read.
+   */
+  onPreferenceChange?: (preference: ThemePreference) => void;
 }
 
-export function ThemeProvider({ children, initial = 'system', systemScheme }: ThemeProviderProps) {
+export function ThemeProvider({
+  children,
+  initial = 'system',
+  systemScheme,
+  onPreferenceChange,
+}: ThemeProviderProps) {
   const [preference, setPreference] = useState<ThemePreference>(initial);
   const osScheme = useColorScheme();
   const system: ColourScheme = systemScheme ?? (osScheme === 'dark' ? 'dark' : 'light');
   const scheme: ColourScheme = preference === 'system' ? system : preference;
 
+  // Both the state change and the report come from here rather than from an effect watching
+  // `preference`: an effect would also fire for the value that arrived as `initial`, which is
+  // the app writing back what it read. And rather than from inside the updater, which React is
+  // free to run twice.
+  const choose = useCallback(
+    (next: ThemePreference) => {
+      setPreference(next);
+      onPreferenceChange?.(next);
+    },
+    [onPreferenceChange],
+  );
+
   const toggle = useCallback(() => {
-    setPreference((current) => {
-      const showing = current === 'system' ? system : current;
-      return showing === 'dark' ? 'light' : 'dark';
-    });
-  }, [system]);
+    const showing = preference === 'system' ? system : preference;
+    choose(showing === 'dark' ? 'light' : 'dark');
+  }, [preference, system, choose]);
 
   const value = useMemo<Theme>(
-    () => ({ colour: palettes[scheme], scheme, preference, setPreference, toggle }),
-    [scheme, preference, toggle],
+    () => ({ colour: palettes[scheme], scheme, preference, setPreference: choose, toggle }),
+    [scheme, preference, choose, toggle],
   );
 
   return <ThemeContext.Provider value={value}>{children}</ThemeContext.Provider>;

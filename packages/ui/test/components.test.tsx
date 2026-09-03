@@ -262,9 +262,10 @@ describe('the appearance preference', () => {
 
   it('starts on the system, which is the honest default for a calendar', () => {
     // Only the OS scheme is pinned here — the *preference* is left at whatever `ThemeProvider`
-    // defaults to, which is the thing under test. `app/_layout.tsx` renders a bare provider, so
-    // this default is what a phone actually gets, and it is why `userInterfaceStyle` had to be
-    // `automatic`: with it pinned, this resolved to the day board for ever.
+    // defaults to, which is the thing under test. It is what a phone that has never been told a
+    // preference gets, since `AppearanceProvider` resolves an unwritten device to `system`, and
+    // it is why `userInterfaceStyle` had to be `automatic`: with it pinned, this resolved to the
+    // day board for ever.
     render(
       <ThemeProvider systemScheme="dark">
         <Text>board</Text>
@@ -287,5 +288,59 @@ describe('the appearance preference', () => {
 
     fireEvent.click(screen.getByRole('button'));
     expect(screen.getByText('board').style.color).toBe(rgb(day.text));
+  });
+
+  /**
+   * The provider reports a choice so somebody else can keep it (FR-15).
+   *
+   * `packages/ui` depends on nothing native and holds no storage — a store here would put
+   * AsyncStorage behind every component that imports a `Button` — so the app passes the device's
+   * answer in as `initial` and is told about a new one through this. `apps/mobile` owns the disk
+   * and proves the round trip; what belongs here is the shape of the report.
+   */
+  it('reports a chosen preference, so the app can put it on the device', () => {
+    const onPreferenceChange = vi.fn();
+    render(
+      <ThemeProvider systemScheme="light" onPreferenceChange={onPreferenceChange}>
+        <Harness to="dark" />
+      </ThemeProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button'));
+    expect(onPreferenceChange).toHaveBeenCalledWith('dark');
+  });
+
+  it('reports the resolved bench when the toggle leaves the system, not the word "system"', () => {
+    // `toggle` is what the Settings switch calls, and its first press has to become a real
+    // preference: reporting `system` back would store the very thing the user just left.
+    const onPreferenceChange = vi.fn();
+    function Toggler() {
+      const { toggle } = useTheme();
+      return (
+        <Pressable accessibilityRole="button" onPress={toggle}>
+          <Text>flip</Text>
+        </Pressable>
+      );
+    }
+    render(
+      <ThemeProvider systemScheme="dark" onPreferenceChange={onPreferenceChange}>
+        <Toggler />
+      </ThemeProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button'));
+    expect(onPreferenceChange).toHaveBeenCalledWith('light');
+  });
+
+  it('says nothing about the preference it was handed, so a cold start writes back no echo', () => {
+    const onPreferenceChange = vi.fn();
+    render(
+      <ThemeProvider initial="dark" systemScheme="light" onPreferenceChange={onPreferenceChange}>
+        <Text>board</Text>
+      </ThemeProvider>,
+    );
+
+    expect(screen.getByText('board').style.color).toBe(rgb(night.text));
+    expect(onPreferenceChange).not.toHaveBeenCalled();
   });
 });
