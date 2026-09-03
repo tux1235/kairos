@@ -48,11 +48,11 @@ ADR-001, ADR-002 and ADR-004 written but **not ratified**.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                      | Now working on                                                                                                                                                                       | Blocked by                                                                                                                                |
-| ---------- | ----- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 in progress**                                          | Persistence landed; the calendar survives a relaunch, on the device rather than through the API. Unverified on a phone, and the dev build needs rebuilding for the new native module | Signed-in `home_tz` (Dev B's auth). Nothing else                                                                                          |
+| Stream     | Owner | Status                                                      | Now working on                                                                                                                                                                       | Blocked by                                                                                                                                                                                                          |
+| ---------- | ----- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | Dev A | **P2 in progress**                                          | Persistence landed; the calendar survives a relaunch, on the device rather than through the API. Unverified on a phone, and the dev build needs rebuilding for the new native module | Signed-in `home_tz` (Dev B's auth). Nothing else                                                                                                                                                                    |
 | Platform   | Dev B | **P1 in progress**                                          | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged, still unreviewed                                                                                            | Dev A sign-off on `openapi.yaml` (Dev C's half is done — clean); a fix to the `participant` RLS policy before it can be signed off (Dev C review below); Apple enrolment and live Supabase credentials (both human) |
-| Scheduling | Dev C | **P1 done; all three P2 items have a first pass on `main`** | `availability.ts` + `nl-parser.ts`, both unwired                                                                                                                                     | Needs Dev A or a product call — this is a real stopping point, not a queue that ran dry                                                   |
+| Scheduling | Dev C | **P1 done; all three P2 items have a first pass on `main`** | `availability.ts` + `nl-parser.ts`, both unwired                                                                                                                                     | Needs Dev A or a product call — this is a real stopping point, not a queue that ran dry                                                                                                                             |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C is unassigned.** `.github/CODEOWNERS`
 still uses `@dev-a`/`@dev-b`/`@dev-c` placeholders, which assign nobody — which is why review is
@@ -167,8 +167,8 @@ were created at P0 and are unchanged._
 
 - **`packages/db/migrations/0002_rls_policies.sql`** — RLS + ownership policies for all six
   tables, additive-only, **not applied to the live project**. **Dev C reviewed 2026-09-03 — not
-  clean.** `participant_update_organiser_or_self_rsvp` restricts *which rows* a non-organiser can
-  touch, not *which columns* (RLS can't express that) — despite the comment above it, a
+  clean.** `participant_update_organiser_or_self_rsvp` restricts _which rows_ a non-organiser can
+  touch, not _which columns_ (RLS can't express that) — despite the comment above it, a
   participant can `UPDATE` their own row's `role` or `event_id`, not just `rsvp_status`. Not
   reachable through the API yet (no participant write endpoint), but RLS is supposed to hold on
   its own (SSD §12.2). Fix: a `before update` trigger rejecting a non-organiser changing anything
