@@ -16,6 +16,34 @@
 > **Golden rule:** commit + push this file after any work; fetch it before any session.
 > A session that changes code but not `PROJECT.md` is incomplete.
 
+Last updated: 2026-09-03 (thirteenth sitting, Dev A) — **`DESIGN.md` describes the world that is
+actually built.**
+
+`a/p2-design-md-tension`. The record opened "# Design — Station Time" and documented a palette,
+a radius scale and a stepper that have not been the build since the ninth sitting; it now
+documents **Tension**, derived from `tokens.ts` and the components rather than from intentions,
+through `/impeccable document` as CLAUDE.md §5 requires. The two entries this file flagged as
+wrong _because of_ the twelfth sitting are corrected rather than carried over: the pager's drawn
+chevrons are recorded as the one exception to "no icon set", and the hour gutter is sized against
+`ALL-DAY`, not against a `12:00 AM` reading the product no longer has.
+
+Two changes of substance beyond the world swap, both chosen deliberately:
+
+- **It follows the official DESIGN.md spec now** — YAML token frontmatter plus the eight canonical
+  sections in order. Headings take the spec's US spelling (`Colors`, `Typography`) because
+  spec-aware tooling parses on the exact string; **prose and every token name stay British**, as
+  `PRODUCT.md` requires. That is the one place in the repo where the language rule yields, and it
+  yields to a parser, not to taste.
+- **The signature is corrected.** The old record named the Hilfiker sweep as the product's one
+  continuous motion. `TimeGridView` says the opposite in as many words — the rail steps on the
+  minute boundary and nothing else on the board moves — and the actual signature is the press
+  spring on the controls. The file now says what the code does.
+
+Merged forward rather than rewritten: the 44dp touch-band reasoning, the ask-don't-guess doctrine
+and its picker sheet, the month-cell-is-the-target rule, and both knowing exceptions to the 44dp
+floor. Those describe behaviour the world change never touched.
+
+Docs only — no code, no contract, no schema, no migration. `pnpm format:check` clean.
 Last updated: 2026-09-03 (session end, thirteenth sitting, Dev B) — **the OpenAPI
 breaking-change diff SSD §8.4 asks for, and that `openapi.yaml`'s own header comment has
 promised since P0, now exists and runs in CI.**
@@ -582,10 +610,11 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
 
 ## Open decisions needing all three
 
-- **⚠️ The typeface for _Station Time_.** The world is Swiss signage and it has **no grotesque of
-  its own**: the build falls through to the platform sans, rendering as SF on iOS, Roboto on
-  Android and the browser default on web — three faces where `PRODUCT.md` commits to one design
-  language. Raised by the Impeccable finish review and deliberately not fixed there, because
+- **⚠️ The typeface for _Tension_.** The world has **no face of its own**: the build falls
+  through to the platform sans, rendering as SF on iOS, Roboto on Android and the browser
+  default on web — three faces where `PRODUCT.md` commits to one design language. Raised
+  against Station Time and unchanged by the world swap; `DESIGN.md` still records it as this
+  world's largest open decision. Raised by the Impeccable finish review and deliberately not fixed there, because
   self-hosting a face is a licensing commitment for the whole team. **This is the single largest
   thing standing between the client and its own craft ceiling**, and the reviewer's disposition
   stayed at `fix` on this item alone. Decide the face and the licence together, then it is a
@@ -873,20 +902,12 @@ were all created at P0 and are unchanged since; the files and git hold the detai
   real debt: an open picker pushes ~290dp of form below the fold, and the two platforms currently
   disagree about whether you can get to it.
 
-- **⚠️ `DESIGN.md` still describes _Station Time_, a world that was replaced a sitting ago.**
-  It opens "# Design — Station Time" and documents the Swiss-signage palette (the departure-board
-  yellow as a ground, the station red as `accent`), `radius` 3/6/10, and "**times are set by
-  stepping, not by a picker**" — none of which is the build. `tokens.ts` is **Tension**: a
-  tensegrity column, one blue that is a plate when loaded and a cord when in tension, `radius`
-  6/12/20, and wheels. CLAUDE.md §5 says the two are fixed **in the same PR**, and the ninth
-  sitting did not. This sitting did not either, and deliberately: rewriting the design record is
-  `/impeccable document`'s own job — it derives the world from the shipped artifact rather than
-  from intentions — and folding it into a six-item fix round would have buried it. **Run
-  `/impeccable document` before the next visual change**; until then every design decision is
-  taken against a file that describes a different product. Two entries in it are now wrong
-  _because of this sitting_ and should not be preserved on the rewrite: "no icon set — controls
-  are labelled" (the pager carries drawn arrows), and the hour gutter's "sized against `12:00 AM`"
-  (there is no such reading; it is sized against `ALL-DAY`).
+- **`.impeccable/design.json` is gitignored, so only `DESIGN.md` is shared.** The sidecar written
+  alongside the design record (tonal ramps, motion tokens, the component HTML/CSS the live panel
+  renders) sits under `.impeccable/`, which `.gitignore` excludes as per-machine working state.
+  That is the right call for build state and the wrong one for a generated artifact the whole team
+  reads through — but unpicking it means splitting the ignore rule, which is a decision, not a
+  cleanup. Whoever runs `/impeccable document` next regenerates it locally; nobody else has it.
 
 - **An all-day chip is a 24dp touch target, under the 44dp floor `PRODUCT.md` commits to.**
   Knowingly, and it is the second documented exception after the month-view chip. A chip is one

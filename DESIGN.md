@@ -1,257 +1,528 @@
-# Design — Station Time
-
-The visual world of Kairos, recorded from what is built rather than from what was intended.
-`PRODUCT.md` owns product truth; this file owns durable visual decisions.
-
-**When this file and `packages/ui/src/tokens.ts` disagree, the tokens are the build and this file
-is the intent — fix them together in the same PR** (CLAUDE.md §5).
-
-Chosen 2026-09-01 through the Impeccable direction round (seed `bada1860`), replacing the P1
-palette. Kairos is an **Operate** surface: the visitor is completing a task, so scanability,
-consistency and native expectations outrank expression, and the brand lives in precise details.
-
+---
+name: Kairos
+description: A calendar drawn as a structure in balance — appointments are rigid members, the free time between them is the cord under tension.
+colors:
+  background: '#EDEEE9'
+  surface: '#F8F8F5'
+  surface-muted: '#DEDFD8'
+  border: '#C6C7BF'
+  border-strong: '#1A1B1E'
+  text: '#16171A'
+  text-muted: '#54565B'
+  text-inverse: '#FFFFFF'
+  accent: '#1A4FD6'
+  accent-pressed: '#123CA8'
+  field: '#1B44C4'
+  field-lift: '#2A57D8'
+  field-pressed: '#15359C'
+  on-field: '#FFFFFF'
+  on-field-muted: '#DDE6FF'
+  scrim: '#16171A'
+  danger: '#B3261E'
+typography:
+  title:
+    fontFamily: 'system sans (SF Pro / Roboto / browser default)'
+    fontSize: '22px'
+    fontWeight: 700
+    lineHeight: '28px'
+    letterSpacing: '-0.3px'
+  heading:
+    fontFamily: 'system sans (SF Pro / Roboto / browser default)'
+    fontSize: '17px'
+    fontWeight: 600
+    lineHeight: '22px'
+    letterSpacing: '-0.1px'
+  body:
+    fontFamily: 'system sans (SF Pro / Roboto / browser default)'
+    fontSize: '15px'
+    fontWeight: 400
+    lineHeight: '20px'
+    letterSpacing: '0'
+  label:
+    fontFamily: 'system sans (SF Pro / Roboto / browser default)'
+    fontSize: '13px'
+    fontWeight: 600
+    lineHeight: '16px'
+    letterSpacing: '0.2px'
+  caption:
+    fontFamily: 'system sans (SF Pro / Roboto / browser default)'
+    fontSize: '11px'
+    fontWeight: 400
+    lineHeight: '14px'
+    letterSpacing: '0.2px'
+rounded:
+  sm: '6px'
+  md: '12px'
+  lg: '20px'
+  pill: '999px'
+spacing:
+  xs: '4px'
+  sm: '8px'
+  md: '16px'
+  lg: '24px'
+  xl: '32px'
+components:
+  button-primary:
+    backgroundColor: '{colors.field}'
+    textColor: '{colors.on-field}'
+    typography: '{typography.label}'
+    rounded: '{rounded.pill}'
+    padding: '0 16px'
+    height: '44px'
+  button-primary-pressed:
+    backgroundColor: '{colors.field-pressed}'
+    textColor: '{colors.on-field}'
+  button-quiet:
+    backgroundColor: '{colors.surface}'
+    textColor: '{colors.text}'
+    typography: '{typography.label}'
+    rounded: '{rounded.pill}'
+    padding: '0 16px'
+    height: '44px'
+  button-danger:
+    backgroundColor: '{colors.surface}'
+    textColor: '{colors.danger}'
+    typography: '{typography.label}'
+    rounded: '{rounded.pill}'
+    padding: '0 16px'
+    height: '44px'
+  button-disabled:
+    backgroundColor: '{colors.surface-muted}'
+    textColor: '{colors.text-muted}'
+  switch-on:
+    backgroundColor: '{colors.field}'
+    rounded: '{rounded.pill}'
+  switch-off:
+    backgroundColor: '{colors.surface-muted}'
+    rounded: '{rounded.pill}'
+  segmented-cell-live:
+    backgroundColor: '{colors.field}'
+    textColor: '{colors.on-field}'
+    typography: '{typography.label}'
+  segmented-cell-quiet:
+    backgroundColor: '{colors.surface}'
+    textColor: '{colors.text}'
+    typography: '{typography.label}'
+  wheel-row:
+    textColor: '{colors.text}'
+    typography: '{typography.body}'
+    height: '44px'
+  field-row:
+    backgroundColor: '{colors.surface}'
+    textColor: '{colors.text}'
+    typography: '{typography.body}'
+    padding: '16px'
 ---
 
-## The world
+# Design System: Kairos
 
-Swiss railway timetables, the Hilfiker station clock (1944), platform and concourse signage. Time
-as public infrastructure: set once, set correctly, legible at a glance from across a hall, and
-never editorialising about how you should feel about your day.
+## Overview
 
-This is a translated system, not a theme. Three rules carry it:
+**Creative North Star: "The Tensegrity Column"**
 
-1. **Colour is a signage code, never decoration.**
-2. **Rank comes from weight, case and rule — not from making things bigger.**
-3. **Every number that is a time is set in tabular figures.**
+A tensegrity column is matte carbon rods held apart by cord under tension, standing on a pale
+concrete bench. Nothing touches; the structure stands because of what is pulling between the
+solid parts. That is the whole argument of this calendar. An appointment is a rigid member —
+matte, bounded, with a real end cap. The free time between appointments is the **cord**: the
+member actually doing the work. A calendar that draws only the busy parts has drawn the rods and
+left out the thing holding them up, and drawing that cord is the one idea every other decision
+here descends from.
 
-## Colour
+This is a translated system rather than a theme, and it is deliberately austere. There is one
+hue in the entire product. It appears in two forms that are told apart by **shape, never by
+tint**: a loaded member is a plate you press, and the cord is a line you read. Rank is carried by
+rule weight, case and ground — not by making things bigger, not by colour, and not by shadow.
+The one gradient in the system is the wash along a loaded member, and it exists to say _load_,
+which is why it appears on the primary button and nowhere else.
 
-Two boards, the same token names in both (SSD §10), in `palettes.light` and `palettes.dark`.
-Nothing imports a palette directly; components read the live one through `useColour()`.
+Kairos is an **Operate** surface: someone is completing a task, phone-first, often one-handed and
+often in seconds. So there is no entrance choreography and no continuous animation on the board.
+The single piece of motion in the product is the give a member has under load — a press that dips
+and rebounds past its rest length — and it lives on controls, where a finger asked for it.
 
-| Role            | Day board | Night board | What it is for                                                                                 |
-| --------------- | --------- | ----------- | ---------------------------------------------------------------------------------------------- |
-| `background`    | `#FFFFFF` | `#0A0C0F`   | The page.                                                                                      |
-| `surface`       | `#FFFFFF` | `#12151A`   | The board, cards, the column-header band.                                                      |
-| `surfaceMuted`  | `#F2F3F5` | `#1A1E25`   | Recessed: days outside the month, an ended day, a disabled control.                            |
-| `border`        | `#DBDEE3` | `#2A303A`   | Hairline rules. The board is divided by rules, not boxes.                                      |
-| `borderStrong`  | `#14161A` | `#8B95A3`   | The heavy rule under a header, and every sixth hour rail.                                      |
-| `text`          | `#14161A` | `#F0F2F5`   | Ink.                                                                                           |
-| `textMuted`     | `#5B6169` | `#9AA3AE`   | Secondary ink. Clears 4.5:1 on both grounds it is used against.                                |
-| `textInverse`   | `#FFFFFF` | `#0A0C0F`   | Ink on a saturated fill.                                                                       |
-| `accent`        | `#C8102E` | `#FF4B55`   | **The moment, and only the moment**: the now rail, today, selection.                           |
-| `accentPressed` | `#9E0C23` | `#E03A44`   | Its pressed state.                                                                             |
-| `field`         | `#F5C400` | `#F0BF00`   | **The departure-board yellow. A ground, never a text colour.** The primary action.             |
-| `fieldPressed`  | `#DDB000` | `#CCA100`   | Its pressed state.                                                                             |
-| `onField`       | `#14161A` | `#14161A`   | The only ink allowed on `field` — the same on both boards, because the yellow is still yellow. |
-| `today`         | `#FFF1C4` | `#26241C`   | The poster tint behind the current day. A ground, like `field`.                                |
-| `scrim`         | `#14161A` | `#000000`   | The ground a modal is laid over, at `SCRIM_OPACITY` (0.5).                                     |
-| `danger`        | `#B3200E` | `#FF6B5A`   | Destructive and error.                                                                         |
+_Tension replaced **Station Time** on 2026-09-02 at the owner's direction, through a second
+Impeccable direction round: the departure-board yellow was rejected, a blue lead was asked for,
+and the dealt tensegrity challenger was chosen over the roll's assignment. Station Time lasted a
+day and is gone. Its yellow, its station red and its squared-off corners are anti-references, not
+history to restore._
 
-**The rules that make this a system rather than a list:**
+**Key Characteristics:**
 
-- `field` and `today` are **grounds**. They have no contrast budget of their own; `field` spends
-  it on `onField`, which is the only thing that may sit on it. Setting type in `field` is a bug.
-- `accent` is the station red and it means _now_. It is not the "primary action" colour — the
-  yellow field is. Spending red on an ordinary button would cost the now rail its meaning.
-- Per-calendar event colours (FR-13) arrive from user data and are drawn as **low-alpha tints**
-  (16% fill, 45% border) with the label on `colour.text`. A block filled with an arbitrary
-  calendar colour cannot promise 4.5:1 for its label; a near-white or near-black tint can, for
-  any hue. It also keeps the only saturated red on the board the one that means now.
-- `scrim` is the one place an opacity is not a contrast risk, because nothing is set on it. It is
-  still a **token rather than a hardcoded black**: black over the night board's `#0A0C0F` is very
-  nearly no scrim at all, and a modal whose ground does not visibly recede leaves the user unsure
-  which layer their next tap reaches.
-- **Destructive is stated, not amplified.** `Button`'s `danger` variant is a ruled button in
-  `danger` ink, never a filled red one — a solid red button would put a second saturated red on a
-  board where the station red already means _now_, and would shout from a footer whose other
-  action is the one the user probably wants.
-- `packages/ui/test/tokens.test.ts` asserts every contrast pair **on both boards**, in the role
-  each colour actually plays. A palette that only holds in daylight is how a dark theme ships
-  broken.
+- One hue, two forms — a ground you press and a line you read, never confusable because never the
+  same shape.
+- Neutral carbon greys. Not a blue-slate ramp: carbon is not blue, and a second blue would cost
+  the first one its meaning.
+- Rules divide, boxes do not. Hairlines separate; one heavy rule closes.
+- Free time is drawn structure, not background.
+- Flat by default. No shadows, no glass, no elevation — depth is rule weight, ground and scrim.
+- Tabular figures on every number that is a time, on all three targets.
+- One clock: `00:00`–`23:59`, never AM/PM.
 
-## Type
+## Colors
 
-One family. **Which family is the top open decision on this world** — the build currently falls
-through to the platform sans, which means SF on iOS, Roboto on Android and the browser default on
-web: three faces where PRODUCT.md commits to one design language. A Swiss signage world without a
-grotesque of its own is the world's most identifying device left on the table. Sourcing and
-self-hosting one is a licensing commitment for the whole team, so it belongs in a decision with
-Dev B and Dev C, not in a styling pass. Until then the discipline below is carrying the world
-alone, and it is doing more than its share.
+Two benches, the same token names in both, so a component is written once (SSD §10). Nothing
+imports a palette directly; components read the live one through `useColour()`. The frontmatter
+above carries the **day bench** as the machine-readable layer; the night bench has nowhere to
+live in that schema, so both are set out together below — the same values, stated once.
 
-| Variant   | Size / line | Weight | Tracking |
-| --------- | ----------- | ------ | -------- |
-| `title`   | 22 / 28     | 700    | −0.3     |
-| `heading` | 17 / 22     | 600    | −0.1     |
-| `body`    | 15 / 20     | 400    | 0        |
-| `label`   | 13 / 16     | 600    | +0.2     |
-| `caption` | 11 / 14     | 400    | +0.2     |
+| Role            | Day bench | Night bench | What it is for                                                         |
+| --------------- | --------- | ----------- | ---------------------------------------------------------------------- |
+| `background`    | `#EDEEE9` | `#0F0F11`   | The bench: the ground everything stands on.                            |
+| `surface`       | `#F8F8F5` | `#17171A`   | Raised: the board, its cards, the header band.                         |
+| `surfaceMuted`  | `#DEDFD8` | `#1F1F23`   | Slack — carrying nothing: outside the month, disabled, an ended day.   |
+| `border`        | `#C6C7BF` | `#2D2D32`   | Hairline rules. The structure is divided by lines, not boxes.          |
+| `borderStrong`  | `#1A1B1E` | `#8C8D93`   | The rod: a rule carrying real load — under a header, every sixth hour. |
+| `text`          | `#16171A` | `#EFEFF2`   | Ink.                                                                   |
+| `textMuted`     | `#54565B` | `#9A9AA2`   | Secondary ink, asserted at 4.5:1 on every ground it is used against.   |
+| `textInverse`   | `#FFFFFF` | `#0B0B0D`   | Ink on a saturated fill (`accent` as a mark, `danger`).                |
+| `accent`        | `#1A4FD6` | `#6E9BFF`   | **The cord.** Tension only: now, today, selection, focus.              |
+| `accentPressed` | `#123CA8` | `#5580E6`   | Its pressed state.                                                     |
+| `field`         | `#1B44C4` | `#2450D2`   | **A loaded member.** The primary-action plate, at the anchored end.    |
+| `fieldLift`     | `#2A57D8` | `#2E5CE0`   | The lit end of the plate's wash, where the load comes off.             |
+| `fieldPressed`  | `#15359C` | `#1B3EA6`   | The plate under a finger.                                              |
+| `onField`       | `#FFFFFF` | `#FFFFFF`   | Ink on a loaded member.                                                |
+| `onFieldMuted`  | `#DDE6FF` | `#DDE6FF`   | Secondary ink on a loaded member.                                      |
+| `scrim`         | `#16171A` | `#000000`   | The ground a modal is laid over, at `SCRIM_OPACITY` (0.5).             |
+| `danger`        | `#B3261E` | `#FF6B5A`   | **A failed member.** Destructive and error — the one warm colour.      |
 
-Tracking tightens as the type grows, the way a grotesque is set. Two treatments carry the world:
+### Primary
 
-- **`caps`** — tracked uppercase (`CAPS_LETTER_SPACING`, 0.9). The signage treatment, for labels
-  that _name_ a thing: `ALL-DAY`, `EUROPE/ZAGREB`, `PON`, control labels. **Never for content the
-  user wrote.**
-- **`numeric`** — tabular lining figures, on **every number that is a time**: hour rails, the now
-  reading, event ranges, day numbers, the header date. A timetable whose digits shift width as
-  the minute changes is not a timetable. React Native reads `fontVariant`; `react-native-web`
-  drops it silently, so `Text` sets `font-variant-numeric` on web instead — without that the rule
-  held on two targets out of three.
+- **Cord Blue** — the accent. It means _tension_, and tension means now, today, selection and
+  focus. It is drawn as a line, a ring or a mark and is legible as text on `background` on both
+  benches, because the now reading is set in it at 11px.
+- **Load Blue** — the field. The primary-action plate: solid, radiused, washed from `field` to
+  `fieldLift` along the direction of load, pressed like a rod that gives a little.
 
-## Structure
+### Neutral
 
-- **The column-header strip is the departure plate**: the `field` yellow full width, with ink on
-  it and today's cell deepened to `fieldPressed`. This is where the yellow earns its place as a
-  ground rather than surviving only as button fills.
-- **Hairline rules divide, one heavy rule closes.** The board header ends in a 2dp `borderStrong`
-  rule.
-- **Rank by rule weight.** Hour rails are hairlines in `border`; every sixth is 1dp in
-  `borderStrong`, and **drawn after the events** — on a 40-appointment day the fills cover every
-  hairline, and a board you cannot find an hour on is the state that most needed the hours.
-- **`radius` is 3 / 6 / 10.** A station board is squared off; rounding is a small courtesy on
-  pressable things, not a style.
-- **The hour gutter is 60dp, sized against the _bold_ reading.** The gutter holds two different
-  labels: the hour rails in regular weight, and the now reading in bold with 2dp of padding so its
-  ground covers the rail it sits across. Measured at the caption size, "12:00 AM" is 46.8dp
-  regular and 51.2dp bold, so a gutter sized against the hour labels clips the one label the user
-  actually asked for. Size it against the heaviest thing in it, not the most common.
-- **A wrapping row inside a wrapping row needs `flexShrink: 1`.** React Native defaults a flex
-  item to `flexShrink: 0`, so the inner row sizes to its contents and overflows the board rather
-  than wrapping — its own `flexWrap` is never asked to do anything. The board header's pager is
-  that row, and at 320dp it put the appearance control off screen.
-- **The time grid is 72dp per hour.** Chosen against the quarter-hour: a 15-minute event is then
+- **Working Concrete** (day) / **Graphite** (night) — `background` and `surface`. The night bench
+  is not an inversion: the concrete goes to graphite and the cord is lifted, because a blue that
+  reads on concrete disappears against it.
+- **Slack Grey** — `surfaceMuted` and `textMuted`, the ash a member takes when it is carrying
+  nothing: disabled, outside the month, an ended day.
+- **Carbon** — `text` and `borderStrong`. The greys are **neutral on purpose**. The first pass
+  built them on a blue-slate ramp, which is the dark theme every model reaches for and, worse
+  here, put a second blue on a bench whose whole discipline is that one blue means tension.
+
+### Named Rules
+
+**The Two Forms Rule.** `field` and `accent` are the same hue because they are the same structure.
+They can never be confused because they are never the same shape: **`field` is a ground you press,
+`accent` is a line or a ring you read.** Setting type in `field` is a bug; filling a shape with
+`accent` is a bug.
+
+**The Ground Budget Rule.** A ground has no contrast budget of its own — it spends it on the one
+ink allowed to sit on it. `field` spends its budget on `onField` and `onFieldMuted`, and the pair
+that has to hold is the one over `fieldLift`, the lightest end of the wash.
+
+**The No Tint Behind Today Rule.** Today has no ground. A blue column would be a field, and a
+neutral one visible against the bench reads as _slack_ — the opposite of what today means. Today
+is carried by the cord down its leading edge and the ring around its date.
+
+**The Borrowed Colour Rule.** Per-calendar event colours (FR-13) arrive from user data and are
+never trusted as a fill. A block states its calendar's colour at its top edge at full strength,
+3dp, and nowhere else; the label sits on `colour.text`. An arbitrary hue cannot promise 4.5:1 for
+its label, and a board of filled blocks would put a dozen competing hues beside the one blue that
+means something.
+
+**The Stated-Not-Amplified Rule.** Destructive is a ruled button in `danger` ink, never a filled
+red plate. Red here means a _failed_ member; a solid one would shout from a footer whose other
+action is the one the user probably wants.
+
+## Typography
+
+**Display font:** none. **Body font:** the platform sans (SF Pro on iOS, Roboto on Android, the
+browser default on web).
+
+**Character:** a tight neo-grotesque scale where tracking closes as the type grows, the way a
+grotesque is set. **The absent face is this world's largest open decision** — the build currently
+renders three different faces on three targets where `PRODUCT.md` commits to one design language.
+Self-hosting a face is a licensing commitment for the whole team, so it belongs in a decision with
+Dev B and Dev C rather than in a styling pass. Until then, case, tracking, rule weight and tabular
+figures carry the world alone, and they are doing more than their share.
+
+### Hierarchy
+
+- **Title** (700, 22/28, −0.3): the board header's date, a screen's own name.
+- **Heading** (600, 17/22, −0.1): a section, a sheet's grouped content.
+- **Body** (400, 15/20, 0): values, event titles, ordinary reading.
+- **Label** (600, 13/16, +0.2): controls, row names, buttons.
+- **Caption** (400, 11/14, +0.2): hour rails, the now reading, event ranges, month chips.
+
+### Named Rules
+
+**The Tabular Rule.** Every number that is a time is set in tabular lining figures — hour rails,
+the now reading, event ranges, day numbers, the header date. A timetable whose digits shift width
+as the minute changes is not a timetable. React Native reads `fontVariant`; `react-native-web`
+drops it silently, so `Text` sets `font-variant-numeric` on web instead. Without that fork the
+rule held on two targets out of three.
+
+**The Caps Names Things Rule.** Tracked uppercase (`CAPS_LETTER_SPACING`, 0.9) is for labels that
+_name_ a thing: `ALL-DAY`, `STARTS`, `NEW EVENT`, weekday heads, control labels. **Never for
+content the user wrote.** Caps need air that lower case does not, which is what the tracking is.
+
+**The One Clock Rule.** `00:00` to `23:59`, two digits, never AM/PM, from a single formatter in
+`calendar/clock.ts`. Read down a column, `09:00` and `21:00` are the same width and differ in one
+glyph, where `9 AM` and `9 PM` differ in a letter at the far end of the reading. It also makes the
+hour wheel one column of 24 unambiguous rows instead of a column plus a day period. This is a
+product decision, not a locale one — the locale still chooses the digits and the separator.
+
+## Layout
+
+**The board is divided by rules, not by boxes.** Hairlines in `border` separate; one 2dp
+`borderStrong` rule closes a header. Rank comes from rule weight.
+
+- **The time grid is 72dp per hour**, chosen against the quarter-hour: fifteen minutes is then
   exactly 18dp, one line of caption text plus its border and padding. Denser and every slot on a
   40-appointment day clips its own label.
-- **An event states its calendar's colour at its top edge**, at full strength, 3dp — the edge
-  where it starts, and the only rule a block owns. It carries no all-round border: boxing every
-  block turned a booking day into a barcode. A block clipped by midnight loses the edge and its radius, which is how a
-  continuing event reads as continuing rather than as one beginning at 00:00. In the month view,
-  where a chip has no duration, the same edge turns to the leading side.
+- **The hour gutter is 60dp, sized against the heaviest thing in it** — `ALL-DAY` in tracked caps,
+  not the clock. Sizing a gutter to its most common label clips the one label naming a whole row.
+- **Hour rails are hairlines; every sixth hour is `borderStrong`, and they are drawn _after_ the
+  events.** On a 40-appointment day the fills cover every hairline, and a board you cannot find an
+  hour on is the state that most needed the hours.
+- **One function answers "what rule does this column's leading edge carry"**, and all three bands
+  — the date header, the all-day band and the grid body — ask it. A column is a hairline in
+  `border`; today is 2dp of `accent`. When the three bands answered separately, the line down a day
+  broke in two places at once.
+- **Forms are rows divided by hairline rules, never boxed fields.** Boxing each input would put a
+  border around every value and turn a short form into a grid of cells competing with the grid
+  behind it. **Rows have no fixed height**, because Dynamic Type is a commitment and a pinned row
+  is the first thing to break under it. A disclosed picker opens _inside_ its row, so the rule
+  that closes the row still closes the whole of it.
+- **A wrapping row inside a wrapping row needs `flexShrink: 1`.** React Native defaults a flex
+  item to `flexShrink: 0`, so the inner row sizes to its contents and overflows rather than
+  wrapping — its own `flexWrap` is never asked to do anything. The board header's pager is that
+  row, and at 320dp it put a control off screen.
 
-## Touch
+### Named Rules
 
-**The drawn size of a thing and its target are two different measurements.** At 72dp per hour a
-quarter-hour event is 18dp tall, against the 44pt/48dp minimum PRODUCT.md commits to. Growing the
-block to meet the minimum would draw fifteen minutes as though they were thirty-seven, so the
-block keeps its true height and carries a **44dp touch band centred on the drawn box** instead
-(`time-grid-hit.ts`).
+**The Target Is Not The Drawing Rule.** The drawn size of a thing and its touch target are two
+different measurements. At 72dp per hour a quarter-hour block is 18dp against the 44dp floor
+`PRODUCT.md` commits to; growing the block to meet the minimum would draw fifteen minutes as
+though they were thirty-seven. The block keeps its true height and carries a **44dp touch band
+centred on the drawn box** instead (`time-grid-hit.ts`).
 
-Two rules follow, and both are product decisions rather than styling:
+**The Ask, Don't Guess Rule.** Where those bands overlap — short consecutive blocks — the hit test
+returns **every** candidate rather than the nearest one, and a picker sheet asks which was meant.
+Resolving silently would open the wrong event on a stacked morning and give the user no way to
+tell that it had. Asking costs one tap and is never wrong. Lanes disambiguate horizontally first,
+so a busy day is ambiguous only where blocks genuinely stack.
 
-- **Bands overlap where blocks are short and consecutive, and the product says so.** The hit test
-  returns _every_ candidate rather than the nearest one, and a picker sheet asks which was meant.
-  Resolving silently would open the wrong event on a stacked morning and give the user no way to
-  tell that it had. Asking costs one tap and is never wrong.
-- **Lanes disambiguate horizontally first**, so a busy day is ambiguous only where blocks
-  genuinely stack, not everywhere.
+**The Cell Is The Target Rule.** In the month view the whole cell opens the day, and a chip inside
+it is not a target. A chip is one caption line in a cell barely above the minimum; giving each its
+own band is the conflict `time-grid-hit.ts` exists to resolve, with none of the room that file has
+to resolve it in. Lead and trail cells are targets too — a day is reachable without paging to its
+month first.
 
-A tap that lands _on_ a drawn block is handled by the block itself and is never ambiguous. That
-also makes every event its own labelled button, which is what a screen reader and a keyboard
-reach — the column's geometry is for pointers only.
+## Elevation & Depth
 
-**In the month view the whole cell is the target, and a chip inside it is not.** A chip is one
-caption line in a cell that is itself barely above the minimum, so giving each chip its own 44dp
-band is the conflict `time-grid-hit.ts` exists to resolve, with none of the room that file has to
-resolve it in. The cell opens the day; the day view is where an event is reached. Lead and trail
-cells are targets too — a day is reachable without paging to its month first.
+**There are no shadows in Kairos, and no elevation model.** Depth is carried by three things and
+nothing else: **rule weight** (a hairline separates, a 2dp `borderStrong` rule closes), **ground**
+(`surface` over `background`, `surfaceMuted` receding), and the **scrim** under a modal.
 
-**A pressed month cell is stated as a rule, not as a ground.** The cell already carries three
-grounds — `surface`, `surfaceMuted` outside the month, `today` — and the recessed one has nowhere
-left to recede to, so a pressed ground would need a fourth, fifth and sixth value for one
-interaction. Instead the press draws the **board header's own 2dp `borderStrong` rule** inset over
-the cell: one treatment that reads identically over all three grounds, leaves today's tint and its
-red number exactly where they are, costs the palette nothing, and is the depth device this world
-already commits to. It is an overlay rather than the cell's own border, so the day number does not
-shift 2dp under the finger.
+A sheet rises over the board rather than replacing it, because what is being edited sits on a grid
+the user is still reading. Its top edge is closed with the board header's own 2dp `borderStrong`
+rule — never a shadow, which would be invisible on the night bench anyway.
 
-## Forms
+`scrim` is the one place an opacity is not a contrast risk, because nothing is set on it. It is
+still a **token rather than a hardcoded black**: black over the night bench's `#0F0F11` is very
+nearly no scrim at all, and a surface that does not visibly recede leaves the user unsure which
+layer their next tap reaches.
 
-Forms are built from the board's own construction: **rows divided by hairline rules, never boxed
-fields**. Boxing each input would put a border around every value and turn a short form into a
-grid of cells competing with the grid behind it. Rows have no fixed height, because Dynamic Type
-is a commitment and a pinned row is the first thing to break under it.
+### Named Rules
 
-- **A sheet rises over the board rather than replacing it.** What is being edited sits on a grid
-  the user is still reading. Depth is the world's own: a **2dp `borderStrong` rule closes the
-  sheet's top edge**, the same device the board header ends with, plus the scrim — never a
-  shadow, which would be invisible on the night board anyway.
-- **Times are set by stepping, not by a picker.** The platform pickers are native modules and
-  Kairos ships one component tree to iOS, Android and web (ADR-004); a native picker would break
-  the web target or fork the editor per platform. The quarter-hour is also the honest unit, since
-  it is what the grid behind the sheet is cut into. The cost is real: retargeting an event three
-  months out is slow, and that is the trade.
-- **A step that would break an interval is disabled, not refused after the fact.** The end can
-  never be dragged below its own start and then reported as an error, so the editor carries no
-  validation message at all.
-- **An empty title saves as `(No title)`.** Blocking the save behind a required field puts a
-  disabled button in front of someone who has already said what they meant; keeping the slot is
-  the calendar's job and naming it is optional.
+**The Flat-Except-Under-Load Rule.** No gradients, no glass, no drop shadows, no tonal elevation.
+The single exception is the **wash along a loaded member** — `field` at the anchored end to
+`fieldLift` where the load comes off — which appears on the primary button and nowhere else. That
+is what keeps it structural rather than decorative. It is forked by platform because it must be:
+React Native draws gradients through `experimental_backgroundImage`, `react-native-web` compiles
+ordinary CSS `backgroundImage`, and neither target understands the other's key.
 
-## Motion
+**The Disabled Recedes Rule.** A disabled control drops to `surfaceMuted` with muted ink rather
+than dimming its fill. A saturated plate at 40% opacity reads as a rendering fault, not as
+unavailable — and slack is a state in this world, with a ground of its own.
 
-Operate mode: the product loads into a task, so there is no entrance choreography.
+## Shapes
 
-- **150ms** press feedback and board change; **200ms** for the segmented indicator, ease-out.
-- **The signature interaction is the Hilfiker sweep.** The station clock's seconds hand travels a
-  full revolution in 58.5 seconds and then _waits at the top_ for the minute to arrive. The now
-  rail carries a disc with exactly that timing, and it is the only continuous motion in Kairos.
-  The disc travels the rail's **measured** width and comes to rest at its end, so the wait — which
-  is the whole character of the clock — happens on screen; and it picks up from the current second
-  and re-syncs on every minute step, so its arrival and the rail's step coincide.
-- Under **Reduce Motion** the disc is not drawn and the rail simply steps each minute. The
-  information was always the rail.
+**Machined, not squared off.** A rod is turned on a lathe and terminates in a radius; a cord loops
+through a collar. So the corners are generous — `sm` 6, `md` 12, `lg` 20 — and `pill` (999) is not
+a decorative extreme. **It is the end cap, and it is what a pressable member is shaped like:** the
+primary and quiet buttons, the switch track and knob, the node collar around today.
+
+Three silhouettes recur and each carries meaning:
+
+- **The plate** — a radiused, washed, filled rectangle with end caps. A loaded member. Pressable.
+- **The cord** — a line anchored at a **node** (an 8dp disc where it meets the gutter, 4dp where
+  it meets an appointment). Never fillable, never pressable.
+- **The collar** — a **ring**, not a filled disc, because the cord loops through a collar. It
+  marks today's date. A solid blue chip would be a third fill in a world whose rule is that the
+  blue is never a ground, as well as being the marker every stock calendar draws. The ring is
+  sized from the type it holds, so the OS font scale grows the collar instead of clipping it.
+
+**An event block carries one rule and no border.** Its calendar's colour is stated at its top
+edge, 3dp, at full strength — the edge where it starts, and the only rule a block owns. Boxing
+every block turned a booking day into a barcode. A block clipped by midnight **loses that edge and
+its radius**, which is how a continuing event reads as continuing rather than as one beginning at
+00:00. In the month view, where a chip has no duration, the same edge turns to the leading side.
 
 ## Components
 
-`Text` · `Button` (primary = ink on the field; quiet = a ruled box; danger = a ruled box in the
-destructive token) · `Segmented` (a connected ruled control whose indicator _slides_) · `Switch` ·
-`Stepper` · `TextField` · `Field` · `Sheet` · `MonthView` · `TimeGridView` ·
-`EventEditor` · `EventPicker`.
+`Text` · `Button` · `Segmented` · `Switch` · `TextField` · `Field` · `Sheet` · `Wheel` ·
+`DateTimeWheels` · `MonthView` · `TimeGridView` · `EventEditor` · `EventPicker`.
 
-`TextField` themes the two browser surfaces a form cannot leave at their defaults: the **caret and
-selection take the station red** — the closest thing this world has to a live cursor, and the one
-place the accent is not about _now_ — and the placeholder takes `textMuted`, an asserted token,
-rather than the platform grey that is chosen against a white page and fails on the night board.
+### Buttons
 
-Every interactive component ships default, pressed and disabled — `Segmented`'s cells included,
-with a different pressed ground for the live cell and the quiet ones. **Disabled drops to
-`surfaceMuted` with muted ink rather than dimming the fill** — the departure yellow at 40% over
-the night board is a muddy olive that reads as a rendering fault.
+- **Shape:** end caps (`radius.pill`), 44dp minimum height, `spacing.md` horizontal padding.
+- **Primary:** a loaded member — the plate, washed `field` → `fieldLift`, `onField` ink.
+- **Quiet:** an unloaded member — the same shape drawn as a hairline outline, because a member
+  carrying nothing is still a member.
+- **Danger:** that outline in `danger` ink. Never a filled red plate.
+- **Pressed:** ground moves to `fieldPressed`, and the whole control scales to `PRESS_SCALE`
+  (0.96) on a **spring** (`stiffness: 420, damping: 18, mass: 0.7`) that overshoots its rest
+  length before settling, inside 200ms. **This is the world's signature and the only spring in
+  the product.** Under Reduce Motion the scale stops entirely and the ground change carries the
+  feedback alone.
+- **Disabled:** `surfaceMuted` with muted ink.
+- **Icons:** the two pager controls are the only drawn glyphs in Kairos — a chevron built from two
+  2dp borders of a square turned a quarter, never `‹`/`›`, which are whatever the platform sans
+  makes of them on three targets. Their accessible name is the **unit** (`Next week`,
+  `Previous month`), since a drawn arrow's only name is the one a reader hears.
 
-**Appearance is a setting, and it lives in Settings only.** The board carried a `ThemeSwitch`
-for one phase — a signage cell reading "Day board" / "Night board" in the pager. It is gone, and
-the component with it. Two reasons, and the second is the one that generalises:
+### Segmented
 
-- One setting was reachable in two places under two vocabularies. The board said _night board_;
-  Settings said _Night_; a phone says _Dark_. Whichever is best, three cannot all be.
-- **The pager answers "where am I looking".** A preference nobody changes twice a day was
-  spending a slot in the one row a calendar needs for navigating time — on the row that already
-  could not fit a fifth control at 390dp.
+One connected ruled control divided into cells; the live cell is the loaded member and the
+indicator **slides** (200ms, ease-out). The group's `onLayout` reports the **border box** and the
+indicator sits inside the border, so a cell is `(groupWidth − 2) / count` — measured naïvely, the
+live cell overhung its neighbour by 2dp and WEEK visibly bled into MONTH. State is never colour
+alone: the live cell has the field _and_ `aria-selected`.
 
-**Settings names things the way a phone names them: System · Light · Dark.** _Day board_ and
-_night board_ stay the names of the two palettes in this document and in the code, where they are
-precise and worth having. They are not interface copy. Settings is where someone goes to
-recognise a thing, not to admire it — and the helper text under it says one thing, "System
-follows the phone", because the control explains the rest by existing.
+### Switch
 
-Selection and state are never carried by colour alone (NFR-6): the live segment has the field
-_and_ `aria-selected`; today has the tint _and_ a red number _and_ the word TODAY; the now rail
-has the red _and_ its clock reading in the gutter.
+A member that is loaded or slack. On is `field` — the same ground the primary button uses, because
+"on" and "act here" are the same idea here. The knob is ink on that ground, so **position carries
+the state as well as colour does**, and `role="switch"` carries it for a screen reader. Off is
+`surfaceMuted` inside a rule: the same slack treatment a disabled control takes, deliberately,
+because an unlit switch and an unavailable control are both "nothing is happening here".
 
-## What this world does not do
+### Fields and text entry
 
-- No gradients, no glass, no elevation shadows. Depth is rule weight and ground.
-- No icon set. Controls are labelled, following the shell's own rule that a destination is never
-  carried by a glyph. The navigator's placeholder triangles are suppressed rather than replaced;
-  authoring a real mark is an open decision alongside the typeface.
-- No kicker. The navigator's own header is off: the board header is the first thing on screen.
-- No display face **yet** — see Type. The world's character is currently carried by tracking,
-  case, rule and tabular figures alone.
+A `Field` is a form row: a tracked-caps name, a value, and a hairline rule closing it — the last
+row in a group closes on its own edge instead. `TextField` sets its value as text on that row
+rather than inside a box, and themes the two browser surfaces a form cannot leave at their
+defaults: **the caret and selection take the cord** — the closest thing this world has to a live
+cursor, and the one place the accent is not about _now_ — and the placeholder takes `textMuted`,
+an asserted token, rather than the platform grey that is chosen against a white page and fails on
+the night bench.
 
-## Honest risk, carried from the direction round
+### Sheet
 
-A grid with one red accent is where most careful runs in this category land. The counter is total
-commitment to the actual system — the yellow as a real ground, the tabular rule without
-exception, rank carried by rules, and the clock's pause. Executed timidly this becomes the
-category default wearing a red pixel.
+A modal rising over the board, titled in tracked caps, with actions pinned in a footer below the
+scrolling content. The scrim, the system Back button and Escape all dismiss. It takes the device's
+bottom safe-area inset as a **prop** rather than reading it — `packages/ui` depends on nothing
+native, and pulling `react-native-safe-area-context` in to reach one number would put a native
+module behind every component that imports a Button.
+
+Its `scrollEnabled` is the caller's decision, not the component's, because the sheet holds a wheel
+and a wheel is a scroller. Two scrollers stacked on one axis is an arbitration the platforms
+answer differently — Android hands the gesture to the parent outright — so on touch the sheet
+stops competing while a picker is open, and on web it does not, where the pointer already decides
+who gets the event.
+
+### Wheel (signature component)
+
+One column of a picker: a list scrolled so the value rests under a band, five rows visible, 44dp
+per row, 220dp tall, with blank padding rows so the first and last values can reach the middle.
+
+- **44dp rows because every row is also a tap target.** A wheel that can only be spun is a wheel a
+  screen reader cannot use.
+- Rows fade and scale toward the edges (to 0.82) and are masked back into the paper, so the band
+  is the reading and the rest is context.
+- **Two columns that make one value face each other** — an hour and its minute, `align: 'end'` and
+  `align: 'start'` — so they read as a clock rather than as two lists. A date's three columns are
+  each their own field and stay centred.
+- **Why a wheel and not the stepper it replaced:** stepping was set to the quarter-hour because a
+  step has to be worth a press, which made every other minute unreachable and a date three weeks
+  out thirty presses away.
+- **Why not the platform picker:** it is a native module, and Kairos ships one component tree to
+  iOS, Android _and_ web (ADR-004). This is built from a `ScrollView`, which all three have.
+- The web target never emits `onMomentumScrollEnd`, so **stillness is the settle signal** both
+  targets share (140ms).
+
+### MonthView
+
+A cell is the target and its chips are not. Today takes the same node collar the week board uses,
+so one device means today everywhere. **A pressed cell is stated as a rule, not a ground:** the
+cell already carries `surface`, `surfaceMuted` and today's treatment, so a pressed ground would
+need a fourth, fifth and sixth value for one interaction. Instead the press draws the board
+header's own 2dp `borderStrong` rule inset over the cell — one treatment that reads identically
+over every ground, and an overlay rather than the cell's own border, so the day number does not
+shift 2dp under the finger.
+
+### TimeGridView (signature component)
+
+The board, and where the world's thesis is actually drawn.
+
+- **The slack cord** — the free time between two appointments, drawn as a line between two 4dp
+  nodes at 45% of `borderStrong`. It states the structure without competing with it, is drawn
+  _before_ the blocks so a member always sits over its own cord ends, and is not drawn at all
+  below 30 minutes, where the line is shorter than the nodes at its ends and reads as a smudge.
+  It carries **no reading of its own**: labelling every gap is a different feature (D-4's true
+  free time), and a board that labels every empty stretch is a board nobody can scan.
+- **The now rail** — the cord drawn across the day at the current minute, anchored at an 8dp node
+  in the gutter. **There is no continuous animation, deliberately.** The rail steps on the wall
+  clock's minute boundary and nothing else on the board moves; this world's motion is the give a
+  member has under load, and that lives on the controls, where a press asked for it.
+- **The all-day chip is a button**, reporting through the same handler a timed block does, at 24dp
+  with no `hitSlop` — slop on stacked chips would silently resolve between them, which is the
+  ambiguity the hit test exists to _ask_ about, in a band with no room to ask.
+
+### EventPicker
+
+The sheet that resolves an ambiguous tap into one event. It exists because the hit test refuses to
+guess; it is the visible half of The Ask, Don't Guess Rule.
+
+## Do's and Don'ts
+
+### Do:
+
+- **Do** draw the accent as a line, a ring or a mark — the now rail, today's leading edge, the
+  today collar, a caret, a focus state.
+- **Do** reach for `field` when something is pressable and primary, and give it end caps, the
+  wash, and the press spring.
+- **Do** state rank with rule weight: hairline `border` to separate, 2dp `borderStrong` to close.
+- **Do** set every time in tabular figures and in the one clock (`00:00`–`23:59`).
+- **Do** grow the **target** rather than the drawing when something falls under 44dp, and ask the
+  user when targets genuinely overlap.
+- **Do** carry every state in at least two channels — the live segment has the field _and_
+  `aria-selected`; today has the collar _and_ the word wherever it fits _and_ its accessible name.
+- **Do** let rows size to their content, so Dynamic Type grows them instead of clipping them.
+- **Do** read the palette through `useColour()`. The exported `colour` is the day bench and exists
+  only for the handful of places that cannot read context (the Expo splash, `app.json` chrome).
+
+### Don't:
+
+- **Don't** fill anything with `accent` or set type in `field`. The two blues are told apart by
+  shape, and breaking that is the one mistake this world cannot absorb.
+- **Don't** put a tint behind today. The collar and the leading-edge cord carry it.
+- **Don't** add a shadow, a glass surface, an elevation level or a second gradient. The loaded
+  member's wash is the only one.
+- **Don't** build the night bench on a blue-slate ramp. Carbon is not blue, and a second blue
+  costs the first its meaning.
+- **Don't** box a form field or put an all-round border on an event block.
+- **Don't** dim a disabled control's fill — drop it to `surfaceMuted`.
+- **Don't** fill an event block with its calendar's colour. The 3dp top edge is where that colour
+  is stated.
+- **Don't** introduce an icon set. A destination is never carried by a glyph; the pager's two
+  chevrons are direction, not destination, and they are the exception that defines the rule.
+- **Don't** restore anything from _Station Time_ — not the departure-board yellow, not the station
+  red, not `radius` 3/6/10, not the stepper, not a 12-hour reading.
+
+### Knowing exceptions to the 44dp floor
+
+Two, both recorded rather than hidden, and both for the same reason — a chip is one caption line
+in a container barely above the minimum, and a 44dp band on stacked chips would resolve silently
+between them:
+
+- A month-view chip is not a target; **its cell is**.
+- An all-day chip is a **24dp** target in a band with no room for the picker that would otherwise
+  ask.
