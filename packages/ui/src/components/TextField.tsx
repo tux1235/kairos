@@ -16,12 +16,12 @@ export interface TextFieldProps {
  * Text entry, set as a value on a form row rather than as a boxed input.
  *
  * The caret is the one browser surface this component cannot leave at its default: an unstyled
- * caret is the OS accent — blue on both platforms — which is the one colour Station Time does
- * not contain. It takes the station red, the only place in the product where the accent is not
+ * caret is the OS accent, which is a blue this world has its own opinion about. It takes the
+ * cord, and it is the one place in the product where the accent is not
  * about *now* and the closest thing this world has to a live cursor.
  *
  * The placeholder is `textMuted`, a token asserted at 4.5:1 in `tokens.test.ts`, rather than the
- * platform's own grey — which is chosen against a white page and fails on the night board.
+ * platform's own grey — which is chosen against a white page and fails on the night bench.
  */
 export function TextField({
   label,

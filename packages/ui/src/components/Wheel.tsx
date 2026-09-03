@@ -1,0 +1,291 @@
+import { useEffect, useRef } from 'react';
+import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import type { ReactNode } from 'react';
+import type { NativeScrollEvent, NativeSyntheticEvent, ScrollView } from 'react-native';
+import { Text } from './Text';
+import { useColour } from '../theme';
+import { radius, spacing, wash } from '../tokens';
+import {
+  WHEEL_EDGE_OPACITY,
+  WHEEL_HEIGHT,
+  WHEEL_ITEM_HEIGHT,
+  WHEEL_PADDING,
+  indexAtOffset,
+  indexOfValue,
+  offsetForIndex,
+} from './wheel-geometry';
+import type { WheelOption } from './wheel-geometry';
+
+/**
+ * How long the wheel has to be still before its resting row is taken as the answer.
+ *
+ * The web target has no momentum event to listen for — `react-native-web` never emits
+ * `onMomentumScrollEnd`, because the DOM has nothing to emit it from — so quiet is the only
+ * signal both targets share. Long enough not to fire mid-flick, short enough that the value
+ * follows the finger rather than arriving after it.
+ */
+const SETTLE_MS = 140;
+
+/** How far from the band a row has fallen all the way to `WHEEL_EDGE_OPACITY`. */
+const FADE_DISTANCE = 2 * WHEEL_ITEM_HEIGHT;
+const EDGE_SCALE = 0.82;
+/** The band the value rests in, and the paper it is masked back into at either end. */
+const MASK_HEIGHT = WHEEL_PADDING;
+
+export interface WheelProps {
+  /** The accessible name of the column: `Start time hour`. Every row is named under it. */
+  label: string;
+  options: readonly WheelOption[];
+  value: number;
+  onChange: (value: number) => void;
+  /**
+   * Which edge the readings sit against. Two columns that make **one** value — an hour and its
+   * minute — face each other so they read as a clock rather than as two lists; a date's three
+   * columns are each their own field and stay centred.
+   */
+  align?: 'start' | 'center' | 'end';
+}
+
+/**
+ * One column of a picker: a list scrolled to the value under the band.
+ *
+ * **Why this and not the +/- stepper it replaces.** Stepping was set to the quarter-hour because
+ * a step has to be worth a press, which made every other minute unreachable and made a date three
+ * weeks out thirty presses away. A wheel is the control every phone already uses for exactly this
+ * — a spin is coarse and fast, and the value under the band is exact.
+ *
+ * **Why not the platform picker.** Same reason as before (ADR-004): `@react-native-community
+ * /datetimepicker` is a native module, and Kairos ships one component tree to iOS, Android *and*
+ * web. This is built from a `ScrollView`, which all three have.
+ *
+ * **Why it fades.** A flat list of evenly weighted rows between two rules is a list; what makes a
+ * wheel legible is that the rows fall away from the band, so the eye is pulled to the one value
+ * that counts before it reads any of them. The falloff is driven by the scroll position itself
+ * through `Animated`, on the native driver, so it tracks the finger rather than snapping when the
+ * value changes.
+ *
+ * Every row is also a button. The spin is the fast path for a person holding the phone; the rows
+ * are the only path for a screen reader, a keyboard, or a switch — and they are what the
+ * component's tests press, since jsdom scrolls nothing.
+ */
+export function Wheel({ label, options, value, onChange, align = 'center' }: WheelProps) {
+  const colour = useColour();
+  const scroller = useRef<ScrollView>(null);
+  const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const offset = useRef(new Animated.Value(0)).current;
+  const index = indexOfValue(options, value);
+
+  // The wheel follows the value it is given, not only the value it was spun to: choosing
+  // February moves a day wheel resting on the 31st, and it has to be seen to move.
+  useEffect(() => {
+    scroller.current?.scrollTo({ y: offsetForIndex(index), animated: false });
+  }, [index]);
+
+  useEffect(() => () => clearSettle(settle), []);
+
+  return (
+    <View style={styles.column}>
+      <Animated.ScrollView
+        ref={scroller}
+        // Native snapping. The web target ignores both and is snapped by `commit` below, which
+        // is the same code path that reads the value, so the two cannot disagree about where
+        // the wheel came to rest.
+        snapToInterval={WHEEL_ITEM_HEIGHT}
+        // **The wheel is inside the sheet's own scroller.** On Android a nested `ScrollView` does
+        // not receive a drag at all unless it says so: the parent claims the gesture, the wheel
+        // never moves, and the rows underneath are left as the only way to change a value — which
+        // is a wheel you can only tap, one row at a time. `scrollEnabled` on the sheet closes the
+        // other half of it (`Sheet`'s own `scrollEnabled`, set while a picker is open).
+        nestedScrollEnabled
+        // `normal` (0.998) rather than `fast` (0.99): the same flick carries roughly ten times as
+        // far, which is what makes a spin worth doing. A picker that stops within two rows of the
+        // finger however hard it is thrown is a stepper wearing a wheel's clothes, and crossing an
+        // hour on the minute column would take six flicks.
+        decelerationRate="normal"
+        showsVerticalScrollIndicator={false}
+        scrollEventThrottle={16}
+        contentContainerStyle={styles.list}
+        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: offset } } }], {
+          useNativeDriver: true,
+          listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
+            const y = event.nativeEvent.contentOffset.y;
+            clearSettle(settle);
+            settle.current = setTimeout(() => commit(y), SETTLE_MS);
+          },
+        })}
+      >
+        {options.map((option, position) => {
+          // Distance from the band, in scroll offsets: the row is centred when the wheel rests
+          // on its own index, and falls away either side of that.
+          const rest = offsetForIndex(position);
+          const range = {
+            inputRange: [rest - FADE_DISTANCE, rest, rest + FADE_DISTANCE],
+            extrapolate: 'clamp' as const,
+          };
+
+          return (
+            <Animated.View
+              key={option.value}
+              style={{
+                opacity: offset.interpolate({
+                  ...range,
+                  outputRange: [WHEEL_EDGE_OPACITY, 1, WHEEL_EDGE_OPACITY],
+                }),
+                transform: [
+                  {
+                    scale: offset.interpolate({
+                      ...range,
+                      outputRange: [EDGE_SCALE, 1, EDGE_SCALE],
+                    }),
+                  },
+                ],
+              }}
+            >
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${label}, ${option.label}`}
+                accessibilityState={{ selected: option.value === value }}
+                aria-selected={option.value === value}
+                onPress={() => onChange(option.value)}
+                style={[styles.item, ALIGNMENT[align]]}
+              >
+                <Text
+                  variant={option.value === value ? 'heading' : 'body'}
+                  numeric
+                  numberOfLines={1}
+                >
+                  {option.label}
+                </Text>
+              </Pressable>
+            </Animated.View>
+          );
+        })}
+      </Animated.ScrollView>
+
+      {/* The band is drawn over the list and takes no touches: the rows underneath are still the
+          buttons. It is the whole affordance — without it a wheel is a list that happens to have
+          stopped somewhere — and it is drawn in the cord, because what it marks is a selection,
+          which is the cord's job everywhere else in the product. */}
+      <View style={styles.band}>
+        <View style={[styles.bandRule, { backgroundColor: colour.accent }]} />
+        <View style={[styles.bandRule, { backgroundColor: colour.accent }]} />
+      </View>
+
+      {/* And the ends are masked back into the sheet, so the list runs out of light rather than
+          stopping at an edge. Drawn per column so the gap between two columns stays paper. */}
+      <View
+        style={[styles.mask, styles.maskTop, wash(colour.surface, transparent(colour.surface))]}
+      />
+      <View
+        style={[styles.mask, styles.maskBottom, wash(transparent(colour.surface), colour.surface)]}
+      />
+    </View>
+  );
+
+  function commit(y: number) {
+    const next = options[indexAtOffset(y, options.length)];
+    if (next === undefined) return;
+    scroller.current?.scrollTo({
+      y: offsetForIndex(indexOfValue(options, next.value)),
+      animated: true,
+    });
+    if (next.value !== value) onChange(next.value);
+  }
+}
+
+/** `#RRGGBB` at zero alpha — the far end of a mask, in the same colour so it cannot tint. */
+function transparent(hex: string): string {
+  const n = Number.parseInt(hex.slice(1), 16);
+  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, 0)`;
+}
+
+function clearSettle(settle: { current: ReturnType<typeof setTimeout> | null }) {
+  if (settle.current !== null) clearTimeout(settle.current);
+  settle.current = null;
+}
+
+export interface WheelSeparatorProps {
+  /** What joins the two columns. A colon, on the one control that has two. */
+  label: string;
+}
+
+/**
+ * The fixed mark between two columns of one value.
+ *
+ * Set on the band's own line and never moved: an hour spinning past a still colon is a clock,
+ * and two columns with a gap between them is a pair of lists. It is `aria-hidden` and reachable
+ * by nothing — the rows either side carry their own names (`Start time hour, 09`), and a reader
+ * meeting a lone `:` between two lists would be told less than it already knows.
+ */
+export function WheelSeparator({ label }: WheelSeparatorProps) {
+  return (
+    <View aria-hidden style={styles.separator}>
+      <Text variant="heading" numeric>
+        {label}
+      </Text>
+    </View>
+  );
+}
+
+export interface WheelGroupProps {
+  /** The columns, in the order they are read. */
+  children: ReactNode;
+}
+
+/**
+ * The columns of one picker, side by side under a single selection band.
+ *
+ * The band belongs to the group rather than to a column, because it reads as one band across the
+ * whole control — three columns each drawing their own would break at every seam. The group sits
+ * on the sheet's own paper inside a hairline: a filled slab reads as a disabled panel, which is
+ * the wrong thing for the one control on the row that is asking to be moved.
+ */
+export function WheelGroup({ children }: WheelGroupProps) {
+  const colour = useColour();
+
+  return (
+    <View style={[styles.group, { backgroundColor: colour.surface, borderColor: colour.border }]}>
+      {children}
+    </View>
+  );
+}
+
+const ALIGNMENT = StyleSheet.create({
+  // `start`/`end` are the two halves of one reading, so they close up against the separator
+  // between them rather than each centring in half the control: at `spacing.md` a 390dp phone
+  // put an hour and its own minute far enough apart to read as two numbers.
+  start: { alignItems: 'flex-start', paddingLeft: spacing.xs },
+  center: { alignItems: 'center' },
+  end: { alignItems: 'flex-end', paddingRight: spacing.xs },
+});
+
+const styles = StyleSheet.create({
+  group: {
+    flexDirection: 'row',
+    height: WHEEL_HEIGHT,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    overflow: 'hidden',
+    marginTop: spacing.xs,
+  },
+  column: { flex: 1, minWidth: 0 },
+  // Centring on the group centres it on the band: `WHEEL_PADDING` is exactly the head-room that
+  // puts the middle row in the middle, so the band's centre and the group's are the same line.
+  separator: { justifyContent: 'center' },
+  list: { paddingVertical: WHEEL_PADDING },
+  item: { height: WHEEL_ITEM_HEIGHT, justifyContent: 'center' },
+  band: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    top: WHEEL_PADDING,
+    height: WHEEL_ITEM_HEIGHT,
+    justifyContent: 'space-between',
+    // The rows under the band are the buttons; the band is a mark, and takes no touches.
+    pointerEvents: 'none',
+  },
+  bandRule: { height: 1 },
+  mask: { position: 'absolute', left: 0, right: 0, height: MASK_HEIGHT, pointerEvents: 'none' },
+  maskTop: { top: 0 },
+  maskBottom: { bottom: 0 },
+});

@@ -5,7 +5,7 @@ import { palettes } from './tokens';
 import type { ColourScheme, Palette } from './tokens';
 
 /**
- * Which board is showing, and who decided.
+ * Which bench is showing, and who decided.
  *
  * `system` is the default and the honest one: a calendar should follow the phone it is on. The
  * other two are the user overriding that, which FR-15 lists as a setting and which the
@@ -16,12 +16,12 @@ export type ThemePreference = ColourScheme | 'system';
 export interface Theme {
   /** The palette to draw with. */
   colour: Palette;
-  /** The board actually showing, after `system` has been resolved. */
+  /** The bench actually showing, after `system` has been resolved. */
   scheme: ColourScheme;
   /** What the user chose, which is not the same thing. */
   preference: ThemePreference;
   setPreference: (preference: ThemePreference) => void;
-  /** Flip to the other board. Resolves `system` first, so the first press always visibly moves. */
+  /** Flip to the other bench. Resolves `system` first, so the first press always visibly moves. */
   toggle: () => void;
 }
 
@@ -60,8 +60,8 @@ export function ThemeProvider({ children, initial = 'system', systemScheme }: Th
 }
 
 /**
- * Throws outside a provider rather than falling back to the light board. A component that
- * silently renders the wrong board is the failure mode a second palette exists to prevent, and
+ * Throws outside a provider rather than falling back to the day bench. A component that
+ * silently renders the wrong one is the failure mode a second palette exists to prevent, and
  * it would only show up on someone else's phone.
  */
 export function useTheme(): Theme {

@@ -47,12 +47,19 @@ describe('MonthView', () => {
     }
   });
 
-  it('marks today with a text label, never colour alone (NFR-6)', () => {
+  it('marks today with a collar and a name, never colour alone (NFR-6)', () => {
+    // A month cell is a seventh of the screen. The word TODAY does not fit beside the date in
+    // one — it clipped mid-word when it was there — so the *shape* carries it: a filled collar
+    // around the date, which is not a colour-only signal, plus the cell's own accessible name.
     const { container } = renderBoard(<MonthView grid={grid()} todayKey="2026-09-15" />);
-    expect(within(cellFor(container, '2026-09-15')).getByText('Today')).toBeTruthy();
-    expect(within(cellFor(container, '2026-09-16')).queryByText('Today')).toBeNull();
-    // And the label is in the announced text too, not just on screen.
-    expect(cellFor(container, '2026-09-15').getAttribute('aria-label')).toContain('today');
+    const today = cellFor(container, '2026-09-15');
+
+    expect(today.querySelectorAll('[data-testid="today-collar"]')).toHaveLength(1);
+    expect(
+      cellFor(container, '2026-09-16').querySelectorAll('[data-testid="today-collar"]'),
+    ).toHaveLength(0);
+    expect(today.getAttribute('aria-label')).toContain('today');
+    expect(screen.queryByText('Today')).toBeNull();
   });
 
   it('announces the date and the event count on every cell', () => {

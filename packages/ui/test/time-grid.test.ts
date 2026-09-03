@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { zonedToInstant } from '@kairos/core';
-import { buildTimeGrid, startOfWeekKey } from '../src/calendar/time-grid';
+import { buildTimeGrid, slackIntervals, startOfWeekKey } from '../src/calendar/time-grid';
+import type { TimeGridPlacement } from '../src/calendar/time-grid';
 import type { GridEvent, TimeGrid, TimeGridColumn } from '../src/calendar/time-grid';
 
 const ZAGREB = 'Europe/Zagreb';
@@ -479,5 +480,56 @@ describe('startOfWeekKey', () => {
 
   it('refuses anything that is not a civil date', () => {
     expect(() => startOfWeekKey('2026-9-1', 1)).toThrow(RangeError);
+  });
+});
+
+describe('slackIntervals', () => {
+  const placed = (startMinute: number, endMinute: number) =>
+    ({
+      event: {
+        id: `${startMinute}`,
+        title: 'x',
+        startMs: 0,
+        endMs: 0,
+        allDay: false,
+        colour: '#3B82F6',
+      },
+      startMinute,
+      endMinute,
+      continuesBefore: false,
+      continuesAfter: false,
+      column: 0,
+      columnCount: 1,
+    }) satisfies TimeGridPlacement;
+
+  it('returns the gaps between appointments, and nothing either side of them', () => {
+    // A cord runs from one member to another. The hours before the first appointment and after
+    // the last are not held by anything, so they are not drawn.
+    expect(slackIntervals([placed(540, 600), placed(720, 780)])).toEqual([
+      { startMinute: 600, endMinute: 720 },
+    ]);
+  });
+
+  it('has nothing to say about a day with fewer than two appointments', () => {
+    expect(slackIntervals([])).toEqual([]);
+    expect(slackIntervals([placed(540, 600)])).toEqual([]);
+  });
+
+  it('merges overlapping appointments first, so a gap is a gap in the day', () => {
+    // Two overlapping meetings and a third later: the free time is after the *union* of the
+    // first two, not after whichever of them the list happens to hold first.
+    expect(slackIntervals([placed(540, 660), placed(600, 720), placed(840, 900)])).toEqual([
+      { startMinute: 720, endMinute: 840 },
+    ]);
+  });
+
+  it('reports nothing between appointments that touch', () => {
+    expect(slackIntervals([placed(540, 600), placed(600, 660)])).toEqual([]);
+  });
+
+  it('is not fooled by a long appointment that swallows a later one', () => {
+    expect(slackIntervals([placed(540, 1200), placed(600, 660), placed(1260, 1320)])).toEqual([
+      { startMinute: 1200, endMinute: 1260 },
+    ]);
   });
 });

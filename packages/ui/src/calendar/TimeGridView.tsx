@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Animated, Easing, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
-import { useReducedMotion } from '../motion';
 import { radius, spacing, typography } from '../tokens';
 import type { Palette } from '../tokens';
 import { clampToColumn, hitTest, slotStartMinute } from './time-grid-hit';
+import { clockFormat } from './clock';
 import { SLOT_MINUTES } from './event-draft';
 import type { GridEvent } from './month-grid';
-import type { GestureResponderEvent } from 'react-native';
+import type { GestureResponderEvent, ViewStyle } from 'react-native';
+import { slackIntervals } from './time-grid';
 import type { TimeGrid, TimeGridColumn, TimeGridHourRow, TimeGridPlacement } from './time-grid';
 
 /**
@@ -22,17 +23,18 @@ import type { TimeGrid, TimeGridColumn, TimeGridHourRow, TimeGridPlacement } fro
 const HOUR_HEIGHT = 72;
 const MINUTE_HEIGHT = HOUR_HEIGHT / 60;
 /**
- * Wide enough for the widest clock reading **at the weight it is actually drawn in**.
+ * Wide enough for the widest thing in it — **and that is no longer the clock**.
  *
- * The first value, 56, was sized against the hour labels — regular weight, no padding, 46.8dp
- * for "12:00 AM" — and the now reading does not look like that. It is bold, because it is the
- * one time on the board the user asked for, and it carries 2dp of horizontal padding so its
- * ground covers the hour rail it sits across. Measured in Chrome at the caption size that is
- * 51.2 + 4 = 55.2dp against a 52dp opening, so the reading hung 3dp off the left edge of the
- * screen at *every* viewport width, and had since it was written. 60 = 4 (`right`) + 52 + 4.
+ * It was 56, then 60, both sized against a bold `12:00 AM`, and there is no such reading any
+ * more: `clock.ts` sets every time in this product from `00:00` to `23:59`, five glyphs whose
+ * bold reading is around 32dp. On that measure alone the gutter could come back to 44 and give
+ * 16dp to the columns, which is worth having on a 320dp week where a column is 37dp wide.
  *
- * Locale-dependent, and knowingly so: a 24-hour locale is narrower, and a locale that writes
- * "12:00 a.m." is wider. This holds the format Kairos ships against today.
+ * It stays at 60 because the gutter has a **second** tenant that outgrew the first: `ALL-DAY`,
+ * set in tracked caps in the band above the grid, is about 52dp at the caption size. Narrowing
+ * to the clock truncates it to `ALL-…`, which is the one label in the gutter that names a whole
+ * row rather than a single line. The world's rule is unchanged — size the gutter against the
+ * heaviest thing in it — the heaviest thing simply changed, and the number happens not to.
  */
 export const GUTTER_WIDTH = 60;
 /**
@@ -49,9 +51,25 @@ const WORKING_DAY_START_MINUTE = 8 * 60;
 const ANCHOR_LEAD_MINUTES = 30;
 /** Hours between the heavier rails. The board stays countable in blocks without being read. */
 const RULE_BLOCK_HOURS = 6;
-/** The Hilfiker sweep: a revolution in 58.5s, then a wait at the top for the minute to arrive. */
-const SWEEP_MS = 58_500;
-const SWEEP_PAUSE_MS = 1_500;
+/** The node where the now cord anchors into the gutter, and the collar around today's date. */
+const NODE = 8;
+/**
+ * The shortest gap between two appointments that is drawn as cord.
+ *
+ * Below this the line is shorter than the nodes at its ends and reads as a smudge rather than as
+ * a member — and a fifteen-minute turnaround is not the free time anybody is looking for.
+ */
+const MIN_SLACK_MINUTES = 30;
+/** The disc at each end of a cord, where it anchors to the appointment it holds. */
+const SLACK_NODE = 4;
+/** How present the cord is against the bench. It states the structure; it does not compete. */
+const SLACK_ALPHA = 0.45;
+/** Below this column width an event block has room for its title or its times, not both. */
+const RANGE_MIN_WIDTH = 96;
+/** Columns at or below which the today cell has room for the word as well as the collar. */
+const TODAY_LABEL_MAX_COLUMNS = 3;
+/** The cord down today's leading edge, where every other column carries a hairline. */
+const TODAY_EDGE = 2;
 /**
  * The minimum touch target PRODUCT.md commits to, expressed on the grid's own minute scale.
  *
@@ -88,7 +106,7 @@ export interface TimeGridViewProps {
 }
 
 /**
- * The day and week views (FR-4): the drawn half of `buildTimeGrid`, as a departure board.
+ * The day and week views (FR-4): the drawn half of `buildTimeGrid`, as a standing structure.
  *
  * It renders what the grid decided and makes no time decisions of its own. Everything is
  * positioned on the grid's own minute scale, so a DST day is genuinely shorter or longer than
@@ -117,15 +135,7 @@ export function TimeGridView({
   const bodyMinutes = Math.max(...columns.map((column) => column.lengthMinutes));
   const hasAllDay = columns.some((column) => column.allDay.length > 0);
 
-  const clock = useMemo(
-    () =>
-      new Intl.DateTimeFormat(locale, {
-        hour: '2-digit',
-        minute: '2-digit',
-        timeZone: grid.timeZone,
-      }),
-    [locale, grid.timeZone],
-  );
+  const clock = useMemo(() => clockFormat(locale, grid.timeZone), [locale, grid.timeZone]);
 
   const anchorMinute = initialScrollMinute(nowMinute);
   const todayColumn = columns.find((column) => column.key === todayKey);
@@ -148,12 +158,12 @@ export function TimeGridView({
 
   return (
     <View style={[styles.container, { backgroundColor: colour.background }]}>
-      {/* A departure board is a yellow plate with ink on it. The column headers are that plate:
-          the field earns its place as a ground rather than surviving only as two button fills. */}
+      {/* The bench the structure stands on: a raised surface closed by one rod. The days are
+          named on it, and the only mark it carries is the collar around today. */}
       <View
         style={[
           styles.headerRow,
-          { borderBottomColor: colour.borderStrong, backgroundColor: colour.field },
+          { borderBottomColor: colour.borderStrong, backgroundColor: colour.surface },
         ]}
       >
         <View style={styles.gutter} />
@@ -162,6 +172,7 @@ export function TimeGridView({
             key={column.key}
             column={column}
             isToday={column.key === todayKey}
+            withLabel={columns.length <= TODAY_LABEL_MAX_COLUMNS}
             colour={colour}
             locale={locale}
           />
@@ -183,33 +194,31 @@ export function TimeGridView({
           {columns.map((column) => (
             <View
               key={column.key}
-              style={[
-                styles.allDayCell,
-                column.key === todayKey && { backgroundColor: colour.today },
-              ]}
+              style={[styles.allDayCell, leadingEdge(column.key === todayKey, colour)]}
             >
               {column.allDay.map((event) => (
-                <View
+                <AllDayChip
                   key={event.id}
-                  style={[
-                    styles.allDayChip,
-                    {
-                      backgroundColor: tint(event.colour, 0.16, colour),
-                      borderLeftColor: event.colour,
-                    },
-                  ]}
-                >
-                  <Text variant="caption" numberOfLines={1}>
-                    {event.title}
-                  </Text>
-                </View>
+                  event={event}
+                  colour={colour}
+                  onPress={onSelectEvents === undefined ? undefined : () => onSelectEvents([event])}
+                />
               ))}
             </View>
           ))}
         </View>
       ) : null}
 
-      <ScrollView ref={scroller} contentContainerStyle={styles.scrollContent}>
+      {/* No scroll indicator: on the web target a classic scrollbar is laid *inside* the
+          scroller, which narrows the body by ~15dp while the header band above it keeps the full
+          width — seven columns then sit a column-width out of step with the seven dates naming
+          them. The grid is paged and anchored rather than browsed, so the bar was never carrying
+          information. */}
+      <ScrollView
+        ref={scroller}
+        contentContainerStyle={styles.scrollContent}
+        showsVerticalScrollIndicator={false}
+      >
         <View
           testID="time-grid-body"
           style={[styles.body, { height: bodyMinutes * MINUTE_HEIGHT }]}
@@ -222,7 +231,7 @@ export function TimeGridView({
                 tone="muted"
                 numeric
                 numberOfLines={1}
-                style={[styles.hourLabel, { top: row.offsetMinute * MINUTE_HEIGHT }]}
+                style={[styles.hourLabel, { top: labelTop(row.offsetMinute) }]}
               >
                 {clock.format(
                   new Date((columns[0] as TimeGridColumn).startMs + row.offsetMinute * 60_000),
@@ -237,10 +246,7 @@ export function TimeGridView({
                 numberOfLines={1}
                 style={[
                   styles.nowLabel,
-                  {
-                    top: (nowMinute as number) * MINUTE_HEIGHT,
-                    backgroundColor: colour.background,
-                  },
+                  { top: labelTop(nowMinute as number), backgroundColor: colour.background },
                 ]}
               >
                 {nowLabel}
@@ -288,11 +294,7 @@ export function TimeGridView({
                     clampToColumn(column, slotStartMinute(minute, SLOT_MINUTES), SLOT_MINUTES),
                   );
                 }}
-                style={[
-                  styles.column,
-                  { borderLeftColor: colour.border },
-                  isToday && { backgroundColor: colour.today },
-                ]}
+                style={[styles.column, leadingEdge(isToday, colour)]}
               >
                 {column.hours.map((row) => (
                   <View
@@ -317,12 +319,21 @@ export function TimeGridView({
                   />
                 ) : null}
 
+                {/* The cord: what holds two appointments apart. It is drawn before the blocks
+                    so a member always sits over its own cord ends rather than under them. */}
+                {slackIntervals(column.timed)
+                  .filter((slack) => slack.endMinute - slack.startMinute >= MIN_SLACK_MINUTES)
+                  .map((slack) => (
+                    <SlackCord key={`slack-${slack.startMinute}`} slack={slack} colour={colour} />
+                  ))}
+
                 {column.timed.map((placement) => (
                   <EventBlock
                     key={placement.event.id}
                     placement={placement}
                     clock={clock}
                     colour={colour}
+                    narrow={columnWidth > 0 && columnWidth < RANGE_MIN_WIDTH}
                     onPress={
                       onSelectEvents === undefined
                         ? undefined
@@ -408,11 +419,49 @@ function pressPoint(event: GestureResponderEvent): { x: number; y: number } | nu
 }
 
 /**
+ * The rule down a column's leading edge — **the same rule in all three bands**.
+ *
+ * The bench, the all-day band and the grid are three stacked rows of the same seven columns, and
+ * a person reads them as one column each. They were not drawn that way: the header carried a
+ * neutral hairline on every cell including today's, the all-day band carried nothing at all
+ * except on today, and only the body drew today's 2dp cord. So the line down a day broke twice
+ * on its way from the date to the grid, and today's broke by changing weight halfway.
+ *
+ * One function now answers "what rule does this column's leading edge carry", and all three
+ * bands ask it. A column is a hairline in `border`; today is the cord, 2dp of `accent`, which is
+ * what marks the day where a ground would have made it a field (`tokens.ts`, rule 2).
+ */
+function leadingEdge(isToday: boolean, colour: Palette): ViewStyle {
+  return isToday
+    ? { borderLeftWidth: TODAY_EDGE, borderLeftColor: colour.accent }
+    : { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colour.border };
+}
+
+/**
+ * Where a gutter reading's box starts, in dp down the body.
+ *
+ * A reading is centred on the rail it names, which for midnight would put half of it above the
+ * top of the body — over the day headers, which is the one thing in the gutter that is not the
+ * gutter's to draw on. The hour a day begins on gives up its centring and sits flush instead:
+ * its rail is the edge of the day, and no label can straddle an edge.
+ */
+function labelTop(offsetMinute: number): number {
+  return Math.max(0, offsetMinute * MINUTE_HEIGHT - typography.caption.lineHeight / 2);
+}
+
+/**
  * Where the grid opens: on the current time when it is on screen, otherwise on the start of the
  * working day. Anchoring on midnight would open every view on empty night.
+ *
+ * The offset is then backed off to the whole hour **and half a line above it**, so the first
+ * reading in the gutter is whole rather than sliced by the header rule. A view that opens on a
+ * half-cut hour is the same complaint as a midnight reading drawn over the day headers — it is
+ * just further down the day — and the only frame a person is guaranteed to see is this one.
  */
 export function initialScrollMinute(nowMinute?: number): number {
-  return Math.max(0, (nowMinute ?? WORKING_DAY_START_MINUTE) - ANCHOR_LEAD_MINUTES);
+  const anchor = (nowMinute ?? WORKING_DAY_START_MINUTE) - ANCHOR_LEAD_MINUTES;
+  const hour = Math.floor(anchor / 60) * 60;
+  return Math.max(0, hour - typography.caption.lineHeight / 2 / MINUTE_HEIGHT);
 }
 
 interface NowRailProps {
@@ -421,73 +470,25 @@ interface NowRailProps {
   colour: Palette;
 }
 
-/** Diameter of the sweep disc, and the travel it has to give back at the end of the rail. */
-const SWEEP_DISC = 6;
-
 /**
- * Now, as the station clock draws it: one red rail across the day, with a disc that sweeps its
- * width in 58.5 seconds and then **waits** for the minute to arrive.
+ * Now: the cord, drawn across the day at the current minute and anchored at a node.
  *
- * That pause is the whole character of the Hilfiker clock and the only continuous motion in
- * Kairos. Under Reduce Motion the disc is not drawn at all and the rail simply steps each
- * minute, which is the honest fallback: the information was always the rail.
+ * It is a line and not a field, which is the whole distinction between the two blues in this
+ * system — a loaded member is a plate you press, and the cord is tension you read. The node is
+ * where it anchors into the gutter, the same disc the today collar is cut from.
+ *
+ * There is **no continuous animation**, deliberately. The rail steps each minute and nothing
+ * else on the board moves; this world's motion is the give a member has under load, and that
+ * lives on the controls, where a press asked for it.
  */
 function NowRail({ minute, label, colour }: NowRailProps) {
-  const reducedMotion = useReducedMotion();
-  const sweep = useRef(new Animated.Value(0)).current;
-  const [railWidth, setRailWidth] = useState(0);
-
-  useEffect(() => {
-    if (reducedMotion || railWidth === 0) return;
-
-    const travel = Math.max(0, railWidth - SWEEP_DISC);
-    let live = true;
-
-    // One revolution, then the wait at the top, then the next. The wait *is* the Hilfiker clock,
-    // so it happens at rest at the end of the rail — on screen, where it can be seen.
-    const revolution = (from: number, duration: number) => {
-      sweep.setValue(from);
-      Animated.sequence([
-        Animated.timing(sweep, {
-          toValue: travel,
-          duration,
-          easing: Easing.linear,
-          useNativeDriver: true,
-        }),
-        Animated.delay(SWEEP_PAUSE_MS),
-      ]).start(({ finished }) => {
-        if (finished && live) revolution(0, SWEEP_MS);
-      });
-    };
-
-    // Pick up mid-minute rather than restarting: the disc's position is a reading of the current
-    // second, so it lands at the end of the rail when the minute actually turns.
-    const elapsed = Math.min(Date.now() % 60_000, SWEEP_MS);
-    revolution((elapsed / SWEEP_MS) * travel, SWEEP_MS - elapsed);
-
-    return () => {
-      live = false;
-      sweep.stopAnimation();
-    };
-    // `minute` re-syncs the loop to the wall clock every time the rail steps.
-  }, [reducedMotion, railWidth, minute, sweep]);
-
   return (
     <View
       accessibilityLabel={`Now, ${label}`}
       style={[styles.nowRail, { top: minute * MINUTE_HEIGHT }]}
-      onLayout={(event) => setRailWidth(event.nativeEvent.layout.width)}
     >
+      <View style={[styles.nowNode, { backgroundColor: colour.accent }]} />
       <View style={[styles.nowLine, { backgroundColor: colour.accent }]} />
-      {reducedMotion || railWidth === 0 ? null : (
-        <Animated.View
-          aria-hidden
-          style={[
-            styles.sweep,
-            { backgroundColor: colour.accent, transform: [{ translateX: sweep }] },
-          ]}
-        />
-      )}
     </View>
   );
 }
@@ -495,11 +496,24 @@ function NowRail({ minute, label, colour }: NowRailProps) {
 interface ColumnHeaderProps {
   column: TimeGridColumn;
   isToday: boolean;
+  /** Whether the columns are wide enough for today to be named as well as collared. */
+  withLabel: boolean;
   colour: Palette;
   locale?: string;
 }
 
-function ColumnHeader({ column, isToday, colour, locale }: ColumnHeaderProps) {
+/**
+ * A day, named on the bench — and today, held in a **node collar**.
+ *
+ * The collar is a **ring**, not a filled disc: the cord loops through a collar, and a solid blue
+ * chip would be a third fill in a world whose one rule is that the blue is never a ground — as
+ * well as being the marker every stock calendar draws. It is a *shape* difference and not only a
+ * colour one, which matters at seven columns on a 320dp phone, where a cell is barely 37dp wide
+ * and the word TODAY set in tracked caps does not fit. So the ring carries today at every width,
+ * the word is added back wherever there is room for it, and the accessible name says it in every
+ * case — the three channels NFR-6 asks for, none of which is colour on its own.
+ */
+function ColumnHeader({ column, isToday, withLabel, colour, locale }: ColumnHeaderProps) {
   // Civil fields formatted in UTC: the weekday is already decided, and a zone here could only
   // move it by a day.
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(
@@ -508,24 +522,55 @@ function ColumnHeader({ column, isToday, colour, locale }: ColumnHeaderProps) {
 
   return (
     <View
-      style={[
-        styles.headerCell,
-        { borderLeftColor: colour.onField },
-        isToday && { backgroundColor: colour.fieldPressed },
-      ]}
+      style={[styles.headerCell, leadingEdge(isToday, colour)]}
       accessibilityLabel={headerLabel(column, weekday, isToday)}
     >
-      <Text variant="caption" tone="onFieldMuted" caps numberOfLines={1}>
+      <Text variant="caption" tone="muted" caps numberOfLines={1}>
         {weekday}
       </Text>
-      <Text variant="heading" tone="onField" numeric numberOfLines={1}>
-        {column.day}
-      </Text>
-      {isToday ? (
-        <Text variant="caption" tone="onField" caps numberOfLines={1} style={styles.headerToday}>
+      <View
+        testID={isToday ? 'today-collar' : undefined}
+        style={[styles.collar, isToday && { borderColor: colour.accent }]}
+      >
+        <Text variant="heading" tone={isToday ? 'accent' : 'default'} numeric numberOfLines={1}>
+          {column.day}
+        </Text>
+      </View>
+      {isToday && withLabel ? (
+        <Text variant="caption" tone="accent" caps numberOfLines={1} style={styles.headerToday}>
           Today
         </Text>
       ) : null}
+    </View>
+  );
+}
+
+interface SlackCordProps {
+  slack: { startMinute: number; endMinute: number };
+  colour: Palette;
+}
+
+/**
+ * The free time between two appointments, drawn as the member it is.
+ *
+ * This is the one idea the world is built on: a day is appointments held apart by the time
+ * between them, so the gaps are structure rather than background. A calendar that draws only
+ * what is booked has drawn the rods and left out what holds them up.
+ *
+ * It carries no reading of its own. Putting a duration on every gap is a different feature —
+ * FR/D-4's true free time, which is a product surface with its own rules — and a board that
+ * labels every empty stretch is a board nobody can scan.
+ */
+function SlackCord({ slack, colour }: SlackCordProps) {
+  const top = slack.startMinute * MINUTE_HEIGHT;
+  const height = (slack.endMinute - slack.startMinute) * MINUTE_HEIGHT;
+  const ink = tint(colour.borderStrong, SLACK_ALPHA, colour);
+
+  return (
+    <View aria-hidden testID="slack-cord" style={[styles.slack, { top, height }]}>
+      <View style={[styles.slackNode, { backgroundColor: ink }]} />
+      <View style={[styles.slackLine, { backgroundColor: ink }]} />
+      <View style={[styles.slackNode, { backgroundColor: ink }]} />
     </View>
   );
 }
@@ -534,6 +579,8 @@ interface EventBlockProps {
   placement: TimeGridPlacement;
   clock: Intl.DateTimeFormat;
   colour: Palette;
+  /** A column too narrow for a title and a time range to both be readable. */
+  narrow: boolean;
   onPress?: () => void;
 }
 
@@ -549,7 +596,7 @@ interface EventBlockProps {
  * button, so a screen reader and a keyboard get the events themselves rather than one large
  * region whose geometry they cannot see.
  */
-function EventBlock({ placement, clock, colour, onPress }: EventBlockProps) {
+function EventBlock({ placement, clock, colour, narrow, onPress }: EventBlockProps) {
   const { event, startMinute, endMinute, continuesBefore, continuesAfter } = placement;
   const height = Math.max(MIN_BLOCK_HEIGHT, (endMinute - startMinute) * MINUTE_HEIGHT);
   const width = 100 / placement.columnCount;
@@ -579,14 +626,65 @@ function EventBlock({ placement, clock, colour, onPress }: EventBlockProps) {
         continuesAfter && styles.blockOpenBottom,
       ]}
     >
-      <Text variant="caption" numberOfLines={1} style={styles.blockTitle}>
+      {/* A 43dp column fits about five characters, so on a seven-day week the title takes the
+          second line rather than spending it on a time range that truncates to "03:00…". The
+          range is on the block's accessible name either way, and the grid behind it is drawn on
+          the minute the event actually starts. */}
+      <Text
+        variant="caption"
+        numberOfLines={narrow && height >= MIN_BLOCK_HEIGHT * 2 ? 2 : 1}
+        style={styles.blockTitle}
+      >
         {event.title}
       </Text>
-      {height >= MIN_BLOCK_HEIGHT * 2 ? (
+      {!narrow && height >= MIN_BLOCK_HEIGHT * 2 ? (
         <Text variant="caption" tone="muted" numeric numberOfLines={1}>
           {range}
         </Text>
       ) : null}
+    </Pressable>
+  );
+}
+
+interface AllDayChipProps {
+  event: GridEvent;
+  colour: Palette;
+  onPress?: () => void;
+}
+
+/**
+ * An all-day event in the band above the grid — **a button, like every other event on the board**.
+ *
+ * It was a plain `View`, so turning an event all-day moved it into the one place on the board it
+ * could not be reached from: the block that opened the editor was gone and the chip that replaced
+ * it took no touches, which made the All-day switch a one-way door out of the editor.
+ *
+ * The chip is the target and the cell around it is not — the reverse of the month view's rule
+ * (`month-grid`'s cells open a day), because a cell here can hold several all-day events and
+ * there is nothing else in the band for it to open. That costs the chip the 44dp floor: it is one
+ * caption line, and growing it would push the grid a third of a screen down on any day carrying
+ * two. It takes a comfortable 24dp instead and no `hitSlop`, since slop on stacked chips would
+ * silently resolve between them — the ambiguity `time-grid-hit.ts` exists to *ask* about, in a
+ * band with no room to ask.
+ */
+function AllDayChip({ event, colour, onPress }: AllDayChipProps) {
+  return (
+    <Pressable
+      accessibilityRole={onPress === undefined ? undefined : 'button'}
+      accessibilityLabel={`${event.title}, all day`}
+      disabled={onPress === undefined}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.allDayChip,
+        {
+          backgroundColor: tint(event.colour, pressed ? 0.3 : 0.16, colour),
+          borderLeftColor: event.colour,
+        },
+      ]}
+    >
+      <Text variant="caption" numberOfLines={1}>
+        {event.title}
+      </Text>
     </Pressable>
   );
 }
@@ -625,13 +723,20 @@ function tint(value: string, alpha: number, colour: Palette): string {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   headerRow: { flexDirection: 'row', borderBottomWidth: 2 },
-  headerCell: {
-    flex: 1,
-    minWidth: 0,
+  headerCell: { flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: spacing.xs },
+  // The collar is sized from the type it holds rather than fixed, so it stays a collar and not a
+  // clip when the OS font scale grows (PRODUCT.md commits to Dynamic Type).
+  collar: {
+    minWidth: typography.heading.lineHeight + spacing.sm,
+    paddingHorizontal: spacing.xs,
+    borderRadius: radius.pill,
     alignItems: 'center',
-    paddingVertical: spacing.xs,
-    borderLeftWidth: StyleSheet.hairlineWidth,
+    // Held on every cell, transparent on all but today, so the date does not shift 2dp sideways
+    // on the one day of the month that is marked.
+    borderWidth: 2,
+    borderColor: 'transparent',
   },
+
   headerToday: { fontWeight: '700' },
   gutter: { width: GUTTER_WIDTH },
   allDayRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
@@ -641,25 +746,25 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     borderLeftWidth: 1,
     paddingHorizontal: spacing.xs,
-    paddingVertical: 1,
+    minHeight: 24,
+    justifyContent: 'center',
   },
   scrollContent: { flexGrow: 1 },
   body: { flexDirection: 'row' },
-  hourLabel: {
-    position: 'absolute',
-    right: spacing.xs,
-    // Half a line up, so the label sits on its hour rail rather than under it.
-    marginTop: -typography.caption.lineHeight / 2,
-  },
-  nowLabel: {
-    position: 'absolute',
-    right: spacing.xs,
-    marginTop: -typography.caption.lineHeight / 2,
-    paddingHorizontal: 2,
-    fontWeight: '700',
-  },
-  column: { flex: 1, minWidth: 0, borderLeftWidth: StyleSheet.hairlineWidth },
+  hourLabel: { position: 'absolute', right: spacing.xs },
+  nowLabel: { position: 'absolute', right: spacing.xs, paddingHorizontal: 2, fontWeight: '700' },
+  column: { flex: 1, minWidth: 0 },
   hourLine: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
+  slack: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingVertical: 2,
+  },
+  slackNode: { width: SLACK_NODE, height: SLACK_NODE, borderRadius: SLACK_NODE / 2 },
+  slackLine: { flex: 1, width: 1 },
   hourLineStrong: { height: 1 },
   outsideDay: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   // No all-round border: the leading edge is the only rule an event owns, and boxing every
@@ -674,14 +779,7 @@ const styles = StyleSheet.create({
   blockOpenTop: { borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTopWidth: 0 },
   blockOpenBottom: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   blockTitle: { fontWeight: typography.label.fontWeight },
-  nowRail: { position: 'absolute', left: 0, right: 0, overflow: 'hidden' },
-  nowLine: { height: 2 },
-  sweep: {
-    position: 'absolute',
-    left: 0,
-    top: -2,
-    width: SWEEP_DISC,
-    height: SWEEP_DISC,
-    borderRadius: SWEEP_DISC / 2,
-  },
+  nowRail: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center' },
+  nowNode: { width: NODE, height: NODE, borderRadius: NODE / 2, marginLeft: -NODE / 2 },
+  nowLine: { flex: 1, height: 2 },
 });

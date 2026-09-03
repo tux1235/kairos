@@ -1,5 +1,6 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Sheet } from '../components/Sheet';
+import { clockFormat } from './clock';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
 import { radius, spacing } from '../tokens';
@@ -36,11 +37,7 @@ export function EventPicker({
   bottomInset,
 }: EventPickerProps) {
   const colour = useColour();
-  const clock = new Intl.DateTimeFormat(locale, {
-    hour: '2-digit',
-    minute: '2-digit',
-    timeZone,
-  });
+  const clock = clockFormat(locale, timeZone);
 
   if (events.length < 2) return null;
 

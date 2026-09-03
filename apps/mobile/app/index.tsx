@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { instantToZoned } from '@kairos/core';
 import {
@@ -33,7 +33,7 @@ const VIEW_OPTIONS = [
 
 /**
  * The calendar screen (P2, FR-4): day, week and month over the same fixture data, set as a
- * departure board.
+ * a standing structure.
  *
  * The header is the board header — the range in tabular figures, the zone as a tracked label
  * beneath it, one heavy rule closing it off. A calendar that hides which zone it is drawing is a
@@ -43,7 +43,6 @@ const VIEW_OPTIONS = [
  */
 export default function CalendarScreen() {
   const colour = useColour();
-  const { width } = useWindowDimensions();
   const store = useCalendarEvents();
   // The navigator header is off, so nothing else is supplying the top inset: without this the
   // board title sits under the Dynamic Island on iOS and the status bar on Android. A browser
@@ -59,7 +58,7 @@ export default function CalendarScreen() {
   const [view, setView] = useState<View3>('week');
   // The first day on screen for the day and week views, and any day of the shown month for the
   // month view. The week view snaps it to a week start when it is entered, not on every render:
-  // re-deriving it each time would pin a three-day week to one Monday and make paging a no-op.
+  // re-deriving it each time would pin the week to one Monday and make paging a no-op.
   const [anchorKey, setAnchorKey] = useState(() => snapTo('week', todayKey));
   // The editor is open exactly when there is a draft; the picker is open exactly when a touch
   // was ambiguous. Two nullable values rather than a mode enum, because they cannot both be
@@ -67,10 +66,11 @@ export default function CalendarScreen() {
   const [draft, setDraft] = useState<EventDraft | null>(null);
   const [ambiguous, setAmbiguous] = useState<readonly GridEvent[]>([]);
 
-  // Seven 44dp columns plus the hour gutter need roughly this much room; below it the week
-  // shows three days rather than seven unreadable ones. The header names the span it is showing.
-  const weekDayCount = width >= 600 ? 7 : 3;
-  const dayCount = view === 'day' ? 1 : weekDayCount;
+  // A week is seven days on every screen. The earlier build dropped to three below 600dp to keep
+  // columns wide, and the cost was that the one view whose job is "where does this week have
+  // room" could not show a week — a person looking for Saturday had to page to find it. Narrow
+  // columns are the honest trade: the day view is one tap away for anything that needs reading.
+  const dayCount = view === 'day' ? 1 : DAYS_IN_WEEK;
 
   const timeGrid = useMemo(
     () =>
@@ -117,8 +117,8 @@ export default function CalendarScreen() {
           {/* New sits with the title, not with the pager. The pager answers "where am I
               looking"; this is the one thing on the board that *makes* something, and the
               distinction is worth a row of its own. It also keeps the pager to the three
-              controls that answer that one question, which is what lets a narrow week keep its
-              third day on screen. */}
+              controls that answer that one question, which is what lets the board's controls
+              fit one row on a 320dp screen. */}
           <Button label="New" onPress={openNewEvent} />
         </View>
 
@@ -135,14 +135,24 @@ export default function CalendarScreen() {
             />
           </View>
           <View style={styles.pager}>
-            <Button label="Prev" variant="quiet" onPress={() => setAnchorKey(step(-1))} />
+            <Button
+              label={pagerLabel(view, -1)}
+              icon="previous"
+              variant="quiet"
+              onPress={() => setAnchorKey(step(-1))}
+            />
             <Button
               label="Today"
               variant="primary"
               disabled={isShowingToday(view, timeGrid.columns, anchorKey, todayKey)}
               onPress={() => setAnchorKey(snapTo(view, todayKey))}
             />
-            <Button label="Next" variant="quiet" onPress={() => setAnchorKey(step(1))} />
+            <Button
+              label={pagerLabel(view, 1)}
+              icon="next"
+              variant="quiet"
+              onPress={() => setAnchorKey(step(1))}
+            />
           </View>
         </View>
       </View>
@@ -188,8 +198,9 @@ export default function CalendarScreen() {
    * A date in the month view: open that day.
    *
    * The day rather than the week around it. The gesture is "what is in this day", and the week
-   * view would answer a different question — it snaps the anchor to the week start, and under
-   * 600dp its span is three days, so the date that was actually tapped could end up off screen.
+   * view would answer a different question — it snaps the anchor to the week start and draws the
+   * tapped date as one of seven narrow columns, which is not what a person who tapped a date
+   * asked to see.
    */
   function openDay(day: MonthDayCell) {
     setAnchorKey(day.key);
@@ -242,6 +253,19 @@ export default function CalendarScreen() {
   }
 }
 
+/**
+ * What the two arrows are called.
+ *
+ * They are drawn rather than written, so this is the only name they have — and a name that says
+ * only "next" leaves a reader to work out next *what*, on the one control whose answer changes
+ * with the view beside it. It names the unit `step` actually moves by, which is also the sentence
+ * that keeps the two honest: if the pager ever pages by something else, this reads wrong.
+ */
+function pagerLabel(view: View3, direction: -1 | 1): string {
+  const unit = view === 'month' ? 'month' : view === 'week' ? 'week' : 'day';
+  return `${direction === 1 ? 'Next' : 'Previous'} ${unit}`;
+}
+
 /** Entering the week view lands on a week start; the other two views take the day as given. */
 function snapTo(view: View3, key: string): string {
   return view === 'week' ? startOfWeekKey(key, WEEK_STARTS_ON) : key;
@@ -249,6 +273,9 @@ function snapTo(view: View3, key: string): string {
 
 /** 0 = Sunday, 1 = Monday, matching `buildMonthGrid`. FR-15 makes it a setting. */
 const WEEK_STARTS_ON = 1;
+
+/** The week view shows a whole week, at every width. */
+const DAYS_IN_WEEK = 7;
 
 /**
  * Where an event created from the New button starts: 09:00 local.
@@ -300,9 +327,9 @@ function isShowingToday(
 }
 
 /**
- * What the header says the user is looking at. The week view names its own span rather than
- * saying "week", because on a narrow screen that span is three days and claiming otherwise
- * would be the lie the zone caption exists to avoid.
+ * What the header says the user is looking at. The range is named by its dates rather than by
+ * the word "week": the dates are what the columns below are, and a person checking which week
+ * they have paged to reads them off the header rather than counting columns.
  */
 function rangeLabel(view: View3, columns: readonly { key: string }[], anchorKey: string): string {
   if (view === 'month') return format(anchorKey, { month: 'long', year: 'numeric' });
@@ -310,20 +337,31 @@ function rangeLabel(view: View3, columns: readonly { key: string }[], anchorKey:
   const last = columns[columns.length - 1]?.key ?? first;
   if (first === last) return format(first, { weekday: 'long', day: 'numeric', month: 'long' });
 
-  const sameMonth = first.slice(0, 7) === last.slice(0, 7);
-  return (
-    format(first, sameMonth ? { day: 'numeric' } : { day: 'numeric', month: 'short' }) +
-    ' – ' +
-    format(last, { day: 'numeric', month: 'short', year: 'numeric' })
-  );
+  // `Intl` knows how to write a date range in the viewer's language — "Sep 7 – 13, 2026" in
+  // en-US, "7–13 Sept 2026" in en-GB — including which parts to drop when both ends share them.
+  // Composing it by hand produced "7 – Sep 13, 2026": a bare number followed by a real date,
+  // which is how nobody writes a week.
+  const span = { day: 'numeric', month: 'short', year: 'numeric' } as const;
+  const formatter = new Intl.DateTimeFormat(undefined, { ...span, timeZone: 'UTC' });
+
+  // `formatRange` is ES2021 and every browser has it; Hermes ships a partial `Intl`, so on a
+  // release Android build it may not be there. The fallback is the old composition with the
+  // month on the *first* date, which is at least the right way round.
+  if (typeof formatter.formatRange === 'function') {
+    return formatter.formatRange(utcDate(first), utcDate(last));
+  }
+  return format(first, { day: 'numeric', month: 'short' }) + ' – ' + format(last, span);
 }
 
 /** Civil fields formatted in UTC, so the label cannot drift by a day. */
 function format(key: string, options: Intl.DateTimeFormatOptions): string {
+  return new Intl.DateTimeFormat(undefined, { ...options, timeZone: 'UTC' }).format(utcDate(key));
+}
+
+/** A civil date as an instant, for the formatters that take one. No zone is involved. */
+function utcDate(key: string): Date {
   const [year, month, day] = civilParts(key);
-  return new Intl.DateTimeFormat(undefined, { ...options, timeZone: 'UTC' }).format(
-    new Date(Date.UTC(year, month - 1, day)),
-  );
+  return new Date(Date.UTC(year, month - 1, day));
 }
 
 const styles = StyleSheet.create({

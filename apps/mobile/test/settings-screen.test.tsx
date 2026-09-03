@@ -14,44 +14,37 @@ import { renderScreen } from './screen';
 
 afterEach(cleanup);
 
-/** `Segmented` announces its cells as tabs, with the live one marked. */
-function option(name: string): HTMLElement {
-  return screen.getByRole('tab', { name });
+/** `Switch` announces itself with `role="switch"` and carries its state in `aria-checked`. */
+function darkMode(): HTMLElement {
+  return screen.getByRole('switch', { name: 'Dark mode' });
 }
 
-function selected(): string | undefined {
-  return screen
-    .getAllByRole('tab')
-    .find((tab) => tab.getAttribute('aria-selected') === 'true')
-    ?.textContent?.trim();
+function isOn(): boolean {
+  return darkMode().getAttribute('aria-checked') === 'true';
 }
 
 describe('appearance', () => {
-  it('offers the three choices a phone offers, in the words a phone uses', () => {
+  it('is one switch, named the way a phone names it', () => {
     renderScreen(<SettingsScreen />);
 
     // Not "Day" and "Night". Those name this design world's two palettes, and Settings is where
-    // someone goes to recognise a thing rather than to admire it.
-    for (const name of ['System', 'Light', 'Dark']) {
-      expect(option(name)).toBeTruthy();
-    }
-    expect(screen.queryByRole('tab', { name: 'Night' })).toBeNull();
+    // someone goes to recognise a thing rather than to admire it. And not a third "System"
+    // choice either: the system is where the preference starts, not a state to be picked.
+    expect(darkMode()).toBeTruthy();
+    expect(screen.queryByRole('tab')).toBeNull();
   });
 
-  // That the preference *starts* at System is not observable here — the screen harness pins it,
-  // the way `packages/ui`'s does, because `useColorScheme()` reports `light` under jsdom
-  // whatever a test needs. It is asserted where the default actually lives, in
-  // `packages/ui/test/components.test.tsx`.
-
-  it('takes the choice, and can hand it back to the system', () => {
+  it('reads the board on screen, so the first press moves it', () => {
+    // The harness pins the light board. Were the switch reading the stored *preference* rather
+    // than the resolved scheme, a cold install under a dark phone would show an off switch on a
+    // dark screen, and the first press would appear to do nothing.
     renderScreen(<SettingsScreen />);
+    expect(isOn()).toBe(false);
 
-    fireEvent.click(option('Dark'));
-    expect(selected()).toBe('Dark');
+    fireEvent.click(darkMode());
+    expect(isOn()).toBe(true);
 
-    // The way back matters more than the way out: a control that cannot return to System turns
-    // a preference into a one-way door.
-    fireEvent.click(option('System'));
-    expect(selected()).toBe('System');
+    fireEvent.click(darkMode());
+    expect(isOn()).toBe(false);
   });
 });

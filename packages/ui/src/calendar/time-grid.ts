@@ -271,3 +271,38 @@ export function startOfWeekKey(key: string, weekStartsOn: WeekStart): string {
   const civil = civilAt(dayNumber - back);
   return civilKey(civil.year, civil.month, civil.day);
 }
+
+/** A stretch of a day with nothing booked in it, on the column's own minute scale. */
+export interface SlackInterval {
+  startMinute: number;
+  endMinute: number;
+}
+
+/**
+ * The gaps *between* the day's appointments — the free time that holds them apart.
+ *
+ * Between, and not before the first or after the last, deliberately: a cord runs from one member
+ * to another, and the hours either side of the day's bookings are not held by anything. Drawing
+ * them would also put a line down the whole night of every empty column, which is a lot of ink
+ * for "nothing is happening".
+ *
+ * Overlapping appointments are merged first, so a gap is a gap in the day rather than a gap
+ * between two entries in a list that happen to be adjacent.
+ */
+export function slackIntervals(placements: readonly TimeGridPlacement[]): SlackInterval[] {
+  if (placements.length < 2) return [];
+
+  const spans = [...placements]
+    .map((placement) => ({ start: placement.startMinute, end: placement.endMinute }))
+    .sort((a, b) => a.start - b.start);
+
+  const slack: SlackInterval[] = [];
+  let reach = (spans[0] as { end: number }).end;
+
+  for (const span of spans.slice(1)) {
+    if (span.start > reach) slack.push({ startMinute: reach, endMinute: span.start });
+    reach = Math.max(reach, span.end);
+  }
+
+  return slack;
+}

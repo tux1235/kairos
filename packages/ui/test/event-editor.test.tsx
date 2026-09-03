@@ -4,14 +4,15 @@
  *
  * The interval maths is covered in `event-draft.test.ts`; what matters here is that the sheet
  * puts the right controls on screen for the draft it was handed — including the two that are
- * decisions rather than plumbing: Delete exists only when there is something to delete, and the
- * step that would break the interval is *disabled* rather than allowed and then reported.
+ * decisions rather than plumbing: Delete exists only when there is something to delete, and a
+ * reading discloses the wheel that sets it, one at a time.
  */
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderBoard } from './board';
+import { ThemeProvider } from '../src/theme';
 import { EventEditor } from '../src/calendar/EventEditor';
-import { SLOT_MINUTES, draftAtSlot, draftFromEvent } from '../src/calendar/event-draft';
+import { draftAtSlot, draftFromEvent } from '../src/calendar/event-draft';
 import type { EventDraft } from '../src/calendar/event-draft';
 
 afterEach(cleanup);
@@ -33,6 +34,35 @@ function open(draft: EventDraft | null, overrides: Record<string, unknown> = {})
   };
   renderBoard(<EventEditor {...props} />);
   return props;
+}
+
+/**
+ * The same sheet, kept mounted so a new draft can be handed to it.
+ *
+ * The editor holds one thing of its own — which picker is open — and it is only observable
+ * across a change of draft, which is exactly where it can outlive the row it belongs to.
+ */
+function openFor(draft: EventDraft) {
+  const props = {
+    draft,
+    onChange: vi.fn(),
+    onSave: vi.fn(),
+    onDismiss: vi.fn(),
+    timeZone: ZAGREB,
+    locale: 'en-GB',
+  };
+  const tree = (shown: EventDraft) => (
+    <ThemeProvider initial="light" systemScheme="light">
+      <EventEditor {...props} draft={shown} />
+    </ThemeProvider>
+  );
+  const rendered = render(tree(draft));
+  return { ...props, rerender: (next: EventDraft) => rendered.rerender(tree(next)) };
+}
+
+/** A reading is the control that discloses its own picker: `Start time, 15:00`. */
+function reading(name: string, value: string): HTMLElement {
+  return screen.getByRole('button', { name: `${name}, ${value}` });
 }
 
 const newDraft = () => draftAtSlot(SEP_10, 15 * 60, '#3B82F6');
@@ -91,33 +121,77 @@ describe('editing', () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ title: 'Standup' }));
   });
 
-  it('steps the start by a quarter-hour and takes the end with it', () => {
+  it('keeps its pickers shut until a reading is pressed', () => {
+    open(newDraft());
+
+    // The sheet opens as a form, not as three wheels: the readings are the whole of it until
+    // one of them is asked to change.
+    expect(screen.queryByRole('button', { name: /^Start time hour/ })).toBeNull();
+    expect(reading('Start time', '15:00').getAttribute('aria-expanded')).toBe('false');
+  });
+
+  /**
+   * A wheel is a scroller, and it opens inside the sheet's own scroller. Two of them stacked on
+   * one axis is an arbitration the platforms answer differently, and Android answers it by
+   * giving the drag to the parent — so on a phone the wheel never moved and tapping a row, one
+   * value at a time, was the only way to set a time. The sheet stops competing while a picker is
+   * open; the wheel's own half is `nestedScrollEnabled`, which jsdom cannot see.
+   */
+  it('stops scrolling itself while a picker is open, so the spin reaches the wheel', () => {
+    open(newDraft());
+    const form = () => screen.getByTestId('sheet-content');
+
+    expect(getComputedStyle(form()).overflowY).not.toBe('hidden');
+    fireEvent.click(reading('Start time', '15:00'));
+    expect(getComputedStyle(form()).overflowY).toBe('hidden');
+  });
+
+  it('sets the start to the minute, which the quarter-hour stepper could not', () => {
     const draft = newDraft();
     const { onChange } = open(draft);
 
-    fireEvent.click(
-      screen.getByRole('button', { name: `Start time forward ${SLOT_MINUTES} minutes` }),
-    );
+    fireEvent.click(reading('Start time', '15:00'));
+    fireEvent.click(screen.getByRole('button', { name: 'Start time minute, 07' }));
+
     expect(onChange).toHaveBeenCalledWith(
       expect.objectContaining({
-        startMs: draft.startMs + SLOT_MINUTES * MINUTE,
-        endMs: draft.endMs + SLOT_MINUTES * MINUTE,
+        startMs: draft.startMs + 7 * MINUTE,
+        // The event moved rather than stretched, which is what the stepper did too.
+        endMs: draft.endMs + 7 * MINUTE,
       }),
     );
   });
 
-  it('disables the end step that would cross the start', () => {
-    // A draft already at the floor: one slot long, with nothing left to give back.
-    const floored = { ...newDraft(), endMs: SEP_10 + (15 * 60 + SLOT_MINUTES) * MINUTE };
-    open(floored);
+  it('opens one picker at a time, so the sheet stays a form', () => {
+    open(newDraft());
 
-    const back = screen.getByRole('button', { name: `End time back ${SLOT_MINUTES} minutes` });
-    expect(back.getAttribute('aria-disabled')).toBe('true');
-    // And the forward step is still open, so the control is disabled rather than dead.
-    const forward = screen.getByRole('button', {
-      name: `End time forward ${SLOT_MINUTES} minutes`,
-    });
-    expect(forward.getAttribute('aria-disabled')).not.toBe('true');
+    fireEvent.click(reading('Start time', '15:00'));
+    expect(screen.getByRole('button', { name: 'Start time hour, 09' })).toBeTruthy();
+
+    fireEvent.click(reading('Day', 'Thu, 10 Sept 2026'));
+    expect(screen.queryByRole('button', { name: /^Start time hour/ })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Day month, Feb' })).toBeTruthy();
+  });
+
+  it('shuts the picker it has open when its own reading is pressed again', () => {
+    open(newDraft());
+
+    fireEvent.click(reading('Day', 'Thu, 10 Sept 2026'));
+    fireEvent.click(reading('Day', 'Thu, 10 Sept 2026'));
+    expect(screen.queryByRole('button', { name: /^Day month/ })).toBeNull();
+  });
+
+  it('sets a date by its parts, which is what the +/- on a date could never do', () => {
+    const { onChange } = open(newDraft());
+
+    fireEvent.click(reading('Day', 'Thu, 10 Sept 2026'));
+    fireEvent.click(screen.getByRole('button', { name: 'Day month, Dec' }));
+
+    expect(onChange).toHaveBeenCalledWith(
+      // 15:00 in Zagreb on 10 December is CET, an hour off the CEST instant it moved from: the
+      // wall-clock time is what a person moving a meeting to December keeps.
+      expect.objectContaining({ startMs: Date.UTC(2026, 11, 10, 14) }),
+    );
   });
 
   it('drops the clock rows when the event becomes all-day, because they no longer say anything', () => {
@@ -125,8 +199,20 @@ describe('editing', () => {
 
     expect(screen.queryByRole('button', { name: /^Start time/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /^End time/ })).toBeNull();
-    // The day is still steppable: an all-day event still belongs to a day.
-    expect(screen.getByRole('button', { name: 'Day forward 1 day' })).toBeTruthy();
+    // The day is still settable: an all-day event still belongs to a day.
+    expect(reading('Day', 'Thu, 10 Sept 2026')).toBeTruthy();
+  });
+
+  it('closes a clock picker that the all-day switch just took away', () => {
+    // Otherwise the wheel outlives the row it belonged to, and the next thing the sheet draws
+    // is a start time picker under a field that no longer has a start time.
+    const { rerender } = openFor(newDraft());
+
+    fireEvent.click(reading('Start time', '15:00'));
+    expect(screen.getByRole('button', { name: 'Start time hour, 09' })).toBeTruthy();
+
+    rerender({ ...newDraft(), allDay: true });
+    expect(screen.queryByRole('button', { name: /^Start time hour/ })).toBeNull();
   });
 
   it('announces the all-day switch as a switch, with its state', () => {

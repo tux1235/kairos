@@ -1,26 +1,29 @@
-import { useMemo } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Sheet } from '../components/Sheet';
-import { Stepper } from '../components/Stepper';
 import { Switch } from '../components/Switch';
 import { TextField } from '../components/TextField';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
 import { spacing } from '../tokens';
+import { DateWheel, TimeWheel } from './DateTimeWheels';
+import { clockFormat } from './clock';
 import {
   DEFAULT_DURATION_MINUTES,
-  SLOT_MINUTES,
-  canShiftEnd,
+  endTime,
   setAllDay,
-  shiftEnd,
-  shiftStart,
+  setDate,
+  setEndTime,
+  setStartTime,
+  startDate,
+  startTime,
 } from './event-draft';
 import type { EventDraft } from './event-draft';
 
-/** One whole day, in minutes. The day stepper moves the event, not the clock. */
-const DAY_MINUTES = 24 * 60;
+/** Which row has its picker open. One at a time: three open wheels are not a form. */
+type OpenRow = 'day' | 'start' | 'end' | null;
 
 export interface EventEditorProps {
   /** `null` closes the sheet. A draft opens it, new or existing. */
@@ -44,9 +47,13 @@ export interface EventEditorProps {
  * existing one, and what keeps a component in `packages/ui` from knowing anything about where
  * events are stored — which today is client state and later is Dev B's API.
  *
- * **Colour discipline.** Save is ink on the departure yellow, the system's own "act here".
- * Delete is `danger` and appears only on an event that exists. The station red does not appear
- * on this sheet at all: it means *now*, and an editor is not a moment.
+ * **Colour discipline.** Save is a loaded member, the system's own "act here".
+ * Delete is `danger` and appears only on an event that exists.
+ *
+ * **The day and the two clock rows disclose a wheel** rather than carrying steppers. Stepping was
+ * set to the quarter-hour because a press has to be worth taking, which put every other minute
+ * out of reach and a date three weeks out thirty presses away. One picker is open at a time, in
+ * the row it belongs to, so the sheet is never taller than the decision being made.
  */
 export function EventEditor({
   draft,
@@ -59,11 +66,11 @@ export function EventEditor({
   bottomInset,
 }: EventEditorProps) {
   const colour = useColour();
+  // Which picker is showing is the sheet's own business, not the draft's: it is undone by
+  // closing the sheet, and the caller has no use for it.
+  const [open, setOpen] = useState<OpenRow>(null);
 
-  const clock = useMemo(
-    () => new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone }),
-    [locale, timeZone],
-  );
+  const clock = useMemo(() => clockFormat(locale, timeZone), [locale, timeZone]);
   const dayLabel = useMemo(
     () =>
       new Intl.DateTimeFormat(locale, {
@@ -86,6 +93,12 @@ export function EventEditor({
   // earlier time than the start, which is exactly the error the interval rules prevent.
   const endsOnAnotherDay =
     dayLabel.format(new Date(draft.startMs)) !== dayLabel.format(new Date(draft.endMs));
+  // An all-day event has no clock rows, so it cannot have one of them open — including the one
+  // that was open when the switch was thrown.
+  const showing: OpenRow = draft.allDay && open !== 'day' ? null : open;
+  const endValue =
+    clock.format(new Date(draft.endMs)) +
+    (endsOnAnotherDay ? ' (' + dayOnly.format(new Date(draft.endMs)) + ')' : '');
 
   return (
     <Sheet
@@ -93,6 +106,9 @@ export function EventEditor({
       title={draft.id === null ? 'New event' : 'Edit event'}
       onDismiss={onDismiss}
       bottomInset={bottomInset}
+      // A wheel is a scroller inside a scroller; while one is open the sheet stops competing for
+      // the drag, which is what makes a spin reach the wheel at all on Android.
+      scrollEnabled={showing === null}
       footer={
         <>
           {onDelete === undefined ? null : (
@@ -122,38 +138,69 @@ export function EventEditor({
         />
       </Field>
 
-      <Field label="Day">
-        <Stepper
-          label="Day"
-          step="1 day"
+      <Field
+        label="Day"
+        expanded={
+          showing !== 'day' ? undefined : (
+            <DateWheel
+              label="Day"
+              value={startDate(draft, timeZone)}
+              onChange={(date) => onChange(setDate(draft, date, timeZone))}
+              locale={locale}
+            />
+          )
+        }
+      >
+        <Disclosure
+          name="Day"
           value={dayLabel.format(new Date(draft.startMs))}
-          onStep={(direction) => onChange(shiftStart(draft, direction * DAY_MINUTES))}
+          open={showing === 'day'}
+          onPress={() => setOpen(showing === 'day' ? null : 'day')}
         />
       </Field>
 
       {draft.allDay ? null : (
         <>
-          <Field label="Starts">
-            <Stepper
-              label="Start time"
-              step={`${SLOT_MINUTES} minutes`}
+          <Field
+            label="Starts"
+            expanded={
+              showing !== 'start' ? undefined : (
+                <TimeWheel
+                  label="Start time"
+                  value={startTime(draft, timeZone)}
+                  onChange={(time) => onChange(setStartTime(draft, time, timeZone))}
+                  locale={locale}
+                />
+              )
+            }
+          >
+            <Disclosure
+              name="Start time"
               value={clock.format(new Date(draft.startMs))}
-              onStep={(direction) => onChange(shiftStart(draft, direction * SLOT_MINUTES))}
+              open={showing === 'start'}
+              onPress={() => setOpen(showing === 'start' ? null : 'start')}
             />
           </Field>
 
-          <Field label="Ends" last>
-            <Stepper
-              label="End time"
-              step={`${SLOT_MINUTES} minutes`}
-              value={
-                clock.format(new Date(draft.endMs)) +
-                (endsOnAnotherDay ? ` (${dayOnly.format(new Date(draft.endMs))})` : '')
-              }
-              // The interval cannot be broken, so the control that would break it is off. There
-              // is no error message here because there is no way to reach the error.
-              canDecrease={canShiftEnd(draft, -SLOT_MINUTES)}
-              onStep={(direction) => onChange(shiftEnd(draft, direction * SLOT_MINUTES))}
+          <Field
+            label="Ends"
+            last
+            expanded={
+              showing !== 'end' ? undefined : (
+                <TimeWheel
+                  label="End time"
+                  value={endTime(draft, timeZone)}
+                  onChange={(time) => onChange(setEndTime(draft, time, timeZone))}
+                  locale={locale}
+                />
+              )
+            }
+          >
+            <Disclosure
+              name="End time"
+              value={endValue}
+              open={showing === 'end'}
+              onPress={() => setOpen(showing === 'end' ? null : 'end')}
             />
           </Field>
         </>
@@ -190,6 +237,48 @@ export function EventEditor({
   );
 }
 
+interface DisclosureProps {
+  /** What the picker sets, for the accessible name: `Start time`. */
+  name: string;
+  /** The reading itself, which is also the visible label. */
+  value: string;
+  open: boolean;
+  onPress: () => void;
+}
+
+/**
+ * A reading that opens the wheel which sets it.
+ *
+ * The value *is* the control — no chevron, no pencil beside it. The row already names what it
+ * holds, and a glyph would only repeat the label. So the reading is drawn in the cord **whether
+ * or not its picker is open**: a value that only turns blue once you have found it is a control
+ * nobody knows is there, which is what the first build of this row got wrong. Open is then
+ * carried by weight, by the wheel that appears under it, and by `expanded` for a screen reader —
+ * three channels, none of them colour on its own (NFR-6).
+ */
+function Disclosure({ name, value, open, onPress }: DisclosureProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={name + ', ' + value}
+      accessibilityState={{ expanded: open }}
+      aria-expanded={open}
+      onPress={onPress}
+      style={styles.disclosure}
+    >
+      <Text
+        variant="body"
+        tone="accent"
+        numeric
+        numberOfLines={1}
+        style={open ? styles.disclosureOpen : null}
+      >
+        {value}
+      </Text>
+    </Pressable>
+  );
+}
+
 /** Exported for the caller that opens a new draft and wants the same default the sheet assumes. */
 export { DEFAULT_DURATION_MINUTES };
 
@@ -197,6 +286,10 @@ const styles = StyleSheet.create({
   // A rule closes the timing group and opens the descriptive one: the two halves of the form
   // answer different questions, and the world separates by rule rather than by heading.
   group: { borderTopWidth: 1, marginTop: spacing.sm, paddingTop: spacing.sm },
+  // The whole width of the row is the target, and it clears 44dp on its own: a reading that has
+  // to be hit exactly is a reading nobody edits twice.
+  disclosure: { flex: 1, minHeight: 44, justifyContent: 'center' },
+  disclosureOpen: { fontWeight: '700' },
   deleteSlot: { marginRight: 'auto' },
   note: { paddingTop: spacing.sm },
 });
