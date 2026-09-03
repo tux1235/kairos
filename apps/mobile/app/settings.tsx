@@ -45,7 +45,7 @@ export default function SettingsScreen() {
 
       <Row label="Home time zone" value={homeTimeZone} />
       <Row label="Device time zone" value={deviceTimeZone} />
-      <Row label="Data source" value="Fixtures — the API is wired up in P2" />
+      <Row label="Data source" value="This device — nothing is synced yet" />
     </View>
   );
 }

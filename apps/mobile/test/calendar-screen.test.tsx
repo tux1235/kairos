@@ -14,7 +14,7 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CalendarScreen from '../app/index';
-import { renderScreen, shownDayKeys } from './screen';
+import { renderScreenReady, shownDayKeys } from './screen';
 
 /** 11:00 on Thursday 10 September 2026 in Europe/Zagreb, the fixture's home zone. */
 const NOW = Date.parse('2026-09-10T09:00:00.000Z');
@@ -64,8 +64,8 @@ function todayIsInert(): boolean {
 }
 
 describe('the view it opens on', () => {
-  it('opens on the week, snapped to the week start and with today on screen', () => {
-    renderScreen(<CalendarScreen />, DESKTOP);
+  it('opens on the week, snapped to the week start and with today on screen', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
 
     const keys = shownDayKeys();
     expect(keys).toHaveLength(7);
@@ -73,11 +73,11 @@ describe('the view it opens on', () => {
     expect(keys).toContain(TODAY);
   });
 
-  it('shows the whole week on a phone, not a slice of it', () => {
+  it('shows the whole week on a phone, not a slice of it', async () => {
     // The board used to drop to three columns under 600dp to keep them readable, which meant the
     // view whose job is "where does this week have room" could not show a week. Columns are
     // narrow now; the day view is one tap away for anything that needs reading.
-    renderScreen(<CalendarScreen />, PHONE);
+    await renderScreenReady(<CalendarScreen />, PHONE);
 
     const keys = shownDayKeys();
     expect(keys).toHaveLength(7);
@@ -86,11 +86,11 @@ describe('the view it opens on', () => {
 });
 
 describe('paging', () => {
-  it('moves a phone week by a whole week', () => {
+  it('moves a phone week by a whole week', async () => {
     // The regression this harness was written for: the anchor used to be re-derived from the
     // week start on every render, which pinned the board to one Monday and made both pagers
     // do nothing at all on a phone.
-    renderScreen(<CalendarScreen />, PHONE);
+    await renderScreenReady(<CalendarScreen />, PHONE);
 
     page('Next');
     expect(shownDayKeys()[0]).toBe('2026-09-14');
@@ -100,8 +100,8 @@ describe('paging', () => {
     expect(shownDayKeys()[0]).toBe('2026-08-31');
   });
 
-  it('moves the wide week by seven days', () => {
-    renderScreen(<CalendarScreen />, DESKTOP);
+  it('moves the wide week by seven days', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
 
     page('Next');
     expect(shownDayKeys()[0]).toBe('2026-09-14');
@@ -110,8 +110,8 @@ describe('paging', () => {
     expect(shownDayKeys()[0]).toBe(WEEK_START);
   });
 
-  it('moves the day view by one day', () => {
-    renderScreen(<CalendarScreen />, DESKTOP);
+  it('moves the day view by one day', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
     switchTo('Day');
 
     expect(shownDayKeys()).toEqual([WEEK_START]);
@@ -120,8 +120,8 @@ describe('paging', () => {
     expect(shownDayKeys()).toEqual(['2026-09-08']);
   });
 
-  it('moves the month view by a whole month, not by days', () => {
-    renderScreen(<CalendarScreen />, DESKTOP);
+  it('moves the month view by a whole month, not by days', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
     switchTo('Month');
 
     // A mid-month day is always inside the shown month rather than one of the grid's
@@ -140,8 +140,8 @@ describe('the pager arrows', () => {
    * alone leaves a reader to work out next *what*, on the one control whose answer changes with
    * the view sitting beside it.
    */
-  it('names each arrow for the unit it actually moves by', () => {
-    renderScreen(<CalendarScreen />, DESKTOP);
+  it('names each arrow for the unit it actually moves by', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
     expect(screen.getByRole('button', { name: 'Next week' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Previous week' })).toBeTruthy();
 
@@ -154,8 +154,8 @@ describe('the pager arrows', () => {
 });
 
 describe('switching views', () => {
-  it('snaps to a week start when the week is entered, and only then', () => {
-    renderScreen(<CalendarScreen />, DESKTOP);
+  it('snaps to a week start when the week is entered, and only then', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
     switchTo('Day');
     page('Next');
     expect(shownDayKeys()).toEqual(['2026-09-08']);
@@ -164,8 +164,8 @@ describe('switching views', () => {
     expect(shownDayKeys()[0]).toBe(WEEK_START);
   });
 
-  it('keeps the day the week was left on when the day view is entered', () => {
-    renderScreen(<CalendarScreen />, DESKTOP);
+  it('keeps the day the week was left on when the day view is entered', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
     page('Next');
     switchTo('Day');
 
@@ -174,14 +174,14 @@ describe('switching views', () => {
 });
 
 describe('the Today button', () => {
-  it('is inert while today is already on screen', () => {
-    renderScreen(<CalendarScreen />, DESKTOP);
+  it('is inert while today is already on screen', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
 
     expect(todayIsInert()).toBe(true);
   });
 
-  it('comes back to today from wherever the board has been paged', () => {
-    renderScreen(<CalendarScreen />, DESKTOP);
+  it('comes back to today from wherever the board has been paged', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
     page('Next');
     page('Next');
 
@@ -192,8 +192,8 @@ describe('the Today button', () => {
     expect(shownDayKeys()).toContain(TODAY);
   });
 
-  it('tracks the month rather than the day once the month view is showing', () => {
-    renderScreen(<CalendarScreen />, DESKTOP);
+  it('tracks the month rather than the day once the month view is showing', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
     switchTo('Month');
 
     // Still September, so there is nowhere to go back to even though today's own cell is one
@@ -215,8 +215,8 @@ describe('tapping a date in the month view (FR-4)', () => {
     fireEvent.click(cell);
   }
 
-  it('opens that day, not the week around it', () => {
-    renderScreen(<CalendarScreen />, DESKTOP);
+  it('opens that day, not the week around it', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
     switchTo('Month');
     pressDay('2026-09-14');
 
@@ -224,8 +224,8 @@ describe('tapping a date in the month view (FR-4)', () => {
     expect(shownDayKeys()).toEqual(['2026-09-14']);
   });
 
-  it('follows a lead cell out of the displayed month', () => {
-    renderScreen(<CalendarScreen />, DESKTOP);
+  it('follows a lead cell out of the displayed month', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
     switchTo('Month');
     // September 2026 opens on a Tuesday, so the grid's first cell belongs to August.
     pressDay('2026-08-31');
@@ -233,8 +233,8 @@ describe('tapping a date in the month view (FR-4)', () => {
     expect(shownDayKeys()).toEqual(['2026-08-31']);
   });
 
-  it('leaves the day it landed on in place when the week view is entered next', () => {
-    renderScreen(<CalendarScreen />, PHONE);
+  it('leaves the day it landed on in place when the week view is entered next', async () => {
+    await renderScreenReady(<CalendarScreen />, PHONE);
     switchTo('Month');
     pressDay('2026-09-24');
     expect(shownDayKeys()).toEqual(['2026-09-24']);
@@ -256,8 +256,8 @@ describe('the board header on a small phone', () => {
    * jsdom does no layout, so this asserts the property that permits the wrap rather than the wrap
    * itself. The overflow was found, and the fix confirmed, by measuring in Chrome.
    */
-  it('lets the pager shrink, so its own wrap can engage', () => {
-    renderScreen(<CalendarScreen />, 320);
+  it('lets the pager shrink, so its own wrap can engage', async () => {
+    await renderScreenReady(<CalendarScreen />, 320);
 
     const pager = screen.getByRole('button', { name: /^Previous / }).parentElement;
     if (pager === null) throw new Error('The pager row is not the back arrow’s parent');
@@ -267,8 +267,8 @@ describe('the board header on a small phone', () => {
     expect(style.flexShrink).toBe('1');
   });
 
-  it('still puts every control on the board at 320dp', () => {
-    renderScreen(<CalendarScreen />, 320);
+  it('still puts every control on the board at 320dp', async () => {
+    await renderScreenReady(<CalendarScreen />, 320);
 
     // Nothing is dropped or collapsed at the small end — the row rewraps, it does not thin out.
     // The two arrows are reached by name, which is the only thing a reader has of them.

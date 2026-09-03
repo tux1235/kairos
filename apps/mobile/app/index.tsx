@@ -97,6 +97,13 @@ export default function CalendarScreen() {
   const todayColumn = timeGrid.columns.find((column) => column.key === todayKey);
   const nowMinute = todayColumn ? (minute - todayColumn.startMs) / 60_000 : undefined;
 
+  // Nothing is drawn until the device's copy of the calendar is in. This is the gate the store
+  // documents, not a loading state: an empty board followed by events appearing would be a
+  // designed moment and this is not one — it is the bench, for the frame it takes to read.
+  if (!store.ready) {
+    return <View style={[styles.screen, { backgroundColor: colour.background }]} />;
+  }
+
   return (
     <View style={[styles.screen, { backgroundColor: colour.background }]}>
       <View

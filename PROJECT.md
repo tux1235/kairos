@@ -16,6 +16,60 @@
 > **Golden rule:** commit + push this file after any work; fetch it before any session.
 > A session that changes code but not `PROJECT.md` is incomplete.
 
+Last updated: 2026-09-03 (session end, twelfth sitting, Dev A) — **the editor remembers. An
+event created on the board is still there after the app is closed and opened again.**
+
+`a/p2-editor-persistence`, `[P2][FR-3]` — the item this file has carried as "held deliberately"
+since the eighth sitting. `apps/mobile` only; **no frozen surface touched, so nothing here needs
+sign-off.**
+
+**The architecture question that item carried is answered: this writes to the device, not to the
+API.** ADR-002 (Accepted) makes the on-device copy the source of truth for the UI, with sync
+reconciling behind it, and NFR-2 requires a write that works with the network off. Wiring `save`
+straight to `POST /v1/events` was the shorter road to an event that survives a reload and it is
+the opposite architecture — it would have had to be unwound. #17's write endpoints therefore
+exist and are still not called from the client, on purpose; calling them is the sync layer's
+job. **The `openapi.yaml` review Dev A and Dev C still owe Dev B is unchanged and now
+independent of this item** — it was never the thing blocking persistence.
+
+- New `apps/mobile/src/event-storage.ts`: the key, a whole-array JSON blob, and a parse that
+  validates every field rather than trusting the blob. `useCalendarEvents` keeps the exact
+  interface it had (`save`/`remove`/`find`) and only its body changed, which is what that
+  interface was written for in the seventh sitting.
+- **`AsyncStorage`, not SQLite.** ADR-002 names SQLite via WatermelonDB, but that arrives with
+  PowerSync and a schema; a three-method store over a few dozen events does not need one yet
+  (CLAUDE.md §7). What survives the swap is the interface, not the storage.
+- **`store.ready` gates the screen, and it is a correctness gate rather than a spinner.** The
+  read is a promise on every target, so anything saved between first paint and the read landing
+  would be silently overwritten by it. The board draws nothing until the read is in, which makes
+  that window unreachable instead of merely unlikely.
+- **The local id counter is now derived from the stored events.** It used to live in memory,
+  which was right while the events did too; after a relaunch a counter restarting at 1 mints
+  `local-1` on top of the `local-1` already on the board — a save that silently replaces an
+  unrelated event, and only ever after a relaunch. Pinned by a test that fails without it.
+- **A first run seeds the fixtures but does not write them back.** That write was in the first
+  draft with a plausible-sounding reason (a deleted fixture event coming back), and a mutation
+  test showed the reason was false: every edit writes the whole list, so the delete itself is
+  what puts a calendar on the device. Removed.
+- Settings' `Data source` row said "Fixtures — the API is wired up in P2", which is no longer
+  true; it reads `This device — nothing is synced yet`.
+
+⚠️ **New native dependency: `@react-native-async-storage/async-storage@2.2.0`** (the version
+Expo SDK 57 pins). **Run `pnpm install` after pulling**, and note that this is a native module —
+**the existing Android dev build does not contain it and must be rebuilt** before the device
+pass below can run. The web target needs nothing; `build:web` bundles it and was re-run green.
+
+**This one was seen, not only asserted.** 11 new tests in `calendar-persistence.test.tsx` drive
+the real screen and unmount it between assertions, but a remount is not a relaunch — so the
+whole loop was also driven through the **exported web build in headless Chrome over CDP**, at
+390×780, across genuine `Page.navigate` reloads: a device with nothing stored opens on the
+fixtures; New → type → Save puts the event on the board and writes storage; **it is still there
+after a real page reload**; deleting a fixture event takes it off the board and it is **still
+gone after another reload**, with the created event still beside it. Nine checks, all green.
+The recipe is the same one the eleventh sitting wrote down and it is worth keeping.
+
+`pnpm verify` clean, 10/10 turbo tasks, **704 tests** (`apps/mobile` 33 → 44).
+
 Last updated: 2026-09-03 (session end, eleventh sitting, Dev A) — **the design overhaul is on
 `main`, and the sheet scrolls on the web again.**
 
@@ -304,17 +358,19 @@ the exit is cross-stream.**
 
 ### What is actually verified green
 
-⚠️ **After pulling, run `pnpm install` before `pnpm verify`.** #17 added `@supabase/supabase-js`,
-and until it is installed `@kairos/api`'s whole suite fails to load with
-`Failed to load url @supabase/supabase-js`. That reads exactly like a broken `main` and is not
-one. It has now bitten twice on new-dependency pulls; it is the first thing to try, not the last.
+⚠️ **After pulling, run `pnpm install` before `pnpm verify`.** #17 added `@supabase/supabase-js`
+and this sitting added `@react-native-async-storage/async-storage`; until each is installed the
+owning package's whole suite fails to load with `Failed to load url …`. That reads exactly like a
+broken `main` and is not one. It has now bitten on three new-dependency pulls; it is the first
+thing to try, not the last. The AsyncStorage one is also a **native** module, so an existing
+Android dev build must be rebuilt before it will run on a phone.
 
-`pnpm verify` = format + lint + typecheck + test. Re-run clean after the NL parser
-(format:check, lint, typecheck, test all green, 10/10 turbo tasks): **640 tests, all passing, in
-every package** — `packages/core` 341 (+24 for `nl-parser.ts`), `packages/contracts` 10,
-`packages/db` 38, `services/api` 24, `services/solver` 39, `packages/ui` 156, `apps/mobile` 32.
-Counted from this run, not from the arithmetic in older sittings' notes, which had drifted.
-The web bundle (`build:web`) was not re-run this sitting — no client-stream file changed.
+`pnpm verify` = format + lint + typecheck + test. Re-run clean after editor persistence
+(format:check, lint, typecheck, test all green, 10/10 turbo tasks): **704 tests, all passing, in
+every package** — `packages/core` 341, `packages/contracts` 10, `packages/db` 38, `services/api`
+24, `services/solver` 39, `packages/ui` 208, `apps/mobile` 44 (+11 for persistence). Counted from
+this run, not from the arithmetic in older sittings' notes, which had drifted. `build:web` was
+re-run green, and the exported build was driven in headless Chrome (see the top of this file).
 
 **The board is measured, not eyeballed.** `document.scrollWidth` equals the viewport at 320 / 360
 / 390 / 430 / 503 / 520 / 1280, with no element overflowing, verified through CDP device-metrics
@@ -359,11 +415,11 @@ and a Metro-level break would otherwise go green.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                      | Now working on                                                                                                           | Blocked by                                                                                                    |
-| ---------- | ----- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 in progress**                                          | #19 merged (the world, the week, the wheels, both feedback rounds); web sheet scroll fixed. Still unverified on a device | Nothing technical — persistence deferred by choice until Dev B's layer settles; signed-in `home_tz`           |
-| Platform   | Dev B | **PR open, unmerged**                                       | Event write API + data layer (`b/p2-event-write-api`)                                                                    | Dev A + Dev C sign-off on the openapi.yaml change; Apple enrolment (human); Dev C review on the RLS migration |
-| Scheduling | Dev C | **P1 done; all three P2 items have a first pass on `main`** | `availability.ts` + `nl-parser.ts`, both unwired. Next needs Dev A or a product call                                     | —                                                                                                             |
+| Stream     | Owner | Status                                                      | Now working on                                                                                                                                                                                     | Blocked by                                                                                                    |
+| ---------- | ----- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Client     | Dev A | **P2 in progress**                                          | Editor persistence landed — the calendar survives a relaunch, on the device rather than through the API. Still unverified on a phone, and the dev build needs rebuilding for the new native module | Signed-in `home_tz` (Dev B's auth). Nothing else                                                              |
+| Platform   | Dev B | **PR open, unmerged**                                       | Event write API + data layer (`b/p2-event-write-api`)                                                                                                                                              | Dev A + Dev C sign-off on the openapi.yaml change; Apple enrolment (human); Dev C review on the RLS migration |
+| Scheduling | Dev C | **P1 done; all three P2 items have a first pass on `main`** | `availability.ts` + `nl-parser.ts`, both unwired. Next needs Dev A or a product call                                                                                                               | —                                                                                                             |
 
 > **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`** (from commit authorship). **Dev C is
 > still unassigned in CODEOWNERS**, though `c/` branches now exist and are merged (this sitting).
@@ -378,9 +434,9 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
 
 - **Client (Dev A):** _P1 shell, tokens, month view, the P2 time-grid engine, the day/week views,
   the `apps/mobile` screen harness, the event editor, the month view's tap, the **Tension** visual
-  world and the **wheel pickers** are done. Every surface on the board is a target, and the board
-  has run on a phone. **What it still cannot do is remember anything** — that is item 1 below, and
-  it is no longer blocked._
+  world, the **wheel pickers** and now **persistence** are done. Every surface on the board is a
+  target, the board has run on a phone, and the calendar survives a relaunch. **What is left on
+  this stream is a phone, an appearance setting, and a signed-in user's zone.**_
   1. `[P2][NFR-1]` **The device pass on this round. Do this before anything else.** Six owner
      fixes landed with jsdom as the only witness (see the top of this file), and jsdom lays
      nothing out and scrolls nothing. The one that matters most is the **wheel spin on a real
@@ -389,37 +445,37 @@ _Not yet created on GitHub (needs `gh` or the web UI). These are the agreed next
      the header rule meeting the column rule in the week view, the chevrons' optical centring in
      the pager, the segment fill not touching the next label, and `ALL-DAY` whole in the gutter.
 
-     **New, and it needs the same phone.** The sheet's scroll lock is now web-exempt (see the top
-     of this file), so the two platforms take different branches and only the web one has a test.
+     **New, and it needs the same phone — plus a rebuilt dev build.** Persistence landed this
+     sitting on `@react-native-async-storage/async-storage`, a **native** module: the dev build
+     currently on the phone does not contain it, so `eas build` (or the local dev-build command)
+     has to run before any of this can be checked. What to check once it does: **create an event,
+     force-quit the app, reopen it, and see the event still there** — the whole loop is verified
+     on the web target through a real browser reload, and AsyncStorage's native backend is a
+     different implementation behind the same interface, which is exactly the seam a jsdom suite
+     and a headless browser both run straight past.
+
+     **Also new, and it needs the same phone.** The sheet's scroll lock is now web-exempt (see the
+     top of this file), so the two platforms take different branches and only the web one has a
+     test.
      On the device, with a picker open, check both halves at once: **the spin still reaches the
      wheel** (the lock is doing its job), and **Ends / Location / Notes are still reachable** —
      they sit ~290dp below the fold with a picker open, and on native the sheet cannot be
      scrolled to them. If that is a real problem on a phone, the answer is not to unlock the
      sheet — it is to make an open picker not push the rest of the form down.
 
-  2. `[P2][FR-3]` **Persistence for the editor. No longer blocked.** Edits
-     live in `apps/mobile/src/calendar-store.ts` and are gone on reload. The store is deliberately
-     one small interface (`save` / `remove` / `find`) so the offline-first queue NFR-2 asks for
-     replaces its body without touching the screen above it. #17 landed the endpoints:
-     `POST`/`PATCH`/`DELETE /v1/events`, backed by an in-memory dev store that works today under
-     `pnpm dev` with **no live Supabase project** — the Postgres+RLS store takes over once one is
-     configured, same endpoints, no client change.
-
-     ⚠️ **Held deliberately, not forgotten.** Dev A's call at the close of the eighth sitting was
-     to let Dev B's data layer settle before wiring the client to it, rather than integrate against
-     an API whose shape landed hours earlier without review. **Revisit at the next session**, and
-     do the `openapi.yaml` review as part of it — the client's types come from that file, so
-     reading it is the integration work, not a detour from it.
-
-     Note the ADR-002 tension worth resolving in the same pass: the endpoints are a REST client,
-     but ADR-002 makes **local SQLite the source of truth** with sync reconciling in the
-     background. Wiring `save` straight to `fetch` is the fastest path to an event that survives a
-     reload, and it is not the architecture NFR-2 asks for. Say which one is being built.
-
-  3. `[P2][FR-15]` **Appearance persistence.** `ThemeProvider` holds the choice in memory, so a
-     cold start follows the OS again. Same dependency as item 1, and now the only thing between
-     the night board and behaving like a setting rather than a toggle — #16 made Settings the one
-     place it lives, so this is where the gap is now visible.
+  2. `[P2][FR-15]` **Appearance persistence — the obvious next one, and now cheap.**
+     `ThemeProvider` still holds the choice in memory, so a cold start follows the OS again and
+     the one real setting in the product behaves like a toggle rather than a setting. The
+     mechanism it needs now exists: `apps/mobile/src/event-storage.ts` is the shape to copy, and
+     AsyncStorage is already a dependency. The one design question it does raise is genuine —
+     `ThemeProvider` lives in `packages/ui`, which is pure and has no storage, so the read and
+     write belong in `apps/mobile` and are handed down as props. That is a small decision, not a
+     blocked one.
+  3. `[P2][FR-3]` **The `openapi.yaml` review Dev A and Dev C owe Dev B**, for the write
+     endpoints #17 merged without it (CLAUDE.md §2 — second occurrence, see Contract changes).
+     **This is no longer coupled to the client's persistence**, which is on the device by design;
+     the review is owed on its own terms, because a frozen surface changed without the sign-off
+     it requires and the client's generated types come from that file.
   4. `[P2]` **Pick up the `home_tz` item below the moment Dev B's auth lands** — it is the last of
      Dev A's P1 exit, and P1 cannot close without it.
 
@@ -718,6 +774,27 @@ were all created at P0 and are unchanged since; the files and git hold the detai
   didn't exercise before (they were already declared in the spec, just unauthenticated in practice).
 
 ## Known problems / debt
+
+- **A storage write that fails is silent, and NFR-9 says it must not be.** `writeEvents` catches
+  and `console.warn`s — on a browser with site data blocked, or a device out of space, the event
+  is on the board and not on the disk and nothing says so. There is nowhere to say it yet: the
+  banner NFR-9 describes is a designed surface, and inventing one inside a persistence change
+  would have been inventing scope (CLAUDE.md §4). It belongs with whoever designs the sync
+  status surface, through Impeccable (CLAUDE.md §5), and it is the same surface a superseded
+  write needs — so it should be designed once, for both.
+
+- **The stored calendar is a JSON blob, which is not what ADR-002 says the client's store is.**
+  ADR-002 makes local SQLite (WatermelonDB) the source of truth with PowerSync reconciling. The
+  blob is deliberate — a schema for a sync engine that is not here yet would be a guess — and the
+  interface (`save`/`remove`/`find`, `readEvents`/`writeEvents`) is what survives the swap.
+  Worth re-reading ADR-002 when the sync work actually starts rather than assuming this is it.
+
+- **The web target's static pre-render no longer contains the board.** `store.ready` gates the
+  screen, and `useEffect` does not run during static rendering, so `dist/index.html` now holds
+  the shell and the tab bar and nothing else; the board appears on hydration. Arguably more
+  honest than before — a server cannot know what is on someone's device — but it is a change in
+  what the exported HTML holds, and whoever next owns the web shell should know it was chosen
+  rather than broken.
 
 - **This file is 970-odd lines against a ~150-line contract.** CLAUDE.md §0 says `PROJECT.md`
   records _state_, not history, and asks for aggressive pruning; instead every sitting has added
