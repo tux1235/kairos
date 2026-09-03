@@ -65,8 +65,8 @@ never requested. See Open decisions.
 _Not created on GitHub yet. These are the agreed next units of work._
 
 **Client (Dev A)** — the shell, tokens, all the views, the editor, the **Tension** world, the
-wheels, event persistence and the appearance setting are done. What is left is a phone, a review
-owed to Dev B, and a signed-in user's zone.
+wheels, event persistence and the appearance setting are done, and the review owed to Dev B is
+delivered. What is left is a phone and a signed-in user's zone.
 
 1. `[P2][NFR-1]` **The device pass. Do this before anything else.** Three rounds have landed with
    jsdom or a headless browser as the only witness, and neither lays out a native screen.
@@ -81,10 +81,7 @@ owed to Dev B, and a signed-in user's zone.
      pushing the form down, not to unlock the sheet.
    - The header rule meeting the column rule, the chevrons' optical centring, the segment fill
      clear of the next label, `ALL-DAY` whole in the gutter.
-2. `[P2][FR-3]` **The `openapi.yaml` review Dev A and Dev C owe Dev B** for #17's write endpoints.
-   Owed on its own terms — a frozen surface changed without sign-off, and the client's types come
-   from that file. **Not** coupled to persistence, which is on the device by design.
-3. `[P1][FR-4]` **Render the signed-in user's `home_tz`** instead of the fixture zone, the moment
+2. `[P1][FR-4]` **Render the signed-in user's `home_tz`** instead of the fixture zone, the moment
    Dev B's auth lands. It is the last of Dev A's P1 exit.
 
 **Platform (Dev B)**
@@ -144,6 +141,11 @@ alone.**
   language. Self-hosting is a licensing commitment for the whole team. **The single largest thing
   between the client and its craft ceiling**, and the one item the Impeccable finish review left
   at `fix`. Decide face and licence together; it is then a one-file change plus an asset.
+- **What `all_day` means on the wire.** The contract says `all_day: boolean` and nothing about
+  what `start_utc`/`end_utc` mean when it is true — midnight in `tz`, date-only, inclusive end?
+  `packages/core`'s `availability.ts` already drops all-day events from busy intervals, which is
+  one answer nobody ratified, and Dev C's second P2 item is the same question from the other end.
+  The answer belongs in `openapi.yaml`, or Dev A renders one reading and Dev C computes another.
 - **Ratify ADR-001, ADR-002, ADR-004.** ADR-004 commits the team to one component tree for mobile
   and web.
 - Find one real school / club / team as the P4 validation partner (week one).
@@ -163,6 +165,11 @@ were created at P0 and are unchanged._
 - **`packages/contracts/openapi.yaml`** gained `POST /v1/events`, `PATCH`/`DELETE /v1/events/{id}`
   and `EventInput`/`EventPatch` (#17). ⚠️ **Merged without all-three sign-off** — second
   occurrence. `GET /v1/calendars` and `GET /v1/events` also gained a documented `401` path.
+  **Dev A's review is in** and approves the shape, asking for three changes before the client
+  generates types against it — the 13 findings are on the PR, not repeated here
+  ([#17](https://github.com/tux1235/kairos/pull/17#issuecomment-5530295803)). **Dev C's sign-off
+  is still outstanding**; two findings need it more than Dev A's — no concurrency token on the
+  wire, and what `all_day` means.
 
 ---
 
@@ -220,6 +227,14 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
 
 **Correctness and product gaps**
 
+- **`PATCH /v1/events/{id}` accepts a one-sided `end_utc` that lands before the stored
+  `start_utc`, and the event then disappears from the day it is on.** `validateEventPatch`
+  compares the two only when both are in the body, so patching one is unchecked; `overlapsRange`
+  then needs `end > from` and the row stops matching its own window. Reproduced against the dev
+  store. `POST` rejects the identical interval with a 400, so create and update disagree about
+  the same invalid state. On Supabase the DB check raises `23514`, which no branch handles, so it
+  surfaces as `502 Database unavailable` — a status the contract does not declare on that path
+  and that invites a sync engine to retry for ever. **Dev B's stream**, from Dev A's #17 review.
 - **A failed storage write is silent, and NFR-9 says it must not be.** `writeEvents` catches and
   `console.warn`s: with site data blocked or a device out of space, the event is on the board and
   not on the disk and nothing says so. There is nowhere to say it yet — the NFR-9 banner is a
