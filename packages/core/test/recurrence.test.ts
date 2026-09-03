@@ -119,6 +119,18 @@ describe('parseRRule', () => {
   it('rejects a completely malformed rule string', () => {
     expect(() => parseRRule('not a rule')).toThrow(RRuleParseError);
   });
+
+  it('rejects an invalid WKST weekday code', () => {
+    expect(() => parseRRule('FREQ=WEEKLY;WKST=XX')).toThrow(RRuleParseError);
+  });
+
+  it('rejects a malformed UNTIL', () => {
+    expect(() => parseRRule('FREQ=DAILY;UNTIL=not-a-date')).toThrow(RRuleParseError);
+  });
+
+  it('rejects an UNTIL date-time without the trailing Z (must be UTC)', () => {
+    expect(() => parseRRule('FREQ=DAILY;UNTIL=20260301T000000')).toThrow(RRuleParseError);
+  });
 });
 
 describe('expandRecurrence: DAILY', () => {
@@ -278,6 +290,32 @@ describe('expandRecurrence: MONTHLY', () => {
       '2026-01-25T09:00:00.000Z',
       '2026-02-22T09:00:00.000Z',
       '2026-03-29T09:00:00.000Z',
+    ]);
+  });
+
+  it('skips months that have no 5th occurrence of an ordinal BYDAY weekday', () => {
+    // A 5th Monday only exists in a month with 31 (or, aligned right, 30) days that starts on
+    // the right weekday — most months have only 4. Jan and Feb 2026 both lack one; March is the
+    // next one that has it. nthWeekdayOfMonth returns null for a month it doesn't fit, and the
+    // caller (daysForMonth) is expected to skip that month entirely rather than emit anything.
+    const rule = parseRRule('FREQ=MONTHLY;BYDAY=5MO;COUNT=3');
+    const result = toDates(expandRecurrence(dtstart, 'UTC', rule));
+    expect(result).toEqual([
+      '2026-03-30T09:00:00.000Z',
+      '2026-06-29T09:00:00.000Z',
+      '2026-08-31T09:00:00.000Z',
+    ]);
+  });
+
+  it('skips months with no 5th-from-the-end occurrence of an ordinal BYDAY weekday', () => {
+    // Mirrors the positive-ordinal overflow above, but undershooting day 1 instead of
+    // overshooting the month length — a month needs exactly 5 Fridays for -5FR to exist.
+    const rule = parseRRule('FREQ=MONTHLY;BYDAY=-5FR;COUNT=3');
+    const result = toDates(expandRecurrence(dtstart, 'UTC', rule));
+    expect(result).toEqual([
+      '2026-05-01T09:00:00.000Z',
+      '2026-07-03T09:00:00.000Z',
+      '2026-10-02T09:00:00.000Z',
     ]);
   });
 
