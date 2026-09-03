@@ -51,7 +51,7 @@ ADR-001, ADR-002 and ADR-004 written but **not ratified**.
 | Stream     | Owner | Status                                                      | Now working on                                                                                                                                                                       | Blocked by                                                                                                                                |
 | ---------- | ----- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
 | Client     | Dev A | **P2 in progress**                                          | Persistence landed; the calendar survives a relaunch, on the device rather than through the API. Unverified on a phone, and the dev build needs rebuilding for the new native module | Signed-in `home_tz` (Dev B's auth). Nothing else                                                                                          |
-| Platform   | Dev B | **P1 in progress**                                          | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged, still unreviewed                                                                                            | Dev A + Dev C sign-off on `openapi.yaml`; Dev C sign-off on the RLS migration; Apple enrolment and live Supabase credentials (both human) |
+| Platform   | Dev B | **P1 in progress**                                          | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged, still unreviewed                                                                                            | Dev A sign-off on `openapi.yaml` (Dev C's half is done — clean); a fix to the `participant` RLS policy before it can be signed off (Dev C review below); Apple enrolment and live Supabase credentials (both human) |
 | Scheduling | Dev C | **P1 done; all three P2 items have a first pass on `main`** | `availability.ts` + `nl-parser.ts`, both unwired                                                                                                                                     | Needs Dev A or a product call — this is a real stopping point, not a queue that ran dry                                                   |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C is unassigned.** `.github/CODEOWNERS`
@@ -86,9 +86,8 @@ user's zone.
    `apps/mobile/src/event-storage.ts` is the shape to copy. One genuine design question:
    `ThemeProvider` lives in `packages/ui`, which is pure and has no storage, so the read and write
    belong in `apps/mobile` and are handed down as props.
-3. `[P2][FR-3]` **The `openapi.yaml` review Dev A and Dev C owe Dev B** for #17's write endpoints.
-   Owed on its own terms — a frozen surface changed without sign-off, and the client's types come
-   from that file. **Not** coupled to persistence, which is on the device by design.
+3. `[P2][FR-3]` **The `openapi.yaml` review Dev A owes Dev B** for #17's write endpoints. Dev C's
+   half is done (2026-09-03, see below) — clean, no changes requested. Dev A's is still owed.
 4. `[P1][FR-4]` **Render the signed-in user's `home_tz`** instead of the fixture zone, the moment
    Dev B's auth lands. It is the last of Dev A's P1 exit.
 
@@ -108,18 +107,22 @@ user's zone.
 
 **Scheduling (Dev C)** — all three P2 items have a first pass on `main`, test-first and fully
 covered. **Every remaining item needs another stream or a product call Dev C should not make
-alone.**
+alone** (reconfirmed 2026-09-03). While blocked, spent the session on the sign-offs owed
+elsewhere (below) rather than guessing at scope.
 
 1. `[P2]` **Wire `detectConflicts` / `computeBusyIntervals` / `parseEventText` into a caller.**
    All three are tested in isolation with nothing using them. Needs Dev A: where a conflict warning
    surfaces, where NL entry lives in the editor, what triggers a free/busy query. Bring Dev A in
-   before building the wiring.
-2. `[P2]` **Two product questions, documented where they are deferred rather than guessed:** what
-   an all-day event "conflicting" means (`availability.ts`), and whether a bare weekday/time
-   without its pair should default to something rather than returning nothing (`nl-parser.ts`).
+   before building the wiring. Neither function reads `busy_status` yet — a `'free'` event is
+   currently treated as busy by both; harmless today (nothing sets it), but the wiring will need
+   to filter it or the interface will need to grow a field.
+2. `[P2]` **Two product questions, documented where deferred rather than guessed** (what an
+   all-day "conflict" means in `availability.ts`; whether a bare weekday/time should default in
+   `nl-parser.ts`) — **already done**, in the module header comments. Nothing further until the
+   product call is made.
 3. `[P4 prep]` The school fixture's genuine infeasibility under the P0 greedy placer is a
-   ready-made regression case for the CP-SAT model — solving it is a real exit signal, not "does
-   it run".
+   ready-made CP-SAT regression case. **Not started** — P4 doesn't open until the P2 dogfood exit
+   holds (SSD §10.1).
 
 ---
 
@@ -163,11 +166,18 @@ _Pre-P1 entries pruned: `solver.schema.json` v1.0.0, `openapi.yaml` v0.1.0 and `
 were created at P0 and are unchanged._
 
 - **`packages/db/migrations/0002_rls_policies.sql`** — RLS + ownership policies for all six
-  tables, additive-only. ⚠️ **Merged without all-three sign-off** (Dev A reviewed; Dev C did not),
-  and **not applied to the live project**.
+  tables, additive-only, **not applied to the live project**. **Dev C reviewed 2026-09-03 — not
+  clean.** `participant_update_organiser_or_self_rsvp` restricts *which rows* a non-organiser can
+  touch, not *which columns* (RLS can't express that) — despite the comment above it, a
+  participant can `UPDATE` their own row's `role` or `event_id`, not just `rsvp_status`. Not
+  reachable through the API yet (no participant write endpoint), but RLS is supposed to hold on
+  its own (SSD §12.2). Fix: a `before update` trigger rejecting a non-organiser changing anything
+  but `rsvp_status`. Dev B's to fix (CLAUDE.md §1) — flagged here, not fixed here.
 - **`packages/contracts/openapi.yaml`** gained `POST /v1/events`, `PATCH`/`DELETE /v1/events/{id}`
-  and `EventInput`/`EventPatch` (#17). ⚠️ **Merged without all-three sign-off** — second
-  occurrence. `GET /v1/calendars` and `GET /v1/events` also gained a documented `401` path.
+  and `EventInput`/`EventPatch` (#17); `GET /v1/calendars` and `GET /v1/events` gained a `401`
+  path. **Dev C reviewed 2026-09-03 — clean.** Types line up with `packages/core`'s UTC+IANA-`tz`
+  model; `busy_status` round-trips but nothing reads it yet (Dev C item 1 above). Dev A's half of
+  the sign-off is still owed.
 
 ---
 
