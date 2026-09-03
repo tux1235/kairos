@@ -136,14 +136,21 @@ describe('editing', () => {
    * giving the drag to the parent — so on a phone the wheel never moved and tapping a row, one
    * value at a time, was the only way to set a time. The sheet stops competing while a picker is
    * open; the wheel's own half is `nestedScrollEnabled`, which jsdom cannot see.
+   *
+   * **The browser arbitrates for itself, so it is exempt.** A wheel event belongs to whatever
+   * is under the pointer, and nothing has to stand down for that to work. Closing the sheet's
+   * scroll there bought nothing and cost the rest of the form: an open picker makes the content
+   * ~290dp taller than the sheet, and Ends, Location and Notes fell below a bottom edge that
+   * could no longer be scrolled to. These tests render through `react-native-web`, so this is
+   * the web branch — the native one is a device-pass check (NFR-1), not a jsdom one.
    */
-  it('stops scrolling itself while a picker is open, so the spin reaches the wheel', () => {
+  it('keeps scrolling on web while a picker is open, so the rest of the form stays reachable', () => {
     open(newDraft());
     const form = () => screen.getByTestId('sheet-content');
 
     expect(getComputedStyle(form()).overflowY).not.toBe('hidden');
     fireEvent.click(reading('Start time', '15:00'));
-    expect(getComputedStyle(form()).overflowY).toBe('hidden');
+    expect(getComputedStyle(form()).overflowY).not.toBe('hidden');
   });
 
   it('sets the start to the minute, which the quarter-hour stepper could not', () => {

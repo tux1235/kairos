@@ -29,9 +29,11 @@ export interface SheetProps {
    *
    * The sheet holds a wheel, and a wheel is a scroller. Two scrollers stacked on one axis is an
    * arbitration the platforms answer differently — Android gives the gesture to the parent
-   * outright — so while a picker is open the sheet stops competing for it. The form has nothing
-   * to scroll to in that moment anyway: the picker opened in the row the user just pressed, and
-   * the actions are in the footer, which never scrolled.
+   * outright — so on touch, while a picker is open, the sheet stops competing for it.
+   *
+   * Which platforms need that is the caller's call, not this component's: `EventEditor` is what
+   * knows a wheel is open, and it leaves the browser alone, where the pointer already decides
+   * who gets the event and an open picker pushes real rows below the fold.
    */
   scrollEnabled?: boolean;
 }
