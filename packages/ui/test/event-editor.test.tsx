@@ -327,3 +327,98 @@ describe('leaving', () => {
     expect(onDismiss).toHaveBeenCalledTimes(2);
   });
 });
+
+/**
+ * Reading the Title as a sentence (FR-12).
+ *
+ * The parse itself is `packages/core`'s and covered there; the interval maths is
+ * `event-draft.test.ts`'s. What is this sheet's own is *when* the parse runs — on commit, once
+ * per sentence, never per keystroke — because that is the part a user can feel go wrong.
+ */
+describe('typing an event as a sentence', () => {
+  /** Thursday 10 September 2026, 09:00 in Zagreb. The parse resolves "tomorrow" against it. */
+  const NOW = () => SEP_10 + 9 * 60 * MINUTE;
+
+  /**
+   * The sheet holding a draft whose title has already been typed.
+   *
+   * Typed rather than set is not available here: the editor is controlled, so a `change` event
+   * reports the keystroke to the caller and nothing comes back. The draft *is* what was typed,
+   * which is the state the field is in the moment before it is committed.
+   */
+  function titled(text: string, base = newDraft()) {
+    const props = open({ ...base, title: text }, { now: NOW });
+    return { ...props, title: screen.getByLabelText('Title') };
+  }
+
+  it('does not parse while the sentence is still being typed', () => {
+    const { onChange } = titled('standup tomorrow 3p');
+    onChange.mockClear();
+
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'standup tomorrow 3pm' } });
+
+    // One call, and it is the keystroke's own: the title changed and nothing else did.
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect(onChange.mock.calls[0]![0]).toMatchObject({
+      title: 'standup tomorrow 3pm',
+      startMs: newDraft().startMs,
+    });
+  });
+
+  it('fills the day, the time and the title when the field is committed', () => {
+    const { onChange, title } = titled('standup tomorrow 3pm');
+    onChange.mockClear();
+
+    fireEvent.blur(title);
+
+    const applied = onChange.mock.calls[0]![0] as EventDraft;
+    expect(applied.title).toBe('standup');
+    // 11 September, 15:00 Zagreb — the day after the draft's own, at the time that was said.
+    expect(applied.startMs).toBe(SEP_10 + 24 * 60 * MINUTE + 15 * 60 * MINUTE);
+    expect((applied.endMs - applied.startMs) / MINUTE).toBe(30);
+  });
+
+  it('takes the duration and the place when they were said', () => {
+    const { onChange, title } = titled('review tomorrow 14:00 for 45m at Room 3');
+    onChange.mockClear();
+
+    fireEvent.blur(title);
+
+    const applied = onChange.mock.calls[0]![0] as EventDraft;
+    expect(applied.title).toBe('review');
+    expect(applied.location).toBe('Room 3');
+    expect((applied.endMs - applied.startMs) / MINUTE).toBe(45);
+  });
+
+  it('changes nothing when the sentence had no day and time in it', () => {
+    const { onChange, title } = titled('lunch at Franck');
+    onChange.mockClear();
+
+    fireEvent.blur(title);
+
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('reads a sentence once, however many times the field is committed', () => {
+    // The parser takes the *first* date and time, so this reduces to "standup monday 9am" —
+    // which a second parse would happily read again and move the event to Monday.
+    const { onChange, title } = titled('standup tomorrow 3pm monday 9am');
+    onChange.mockClear();
+
+    fireEvent.blur(title);
+    fireEvent.blur(title);
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect((onChange.mock.calls[0]![0] as EventDraft).title).toBe('standup monday 9am');
+  });
+
+  it('turns all-day off rather than hiding the time it was just given', () => {
+    const allDay = { ...newDraft(), allDay: true };
+    const { onChange, title } = titled('standup tomorrow 3pm', allDay);
+    onChange.mockClear();
+
+    fireEvent.blur(title);
+
+    expect((onChange.mock.calls[0]![0] as EventDraft).allDay).toBe(false);
+  });
+});

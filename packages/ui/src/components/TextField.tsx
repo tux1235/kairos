@@ -10,6 +10,16 @@ export interface TextFieldProps {
   placeholder?: string;
   /** Notes are the only multi-line field in the editor. */
   multiline?: boolean;
+  /**
+   * The value was committed: focus left the field, or the return key was pressed.
+   *
+   * Distinct from `onChange`, which fires per keystroke. Anything that rewrites the field, or
+   * rewrites other fields from it — FR-12's parse is the one that does — belongs here, because
+   * a half-typed sentence is not a sentence yet. Both events are wired because a single-line
+   * input blurs on return on the device and does not always on the web; the caller is expected
+   * to be indifferent to being told twice.
+   */
+  onCommit?: () => void;
 }
 
 /**
@@ -29,6 +39,7 @@ export function TextField({
   onChange,
   placeholder,
   multiline = false,
+  onCommit,
 }: TextFieldProps) {
   const colour = useColour();
 
@@ -42,6 +53,8 @@ export function TextField({
       selectionColor={colour.accent}
       cursorColor={colour.accent}
       multiline={multiline}
+      onBlur={onCommit}
+      onSubmitEditing={onCommit}
       style={[styles.input, multiline && styles.multiline, { color: colour.text }]}
     />
   );

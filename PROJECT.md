@@ -48,11 +48,11 @@ ADR-001, ADR-002 and ADR-004 written but **not ratified**.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                         | Now working on                                                                                                                                                                                                                                                 | Blocked by                                                                                                                                                                                                                                                   |
-| ---------- | ----- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Client     | Dev A | **P2 in progress**                                             | Picker plane merged ([#30](https://github.com/tux1235/kairos/pull/30)) — the last device-pass defect is closed. Dev C's wiring question answered ([#31](https://github.com/tux1235/kairos/issues/31)). **Next: wire `parseEventText` into the editor (FR-12)** | Signed-in `home_tz` (Dev B's auth). Nothing else                                                                                                                                                                                                             |
-| Platform   | Dev B | **P1 in progress**                                             | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged and now reviewed by both A and C                                                                                                                                                       | Nothing on `openapi.yaml` — both sign-offs are in, but Dev A's asks for three changes (below); a fix to the `participant` RLS policy before the migration can be signed off (Dev C review below); Apple enrolment and live Supabase credentials (both human) |
-| Scheduling | Dev C | **P1 done; P2 first pass on `main`, wiring question answered** | Nothing blocking. [#31](https://github.com/tux1235/kairos/issues/31) resolved it: only the parser had a P2 caller and it is Dev A's build; the other two wait for P3/P4 by design                                                                              | **Nothing** — but the queue is genuinely thin, which is a staffing question now rather than a blocked one                                                                                                                                                    |
+| Stream     | Owner | Status                                                         | Now working on                                                                                                                                                                    | Blocked by                                                                                                                                                                                                                                                   |
+| ---------- | ----- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Client     | Dev A | **P2 in progress**                                             | `parseEventText` is wired into the editor's Title field (FR-12), parsing on commit and once per sentence. **Next: FR-7 search — unbuilt and unblocked**                           | Only the signed-in `home_tz` item (Dev B's auth). **Search, three of the six FR-4 views and most of FR-15 are unblocked and unbuilt**                                                                                                                        |
+| Platform   | Dev B | **P1 in progress**                                             | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged and now reviewed by both A and C                                                                          | Nothing on `openapi.yaml` — both sign-offs are in, but Dev A's asks for three changes (below); a fix to the `participant` RLS policy before the migration can be signed off (Dev C review below); Apple enrolment and live Supabase credentials (both human) |
+| Scheduling | Dev C | **P1 done; P2 first pass on `main`, wiring question answered** | Nothing blocking. [#31](https://github.com/tux1235/kairos/issues/31) resolved it: only the parser had a P2 caller and it is Dev A's build; the other two wait for P3/P4 by design | **Nothing** — but the queue is genuinely thin, which is a staffing question now rather than a blocked one                                                                                                                                                    |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C is unassigned.** `.github/CODEOWNERS`
 still uses `@dev-a`/`@dev-b`/`@dev-c` placeholders, which assign nobody — which is why review is
@@ -64,23 +64,40 @@ never requested. See Open decisions.
 
 _Not created on GitHub yet. These are the agreed next units of work._
 
-**Client (Dev A)** — the shell, tokens, all the views, the editor, the **Tension** world, the
-wheels, event persistence, the appearance setting and the picker plane are done, the review owed
-to Dev B is delivered, and the device pass is through with the one defect it found now closed.
-**Everything left on this stream is blocked on somebody else**, which is new — see below.
+**Client (Dev A)** — the shell, tokens, the day/week/month views, the editor, the **Tension**
+world, the wheels, event persistence, the appearance setting, the picker plane and the FR-12
+sentence parse are done, the review owed to Dev B is delivered, and the device pass is through
+with its one defect closed.
 
-1. `[P2][FR-12]` **Wire `parseEventText` into the editor's Title field** — the only P2 build
-   left on this stream. Decided in [#31](https://github.com/tux1235/kairos/issues/31): parse **on
-   commit** (blur or return), never per keystroke, which would rewrite Day and Starts mid-sentence
-   and make the result depend on where the user paused (`parseEventText` takes `now`). Apply only
-   when `startMs` is present. One entry point, not a quick-add bar — FR-11's share-sheet capture
-   feeds the same function later.
-2. `[P1][FR-4]` **Render the signed-in user's `home_tz`** instead of the fixture zone, the moment
-   Dev B's auth lands. It is the last of Dev A's P1 exit, and it is blocked on `/v1/me`.
-3. `[P2][NFR-9]` **Design the write-failure banner.** A failed storage write is silent today and
-   NFR-9 says it must not be; the same surface serves a superseded write. Designed once for both,
-   through Impeccable. Wants the Tension world's answer to "something is wrong", which does not
-   exist yet.
+**⚠️ This stream was described here as entirely blocked on other people. It is not.** Three items
+on Dev A's own SSD §10 P2 line have no code at all — checked against the tree on 2026-09-07:
+
+- **Search (FR-7): nothing exists.** No surface in `apps/mobile` or `packages/ui`.
+- **Reminders (FR-6): nothing exists.** No notification code anywhere.
+- **Views (FR-4): three of six.** `View3 = 'day' | 'week' | 'month'`. No 3-day, no agenda/list,
+  no year — and `MonthView` truncates at `maxEventsPerCell = 3` with a "+N more" line and has
+  **no full-density mode**, which FR-4 names as a competitor complaint (SSD §4, FR-4).
+- **Settings (FR-15): dark mode only.** First day of week, working hours, default alert times,
+  week numbers and density control are all absent.
+
+None of the four is blocked on anyone. All four are on the P2 dogfood exit path.
+
+1. `[P2][FR-7]` **Search.** Local, full-text, offline, across events/notes/attendees. Pure client
+   work over `useCalendarEvents`; no contract and no other stream involved. First, because a
+   calendar you cannot search is not one the team will dogfood for a week.
+2. `[P2][FR-4]` **The three missing views, and the full-density month.** Agenda/list is the
+   cheapest and the highest dogfood value; full-density month is a named FR requirement, not
+   polish. Decide whether 3-day is a real view or the existing "week shows three days under
+   600dp" fallback promoted. Year is least urgent. Visual work goes through Impeccable.
+3. `[P2][FR-15]` **The rest of settings.** First day of week and week numbers are small
+   (`startOfWeekKey` already exists); density control depends on item 2; working hours and
+   default alert times are storage-only until FR-6 exists.
+
+Then, in order: `[P2][FR-6]` reminders (heaviest — a native module, so an EAS rebuild, and iOS is
+unreachable until the Apple enrolment); `[P2][NFR-9]` the write-failure banner (**not blocked** —
+it wants Tension's answer to "something is wrong", which is Dev A's own Impeccable work); and
+`[P1][FR-4]` render the signed-in user's `home_tz`, **the one genuinely blocked item**, waiting on
+Dev B's `/v1/me`.
 
 **Platform (Dev B)**
 
@@ -205,13 +222,13 @@ pnpm --filter @kairos/core test          # time-zone golden files (NFR-3) + cove
 
 ## Verified green
 
-**722 tests, all passing** (`pnpm verify` = format + lint + typecheck + test; 10/10 turbo tasks).
+**738 tests, all passing** (`pnpm verify` = format + lint + typecheck + test; 10/10 turbo tasks).
 
 | Package              | Tests | Covers                                                                                                                                                                                                                                                                                               |
 | -------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/core`      | 346   | Time-zone/DST goldens, the RRULE engine, the 200+-case RFC 5545 suite (NFR-3's gate), civil dates, conflict detection/free-busy, the NL parser. 100% stmt/branch (98% until 2026-09-03 — closed the 5th-ordinal-BYDAY-doesn't-exist skip and the WKST/UNTIL parse-error paths). NFR-8's gate is 90%. |
-| `packages/ui`        | 215   | The views, week-start, a11y, **both benches**, theme, the editor and its docked picker plane, the wheels, the 44dp hit test.                                                                                                                                                                         |
-| `apps/mobile`        | 50    | The calendar screen: which view opens, paging, the edit loop, month → day, **and what survives a relaunch — the calendar and the appearance choice**.                                                                                                                                                |
+| `packages/ui`        | 229   | The views, week-start, a11y, **both benches**, theme, the editor and its docked picker plane, the wheels, the 44dp hit test.                                                                                                                                                                         |
+| `apps/mobile`        | 52    | The calendar screen: which view opens, paging, the edit loop, month → day, **and what survives a relaunch — the calendar and the appearance choice**.                                                                                                                                                |
 | `services/solver`    | 39    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle, the `[P4 prep]` benchmark fixtures.                                                                                                                                                                             |
 | `packages/db`        | 38    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                                                                                                                                                                                                                 |
 | `services/api`       | 24    | Routes, range validation, degraded health (solver and Supabase), 502 when the solver is down.                                                                                                                                                                                                        |
@@ -246,6 +263,18 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
   the same invalid state. On Supabase the DB check raises `23514`, which no branch handles, so it
   surfaces as `502 Database unavailable` — a status the contract does not declare on that path
   and that invites a sync engine to retry for ever. **Dev B's stream**, from Dev A's #17 review.
+- **The FR-12 sentence parse has no undo.** Committing the Title rewrites Title, Day, Starts,
+  Ends and Location at once, and the only way back is to set them again by hand. Mitigated but
+  not solved by the two rules that are in: nothing is applied unless the parser found _both_ a
+  date and a time, and a sentence is read once rather than once per blur. A real answer is an
+  undo affordance on the sheet — a designed surface, so Impeccable, and it is the same "you can
+  take that back" surface the NFR-9 banner wants. Design them together.
+- **Issue for Dev C: `nl-parser.ts`'s module header does not describe what it does on a partial
+  parse.** It says an unrecognised input "is returned untouched as the title", but the trailing
+  `at <place>` rule runs whether or not a date and time were found — so "lunch at Franck" comes
+  back as title `lunch` + location `Franck` with no `startMs`. The client is unaffected (it
+  applies nothing without a `startMs`, which is #31's rule), so this is a doc/contract fix in
+  someone else's package, not a defect here.
 - **A failed storage write is silent, and NFR-9 says it must not be.** `writeEvents` catches and
   `console.warn`s: with site data blocked or a device out of space, the event is on the board and
   not on the disk and nothing says so. There is nowhere to say it yet — the NFR-9 banner is a

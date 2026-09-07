@@ -203,3 +203,45 @@ describe('a press on open grid', () => {
     expect(document.body.textContent).toMatch(/05:00|5:00/);
   });
 });
+
+/**
+ * Typing an event as a sentence, on the real screen (FR-12).
+ *
+ * `packages/ui` proves the Title field parses on commit and once per sentence. What only exists
+ * here is that the parse reaches the board: the clock the screen supplies is the device's, the
+ * zone is the fixture's home zone, and the block has to land on the day that was said.
+ */
+describe('typing an event as a sentence', () => {
+  it('files it on the day and time the sentence named, under the reduced title', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+
+    press('New');
+    fireEvent.change(titleInput(), { target: { value: 'Standup tomorrow 9am for 15m at Room 3' } });
+    fireEvent.blur(titleInput());
+
+    // The rows the sentence filled, read back off the sheet before it is saved.
+    expect(titleInput().value).toBe('Standup');
+    expect((screen.getByLabelText('Location') as HTMLInputElement).value).toBe('Room 3');
+    // The machine's locale formats these, so assert the date and the clock the sentence named
+    // rather than the words a particular locale puts around them.
+    expect(screen.getByRole('button', { name: /^Day, .*11/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Start time, 0?9[:.]00/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^End time, 0?9[:.]15/ })).toBeTruthy();
+
+    press('Save');
+    expect(blockNames().some((name) => name.startsWith('Standup'))).toBe(true);
+  });
+
+  it('leaves a sentence it could not read exactly as it was typed', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+
+    press('New');
+    fireEvent.change(titleInput(), { target: { value: 'Lunch at Franck' } });
+    fireEvent.blur(titleInput());
+
+    // No day and no time, so nothing is applied — including the place, which the parser will
+    // happily pull out of a sentence it has otherwise not understood.
+    expect(titleInput().value).toBe('Lunch at Franck');
+    expect((screen.getByLabelText('Location') as HTMLInputElement).value).toBe('');
+  });
+});

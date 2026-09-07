@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { ReactNode } from 'react';
+import { parseEventText } from '@kairos/core';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Sheet } from '../components/Sheet';
@@ -13,6 +14,7 @@ import { DateWheel, TimeWheel } from './DateTimeWheels';
 import { clockFormat } from './clock';
 import {
   DEFAULT_DURATION_MINUTES,
+  applyParsedText,
   endTime,
   setAllDay,
   setDate,
@@ -47,6 +49,14 @@ export interface EventEditorProps {
   timeZone: string;
   locale?: string;
   bottomInset?: number;
+  /**
+   * The clock FR-12's parse resolves "tomorrow" against, read at the moment of the commit.
+   *
+   * A function rather than a number because the sheet can sit open across midnight, and a `now`
+   * captured when it opened would file "tomorrow" on the wrong day. It stays a prop rather than
+   * a bare `Date.now()` so the parse is testable without faking time inside a render.
+   */
+  now?: () => number;
 }
 
 /**
@@ -70,6 +80,11 @@ export interface EventEditorProps {
  * pass of 2026-09-03 did not clear. Docked, the picker takes its space *from* the form rather
  * than adding to it, so every row stays reachable without committing to a value first.
  *
+ * **The Title field is FR-12's one entry point.** Committing it — blur, or return — reads what
+ * was typed as a sentence and fills Day, Starts, Ends and Location from it, leaving the reduced
+ * title behind. Not a separate quick-add bar: the editor already owns those four rows, and
+ * FR-11's share-sheet capture will feed the same function rather than a second surface.
+ *
  * Two things follow from moving it, and both are the point. The plane carries a **title naming
  * what it sets**, because once the form has scrolled the row that opened it may be off screen.
  * And the wheel is **no longer a scroller inside the form's scroller**, so the platform-split
@@ -85,11 +100,16 @@ export function EventEditor({
   timeZone,
   locale,
   bottomInset,
+  now = Date.now,
 }: EventEditorProps) {
   const colour = useColour();
   // Which picker is showing is the sheet's own business, not the draft's: it is undone by
   // closing the sheet, and the caller has no use for it.
   const [open, setOpen] = useState<OpenRow>(null);
+  // The sentence the last parse consumed, and what it left behind. Both, so that "read once"
+  // holds whether or not the caller applied the change. Not state: it must not cause a render,
+  // and it is read only inside the commit.
+  const consumed = useRef<{ from: string; to: string } | null>(null);
 
   const clock = useMemo(() => clockFormat(locale, timeZone), [locale, timeZone]);
   const dayLabel = useMemo(
@@ -121,6 +141,29 @@ export function EventEditor({
     clock.format(new Date(draft.endMs)) +
     (endsOnAnotherDay ? ' (' + dayOnly.format(new Date(draft.endMs)) + ')' : '');
   const close = () => setOpen(null);
+
+  /**
+   * Read the Title as a sentence (FR-12), on commit rather than per keystroke.
+   *
+   * Per keystroke would rewrite Day and Starts while someone is still mid-sentence — the two
+   * rows they have to be able to trust — and `parseEventText` takes `now`, so it would also
+   * make the result depend on where they happened to pause.
+   *
+   * **A sentence is read once.** That is not tidiness: the parser takes the *first* date and
+   * time it finds, so "standup tomorrow 3pm monday 9am" reduces to "standup monday 9am" — and
+   * committing again would read *that* and quietly move the event to Monday. Both the sentence
+   * consumed and the title left behind are remembered, because only one of the two is on screen
+   * afterwards and which one depends on the caller having applied the change.
+   */
+  const commitTitle = () => {
+    const last = consumed.current;
+    if (last !== null && (draft.title === last.from || draft.title === last.to)) return;
+    const applied = applyParsedText(draft, parseEventText(draft.title, { now: now(), timeZone }));
+    consumed.current = { from: draft.title, to: applied.title };
+    // Identity, not equality: `applyParsedText` hands back the draft itself when the sentence
+    // had no start in it, which is the whole of "a partial parse changes nothing".
+    if (applied !== draft) onChange(applied);
+  };
 
   return (
     <Sheet
@@ -174,6 +217,7 @@ export function EventEditor({
           label="Title"
           value={draft.title}
           onChange={(title) => onChange({ ...draft, title })}
+          onCommit={commitTitle}
           placeholder="Untitled"
         />
       </Field>
