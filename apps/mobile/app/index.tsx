@@ -44,8 +44,12 @@ import { useCalendarStore } from '../src/calendar-store';
  * The header is the board header — the range in tabular figures, the zone as a tracked label
  * beneath it, one heavy rule closing it off. A calendar that hides which zone it is drawing is a
  * calendar that lies, so the zone is never off screen. Paging moves by whole units of whatever
- * is showing. Every surface on the board is now a target: the grid opens the editor, and a date
- * in the month view opens that day.
+ * is showing — a day, three days, a week, a month, a year.
+ *
+ * **Every surface on the board is a target, and each hands off one level down.** A grid slot
+ * opens the editor, an agenda row opens the editor, a month cell opens that day, and a year's
+ * month opens that month — which is where a day becomes reachable again. Nothing here guesses:
+ * where a touch is genuinely ambiguous the picker asks.
  */
 export default function CalendarScreen() {
   const colour = useColour();
@@ -159,9 +163,11 @@ export default function CalendarScreen() {
           {/* Search and New sit with the title, not with the pager. The pager answers "where am
               I looking"; these two leave that question — one makes an event, the other goes
               looking for one — and the distinction is worth a row of its own. It is also the row
-              that had the room: the control row is Segmented plus three pager members and a
-              fifth does not fit at 390dp, which is the measurement that put New here in the
-              first place.
+              that had the room: the control row was a segmented control plus three pager members
+              and a fifth did not fit at 390dp, which is the measurement that put New here in the
+              first place. The switcher is a disclosure now and that row has slack again — but
+              these two still do not belong on it, for the reason above rather than for want of
+              space.
 
               Search is the word and not a glyph. Kairos has no icon set, and a destination is
               never carried by a drawn mark — the pager's two chevrons are direction rather than
