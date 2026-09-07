@@ -48,11 +48,11 @@ ADR-001, ADR-002 and ADR-004 written but **not ratified**.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                      | Now working on                                                                                                                                                                                                                          | Blocked by                                                                                                                                                                                                                                                   |
-| ---------- | ----- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Client     | Dev A | **P2 in progress**                                          | **The picker plane is built** (2026-09-07): a wheel now opens on its own docked plane, not inside its row, so nothing is buried. The last thing the device pass found is closed; **P2 build work has nothing left that is not blocked** | Signed-in `home_tz` (Dev B's auth). Nothing else                                                                                                                                                                                                             |
-| Platform   | Dev B | **P1 in progress**                                          | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged and now reviewed by both A and C                                                                                                                                | Nothing on `openapi.yaml` — both sign-offs are in, but Dev A's asks for three changes (below); a fix to the `participant` RLS policy before the migration can be signed off (Dev C review below); Apple enrolment and live Supabase credentials (both human) |
-| Scheduling | Dev C | **P1 done; all three P2 items have a first pass on `main`** | `availability.ts` + `nl-parser.ts`, both unwired                                                                                                                                                                                        | Needs Dev A or a product call — this is a real stopping point, not a queue that ran dry                                                                                                                                                                      |
+| Stream     | Owner | Status                                                         | Now working on                                                                                                                                                                                                                                                 | Blocked by                                                                                                                                                                                                                                                   |
+| ---------- | ----- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Client     | Dev A | **P2 in progress**                                             | Picker plane merged ([#30](https://github.com/tux1235/kairos/pull/30)) — the last device-pass defect is closed. Dev C's wiring question answered ([#31](https://github.com/tux1235/kairos/issues/31)). **Next: wire `parseEventText` into the editor (FR-12)** | Signed-in `home_tz` (Dev B's auth). Nothing else                                                                                                                                                                                                             |
+| Platform   | Dev B | **P1 in progress**                                             | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged and now reviewed by both A and C                                                                                                                                                       | Nothing on `openapi.yaml` — both sign-offs are in, but Dev A's asks for three changes (below); a fix to the `participant` RLS policy before the migration can be signed off (Dev C review below); Apple enrolment and live Supabase credentials (both human) |
+| Scheduling | Dev C | **P1 done; P2 first pass on `main`, wiring question answered** | Nothing blocking. [#31](https://github.com/tux1235/kairos/issues/31) resolved it: only the parser had a P2 caller and it is Dev A's build; the other two wait for P3/P4 by design                                                                              | **Nothing** — but the queue is genuinely thin, which is a staffing question now rather than a blocked one                                                                                                                                                    |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C is unassigned.** `.github/CODEOWNERS`
 still uses `@dev-a`/`@dev-b`/`@dev-c` placeholders, which assign nobody — which is why review is
@@ -69,13 +69,14 @@ wheels, event persistence, the appearance setting and the picker plane are done,
 to Dev B is delivered, and the device pass is through with the one defect it found now closed.
 **Everything left on this stream is blocked on somebody else**, which is new — see below.
 
-1. `[P1][FR-4]` **Render the signed-in user's `home_tz`** instead of the fixture zone, the moment
+1. `[P2][FR-12]` **Wire `parseEventText` into the editor's Title field** — the only P2 build
+   left on this stream. Decided in [#31](https://github.com/tux1235/kairos/issues/31): parse **on
+   commit** (blur or return), never per keystroke, which would rewrite Day and Starts mid-sentence
+   and make the result depend on where the user paused (`parseEventText` takes `now`). Apply only
+   when `startMs` is present. One entry point, not a quick-add bar — FR-11's share-sheet capture
+   feeds the same function later.
+2. `[P1][FR-4]` **Render the signed-in user's `home_tz`** instead of the fixture zone, the moment
    Dev B's auth lands. It is the last of Dev A's P1 exit, and it is blocked on `/v1/me`.
-2. `[P2]` **Take Dev C's wiring question.** `detectConflicts`, `computeBusyIntervals` and
-   `parseEventText` are tested, unwired, and waiting on a client answer: where a conflict warning
-   surfaces, where NL entry lives in the editor, what triggers a free/busy query. Dev C has asked
-   twice and says it is a real stopping point. **This is the highest-value thing Dev A can do
-   that is not blocked**, and it is a conversation, not a build.
 3. `[P2][NFR-9]` **Design the write-failure banner.** A failed storage write is silent today and
    NFR-9 says it must not be; the same surface serves a superseded write. Designed once for both,
    through Impeccable. Wants the Tension world's answer to "something is wrong", which does not
@@ -96,23 +97,23 @@ to Dev B is delivered, and the device pass is through with the one defect it fou
    breaking-change diff, is done and in CI.)
 
 **Scheduling (Dev C)** — all three P2 items have a first pass on `main`, test-first and fully
-covered. **Every remaining item needs another stream or a product call Dev C should not make
-alone** (reconfirmed 2026-09-03). While blocked, spent the session on the sign-offs owed
-elsewhere (below) rather than guessing at scope.
+covered. **The wiring question is answered** ([#31](https://github.com/tux1235/kairos/issues/31),
+Dev A, 2026-09-07), and the answer is that two of the three were never P2 work.
 
-1. `[P2]` **Wire `detectConflicts` / `computeBusyIntervals` / `parseEventText` into a caller.**
-   All three are tested in isolation with nothing using them. Needs Dev A: where a conflict warning
-   surfaces, where NL entry lives in the editor, what triggers a free/busy query. Bring Dev A in
-   before building the wiring. Neither function reads `busy_status` yet — a `'free'` event is
-   currently treated as busy by both; harmless today (nothing sets it), but the wiring will need
-   to filter it or the interface will need to grow a field.
-2. `[P2]` **Two product questions, documented where deferred rather than guessed** (what an
-   all-day "conflict" means in `availability.ts`; whether a bare weekday/time should default in
-   `nl-parser.ts`) — **already done**, in the module header comments. Nothing further until the
-   product call is made.
-3. `[P4 prep]` The school fixture's genuine infeasibility under the P0 greedy placer is a
-   ready-made CP-SAT regression case. **Not started** — P4 doesn't open until the P2 dogfood exit
-   holds (SSD §10.1).
+1. `[P2]` ~~**Wire all three into a caller.**~~ **Answered.** Only `parseEventText` has a P2
+   caller, and it is Dev A's build. `detectConflicts` surfaces as conflict banners at **P3**;
+   `computeBusyIntervals` feeds the **solver at P4** (SSD §10: "the solver depends on
+   `packages/core` free/busy logic being correct"). **Both are correct as they stand and are
+   waiting for their phase, not for a caller** — a different thing from being unwired.
+2. `[P2]` **Both deferred product questions resolved, and both to what is already built.**
+   All-day never conflicts and is never busy; a bare weekday/time correctly does not default,
+   because the caller holds the missing half. Two optional non-blocking follow-ups: record those
+   in the module headers, and widen `BusyEvent` with `busyStatus?: 'busy' | 'free'` (absent =
+   busy) — a `'free'` event should neither conflict nor be busy, and widening later costs more.
+3. `[P4 prep]` The school fixture's infeasibility under the P0 greedy placer is a ready-made
+   CP-SAT regression case. **Not started** — P4 doesn't open until the P2 dogfood exit holds.
+   **Now effectively the top of Dev C's queue**, which is P4 prep during P2: worth a team word on
+   whether Dev C should take P2 work outside their stream instead.
 
 ---
 
@@ -176,11 +177,10 @@ were created at P0 and are unchanged._
   **Dev A, 2026-09-03 — approves the shape, asks for three changes** before the client generates
   types against it; 13 findings on the PR rather than repeated here
   ([#17](https://github.com/tux1235/kairos/pull/17#issuecomment-5530295803)).
-  The two reviews looked at different things and neither is wrong: Dev C compared the schemas
-  against `packages/core`'s model, Dev A compared the contract against the API implementation and
-  `0001_init.sql`, which is where a reproduced `PATCH` bug and three undeclared status codes live
-  (see debt). **A frozen surface can be clean at the schema level and still not describe what
-  ships** — worth remembering the next time a review is split two ways.
+  They disagree because they looked at different things and neither is wrong — Dev C at the
+  schemas against `packages/core`, Dev A at the contract against the API and `0001_init.sql`,
+  where a reproduced `PATCH` bug and three undeclared status codes live (see debt). **A frozen
+  surface can be clean at the schema level and still not describe what ships.**
 
 ---
 
@@ -283,16 +283,14 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
 
 - **Component tests render through `react-native-web`.** Behaviour, ARIA and computed box
   properties only; a native-only regression needs the device pass.
-- **~~An open picker buries Ends / Location / Notes~~ — fixed, and not yet witnessed on a phone.**
-  The wheel now opens on the sheet's own docked plane instead of inside its row, so it takes its
-  space from the form rather than adding to it. Measured over CDP at 390x780 on both benches:
-  **0dp stranded** (was ~290dp), the form scrolls its full 358dp with the picker open, and Notes
-  ends 24dp clear of the plane. The platform-split scroll lock is **gone rather than tuned** —
-  the wheel is no longer a scroller inside the form's scroller — which also retires the untestable
-  native branch this entry used to warn about. **What is still unwitnessed is the same thing as
-  ever: a finger.** The measurement is a browser at a phone's metrics, and the defect it closes
-  was found on hardware. One look on the next device pass, along with a spin (the wheel's own
-  `nestedScrollEnabled` half was the Android-specific part) and one press of system Back with a
+- **~~An open picker buries Ends / Location / Notes~~ — fixed (#30), not yet witnessed on a
+  phone.** The wheel opens on the sheet's docked plane instead of inside its row, taking its space
+  from the form rather than adding to it. Measured over CDP at 390x780 on both benches: **0dp
+  stranded** (was ~290dp). The platform-split scroll lock is **gone rather than tuned**, which
+  retires the untestable native branch this entry used to warn about. **Still unwitnessed is the
+  same thing as ever — a finger:** the measurement is a browser at a phone's metrics, and the
+  defect it closes was found on hardware. Next device pass wants a spin (the wheel's own
+  `nestedScrollEnabled` half is the Android-specific part) and one press of system Back with a
   picker open, which should leave the picker and not the sheet.
 - **The month view's press state has never been seen.** Covered behaviourally by 7 tests; the
   _rule_ wants one human look on the device pass.
