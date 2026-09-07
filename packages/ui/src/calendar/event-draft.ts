@@ -17,6 +17,7 @@
  * end that is not after its start on the following day, which is what "17:00 to 01:00" means).
  */
 import { instantToZoned, zonedToInstant } from '@kairos/core';
+import type { ParsedEventDraft } from '@kairos/core';
 import type { GridEvent } from './month-grid';
 
 /**
@@ -96,6 +97,42 @@ export function draftFromEvent(event: GridEvent, location = '', notes = ''): Eve
     location,
     notes,
     colour: event.colour,
+  };
+}
+
+/**
+ * Fold what the parser understood (FR-12) back into the draft being edited.
+ *
+ * **Only a draft with a start is applied at all.** `parseEventText` reports a `startMs` only
+ * when it found *both* a date and a time, and a sentence it half understood is one it should
+ * not act on: it still strips a trailing "at <place>" without either, so applying a partial
+ * read would move Location on input the parser itself calls unparsed. Returning the draft
+ * by identity — not a copy — is the point: nothing changed, so nothing re-renders.
+ *
+ * The end is the one field that cannot be taken straight across. The parser reports an end only
+ * when a duration was said out loud ("for 45m"); otherwise the event keeps the length it already
+ * had, for the same reason `setStartTime` does — someone giving a 30-minute meeting a new time
+ * is moving a 30-minute meeting.
+ *
+ * All-day is turned off whenever a start is applied, and that is a correctness fix rather than a
+ * courtesy: the sheet hides Starts and Ends while all-day is on, so a parsed clock time left on
+ * an all-day draft would be real and invisible at once. Its old length is not a duration anyone
+ * chose — it is a whole local day — so the event returns to the default the editor opens with.
+ */
+export function applyParsedText(draft: EventDraft, parsed: ParsedEventDraft): EventDraft {
+  if (parsed.startMs === undefined) return draft;
+
+  const heldDuration = draft.allDay
+    ? DEFAULT_DURATION_MINUTES * MS_PER_MINUTE
+    : draft.endMs - draft.startMs;
+
+  return {
+    ...draft,
+    title: parsed.title,
+    startMs: parsed.startMs,
+    endMs: parsed.endMs ?? parsed.startMs + heldDuration,
+    allDay: false,
+    location: parsed.location ?? draft.location,
   };
 }
 

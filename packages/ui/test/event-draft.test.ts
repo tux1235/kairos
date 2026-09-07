@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   UNTITLED,
+  applyParsedText,
   draftAtSlot,
   draftFromEvent,
   endTime,
@@ -195,5 +196,85 @@ describe('saving', () => {
     expect(reopened.colour).toBe('#10B981');
     expect(reopened.location).toBe('Room 3');
     expect(reopened.notes).toBe('Bring the roadmap');
+  });
+});
+
+/**
+ * Applying a parsed draft (FR-12).
+ *
+ * The parser's contract and the draft's invariant have to meet somewhere, and this is it. The
+ * parser reports absolute instants and reports an end only when a duration was said out loud;
+ * the draft has to stay a valid interval either way. The rule from #31 — apply only when
+ * `startMs` is present — is what makes a half-understood sentence safe: it changes nothing.
+ */
+describe('applying a parsed draft', () => {
+  const SEP_11_1500 = Date.UTC(2026, 8, 11, 13);
+
+  it('leaves the draft untouched when no start was recognised', () => {
+    const before = draft({ title: 'lunch at Franck' });
+
+    // The parser still extracts a trailing location without a date or a time. Applying it on
+    // its own would move a field the user cannot see they moved, on a sentence the parser
+    // admits it did not understand.
+    expect(applyParsedText(before, { title: 'lunch', location: 'Franck' })).toBe(before);
+  });
+
+  it('takes the start, the reduced title and the location when a start was recognised', () => {
+    const applied = applyParsedText(draft({ title: 'standup tomorrow 3pm at the office' }), {
+      title: 'standup',
+      startMs: SEP_11_1500,
+      location: 'the office',
+    });
+
+    expect(applied.title).toBe('standup');
+    expect(applied.startMs).toBe(SEP_11_1500);
+    expect(applied.location).toBe('the office');
+    expect(startDate(applied, ZAGREB)).toEqual({ year: 2026, month: 9, day: 11 });
+    expect(startTime(applied, ZAGREB)).toEqual({ hour: 15, minute: 0 });
+  });
+
+  it('keeps the length the draft already had when no duration was said', () => {
+    const ninety = draft({ endMs: draft().startMs + 90 * MINUTE });
+
+    const applied = applyParsedText(ninety, { title: 'review', startMs: SEP_11_1500 });
+
+    expect((applied.endMs - applied.startMs) / MINUTE).toBe(90);
+  });
+
+  it('takes the parsed end when a duration was said', () => {
+    const applied = applyParsedText(draft(), {
+      title: 'review',
+      startMs: SEP_11_1500,
+      endMs: SEP_11_1500 + 45 * MINUTE,
+    });
+
+    expect((applied.endMs - applied.startMs) / MINUTE).toBe(45);
+  });
+
+  it('keeps a location the user typed when the sentence had none', () => {
+    const withPlace = draft({ location: 'Room 3' });
+
+    expect(applyParsedText(withPlace, { title: 'review', startMs: SEP_11_1500 }).location).toBe(
+      'Room 3',
+    );
+  });
+
+  it('turns all-day off, because a sentence with a clock time in it is not an all-day event', () => {
+    // Left on, the parsed times would be real and the rows that show them hidden — the one
+    // state this editor must never reach, an event that says something it will not display.
+    const allDay = setAllDay(draft(), true, ZAGREB);
+
+    const applied = applyParsedText(allDay, { title: 'standup', startMs: SEP_11_1500 });
+
+    expect(applied.allDay).toBe(false);
+    expect(startTime(applied, ZAGREB)).toEqual({ hour: 15, minute: 0 });
+    // Not the whole day it used to be: an all-day draft's length is not a duration anyone chose.
+    expect((applied.endMs - applied.startMs) / MINUTE).toBe(30);
+  });
+
+  it('never leaves an end that is not after its start', () => {
+    const applied = applyParsedText(draft(), { title: '', startMs: SEP_11_1500 });
+
+    expect(applied.endMs).toBeGreaterThan(applied.startMs);
   });
 });
