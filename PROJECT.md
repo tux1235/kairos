@@ -291,7 +291,13 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
   same thing as ever — a finger:** the measurement is a browser at a phone's metrics, and the
   defect it closes was found on hardware. Next device pass wants a spin (the wheel's own
   `nestedScrollEnabled` half is the Android-specific part) and one press of system Back with a
-  picker open, which should leave the picker and not the sheet.
+  picker open, which should leave the picker and not the sheet. **There is a faster route than
+  waiting for that pass:** the closed [#25](https://github.com/tux1235/kairos/pull/25) reached the
+  same design independently and verified it further — real `mouseWheel` gestures driven through
+  CDP, proving the wheel takes the gesture and nothing chains, plus a 320x568 pass. Worth porting;
+  it is better than what #30 shipped with. **#25 also says something about this file: it was open
+  for four days against the top item on this stream and was not recorded here, so the work was
+  done twice. An open PR belongs in the stream table.**
 - **The month view's press state has never been seen.** Covered behaviourally by 7 tests; the
   _rule_ wants one human look on the device pass.
 - **jsdom cannot check the type scale** (RNW's base rule sets the `font` shorthand, which jsdom
