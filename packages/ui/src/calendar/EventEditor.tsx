@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
-import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import type { ReactNode } from 'react';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Sheet } from '../components/Sheet';
@@ -24,6 +25,15 @@ import type { EventDraft } from './event-draft';
 
 /** Which row has its picker open. One at a time: three open wheels are not a form. */
 type OpenRow = 'day' | 'start' | 'end' | null;
+
+/**
+ * What each picker sets, named once.
+ *
+ * It is the accessible name of the reading that opens it, the name of every row of its wheel,
+ * and the title of the plane the wheel opens on — and those three have to agree, because on a
+ * short screen the plane's title is the only one of them still on screen.
+ */
+const PICKER_NAME = { day: 'Day', start: 'Start time', end: 'End time' } as const;
 
 export interface EventEditorProps {
   /** `null` closes the sheet. A draft opens it, new or existing. */
@@ -52,13 +62,19 @@ export interface EventEditorProps {
  *
  * **The day and the two clock rows disclose a wheel** rather than carrying steppers. Stepping was
  * set to the quarter-hour because a press has to be worth taking, which put every other minute
- * out of reach and a date three weeks out thirty presses away. One picker is open at a time, in
- * the row it belongs to, so the sheet is never taller than the decision being made.
+ * out of reach and a date three weeks out thirty presses away. One picker is open at a time.
  *
- * **An open picker still leaves the sheet taller than it is**, by around 290dp on a 390x780
- * board — Ends, Location and Notes all sit below the fold. So the scroll lock that lets a spin
- * reach the wheel is a touch-platform measure only: on web it hid those rows behind an edge
- * nothing could scroll past, which is a worse bug than the one it was fixing.
+ * **The wheel opens on the sheet's own docked plane, not inside the row that discloses it.**
+ * Opening it in the row made the form ~290dp taller than the sheet on a 390x780 board, and Ends,
+ * Location and Notes went below an edge that could not be scrolled to — the one thing the device
+ * pass of 2026-09-03 did not clear. Docked, the picker takes its space *from* the form rather
+ * than adding to it, so every row stays reachable without committing to a value first.
+ *
+ * Two things follow from moving it, and both are the point. The plane carries a **title naming
+ * what it sets**, because once the form has scrolled the row that opened it may be off screen.
+ * And the wheel is **no longer a scroller inside the form's scroller**, so the platform-split
+ * scroll lock that arbitrated between them is gone rather than tuned — along with the native
+ * half of it that no test in this package could ever reach.
  */
 export function EventEditor({
   draft,
@@ -104,6 +120,7 @@ export function EventEditor({
   const endValue =
     clock.format(new Date(draft.endMs)) +
     (endsOnAnotherDay ? ' (' + dayOnly.format(new Date(draft.endMs)) + ')' : '');
+  const close = () => setOpen(null);
 
   return (
     <Sheet
@@ -111,11 +128,35 @@ export function EventEditor({
       title={draft.id === null ? 'New event' : 'Edit event'}
       onDismiss={onDismiss}
       bottomInset={bottomInset}
-      // A wheel is a scroller inside a scroller; on a touch platform, while one is open, the
-      // sheet stops competing for the drag, which is what makes a spin reach the wheel at all on
-      // Android. The browser needs none of that — it gives a wheel event to whatever is under
-      // the pointer — and paying it there strands the rows below an open picker (see below).
-      scrollEnabled={Platform.OS === 'web' || showing === null}
+      onPlaneClose={close}
+      plane={
+        showing === null ? undefined : (
+          <PickerPlane title={PICKER_NAME[showing]} onDone={close}>
+            {showing === 'day' ? (
+              <DateWheel
+                label={PICKER_NAME.day}
+                value={startDate(draft, timeZone)}
+                onChange={(date) => onChange(setDate(draft, date, timeZone))}
+                locale={locale}
+              />
+            ) : showing === 'start' ? (
+              <TimeWheel
+                label={PICKER_NAME.start}
+                value={startTime(draft, timeZone)}
+                onChange={(time) => onChange(setStartTime(draft, time, timeZone))}
+                locale={locale}
+              />
+            ) : (
+              <TimeWheel
+                label={PICKER_NAME.end}
+                value={endTime(draft, timeZone)}
+                onChange={(time) => onChange(setEndTime(draft, time, timeZone))}
+                locale={locale}
+              />
+            )}
+          </PickerPlane>
+        )
+      }
       footer={
         <>
           {onDelete === undefined ? null : (
@@ -145,21 +186,9 @@ export function EventEditor({
         />
       </Field>
 
-      <Field
-        label="Day"
-        expanded={
-          showing !== 'day' ? undefined : (
-            <DateWheel
-              label="Day"
-              value={startDate(draft, timeZone)}
-              onChange={(date) => onChange(setDate(draft, date, timeZone))}
-              locale={locale}
-            />
-          )
-        }
-      >
+      <Field label="Day">
         <Disclosure
-          name="Day"
+          name={PICKER_NAME.day}
           value={dayLabel.format(new Date(draft.startMs))}
           open={showing === 'day'}
           onPress={() => setOpen(showing === 'day' ? null : 'day')}
@@ -168,43 +197,18 @@ export function EventEditor({
 
       {draft.allDay ? null : (
         <>
-          <Field
-            label="Starts"
-            expanded={
-              showing !== 'start' ? undefined : (
-                <TimeWheel
-                  label="Start time"
-                  value={startTime(draft, timeZone)}
-                  onChange={(time) => onChange(setStartTime(draft, time, timeZone))}
-                  locale={locale}
-                />
-              )
-            }
-          >
+          <Field label="Starts">
             <Disclosure
-              name="Start time"
+              name={PICKER_NAME.start}
               value={clock.format(new Date(draft.startMs))}
               open={showing === 'start'}
               onPress={() => setOpen(showing === 'start' ? null : 'start')}
             />
           </Field>
 
-          <Field
-            label="Ends"
-            last
-            expanded={
-              showing !== 'end' ? undefined : (
-                <TimeWheel
-                  label="End time"
-                  value={endTime(draft, timeZone)}
-                  onChange={(time) => onChange(setEndTime(draft, time, timeZone))}
-                  locale={locale}
-                />
-              )
-            }
-          >
+          <Field label="Ends" last>
             <Disclosure
-              name="End time"
+              name={PICKER_NAME.end}
               value={endValue}
               open={showing === 'end'}
               onPress={() => setOpen(showing === 'end' ? null : 'end')}
@@ -244,6 +248,42 @@ export function EventEditor({
   );
 }
 
+interface PickerPlaneProps {
+  /** What the picker sets: `Start time`. The same name its reading and its rows carry. */
+  title: string;
+  onDone: () => void;
+  children: ReactNode;
+}
+
+/**
+ * The head of the docked picker plane: what is being set, and the way out of it.
+ *
+ * The **title is the reason the plane can be docked at all.** A wheel inside its own row is
+ * named by the row above it; a wheel at the foot of the sheet has scrolled away from that row,
+ * so it has to say for itself which of three readings it is about to change.
+ *
+ * `Done` is a quiet member — an unloaded one. Nothing is committed by pressing it: the value has
+ * been the draft's since the wheel came to rest, and Save is still the only loaded control on
+ * the sheet. Making this one a plate would put two of them on screen offering different things.
+ *
+ * It is the third way out of a picker, not the only one, for the reason the sheet itself gives
+ * three: the reading that opened it closes it again, the system Back button closes it, and this
+ * is here for anyone who reaches neither.
+ */
+function PickerPlane({ title, onDone, children }: PickerPlaneProps) {
+  return (
+    <>
+      <View style={styles.planeHead}>
+        <Text variant="label" tone="muted" caps numberOfLines={1} style={styles.planeTitle}>
+          {title}
+        </Text>
+        <Button label="Done" variant="quiet" onPress={onDone} />
+      </View>
+      {children}
+    </>
+  );
+}
+
 interface DisclosureProps {
   /** What the picker sets, for the accessible name: `Start time`. */
   name: string;
@@ -260,8 +300,12 @@ interface DisclosureProps {
  * holds, and a glyph would only repeat the label. So the reading is drawn in the cord **whether
  * or not its picker is open**: a value that only turns blue once you have found it is a control
  * nobody knows is there, which is what the first build of this row got wrong. Open is then
- * carried by weight, by the wheel that appears under it, and by `expanded` for a screen reader —
- * three channels, none of them colour on its own (NFR-6).
+ * carried by weight, by the plane that docks at the foot of the sheet naming this row, and by
+ * `expanded` for a screen reader — three channels, none of them colour on its own (NFR-6).
+ *
+ * The weight matters more now than it did: the wheel used to appear directly beneath the row,
+ * and the row it belonged to was never in doubt. Docked, the two can be a scroll apart, so the
+ * bold reading here and the plane's title are what tie them back together.
  */
 function Disclosure({ name, value, open, onPress }: DisclosureProps) {
   return (
@@ -296,6 +340,19 @@ const styles = StyleSheet.create({
   // The whole width of the row is the target, and it clears 44dp on its own: a reading that has
   // to be hit exactly is a reading nobody edits twice.
   disclosure: { flex: 1, minHeight: 44, justifyContent: 'center' },
+  // The sheet's own title row, with the way out of the plane at the far end of it: same
+  // horizontal rhythm, so the plane reads as part of the sheet rather than as something on it.
+  planeHead: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xs,
+  },
+  // The title yields to the button rather than pushing it off: OS font scaling grows both, and
+  // `Done` is the one of the two that has to stay whole.
+  planeTitle: { flexShrink: 1 },
   disclosureOpen: { fontWeight: '700' },
   deleteSlot: { marginRight: 'auto' },
   note: { paddingTop: spacing.sm },

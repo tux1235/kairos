@@ -25,17 +25,22 @@ export interface SheetProps {
    */
   bottomInset?: number;
   /**
-   * Whether the form itself scrolls. `false` hands every vertical drag to whatever is inside it.
+   * A picker docked between the scrolling form and the footer, on a plane of its own.
    *
-   * The sheet holds a wheel, and a wheel is a scroller. Two scrollers stacked on one axis is an
-   * arbitration the platforms answer differently — Android gives the gesture to the parent
-   * outright — so on touch, while a picker is open, the sheet stops competing for it.
+   * A picker that opens *inside* a row makes the form taller than the sheet it is in, and the
+   * rows past it fall below an edge the sheet cannot scroll to. Docked here it takes its space
+   * from the form instead of adding to it: the form shrinks to what is left and every row of it
+   * stays reachable, which is the whole reason this slot exists rather than a taller row.
    *
-   * Which platforms need that is the caller's call, not this component's: `EventEditor` is what
-   * knows a wheel is open, and it leaves the browser alone, where the pointer already decides
-   * who gets the event and an open picker pushes real rows below the fold.
+   * Its top edge is closed with the board header's own 2dp `borderStrong` rod — the same rule
+   * that closes the sheet itself — so it reads as a second plane and not as more form.
    */
-  scrollEnabled?: boolean;
+  plane?: ReactNode;
+  /**
+   * Closes `plane`. The system Back button and Escape route here while a plane is open, so the
+   * first Back leaves the picker rather than the whole sheet — which is what discards work.
+   */
+  onPlaneClose?: () => void;
 }
 
 /**
@@ -53,7 +58,8 @@ export interface SheetProps {
  *
  * Dismissal is offered three ways because three platforms expect different ones: the scrim for
  * touch, `onRequestClose` for Android's system back and web's Escape, and an explicit control in
- * the footer for anyone who reaches neither.
+ * the footer for anyone who reaches neither. While a `plane` is docked, that middle one closes
+ * the plane instead: the first Back on a phone leaves the picker, not the work.
  */
 export function Sheet({
   visible,
@@ -62,7 +68,8 @@ export function Sheet({
   children,
   footer,
   bottomInset = 0,
-  scrollEnabled = true,
+  plane,
+  onPlaneClose,
 }: SheetProps) {
   const colour = useColour();
   const reducedMotion = useReducedMotion();
@@ -90,7 +97,7 @@ export function Sheet({
       visible={visible}
       transparent
       animationType="none"
-      onRequestClose={onDismiss}
+      onRequestClose={plane === undefined || onPlaneClose === undefined ? onDismiss : onPlaneClose}
       accessibilityViewIsModal
     >
       <View style={styles.root}>
@@ -127,13 +134,24 @@ export function Sheet({
               is not enough sheet left for the action to be somewhere the user has to find. */}
           <ScrollView
             testID="sheet-content"
+            // The form is what yields when a plane docks below it. Without this it keeps its
+            // content height and pushes the plane and the footer off the bottom of the sheet.
+            style={styles.form}
             contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
-            scrollEnabled={scrollEnabled}
           >
             {children}
           </ScrollView>
+
+          {plane === undefined ? null : (
+            <View
+              testID="sheet-plane"
+              style={[styles.plane, { borderTopColor: colour.borderStrong }]}
+            >
+              {plane}
+            </View>
+          )}
 
           {footer === undefined ? null : (
             <View style={[styles.footer, { borderTopColor: colour.border }]}>{footer}</View>
@@ -161,9 +179,28 @@ const styles = StyleSheet.create({
     borderRadius: radius.pill,
     alignSelf: 'center',
     marginTop: spacing.sm,
+    flexShrink: 0,
   },
-  title: { paddingHorizontal: spacing.md, paddingTop: spacing.sm, paddingBottom: spacing.xs },
+  // **`flexShrink: 0` on everything but the form, and it is load-bearing.** The sheet is capped
+  // at 85% and its children want more than that, so something has to give; left to itself the
+  // column takes it from all of them, which clipped the title's own descenders and would squash
+  // a 220dp wheel. The form is the one part with somewhere to put the loss — it scrolls.
+  title: {
+    paddingHorizontal: spacing.md,
+    paddingTop: spacing.sm,
+    paddingBottom: spacing.xs,
+    flexShrink: 0,
+  },
+  form: { flexShrink: 1 },
   content: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
+  // Closed with the 2dp rod, not a hairline: a hairline separates rows *within* a plane, and
+  // this is where one plane ends and another begins.
+  plane: {
+    borderTopWidth: 2,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.sm,
+    flexShrink: 0,
+  },
   footer: {
     flexDirection: 'row',
     justifyContent: 'flex-end',
@@ -172,5 +209,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     paddingBottom: spacing.sm,
     borderTopWidth: 1,
+    flexShrink: 0,
   },
 });

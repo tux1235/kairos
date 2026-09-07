@@ -287,8 +287,8 @@ product decision, not a locale one — the locale still chooses the digits and t
 - **Forms are rows divided by hairline rules, never boxed fields.** Boxing each input would put a
   border around every value and turn a short form into a grid of cells competing with the grid
   behind it. **Rows have no fixed height**, because Dynamic Type is a commitment and a pinned row
-  is the first thing to break under it. A disclosed picker opens _inside_ its row, so the rule
-  that closes the row still closes the whole of it.
+  is the first thing to break under it. A row discloses its picker but does not **hold** it — see
+  the docked plane under Sheet.
 - **A wrapping row inside a wrapping row needs `flexShrink: 1`.** React Native defaults a flex
   item to `flexShrink: 0`, so the inner row sizes to its contents and overflows rather than
   wrapping — its own `flexWrap` is never asked to do anything. The board header's pager is that
@@ -422,11 +422,22 @@ bottom safe-area inset as a **prop** rather than reading it — `packages/ui` de
 native, and pulling `react-native-safe-area-context` in to reach one number would put a native
 module behind every component that imports a Button.
 
-Its `scrollEnabled` is the caller's decision, not the component's, because the sheet holds a wheel
-and a wheel is a scroller. Two scrollers stacked on one axis is an arbitration the platforms
-answer differently — Android hands the gesture to the parent outright — so on touch the sheet
-stops competing while a picker is open, and on web it does not, where the pointer already decides
-who gets the event.
+**The docked plane.** A picker opens on a plane of its own between the form and the footer, not
+inside the row that discloses it. Its top edge is closed with the board header's 2dp `borderStrong`
+rod — the same rule that closes the sheet itself — so it reads as a second plane rather than as
+more form, and it carries a **title naming what it sets** with a quiet `Done` at the far end.
+
+The reason is structural, not stylistic. A picker that opens inside a row makes the form taller
+than the 85% the sheet is capped at, and the rows past it fall below an edge nothing can scroll
+to: measured at 390x780, an open wheel put ~290dp of form — Ends, Location and Notes — out of
+reach until a value was committed to. Docked, the picker takes its space **from** the form rather
+than adding to it, and the same measurement reads 0 stranded on both benches.
+
+Two things follow. Every fixed part of the sheet is `flexShrink: 0` and **only the form yields**:
+the column is over its cap by design, so left to itself it takes the loss from all of them, which
+clipped the title's descenders and would squash a 220dp wheel. And the system Back button and
+Escape close the plane before the sheet — a Back that discards a half-typed event because the
+user was looking at a wheel is the worst outcome this screen has.
 
 ### Wheel (signature component)
 

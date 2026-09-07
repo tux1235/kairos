@@ -131,26 +131,96 @@ describe('editing', () => {
   });
 
   /**
-   * A wheel is a scroller, and it opens inside the sheet's own scroller. Two of them stacked on
-   * one axis is an arbitration the platforms answer differently, and Android answers it by
-   * giving the drag to the parent — so on a phone the wheel never moved and tapping a row, one
-   * value at a time, was the only way to set a time. The sheet stops competing while a picker is
-   * open; the wheel's own half is `nestedScrollEnabled`, which jsdom cannot see.
+   * **The defect this plane exists for.** A picker used to open inside the row that discloses
+   * it, which made the form ~290dp taller than the sheet on a 390x780 board: Ends, Location and
+   * Notes went below an edge the sheet could not scroll to, and the only way to reach them was
+   * to pick a time first — the wrong order for anyone who opened the picker to look. Confirmed
+   * on the Android device pass of 2026-09-03, and the one thing that pass did not clear.
    *
-   * **The browser arbitrates for itself, so it is exempt.** A wheel event belongs to whatever
-   * is under the pointer, and nothing has to stand down for that to work. Closing the sheet's
-   * scroll there bought nothing and cost the rest of the form: an open picker makes the content
-   * ~290dp taller than the sheet, and Ends, Location and Notes fell below a bottom edge that
-   * could no longer be scrolled to. These tests render through `react-native-web`, so this is
-   * the web branch — the native one is a device-pass check (NFR-1), not a jsdom one.
+   * Docked, the wheel takes its space *from* the form rather than adding to it. jsdom performs
+   * no layout, so what is asserted here is the structure that makes it true — the wheel is a
+   * sibling of the form and not a descendant of it — rather than a measurement. The dp are a
+   * device-pass check (NFR-1); this is what keeps the shape from quietly coming back.
    */
-  it('keeps scrolling on web while a picker is open, so the rest of the form stays reachable', () => {
+  it('opens the picker beside the form, not inside it, so no row is pushed out of reach', () => {
+    open(newDraft());
+    fireEvent.click(reading('Start time', '15:00'));
+
+    const form = screen.getByTestId('sheet-content');
+    const wheel = screen.getByRole('button', { name: 'Start time hour, 09' });
+    expect(form.contains(wheel)).toBe(false);
+    expect(screen.getByTestId('sheet-plane').contains(wheel)).toBe(true);
+
+    // And every row the picker used to bury is still on the sheet while it is open.
+    expect(reading('End time', '15:30')).toBeTruthy();
+    expect(screen.getByLabelText('Location')).toBeTruthy();
+    expect(screen.getByLabelText('Notes')).toBeTruthy();
+  });
+
+  /**
+   * The form scrolls whether or not a picker is open. The lock that used to close it while a
+   * wheel was open existed to arbitrate two scrollers stacked on one axis; the wheel is no
+   * longer inside the form, so there is nothing left to arbitrate.
+   */
+  it('leaves the form scrollable while a picker is open', () => {
     open(newDraft());
     const form = () => screen.getByTestId('sheet-content');
 
     expect(getComputedStyle(form()).overflowY).not.toBe('hidden');
     fireEvent.click(reading('Start time', '15:00'));
     expect(getComputedStyle(form()).overflowY).not.toBe('hidden');
+  });
+
+  /**
+   * Once the form has scrolled, the row that opened the picker can be off screen — so the plane
+   * has to say for itself which of three readings it is about to change.
+   */
+  it('names what the open picker sets, because its own row may have scrolled away', () => {
+    open(newDraft());
+
+    // The plane's title is what the picker sets (`END TIME`), not the row's label (`ENDS`) —
+    // the same name the reading and the wheel's own rows carry.
+    fireEvent.click(reading('End time', '15:30'));
+    expect(screen.getByText('End time')).toBeTruthy();
+
+    fireEvent.click(reading('Start time', '15:00'));
+    expect(screen.getByText('Start time')).toBeTruthy();
+    expect(screen.queryByText('End time')).toBeNull();
+  });
+
+  it('closes the picker from the plane itself, for anyone who does not go back to the row', () => {
+    open(newDraft());
+
+    fireEvent.click(reading('Start time', '15:00'));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+    expect(screen.queryByRole('button', { name: /^Start time hour/ })).toBeNull();
+    expect(screen.queryByTestId('sheet-plane')).toBeNull();
+  });
+
+  /**
+   * Android's system Back and the browser's Escape both arrive as the modal's `onRequestClose`.
+   * With a picker open they have to leave the picker, not the sheet: a Back that discards a
+   * half-typed event because the user was looking at a wheel is the worst outcome on this
+   * screen, and Back is a gesture on a phone, not a deliberate press.
+   */
+  it('gives the first Back to the picker and the next one to the sheet', () => {
+    const { onDismiss } = open(newDraft());
+
+    fireEvent.click(reading('Start time', '15:00'));
+    fireEvent.keyUp(document, { key: 'Escape' });
+    expect(screen.queryByTestId('sheet-plane')).toBeNull();
+    expect(onDismiss).not.toHaveBeenCalled();
+
+    fireEvent.keyUp(document, { key: 'Escape' });
+    expect(onDismiss).toHaveBeenCalledTimes(1);
+  });
+
+  it('shows no plane at all until a picker is opened', () => {
+    open(newDraft());
+
+    expect(screen.queryByTestId('sheet-plane')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Done' })).toBeNull();
   });
 
   it('sets the start to the minute, which the quarter-hour stepper could not', () => {
