@@ -54,8 +54,36 @@ function page(direction: 'Next' | 'Previous') {
   fireEvent.click(screen.getByRole('button', { name: new RegExp('^' + direction + ' ') }));
 }
 
-function switchTo(view: 'Day' | 'Week' | 'Month') {
-  fireEvent.click(screen.getByRole('tab', { name: view }));
+type ViewName = 'Day' | '3-day' | 'Week' | 'Month' | 'Agenda' | 'Year';
+
+/**
+ * Change the view, the way a user does now: the control row discloses a plane and the plane
+ * carries the six names. Six of them do not fit a segmented control at 390dp, so what used to be
+ * one press is two — which is exactly the cost these tests should be paying, because it is the
+ * cost the user pays.
+ */
+function switchTo(view: ViewName) {
+  fireEvent.click(screen.getByRole('button', { name: /^View, / }));
+  fireEvent.click(planeRow(view));
+}
+
+/**
+ * One row of the open plane.
+ *
+ * Matched on `aria-selected`, which only the plane's six rows carry — `getByText` would also
+ * find the switcher control itself, whose visible text is the name of the live view. That
+ * collision is silent for five views out of six and throws on the sixth.
+ */
+function planeRow(view: ViewName): HTMLElement {
+  const row = planeRows().find((node) => node.textContent === view);
+  if (row === undefined) throw new Error('The plane has no row for ' + view);
+  return row;
+}
+
+function planeRows(): HTMLElement[] {
+  return screen
+    .getAllByRole('button')
+    .filter((node) => node.getAttribute('aria-selected') !== null);
 }
 
 /** `Button` announces its disabled state with `aria-disabled`; there is no `jest-dom` here. */
@@ -243,6 +271,174 @@ describe('tapping a date in the month view (FR-4)', () => {
     // around the day the month view chose rather than around wherever the board had been.
     switchTo('Week');
     expect(shownDayKeys()[0]).toBe('2026-09-21');
+  });
+});
+
+describe('the switcher (FR-4)', () => {
+  it('reads as a state rather than an action: the name, then the live view', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+
+    expect(screen.getByRole('button', { name: 'View, Week' })).toBeTruthy();
+  });
+
+  it('says which view it is in after the view changes', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    switchTo('Agenda');
+
+    expect(screen.getByRole('button', { name: 'View, Agenda' })).toBeTruthy();
+  });
+
+  it('offers all six, none of them behind anything', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    fireEvent.click(screen.getByRole('button', { name: /^View, / }));
+
+    expect(planeRows().map((node) => node.textContent)).toEqual([
+      'Day',
+      '3-day',
+      'Week',
+      'Month',
+      'Agenda',
+      'Year',
+    ]);
+  });
+
+  it('closes once a view is chosen, so the board it asked for is the next thing seen', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    switchTo('Year');
+
+    expect(screen.queryByText('3-day')).toBeNull();
+  });
+});
+
+describe('the 3-day view (FR-4)', () => {
+  it('shows three days, starting where the board already was', async () => {
+    await renderScreenReady(<CalendarScreen />, PHONE);
+    switchTo('3-day');
+
+    expect(shownDayKeys()).toEqual(['2026-09-07', '2026-09-08', '2026-09-09']);
+  });
+
+  it('does not snap: three days is a window moved over the calendar, not a fixed grid', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    switchTo('Day');
+    page('Next');
+    switchTo('3-day');
+
+    // It starts on the day the board was left on, not on a Monday or on a third of a month.
+    expect(shownDayKeys()).toEqual(['2026-09-08', '2026-09-09', '2026-09-10']);
+  });
+
+  it('pages by three days, and names the arrow for it', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    switchTo('3-day');
+
+    expect(screen.getByRole('button', { name: 'Next 3 days' })).toBeTruthy();
+
+    page('Next');
+    expect(shownDayKeys()).toEqual(['2026-09-10', '2026-09-11', '2026-09-12']);
+  });
+});
+
+describe('the agenda view (FR-4)', () => {
+  it('lists the anchored month, grouped by day', async () => {
+    await renderScreenReady(<CalendarScreen />, PHONE);
+    switchTo('Agenda');
+
+    // The fixture's own events, under a dated head rather than in a grid.
+    expect(screen.getByRole('button', { name: /^Coffee with Ana/ })).toBeTruthy();
+  });
+
+  it('pages a month at a time, like the month view beside it', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    switchTo('Agenda');
+
+    expect(screen.getByRole('button', { name: 'Next month' })).toBeTruthy();
+  });
+
+  it('tracks the month for the Today button, not the day', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    switchTo('Agenda');
+
+    expect(todayIsInert()).toBe(true);
+    page('Next');
+    expect(todayIsInert()).toBe(false);
+  });
+
+  it('opens the editor on a row, which is what a tap means everywhere else', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    switchTo('Agenda');
+
+    fireEvent.click(screen.getByRole('button', { name: /^Coffee with Ana/ }));
+    expect(screen.getByText('Edit event')).toBeTruthy();
+  });
+});
+
+describe('the year view (FR-4)', () => {
+  /**
+   * The board hands the year view no locale, so its month names are the machine's — matching on
+   * them would make this suite pass or fail by whose laptop ran it. The count at the end of the
+   * label is this codebase's own English and is the stable half.
+   */
+  function yearMonths(): HTMLElement[] {
+    return screen.getAllByRole('button', { name: /(nothing on|days? with events)$/ });
+  }
+
+  it('shows the anchored year as twelve months', async () => {
+    await renderScreenReady(<CalendarScreen />, PHONE);
+    switchTo('Year');
+
+    expect(yearMonths()).toHaveLength(12);
+  });
+
+  it('pages a year at a time', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    switchTo('Year');
+
+    expect(screen.getByRole('button', { name: 'Next year' })).toBeTruthy();
+    expect(todayIsInert()).toBe(true);
+
+    page('Next');
+    expect(todayIsInert()).toBe(false);
+  });
+
+  it('opens a month when one is pressed, from its first', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    switchTo('Year');
+
+    fireEvent.click(yearMonths()[10]!);
+
+    // The month view, on November — a mid-month day identifies it unambiguously.
+    expect(shownDayKeys()).toContain('2026-11-15');
+    expect(screen.getByRole('button', { name: 'View, Month' })).toBeTruthy();
+  });
+});
+
+describe('month density (FR-4)', () => {
+  /** The density control lives under Month on the plane, so the month has to be live first. */
+  function setDensity(density: 'Compact' | 'Full') {
+    fireEvent.click(screen.getByRole('button', { name: /^View, / }));
+    fireEvent.click(screen.getByText(density));
+  }
+
+  it('is offered only once the month is the view being looked at', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    fireEvent.click(screen.getByRole('button', { name: /^View, / }));
+
+    expect(screen.queryByText('Density')).toBeNull();
+
+    fireEvent.click(screen.getByText('Month'));
+    fireEvent.click(screen.getByRole('button', { name: /^View, / }));
+    expect(screen.getByText('Density')).toBeTruthy();
+  });
+
+  it('closes the plane when it changes, so the month it produces is what is seen next', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    switchTo('Month');
+    setDensity('Full');
+
+    expect(screen.queryByText('Density')).toBeNull();
+    // Still the month, still six weeks of it.
+    expect(shownDayKeys()).toHaveLength(42);
   });
 });
 

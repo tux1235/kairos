@@ -1,16 +1,32 @@
 import { useMemo } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
 import { radius, spacing, typography } from '../tokens';
 import type { MonthDayCell, MonthGrid } from './month-grid';
 
+/**
+ * How much of a day a cell is allowed to show.
+ *
+ * `compact` fits the whole month on one screen and collapses the rest of a busy day into a
+ * "+N more" line. `full` is FR-4's named requirement — a month that scrolls rather than
+ * truncating, which SSD §4 records as one of the six recurring complaints about competitors.
+ */
+export type MonthDensity = 'compact' | 'full';
+
 export interface MonthViewProps {
   grid: MonthGrid;
   /** `YYYY-MM-DD` in the viewer's zone. Rendered with a label, never colour alone (NFR-6). */
   todayKey?: string;
-  /** Chips a cell shows before it collapses the rest into a "+N more" line. */
+  /** Chips a cell shows before it collapses the rest into a "+N more" line. `full` ignores it. */
   maxEventsPerCell?: number;
+  /**
+   * `compact` (the default) fits the month on one screen; `full` shows every event and scrolls.
+   *
+   * The mode is the view's, not the cell's: a month where some rows scrolled and others did not
+   * would be six little lists rather than a month.
+   */
+  density?: MonthDensity;
   /** BCP 47 tag for the weekday header. Defaults to the platform locale. */
   locale?: string;
   /**
@@ -34,6 +50,7 @@ export function MonthView({
   grid,
   todayKey,
   maxEventsPerCell = 3,
+  density = 'compact',
   locale,
   onSelectDay,
 }: MonthViewProps) {
@@ -42,6 +59,24 @@ export function MonthView({
     () => weekdayNames(grid.weekStartsOn, locale),
     [grid.weekStartsOn, locale],
   );
+  const full = density === 'full';
+
+  // A compact month divides the height it has between six rows; a full one is measured by its
+  // contents and given a scroll to hold them. The rows are built once either way, because the
+  // only difference between the two months is how tall a week is allowed to be.
+  const weeks = grid.weeks.map((week) => (
+    <View key={week[0]!.key} style={full ? styles.weekFull : styles.week}>
+      {week.map((day) => (
+        <DayCell
+          key={day.key}
+          day={day}
+          isToday={day.key === todayKey}
+          maxEvents={full ? Number.POSITIVE_INFINITY : maxEventsPerCell}
+          onPress={onSelectDay === undefined ? undefined : () => onSelectDay(day)}
+        />
+      ))}
+    </View>
+  ));
 
   return (
     <View style={styles.container}>
@@ -55,19 +90,7 @@ export function MonthView({
         ))}
       </View>
 
-      {grid.weeks.map((week) => (
-        <View key={week[0]!.key} style={styles.week}>
-          {week.map((day) => (
-            <DayCell
-              key={day.key}
-              day={day}
-              isToday={day.key === todayKey}
-              maxEvents={maxEventsPerCell}
-              onPress={onSelectDay === undefined ? undefined : () => onSelectDay(day)}
-            />
-          ))}
-        </View>
-      ))}
+      {full ? <ScrollView contentContainerStyle={styles.scroll}>{weeks}</ScrollView> : weeks}
     </View>
   );
 }
@@ -182,6 +205,18 @@ const styles = StyleSheet.create({
   weekdayRow: { flexDirection: 'row', paddingBottom: spacing.xs, borderBottomWidth: 2 },
   weekdayCell: { flex: 1, alignItems: 'center' },
   week: { flex: 1, flexDirection: 'row' },
+  /**
+   * A full week is as tall as its busiest day, and never shorter than this — a clear week that
+   * collapsed to a strip of date numbers would stop reading as a month.
+   *
+   * It is a *complete* style rather than an override laid over `week`, and that is not tidiness.
+   * Merged, the two set `flex` twice; `react-native-web` compiles each `flex` shorthand into its
+   * own atomic class and the losing one kept `flex-basis: 0`, so every row measured 88dp whatever
+   * was in it. The chips a busy day could not fit were still painted — outside the grid, below
+   * the last week, over the tab bar. Two styles, one chosen, and there is nothing to resolve.
+   */
+  weekFull: { flexDirection: 'row', minHeight: 88 },
+  scroll: { paddingBottom: spacing.lg },
   day: {
     flex: 1,
     minWidth: 0,

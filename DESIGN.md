@@ -469,6 +469,18 @@ header's own 2dp `borderStrong` rule inset over the cell — one treatment that 
 over every ground, and an overlay rather than the cell's own border, so the day number does not
 shift 2dp under the finger.
 
+**Density is a mode of the view, not of a cell.** `compact` divides the height it has between six
+equal rows and collapses a busy day to three chips plus a `+N more` line; `full` — FR-4's named
+requirement and one of the six competitor complaints in SSD §4 — measures each week by its busiest
+day and scrolls. A month where some rows scrolled and others did not would be six little lists
+rather than a month. The two are **two complete styles, one chosen**, never one laid over the
+other: merged, they set `flex` twice, and `react-native-web` compiles each shorthand into its own
+atomic class — the losing one kept `flex-basis: 0`, every row measured 88dp whatever was in it, and
+the chips a busy day could not fit were painted outside the grid, over the tab bar.
+
+Titles still clip to one line at full density. The mode promises every _event_, not every full
+title: a cell is a seventh of the screen, and the day view one press away is where a title is read.
+
 ### TimeGridView (signature component)
 
 The board, and where the world's thesis is actually drawn.
@@ -491,6 +503,58 @@ The board, and where the world's thesis is actually drawn.
 
 The sheet that resolves an ambiguous tap into one event. It exists because the hit test refuses to
 guess; it is the visible half of The Ask, Don't Guess Rule.
+
+### EventRow
+
+**One row, two screens.** Search results and the agenda are the same component, not two that look
+alike — a list of events is one object in this product, and two implementations would drift into
+two answers on screens one tap apart.
+
+A hairline-divided row rather than a card: the world divides by rules, and a scroll of bordered
+cards reads as a grid of cells. The calendar's colour is a 3dp leading edge and nowhere else (The
+Borrowed Colour Rule), the time is tabular and never yields to the title, and pressed is the 2dp
+`borderStrong` overlay the month cell established. The trailing caption is the row's one variable:
+search carries the day there because its results run across weeks, and the agenda leaves it out
+because the head above has already said the date.
+
+### AgendaView
+
+The month as a list. **A day with nothing on it is not drawn** — that is the whole difference
+between this and the grid beside it: a grid draws time and lets emptiness show, a list draws
+events. Heads carry the date and a tabular count at the far end, the search screen's own group
+head. Today's head carries the cord.
+
+### YearView
+
+Twelve mini-months, **two across rather than the conventional three**. Three does not survive
+measurement: at 320dp it leaves a cell about 13dp wide and two tabular digits need about 12 before
+the cord is drawn beside them. A year view whose dates are illegible has kept the convention and
+lost the reading.
+
+**A month is the target; a day is not** — a 20dp cell is under half the 44dp floor, so pressing one
+could only be a guess. This is The Cell Is The Target Rule one level up: the year hands off to the
+month, where every day is reachable. Two marks on two edges so they never compete: a hairline under
+a day that has anything on it, the accent cord beside today. The year says _whether_ a day is
+spoken for and never how much.
+
+### ViewPicker (the switcher)
+
+**Six named views do not fit a segmented control.** At 390dp a sixth of the control row is about
+55dp and `AGENDA` in tracked caps does not go in it. The alternatives each break something real: a
+segmented control is one connected object with no two-row shape, a switcher that scrolls stops
+answering "what else is there" at a glance, and a `More` bucket invents a hierarchy no user could
+state. So the row **discloses** its picker and does not hold it — the construction the editor's
+date rows already use.
+
+The control reads `VIEW` and then the live view's name, which is what makes it a state rather than
+an action. The live row carries the cord; every other row is a plain ruled row. **Month density
+lives on this plane, under Month**, because it is a property of one view and belongs beside the
+control that chooses that view — FR-4's "explicit show-everything mode", reachable at the moment
+the user is thinking about months and costing nothing on a control row already measured as full.
+Changing it closes the plane, because the point of the press is to see the month it produces.
+
+Replacing the segmented control gave the pager its whole row back: at 320dp the control row now
+holds `VIEW`, the switcher and all three pager members on one line for the shorter view names.
 
 ## Do's and Don'ts
 
