@@ -4,11 +4,17 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text, spacing, useTheme } from '@kairos/ui';
 import { AppearanceProvider } from '../src/appearance';
+import { CalendarStoreProvider } from '../src/calendar-store';
 
 /**
  * The navigation shell (P1, restyled P2). Two destinations is the smallest structure that is
- * honestly a shell; P2 grows the calendar tab into the day/week/month/agenda views (FR-4) and
- * adds search.
+ * honestly a shell; P2 grows the calendar tab into the day/week/month/agenda views (FR-4). Search
+ * (FR-7) has landed as a destination *of* that tab rather than a third one — the tab bar names
+ * top-level sections, and search is somewhere the board sends you and takes you back from.
+ *
+ * `CalendarStoreProvider` sits above the tabs so the board and search read one calendar. Two
+ * screens each calling `useCalendarEvents` would hold two copies of it, and an event edited from
+ * a search result would leave the board drawing the old one.
  *
  * `AppearanceProvider` sits above everything, so the day and night benches are one switch away
  * for every screen — and so the switch is still where it was left after a restart (FR-15). Tabs
@@ -19,7 +25,9 @@ export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AppearanceProvider>
-        <Shell />
+        <CalendarStoreProvider>
+          <Shell />
+        </CalendarStoreProvider>
       </AppearanceProvider>
     </SafeAreaProvider>
   );
@@ -79,6 +87,17 @@ function Shell() {
       >
         <Tabs.Screen name="index" options={{ title: 'Calendar' }} />
         <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
+        {/* Search is a destination of the calendar tab, not a third tab: it is reached from the
+            board's own title row and returns there. `href: null` is what registers the route
+            without giving it a bar entry — the bar names top-level sections, and a screen you
+            arrive at from one board is not one.
+
+            The bar then stands down entirely while it is showing. Left up, it named two
+            destinations with neither of them lit, because the screen on top belongs to no tab —
+            so the one part of the shell whose job is to say where you are said nothing, which
+            is worse than not being there. Search carries its own way out, and gets the height
+            the bar was using. */}
+        <Tabs.Screen name="search" options={{ href: null, tabBarStyle: { display: 'none' } }} />
       </Tabs>
     </>
   );

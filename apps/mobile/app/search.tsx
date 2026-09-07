@@ -1,0 +1,78 @@
+import { useMemo, useState } from 'react';
+import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { EventEditor, SearchView, draftFromEvent, searchEvents } from '@kairos/ui';
+import type { EventDraft, SearchableEvent } from '@kairos/ui';
+import { homeTimeZone } from '../src/fixtures/calendar';
+import { useCalendarStore } from '../src/calendar-store';
+
+/**
+ * Searching the calendar (FR-7) — the screen, over the shell's one store.
+ *
+ * The matching and the ordering are `searchEvents`, the surface is `SearchView`, and what is
+ * left here is the wiring: hold the query, run it over the events the shell already has, and
+ * open the editor on a result.
+ *
+ * **A result opens the editor, which is what a tap on a block does on the board.** One gesture
+ * means one thing in both places, and it answers the question a search is usually asked —
+ * "when is it, and what else does it say" — without the board having to page anywhere. Saving
+ * goes through the same store the board reads, which is the whole reason that store is a
+ * provider: the edit is on the board before the user gets back to it.
+ *
+ * **`now` is read once, when the screen mounts.** The ordering and the two group heads both
+ * depend on it, and a clock that ticked underneath them would move a result from Upcoming to
+ * Earlier while it was being read. A search session is short; the minute it opened in is the
+ * right one for the whole of it.
+ */
+export default function SearchScreen() {
+  const insets = useSafeAreaInsets();
+  const store = useCalendarStore();
+  const [query, setQuery] = useState('');
+  const [draft, setDraft] = useState<EventDraft | null>(null);
+  const now = useMemo(() => Date.now(), []);
+
+  const results = useMemo(() => searchEvents(store.events, query, now), [store.events, query, now]);
+
+  return (
+    <>
+      <SearchView
+        query={query}
+        onQueryChange={setQuery}
+        results={results}
+        now={now}
+        timeZone={homeTimeZone}
+        onSelect={openEvent}
+        onDismiss={() => router.back()}
+        topInset={insets.top}
+      />
+
+      <EventEditor
+        draft={draft}
+        onChange={setDraft}
+        onSave={saveDraft}
+        onDismiss={() => setDraft(null)}
+        onDelete={draft?.id == null ? undefined : () => deleteDraft(draft.id as string)}
+        timeZone={homeTimeZone}
+        bottomInset={insets.bottom}
+      />
+    </>
+  );
+
+  // The row hands back what the view was given, so the location and notes are looked up on the
+  // store rather than read off it — the same thing the board does when a block is tapped.
+  function openEvent(event: SearchableEvent) {
+    const stored = store.find(event.id);
+    setDraft(draftFromEvent(event, stored?.location, stored?.notes));
+  }
+
+  function saveDraft() {
+    if (draft === null) return;
+    store.save(draft);
+    setDraft(null);
+  }
+
+  function deleteDraft(id: string) {
+    store.remove(id);
+    setDraft(null);
+  }
+}
