@@ -48,11 +48,11 @@ ADR-001, ADR-002 and ADR-004 written but **not ratified**.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                      | Now working on                                                                                                                                                                                     | Blocked by                                                                                                                                                                                                                                                   |
-| ---------- | ----- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Client     | Dev A | **P2 in progress**                                          | **The device pass is done** (2026-09-03, Android dev build). Everything on the list holds on a real phone except one: an open picker still buries Ends / Location / Notes until a time is selected | Signed-in `home_tz` (Dev B's auth). Nothing else                                                                                                                                                                                                             |
-| Platform   | Dev B | **P1 in progress**                                          | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged and now reviewed by both A and C                                                                                           | Nothing on `openapi.yaml` — both sign-offs are in, but Dev A's asks for three changes (below); a fix to the `participant` RLS policy before the migration can be signed off (Dev C review below); Apple enrolment and live Supabase credentials (both human) |
-| Scheduling | Dev C | **P1 done; all three P2 items have a first pass on `main`** | `availability.ts` + `nl-parser.ts`, both unwired                                                                                                                                                   | Needs Dev A or a product call — this is a real stopping point, not a queue that ran dry                                                                                                                                                                      |
+| Stream     | Owner | Status                                                      | Now working on                                                                                                                                                                                                                          | Blocked by                                                                                                                                                                                                                                                   |
+| ---------- | ----- | ----------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Client     | Dev A | **P2 in progress**                                          | **The picker plane is built** (2026-09-07): a wheel now opens on its own docked plane, not inside its row, so nothing is buried. The last thing the device pass found is closed; **P2 build work has nothing left that is not blocked** | Signed-in `home_tz` (Dev B's auth). Nothing else                                                                                                                                                                                                             |
+| Platform   | Dev B | **P1 in progress**                                          | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged and now reviewed by both A and C                                                                                                                                | Nothing on `openapi.yaml` — both sign-offs are in, but Dev A's asks for three changes (below); a fix to the `participant` RLS policy before the migration can be signed off (Dev C review below); Apple enrolment and live Supabase credentials (both human) |
+| Scheduling | Dev C | **P1 done; all three P2 items have a first pass on `main`** | `availability.ts` + `nl-parser.ts`, both unwired                                                                                                                                                                                        | Needs Dev A or a product call — this is a real stopping point, not a queue that ran dry                                                                                                                                                                      |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C is unassigned.** `.github/CODEOWNERS`
 still uses `@dev-a`/`@dev-b`/`@dev-c` placeholders, which assign nobody — which is why review is
@@ -65,22 +65,21 @@ never requested. See Open decisions.
 _Not created on GitHub yet. These are the agreed next units of work._
 
 **Client (Dev A)** — the shell, tokens, all the views, the editor, the **Tension** world, the
-wheels, event persistence and the appearance setting are done, the review owed to Dev B is
-delivered, and the device pass is through. What is left is one defect the phone found and a
-signed-in user's zone.
+wheels, event persistence, the appearance setting and the picker plane are done, the review owed
+to Dev B is delivered, and the device pass is through with the one defect it found now closed.
+**Everything left on this stream is blocked on somebody else**, which is new — see below.
 
-1. `[P2][FR-3]` **An open picker still buries the rest of the editor.** The one thing the device
-   pass (2026-09-03) did not clear: with a picker open, **Ends / Location / Notes cannot be
-   reached until a time is selected** — choosing one closes the picker and the form comes back.
-   So the fields are reachable, but only by committing to a value first, which is the wrong order
-   for anyone who opened the picker to look rather than to decide.
-   **The fix is to stop an open picker pushing ~290dp of form below the fold — not to unlock the
-   sheet.** Unlocking is what the scroll-lock debt below warns against, and it treats the symptom;
-   the picker wants its own plane over the form (as #20 did for the web) rather than a row that
-   grows. Redesigning where a picker sits is appearance work, so it goes through Impeccable
-   (CLAUDE.md §5), not by eye.
-2. `[P1][FR-4]` **Render the signed-in user's `home_tz`** instead of the fixture zone, the moment
-   Dev B's auth lands. It is the last of Dev A's P1 exit.
+1. `[P1][FR-4]` **Render the signed-in user's `home_tz`** instead of the fixture zone, the moment
+   Dev B's auth lands. It is the last of Dev A's P1 exit, and it is blocked on `/v1/me`.
+2. `[P2]` **Take Dev C's wiring question.** `detectConflicts`, `computeBusyIntervals` and
+   `parseEventText` are tested, unwired, and waiting on a client answer: where a conflict warning
+   surfaces, where NL entry lives in the editor, what triggers a free/busy query. Dev C has asked
+   twice and says it is a real stopping point. **This is the highest-value thing Dev A can do
+   that is not blocked**, and it is a conversation, not a build.
+3. `[P2][NFR-9]` **Design the write-failure banner.** A failed storage write is silent today and
+   NFR-9 says it must not be; the same surface serves a superseded write. Designed once for both,
+   through Impeccable. Wants the Tension world's answer to "something is wrong", which does not
+   exist yet.
 
 **Platform (Dev B)**
 
@@ -206,12 +205,12 @@ pnpm --filter @kairos/core test          # time-zone golden files (NFR-3) + cove
 
 ## Verified green
 
-**718 tests, all passing** (`pnpm verify` = format + lint + typecheck + test; 10/10 turbo tasks).
+**722 tests, all passing** (`pnpm verify` = format + lint + typecheck + test; 10/10 turbo tasks).
 
 | Package              | Tests | Covers                                                                                                                                                                                                                                                                                               |
 | -------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/core`      | 346   | Time-zone/DST goldens, the RRULE engine, the 200+-case RFC 5545 suite (NFR-3's gate), civil dates, conflict detection/free-busy, the NL parser. 100% stmt/branch (98% until 2026-09-03 — closed the 5th-ordinal-BYDAY-doesn't-exist skip and the WKST/UNTIL parse-error paths). NFR-8's gate is 90%. |
-| `packages/ui`        | 211   | The views, week-start, a11y, **both benches**, theme, the editor, the wheels, the 44dp hit test.                                                                                                                                                                                                     |
+| `packages/ui`        | 215   | The views, week-start, a11y, **both benches**, theme, the editor and its docked picker plane, the wheels, the 44dp hit test.                                                                                                                                                                         |
 | `apps/mobile`        | 50    | The calendar screen: which view opens, paging, the edit loop, month → day, **and what survives a relaunch — the calendar and the appearance choice**.                                                                                                                                                |
 | `services/solver`    | 39    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle, the `[P4 prep]` benchmark fixtures.                                                                                                                                                                             |
 | `packages/db`        | 38    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                                                                                                                                                                                                                 |
@@ -284,15 +283,17 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
 
 - **Component tests render through `react-native-web`.** Behaviour, ARIA and computed box
   properties only; a native-only regression needs the device pass.
-- **An open picker buries Ends / Location / Notes on Android until a time is selected.**
-  **Confirmed on the device pass, 2026-09-03** — the only item on that list the phone did not
-  clear. Selecting a time closes the picker and the form returns, so the fields are reachable
-  only by committing to a value first. The touch-only scroll lock was the previous attempt and it
-  is not enough; unlocking the sheet further would treat the symptom. The shape underneath is the
-  debt: an open picker pushes ~290dp of form below the fold, and only the web branch of that
-  platform-split lock has a test, because `packages/ui` renders through `react-native-web` and
-  its tests can only ever assert that branch. **Dev A's next item** — a picker on its own plane
-  over the form, designed through Impeccable, rather than a row that grows.
+- **~~An open picker buries Ends / Location / Notes~~ — fixed, and not yet witnessed on a phone.**
+  The wheel now opens on the sheet's own docked plane instead of inside its row, so it takes its
+  space from the form rather than adding to it. Measured over CDP at 390x780 on both benches:
+  **0dp stranded** (was ~290dp), the form scrolls its full 358dp with the picker open, and Notes
+  ends 24dp clear of the plane. The platform-split scroll lock is **gone rather than tuned** —
+  the wheel is no longer a scroller inside the form's scroller — which also retires the untestable
+  native branch this entry used to warn about. **What is still unwitnessed is the same thing as
+  ever: a finger.** The measurement is a browser at a phone's metrics, and the defect it closes
+  was found on hardware. One look on the next device pass, along with a spin (the wheel's own
+  `nestedScrollEnabled` half was the Android-specific part) and one press of system Back with a
+  picker open, which should leave the picker and not the sheet.
 - **The month view's press state has never been seen.** Covered behaviourally by 7 tests; the
   _rule_ wants one human look on the device pass.
 - **jsdom cannot check the type scale** (RNW's base rule sets the `font` shorthand, which jsdom
