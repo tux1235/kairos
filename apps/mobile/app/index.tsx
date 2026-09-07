@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { instantToZoned } from '@kairos/core';
@@ -21,7 +22,7 @@ import {
 } from '@kairos/ui';
 import type { EventDraft, GridEvent, MonthDayCell, TimeGridColumn } from '@kairos/ui';
 import { calendarColours, homeTimeZone } from '../src/fixtures/calendar';
-import { useCalendarEvents } from '../src/calendar-store';
+import { useCalendarStore } from '../src/calendar-store';
 
 type View3 = 'day' | 'week' | 'month';
 
@@ -43,7 +44,7 @@ const VIEW_OPTIONS = [
  */
 export default function CalendarScreen() {
   const colour = useColour();
-  const store = useCalendarEvents();
+  const store = useCalendarStore();
   // The navigator header is off, so nothing else is supplying the top inset: without this the
   // board title sits under the Dynamic Island on iOS and the status bar on Android. A browser
   // capture cannot show it, which is exactly why it has to be reasoned about rather than seen.
@@ -121,12 +122,20 @@ export default function CalendarScreen() {
               {homeTimeZone}
             </Text>
           </View>
-          {/* New sits with the title, not with the pager. The pager answers "where am I
-              looking"; this is the one thing on the board that *makes* something, and the
-              distinction is worth a row of its own. It also keeps the pager to the three
-              controls that answer that one question, which is what lets the board's controls
-              fit one row on a 320dp screen. */}
-          <Button label="New" onPress={openNewEvent} />
+          {/* Search and New sit with the title, not with the pager. The pager answers "where am
+              I looking"; these two leave that question — one makes an event, the other goes
+              looking for one — and the distinction is worth a row of its own. It is also the row
+              that had the room: the control row is Segmented plus three pager members and a
+              fifth does not fit at 390dp, which is the measurement that put New here in the
+              first place.
+
+              Search is the word and not a glyph. Kairos has no icon set, and a destination is
+              never carried by a drawn mark — the pager's two chevrons are direction rather than
+              destination, and they are the exception that fixes the rule. */}
+          <View style={styles.titleActions}>
+            <Button label="Search" variant="quiet" onPress={() => router.push('/search')} />
+            <Button label="New" onPress={openNewEvent} />
+          </View>
         </View>
 
         <View style={styles.controlRow}>
@@ -384,8 +393,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     gap: spacing.sm,
+    // Two controls now share this row with the date. On a narrow phone they take a line of
+    // their own rather than shrinking the reading the whole board is named by.
+    flexWrap: 'wrap',
   },
-  titleText: { flexShrink: 1, gap: 2 },
+  // A minimum wide enough for the longest range reading this row shows. Below it the row wraps
+  // instead of ellipsizing: `SEPTEMBER 2026` truncated to `SEPTEM…` is a board that cannot say
+  // where it is, which is worse than a second line.
+  titleText: { flexShrink: 1, flexGrow: 1, flexBasis: 168, gap: 2 },
+  // The controls stay whole and stay together: they are the row's fixed member, and the
+  // reading is what yields.
+  titleActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 0 },
   controlRow: {
     flexDirection: 'row',
     alignItems: 'center',

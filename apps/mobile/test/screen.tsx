@@ -2,12 +2,16 @@ import { render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider } from '@kairos/ui';
+import { CalendarStoreProvider } from '../src/calendar-store';
 
 /** Roughly a notched phone: the screen reads `insets.top`, so it cannot be zero everywhere. */
 const INSETS = { top: 47, left: 0, right: 0, bottom: 34 };
 
 /**
- * Render a screen inside the two providers `app/_layout.tsx` puts above every route.
+ * Render a screen inside the providers `app/_layout.tsx` puts above every route.
+ *
+ * `CalendarStoreProvider` is one of them: the board and the search screen read one calendar
+ * through it, so a screen rendered without it throws rather than quietly holding its own copy.
  *
  * `SafeAreaProvider` is given `initialMetrics` rather than left to measure: jsdom never fires
  * the native measurement, so without them every inset is zero and the one thing the top inset
@@ -23,7 +27,7 @@ export function renderScreen(ui: ReactElement, width = 1280) {
       initialMetrics={{ frame: { x: 0, y: 0, width, height: 800 }, insets: INSETS }}
     >
       <ThemeProvider initial="light" systemScheme="light">
-        {ui}
+        <CalendarStoreProvider>{ui}</CalendarStoreProvider>
       </ThemeProvider>
     </SafeAreaProvider>,
   );
