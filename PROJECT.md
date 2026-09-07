@@ -50,7 +50,7 @@ ADR-001, ADR-002 and ADR-004 written but **not ratified**.
 
 | Stream     | Owner | Status                                                         | Now working on                                                                                                                                                                    | Blocked by                                                                                                                                                                                                                                                   |
 | ---------- | ----- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Client     | Dev A | **P2 in progress**                                             | `parseEventText` is wired into the editor's Title field (FR-12), parsing on commit and once per sentence. **Next: FR-7 search — unbuilt and unblocked**                           | Only the signed-in `home_tz` item (Dev B's auth). **Search, three of the six FR-4 views and most of FR-15 are unblocked and unbuilt**                                                                                                                        |
+| Client     | Dev A | **P2 in progress**                                             | Search (FR-7) has landed: matching, ordering, the surface, and a destination off the board's title row. **Next: the three missing FR-4 views and the full-density month**         | Only the signed-in `home_tz` item (Dev B's auth). **Three of the six FR-4 views, reminders and most of FR-15 are unblocked and unbuilt**                                                                                                                     |
 | Platform   | Dev B | **P1 in progress**                                             | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged and now reviewed by both A and C                                                                          | Nothing on `openapi.yaml` — both sign-offs are in, but Dev A's asks for three changes (below); a fix to the `participant` RLS policy before the migration can be signed off (Dev C review below); Apple enrolment and live Supabase credentials (both human) |
 | Scheduling | Dev C | **P1 done; P2 first pass on `main`, wiring question answered** | Nothing blocking. [#31](https://github.com/tux1235/kairos/issues/31) resolved it: only the parser had a P2 caller and it is Dev A's build; the other two wait for P3/P4 by design | **Nothing** — but the queue is genuinely thin, which is a staffing question now rather than a blocked one                                                                                                                                                    |
 
@@ -65,39 +65,38 @@ never requested. See Open decisions.
 _Not created on GitHub yet. These are the agreed next units of work._
 
 **Client (Dev A)** — the shell, tokens, the day/week/month views, the editor, the **Tension**
-world, the wheels, event persistence, the appearance setting, the picker plane and the FR-12
-sentence parse are done, the review owed to Dev B is delivered, and the device pass is through
-with its one defect closed.
+world, the wheels, event persistence, the appearance setting, the picker plane, the FR-12
+sentence parse and **search (FR-7)** are done, the review owed to Dev B is delivered, and the
+device pass is through with its one defect closed.
 
-**⚠️ This stream was described here as entirely blocked on other people. It is not.** Three items
-on Dev A's own SSD §10 P2 line have no code at all — checked against the tree on 2026-09-07:
+**⚠️ This stream was described here as entirely blocked on other people. It is not.** Checked
+against the tree on 2026-09-07, three items on Dev A's own SSD §10 P2 line still have little or
+no code, and none of them is blocked:
 
-- **Search (FR-7): nothing exists.** No surface in `apps/mobile` or `packages/ui`.
-- **Reminders (FR-6): nothing exists.** No notification code anywhere.
 - **Views (FR-4): three of six.** `View3 = 'day' | 'week' | 'month'`. No 3-day, no agenda/list,
   no year — and `MonthView` truncates at `maxEventsPerCell = 3` with a "+N more" line and has
   **no full-density mode**, which FR-4 names as a competitor complaint (SSD §4, FR-4).
+- **Reminders (FR-6): nothing exists.** No notification code anywhere.
 - **Settings (FR-15): dark mode only.** First day of week, working hours, default alert times,
   week numbers and density control are all absent.
 
-None of the four is blocked on anyone. All four are on the P2 dogfood exit path.
-
-1. `[P2][FR-7]` **Search.** Local, full-text, offline, across events/notes/attendees. Pure client
-   work over `useCalendarEvents`; no contract and no other stream involved. First, because a
-   calendar you cannot search is not one the team will dogfood for a week.
-2. `[P2][FR-4]` **The three missing views, and the full-density month.** Agenda/list is the
-   cheapest and the highest dogfood value; full-density month is a named FR requirement, not
-   polish. Decide whether 3-day is a real view or the existing "week shows three days under
-   600dp" fallback promoted. Year is least urgent. Visual work goes through Impeccable.
-3. `[P2][FR-15]` **The rest of settings.** First day of week and week numbers are small
-   (`startOfWeekKey` already exists); density control depends on item 2; working hours and
+1. `[P2][FR-4]` **The three missing views, and the full-density month.** Agenda/list is the
+   cheapest and the highest dogfood value — and `SearchView`'s result row is the closest thing
+   the product has to an agenda row, so decide whether it is the same component before building
+   a second one. Full-density month is a named FR requirement, not polish. Decide whether 3-day
+   is a real view or the existing "week shows three days under 600dp" fallback promoted. Year is
+   least urgent. Visual work goes through Impeccable.
+2. `[P2][FR-15]` **The rest of settings.** First day of week and week numbers are small
+   (`startOfWeekKey` already exists); density control depends on item 1; working hours and
    default alert times are storage-only until FR-6 exists.
+3. `[P2][FR-6]` **Reminders.** The heaviest item — a native notification module, so an EAS
+   rebuild, and iOS is unreachable until the Apple enrolment. Sequenced here for that reason,
+   not because it is optional.
 
-Then, in order: `[P2][FR-6]` reminders (heaviest — a native module, so an EAS rebuild, and iOS is
-unreachable until the Apple enrolment); `[P2][NFR-9]` the write-failure banner (**not blocked** —
-it wants Tension's answer to "something is wrong", which is Dev A's own Impeccable work); and
-`[P1][FR-4]` render the signed-in user's `home_tz`, **the one genuinely blocked item**, waiting on
-Dev B's `/v1/me`.
+Then: `[P2][NFR-9]` the write-failure banner (**not blocked** — it wants Tension's answer to
+"something is wrong", which is Dev A's own Impeccable work, and it is the same surface the FR-12
+parse's missing undo needs); and `[P1][FR-4]` render the signed-in user's `home_tz`, **the one
+genuinely blocked item**, waiting on Dev B's `/v1/me`.
 
 **Platform (Dev B)**
 
@@ -222,13 +221,13 @@ pnpm --filter @kairos/core test          # time-zone golden files (NFR-3) + cove
 
 ## Verified green
 
-**738 tests, all passing** (`pnpm verify` = format + lint + typecheck + test; 10/10 turbo tasks).
+**773 tests, all passing** (`pnpm verify` = format + lint + typecheck + test; 10/10 turbo tasks).
 
 | Package              | Tests | Covers                                                                                                                                                                                                                                                                                               |
 | -------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/core`      | 346   | Time-zone/DST goldens, the RRULE engine, the 200+-case RFC 5545 suite (NFR-3's gate), civil dates, conflict detection/free-busy, the NL parser. 100% stmt/branch (98% until 2026-09-03 — closed the 5th-ordinal-BYDAY-doesn't-exist skip and the WKST/UNTIL parse-error paths). NFR-8's gate is 90%. |
-| `packages/ui`        | 229   | The views, week-start, a11y, **both benches**, theme, the editor and its docked picker plane, the wheels, the 44dp hit test.                                                                                                                                                                         |
-| `apps/mobile`        | 52    | The calendar screen: which view opens, paging, the edit loop, month → day, **and what survives a relaunch — the calendar and the appearance choice**.                                                                                                                                                |
+| `packages/ui`        | 254   | The views, week-start, a11y, **both benches**, theme, the editor and its docked picker plane, the wheels, the 44dp hit test, the FR-12 parse and **search — matching, diacritic folding, ordering and the surface**.                                                                                 |
+| `apps/mobile`        | 62    | The calendar screen: which view opens, paging, the edit loop, month → day, **what survives a relaunch — the calendar and the appearance choice** — and the search loop over the shell's one store.                                                                                                   |
 | `services/solver`    | 39    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle, the `[P4 prep]` benchmark fixtures.                                                                                                                                                                             |
 | `packages/db`        | 38    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                                                                                                                                                                                                                 |
 | `services/api`       | 24    | Routes, range validation, degraded health (solver and Supabase), 502 when the solver is down.                                                                                                                                                                                                        |
@@ -242,6 +241,13 @@ without it. CI also runs the OpenAPI breaking-change diff on any `openapi.yaml` 
 - **Run `pnpm install` after pulling.** New dependencies (`@supabase/supabase-js`,
   `@react-native-async-storage/async-storage`) make the owning package's whole suite fail to load
   with `Failed to load url …`. This has bitten on three pulls; try it first, not last.
+- **A stale `apps/mobile/.expo/types/router.d.ts` fails `typecheck` on any new route.** It is
+  generated, gitignored and **not regenerated by `expo start` or `build:web` on this machine**,
+  so after adding a screen under `app/` it still lists the old routes and `router.push('/new')`
+  is a type error against a route that demonstrably exists (the web export renders it). Delete
+  the file: with none present the typed-route helper falls back, which is also the state CI is
+  in, since `.expo/` never reaches it. Cost of the fallback: typed routes stop being checked
+  locally until something regenerates them.
 - **`pnpm format:check` fails on any checkout made before `.gitattributes` landed** (~86 files).
   Git stores LF but `eol=lf` governs future checkouts only. Fix is `pnpm format`, which leaves
   `git diff` clean. It is **per-checkout**, not fixed once.
@@ -307,6 +313,15 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
 - **Credential hygiene:** the `kairos.kalendar.app@gmail.com` password was pasted into an AI chat
   during Google OAuth setup — **rotate it.** The Google OAuth secret and the Apple `.p8` key
   belong in Supabase's dashboard and local `.env`, never in the repo.
+
+- **Search matches a substring, not a word.** `ana` finds `Banana`, and on a small local
+  calendar that is the forgiving behaviour a phone search box is expected to have. It becomes
+  wrong at a scale this client will not reach before ADR-002's SQLite arrives with its own FTS —
+  which is the point to revisit it, not before.
+- **The FR-7 result row and an FR-4 agenda row are the same row, and only one of them exists.**
+  `SearchView`'s `Result` is a title, a place, a day and a time on a hairline-divided row, which
+  is what an agenda/list view is made of. Whoever builds FR-4's agenda should extend it rather
+  than write a second one — or say plainly why they differ.
 
 **Verification gaps — what no test here can see**
 

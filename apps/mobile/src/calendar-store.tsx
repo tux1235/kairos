@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import { toEvent } from '@kairos/ui';
 import type { EventDraft, GridEvent } from '@kairos/ui';
 import { fixtureEvents } from './fixtures/calendar';
@@ -113,4 +114,28 @@ const EMPTY: StoredEvent[] = [];
 /** What a device that has never run Kairos opens on: the fixture calendar, made editable. */
 function seedEvents(): StoredEvent[] {
   return fixtureEvents.map((event) => ({ ...event, location: '', notes: '' }));
+}
+
+const CalendarStoreContext = createContext<CalendarStore | null>(null);
+
+/**
+ * One calendar for the whole shell.
+ *
+ * The hook above holds the device's events in React state, so two screens calling it hold two
+ * copies — and the moment the second one saves, the first is showing something that is no longer
+ * on the device. That became reachable when search grew an editor of its own: edit an event from
+ * a result, come back to the board, and the board would still be drawing the old one until it
+ * remounted. Reading the same store through a context is the smallest fix that makes the bug
+ * unreachable rather than merely unlikely.
+ */
+export function CalendarStoreProvider({ children }: { children: ReactNode }) {
+  const store = useCalendarEvents();
+  return <CalendarStoreContext.Provider value={store}>{children}</CalendarStoreContext.Provider>;
+}
+
+/** The shell's calendar. Throws outside the provider, because there is no sensible empty one. */
+export function useCalendarStore(): CalendarStore {
+  const store = useContext(CalendarStoreContext);
+  if (store === null) throw new Error('useCalendarStore outside CalendarStoreProvider');
+  return store;
 }

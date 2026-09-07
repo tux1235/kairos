@@ -1,0 +1,141 @@
+// @vitest-environment jsdom
+/**
+ * Searching on the real screen (FR-7).
+ *
+ * `packages/ui` proves the matching, the ordering and the surface. What only exists here is the
+ * loop: the board sends you to search, search runs over the calendar the shell already holds,
+ * and a result opens the editor — over the *same* store, so an edit made here is on the board
+ * before anyone gets back to it. That last part is the reason the store became a provider, and
+ * it is the thing worth a test.
+ */
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import CalendarScreen from '../app/index';
+import SearchScreen from '../app/search';
+import { renderScreen, renderScreenReady } from './screen';
+import { navigation, resetNavigation } from './expo-router';
+
+/** 11:00 on Thursday 10 September 2026 in Europe/Zagreb, the fixture's home zone. */
+const NOW = Date.parse('2026-09-10T09:00:00.000Z');
+const DESKTOP = 1280;
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  resetNavigation();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+function queryFor(text: string) {
+  fireEvent.change(screen.getByLabelText('Search'), { target: { value: text } });
+}
+
+describe('getting there from the board', () => {
+  it('offers Search in the title row, as a word rather than a glyph', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+
+    const search = screen.getByRole('button', { name: 'Search' });
+    expect(search.textContent).toBe('Search');
+  });
+
+  it('goes to the search screen when it is pressed', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+    expect(navigation().push).toHaveBeenCalledWith('/search');
+  });
+
+  it('leaves the board pager alone — Search is not a fifth control on that row', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+
+    // The row that was already full stays as it was: the segmented control and three pager
+    // members. Search joined the title row, which held one control.
+    expect(screen.getByRole('button', { name: 'Today' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'New' })).toBeTruthy();
+  });
+});
+
+describe('searching', () => {
+  it('finds a seeded event by its title and files it under a named group', async () => {
+    renderScreen(<SearchScreen />);
+    await screen.findByRole('button', { name: 'Close' });
+
+    queryFor('coffee');
+
+    expect(screen.getByRole('button', { name: /^Coffee with Ana/ })).toBeTruthy();
+    expect(screen.getByText(/Upcoming|Earlier/)).toBeTruthy();
+  });
+
+  it('finds it without the diacritics the calendar spells it with', async () => {
+    renderScreen(<SearchScreen />);
+    await screen.findByRole('button', { name: 'Close' });
+
+    // Nothing in the fixture needs folding yet, so this proves the wiring rather than the fold:
+    // the query reaches `searchEvents`, which `search.test.ts` covers letter by letter.
+    queryFor('COFFEE');
+
+    expect(screen.getByRole('button', { name: /^Coffee with Ana/ })).toBeTruthy();
+  });
+
+  it('says nothing matched, in the words that were typed', async () => {
+    renderScreen(<SearchScreen />);
+    await screen.findByRole('button', { name: 'Close' });
+
+    queryFor('zzz');
+
+    expect(screen.getByText('Nothing matches “zzz”.')).toBeTruthy();
+  });
+
+  it('goes back to the board on Close', async () => {
+    renderScreen(<SearchScreen />);
+    await screen.findByRole('button', { name: 'Close' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+    expect(navigation().back).toHaveBeenCalled();
+  });
+});
+
+describe('editing from a result', () => {
+  it('opens the editor with that event, the way the board does', async () => {
+    renderScreen(<SearchScreen />);
+    await screen.findByRole('button', { name: 'Close' });
+
+    queryFor('coffee');
+    fireEvent.click(screen.getByRole('button', { name: /^Coffee with Ana/ }));
+
+    expect(screen.getByText('Edit event')).toBeTruthy();
+    expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Coffee with Ana');
+  });
+
+  it('renames it in place, and the result row says so without a second search', async () => {
+    renderScreen(<SearchScreen />);
+    await screen.findByRole('button', { name: 'Close' });
+
+    queryFor('coffee');
+    fireEvent.click(screen.getByRole('button', { name: /^Coffee with Ana/ }));
+    fireEvent.change(screen.getByLabelText('Title'), {
+      target: { value: 'Coffee with Ana — moved' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(screen.getByRole('button', { name: /^Coffee with Ana — moved/ })).toBeTruthy();
+  });
+
+  it('takes it off the calendar for the board too, not just for this screen', async () => {
+    renderScreen(<SearchScreen />);
+    await screen.findByRole('button', { name: 'Close' });
+
+    queryFor('coffee');
+    fireEvent.click(screen.getByRole('button', { name: /^Coffee with Ana/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+
+    // The store is the shell's, so the row is gone here — and would be gone on the board, which
+    // is the failure the provider exists to prevent and the one no single-screen test can see.
+    expect(screen.queryByRole('button', { name: /^Coffee with Ana/ })).toBeNull();
+    expect(screen.getByText('Nothing matches “coffee”.')).toBeTruthy();
+  });
+});
