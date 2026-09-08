@@ -369,7 +369,7 @@ its radius**, which is how a continuing event reads as continuing rather than as
 
 `Text` · `Button` · `Segmented` · `Switch` · `TextField` · `Field` · `Sheet` · `Wheel` ·
 `DateTimeWheels` · `MonthView` · `TimeGridView` · `EventEditor` · `EventPicker` ·
-`WorkingHoursPicker`.
+`WorkingHoursPicker` · `AlertList` · `DefaultAlertsPicker`.
 
 ### Buttons
 
@@ -593,21 +593,71 @@ Whole hours only — a working day does not begin at 09:07, so a minute column w
 wrong answers. `Done` is quiet and commits nothing: the value has been the caller's since the
 wheel came to rest.
 
+### AlertList
+
+The one control in Kairos that holds **more than one answer at a time** (FR-6): an event may ask
+to be told twice, so the alerts are a list of rows rather than a wheel resting on a value. It
+appears on the editor's docked plane and, on the Settings sheet, as the default a new event starts
+with — one component, because a person setting the default is using the control they will meet
+again on the sheet.
+
+**A chosen row is a loaded member**: the `field` plate washed along its load, `onField` ink, set
+bold — the same "this one is on" the segmented control's live cell and the switch already carry.
+Not the wheel's accent band, which marks _the_ resting row: two bands stacked on adjacent rows
+read as one thick rule around a group rather than as two separate choices. State is ground, weight
+and `aria-checked`, never colour alone (NFR-6).
+
+Its rows are the wheel's rows — **44dp, and every one of them a button**, because a picker only a
+finger can spin is a picker a screen reader cannot use — and the group is capped at the wheel's
+own 220dp and scrolls past it, so the docked plane is the same size whichever picker opened it and
+the form behind it does not resize under the reader.
+
+**What an alert reads is derived from the offset, never from the setting that suggested it.** A
+timed event is offered minutes and hours; an all-day one is offered days, each landing at the hour
+the working day starts (FR-15) and each **saying that hour out loud** — `On the day, 09:00`. An
+all-day event begins at local midnight, so an alert measured plainly against its start would
+arrive at 23:45 the night before. The hour comes from the working day only when the list is
+_built_: an alert already chosen goes on meaning 09:00 after somebody moves their hours, because
+reading it back through the current setting would silently relabel every alert on the calendar.
+
+The editor's row collapses past the first alert into a count — `30 minutes before +1` — so it
+stays one line at 390dp, and announces all of them by name, because `+1` is a thing to look at
+rather than a thing to hear.
+
+### DefaultAlertsPicker
+
+The FR-15 default, on the `WorkingHoursPicker`'s construction: the whole content is the control,
+so no docked plane and nothing to strand, and `Done` commits nothing. **One kind of event at a
+time** — twelve 44dp rows would put the second half of the sheet past an edge, which is the nested
+scroller the plane exists to avoid — so the row that was pressed decides which list is shown, and
+the sheet's title says so too. The default is a **set**, exactly the shape an event's alerts are,
+which makes "no default" the empty set rather than a `None` row to be reasoned about.
+
 ### The Settings screen
 
-Three groups divided by rule and not by heading, which is how this world separates one thing from
-another: the calendar's shape (first day of week, working hours, week numbers), appearance, and
-what the client currently _is_ — the two zones and the data source, which are not settings at all
-and get a rule rather than a caption explaining that they cannot be pressed. **A caption belongs
-to the row above it**, so a row with one closes its group without a rule; that is what orders the
-three shape rows rather than taste. The working-hours row is a **reading that is its own control**
-— the editor's disclosure, in the cord, with no chevron beside it. The list scrolls: seven rows
-clear a 780dp phone today and do not clear one at the top of the OS font scale.
+Four groups divided by rule and not by heading, which is how this world separates one thing from
+another: the calendar's shape (first day of week, working hours, week numbers), reminders,
+appearance, and what the client currently _is_ — the two zones and the data source, which are not
+settings at all and get a rule rather than a caption explaining that they cannot be pressed. **A
+caption belongs to the row above it**, so a row with one closes its group without a rule; that is
+what orders the shape rows rather than taste. The working-hours and default-alert rows are
+**readings that are their own control** — the editor's disclosure, in the cord, with no chevron
+beside them. The list scrolls: seven rows cleared a 780dp phone before reminders were on it, and
+ten do not clear one at the top of the OS font scale.
 
-**Density is not on this screen**, and neither are default alert times. Density lives on the view
-plane under Month — one stored value with one disclosure, beside the control that chooses the view
-it belongs to. Alert times ship with FR-6, because a picker storing a time no code reads is a
-control that says it does something it does not.
+**The reminders group ends with a row saying whether an alert will arrive at all**, and that line
+is the reason the group could ship. Two defaults a phone has refused permission for would be
+controls quietly setting nothing. So the OS permission is a row like any other with the way out of
+it beside it — an `Allow` button while the answer can still change, the plain sentence a browser
+deserves when it cannot — and when the answer is yes, the caption becomes the one measurement on
+the screen: how many alerts are actually waiting. The controls stay usable in every state, because
+the event still records what was asked for even where nothing will deliver it.
+
+**Density is still not on this screen.** It lives on the view plane under Month — one stored value
+with one disclosure, beside the control that chooses the view it belongs to. Nor are FR-6's other
+three clauses: quiet hours has no answer yet to what an alert inside the window does, arrival
+alerts need a geocoder and a background-location permission, and a daily agenda push needs its
+text worked out at the moment it fires, which a local notification cannot do.
 
 ## Do's and Don'ts
 

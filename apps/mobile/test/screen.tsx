@@ -5,7 +5,9 @@ import { ThemeProvider } from '@kairos/ui';
 import { SettingsProvider } from '../src/calendar-settings';
 import { DEFAULT_SETTINGS } from '../src/settings-storage';
 import { CalendarStoreProvider } from '../src/calendar-store';
+import { RemindersProvider } from '../src/reminder-scheduler';
 import type { CalendarSettings } from '../src/settings-storage';
+import type { ReminderPermission } from '../src/reminders';
 
 /** Roughly a notched phone: the screen reads `insets.top`, so it cannot be zero everywhere. */
 const INSETS = { top: 47, left: 0, right: 0, bottom: 34 };
@@ -27,8 +29,17 @@ const INSETS = { top: 47, left: 0, right: 0, bottom: 34 };
  * this harness differs from the shell. In the app the provider draws nothing until the device
  * answers; here the answer is the test's, so a screen is on screen from the first commit and a
  * test that is about the week start can start from the week start it means.
+ *
+ * `RemindersProvider` is given its permission for the same reason, and defaults to the answer a
+ * phone that has never been asked gives — so the Settings screen's Allow button is what a test
+ * meets unless it says otherwise.
  */
-export function renderScreen(ui: ReactElement, width = 1280, settings = DEFAULT_SETTINGS) {
+export function renderScreen(
+  ui: ReactElement,
+  width = 1280,
+  settings = DEFAULT_SETTINGS,
+  permission: ReminderPermission = 'undetermined',
+) {
   setViewportWidth(width);
   return render(
     <SafeAreaProvider
@@ -36,7 +47,9 @@ export function renderScreen(ui: ReactElement, width = 1280, settings = DEFAULT_
     >
       <ThemeProvider initial="light" systemScheme="light">
         <SettingsProvider initial={settings}>
-          <CalendarStoreProvider>{ui}</CalendarStoreProvider>
+          <CalendarStoreProvider>
+            <RemindersProvider initialPermission={permission}>{ui}</RemindersProvider>
+          </CalendarStoreProvider>
         </SettingsProvider>
       </ThemeProvider>
     </SafeAreaProvider>,
@@ -76,8 +89,9 @@ export async function renderScreenReady(
   ui: ReactElement,
   width = 1280,
   settings?: CalendarSettings,
+  permission?: ReminderPermission,
 ) {
-  const result = renderScreen(ui, width, settings);
+  const result = renderScreen(ui, width, settings, permission);
   await screen.findByRole('button', { name: 'New' });
   return result;
 }

@@ -422,3 +422,72 @@ describe('typing an event as a sentence', () => {
     expect((onChange.mock.calls[0]![0] as EventDraft).allDay).toBe(false);
   });
 });
+
+describe('alerts (FR-6)', () => {
+  it('closes the timing group with a row that reads None until one is asked for', () => {
+    open(newDraft());
+
+    expect(reading('Alerts', 'None')).toBeTruthy();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('discloses the same docked plane the wheels use, rather than growing the row', () => {
+    open(newDraft());
+
+    fireEvent.click(reading('Alerts', 'None'));
+    // The plane names what it sets, because on a short sheet the row that opened it has
+    // scrolled away — the whole reason the plane is docked rather than inline. So the word is
+    // now on screen twice: once as the row's own name, once as the plane's title.
+    expect(screen.getAllByText('Alerts')).toHaveLength(2);
+    expect(screen.getByRole('checkbox', { name: 'Alerts, 10 minutes before' })).toBeTruthy();
+  });
+
+  it('reports the alert pressed without holding it, like every other row', () => {
+    const { onChange } = open(newDraft());
+
+    fireEvent.click(reading('Alerts', 'None'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Alerts, 30 minutes before' }));
+
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ alerts: [30] }));
+  });
+
+  it('collapses more than one for the eye and names them all for the ear', () => {
+    open({ ...newDraft(), alerts: [10, 1440] });
+
+    // The row is one line at 390dp; the accessible name is not a line at all.
+    expect(screen.getByText('10 minutes before +1')).toBeTruthy();
+    expect(reading('Alerts', '10 minutes before, 1 day before')).toBeTruthy();
+  });
+
+  it('offers an all-day event days at a stated hour, not minutes before midnight', () => {
+    open({ ...newDraft(), allDay: true }, { workingStartHour: 7 });
+
+    fireEvent.click(reading('Alerts', 'None'));
+    expect(screen.getByRole('checkbox', { name: 'Alerts, On the day, 07:00' })).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: 'Alerts, 10 minutes before' })).toBeNull();
+  });
+
+  it('stays open across the all-day switch, unlike the two clock rows', () => {
+    // Day and Alerts exist on both kinds of event, so neither is closed by the switch. Starts
+    // and Ends are not on the sheet at all once it is thrown, so they have to be.
+    const draft = { ...newDraft(), alerts: [30] };
+    const { rerender } = openFor(draft);
+
+    fireEvent.click(reading('Alerts', '30 minutes before'));
+    rerender({ ...draft, allDay: true, alerts: [-540] });
+
+    expect(screen.getByRole('checkbox', { name: 'Alerts, On the day, 09:00' })).toBeTruthy();
+  });
+
+  it('moves the alerts onto offsets an all-day event can have, rather than dropping them', () => {
+    // 30 minutes before local midnight is 23:30 the night before, which is nothing anyone
+    // chose. The nearest thing an all-day event can mean is "on the day".
+    const { onChange } = open({ ...newDraft(), alerts: [30] });
+
+    fireEvent.click(screen.getByRole('switch', { name: 'All-day' }));
+
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ allDay: true, alerts: [-540] }),
+    );
+  });
+});

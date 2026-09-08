@@ -76,7 +76,8 @@ export function parseStoredEvents(raw: string | null): StoredEvent[] | null {
     return null;
   }
   if (!Array.isArray(parsed)) return null;
-  return parsed.every(isStoredEvent) ? parsed : null;
+  if (!parsed.every(isStoredEvent)) return null;
+  return parsed.map(withAlerts);
 }
 
 function isStoredEvent(value: unknown): value is StoredEvent {
@@ -92,6 +93,22 @@ function isStoredEvent(value: unknown): value is StoredEvent {
     typeof event.location === 'string' &&
     typeof event.notes === 'string'
   );
+}
+
+/**
+ * An event read back from a device that predates alerts, given the field it is missing.
+ *
+ * **Not part of `isStoredEvent`, deliberately.** A blob that fails the check is discarded whole,
+ * and a calendar written before FR-6 has no `alerts` on any of its events — so requiring the
+ * field would have wiped the calendar of every dogfooding phone the moment this shipped, which
+ * is the one failure NFR-2 cannot have. Absent means none, the way it does in
+ * `settings-storage.ts`, and the key stays `v1` because nothing needs migrating: a field with a
+ * correct answer when it is missing is not a shape change.
+ */
+function withAlerts(event: StoredEvent): StoredEvent {
+  const alerts = (event as { alerts?: unknown }).alerts;
+  if (!Array.isArray(alerts)) return { ...event, alerts: [] };
+  return { ...event, alerts: alerts.filter((offset): offset is number => Number.isFinite(offset)) };
 }
 
 /** The prefix on an id this client minted, as opposed to one that came from the seed. */

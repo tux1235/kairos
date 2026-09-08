@@ -19,6 +19,19 @@ import type { WeekStart, WorkingHours } from '@kairos/ui';
 /** Versioned for the same reason `kairos.events.v1` is: a shape change is a new key. */
 export const SETTINGS_KEY = 'kairos.settings.v1';
 
+/**
+ * The alerts a new event starts with (FR-15's sixth setting), one set per kind of event.
+ *
+ * A **set** rather than one time, because an event may carry several alerts and the default is
+ * the same shape an event's alerts are — so "no default" is the empty set rather than a `None`
+ * value that has to be reasoned about separately. Offsets are signed minutes before the start,
+ * the unit `alerts.ts` defines.
+ */
+export interface DefaultAlerts {
+  timed: number[];
+  allDay: number[];
+}
+
 export interface CalendarSettings {
   /** 0 = Sunday, 1 = Monday. What the month grid, the year and the week view start on. */
   weekStartsOn: WeekStart;
@@ -26,6 +39,8 @@ export interface CalendarSettings {
   weekNumbers: boolean;
   /** When the working day starts and ends, in the viewer's own zone. */
   workingHours: WorkingHours;
+  /** What a new event's alerts start as (FR-6, FR-15). */
+  defaultAlerts: DefaultAlerts;
 }
 
 /**
@@ -39,6 +54,11 @@ export const DEFAULT_SETTINGS: CalendarSettings = {
   weekStartsOn: 1,
   weekNumbers: false,
   workingHours: DEFAULT_WORKING_HOURS,
+  // Ten minutes before a timed event, and nothing for an all-day one. A meeting is a thing you
+  // have to arrive at, so a warning is the useful default; an all-day event is a fact about the
+  // day rather than an appointment, and a push about every one of them is the noise that makes
+  // people turn a calendar's notifications off altogether. Both are one press from the other.
+  defaultAlerts: { timed: [10], allDay: [] },
 };
 
 /** The stored settings, with a default in place of anything missing or unreadable. */
@@ -88,7 +108,31 @@ export function parseSettings(raw: string | null): CalendarSettings {
     weekNumbers:
       typeof stored.weekNumbers === 'boolean' ? stored.weekNumbers : DEFAULT_SETTINGS.weekNumbers,
     workingHours: parseWorkingHours(stored.workingHours),
+    defaultAlerts: parseDefaultAlerts(stored.defaultAlerts),
   };
+}
+
+/**
+ * The stored default alerts, made into two sets of real offsets.
+ *
+ * Each list is filtered rather than rejected: one bad entry in a hand-edited blob should cost
+ * that entry, not the whole setting. Sorted and de-duplicated on the way in for the reason
+ * `toggleAlert` does it on the way through — two devices that were told the same thing must
+ * read the same way.
+ */
+function parseDefaultAlerts(value: unknown): DefaultAlerts {
+  if (typeof value !== 'object' || value === null) return DEFAULT_SETTINGS.defaultAlerts;
+  const stored = value as Record<string, unknown>;
+  return {
+    timed: parseAlertList(stored.timed, DEFAULT_SETTINGS.defaultAlerts.timed),
+    allDay: parseAlertList(stored.allDay, DEFAULT_SETTINGS.defaultAlerts.allDay),
+  };
+}
+
+function parseAlertList(value: unknown, fallback: number[]): number[] {
+  if (!Array.isArray(value)) return [...fallback];
+  const offsets = value.filter((offset): offset is number => Number.isFinite(offset));
+  return [...new Set(offsets)].sort((a, b) => a - b);
 }
 
 /**

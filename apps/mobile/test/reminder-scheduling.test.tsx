@@ -1,0 +1,156 @@
+// @vitest-environment jsdom
+/**
+ * Reminders reaching the OS (FR-6) — the seam between the plan and the phone.
+ *
+ * `reminders.test.ts` settles *what* should be scheduled. This file is about *when* the app
+ * bothers: nothing without permission, everything again when the calendar changes, and — the
+ * one that matters most — the old alerts taken down before the new ones go up, because an alert
+ * for an event that has been deleted is the failure people remember about a calendar.
+ *
+ * The calendar is driven through the store rather than through the board, because what is under
+ * test is the provider's reaction to a change and not the screen that causes one; the board's
+ * own edit loop is `calendar-screen.test.tsx`.
+ *
+ * `expo-notifications` is stubbed by `vitest.config.ts`; only the platform is substituted, so
+ * `src/notifications.ts` still does all of its own work.
+ */
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import { draftFromEvent } from '@kairos/ui';
+import { CalendarStoreProvider, useCalendarStore } from '../src/calendar-store';
+import { RemindersProvider, useReminders } from '../src/reminder-scheduler';
+import { EVENTS_KEY } from '../src/event-storage';
+import { notificationState } from './expo-notifications';
+import type { StoredEvent } from '../src/calendar-store';
+
+afterEach(cleanup);
+
+const HOUR = 3_600_000;
+
+/** An event far enough out that its alerts are always still ahead of the test clock. */
+function soon(over: Partial<StoredEvent> = {}): StoredEvent {
+  const startMs = Date.now() + 48 * HOUR;
+  return {
+    id: 'e1',
+    title: 'Coffee with Ana',
+    startMs,
+    endMs: startMs + 30 * 60_000,
+    allDay: false,
+    colour: '#3B82F6',
+    location: '',
+    notes: '',
+    alerts: [10, 60],
+    ...over,
+  };
+}
+
+/** Plain DOM buttons: the calendar is the subject here, not any screen that edits one. */
+function Controls() {
+  const store = useCalendarStore();
+  const reminders = useReminders();
+  return (
+    <>
+      <button type="button" onClick={() => store.remove('e1')}>
+        remove
+      </button>
+      <button
+        type="button"
+        onClick={() => store.save(draftFromEvent(soon({ id: 'e2' }), '', '', [10]))}
+      >
+        add
+      </button>
+      <output>{store.ready ? 'ready ' + reminders.scheduled : 'reading'}</output>
+    </>
+  );
+}
+
+function launch(events: StoredEvent[]) {
+  localStorage.setItem(EVENTS_KEY, JSON.stringify(events));
+  return render(
+    <CalendarStoreProvider>
+      <RemindersProvider>
+        <Controls />
+      </RemindersProvider>
+    </CalendarStoreProvider>,
+  );
+}
+
+/** The identifiers currently pending, which is the whole of what the OS was told. */
+function pending(): string[] {
+  return notificationState.scheduled.map((request) => request.identifier ?? '');
+}
+
+describe('without permission', () => {
+  it('schedules nothing, however many alerts the calendar carries', async () => {
+    launch([soon()]);
+
+    await waitFor(() => expect(notificationState.cancels).toBeGreaterThan(0));
+    expect(pending()).toEqual([]);
+  });
+
+  it('never asks on its own — the permission is read, and asking is a press', async () => {
+    launch([soon()]);
+
+    await waitFor(() => expect(notificationState.cancels).toBeGreaterThan(0));
+    expect(notificationState.asked).toBe(false);
+  });
+});
+
+describe('with permission', () => {
+  it('lays down one notification per alert, soonest first', async () => {
+    notificationState.permission = { granted: true, canAskAgain: false };
+    launch([soon()]);
+
+    // An hour before fires before ten minutes before — the plan is in delivery order, which is
+    // the order the 60-notification cap has to be taken from.
+    await waitFor(() => expect(pending()).toEqual(['e1@60', 'e1@10']));
+  });
+
+  it('says what the event is and when, in the one clock', async () => {
+    notificationState.permission = { granted: true, canAskAgain: false };
+    launch([soon()]);
+
+    await waitFor(() => expect(notificationState.scheduled).toHaveLength(2));
+    expect(notificationState.scheduled[0]!.content.title).toBe('Coffee with Ana');
+    expect(notificationState.scheduled[0]!.content.body).toMatch(/\d\d:\d\d – \d\d:\d\d$/);
+  });
+
+  it('carries the event id, so a tap can eventually open the right event', async () => {
+    notificationState.permission = { granted: true, canAskAgain: false };
+    launch([soon()]);
+
+    await waitFor(() => expect(notificationState.scheduled).toHaveLength(2));
+    expect(notificationState.scheduled[0]!.content.data).toEqual({ eventId: 'e1' });
+  });
+
+  it('reports how many are waiting, which is the only way to check the feature works', async () => {
+    notificationState.permission = { granted: true, canAskAgain: false };
+    launch([soon()]);
+
+    await waitFor(() => expect(screen.getByText('ready 2')).toBeTruthy());
+  });
+
+  it('lays the whole plan down again when an event is added', async () => {
+    notificationState.permission = { granted: true, canAskAgain: false };
+    launch([soon()]);
+    await waitFor(() => expect(pending()).toHaveLength(2));
+    const cancelsBefore = notificationState.cancels;
+
+    fireEvent.click(screen.getByText('add'));
+
+    await waitFor(() => expect(notificationState.cancels).toBeGreaterThan(cancelsBefore));
+    await waitFor(() => expect(pending()).toEqual(['e1@60', 'e1@10', 'e2@10']));
+  });
+
+  it('leaves nothing pending for an event that has been deleted', async () => {
+    // The alert for a deleted event is the one a calendar must never deliver, and cancelling
+    // everything before each plan is what makes that unreachable rather than merely handled.
+    notificationState.permission = { granted: true, canAskAgain: false };
+    launch([soon()]);
+    await waitFor(() => expect(pending()).toHaveLength(2));
+
+    fireEvent.click(screen.getByText('remove'));
+
+    await waitFor(() => expect(pending()).toEqual([]));
+  });
+});

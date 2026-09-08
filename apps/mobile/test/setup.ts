@@ -1,4 +1,5 @@
 import { beforeEach } from 'vitest';
+import { notificationState } from './expo-notifications';
 
 /**
  * A fresh device for every test.
@@ -13,4 +14,7 @@ import { beforeEach } from 'vitest';
  */
 beforeEach(() => {
   if (typeof localStorage !== 'undefined') localStorage.clear();
+  // Same reason, one layer down: the notification stub is a module, so an alert scheduled in
+  // one test is still pending in the next unless it is taken down here.
+  notificationState.reset();
 });

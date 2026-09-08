@@ -9,6 +9,8 @@ import { localId, nextLocalCounter, readEvents, writeEvents } from './event-stor
 export interface StoredEvent extends GridEvent {
   location: string;
   notes: string;
+  /** When to be told about it (FR-6): signed minutes before `startMs`, per `alerts.ts`. */
+  alerts: number[];
 }
 
 export interface CalendarStore {
@@ -85,6 +87,7 @@ export function useCalendarEvents(): CalendarStore {
         ...toEvent(draft, id),
         location: draft.location.trim(),
         notes: draft.notes.trim(),
+        alerts: [...draft.alerts],
       };
       commit((current) => {
         const index = current.findIndex((event) => event.id === saved.id);
@@ -113,7 +116,7 @@ const EMPTY: StoredEvent[] = [];
 
 /** What a device that has never run Kairos opens on: the fixture calendar, made editable. */
 function seedEvents(): StoredEvent[] {
-  return fixtureEvents.map((event) => ({ ...event, location: '', notes: '' }));
+  return fixtureEvents.map((event) => ({ ...event, location: '', notes: '', alerts: [] }));
 }
 
 const CalendarStoreContext = createContext<CalendarStore | null>(null);
