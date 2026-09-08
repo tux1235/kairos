@@ -14,12 +14,13 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CalendarScreen from '../app/index';
+import { DEFAULT_SETTINGS } from '../src/settings-storage';
 import { renderScreenReady, shownDayKeys } from './screen';
 
 /** 11:00 on Thursday 10 September 2026 in Europe/Zagreb, the fixture's home zone. */
 const NOW = Date.parse('2026-09-10T09:00:00.000Z');
 const TODAY = '2026-09-10';
-/** The Monday of that week: `WEEK_STARTS_ON` is 1 until FR-15 makes it a setting. */
+/** The Monday of that week — the default first day of the week, and now a setting (FR-15). */
 const WEEK_START = '2026-09-07';
 
 /** A phone and a desktop. The week is seven days on both, which is what these two now guard. */
@@ -472,5 +473,57 @@ describe('the board header on a small phone', () => {
       expect(screen.getByRole('button', { name })).toBeTruthy();
     }
     expect(shownDayKeys()).toHaveLength(7);
+  });
+});
+
+describe('the settings the board reads (FR-15)', () => {
+  it('starts the week on the day the setting names', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP, {
+      ...DEFAULT_SETTINGS,
+      weekStartsOn: 0,
+    });
+
+    // The Sunday before the Monday every other test in this file opens on.
+    expect(shownDayKeys()[0]).toBe('2026-09-06');
+  });
+
+  it('starts a month grid on that day too', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP, {
+      ...DEFAULT_SETTINGS,
+      weekStartsOn: 0,
+    });
+    switchTo('Month');
+
+    // September 2026 opens on a Tuesday, so a Sunday-start grid leads with 30 August.
+    expect(shownDayKeys()[0]).toBe('2026-08-30');
+  });
+
+  it('draws no week numbers in the month until they are asked for', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    switchTo('Month');
+
+    expect(screen.queryAllByLabelText(/^Week \d+$/)).toHaveLength(0);
+  });
+
+  it('draws one per row when they are', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP, {
+      ...DEFAULT_SETTINGS,
+      weekNumbers: true,
+    });
+    switchTo('Month');
+
+    expect(screen.queryAllByLabelText(/^Week \d+$/)).toHaveLength(6);
+  });
+
+  it('opens a new event at the hour the working day starts', async () => {
+    // The New button has no time under the finger. It used to reach for a 09:00 constant, which
+    // gave a person whose day starts at 07:00 an event three hours after they got in.
+    await renderScreenReady(<CalendarScreen />, DESKTOP, {
+      ...DEFAULT_SETTINGS,
+      workingHours: { startHour: 7, endHour: 15 },
+    });
+    press('New');
+
+    expect(screen.getByRole('button', { name: /^Start time, / }).textContent).toBe('07:00');
   });
 });

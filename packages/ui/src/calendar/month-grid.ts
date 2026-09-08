@@ -134,3 +134,39 @@ export function buildMonthGrid(options: BuildMonthGridOptions): MonthGrid {
 
   return { year, month, timeZone, weekStartsOn, weeks };
 }
+
+/**
+ * The ISO 8601 week number a civil date falls in, `1`–`53`.
+ *
+ * ISO rather than any of the other numberings, because it is the one a European calendar means
+ * by "week 37" and the one every other tool the user reads a week number in — a timetable, a
+ * rota, a spreadsheet — is counting in. Its rule is that a week belongs to the year holding its
+ * **Thursday**, which is why the first days of January can read `53` and the last days of
+ * December can read `01`.
+ *
+ * The arithmetic is day numbers, not dates: no zone is involved, and none may be. A week number
+ * is a property of the civil calendar the grid is already drawn in.
+ */
+export function isoWeekNumber(year: number, month: number, day: number): number {
+  const dayNumber = civilDayNumber(year, month, day);
+  // ISO counts Monday as 1 and Sunday as 7; `civilAt` counts Sunday as 0.
+  const weekday = civilAt(dayNumber).weekday;
+  const thursday = civilAt(dayNumber + 4 - (weekday === 0 ? 7 : weekday));
+  const firstOfIsoYear = civilDayNumber(thursday.year, 1, 1);
+  return (
+    Math.floor((civilDayNumber(thursday.year, thursday.month, thursday.day) - firstOfIsoYear) / 7) +
+    1
+  );
+}
+
+/**
+ * Which cell of a row is its Monday — the day whose ISO week number the whole row carries.
+ *
+ * A row is seven consecutive days, so exactly one of them is a Monday, and it is at a fixed
+ * index: the row that starts on Monday has it first, the row that starts on Sunday has it
+ * second. Taking the row's *first* cell instead would number a Sunday-start grid a week early
+ * for every row, because that Sunday belongs to the ISO week that has just ended.
+ */
+export function mondayIndex(weekStartsOn: WeekStart): number {
+  return (1 - weekStartsOn + 7) % 7;
+}

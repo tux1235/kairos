@@ -4,6 +4,7 @@ import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text, spacing, useTheme } from '@kairos/ui';
 import { AppearanceProvider } from '../src/appearance';
+import { SettingsProvider } from '../src/calendar-settings';
 import { CalendarStoreProvider } from '../src/calendar-store';
 
 /**
@@ -17,17 +18,25 @@ import { CalendarStoreProvider } from '../src/calendar-store';
  * a search result would leave the board drawing the old one.
  *
  * `AppearanceProvider` sits above everything, so the day and night benches are one switch away
- * for every screen — and so the switch is still where it was left after a restart (FR-15). Tabs
- * are labelled, not icon-only, so the destination never depends on recognising a glyph (NFR-6) —
- * and the labels are tracked uppercase, the way every other control in the product names itself.
+ * for every screen — and so the switch is still where it was left after a restart (FR-15).
+ * `SettingsProvider` is the rest of FR-15 on the same footing: the board reads the week start
+ * and the working day, the Settings screen writes them, and one store is what keeps the two
+ * screens showing the same calendar. Each of the three gates its children on a storage read, so
+ * they land one after another rather than at once — three reads on a cold start that is loading
+ * a bundle anyway, against a board that would otherwise be drawn on the wrong Monday first.
+ *
+ * Tabs are labelled, not icon-only, so the destination never depends on recognising a glyph
+ * (NFR-6) — and the labels are tracked uppercase, the way every other control names itself.
  */
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
       <AppearanceProvider>
-        <CalendarStoreProvider>
-          <Shell />
-        </CalendarStoreProvider>
+        <SettingsProvider>
+          <CalendarStoreProvider>
+            <Shell />
+          </CalendarStoreProvider>
+        </SettingsProvider>
       </AppearanceProvider>
     </SafeAreaProvider>
   );

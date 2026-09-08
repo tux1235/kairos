@@ -48,11 +48,11 @@ ADR-001, ADR-002 and ADR-004 written but **not ratified**.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                         | Now working on                                                                                                                                                                              | Blocked by                                                                                                                                                                                                                                                   |
-| ---------- | ----- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Client     | Dev A | **P2 in progress**                                             | **FR-4 is complete: all six views ship** — 3-day, agenda and year built, the month has its full-density mode, and the switcher is a plane. **Next: the rest of FR-15, then FR-6 reminders** | Only the signed-in `home_tz` item (Dev B's auth). **Reminders and most of FR-15 are unblocked and unbuilt**                                                                                                                                                  |
-| Platform   | Dev B | **P1 in progress**                                             | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged and now reviewed by both A and C                                                                                    | Nothing on `openapi.yaml` — both sign-offs are in, but Dev A's asks for three changes (below); a fix to the `participant` RLS policy before the migration can be signed off (Dev C review below); Apple enrolment and live Supabase credentials (both human) |
-| Scheduling | Dev C | **P1 done; P2 first pass on `main`, wiring question answered** | Nothing blocking. [#31](https://github.com/tux1235/kairos/issues/31) resolved it: only the parser had a P2 caller and it is Dev A's build; the other two wait for P3/P4 by design           | **Nothing** — but the queue is genuinely thin, which is a staffing question now rather than a blocked one                                                                                                                                                    |
+| Stream     | Owner | Status                                                         | Now working on                                                                                                                                                                                           | Blocked by                                                                                                                                                                                                                                                   |
+| ---------- | ----- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Client     | Dev A | **P2 in progress**                                             | **FR-15 is complete but for one item**: first day of week, week numbers and working hours ship as stored settings the board reads; default alert times wait for FR-6 by design. **Next: FR-6 reminders** | Only the signed-in `home_tz` item (Dev B's auth). **Reminders are unblocked and unbuilt, and are the last of Dev A's own P2 line**                                                                                                                           |
+| Platform   | Dev B | **P1 in progress**                                             | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged and now reviewed by both A and C                                                                                                 | Nothing on `openapi.yaml` — both sign-offs are in, but Dev A's asks for three changes (below); a fix to the `participant` RLS policy before the migration can be signed off (Dev C review below); Apple enrolment and live Supabase credentials (both human) |
+| Scheduling | Dev C | **P1 done; P2 first pass on `main`, wiring question answered** | Nothing blocking. [#31](https://github.com/tux1235/kairos/issues/31) resolved it: only the parser had a P2 caller and it is Dev A's build; the other two wait for P3/P4 by design                        | **Nothing** — but the queue is genuinely thin, which is a staffing question now rather than a blocked one                                                                                                                                                    |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C is unassigned.** `.github/CODEOWNERS`
 still uses `@dev-a`/`@dev-b`/`@dev-c` placeholders, which assign nobody — which is why review is
@@ -65,32 +65,39 @@ never requested. See Open decisions.
 _Not created on GitHub yet. These are the agreed next units of work._
 
 **Client (Dev A)** — the shell, tokens, **all six FR-4 views**, the editor, the **Tension** world,
-the wheels, event persistence, the appearance setting, the picker plane, the FR-12 sentence parse
-and search (FR-7) are done, the review owed to Dev B is delivered, and the device pass is through
-with its one defect closed.
+the wheels, event persistence, the picker plane, the FR-12 sentence parse, search (FR-7) and
+**FR-15 but for one item** are done, the review owed to Dev B is delivered, and the device pass is
+through with its one defect closed.
 
-**FR-4 closed on 2026-09-07.** 3-day is a real view (it does not snap — three days is a window
-moved over the calendar); agenda lists the anchored month grouped by day, over the row search
-already had; year is twelve mini-months two across, where a month is the target and a day is not.
-`MonthView` has its full-density mode, and the switcher is a plane rather than a segmented
-control, because six named views do not fit a control row at 390dp. Month density lives on that
-plane, under Month. All three direction decisions were the owner's, through Impeccable `shape`.
+**FR-4 closed on 2026-09-07.** Six views, and a switcher that is a plane rather than a segmented
+control because six names do not fit a control row at 390dp. The reasoning is in `DESIGN.md`.
+
+**FR-15 closed on 2026-09-08, bar its sixth setting.** The week's shape and the working day are
+now stored settings (`kairos.settings.v1`) read through `SettingsProvider`, which sits above the
+tabs the way the calendar store does so the board and Settings cannot disagree: first day of week
+(the board re-snaps a week already on screen when it changes), ISO week numbers in a 26dp month
+gutter taken from each row's Monday, and working hours on two hour wheels — which replaced
+`NEW_EVENT_MINUTE`, the 09:00 the New button used to reach for. **Default alert times were
+deliberately not built**: nothing in the client can fire a notification until FR-6, and a picker
+storing a time no code reads is a control that lies. Density stays on the view plane. Direction
+through Impeccable `shape`; the owner took all three decisions.
 
 What is left on Dev A's own SSD §10 P2 line, neither of them blocked:
 
-- **Reminders (FR-6): nothing exists.** No notification code anywhere.
-- **Settings (FR-15): dark mode only.** First day of week, working hours, default alert times and
-  week numbers are absent. Density is done but lives on the view plane, not in settings.
+- **Reminders (FR-6): nothing exists.** No notification code anywhere — and FR-15's last setting
+  is inside it.
+- **NFR-9 has nowhere to say a write failed**, which is now the only silent failure left.
 
-1. `[P2][FR-15]` **The rest of settings.** First day of week and week numbers are small
-   (`startOfWeekKey` already exists, and `WEEK_STARTS_ON` is a constant in `app/index.tsx`
-   waiting to become one); working hours and default alert times are storage-only until FR-6
-   exists. Working hours would also replace `NEW_EVENT_MINUTE`, the 09:00 the New button uses.
-2. `[P2][FR-6]` **Reminders.** The heaviest item — a native notification module, so an EAS
-   rebuild, and iOS is unreachable until the Apple enrolment. Sequenced here for that reason,
-   not because it is optional.
-3. `[P2][NFR-9]` **The write-failure banner**, with the FR-12 parse's missing undo. One designed
-   surface answers both — see the debt register.
+1. `[P2][FR-6]` **Reminders**, and the default alert times that ship with them. The heaviest item
+   — a native notification module, so an EAS rebuild, and iOS is unreachable until the Apple
+   enrolment. Sequenced first now because it is the last of Dev A's P2 line, not because it got
+   easier.
+2. `[P2][NFR-9]` **The write-failure banner**, with the FR-12 parse's missing undo. One designed
+   surface answers both — see the debt register. `writeSettings` is now a third caller that
+   swallows a failure silently.
+3. `[P2]` **A device pass over what P2 added since the last one** — the picker plane, the six
+   views, search, and now the settings: the week gutter at 390dp and the working-hours wheels
+   have been measured and reasoned about, never touched.
 
 Then: `[P1][FR-4]` render the signed-in user's `home_tz`, **the one genuinely blocked item**,
 waiting on Dev B's `/v1/me`.
@@ -218,17 +225,17 @@ pnpm --filter @kairos/core test          # time-zone golden files (NFR-3) + cove
 
 ## Verified green
 
-**858 tests, all passing** (`pnpm verify` = format + lint + typecheck + test; 10/10 turbo tasks).
+**905 tests, all passing** (`pnpm verify` = format + lint + typecheck + test; 10/10 turbo tasks).
 
-| Package              | Tests | Covers                                                                                                                                                                                                                                                                                               |
-| -------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/core`      | 346   | Time-zone/DST goldens, the RRULE engine, the 200+-case RFC 5545 suite (NFR-3's gate), civil dates, conflict detection/free-busy, the NL parser. 100% stmt/branch (98% until 2026-09-03 — closed the 5th-ordinal-BYDAY-doesn't-exist skip and the WKST/UNTIL parse-error paths). NFR-8's gate is 90%. |
-| `packages/ui`        | 323   | **All six FR-4 views** — the agenda and year builders test-first, full-density month, the switcher plane — plus week-start, a11y, **both benches**, theme, the editor and its docked picker plane, the wheels, the 44dp hit test, the FR-12 parse and search.                                        |
-| `apps/mobile`        | 78    | The calendar screen: which view opens, the six-view switcher, paging by day/3 days/week/month/year, the edit loop, month → day, year → month, **what survives a relaunch — the calendar and the appearance choice** — and the search loop over the shell's one store.                                |
-| `services/solver`    | 39    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle, the `[P4 prep]` benchmark fixtures.                                                                                                                                                                             |
-| `packages/db`        | 38    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                                                                                                                                                                                                                 |
-| `services/api`       | 24    | Routes, range validation, degraded health (solver and Supabase), 502 when the solver is down.                                                                                                                                                                                                        |
-| `packages/contracts` | 10    | Schema compiles, fixtures validate, OpenAPI parses, `operationId`s unique.                                                                                                                                                                                                                           |
+| Package              | Tests | Covers                                                                                                                                                                                                                                                                                                                               |
+| -------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/core`      | 346   | Time-zone/DST goldens, the RRULE engine, the 200+-case RFC 5545 suite (NFR-3's gate), civil dates, conflict detection/free-busy, the NL parser. 100% stmt/branch (98% until 2026-09-03 — closed the 5th-ordinal-BYDAY-doesn't-exist skip and the WKST/UNTIL parse-error paths). NFR-8's gate is 90%.                                 |
+| `packages/ui`        | 349   | **All six FR-4 views** — the agenda and year builders test-first, full-density month, the switcher plane — plus week-start, **the ISO week-number gutter and the working-hours interval (FR-15)**, a11y, **both benches**, theme, the editor and its docked picker plane, the wheels, the 44dp hit test, the FR-12 parse and search. |
+| `apps/mobile`        | 99    | The calendar screen: which view opens, the six-view switcher, paging by day/3 days/week/month/year, the edit loop, month → day, year → month, the search loop over the shell's one store, **every FR-15 control**, and **what survives a relaunch — the calendar, the appearance choice and the settings**.                          |
+| `services/solver`    | 39    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle, the `[P4 prep]` benchmark fixtures.                                                                                                                                                                                                             |
+| `packages/db`        | 38    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                                                                                                                                                                                                                                                 |
+| `services/api`       | 24    | Routes, range validation, degraded health (solver and Supabase), 502 when the solver is down.                                                                                                                                                                                                                                        |
+| `packages/contracts` | 10    | Schema compiles, fixtures validate, OpenAPI parses, `operationId`s unique.                                                                                                                                                                                                                                                           |
 
 **The web bundle is a CI step.** `pnpm test` never bundles, so a Metro-level break would go green
 without it. CI also runs the OpenAPI breaking-change diff on any `openapi.yaml` change.
@@ -264,11 +271,21 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
   wrapping control, a scrolling one, and a `More` bucket). **This is a dogfood question, not a
   bug** — if the week's use says otherwise, the cheapest answer is a swipe between adjacent views
   on the grid body, not a return to six cells.
-- **Month density is on the view plane, and FR-15 lists "density control" as a setting.** Both are
-  now true: the control exists where the user is choosing to look at a month, and `settings.tsx`
-  does not mention it. If FR-15 wants it in settings too, it must be one stored value with two
-  disclosures, never two independent controls — the appearance setting has already been through
-  exactly that mistake once.
+- **Month density is on the view plane and not in Settings, and that is now a stated decision
+  rather than an omission.** `settings.tsx` says so in its own header, and a test asserts the word
+  does not appear on the screen. If it is ever wanted in both places it must be one stored value
+  with two disclosures, never two independent controls — the appearance setting has already been
+  through exactly that mistake once.
+- **The week-number gutter has been measured, never seen.** 26dp fixed against seven flexed
+  columns is 52dp a cell at 390dp instead of 55dp, and a test pins both numbers; jsdom lays nothing
+  out, so how a 52dp cell reads with a collar, a date and a chip in it is a device-pass question.
+  Same for the working-hours sheet: two 220dp wheel columns side by side on a 390dp phone are
+  arithmetic here and a finger there.
+- **Three storage reads now gate a cold start, one behind another** — appearance, then settings,
+  then the calendar — because each provider draws nothing until its own read lands. Each gate has
+  a reason (the wrong bench, the wrong Monday, an overwritten calendar) and the cost is invisible
+  on this machine; **NFR-1's 2s cold start is a _measured_ target that has never been measured**,
+  so this belongs on the same device pass rather than in a guess.
 - **The agenda's window is the anchored month.** A list view's natural shape is continuous, and
   this one stops at a month boundary so the pager, the Today button and the header reading keep
   the meaning they have for the month view. It is the honest trade of a bounded list; whether it
@@ -301,9 +318,9 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
   back as title `lunch` + location `Franck` with no `startMs`. The client is unaffected (it
   applies nothing without a `startMs`, which is #31's rule), so this is a doc/contract fix in
   someone else's package, not a defect here.
-- **A failed storage write is silent, and NFR-9 says it must not be.** `writeEvents` catches and
-  `console.warn`s: with site data blocked or a device out of space, the event is on the board and
-  not on the disk and nothing says so. There is nowhere to say it yet — the NFR-9 banner is a
+- **A failed storage write is silent, and NFR-9 says it must not be.** `writeEvents`,
+  `writeAppearance` and now `writeSettings` all catch and `console.warn`: with site data blocked
+  or a device out of space, the event is on the board and not on the disk and nothing says so. There is nowhere to say it yet — the NFR-9 banner is a
   designed surface, and it is the same surface a superseded write needs, so design it once for
   both, through Impeccable.
 - **The stored calendar is a JSON blob, which is not what ADR-002 says the client's store is.**
@@ -375,9 +392,8 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
   caption line, growing it pushes the grid a third of a screen down, and `hitSlop` to reach 44
   would overlap between stacked chips and resolve silently — exactly what the picker sheet exists
   to prevent. The honest fix is a band that discloses ("+2 more"), which is a product decision.
-  Dev A, with FR-15.
-- **"Week" shows three days under 600dp.** Seven columns on a 360dp phone leaves ~44dp each. The
-  header names the span it is actually showing rather than claiming a week.
+  **FR-15 has now been and gone without it** — it was never a settings question — so it needs an
+  owner and a phase rather than a hitchhike.
 - **A fifth control does not fit the board header at 390dp.** New sits in the title row for that
   reason — worth remembering before FR-15 adds a density control.
 - **The web target's static pre-render is now the document shell alone** — not even the tab bar

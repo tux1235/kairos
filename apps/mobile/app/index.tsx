@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { router } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -33,8 +33,10 @@ import type {
   MonthDensity,
   SearchableEvent,
   TimeGridColumn,
+  WeekStart,
 } from '@kairos/ui';
 import { calendarColours, homeTimeZone } from '../src/fixtures/calendar';
+import { useSettings } from '../src/calendar-settings';
 import { useCalendarStore } from '../src/calendar-store';
 
 /**
@@ -54,6 +56,9 @@ import { useCalendarStore } from '../src/calendar-store';
 export default function CalendarScreen() {
   const colour = useColour();
   const store = useCalendarStore();
+  // FR-15's three: which day a week starts on, whether the month carries week numbers, and when
+  // the working day begins. The board reads them; the Settings screen writes them.
+  const settings = useSettings();
   // The navigator header is off, so nothing else is supplying the top inset: without this the
   // board title sits under the Dynamic Island on iOS and the status bar on Android. A browser
   // capture cannot show it, which is exactly why it has to be reasoned about rather than seen.
@@ -73,7 +78,7 @@ export default function CalendarScreen() {
   // The first day on screen for the day and week views, and any day of the shown month for the
   // month view. The week view snaps it to a week start when it is entered, not on every render:
   // re-deriving it each time would pin the week to one Monday and make paging a no-op.
-  const [anchorKey, setAnchorKey] = useState(() => snapTo('week', todayKey));
+  const [anchorKey, setAnchorKey] = useState(() => snapTo('week', todayKey, settings.weekStartsOn));
   // The editor is open exactly when there is a draft; the picker is open exactly when a touch
   // was ambiguous. Two nullable values rather than a mode enum, because they cannot both be
   // meaningful at once and each carries the data its own sheet needs.
@@ -107,9 +112,9 @@ export default function CalendarScreen() {
       month,
       timeZone: homeTimeZone,
       events: store.events,
-      weekStartsOn: WEEK_STARTS_ON,
+      weekStartsOn: settings.weekStartsOn,
     });
-  }, [anchorKey, store.events]);
+  }, [anchorKey, store.events, settings.weekStartsOn]);
 
   // The agenda lists the anchored month, so the pager, the Today button and the header reading
   // all keep the meaning they have for the month view beside it.
@@ -129,9 +134,22 @@ export default function CalendarScreen() {
       year,
       timeZone: homeTimeZone,
       events: store.events,
-      weekStartsOn: WEEK_STARTS_ON,
+      weekStartsOn: settings.weekStartsOn,
     });
-  }, [anchorKey, store.events]);
+  }, [anchorKey, store.events, settings.weekStartsOn]);
+
+  /**
+   * Changing the first day of the week has to move the week already on screen.
+   *
+   * The anchor is snapped when a view is entered rather than on every render — `snapTo` says why
+   * — so a setting changed on the other tab reaches a mounted board through nothing else. Every
+   * other run of this is a no-op: snapping a key that is already a week start returns it, and no
+   * other view is snapped at all.
+   */
+  useEffect(() => {
+    if (view !== 'week') return;
+    setAnchorKey((current) => startOfWeekKey(current, settings.weekStartsOn));
+  }, [view, settings.weekStartsOn]);
 
   const todayColumn = timeGrid.columns.find((column) => column.key === todayKey);
   const nowMinute = todayColumn ? (minute - todayColumn.startMs) / 60_000 : undefined;
@@ -206,7 +224,7 @@ export default function CalendarScreen() {
               label="Today"
               variant="primary"
               disabled={isShowingToday(view, timeGrid.columns, anchorKey, todayKey)}
-              onPress={() => setAnchorKey(snapTo(view, todayKey))}
+              onPress={() => setAnchorKey(snapTo(view, todayKey, settings.weekStartsOn))}
             />
             <Button
               label={pagerLabel(view, 1)}
@@ -219,7 +237,13 @@ export default function CalendarScreen() {
       </View>
 
       {view === 'month' ? (
-        <MonthView grid={monthGrid} todayKey={todayKey} density={density} onSelectDay={openDay} />
+        <MonthView
+          grid={monthGrid}
+          todayKey={todayKey}
+          density={density}
+          showWeekNumbers={settings.weekNumbers}
+          onSelectDay={openDay}
+        />
       ) : view === 'agenda' ? (
         <AgendaView
           days={agendaDays}
@@ -297,7 +321,7 @@ export default function CalendarScreen() {
    * view that was asked for by the time it is uncovered.
    */
   function changeView(next: CalendarView) {
-    setAnchorKey(snapTo(next, anchorKey));
+    setAnchorKey(snapTo(next, anchorKey, settings.weekStartsOn));
     setView(next);
     setPickingView(false);
   }
@@ -344,11 +368,18 @@ export default function CalendarScreen() {
     setDraft(draftFromEvent(first, stored?.location, stored?.notes));
   }
 
-  /** The New button has no time under the finger, so it starts the working day it can see. */
+  /**
+   * The New button has no time under the finger, so it starts the working day it can see.
+   *
+   * Which working day that is is now the user's (FR-15) rather than a constant: a person whose
+   * day starts at 07:00 was given an event three hours after they got in, every time.
+   */
   function openNewEvent() {
     const column = timeGrid.columns.find((it) => it.key === todayKey) ?? timeGrid.columns[0];
     if (column === undefined) return;
-    setDraft(draftAtSlot(column.startMs, NEW_EVENT_MINUTE, calendarColours.personal));
+    setDraft(
+      draftAtSlot(column.startMs, settings.workingHours.startHour * 60, calendarColours.personal),
+    );
   }
 
   function saveDraft() {
@@ -412,26 +443,15 @@ function gridDayCount(view: CalendarView): number {
  * expects to see it; three days is a window the user is moving over the calendar, and pinning it
  * to a grid of thirds would make "the next three days" impossible to ask for.
  */
-function snapTo(view: CalendarView, key: string): string {
-  return view === 'week' ? startOfWeekKey(key, WEEK_STARTS_ON) : key;
+function snapTo(view: CalendarView, key: string, weekStartsOn: WeekStart): string {
+  return view === 'week' ? startOfWeekKey(key, weekStartsOn) : key;
 }
-
-/** 0 = Sunday, 1 = Monday, matching `buildMonthGrid`. FR-15 makes it a setting. */
-const WEEK_STARTS_ON = 1;
 
 /** The week view shows a whole week, at every width. */
 const DAYS_IN_WEEK = 7;
 
 /** The 3-day view is a real view now, not what a narrow screen does to the week. */
 const DAYS_IN_THREE_DAY = 3;
-
-/**
- * Where an event created from the New button starts: 09:00 local.
- *
- * The grid's own opening anchor, so a new event lands where the board already looks rather than
- * at whatever minute the clock happens to read. FR-15's working-hours setting replaces it.
- */
-const NEW_EVENT_MINUTE = 9 * 60;
 
 function civilParts(key: string): [number, number, number] {
   return key.split('-').map(Number) as [number, number, number];

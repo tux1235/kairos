@@ -32,5 +32,7 @@ export * from './calendar/ViewPicker';
 export * from './calendar/TimeGridView';
 export * from './calendar/DateTimeWheels';
 export * from './calendar/wheel-options';
+export * from './calendar/working-hours';
+export * from './calendar/WorkingHoursPicker';
 export * from './calendar/EventEditor';
 export * from './calendar/EventPicker';
