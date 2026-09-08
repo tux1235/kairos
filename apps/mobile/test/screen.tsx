@@ -2,7 +2,10 @@ import { render, screen } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider } from '@kairos/ui';
+import { SettingsProvider } from '../src/calendar-settings';
+import { DEFAULT_SETTINGS } from '../src/settings-storage';
 import { CalendarStoreProvider } from '../src/calendar-store';
+import type { CalendarSettings } from '../src/settings-storage';
 
 /** Roughly a notched phone: the screen reads `insets.top`, so it cannot be zero everywhere. */
 const INSETS = { top: 47, left: 0, right: 0, bottom: 34 };
@@ -19,15 +22,22 @@ const INSETS = { top: 47, left: 0, right: 0, bottom: 34 };
  *
  * `systemScheme` is pinned for the same reason `packages/ui`'s harness pins it: `useColorScheme()`
  * reports `light` under jsdom whatever the test needs.
+ *
+ * `SettingsProvider` is given its settings rather than left to read them, which is the one place
+ * this harness differs from the shell. In the app the provider draws nothing until the device
+ * answers; here the answer is the test's, so a screen is on screen from the first commit and a
+ * test that is about the week start can start from the week start it means.
  */
-export function renderScreen(ui: ReactElement, width = 1280) {
+export function renderScreen(ui: ReactElement, width = 1280, settings = DEFAULT_SETTINGS) {
   setViewportWidth(width);
   return render(
     <SafeAreaProvider
       initialMetrics={{ frame: { x: 0, y: 0, width, height: 800 }, insets: INSETS }}
     >
       <ThemeProvider initial="light" systemScheme="light">
-        <CalendarStoreProvider>{ui}</CalendarStoreProvider>
+        <SettingsProvider initial={settings}>
+          <CalendarStoreProvider>{ui}</CalendarStoreProvider>
+        </SettingsProvider>
       </ThemeProvider>
     </SafeAreaProvider>,
   );
@@ -62,8 +72,12 @@ function setViewportWidth(width: number) {
  * The New button is the thing waited on because it is on the board at every width and in every
  * view, so no test has to know which one it is about to assert on.
  */
-export async function renderScreenReady(ui: ReactElement, width = 1280) {
-  const result = renderScreen(ui, width);
+export async function renderScreenReady(
+  ui: ReactElement,
+  width = 1280,
+  settings?: CalendarSettings,
+) {
+  const result = renderScreen(ui, width, settings);
   await screen.findByRole('button', { name: 'New' });
   return result;
 }

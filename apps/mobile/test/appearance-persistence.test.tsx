@@ -19,6 +19,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import type { ColourScheme } from '@kairos/ui';
 import SettingsScreen from '../app/settings';
 import { APPEARANCE_KEY, AppearanceProvider } from '../src/appearance';
+import { SettingsProvider } from '../src/calendar-settings';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 afterEach(cleanup);
@@ -28,9 +29,13 @@ const INSETS = { top: 47, left: 0, right: 0, bottom: 34 };
 /**
  * The shell's own composition, minus the navigator.
  *
- * `app/_layout.tsx` is `SafeAreaProvider` → `AppearanceProvider` → the tabs; mounting expo-router
- * here would test the navigator rather than the setting, so the provider under test is mounted
- * the way the layout mounts it and Settings stands in for the screen below.
+ * `app/_layout.tsx` is `SafeAreaProvider` → `AppearanceProvider` → `SettingsProvider` → the tabs;
+ * mounting expo-router here would test the navigator rather than the setting, so the provider
+ * under test is mounted the way the layout mounts it and Settings stands in for the screen below.
+ *
+ * `SettingsProvider` is here because the screen reads the rest of FR-15 through it, and it reads
+ * the device for real: this file is about what a relaunch keeps, so a provider handed its values
+ * would be the one part of the tree not being asked the question.
  */
 function App({ systemScheme }: { systemScheme: ColourScheme }) {
   return (
@@ -38,7 +43,9 @@ function App({ systemScheme }: { systemScheme: ColourScheme }) {
       initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 800 }, insets: INSETS }}
     >
       <AppearanceProvider systemScheme={systemScheme}>
-        <SettingsScreen />
+        <SettingsProvider>
+          <SettingsScreen />
+        </SettingsProvider>
       </AppearanceProvider>
     </SafeAreaProvider>
   );

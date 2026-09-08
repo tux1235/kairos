@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildMonthGrid } from '../src/calendar/month-grid';
+import { buildMonthGrid, isoWeekNumber, mondayIndex } from '../src/calendar/month-grid';
 import type { GridEvent, MonthGrid } from '../src/calendar/month-grid';
 
 const ZAGREB = 'Europe/Zagreb';
@@ -222,3 +222,70 @@ describe('buildMonthGrid — ordering and density', () => {
     expect(cell(grid, '2026-09-18').events).toHaveLength(0);
   });
 });
+
+describe('isoWeekNumber', () => {
+  // The four dates the ISO rule is actually about: a year that starts mid-week and one that
+  // starts on the Thursday its own rule turns on.
+  it('numbers by the week that holds the Thursday, not by the calendar year', () => {
+    // 2026-01-01 is a Thursday, so its week is week 1 of 2026 and it takes the last days of
+    // December 2025 with it.
+    expect(isoWeekNumber(2026, 1, 1)).toBe(1);
+    expect(isoWeekNumber(2025, 12, 29)).toBe(1);
+    // 2027-01-01 is a Friday: its Thursday is still in 2026, so it reads 53.
+    expect(isoWeekNumber(2027, 1, 1)).toBe(53);
+    // 2023-01-01 is a Sunday, the last day of 2022's week 52.
+    expect(isoWeekNumber(2023, 1, 1)).toBe(52);
+  });
+
+  it('gives all seven days of one week the same number', () => {
+    const week = [7, 8, 9, 10, 11, 12, 13].map((day) => isoWeekNumber(2026, 9, day));
+    expect(week).toEqual([37, 37, 37, 37, 37, 37, 37]);
+  });
+
+  it('runs 1 to 52 or 53 and never repeats inside a year', () => {
+    for (const year of [2024, 2025, 2026, 2027]) {
+      const seen = new Set<number>();
+      for (let month = 1; month <= 12; month += 1) {
+        for (let day = 1; day <= daysIn(year, month); day += 1) {
+          const week = isoWeekNumber(year, month, day);
+          expect(week).toBeGreaterThanOrEqual(1);
+          expect(week).toBeLessThanOrEqual(53);
+          seen.add(week);
+        }
+      }
+      // Every week of the year is reached, with no gap in the middle of the run.
+      expect(Math.max(...seen)).toBe(seen.size);
+    }
+  });
+});
+
+describe('mondayIndex', () => {
+  it('finds the Monday of a row whichever day the row starts on', () => {
+    for (const weekStartsOn of [0, 1] as const) {
+      const grid = buildMonthGrid({ year: 2026, month: 9, timeZone: ZAGREB, weekStartsOn });
+      for (const week of grid.weeks) {
+        expect(week[mondayIndex(weekStartsOn)]!.weekday).toBe(1);
+      }
+    }
+  });
+
+  it('numbers a Sunday-start row by its Monday, not by the Sunday that opens it', () => {
+    // The Sunday that opens the row belongs to the week that has just ended, so reading the
+    // row's first cell would number every row of a Sunday-start month one week early.
+    const sundayStart = buildMonthGrid({
+      year: 2026,
+      month: 9,
+      timeZone: ZAGREB,
+      weekStartsOn: 0,
+    });
+    const row = sundayStart.weeks[2]!;
+    expect(isoWeekNumber(row[0]!.year, row[0]!.month, row[0]!.day)).toBe(37);
+    const monday = row[mondayIndex(0)]!;
+    expect(isoWeekNumber(monday.year, monday.month, monday.day)).toBe(38);
+  });
+});
+
+/** Days in a civil month. No zone is involved — UTC is only a convenient calendar. */
+function daysIn(year: number, month: number): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
