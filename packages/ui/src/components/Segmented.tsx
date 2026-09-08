@@ -27,12 +27,23 @@ export function segmentWidth(groupWidth: number, count: number): number {
   return (groupWidth - 2 * GROUP_BORDER) / count;
 }
 
-export interface SegmentedOption<T extends string> {
+/**
+ * The value a cell carries.
+ *
+ * A number as well as a string, because some of what this control chooses is genuinely numeric —
+ * the first day of the week is `0` or `1` everywhere else in the product, and making the one
+ * control that sets it speak in `'sunday'` would put a second vocabulary between the setting and
+ * the grid it feeds. Nothing here needs a string: React takes a number as a key, and selection
+ * is compared, not concatenated.
+ */
+export type SegmentedValue = string | number;
+
+export interface SegmentedOption<T extends SegmentedValue> {
   value: T;
   label: string;
 }
 
-export interface SegmentedProps<T extends string> {
+export interface SegmentedProps<T extends SegmentedValue> {
   options: readonly SegmentedOption<T>[];
   value: T;
   onChange: (value: T) => void;
@@ -51,7 +62,7 @@ export interface SegmentedProps<T extends string> {
  * Selection is carried by the fill *and* by the label's weight and `aria-selected`, never by
  * colour alone (NFR-6).
  */
-export function Segmented<T extends string>({
+export function Segmented<T extends SegmentedValue>({
   options,
   value,
   onChange,

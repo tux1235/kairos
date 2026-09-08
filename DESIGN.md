@@ -368,7 +368,8 @@ its radius**, which is how a continuing event reads as continuing rather than as
 ## Components
 
 `Text` · `Button` · `Segmented` · `Switch` · `TextField` · `Field` · `Sheet` · `Wheel` ·
-`DateTimeWheels` · `MonthView` · `TimeGridView` · `EventEditor` · `EventPicker`.
+`DateTimeWheels` · `MonthView` · `TimeGridView` · `EventEditor` · `EventPicker` ·
+`WorkingHoursPicker`.
 
 ### Buttons
 
@@ -391,7 +392,10 @@ its radius**, which is how a continuing event reads as continuing rather than as
 ### Segmented
 
 One connected ruled control divided into cells; the live cell is the loaded member and the
-indicator **slides** (200ms, ease-out). The group's `onLayout` reports the **border box** and the
+indicator **slides** (200ms, ease-out). A cell's value may be a **number as well as a string**:
+the first day of the week is `0` or `1` everywhere else in the product, and making the one
+control that sets it speak in `'sunday'` would put a second vocabulary between the setting and
+the grid it feeds. The group's `onLayout` reports the **border box** and the
 indicator sits inside the border, so a cell is `(groupWidth − 2) / count` — measured naïvely, the
 live cell overhung its neighbour by 2dp and WEEK visibly bled into MONTH. State is never colour
 alone: the live cell has the field _and_ `aria-selected`.
@@ -481,6 +485,18 @@ the chips a busy day could not fit were painted outside the grid, over the tab b
 Titles still clip to one line at full density. The mode promises every _event_, not every full
 title: a cell is a seventh of the screen, and the day view one press away is where a title is read.
 
+**The week-number gutter (FR-15) sits outside the ruled grid.** When the setting is on, a fixed
+26dp column of muted caption figures runs down the leading edge under a `WK` head — no border, no
+ground of its own, because it is a reading _about_ a row rather than a cell _of_ one, and a
+bordered eighth column would make the month eight days wide at a glance. It is the same recessive
+treatment the hour rail takes on the board: read when it is looked for, gone when it is not. The
+gutter is sized and the seven day columns are flexed, so they divide what is left and stay equal
+to each other — 52dp instead of 55dp on a 390dp phone. The number is **ISO 8601**, taken from each
+row's Monday whichever day the row starts on: a Sunday-start row opens on a day belonging to the
+week that has just ended, so numbering by the row's first cell would be a week early all month.
+The month is the only view that gets one — its rows _are_ weeks, where the year's 20dp cells have
+no room and the board header already carries the range and the zone.
+
 ### TimeGridView (signature component)
 
 The board, and where the world's thesis is actually drawn.
@@ -555,6 +571,43 @@ Changing it closes the plane, because the point of the press is to see the month
 
 Replacing the segmented control gave the pager its whole row back: at 320dp the control row now
 holds `VIEW`, the switcher and all three pager members on one line for the shorter view names.
+
+### WorkingHoursPicker
+
+The sheet that sets the working day (FR-15): **two wheel groups, not one**. A group draws a single
+selection band across its columns because a group is one value — an hour and its minute make a
+time. A start and an end are two values that happen to sit side by side, so they get a band each
+and a name each, and nobody has to work out whether the band under `17` belongs to the same
+reading as the one under `09`.
+
+**No docked plane here, deliberately.** The plane exists because a picker opening inside a
+scrolling form pushes the rows past it below an edge nothing can scroll to; this sheet has no form
+to strand — the two columns are its whole content — so docking would be the construction without
+the reason for it. That is the rule read properly rather than an exception to it.
+
+The columns are cut so a wheel cannot be left resting on a day that does not exist: the start
+offers `00`–`22`, the end `01`–`23`, and crossing them **carries the other value** rather than
+refusing the spin, the way the date wheel carries a 31st into February. A control that snaps back
+tells the user they were wrong; one that moves the other end tells them what they asked for.
+Whole hours only — a working day does not begin at 09:07, so a minute column would be fifty-nine
+wrong answers. `Done` is quiet and commits nothing: the value has been the caller's since the
+wheel came to rest.
+
+### The Settings screen
+
+Three groups divided by rule and not by heading, which is how this world separates one thing from
+another: the calendar's shape (first day of week, working hours, week numbers), appearance, and
+what the client currently _is_ — the two zones and the data source, which are not settings at all
+and get a rule rather than a caption explaining that they cannot be pressed. **A caption belongs
+to the row above it**, so a row with one closes its group without a rule; that is what orders the
+three shape rows rather than taste. The working-hours row is a **reading that is its own control**
+— the editor's disclosure, in the cord, with no chevron beside it. The list scrolls: seven rows
+clear a 780dp phone today and do not clear one at the top of the OS font scale.
+
+**Density is not on this screen**, and neither are default alert times. Density lives on the view
+plane under Month — one stored value with one disclosure, beside the control that chooses the view
+it belongs to. Alert times ship with FR-6, because a picker storing a time no code reads is a
+control that says it does something it does not.
 
 ## Do's and Don'ts
 

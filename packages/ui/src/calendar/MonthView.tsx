@@ -3,6 +3,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
 import { radius, spacing, typography } from '../tokens';
+import { isoWeekNumber, mondayIndex } from './month-grid';
 import type { MonthDayCell, MonthGrid } from './month-grid';
 
 /**
@@ -27,6 +28,15 @@ export interface MonthViewProps {
    * would be six little lists rather than a month.
    */
   density?: MonthDensity;
+  /**
+   * A leading gutter of ISO week numbers (FR-15).
+   *
+   * Off by default, because a week number is a reading a person either counts in or does not,
+   * and the ones who do not should not pay a column for it. The month is the only view that
+   * gets one: its rows *are* weeks, where the year's 20dp cells have no room and the board
+   * header already carries the range and the zone.
+   */
+  showWeekNumbers?: boolean;
   /** BCP 47 tag for the weekday header. Defaults to the platform locale. */
   locale?: string;
   /**
@@ -51,6 +61,7 @@ export function MonthView({
   todayKey,
   maxEventsPerCell = 3,
   density = 'compact',
+  showWeekNumbers = false,
   locale,
   onSelectDay,
 }: MonthViewProps) {
@@ -61,11 +72,16 @@ export function MonthView({
   );
   const full = density === 'full';
 
+  // Which cell of a row carries its week number: the row's Monday, wherever the week start
+  // happens to have put it.
+  const monday = mondayIndex(grid.weekStartsOn);
+
   // A compact month divides the height it has between six rows; a full one is measured by its
   // contents and given a scroll to hold them. The rows are built once either way, because the
   // only difference between the two months is how tall a week is allowed to be.
   const weeks = grid.weeks.map((week) => (
     <View key={week[0]!.key} style={full ? styles.weekFull : styles.week}>
+      {showWeekNumbers ? <WeekNumber day={week[monday]!} /> : null}
       {week.map((day) => (
         <DayCell
           key={day.key}
@@ -81,6 +97,16 @@ export function MonthView({
   return (
     <View style={styles.container}>
       <View style={[styles.weekdayRow, { borderBottomColor: colour.borderStrong }]}>
+        {/* The gutter's own head. `WK` names the column the way every other label in this world
+            names a thing — and it has to be named, or a second run of numbers beside the dates
+            is just an unexplained one. */}
+        {showWeekNumbers ? (
+          <View style={styles.gutter}>
+            <Text variant="caption" tone="muted" caps numberOfLines={1}>
+              Wk
+            </Text>
+          </View>
+        ) : null}
         {weekdayLabels.map((label) => (
           <View key={label} style={styles.weekdayCell}>
             <Text variant="caption" tone="muted" caps numberOfLines={1}>
@@ -91,6 +117,29 @@ export function MonthView({
       </View>
 
       {full ? <ScrollView contentContainerStyle={styles.scroll}>{weeks}</ScrollView> : weeks}
+    </View>
+  );
+}
+
+/**
+ * One row's week number, in the gutter beside it.
+ *
+ * It sits **outside** the ruled grid — no border, no ground of its own — because it is a reading
+ * about the row rather than a cell of it, and a bordered eighth column would make the month
+ * eight days wide at a glance. Muted caption in tabular figures, the same treatment the hour
+ * rail takes on the board: a rail is read when it is looked for and recedes when it is not.
+ *
+ * The number is drawn from the row's Monday whichever day the row starts on, which is what
+ * `mondayIndex` is for, and its accessible name says the word the digits leave out.
+ */
+function WeekNumber({ day }: { day: MonthDayCell }) {
+  const week = isoWeekNumber(day.year, day.month, day.day);
+
+  return (
+    <View style={styles.gutter}>
+      <Text variant="caption" tone="muted" numeric accessibilityLabel={'Week ' + week}>
+        {week}
+      </Text>
     </View>
   );
 }
@@ -203,6 +252,14 @@ const styles = StyleSheet.create({
   },
   container: { flex: 1 },
   weekdayRow: { flexDirection: 'row', paddingBottom: spacing.xs, borderBottomWidth: 2 },
+  // Sized for two tabular caption digits with air either side, and fixed rather than flexed:
+  // the seven day columns divide what is left, so they stay equal to each other whether or not
+  // the gutter is showing. `paddingTop` puts the number on the day numbers' own line.
+  gutter: {
+    width: 26,
+    alignItems: 'center',
+    paddingTop: spacing.xs,
+  },
   weekdayCell: { flex: 1, alignItems: 'center' },
   week: { flex: 1, flexDirection: 'row' },
   /**

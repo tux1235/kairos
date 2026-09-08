@@ -217,3 +217,60 @@ describe('MonthView, tapped (FR-4)', () => {
     expect(screen.queryAllByRole('button')).toHaveLength(0);
   });
 });
+
+describe('MonthView — week numbers (FR-15)', () => {
+  /** The gutter's numbers are the only labels that read `Week N`. */
+  function weekNumbers(): number[] {
+    return screen
+      .queryAllByLabelText(/^Week \d+$/)
+      .map((node) => Number(node.getAttribute('aria-label')!.slice(5)));
+  }
+
+  it('draws no gutter until it is asked for', () => {
+    renderBoard(<MonthView grid={grid()} />);
+    expect(weekNumbers()).toEqual([]);
+    expect(screen.queryByText('Wk')).toBeNull();
+  });
+
+  it('numbers the six rows of the month it is showing, under a named head', () => {
+    renderBoard(<MonthView grid={grid()} showWeekNumbers />);
+    // September 2026 opens in week 36 and runs to week 41.
+    expect(weekNumbers()).toEqual([36, 37, 38, 39, 40, 41]);
+    expect(screen.getByText('Wk')).toBeTruthy();
+  });
+
+  it('numbers a Sunday-start month by each row’s Monday, not by the Sunday that opens it', () => {
+    // The same six rows, read one day earlier. A row's Sunday belongs to the week that has just
+    // ended, so numbering by the first cell would run 35–40 and be wrong all month.
+    renderBoard(
+      <MonthView
+        grid={buildMonthGrid({ year: 2026, month: 9, timeZone: ZAGREB, weekStartsOn: 0 })}
+        showWeekNumbers
+      />,
+    );
+    expect(weekNumbers()).toEqual([36, 37, 38, 39, 40, 41]);
+  });
+
+  it('still draws seven day cells to a row, so the month is not eight days wide', () => {
+    const { container } = renderBoard(<MonthView grid={grid()} showWeekNumbers />);
+    expect(
+      dayCells(container).filter((node) => /^\d{4}-/.test(node.getAttribute('aria-label')!)),
+    ).toHaveLength(42);
+  });
+
+  it('takes a fixed 26dp and leaves the seven columns to divide the rest', () => {
+    // The number is the whole of the trade and it is the part jsdom can still see: the gutter is
+    // sized, the days are flexed, so a 390dp phone gives a cell 52dp instead of 55dp rather than
+    // pushing the seventh column off the screen. What it looks like at that width is the device
+    // pass — jsdom lays nothing out.
+    renderBoard(<MonthView grid={grid()} showWeekNumbers />);
+    const gutter = screen.getByLabelText('Week 36').parentElement!;
+    expect(getComputedStyle(gutter).width).toBe('26px');
+    expect(getComputedStyle(gutter).flexGrow).toBe('');
+  });
+
+  it('carries the gutter into the full-density month too', () => {
+    renderBoard(<MonthView grid={grid()} density="full" showWeekNumbers />);
+    expect(weekNumbers()).toHaveLength(6);
+  });
+});
