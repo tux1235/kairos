@@ -150,6 +150,53 @@ describe('across a relaunch', () => {
   });
 });
 
+describe('alerts across a relaunch (FR-6)', () => {
+  it('keeps the alerts the grid never draws', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    press(/^Coffee with Ana/);
+    press('Alerts, None');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Alerts, 30 minutes before' }));
+    press('Save');
+
+    await relaunch();
+    press(/^Coffee with Ana/);
+
+    expect(screen.getByRole('button', { name: 'Alerts, 30 minutes before' })).toBeTruthy();
+  });
+
+  /**
+   * The upgrade case, and the one that could have cost somebody their calendar.
+   *
+   * Every event stored before FR-6 has no `alerts` field. `parseStoredEvents` discards a blob
+   * whole when a field is missing — which is right for a `startMs` that arrived as a string and
+   * catastrophic for a field this build has only just invented — so a missing `alerts` is read
+   * as none rather than as a broken event.
+   */
+  it('reads a calendar written before alerts existed, instead of throwing it away', async () => {
+    localStorage.setItem(
+      EVENTS_KEY,
+      JSON.stringify([
+        {
+          id: 'old-1',
+          title: 'Written before FR-6',
+          startMs: NOW + 3_600_000,
+          endMs: NOW + 5_400_000,
+          allDay: false,
+          colour: '#3B82F6',
+          location: '',
+          notes: '',
+        },
+      ]),
+    );
+
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+
+    expect(blockNames().some((name) => name.startsWith('Written before FR-6'))).toBe(true);
+    press(/^Written before FR-6/);
+    expect(screen.getByRole('button', { name: 'Alerts, None' })).toBeTruthy();
+  });
+});
+
 describe('a device holding something that is not a calendar', () => {
   /**
    * Storage is JSON somebody else's code wrote — an older build, or a hand-edited

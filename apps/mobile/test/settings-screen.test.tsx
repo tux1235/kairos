@@ -8,10 +8,11 @@
  * with those values is `calendar-screen.test.tsx`, and what survives a relaunch is
  * `appearance-persistence.test.tsx` and `settings-persistence.test.tsx`.
  */
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import SettingsScreen from '../app/settings';
 import { DEFAULT_SETTINGS } from '../src/settings-storage';
+import { notificationState } from './expo-notifications';
 import { renderScreen } from './screen';
 
 afterEach(cleanup);
@@ -121,12 +122,107 @@ describe('working hours (FR-15)', () => {
   });
 });
 
-describe('what is deliberately not here', () => {
-  it('has no default-alert control, because nothing in the client can fire one yet (FR-6)', () => {
-    // FR-15 names it, and it ships with the reminders that read it. A picker storing a time no
-    // code reads is a control that says it does something it does not.
+describe('default alerts (FR-15, FR-6)', () => {
+  /** Each default is a reading, and the reading is the control. */
+  function row(kind: 'Timed' | 'All-day'): HTMLElement {
+    return screen.getByRole('button', { name: new RegExp('^' + kind + ' event alerts,') });
+  }
+
+  it('ships a warning before a meeting and silence for an all-day event', () => {
+    // A meeting is a thing you have to arrive at. An all-day event is a fact about the day, and
+    // a push about every one of them is what makes people turn a calendar's alerts off.
     renderScreen(<SettingsScreen />);
-    expect(screen.queryByText(/alert/i)).toBeNull();
+
+    expect(row('Timed').textContent).toBe('10 minutes before');
+    expect(row('All-day').textContent).toBe('None');
+  });
+
+  it('opens one list at a time, and it is the list the row that was pressed names', () => {
+    renderScreen(<SettingsScreen />);
+
+    fireEvent.click(row('All-day'));
+    expect(screen.getAllByRole('checkbox')).toHaveLength(4);
+    expect(
+      screen.getByRole('checkbox', { name: 'All-day event alerts, On the day, 09:00' }),
+    ).toBeTruthy();
+  });
+
+  it('changes the reading behind the sheet as an alert is ticked', () => {
+    renderScreen(<SettingsScreen />);
+
+    fireEvent.click(row('Timed'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Timed event alerts, 1 day before' }));
+
+    expect(row('Timed').textContent).toBe('10 minutes before +1');
+  });
+
+  it('draws the all-day list against the working day the settings actually hold', () => {
+    renderScreen(<SettingsScreen />, 1280, {
+      ...DEFAULT_SETTINGS,
+      workingHours: { startHour: 6, endHour: 14 },
+    });
+
+    fireEvent.click(row('All-day'));
+    expect(
+      screen.getByRole('checkbox', { name: 'All-day event alerts, On the day, 06:00' }),
+    ).toBeTruthy();
+  });
+});
+
+describe('whether an alert will arrive at all (FR-6)', () => {
+  it('offers a way to allow them on a phone that has not been asked', () => {
+    renderScreen(<SettingsScreen />);
+
+    expect(screen.getByRole('button', { name: 'Allow' })).toBeTruthy();
+    expect(screen.getByText(/cannot raise an alert until the phone allows it/i)).toBeTruthy();
+  });
+
+  it('asks the OS when it is pressed, and says so once the answer is yes', async () => {
+    renderScreen(<SettingsScreen />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
+
+    await waitFor(() => expect(screen.getByText('On this device')).toBeTruthy());
+    expect(notificationState.asked).toBe(true);
+    expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull();
+  });
+
+  it('sends someone who has already refused to the phone, not to a button that cannot help', () => {
+    renderScreen(<SettingsScreen />, 1280, DEFAULT_SETTINGS, 'denied');
+
+    expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull();
+    expect(screen.getByText('Blocked')).toBeTruthy();
+    expect(screen.getByText(/in the phone/i)).toBeTruthy();
+  });
+
+  it('says plainly that a browser will not deliver one, and keeps the controls usable', () => {
+    renderScreen(<SettingsScreen />, 1280, DEFAULT_SETTINGS, 'unsupported');
+
+    expect(screen.getByText('Not in a browser')).toBeTruthy();
+    expect(screen.getByText(/arrive on the phone/i)).toBeTruthy();
+    // The event still records what was asked for, so the defaults are not disabled.
+    expect(screen.getByRole('button', { name: /^Timed event alerts,/ })).toBeTruthy();
+  });
+
+  it('counts what is waiting once alerts can be delivered', () => {
+    renderScreen(<SettingsScreen />, 1280, DEFAULT_SETTINGS, 'granted');
+
+    // Reminders are the one feature whose working state is invisible until it is too late to
+    // check, so the screen says how many are laid down. Nothing is, on an empty test calendar.
+    expect(screen.getByText(/No alerts are waiting/i)).toBeTruthy();
+  });
+});
+
+describe('what is deliberately not here', () => {
+  it('has no quiet hours, no arrival alerts and no daily agenda push (FR-6)', () => {
+    // The other three clauses of FR-6, and none of them is a settings row yet: quiet hours needs
+    // an answer to what an alert inside the window does, arrival alerts need a geocoder and a
+    // background-location permission, and a daily agenda push needs its text worked out at the
+    // moment it fires, which a local notification cannot do.
+    renderScreen(<SettingsScreen />);
+    expect(screen.queryByText(/quiet hours/i)).toBeNull();
+    expect(screen.queryByText(/arriv/i)).toBeNull();
+    expect(screen.queryByText(/daily agenda/i)).toBeNull();
   });
 
   it('has no second density control: the view plane owns that one', () => {

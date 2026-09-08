@@ -10,8 +10,11 @@ import { TextField } from '../components/TextField';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
 import { spacing } from '../tokens';
+import { AlertList } from './AlertList';
 import { DateWheel, TimeWheel } from './DateTimeWheels';
+import { alertOffsets, describeAlerts, realignAlerts, summariseAlerts } from './alerts';
 import { clockFormat } from './clock';
+import { DEFAULT_WORKING_HOURS } from './working-hours';
 import {
   DEFAULT_DURATION_MINUTES,
   applyParsedText,
@@ -26,7 +29,7 @@ import {
 import type { EventDraft } from './event-draft';
 
 /** Which row has its picker open. One at a time: three open wheels are not a form. */
-type OpenRow = 'day' | 'start' | 'end' | null;
+type OpenRow = 'day' | 'start' | 'end' | 'alerts' | null;
 
 /**
  * What each picker sets, named once.
@@ -35,7 +38,12 @@ type OpenRow = 'day' | 'start' | 'end' | null;
  * and the title of the plane the wheel opens on — and those three have to agree, because on a
  * short screen the plane's title is the only one of them still on screen.
  */
-const PICKER_NAME = { day: 'Day', start: 'Start time', end: 'End time' } as const;
+const PICKER_NAME = {
+  day: 'Day',
+  start: 'Start time',
+  end: 'End time',
+  alerts: 'Alerts',
+} as const;
 
 export interface EventEditorProps {
   /** `null` closes the sheet. A draft opens it, new or existing. */
@@ -57,6 +65,15 @@ export interface EventEditorProps {
    * a bare `Date.now()` so the parse is testable without faking time inside a render.
    */
   now?: () => number;
+  /**
+   * The hour the working day starts (FR-15) — the hour an all-day event's alerts fire at.
+   *
+   * A prop rather than a lookup: `packages/ui` reads no storage, and the screen that mounts this
+   * sheet already holds the settings. It defaults to the same 09:00 the setting itself does, so
+   * a caller that has not wired settings through still offers a coherent list rather than
+   * alerts landing at midnight.
+   */
+  workingStartHour?: number;
 }
 
 /**
@@ -101,6 +118,7 @@ export function EventEditor({
   locale,
   bottomInset,
   now = Date.now,
+  workingStartHour = DEFAULT_WORKING_HOURS.startHour,
 }: EventEditorProps) {
   const colour = useColour();
   // Which picker is showing is the sheet's own business, not the draft's: it is undone by
@@ -135,8 +153,12 @@ export function EventEditor({
   const endsOnAnotherDay =
     dayLabel.format(new Date(draft.startMs)) !== dayLabel.format(new Date(draft.endMs));
   // An all-day event has no clock rows, so it cannot have one of them open — including the one
-  // that was open when the switch was thrown.
-  const showing: OpenRow = draft.allDay && open !== 'day' ? null : open;
+  // that was open when the switch was thrown. Day and Alerts are on the sheet either way.
+  const showing: OpenRow = draft.allDay && (open === 'start' || open === 'end') ? null : open;
+  // What this event may be told about, and how those offsets read. An all-day event is offered
+  // days landing at the start of the working day; a timed one, minutes and hours before it.
+  const offsets = alertOffsets(draft.allDay, workingStartHour);
+  const alertReading = { allDay: draft.allDay, locale };
   const endValue =
     clock.format(new Date(draft.endMs)) +
     (endsOnAnotherDay ? ' (' + dayOnly.format(new Date(draft.endMs)) + ')' : '');
@@ -189,11 +211,20 @@ export function EventEditor({
                 onChange={(time) => onChange(setStartTime(draft, time, timeZone))}
                 locale={locale}
               />
-            ) : (
+            ) : showing === 'end' ? (
               <TimeWheel
                 label={PICKER_NAME.end}
                 value={endTime(draft, timeZone)}
                 onChange={(time) => onChange(setEndTime(draft, time, timeZone))}
+                locale={locale}
+              />
+            ) : (
+              <AlertList
+                label={PICKER_NAME.alerts}
+                offsets={offsets}
+                value={draft.alerts}
+                onChange={(alerts) => onChange({ ...draft, alerts })}
+                allDay={draft.allDay}
                 locale={locale}
               />
             )}
@@ -226,7 +257,17 @@ export function EventEditor({
         <Switch
           label="All-day"
           value={draft.allDay}
-          onChange={(allDay) => onChange(setAllDay(draft, allDay, timeZone))}
+          // The alerts move with the switch. They are measured against a start that has just
+          // become local midnight, so `30` would stop meaning "half an hour before the meeting"
+          // and start meaning 23:30 the night before. `realignAlerts` puts each on the nearest
+          // offset the new kind offers instead — a change the row shows rather than swallows.
+          onChange={(allDay) => {
+            const moved = setAllDay(draft, allDay, timeZone);
+            onChange({
+              ...moved,
+              alerts: realignAlerts(moved.alerts, alertOffsets(allDay, workingStartHour)),
+            });
+          }}
         />
       </Field>
 
@@ -250,7 +291,7 @@ export function EventEditor({
             />
           </Field>
 
-          <Field label="Ends" last>
+          <Field label="Ends">
             <Disclosure
               name={PICKER_NAME.end}
               value={endValue}
@@ -260,6 +301,18 @@ export function EventEditor({
           </Field>
         </>
       )}
+
+      {/* Alerts close the timing group, because an alert is a time — the last question this
+          half of the form asks, and the one that depends on every answer above it. */}
+      <Field label="Alerts" last>
+        <Disclosure
+          name={PICKER_NAME.alerts}
+          value={summariseAlerts(draft.alerts, alertReading)}
+          spokenValue={describeAlerts(draft.alerts, alertReading)}
+          open={showing === 'alerts'}
+          onPress={() => setOpen(showing === 'alerts' ? null : 'alerts')}
+        />
+      </Field>
 
       <View style={[styles.group, { borderTopColor: colour.border }]}>
         <Field label="Location">
@@ -333,6 +386,14 @@ interface DisclosureProps {
   name: string;
   /** The reading itself, which is also the visible label. */
   value: string;
+  /**
+   * What is announced in place of `value`, when the two differ.
+   *
+   * Only the alerts row uses it. Its reading collapses past the first alert into a count so the
+   * row stays one line — `30 minutes before +1` — and `+1` is a thing to look at rather than a
+   * thing to hear, so the ear is given all of them by name.
+   */
+  spokenValue?: string;
   open: boolean;
   onPress: () => void;
 }
@@ -351,11 +412,11 @@ interface DisclosureProps {
  * and the row it belonged to was never in doubt. Docked, the two can be a scroll apart, so the
  * bold reading here and the plane's title are what tie them back together.
  */
-function Disclosure({ name, value, open, onPress }: DisclosureProps) {
+function Disclosure({ name, value, spokenValue, open, onPress }: DisclosureProps) {
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={name + ', ' + value}
+      accessibilityLabel={name + ', ' + (spokenValue ?? value)}
       accessibilityState={{ expanded: open }}
       aria-expanded={open}
       onPress={onPress}

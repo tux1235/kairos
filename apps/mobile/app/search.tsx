@@ -5,6 +5,7 @@ import { EventEditor, SearchView, draftFromEvent, searchEvents } from '@kairos/u
 import type { EventDraft, SearchableEvent } from '@kairos/ui';
 import { homeTimeZone } from '../src/fixtures/calendar';
 import { useCalendarStore } from '../src/calendar-store';
+import { useSettings } from '../src/calendar-settings';
 
 /**
  * Searching the calendar (FR-7) — the screen, over the shell's one store.
@@ -27,6 +28,7 @@ import { useCalendarStore } from '../src/calendar-store';
 export default function SearchScreen() {
   const insets = useSafeAreaInsets();
   const store = useCalendarStore();
+  const settings = useSettings();
   const [query, setQuery] = useState('');
   const [draft, setDraft] = useState<EventDraft | null>(null);
   const now = useMemo(() => Date.now(), []);
@@ -53,6 +55,7 @@ export default function SearchScreen() {
         onDismiss={() => setDraft(null)}
         onDelete={draft?.id == null ? undefined : () => deleteDraft(draft.id as string)}
         timeZone={homeTimeZone}
+        workingStartHour={settings.workingHours.startHour}
         bottomInset={insets.bottom}
       />
     </>
@@ -62,7 +65,7 @@ export default function SearchScreen() {
   // store rather than read off it — the same thing the board does when a block is tapped.
   function openEvent(event: SearchableEvent) {
     const stored = store.find(event.id);
-    setDraft(draftFromEvent(event, stored?.location, stored?.notes));
+    setDraft(draftFromEvent(event, stored?.location, stored?.notes, stored?.alerts));
   }
 
   function saveDraft() {

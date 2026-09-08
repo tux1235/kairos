@@ -59,6 +59,14 @@ export interface EventDraft {
   notes: string;
   /** The owning calendar's colour, carried through unchanged: FR-13 picks it, not this editor. */
   colour: string;
+  /**
+   * When to be told (FR-6), as signed minutes before `startMs` — `alerts.ts` owns the unit.
+   *
+   * Sorted, unique, and possibly empty. Which offsets are *offered* depends on `allDay`, and
+   * that is the editor's business rather than the draft's: what is stored here is already an
+   * offset, whichever list it came from.
+   */
+  alerts: number[];
 }
 
 /**
@@ -72,6 +80,7 @@ export function draftAtSlot(
   columnStartMs: number,
   startMinute: number,
   colour: string,
+  alerts: readonly number[] = [],
 ): EventDraft {
   const startMs = columnStartMs + startMinute * MS_PER_MINUTE;
   return {
@@ -83,11 +92,19 @@ export function draftAtSlot(
     location: '',
     notes: '',
     colour,
+    // The default alert times FR-15 stores, which is the only place a new event's alerts can
+    // come from: the caller reads the settings, the draft is handed the answer.
+    alerts: [...alerts],
   };
 }
 
 /** An existing event, opened for editing. */
-export function draftFromEvent(event: GridEvent, location = '', notes = ''): EventDraft {
+export function draftFromEvent(
+  event: GridEvent,
+  location = '',
+  notes = '',
+  alerts: readonly number[] = [],
+): EventDraft {
   return {
     id: event.id,
     title: event.title,
@@ -97,6 +114,7 @@ export function draftFromEvent(event: GridEvent, location = '', notes = ''): Eve
     location,
     notes,
     colour: event.colour,
+    alerts: [...alerts],
   };
 }
 
