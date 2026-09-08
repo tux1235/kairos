@@ -50,6 +50,9 @@ export function createInMemoryEventStore(
       const existing = store.get(id);
       if (!existing) return { ok: false, error: 'not_found' };
       const saved: StoredEvent = { ...existing, ...patch };
+      if (Date.parse(saved.end_utc) < Date.parse(saved.start_utc)) {
+        return { ok: false, error: 'invalid_range' };
+      }
       store.set(id, saved);
       return { ok: true, value: saved };
     },

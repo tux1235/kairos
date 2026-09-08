@@ -36,8 +36,11 @@ export interface EventRange {
  * indistinguishable on purpose, and this store keeps that guarantee rather than leaking
  * existence through a 403 (see `createSupabaseEventStore`). `invalid_calendar` is the create-time
  * version of the same thing: the given `calendar_id` doesn't exist, or isn't the caller's.
+ * `invalid_range` is a patch whose merged result would end before it starts — `EventPatch` lets a
+ * caller send only one of `start_utc`/`end_utc`, so this can only be caught once merged against
+ * the stored row, which is why it lives here rather than in the API's body-shape validation.
  */
-export type EventStoreErrorKind = 'not_found' | 'invalid_calendar';
+export type EventStoreErrorKind = 'not_found' | 'invalid_calendar' | 'invalid_range';
 
 export type EventResult<T> = { ok: true; value: T } | { ok: false; error: EventStoreErrorKind };
 

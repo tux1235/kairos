@@ -127,6 +127,15 @@ describe('createSupabaseEventStore', () => {
     expect(result.value.title).toBe('Renamed');
   });
 
+  it('rejects a one-sided end_utc patch that would land before the stored start_utc — the DB check constraint, mapped', async () => {
+    const server = await setUp();
+    const store = createSupabaseEventStore(server.url, 'anon-key', makeTestToken(userA));
+    // ev-a starts 10:00; only end_utc is patched, so this can only be caught once merged
+    // against the stored row, which is Postgres's job here, not this store's.
+    const result = await store.updateEvent('ev-a', { end_utc: '2026-09-10T09:00:00.000Z' });
+    expect(result).toEqual({ ok: false, error: 'invalid_range' });
+  });
+
   it("reports not_found when updating another user's event — RLS hides it, never a 403", async () => {
     const server = await setUp();
     const store = createSupabaseEventStore(server.url, 'anon-key', makeTestToken(userA));

@@ -297,7 +297,14 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
 
     try {
       const result = await store.updateEvent(request.params.id, patch.value);
-      if (!result.ok) return reply.code(404).send(problem('Not found', 404));
+      if (!result.ok) {
+        if (result.error === 'invalid_range') {
+          return reply
+            .code(400)
+            .send(problem('Invalid event', 400, '`end_utc` must not be before `start_utc`'));
+        }
+        return reply.code(404).send(problem('Not found', 404));
+      }
       return { data: result.value };
     } catch {
       return reply.code(502).send(problem('Database unavailable', 502));

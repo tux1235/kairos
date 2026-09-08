@@ -105,6 +105,39 @@ describe('PATCH /v1/events/:id', () => {
     });
     expect(response.statusCode).toBe(400);
   });
+
+  it('rejects a one-sided end_utc patch that would land before the stored start_utc', async () => {
+    // draft() runs 08:00-08:30; only end_utc is in the body, so the body-shape check that
+    // compares start_utc/end_utc when both are present in the same patch never sees this.
+    const created = await app.inject({ method: 'POST', url: '/v1/events', payload: draft() });
+    const { id } = created.json().data;
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/v1/events/${id}`,
+      payload: { end_utc: '2026-09-21T07:00:00.000Z' },
+    });
+    expect(response.statusCode).toBe(400);
+
+    // And the event still exists on the day it was on — it did not silently fall out of range.
+    const listed = await app.inject({
+      method: 'GET',
+      url: '/v1/events?from=2026-09-21T00:00:00Z&to=2026-09-22T00:00:00Z',
+    });
+    expect(listed.json().data.map((event: { id: string }) => event.id)).toContain(id);
+  });
+
+  it('rejects a one-sided start_utc patch that would land after the stored end_utc', async () => {
+    const created = await app.inject({ method: 'POST', url: '/v1/events', payload: draft() });
+    const { id } = created.json().data;
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/v1/events/${id}`,
+      payload: { start_utc: '2026-09-21T09:00:00.000Z' },
+    });
+    expect(response.statusCode).toBe(400);
+  });
 });
 
 describe('DELETE /v1/events/:id', () => {
