@@ -4,15 +4,20 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { instantToZoned } from '@kairos/core';
 import {
+  AgendaView,
   Button,
+  CALENDAR_VIEWS,
   EventEditor,
   EventPicker,
   MonthView,
-  Segmented,
   Text,
   TimeGridView,
+  ViewPicker,
+  YearView,
+  buildAgenda,
   buildMonthGrid,
   buildTimeGrid,
+  buildYearGrid,
   draftAtSlot,
   draftFromEvent,
   spacing,
@@ -20,27 +25,31 @@ import {
   useColour,
   useMinuteTick,
 } from '@kairos/ui';
-import type { EventDraft, GridEvent, MonthDayCell, TimeGridColumn } from '@kairos/ui';
+import type {
+  CalendarView,
+  EventDraft,
+  GridEvent,
+  MonthDayCell,
+  MonthDensity,
+  SearchableEvent,
+  TimeGridColumn,
+} from '@kairos/ui';
 import { calendarColours, homeTimeZone } from '../src/fixtures/calendar';
 import { useCalendarStore } from '../src/calendar-store';
 
-type View3 = 'day' | 'week' | 'month';
-
-const VIEW_OPTIONS = [
-  { value: 'day', label: 'Day' },
-  { value: 'week', label: 'Week' },
-  { value: 'month', label: 'Month' },
-] as const satisfies readonly { value: View3; label: string }[];
-
 /**
- * The calendar screen (P2, FR-4): day, week and month over the same fixture data, set as a
- * a standing structure.
+ * The calendar screen (P2, FR-4): the six views over the same fixture data, set as a standing
+ * structure.
  *
  * The header is the board header — the range in tabular figures, the zone as a tracked label
  * beneath it, one heavy rule closing it off. A calendar that hides which zone it is drawing is a
  * calendar that lies, so the zone is never off screen. Paging moves by whole units of whatever
- * is showing. Every surface on the board is now a target: the grid opens the editor, and a date
- * in the month view opens that day.
+ * is showing — a day, three days, a week, a month, a year.
+ *
+ * **Every surface on the board is a target, and each hands off one level down.** A grid slot
+ * opens the editor, an agenda row opens the editor, a month cell opens that day, and a year's
+ * month opens that month — which is where a day becomes reachable again. Nothing here guesses:
+ * where a touch is genuinely ambiguous the picker asks.
  */
 export default function CalendarScreen() {
   const colour = useColour();
@@ -56,7 +65,11 @@ export default function CalendarScreen() {
 
   // The board is what opens, not the month: the time grid with the current hour and the now rail
   // on screen is the answer to "what is happening", and it is the reason the rest exists.
-  const [view, setView] = useState<View3>('week');
+  const [view, setView] = useState<CalendarView>('week');
+  // Which view the plane offers to change, and how much of a day the month is allowed to show.
+  // Density is the month's alone, and lives beside the control that chooses the month.
+  const [pickingView, setPickingView] = useState(false);
+  const [density, setDensity] = useState<MonthDensity>('compact');
   // The first day on screen for the day and week views, and any day of the shown month for the
   // month view. The week view snaps it to a week start when it is entered, not on every render:
   // re-deriving it each time would pin the week to one Monday and make paging a no-op.
@@ -71,7 +84,10 @@ export default function CalendarScreen() {
   // columns wide, and the cost was that the one view whose job is "where does this week have
   // room" could not show a week — a person looking for Saturday had to page to find it. Narrow
   // columns are the honest trade: the day view is one tap away for anything that needs reading.
-  const dayCount = view === 'day' ? 1 : DAYS_IN_WEEK;
+  //
+  // Three days is now a view a person chooses rather than something a narrow screen does to them,
+  // which is the same seven-day rule read from the other end.
+  const dayCount = gridDayCount(view);
 
   const timeGrid = useMemo(
     () =>
@@ -89,6 +105,28 @@ export default function CalendarScreen() {
     return buildMonthGrid({
       year,
       month,
+      timeZone: homeTimeZone,
+      events: store.events,
+      weekStartsOn: WEEK_STARTS_ON,
+    });
+  }, [anchorKey, store.events]);
+
+  // The agenda lists the anchored month, so the pager, the Today button and the header reading
+  // all keep the meaning they have for the month view beside it.
+  const agendaDays = useMemo(() => {
+    const [year, month] = civilParts(anchorKey);
+    return buildAgenda({
+      from: dayKey(year, month, 1),
+      dayCount: daysInMonth(year, month),
+      timeZone: homeTimeZone,
+      events: store.events,
+    });
+  }, [anchorKey, store.events]);
+
+  const yearGrid = useMemo(() => {
+    const [year] = civilParts(anchorKey);
+    return buildYearGrid({
+      year,
       timeZone: homeTimeZone,
       events: store.events,
       weekStartsOn: WEEK_STARTS_ON,
@@ -125,9 +163,11 @@ export default function CalendarScreen() {
           {/* Search and New sit with the title, not with the pager. The pager answers "where am
               I looking"; these two leave that question — one makes an event, the other goes
               looking for one — and the distinction is worth a row of its own. It is also the row
-              that had the room: the control row is Segmented plus three pager members and a
-              fifth does not fit at 390dp, which is the measurement that put New here in the
-              first place.
+              that had the room: the control row was a segmented control plus three pager members
+              and a fifth did not fit at 390dp, which is the measurement that put New here in the
+              first place. The switcher is a disclosure now and that row has slack again — but
+              these two still do not belong on it, for the reason above rather than for want of
+              space.
 
               Search is the word and not a glyph. Kairos has no icon set, and a destination is
               never carried by a drawn mark — the pager's two chevrons are direction rather than
@@ -139,15 +179,20 @@ export default function CalendarScreen() {
         </View>
 
         <View style={styles.controlRow}>
+          {/* The switcher discloses its plane rather than holding six cells: `AGENDA` in tracked
+              caps does not fit a sixth of this row at 390dp, and abbreviating it or reaching for
+              a glyph would carry a destination on a mark, which this world does not do. The name
+              beside the control is what makes the button a *state* rather than an action — it
+              reads "view: week", not "go to week". */}
           <View style={styles.switcher}>
-            <Segmented
-              label="Calendar view"
-              options={VIEW_OPTIONS}
-              value={view}
-              onChange={(option) => {
-                setAnchorKey(snapTo(option, anchorKey));
-                setView(option);
-              }}
+            <Text variant="label" tone="muted" caps numberOfLines={1}>
+              View
+            </Text>
+            <Button
+              label={viewLabel(view)}
+              variant="quiet"
+              accessibilityLabel={`View, ${viewLabel(view)}`}
+              onPress={() => setPickingView(true)}
             />
           </View>
           <View style={styles.pager}>
@@ -174,7 +219,16 @@ export default function CalendarScreen() {
       </View>
 
       {view === 'month' ? (
-        <MonthView grid={monthGrid} todayKey={todayKey} onSelectDay={openDay} />
+        <MonthView grid={monthGrid} todayKey={todayKey} density={density} onSelectDay={openDay} />
+      ) : view === 'agenda' ? (
+        <AgendaView
+          days={agendaDays}
+          todayKey={todayKey}
+          timeZone={homeTimeZone}
+          onSelect={openEvent}
+        />
+      ) : view === 'year' ? (
+        <YearView grid={yearGrid} todayKey={todayKey} onSelectMonth={openMonth} />
       ) : (
         <TimeGridView
           grid={timeGrid}
@@ -194,6 +248,19 @@ export default function CalendarScreen() {
           draft?.id === null || draft === null ? undefined : () => deleteDraft(draft.id as string)
         }
         timeZone={homeTimeZone}
+        bottomInset={insets.bottom}
+      />
+
+      <ViewPicker
+        visible={pickingView}
+        value={view}
+        onChange={changeView}
+        density={density}
+        onDensityChange={(next) => {
+          setDensity(next);
+          setPickingView(false);
+        }}
+        onDismiss={() => setPickingView(false)}
         bottomInset={insets.bottom}
       />
 
@@ -221,6 +288,39 @@ export default function CalendarScreen() {
   function openDay(day: MonthDayCell) {
     setAnchorKey(day.key);
     setView('day');
+  }
+
+  /**
+   * A view was chosen on the plane.
+   *
+   * The anchor is snapped first and the plane closed last, so the board behind it is already the
+   * view that was asked for by the time it is uncovered.
+   */
+  function changeView(next: CalendarView) {
+    setAnchorKey(snapTo(next, anchorKey));
+    setView(next);
+    setPickingView(false);
+  }
+
+  /**
+   * A month in the year view: open that month, from its first.
+   *
+   * The year has no day targets — a 20dp cell is less than half the touch floor — so the month
+   * is where a date becomes reachable, and the month view's own cells take it from there.
+   */
+  function openMonth(month: number) {
+    const [year] = civilParts(anchorKey);
+    setAnchorKey(dayKey(year, month, 1));
+    setView('month');
+  }
+
+  /**
+   * A row in the agenda: open the editor, which is what a tap on a block does on the board and
+   * what a tap on a search result does. One gesture means one thing everywhere.
+   */
+  function openEvent(event: SearchableEvent) {
+    const stored = store.find(event.id);
+    setDraft(draftFromEvent(event, stored?.location, stored?.notes));
   }
 
   /** A touch on open grid: a new event in the quarter-hour under the finger. */
@@ -262,9 +362,10 @@ export default function CalendarScreen() {
     setDraft(null);
   }
 
-  /** Page by whole units of whatever is on screen: a day, the days the week shows, a month. */
+  /** Page by whole units of whatever is on screen: some days, a month, a year. */
   function step(direction: -1 | 1): string {
-    if (view === 'month') return addMonths(anchorKey, direction);
+    if (view === 'year') return addMonths(anchorKey, direction * 12);
+    if (view === 'month' || view === 'agenda') return addMonths(anchorKey, direction);
     return addDays(anchorKey, direction * dayCount);
   }
 }
@@ -277,13 +378,41 @@ export default function CalendarScreen() {
  * with the view beside it. It names the unit `step` actually moves by, which is also the sentence
  * that keeps the two honest: if the pager ever pages by something else, this reads wrong.
  */
-function pagerLabel(view: View3, direction: -1 | 1): string {
-  const unit = view === 'month' ? 'month' : view === 'week' ? 'week' : 'day';
+function pagerLabel(view: CalendarView, direction: -1 | 1): string {
+  const unit = PAGER_UNITS[view];
   return `${direction === 1 ? 'Next' : 'Previous'} ${unit}`;
 }
 
-/** Entering the week view lands on a week start; the other two views take the day as given. */
-function snapTo(view: View3, key: string): string {
+/** What `step` moves by, said in the words the pager's accessible name uses. */
+const PAGER_UNITS: Record<CalendarView, string> = {
+  day: 'day',
+  'three-day': '3 days',
+  week: 'week',
+  month: 'month',
+  agenda: 'month',
+  year: 'year',
+};
+
+/** The name the switcher shows, taken from the one list of views the design system owns. */
+function viewLabel(view: CalendarView): string {
+  return CALENDAR_VIEWS.find((option) => option.value === view)?.label ?? view;
+}
+
+/** How many local days a time-grid view shows. The other three views are not measured in days. */
+function gridDayCount(view: CalendarView): number {
+  if (view === 'day') return 1;
+  if (view === 'three-day') return DAYS_IN_THREE_DAY;
+  return DAYS_IN_WEEK;
+}
+
+/**
+ * Entering the week view lands on a week start; every other view takes the day as given.
+ *
+ * Three days deliberately does *not* snap. A week has a first day and a person looking at one
+ * expects to see it; three days is a window the user is moving over the calendar, and pinning it
+ * to a grid of thirds would make "the next three days" impossible to ask for.
+ */
+function snapTo(view: CalendarView, key: string): string {
   return view === 'week' ? startOfWeekKey(key, WEEK_STARTS_ON) : key;
 }
 
@@ -292,6 +421,9 @@ const WEEK_STARTS_ON = 1;
 
 /** The week view shows a whole week, at every width. */
 const DAYS_IN_WEEK = 7;
+
+/** The 3-day view is a real view now, not what a narrow screen does to the week. */
+const DAYS_IN_THREE_DAY = 3;
 
 /**
  * Where an event created from the New button starts: 09:00 local.
@@ -315,6 +447,11 @@ function dayKey(year: number, month: number, day: number): string {
   );
 }
 
+/** How many days a civil month has. No zone is involved. */
+function daysInMonth(year: number, month: number): number {
+  return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
 /** Civil-date arithmetic: no zone is involved, so UTC is just a convenient calendar. */
 function addDays(key: string, days: number): string {
   const [year, month, day] = civilParts(key);
@@ -333,12 +470,13 @@ function addMonths(key: string, months: number): string {
 }
 
 function isShowingToday(
-  view: View3,
+  view: CalendarView,
   columns: readonly { key: string }[],
   anchorKey: string,
   todayKey: string,
 ): boolean {
-  if (view === 'month') return anchorKey.slice(0, 7) === todayKey.slice(0, 7);
+  if (view === 'year') return anchorKey.slice(0, 4) === todayKey.slice(0, 4);
+  if (view === 'month' || view === 'agenda') return anchorKey.slice(0, 7) === todayKey.slice(0, 7);
   return columns.some((column) => column.key === todayKey);
 }
 
@@ -347,8 +485,15 @@ function isShowingToday(
  * the word "week": the dates are what the columns below are, and a person checking which week
  * they have paged to reads them off the header rather than counting columns.
  */
-function rangeLabel(view: View3, columns: readonly { key: string }[], anchorKey: string): string {
-  if (view === 'month') return format(anchorKey, { month: 'long', year: 'numeric' });
+function rangeLabel(
+  view: CalendarView,
+  columns: readonly { key: string }[],
+  anchorKey: string,
+): string {
+  if (view === 'year') return anchorKey.slice(0, 4);
+  if (view === 'month' || view === 'agenda') {
+    return format(anchorKey, { month: 'long', year: 'numeric' });
+  }
   const first = columns[0]?.key ?? anchorKey;
   const last = columns[columns.length - 1]?.key ?? first;
   if (first === last) return format(first, { weekday: 'long', day: 'numeric', month: 'long' });
@@ -411,7 +556,10 @@ const styles = StyleSheet.create({
     flexWrap: 'wrap',
     gap: spacing.xs,
   },
-  switcher: { flexGrow: 1, flexBasis: 220, maxWidth: 320 },
+  // The switcher is a name and its value, not a control sized to hold six of them — which is
+  // what gives the pager its whole row back at 320dp, where the segmented control used to crowd
+  // it onto a second line.
+  switcher: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 0 },
   // `flexShrink: 1` is what makes the wrap above it work. React Native defaults a flex item to
   // `flexShrink: 0`, so without this the pager sizes to its four controls laid in a line and
   // simply overflows the board — its own `flexWrap` never engages, because nothing ever asks it

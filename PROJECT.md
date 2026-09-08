@@ -48,11 +48,11 @@ ADR-001, ADR-002 and ADR-004 written but **not ratified**.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                         | Now working on                                                                                                                                                                    | Blocked by                                                                                                                                                                                                                                                   |
-| ---------- | ----- | -------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Client     | Dev A | **P2 in progress**                                             | Search (FR-7) has landed: matching, ordering, the surface, and a destination off the board's title row. **Next: the three missing FR-4 views and the full-density month**         | Only the signed-in `home_tz` item (Dev B's auth). **Three of the six FR-4 views, reminders and most of FR-15 are unblocked and unbuilt**                                                                                                                     |
-| Platform   | Dev B | **P1 in progress**                                             | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged and now reviewed by both A and C                                                                          | Nothing on `openapi.yaml` — both sign-offs are in, but Dev A's asks for three changes (below); a fix to the `participant` RLS policy before the migration can be signed off (Dev C review below); Apple enrolment and live Supabase credentials (both human) |
-| Scheduling | Dev C | **P1 done; P2 first pass on `main`, wiring question answered** | Nothing blocking. [#31](https://github.com/tux1235/kairos/issues/31) resolved it: only the parser had a P2 caller and it is Dev A's build; the other two wait for P3/P4 by design | **Nothing** — but the queue is genuinely thin, which is a staffing question now rather than a blocked one                                                                                                                                                    |
+| Stream     | Owner | Status                                                         | Now working on                                                                                                                                                                              | Blocked by                                                                                                                                                                                                                                                   |
+| ---------- | ----- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Client     | Dev A | **P2 in progress**                                             | **FR-4 is complete: all six views ship** — 3-day, agenda and year built, the month has its full-density mode, and the switcher is a plane. **Next: the rest of FR-15, then FR-6 reminders** | Only the signed-in `home_tz` item (Dev B's auth). **Reminders and most of FR-15 are unblocked and unbuilt**                                                                                                                                                  |
+| Platform   | Dev B | **P1 in progress**                                             | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged and now reviewed by both A and C                                                                                    | Nothing on `openapi.yaml` — both sign-offs are in, but Dev A's asks for three changes (below); a fix to the `participant` RLS policy before the migration can be signed off (Dev C review below); Apple enrolment and live Supabase credentials (both human) |
+| Scheduling | Dev C | **P1 done; P2 first pass on `main`, wiring question answered** | Nothing blocking. [#31](https://github.com/tux1235/kairos/issues/31) resolved it: only the parser had a P2 caller and it is Dev A's build; the other two wait for P3/P4 by design           | **Nothing** — but the queue is genuinely thin, which is a staffing question now rather than a blocked one                                                                                                                                                    |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C is unassigned.** `.github/CODEOWNERS`
 still uses `@dev-a`/`@dev-b`/`@dev-c` placeholders, which assign nobody — which is why review is
@@ -64,39 +64,36 @@ never requested. See Open decisions.
 
 _Not created on GitHub yet. These are the agreed next units of work._
 
-**Client (Dev A)** — the shell, tokens, the day/week/month views, the editor, the **Tension**
-world, the wheels, event persistence, the appearance setting, the picker plane, the FR-12
-sentence parse and **search (FR-7)** are done, the review owed to Dev B is delivered, and the
-device pass is through with its one defect closed.
+**Client (Dev A)** — the shell, tokens, **all six FR-4 views**, the editor, the **Tension** world,
+the wheels, event persistence, the appearance setting, the picker plane, the FR-12 sentence parse
+and search (FR-7) are done, the review owed to Dev B is delivered, and the device pass is through
+with its one defect closed.
 
-**⚠️ This stream was described here as entirely blocked on other people. It is not.** Checked
-against the tree on 2026-09-07, three items on Dev A's own SSD §10 P2 line still have little or
-no code, and none of them is blocked:
+**FR-4 closed on 2026-09-07.** 3-day is a real view (it does not snap — three days is a window
+moved over the calendar); agenda lists the anchored month grouped by day, over the row search
+already had; year is twelve mini-months two across, where a month is the target and a day is not.
+`MonthView` has its full-density mode, and the switcher is a plane rather than a segmented
+control, because six named views do not fit a control row at 390dp. Month density lives on that
+plane, under Month. All three direction decisions were the owner's, through Impeccable `shape`.
 
-- **Views (FR-4): three of six.** `View3 = 'day' | 'week' | 'month'`. No 3-day, no agenda/list,
-  no year — and `MonthView` truncates at `maxEventsPerCell = 3` with a "+N more" line and has
-  **no full-density mode**, which FR-4 names as a competitor complaint (SSD §4, FR-4).
+What is left on Dev A's own SSD §10 P2 line, neither of them blocked:
+
 - **Reminders (FR-6): nothing exists.** No notification code anywhere.
-- **Settings (FR-15): dark mode only.** First day of week, working hours, default alert times,
-  week numbers and density control are all absent.
+- **Settings (FR-15): dark mode only.** First day of week, working hours, default alert times and
+  week numbers are absent. Density is done but lives on the view plane, not in settings.
 
-1. `[P2][FR-4]` **The three missing views, and the full-density month.** Agenda/list is the
-   cheapest and the highest dogfood value — and `SearchView`'s result row is the closest thing
-   the product has to an agenda row, so decide whether it is the same component before building
-   a second one. Full-density month is a named FR requirement, not polish. Decide whether 3-day
-   is a real view or the existing "week shows three days under 600dp" fallback promoted. Year is
-   least urgent. Visual work goes through Impeccable.
-2. `[P2][FR-15]` **The rest of settings.** First day of week and week numbers are small
-   (`startOfWeekKey` already exists); density control depends on item 1; working hours and
-   default alert times are storage-only until FR-6 exists.
-3. `[P2][FR-6]` **Reminders.** The heaviest item — a native notification module, so an EAS
+1. `[P2][FR-15]` **The rest of settings.** First day of week and week numbers are small
+   (`startOfWeekKey` already exists, and `WEEK_STARTS_ON` is a constant in `app/index.tsx`
+   waiting to become one); working hours and default alert times are storage-only until FR-6
+   exists. Working hours would also replace `NEW_EVENT_MINUTE`, the 09:00 the New button uses.
+2. `[P2][FR-6]` **Reminders.** The heaviest item — a native notification module, so an EAS
    rebuild, and iOS is unreachable until the Apple enrolment. Sequenced here for that reason,
    not because it is optional.
+3. `[P2][NFR-9]` **The write-failure banner**, with the FR-12 parse's missing undo. One designed
+   surface answers both — see the debt register.
 
-Then: `[P2][NFR-9]` the write-failure banner (**not blocked** — it wants Tension's answer to
-"something is wrong", which is Dev A's own Impeccable work, and it is the same surface the FR-12
-parse's missing undo needs); and `[P1][FR-4]` render the signed-in user's `home_tz`, **the one
-genuinely blocked item**, waiting on Dev B's `/v1/me`.
+Then: `[P1][FR-4]` render the signed-in user's `home_tz`, **the one genuinely blocked item**,
+waiting on Dev B's `/v1/me`.
 
 **Platform (Dev B)**
 
@@ -221,13 +218,13 @@ pnpm --filter @kairos/core test          # time-zone golden files (NFR-3) + cove
 
 ## Verified green
 
-**773 tests, all passing** (`pnpm verify` = format + lint + typecheck + test; 10/10 turbo tasks).
+**858 tests, all passing** (`pnpm verify` = format + lint + typecheck + test; 10/10 turbo tasks).
 
 | Package              | Tests | Covers                                                                                                                                                                                                                                                                                               |
 | -------------------- | ----- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `packages/core`      | 346   | Time-zone/DST goldens, the RRULE engine, the 200+-case RFC 5545 suite (NFR-3's gate), civil dates, conflict detection/free-busy, the NL parser. 100% stmt/branch (98% until 2026-09-03 — closed the 5th-ordinal-BYDAY-doesn't-exist skip and the WKST/UNTIL parse-error paths). NFR-8's gate is 90%. |
-| `packages/ui`        | 254   | The views, week-start, a11y, **both benches**, theme, the editor and its docked picker plane, the wheels, the 44dp hit test, the FR-12 parse and **search — matching, diacritic folding, ordering and the surface**.                                                                                 |
-| `apps/mobile`        | 62    | The calendar screen: which view opens, paging, the edit loop, month → day, **what survives a relaunch — the calendar and the appearance choice** — and the search loop over the shell's one store.                                                                                                   |
+| `packages/ui`        | 323   | **All six FR-4 views** — the agenda and year builders test-first, full-density month, the switcher plane — plus week-start, a11y, **both benches**, theme, the editor and its docked picker plane, the wheels, the 44dp hit test, the FR-12 parse and search.                                        |
+| `apps/mobile`        | 78    | The calendar screen: which view opens, the six-view switcher, paging by day/3 days/week/month/year, the edit loop, month → day, year → month, **what survives a relaunch — the calendar and the appearance choice** — and the search loop over the shell's one store.                                |
 | `services/solver`    | 39    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle, the `[P4 prep]` benchmark fixtures.                                                                                                                                                                             |
 | `packages/db`        | 38    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                                                                                                                                                                                                                 |
 | `services/api`       | 24    | Routes, range validation, degraded health (solver and Supabase), 502 when the solver is down.                                                                                                                                                                                                        |
@@ -260,6 +257,29 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
 ## Known problems / debt
 
 **Correctness and product gaps**
+
+- **The view switcher costs a tap that the segmented control did not.** Six named views do not fit
+  a control row at 390dp, so the row discloses a plane; Day↔Week, the flip people make most, is
+  now two presses instead of one. It was chosen with that price named (the owner picked it over a
+  wrapping control, a scrolling one, and a `More` bucket). **This is a dogfood question, not a
+  bug** — if the week's use says otherwise, the cheapest answer is a swipe between adjacent views
+  on the grid body, not a return to six cells.
+- **Month density is on the view plane, and FR-15 lists "density control" as a setting.** Both are
+  now true: the control exists where the user is choosing to look at a month, and `settings.tsx`
+  does not mention it. If FR-15 wants it in settings too, it must be one stored value with two
+  disclosures, never two independent controls — the appearance setting has already been through
+  exactly that mistake once.
+- **The agenda's window is the anchored month.** A list view's natural shape is continuous, and
+  this one stops at a month boundary so the pager, the Today button and the header reading keep
+  the meaning they have for the month view. It is the honest trade of a bounded list; whether it
+  is the right one is a dogfood question.
+- **The year view is a navigation surface, not a complete rendering.** A cell says whether a day is
+  spoken for and never how much, and its mini-months carry no weekday header — at 20dp a cell has
+  no room for either. Both are deliberate; both are places a reader can be surprised.
+- **`time-grid.ts` keeps a private `compareEvents` while `month-grid.ts` now exports
+  `compareGridEvents` for the agenda to share.** They differ legitimately (the time grid files
+  all-day into its own band, so it has no all-day-first clause), but the two will drift if the
+  tie-break ever changes. Not touched here — it is working code outside this change.
 
 - **`PATCH /v1/events/{id}` accepts a one-sided `end_utc` that lands before the stored
   `start_utc`, and the event then disappears from the day it is on.** `validateEventPatch`
@@ -318,10 +338,6 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
   calendar that is the forgiving behaviour a phone search box is expected to have. It becomes
   wrong at a scale this client will not reach before ADR-002's SQLite arrives with its own FTS —
   which is the point to revisit it, not before.
-- **The FR-7 result row and an FR-4 agenda row are the same row, and only one of them exists.**
-  `SearchView`'s `Result` is a title, a place, a day and a time on a hairline-divided row, which
-  is what an agenda/list view is made of. Whoever builds FR-4's agenda should extend it rather
-  than write a second one — or say plainly why they differ.
 
 **Verification gaps — what no test here can see**
 

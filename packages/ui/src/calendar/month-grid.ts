@@ -62,7 +62,14 @@ export interface BuildMonthGridOptions {
 
 const CELLS = 42;
 
-function compareEvents(a: GridEvent, b: GridEvent): number {
+/**
+ * The order events take inside one day: all-day first, then by start, then by title and id so a
+ * morning of 09:00 meetings does not shuffle between renders.
+ *
+ * Exported because the agenda asks the same question of the same day, and two copies of this
+ * would drift into two answers on two screens one tap apart.
+ */
+export function compareGridEvents(a: GridEvent, b: GridEvent): number {
   if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
   if (a.startMs !== b.startMs) return a.startMs - b.startMs;
   const byTitle = a.title.localeCompare(b.title);
@@ -118,7 +125,7 @@ export function buildMonthGrid(options: BuildMonthGridOptions): MonthGrid {
     }
   }
 
-  for (const cell of cells) cell.events.sort(compareEvents);
+  for (const cell of cells) cell.events.sort(compareGridEvents);
 
   const weeks: MonthDayCell[][] = [];
   for (let row = 0; row < CELLS / 7; row += 1) {

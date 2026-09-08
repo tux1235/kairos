@@ -117,6 +117,61 @@ describe('MonthView', () => {
   });
 });
 
+/**
+ * FR-4's named requirement, and one of the six competitor complaints SSD §4 records: a month
+ * that scrolls rather than truncating. The mode is the view's, not the cell's — a month where
+ * some rows scrolled and others did not would be six little lists rather than a month.
+ */
+describe('MonthView at full density (FR-4)', () => {
+  const dense: GridEvent[] = Array.from({ length: 40 }, (_, index) => {
+    const start = Date.parse('2026-09-17T07:00:00.000Z') + index * 900_000;
+    return {
+      id: 'dense-' + index,
+      title: 'Parent slot ' + (index + 1),
+      startMs: start,
+      endMs: start + 900_000,
+      allDay: false,
+      colour: '#10B981',
+    };
+  });
+
+  it('draws every event on the day, however many there are', () => {
+    const { container } = renderBoard(<MonthView grid={grid(dense)} density="full" />);
+    const cell = cellFor(container, '2026-09-17');
+
+    expect(within(cell).getByText('Parent slot 1')).toBeTruthy();
+    expect(within(cell).getByText('Parent slot 40')).toBeTruthy();
+  });
+
+  it('says nothing about a remainder, because there is none', () => {
+    const { container } = renderBoard(<MonthView grid={grid(dense)} density="full" />);
+
+    expect(cellFor(container, '2026-09-17').textContent).not.toContain('more');
+  });
+
+  it('ignores the chip cap the compact month is built on', () => {
+    const { container } = renderBoard(
+      <MonthView grid={grid(dense)} density="full" maxEventsPerCell={1} />,
+    );
+    const cell = cellFor(container, '2026-09-17');
+
+    expect(within(cell).getByText('Parent slot 2')).toBeTruthy();
+    expect(cell.textContent).not.toContain('more');
+  });
+
+  it('is still six weeks of seven days — a full month, not a filtered one', () => {
+    const { container } = renderBoard(<MonthView grid={grid(dense)} density="full" />);
+
+    expect(dayCells(container)).toHaveLength(42);
+  });
+
+  it('defaults to compact, so nothing that already draws a month changes shape', () => {
+    const { container } = renderBoard(<MonthView grid={grid(dense)} />);
+
+    expect(cellFor(container, '2026-09-17').textContent).toContain('+37 more');
+  });
+});
+
 describe('MonthView, tapped (FR-4)', () => {
   it('hands the caller the cell that was pressed', () => {
     const selected: string[] = [];
