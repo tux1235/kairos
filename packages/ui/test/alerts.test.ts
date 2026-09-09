@@ -88,6 +88,32 @@ describe('how a set of them reads', () => {
   it('does not collapse a single alert', () => {
     expect(summariseAlerts([30], TIMED)).toBe('30 minutes before');
   });
+
+  /**
+   * The alarm (#49) is one flag over the whole set, so it is one clause of the set's reading —
+   * and it comes first, because the row is one line at 390dp and an ellipsis eats the end of a
+   * line. What must survive the clipping goes in front of what the ear is given in full anyway.
+   */
+  it('names an alarm ahead of the offsets it applies to', () => {
+    const alerts = [10, 1440];
+    expect(summariseAlerts(alerts, TIMED, true)).toBe('Alarm, 10 minutes before +1');
+    expect(describeAlerts(alerts, TIMED, true)).toBe('Alarm, 10 minutes before, 1 day before');
+  });
+
+  it('reads an all-day set as an alarm the same way', () => {
+    expect(summariseAlerts([900], ALL_DAY, true)).toBe('Alarm, 1 day before, 09:00');
+  });
+
+  it('says nothing of an alarm with no alerts to sound', () => {
+    // `Alarm, None` is neither English nor true: an empty set schedules nothing, so nothing
+    // arrives in either voice. The flag stays on the event; the row stops mentioning it.
+    expect(summariseAlerts([], TIMED, true)).toBe('None');
+    expect(describeAlerts([], TIMED, true)).toBe('None');
+  });
+
+  it('is a notification unless it is told otherwise', () => {
+    expect(summariseAlerts([30], TIMED)).toBe(summariseAlerts([30], TIMED, false));
+  });
 });
 
 describe('choosing them', () => {

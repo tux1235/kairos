@@ -65,7 +65,7 @@ export default function SearchScreen() {
   // store rather than read off it — the same thing the board does when a block is tapped.
   function openEvent(event: SearchableEvent) {
     const stored = store.find(event.id);
-    setDraft(draftFromEvent(event, stored?.location, stored?.notes, stored?.alerts));
+    setDraft(draftFromEvent(event, stored?.location, stored?.notes, stored?.alerts, stored?.alarm));
   }
 
   function saveDraft() {

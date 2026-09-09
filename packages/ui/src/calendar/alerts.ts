@@ -94,9 +94,13 @@ export function formatAlert(minutes: number, reading: AlertReading): string {
  * `None` rather than an empty string, because a row whose value is nothing reads as a row that
  * failed to load.
  */
-export function describeAlerts(alerts: readonly number[], reading: AlertReading): string {
+export function describeAlerts(
+  alerts: readonly number[],
+  reading: AlertReading,
+  alarm = false,
+): string {
   if (alerts.length === 0) return 'None';
-  return alerts.map((minutes) => formatAlert(minutes, reading)).join(', ');
+  return withAlarm(alerts.map((minutes) => formatAlert(minutes, reading)).join(', '), alarm);
 }
 
 /**
@@ -107,10 +111,36 @@ export function describeAlerts(alerts: readonly number[], reading: AlertReading)
  * plane behind it names them all. `describeAlerts` is what the row is *announced* as, so the
  * count never has to be understood by ear.
  */
-export function summariseAlerts(alerts: readonly number[], reading: AlertReading): string {
+export function summariseAlerts(
+  alerts: readonly number[],
+  reading: AlertReading,
+  alarm = false,
+): string {
   if (alerts.length === 0) return 'None';
   const first = formatAlert(alerts[0]!, reading);
-  return alerts.length === 1 ? first : first + ' +' + (alerts.length - 1);
+  return withAlarm(alerts.length === 1 ? first : first + ' +' + (alerts.length - 1), alarm);
+}
+
+/**
+ * Name the alarm **first**, ahead of the offsets it applies to (#49).
+ *
+ * The reading it is prefixing is already collapsed to fit one line at 390dp, so the row has no
+ * room to spare and something will be clipped at the top of the OS font scale. Leading with the
+ * alarm decides *what* gets clipped: the tail is `+1`, a count the spoken reading gives in full
+ * anyway, and the head is the one word that distinguishes an event which will sound through a
+ * silent phone from one that will not. An ellipsis eats the end of a line, so the thing that
+ * must survive it goes at the front.
+ *
+ * It is a clause of the same sentence rather than a badge beside it, because this world states
+ * rather than amplifies — a coloured pill saying ALARM would be the barcode the event blocks
+ * were kept out of, and it would have to earn a colour the palette does not have spare.
+ *
+ * **Never said of an empty set.** `Alarm, None` is not English and not true: nothing is
+ * scheduled, so nothing sounds. The flag stays on the event either way — see `EventDraft` — and
+ * the row simply stops mentioning a voice with nothing to say in it.
+ */
+function withAlarm(reading: string, alarm: boolean): string {
+  return alarm ? 'Alarm, ' + reading : reading;
 }
 
 /**

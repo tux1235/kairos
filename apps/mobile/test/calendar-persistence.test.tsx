@@ -195,6 +195,51 @@ describe('alerts across a relaunch (FR-6)', () => {
     press(/^Written before FR-6/);
     expect(screen.getByRole('button', { name: 'Alerts, None' })).toBeTruthy();
   });
+
+  /**
+   * `alarm` (#49) is the second field to arrive after the key was minted, and it takes the same
+   * treatment: absent means a notification, which is what every event written before it got.
+   * Requiring it would have wiped the calendar of every dogfooding phone at the moment it
+   * shipped — the one failure NFR-2 cannot have.
+   */
+  it('reads an event written before alarms as an ordinary notification', async () => {
+    localStorage.setItem(
+      EVENTS_KEY,
+      JSON.stringify([
+        {
+          id: 'old-2',
+          title: 'Written before alarms',
+          startMs: NOW + 3_600_000,
+          endMs: NOW + 5_400_000,
+          allDay: false,
+          colour: '#3B82F6',
+          location: '',
+          notes: '',
+          alerts: [10],
+        },
+      ]),
+    );
+
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    press(/^Written before alarms/);
+
+    expect(screen.getByRole('button', { name: 'Alerts, 10 minutes before' })).toBeTruthy();
+  });
+
+  it('keeps an alarm across a relaunch, and not merely for the session', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    press(/^Coffee with Ana/);
+    fireEvent.click(screen.getByRole('button', { name: /^Alerts, / }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Alerts, 10 minutes before' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Alarm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    cleanup();
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    press(/^Coffee with Ana/);
+
+    expect(screen.getByRole('button', { name: 'Alerts, Alarm, 10 minutes before' })).toBeTruthy();
+  });
 });
 
 describe('a device holding something that is not a calendar', () => {

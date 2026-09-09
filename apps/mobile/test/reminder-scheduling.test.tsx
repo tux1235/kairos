@@ -41,6 +41,7 @@ function soon(over: Partial<StoredEvent> = {}): StoredEvent {
     location: '',
     notes: '',
     alerts: [10, 60],
+    alarm: false,
     ...over,
   };
 }

@@ -633,3 +633,84 @@ describe('alerts (FR-6)', () => {
     );
   });
 });
+
+/**
+ * An alert that arrives as an alarm (#49).
+ *
+ * The flag is the event's and applies to all of its alerts, so it is set where the alerts are —
+ * on the docked plane, below the list rather than inside it. What these pin is the composition:
+ * that it is not a ninth offset, that it is not on the form, and that the row the plane belongs
+ * to reads it back once the plane has closed.
+ */
+describe('an alarm rather than a notification (#49)', () => {
+  it('is on the alerts plane and nowhere else on the sheet', () => {
+    // Not a row of the form: an alarm with no alerts is nothing, so the control belongs with
+    // the thing that gives it something to do rather than beside Location and Notes.
+    open(newDraft());
+    expect(screen.queryByRole('switch', { name: 'Alarm' })).toBeNull();
+
+    fireEvent.click(reading('Alerts', 'None'));
+
+    expect(screen.getByRole('switch', { name: 'Alarm' })).toBeTruthy();
+  });
+
+  it('is a switch, not a ninth row of the list it sits under', () => {
+    // The offsets compose — two of them is two alerts. The alarm composes with nothing, so
+    // dressing it as a peer of theirs would claim it were one.
+    open(newDraft());
+    fireEvent.click(reading('Alerts', 'None'));
+
+    expect(screen.queryByRole('checkbox', { name: 'Alerts, Alarm' })).toBeNull();
+  });
+
+  it('reports the flag without holding it, like every other control here', () => {
+    const { onChange } = open({ ...newDraft(), alerts: [10], alarm: true });
+
+    fireEvent.click(reading('Alerts', 'Alarm, 10 minutes before'));
+    fireEvent.click(screen.getByRole('switch', { name: 'Alarm' }));
+
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ alarm: false }));
+  });
+
+  it('is off on a new event, and there is no setting that changes that', () => {
+    const { onChange } = open(newDraft());
+    fireEvent.click(reading('Alerts', 'None'));
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Alarm' }));
+
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ alarm: true }));
+  });
+
+  it('is read back by the row once the plane has closed', () => {
+    open({ ...newDraft(), alerts: [10, 1440], alarm: true });
+
+    expect(screen.getByText('Alarm, 10 minutes before +1')).toBeTruthy();
+    expect(reading('Alerts', 'Alarm, 10 minutes before, 1 day before')).toBeTruthy();
+  });
+
+  it('is not read back when there are no alerts for it to sound', () => {
+    open({ ...newDraft(), alarm: true });
+
+    expect(reading('Alerts', 'None')).toBeTruthy();
+  });
+
+  it('survives the all-day switch, because it is about neither clock', () => {
+    const { onChange } = open({ ...newDraft(), alerts: [30], alarm: true });
+
+    fireEvent.click(screen.getByRole('switch', { name: 'All-day' }));
+
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ alarm: true }));
+  });
+
+  it('does not outlive the event it was set on', () => {
+    // The plane is sheet-local state and was already keyed on the event (device pass,
+    // 2026-09-09). The alarm is not: it is the draft's, so it arrives and leaves with it.
+    const first = { ...newDraft(), alerts: [10], alarm: true };
+    const { rerender } = openFor(first);
+
+    rerender({ ...existingDraft(), alerts: [10], alarm: false });
+
+    expect(reading('Alerts', '10 minutes before')).toBeTruthy();
+    expect(screen.queryByText('Alarm, 10 minutes before')).toBeNull();
+  });
+});
