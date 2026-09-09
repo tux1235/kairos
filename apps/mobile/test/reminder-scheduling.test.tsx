@@ -19,6 +19,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { draftFromEvent } from '@kairos/ui';
 import { CalendarStoreProvider, useCalendarStore } from '../src/calendar-store';
 import { RemindersProvider, useReminders } from '../src/reminder-scheduler';
+import { NoticeProvider } from '../src/notices';
 import { EVENTS_KEY } from '../src/event-storage';
 import { notificationState } from './expo-notifications';
 import type { StoredEvent } from '../src/calendar-store';
@@ -67,11 +68,13 @@ function Controls() {
 function launch(events: StoredEvent[]) {
   localStorage.setItem(EVENTS_KEY, JSON.stringify(events));
   return render(
-    <CalendarStoreProvider>
-      <RemindersProvider>
-        <Controls />
-      </RemindersProvider>
-    </CalendarStoreProvider>,
+    <NoticeProvider>
+      <CalendarStoreProvider>
+        <RemindersProvider>
+          <Controls />
+        </RemindersProvider>
+      </CalendarStoreProvider>
+    </NoticeProvider>,
   );
 }
 

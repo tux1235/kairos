@@ -1,0 +1,138 @@
+/**
+ * Saying that a write did not land, and offering to try it again (NFR-9).
+ *
+ * `writeEvents`, `writeSettings` and `writeAppearance` all used to catch their failure and
+ * `console.warn` it, which on a phone is nowhere: with site data blocked or a device out of
+ * space the event was on the board and not on the disk, and nothing said so. NFR-9 is explicit
+ * that a storage or sync failure must be **visible and retryable, never silent**, and this is
+ * where the visible half lives.
+ *
+ * **Split in two on purpose.** `NoticeProvider` holds state and draws nothing, and sits above
+ * `AppearanceProvider` so the three stores that write can all reach it. `NoticeHost` draws the
+ * strip and sits inside the shell, where a theme exists — a provider mounted above the
+ * appearance choice has no palette to render with, so the part that reports and the part that
+ * draws cannot be the same component.
+ */
+import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import { Notice } from '@kairos/ui';
+
+/**
+ * Which store failed to write. The key, so a second failure from the same store replaces its own
+ * entry rather than stacking a duplicate of the same sentence.
+ */
+export type NoticeSource = 'events' | 'settings' | 'appearance';
+
+/**
+ * What the user is told, per store, in their own terms rather than the exception's.
+ *
+ * Three sentences rather than one general one, because the three do not cost the same. A calendar
+ * that did not save loses work; an appearance choice that did not save is one press to set again.
+ * Telling someone their *calendar* is at risk when it was the night bench that failed would spend
+ * the credibility the first sentence needs.
+ */
+const MESSAGE: Record<NoticeSource, string> = {
+  events: 'Your calendar could not be saved to this device.',
+  settings: 'Your settings could not be saved to this device.',
+  appearance: 'The appearance choice could not be saved to this device.',
+};
+
+/**
+ * Which failure gets to speak when more than one is outstanding.
+ *
+ * They fail together far more often than separately — the cause is the device, not the store —
+ * so the strip states the costliest of them and **Retry retries all of them**. Stacking three
+ * strips over the tab bar to say one thing three times would bury the board they are about.
+ */
+const ORDER: NoticeSource[] = ['events', 'settings', 'appearance'];
+
+/** Re-runs the write that failed, against whatever the store holds **now**. */
+type Retry = () => Promise<boolean>;
+
+export interface NoticeStore {
+  /** The failures outstanding, in the order they were reported. Read by `NoticeHost`. */
+  pending: NoticeSource[];
+  /**
+   * Report that a write did not land, with the way to try it again.
+   *
+   * The retry writes the store's current state rather than the payload that failed: between the
+   * failure and the press the user may have deleted the very event that could not be saved, and
+   * writing the stale array back would resurrect it.
+   */
+  report: (source: NoticeSource, retry: Retry) => void;
+  /** Called by a write that succeeded, so a failure that has since fixed itself stops showing. */
+  clear: (source: NoticeSource) => void;
+  /** Try every outstanding write again. The strip's one action. */
+  retryAll: () => void;
+}
+
+const NoticeContext = createContext<NoticeStore | null>(null);
+
+export function NoticeProvider({ children }: { children: ReactNode }) {
+  const [pending, setPending] = useState<NoticeSource[]>([]);
+  // The retries are a ref, not state: replacing one must not redraw anything, and the sentence
+  // on screen does not depend on which closure will run when it is pressed.
+  const retries = useRef(new Map<NoticeSource, Retry>());
+
+  const report = useCallback((source: NoticeSource, retry: Retry) => {
+    retries.current.set(source, retry);
+    setPending((current) => (current.includes(source) ? current : [...current, source]));
+  }, []);
+
+  const clear = useCallback((source: NoticeSource) => {
+    retries.current.delete(source);
+    setPending((current) =>
+      current.includes(source) ? current.filter((other) => other !== source) : current,
+    );
+  }, []);
+
+  /**
+   * Try every outstanding write again, not only the one being named.
+   *
+   * They share a cause, so one press should answer all of them — and a strip that came back
+   * naming a *different* store after a successful retry would read as the retry having failed.
+   * Each write reports its own failure again on the way through, so a partial recovery leaves
+   * exactly the ones still broken.
+   */
+  const retryAll = useCallback(() => {
+    for (const [source, retry] of [...retries.current]) {
+      void retry().then((ok) => {
+        if (ok) clear(source);
+      });
+    }
+  }, [clear]);
+
+  const store = useMemo<NoticeStore>(
+    () => ({ pending, report, clear, retryAll }),
+    [pending, report, clear, retryAll],
+  );
+
+  return <NoticeContext.Provider value={store}>{children}</NoticeContext.Provider>;
+}
+
+export function useNotices(): NoticeStore {
+  const store = useContext(NoticeContext);
+  if (store === null) throw new Error('useNotices must be used inside a NoticeProvider');
+  return store;
+}
+
+/**
+ * The strip itself, drawn above the tab bar so it is stated wherever the user happens to be.
+ *
+ * It does not dismiss on a tap elsewhere and it has no timer: unsaved data does not stop being
+ * unsaved because the user looked at something else, which is exactly the toast behaviour NFR-9
+ * rules out. It goes away when a retry succeeds, and not before.
+ */
+export function NoticeHost() {
+  const { pending, retryAll } = useNotices();
+  const showing = ORDER.find((source) => pending.includes(source));
+  if (showing === undefined) return null;
+
+  return (
+    <Notice
+      message={MESSAGE[showing]}
+      tone="failure"
+      action={{ label: 'Retry', onPress: retryAll }}
+    />
+  );
+}

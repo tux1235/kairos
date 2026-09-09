@@ -6,6 +6,7 @@ import { SettingsProvider } from '../src/calendar-settings';
 import { DEFAULT_SETTINGS } from '../src/settings-storage';
 import { CalendarStoreProvider } from '../src/calendar-store';
 import { RemindersProvider } from '../src/reminder-scheduler';
+import { NoticeProvider } from '../src/notices';
 import type { CalendarSettings } from '../src/settings-storage';
 import type { ReminderPermission } from '../src/reminders';
 
@@ -46,11 +47,13 @@ export function renderScreen(
       initialMetrics={{ frame: { x: 0, y: 0, width, height: 800 }, insets: INSETS }}
     >
       <ThemeProvider initial="light" systemScheme="light">
-        <SettingsProvider initial={settings}>
-          <CalendarStoreProvider>
-            <RemindersProvider initialPermission={permission}>{ui}</RemindersProvider>
-          </CalendarStoreProvider>
-        </SettingsProvider>
+        <NoticeProvider>
+          <SettingsProvider initial={settings}>
+            <CalendarStoreProvider>
+              <RemindersProvider initialPermission={permission}>{ui}</RemindersProvider>
+            </CalendarStoreProvider>
+          </SettingsProvider>
+        </NoticeProvider>
       </ThemeProvider>
     </SafeAreaProvider>,
   );

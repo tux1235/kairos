@@ -43,18 +43,25 @@ export async function readEvents(): Promise<StoredEvent[] | null> {
 }
 
 /**
- * Write the events, replacing whatever was there.
+ * Write the events, replacing whatever was there. `false` means it did not land.
  *
- * A failure is swallowed with a warning, which is **not** what NFR-9 asks for: a sync or storage
- * failure must be surfaced and retryable, never silent. There is nowhere to surface it yet — the
- * banner NFR-9 describes is a designed surface, and inventing one here would be inventing scope
- * (CLAUDE.md §4). Recorded as debt in `PROJECT.md` instead.
+ * **The answer is returned rather than swallowed**, which is what NFR-9 asks for: a storage
+ * failure must be surfaced and retryable, never silent. Until the `Notice` existed there was
+ * nowhere to surface it, and a `console.warn` on a phone is not anywhere; now the caller reports
+ * it and the shell offers a retry. This is the costly one of the three — an event that failed to
+ * save is on the board and gone at the next launch.
+ *
+ * A boolean rather than a thrown error: every caller's answer to a failure is the same one
+ * sentence, none of them can act on *which* exception it was, and a rejected promise from a
+ * fire-and-forget write is an unhandled rejection waiting to happen.
  */
-export async function writeEvents(events: readonly StoredEvent[]): Promise<void> {
+export async function writeEvents(events: readonly StoredEvent[]): Promise<boolean> {
   try {
     await AsyncStorage.setItem(EVENTS_KEY, JSON.stringify(events));
+    return true;
   } catch (error) {
     console.warn('Kairos: could not save events to this device.', error);
+    return false;
   }
 }
 

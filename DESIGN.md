@@ -367,8 +367,8 @@ its radius**, which is how a continuing event reads as continuing rather than as
 
 ## Components
 
-`Text` · `Button` · `Segmented` · `Switch` · `TextField` · `Field` · `Sheet` · `Wheel` ·
-`DateTimeWheels` · `MonthView` · `TimeGridView` · `EventEditor` · `EventPicker` ·
+`Text` · `Button` · `Segmented` · `Switch` · `TextField` · `Field` · `Sheet` · `Notice` ·
+`Wheel` · `DateTimeWheels` · `MonthView` · `TimeGridView` · `EventEditor` · `EventPicker` ·
 `WorkingHoursPicker` · `AlertList` · `DefaultAlertsPicker`.
 
 ### Buttons
@@ -437,11 +437,48 @@ to: measured at 390x780, an open wheel put ~290dp of form — Ends, Location and
 reach until a value was committed to. Docked, the picker takes its space **from** the form rather
 than adding to it, and the same measurement reads 0 stranded on both benches.
 
+**A notice docks below the plane and above the footer.** Fixed, for the reason the footer is:
+a strip offering to undo something is worth nothing if the form it reports on can scroll it out
+of sight. It draws its own rod, so the slot adds no rule — two would read as an empty band.
+
 Two things follow. Every fixed part of the sheet is `flexShrink: 0` and **only the form yields**:
 the column is over its cap by design, so left to itself it takes the loss from all of them, which
 clipped the title's descenders and would squash a 220dp wheel. And the system Back button and
 Escape close the plane before the sheet — a Back that discards a half-typed event because the
 user was looking at a wheel is the worst outcome this screen has.
+
+### Notice
+
+A strip that says what just happened and offers the one action that answers it: a sentence, a
+quiet button, and the 2dp `borderStrong` rod closing its top edge — the same rule that closes the
+sheet and the board header, so it reads as a plane arriving rather than as a card floating. There
+are no shadows here to float with, and a bordered box would be the barcode the event blocks were
+kept out of.
+
+**One component, two configurations, and they were designed together on purpose.** The NFR-9
+write failure and FR-12's parse undo are the same shape — something happened, here is the way
+back — and building them separately would have produced two strips that drifted apart. What
+differs is ink and lifetime, and nothing else:
+
+|           | **Failure** (NFR-9)                             | **Quiet** (FR-12)                  |
+| --------- | ----------------------------------------------- | ---------------------------------- |
+| Says      | a write did not land                            | a sentence was read                |
+| Ink       | `danger` — **stated, never a filled red plate** | ordinary `text`                    |
+| Lives on  | the shell, above the tab bar                    | the editor sheet, above the footer |
+| Ends when | a retry succeeds                                | the draft moves on                 |
+| Announced | assertively, `role="alert"`                     | politely                           |
+
+**Lifetime is deliberately not a prop.** Neither configuration measures a clock, so there is no
+`dismissAfterMs` to get wrong: the failure waits for a write to succeed, and the undo waits for
+the draft to change. A countdown would have been a guess at how long someone reads five rewritten
+rows for — and a strip that outlived the next edit would offer to discard that edit too, silently.
+
+**It never dismisses itself on a tap elsewhere**, which is the toast behaviour NFR-9 exists to
+rule out: unsaved data does not stop being unsaved because the user looked at something else.
+
+The failure is red **and** an alert **and** a sentence, because state is never colour alone
+(NFR-6). The quiet one takes no colour at all — a blue or red strip after an action that _worked_
+would teach the reader to see the ink as alarm and then be wrong most of the time.
 
 ### Wheel (signature component)
 

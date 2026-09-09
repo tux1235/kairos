@@ -42,7 +42,7 @@ function open(draft: EventDraft | null, overrides: Record<string, unknown> = {})
  * The editor holds one thing of its own — which picker is open — and it is only observable
  * across a change of draft, which is exactly where it can outlive the row it belongs to.
  */
-function openFor(draft: EventDraft) {
+function openFor(draft: EventDraft, overrides: Record<string, unknown> = {}) {
   const props = {
     draft,
     onChange: vi.fn(),
@@ -50,6 +50,7 @@ function openFor(draft: EventDraft) {
     onDismiss: vi.fn(),
     timeZone: ZAGREB,
     locale: 'en-GB',
+    ...overrides,
   };
   const tree = (shown: EventDraft) => (
     <ThemeProvider initial="light" systemScheme="light">
@@ -420,6 +421,96 @@ describe('typing an event as a sentence', () => {
     fireEvent.blur(title);
 
     expect((onChange.mock.calls[0]![0] as EventDraft).allDay).toBe(false);
+  });
+});
+
+/**
+ * Taking back a sentence (FR-12, NFR-9's other half).
+ *
+ * A parse rewrites Title, Day, Starts, Ends and Location in one movement, and until this existed
+ * the only way back was to set all five again by hand. The strip is the `Notice` the NFR-9 write
+ * failure uses — one component, two configurations — so what is tested here is the *offer*: when
+ * it stands, what it restores, and when it retires.
+ */
+describe('taking back a sentence', () => {
+  const NOW = () => SEP_10 + 9 * 60 * MINUTE;
+
+  /** The sheet kept mounted, so the parsed draft can be handed back the way a caller would. */
+  function parsed(text: string, base = newDraft()) {
+    const props = openFor({ ...base, title: text }, { now: NOW });
+    fireEvent.blur(screen.getByLabelText('Title'));
+    const applied = props.onChange.mock.calls[0]?.[0] as EventDraft | undefined;
+    if (applied !== undefined) props.rerender(applied);
+    return { ...props, applied };
+  }
+
+  const undo = () => screen.queryByRole('button', { name: 'Undo' });
+
+  it('offers nothing until a sentence has actually been read', () => {
+    openFor(newDraft(), { now: NOW });
+
+    expect(undo()).toBeNull();
+  });
+
+  it('offers to take it back once the sentence has rewritten the rows', () => {
+    parsed('standup tomorrow 3pm');
+
+    expect(undo()).toBeTruthy();
+    expect(screen.getByText('Title read as a sentence.')).toBeTruthy();
+  });
+
+  it('offers nothing when the sentence had no day and time in it', () => {
+    // A partial parse changes nothing, so there is nothing to take back — and a strip offering
+    // to undo an edit that never happened is worse than no strip.
+    parsed('lunch at Franck');
+
+    expect(undo()).toBeNull();
+  });
+
+  it('puts back every row the sentence overwrote, not only the title', () => {
+    const before = { ...newDraft(), title: 'review tomorrow 14:00 for 45m at Room 3' };
+    const { onChange } = parsed(before.title);
+    onChange.mockClear();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+
+    const restored = onChange.mock.calls[0]![0] as EventDraft;
+    expect(restored.title).toBe(before.title);
+    expect(restored.startMs).toBe(before.startMs);
+    expect(restored.endMs).toBe(before.endMs);
+    expect(restored.location).toBe(before.location);
+  });
+
+  it('retires the offer once the draft has moved on', () => {
+    // The strip lasts exactly as long as the parse is the last thing that happened. Any other
+    // edit retires it, because undoing then would silently discard that edit too.
+    const { rerender, applied } = parsed('standup tomorrow 3pm');
+
+    rerender({ ...(applied as EventDraft), notes: 'bring the laptop' });
+
+    expect(undo()).toBeNull();
+  });
+
+  it('stops offering once it has been taken back', () => {
+    const { rerender, onChange } = parsed('standup tomorrow 3pm');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    rerender(onChange.mock.calls.at(-1)![0] as EventDraft);
+
+    expect(undo()).toBeNull();
+  });
+
+  it('does not read the restored sentence again on the next commit', () => {
+    // Undo means the parse was not wanted. Re-reading the title it put back would simply do it
+    // again on the next blur, which is the one thing the user has just said no to.
+    const { rerender, onChange } = parsed('standup tomorrow 3pm');
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    rerender(onChange.mock.calls.at(-1)![0] as EventDraft);
+    onChange.mockClear();
+
+    fireEvent.blur(screen.getByLabelText('Title'));
+
+    expect(onChange).not.toHaveBeenCalled();
   });
 });
 

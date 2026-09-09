@@ -12,6 +12,7 @@ export * from './components/Button';
 export * from './components/Field';
 export * from './components/Segmented';
 export * from './components/Sheet';
+export * from './components/Notice';
 export * from './components/wheel-geometry';
 export * from './components/Wheel';
 export * from './components/Switch';

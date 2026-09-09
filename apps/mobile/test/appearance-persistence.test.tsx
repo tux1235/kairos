@@ -22,6 +22,7 @@ import { APPEARANCE_KEY, AppearanceProvider } from '../src/appearance';
 import { SettingsProvider } from '../src/calendar-settings';
 import { CalendarStoreProvider } from '../src/calendar-store';
 import { RemindersProvider } from '../src/reminder-scheduler';
+import { NoticeProvider } from '../src/notices';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 afterEach(cleanup);
@@ -47,15 +48,17 @@ function App({ systemScheme }: { systemScheme: ColourScheme }) {
     <SafeAreaProvider
       initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 800 }, insets: INSETS }}
     >
-      <AppearanceProvider systemScheme={systemScheme}>
-        <SettingsProvider>
-          <CalendarStoreProvider>
-            <RemindersProvider>
-              <SettingsScreen />
-            </RemindersProvider>
-          </CalendarStoreProvider>
-        </SettingsProvider>
-      </AppearanceProvider>
+      <NoticeProvider>
+        <AppearanceProvider systemScheme={systemScheme}>
+          <SettingsProvider>
+            <CalendarStoreProvider>
+              <RemindersProvider>
+                <SettingsScreen />
+              </RemindersProvider>
+            </CalendarStoreProvider>
+          </SettingsProvider>
+        </AppearanceProvider>
+      </NoticeProvider>
     </SafeAreaProvider>
   );
 }

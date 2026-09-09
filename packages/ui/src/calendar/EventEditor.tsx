@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { parseEventText } from '@kairos/core';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
+import { Notice } from '../components/Notice';
 import { Sheet } from '../components/Sheet';
 import { Switch } from '../components/Switch';
 import { TextField } from '../components/TextField';
@@ -128,6 +129,8 @@ export function EventEditor({
   // holds whether or not the caller applied the change. Not state: it must not cause a render,
   // and it is read only inside the commit.
   const consumed = useRef<{ from: string; to: string } | null>(null);
+  // The draft either side of the last parse, so the rewrite can be taken back (FR-12).
+  const [parsed, setParsed] = useState<{ before: EventDraft; after: EventDraft } | null>(null);
 
   const clock = useMemo(() => clockFormat(locale, timeZone), [locale, timeZone]);
   const dayLabel = useMemo(
@@ -184,8 +187,33 @@ export function EventEditor({
     consumed.current = { from: draft.title, to: applied.title };
     // Identity, not equality: `applyParsedText` hands back the draft itself when the sentence
     // had no start in it, which is the whole of "a partial parse changes nothing".
-    if (applied !== draft) onChange(applied);
+    if (applied === draft) return;
+    setParsed({ before: draft, after: applied });
+    onChange(applied);
   };
+
+  /**
+   * Put back what the sentence overwrote (FR-12).
+   *
+   * A parse rewrites Title, Day, Starts, Ends and Location in one movement, and until this
+   * existed the only way back was to set all five again by hand — the debt the NFR-9 banner was
+   * designed alongside, because both are the same "you can take that back" surface.
+   *
+   * **The offer lasts exactly as long as the parse is the last thing that happened**, which is
+   * derived rather than timed: the strip shows while the draft on screen is still the one the
+   * parse produced, and any other edit — a spun wheel, a typed note — retires it on the same
+   * render. A countdown would have been a guess at how long someone reads five changed rows for,
+   * and a strip that outlived the next edit would offer to discard that edit too, silently.
+   *
+   * The sentence stays consumed afterwards. Undo means the parse was not wanted, so re-reading
+   * the restored title on the next commit would simply do it again.
+   */
+  const undoParse = () => {
+    if (parsed === null) return;
+    onChange(parsed.before);
+    setParsed(null);
+  };
+  const showUndo = parsed !== null && draft === parsed.after;
 
   return (
     <Sheet
@@ -230,6 +258,14 @@ export function EventEditor({
             )}
           </PickerPlane>
         )
+      }
+      notice={
+        showUndo ? (
+          <Notice
+            message="Title read as a sentence."
+            action={{ label: 'Undo', onPress: undoParse }}
+          />
+        ) : undefined
       }
       footer={
         <>
