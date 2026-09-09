@@ -20,6 +20,7 @@ import CalendarScreen from '../app/index';
 import SettingsScreen from '../app/settings';
 import { SettingsProvider } from '../src/calendar-settings';
 import { CalendarStoreProvider } from '../src/calendar-store';
+import { RemindersProvider } from '../src/reminder-scheduler';
 import { SETTINGS_KEY } from '../src/settings-storage';
 import { shownDayKeys } from './screen';
 
@@ -57,8 +58,10 @@ function App() {
       <ThemeProvider initial="light" systemScheme="light">
         <SettingsProvider>
           <CalendarStoreProvider>
-            <CalendarScreen />
-            <SettingsScreen />
+            <RemindersProvider>
+              <CalendarScreen />
+              <SettingsScreen />
+            </RemindersProvider>
           </CalendarStoreProvider>
         </SettingsProvider>
       </ThemeProvider>
@@ -82,6 +85,10 @@ function workingHoursRow(): HTMLElement {
   return screen.getByRole('button', { name: /^Working hours,/ });
 }
 
+function timedAlertsRow(): HTMLElement {
+  return screen.getByRole('button', { name: /^Timed event alerts,/ });
+}
+
 describe('a setting changed on one tab', () => {
   it('moves the week the board is already showing', async () => {
     // The board's anchor is snapped when a view is *entered*, not on every render, so nothing
@@ -93,6 +100,21 @@ describe('a setting changed on one tab', () => {
     fireEvent.click(screen.getByRole('tab', { name: 'Sunday' }));
 
     expect(shownDayKeys()[0]).toBe('2026-09-06');
+  });
+
+  it('gives a new event the default alerts, and only a new one (FR-6, FR-15)', async () => {
+    await launch();
+    fireEvent.click(timedAlertsRow());
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Timed event alerts, 1 hour before' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'New' }));
+
+    // A default belongs to an event at the moment it is created. An event already on the board
+    // keeps what it was saved with, which is what the picker's own caption promises.
+    expect(
+      screen.getByRole('button', { name: 'Alerts, 10 minutes before, 1 hour before' }),
+    ).toBeTruthy();
   });
 
   it('gives the New button the hour the working day now starts on', async () => {
@@ -148,6 +170,17 @@ describe('across a relaunch', () => {
     await relaunch();
 
     expect(workingHoursRow().textContent).toBe('09:00 – 15:00');
+  });
+
+  it('keeps the default alerts, for both kinds of event', async () => {
+    await launch();
+    fireEvent.click(timedAlertsRow());
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Timed event alerts, 1 day before' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+    await relaunch();
+
+    expect(timedAlertsRow().textContent).toBe('10 minutes before +1');
   });
 
   it('falls back to a default per field rather than throwing a blob away', async () => {

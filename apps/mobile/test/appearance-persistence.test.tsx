@@ -20,6 +20,8 @@ import type { ColourScheme } from '@kairos/ui';
 import SettingsScreen from '../app/settings';
 import { APPEARANCE_KEY, AppearanceProvider } from '../src/appearance';
 import { SettingsProvider } from '../src/calendar-settings';
+import { CalendarStoreProvider } from '../src/calendar-store';
+import { RemindersProvider } from '../src/reminder-scheduler';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 afterEach(cleanup);
@@ -33,6 +35,9 @@ const INSETS = { top: 47, left: 0, right: 0, bottom: 34 };
  * mounting expo-router here would test the navigator rather than the setting, so the provider
  * under test is mounted the way the layout mounts it and Settings stands in for the screen below.
  *
+ * `CalendarStoreProvider` and `RemindersProvider` are here because the screen's reminders group
+ * reads the OS permission through the second, and the second schedules from the first.
+ *
  * `SettingsProvider` is here because the screen reads the rest of FR-15 through it, and it reads
  * the device for real: this file is about what a relaunch keeps, so a provider handed its values
  * would be the one part of the tree not being asked the question.
@@ -44,7 +49,11 @@ function App({ systemScheme }: { systemScheme: ColourScheme }) {
     >
       <AppearanceProvider systemScheme={systemScheme}>
         <SettingsProvider>
-          <SettingsScreen />
+          <CalendarStoreProvider>
+            <RemindersProvider>
+              <SettingsScreen />
+            </RemindersProvider>
+          </CalendarStoreProvider>
         </SettingsProvider>
       </AppearanceProvider>
     </SafeAreaProvider>

@@ -2,9 +2,11 @@ import { defineConfig } from 'vitest/config';
 
 /**
  * The screen harness for `apps/mobile`, mirroring `packages/ui`'s: screens render through
- * `react-native-web`, the same path the app's web target already takes (ADR-004). Two packages
- * are stubbed — `test/safe-area-context.tsx` and `test/expo-router.tsx` — for the same reason:
- * Vitest loads both through Node before any Vite transform reaches them. Each stub substitutes
+ * `react-native-web`, the same path the app's web target already takes (ADR-004). Three packages
+ * are stubbed — `test/safe-area-context.tsx`, `test/expo-router.tsx` and
+ * `test/expo-notifications.ts` — for much the same reason: the first two are loaded through Node
+ * before any Vite transform reaches them, and the third is a native module whose scheduler does
+ * nothing at all in a browser, which is indistinguishable from never being called. Each stub substitutes
  * only the *source* of a value or the navigator itself, never the screen's use of it, so a
  * dropped inset or a missing `push` is still a failing test.
  *
@@ -28,6 +30,10 @@ export default defineConfig({
       {
         find: /^expo-router$/,
         replacement: new URL('./test/expo-router.tsx', import.meta.url).pathname,
+      },
+      {
+        find: /^expo-notifications$/,
+        replacement: new URL('./test/expo-notifications.ts', import.meta.url).pathname,
       },
     ],
   },

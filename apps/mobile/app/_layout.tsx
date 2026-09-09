@@ -6,6 +6,7 @@ import { Text, spacing, useTheme } from '@kairos/ui';
 import { AppearanceProvider } from '../src/appearance';
 import { SettingsProvider } from '../src/calendar-settings';
 import { CalendarStoreProvider } from '../src/calendar-store';
+import { RemindersProvider } from '../src/reminder-scheduler';
 
 /**
  * The navigation shell (P1, restyled P2). Two destinations is the smallest structure that is
@@ -25,6 +26,13 @@ import { CalendarStoreProvider } from '../src/calendar-store';
  * they land one after another rather than at once — three reads on a cold start that is loading
  * a bundle anyway, against a board that would otherwise be drawn on the wrong Monday first.
  *
+ * `RemindersProvider` sits inside the calendar it schedules from (FR-6) and **gates nothing**:
+ * it is the one provider here whose answer the board does not need. A missing alert is a
+ * notification that does not arrive; a board waiting on the notification system is a calendar
+ * nobody can read. It is above the tabs so that an event edited from search lays its alerts down
+ * the same way one edited from the board does, and so Settings can read whether the OS will
+ * deliver them at all.
+ *
  * Tabs are labelled, not icon-only, so the destination never depends on recognising a glyph
  * (NFR-6) — and the labels are tracked uppercase, the way every other control names itself.
  */
@@ -34,7 +42,9 @@ export default function RootLayout() {
       <AppearanceProvider>
         <SettingsProvider>
           <CalendarStoreProvider>
-            <Shell />
+            <RemindersProvider>
+              <Shell />
+            </RemindersProvider>
           </CalendarStoreProvider>
         </SettingsProvider>
       </AppearanceProvider>

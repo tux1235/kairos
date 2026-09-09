@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  Button,
+  DefaultAlertsPicker,
   Field,
   Segmented,
   Switch,
@@ -9,24 +11,26 @@ import {
   WorkingHoursPicker,
   formatWorkingHours,
   spacing,
+  summariseAlerts,
   useColour,
   useTheme,
 } from '@kairos/ui';
 import type { WeekStart } from '@kairos/ui';
 import { useSettings } from '../src/calendar-settings';
+import { useReminders } from '../src/reminder-scheduler';
 import { homeTimeZone } from '../src/fixtures/calendar';
 
 /**
  * The second destination of the shell, and where FR-15 lives.
  *
- * **Three groups, divided by rule and not by heading**, which is how the rest of this world
- * separates one thing from another. The first is the calendar's own shape — the settings that
- * change what the board draws. The second is appearance. The third is not a setting at all: it
- * is what the client currently *is*, which is a different kind of row and gets a rule of its own
- * rather than a caption explaining that it cannot be pressed.
+ * **Four groups, divided by rule and not by heading**, which is how the rest of this world
+ * separates one thing from another. The calendar's own shape — the settings that change what the
+ * board draws. Then reminders, which change what the phone does when nobody is looking at the
+ * board. Then appearance. The last is not a setting at all: it is what the client currently
+ * *is*, which is a different kind of row and gets a rule of its own rather than a caption
+ * explaining that it cannot be pressed.
  *
- * The shape group comes first because it is the group the product now has an answer for, and the
- * one a person opens this screen to reach.
+ * The shape group comes first because it is the one a person opens this screen to reach.
  *
  * Appearance lives **only** here. The board briefly carried a second control for it, which made
  * the same setting reachable in two places with two different vocabularies — and put a
@@ -38,12 +42,18 @@ import { homeTimeZone } from '../src/fixtures/calendar';
  * switch reads the board actually showing rather than the stored preference, so the very first
  * press always moves the thing the user is looking at.
  *
- * **What is not here.** Default alert times are FR-15's sixth setting and the one thing on it
- * that has nowhere to land: nothing in the client can fire a notification until FR-6 builds one,
- * and a picker that stores a time no code reads is a control that lies about what it does. It
- * ships with the reminders that read it. Month density is a setting too, and lives on the view
- * plane under Month — one stored value with one disclosure, beside the control that chooses the
- * view it belongs to.
+ * **The reminders group says whether an alert will actually arrive**, and that line is not
+ * decoration. Two defaults a phone has refused permission for would be a screenful of controls
+ * quietly setting nothing — the failure this whole group was held back from FR-15 to avoid. So
+ * the state of the OS permission is a row like any other, with the way out of it beside it: an
+ * Allow button, or the plain sentence a browser deserves.
+ *
+ * **What is not here.** Month density is a setting and lives on the view plane under Month — one
+ * stored value with one disclosure, beside the control that chooses the view it belongs to.
+ * FR-6's other three clauses are not here either, and none of them is a settings row yet: quiet
+ * hours needs an answer to what an alert inside the window does, location alerts need a geocoder
+ * and a background-location permission, and a daily agenda push needs its text worked out at the
+ * moment it fires, which a local notification cannot do.
  */
 export default function SettingsScreen() {
   const colour = useColour();
@@ -53,6 +63,10 @@ export default function SettingsScreen() {
   // The wheels are a sheet rather than rows on this screen: two 220dp columns parked on a
   // settings list would push everything under them off a phone.
   const [pickingHours, setPickingHours] = useState(false);
+  // Which of the two default-alert lists is open, if either. One at a time: they are read on
+  // different rows and are twelve 44dp rows together, which is a sheet nobody reaches the end of.
+  const [pickingAlerts, setPickingAlerts] = useState<'timed' | 'allDay' | null>(null);
+  const reminders = useReminders();
   const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
 
   return (
@@ -101,6 +115,56 @@ export default function SettingsScreen() {
         </View>
 
         <View style={[styles.group, { borderTopColor: colour.border }]}>
+          <Field label="Timed event alerts">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                'Timed event alerts, ' + summariseAlerts(settings.defaultAlerts.timed, TIMED)
+              }
+              onPress={() => setPickingAlerts('timed')}
+              style={styles.disclosure}
+            >
+              <Text variant="body" tone="accent" numberOfLines={1}>
+                {summariseAlerts(settings.defaultAlerts.timed, TIMED)}
+              </Text>
+            </Pressable>
+          </Field>
+
+          <Field label="All-day event alerts">
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={
+                'All-day event alerts, ' + summariseAlerts(settings.defaultAlerts.allDay, ALL_DAY)
+              }
+              onPress={() => setPickingAlerts('allDay')}
+              style={styles.disclosure}
+            >
+              <Text variant="body" tone="accent" numberOfLines={1}>
+                {summariseAlerts(settings.defaultAlerts.allDay, ALL_DAY)}
+              </Text>
+            </Pressable>
+          </Field>
+
+          {/* Whether any of the above will be delivered at all. A row rather than a warning
+              banner: it is the ordinary state of the feature and not an error, and on the day
+              the answer is yes it is the line that says how many alerts are waiting. */}
+          <Field label="Notifications" last>
+            {reminders.permission === 'undetermined' ? (
+              <Button label="Allow" variant="quiet" onPress={reminders.request} />
+            ) : (
+              <Text variant="body" tone={reminders.permission === 'granted' ? 'default' : 'muted'}>
+                {PERMISSION_READING[reminders.permission]}
+              </Text>
+            )}
+          </Field>
+          <Text variant="caption" tone="muted" style={styles.note}>
+            {reminders.permission === 'granted'
+              ? scheduledReading(reminders.scheduled)
+              : PERMISSION_NOTE[reminders.permission]}
+          </Text>
+        </View>
+
+        <View style={[styles.group, { borderTopColor: colour.border }]}>
           <Field label="Dark mode" last>
             <Switch label="Dark mode" value={scheme === 'dark'} onChange={toggle} />
           </Field>
@@ -129,6 +193,23 @@ export default function SettingsScreen() {
         onDismiss={() => setPickingHours(false)}
         bottomInset={insets.bottom}
       />
+
+      <DefaultAlertsPicker
+        kind={pickingAlerts}
+        value={
+          pickingAlerts === 'allDay' ? settings.defaultAlerts.allDay : settings.defaultAlerts.timed
+        }
+        onChange={(alerts) =>
+          settings.setDefaultAlerts(
+            pickingAlerts === 'allDay'
+              ? { ...settings.defaultAlerts, allDay: alerts }
+              : { ...settings.defaultAlerts, timed: alerts },
+          )
+        }
+        onDismiss={() => setPickingAlerts(null)}
+        startHour={settings.workingHours.startHour}
+        bottomInset={insets.bottom}
+      />
     </View>
   );
 }
@@ -140,6 +221,39 @@ export default function SettingsScreen() {
  * grid has said so since it was built, and offering a Saturday here would be a control the month
  * could not draw.
  */
+/** The two readings the default-alert rows are written in. Neither needs a locale here. */
+const TIMED = { allDay: false } as const;
+const ALL_DAY = { allDay: true } as const;
+
+/** What the notifications row says, for each answer the OS can give that is not "ask me". */
+const PERMISSION_READING = {
+  granted: 'On this device',
+  denied: 'Blocked',
+  unsupported: 'Not in a browser',
+  undetermined: '',
+} as const;
+
+/** And the line under it, which is where the way out of each answer lives. */
+const PERMISSION_NOTE = {
+  granted: '',
+  undetermined: 'Kairos cannot raise an alert until the phone allows it.',
+  denied: 'Turn notifications on for Kairos in the phone\u2019s own settings.',
+  unsupported:
+    'A browser cannot raise an alert while it is closed. Alerts are saved with the event and arrive on the phone.',
+} as const;
+
+/**
+ * How many alerts are laid down right now.
+ *
+ * The one line on this screen that is a measurement rather than a setting, and it is here
+ * because reminders are the only feature in the product whose working state is invisible until
+ * it is too late to check.
+ */
+function scheduledReading(scheduled: number): string {
+  if (scheduled === 0) return 'No alerts are waiting. New events start with the alerts set above.';
+  return scheduled === 1 ? '1 alert is waiting.' : scheduled + ' alerts are waiting.';
+}
+
 const WEEK_START_OPTIONS = [
   { value: 0, label: 'Sunday' },
   { value: 1, label: 'Monday' },

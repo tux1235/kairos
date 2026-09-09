@@ -272,6 +272,7 @@ export default function CalendarScreen() {
           draft?.id === null || draft === null ? undefined : () => deleteDraft(draft.id as string)
         }
         timeZone={homeTimeZone}
+        workingStartHour={settings.workingHours.startHour}
         bottomInset={insets.bottom}
       />
 
@@ -344,12 +345,25 @@ export default function CalendarScreen() {
    */
   function openEvent(event: SearchableEvent) {
     const stored = store.find(event.id);
-    setDraft(draftFromEvent(event, stored?.location, stored?.notes));
+    setDraft(draftFromEvent(event, stored?.location, stored?.notes, stored?.alerts));
   }
 
-  /** A touch on open grid: a new event in the quarter-hour under the finger. */
+  /**
+   * A touch on open grid: a new event in the quarter-hour under the finger.
+   *
+   * It opens carrying the default alerts (FR-15), which is the only place those can be applied:
+   * a default belongs to an event at the moment it is created, and reading it later would let a
+   * setting change reach backwards into events already saved.
+   */
   function openSlot(column: TimeGridColumn, startMinute: number) {
-    setDraft(draftAtSlot(column.startMs, startMinute, calendarColours.personal));
+    setDraft(
+      draftAtSlot(
+        column.startMs,
+        startMinute,
+        calendarColours.personal,
+        settings.defaultAlerts.timed,
+      ),
+    );
   }
 
   /**
@@ -365,7 +379,7 @@ export default function CalendarScreen() {
       return;
     }
     const stored = store.find(first.id);
-    setDraft(draftFromEvent(first, stored?.location, stored?.notes));
+    setDraft(draftFromEvent(first, stored?.location, stored?.notes, stored?.alerts));
   }
 
   /**
@@ -378,7 +392,12 @@ export default function CalendarScreen() {
     const column = timeGrid.columns.find((it) => it.key === todayKey) ?? timeGrid.columns[0];
     if (column === undefined) return;
     setDraft(
-      draftAtSlot(column.startMs, settings.workingHours.startHour * 60, calendarColours.personal),
+      draftAtSlot(
+        column.startMs,
+        settings.workingHours.startHour * 60,
+        calendarColours.personal,
+        settings.defaultAlerts.timed,
+      ),
     );
   }
 
