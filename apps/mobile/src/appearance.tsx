@@ -14,8 +14,9 @@
  *
  * `event-storage.ts` is the shape this copies, down to the versioned key.
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { useNotices } from './notices';
 import { ThemeProvider } from '@kairos/ui';
 import type { ColourScheme, ThemePreference } from '@kairos/ui';
 import type { ReactNode } from 'react';
@@ -41,15 +42,14 @@ export async function readAppearance(): Promise<ThemePreference | null> {
   }
 }
 
-/** Write the choice, replacing whatever was there. */
-export async function writeAppearance(preference: ThemePreference): Promise<void> {
+/** Write the choice, replacing whatever was there. `false` means it did not land (NFR-9). */
+export async function writeAppearance(preference: ThemePreference): Promise<boolean> {
   try {
     await AsyncStorage.setItem(APPEARANCE_KEY, preference);
+    return true;
   } catch (error) {
-    // The same silence NFR-9 objects to in `writeEvents`, and for the same reason: there is
-    // nowhere to say it yet. It costs less here — a preference that failed to save is one press
-    // to set again, where an event that failed to save is gone.
     console.warn('Kairos: could not save the appearance setting to this device.', error);
+    return false;
   }
 }
 
@@ -86,6 +86,9 @@ export interface AppearanceProviderProps {
  */
 export function AppearanceProvider({ children, systemScheme }: AppearanceProviderProps) {
   const [preference, setPreference] = useState<ThemePreference | null>(null);
+  const { report, clear } = useNotices();
+  /** The choice as it stands, for a retry to write. See `calendar-store.tsx`. */
+  const latest = useRef<ThemePreference | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -99,9 +102,19 @@ export function AppearanceProvider({ children, systemScheme }: AppearanceProvide
     };
   }, []);
 
-  const remember = useCallback((next: ThemePreference) => {
-    void writeAppearance(next);
-  }, []);
+  const remember = useCallback(
+    (next: ThemePreference) => {
+      // NFR-9. The cheapest of the three to lose — one press to set again — but silence is what
+      // the requirement forbids, not loss, and a bench that quietly forgets itself every launch
+      // is the sort of thing a user blames the whole app for.
+      latest.current = next;
+      void writeAppearance(next).then((ok) => {
+        if (ok) clear('appearance');
+        else report('appearance', () => writeAppearance(latest.current ?? next));
+      });
+    },
+    [report, clear],
+  );
 
   if (preference === null) return null;
 

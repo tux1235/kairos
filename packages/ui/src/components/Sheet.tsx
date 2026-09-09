@@ -41,6 +41,15 @@ export interface SheetProps {
    * first Back leaves the picker rather than the whole sheet — which is what discards work.
    */
   onPlaneClose?: () => void;
+  /**
+   * A `Notice` pinned directly above the footer, saying what the sheet just did on its own.
+   *
+   * Fixed rather than scrolling, and below the picker rather than above it, for the same reason
+   * the footer is fixed: a strip offering to undo something is worth nothing if the form it is
+   * reporting on can scroll it out of sight. It draws its own rod, so this slot adds no rule of
+   * its own — two would read as an empty band between them.
+   */
+  notice?: ReactNode;
 }
 
 /**
@@ -70,6 +79,7 @@ export function Sheet({
   bottomInset = 0,
   plane,
   onPlaneClose,
+  notice,
 }: SheetProps) {
   const colour = useColour();
   const reducedMotion = useReducedMotion();
@@ -153,6 +163,8 @@ export function Sheet({
             </View>
           )}
 
+          {notice === undefined ? null : <View style={styles.notice}>{notice}</View>}
+
           {footer === undefined ? null : (
             <View style={[styles.footer, { borderTopColor: colour.border }]}>{footer}</View>
           )}
@@ -201,6 +213,8 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.sm,
     flexShrink: 0,
   },
+  // No rule and no padding of its own: the Notice inside draws the rod and holds its own air.
+  notice: { flexShrink: 0 },
   footer: {
     flexDirection: 'row',
     justifyContent: 'flex-end',

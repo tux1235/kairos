@@ -71,14 +71,14 @@ export async function readSettings(): Promise<CalendarSettings> {
   }
 }
 
-/** Write the settings, replacing whatever was there. */
-export async function writeSettings(settings: CalendarSettings): Promise<void> {
+/** Write the settings, replacing whatever was there. `false` means it did not land (NFR-9). */
+export async function writeSettings(settings: CalendarSettings): Promise<boolean> {
   try {
     await AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(settings));
+    return true;
   } catch (error) {
-    // The same silence NFR-9 objects to in `writeEvents`, and it costs the same as it does in
-    // `writeAppearance`: a setting that failed to save is one press to set again.
     console.warn('Kairos: could not save the settings to this device.', error);
+    return false;
   }
 }
 

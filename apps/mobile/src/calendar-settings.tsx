@@ -12,10 +12,11 @@
  * the reader. It costs one storage read on top of the appearance one — both are on the cold
  * start the bundle is loading through anyway.
  */
-import { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { WeekStart, WorkingHours } from '@kairos/ui';
 import { readSettings, writeSettings } from './settings-storage';
+import { useNotices } from './notices';
 import type { CalendarSettings, DefaultAlerts } from './settings-storage';
 
 export interface SettingsStore extends CalendarSettings {
@@ -35,6 +36,9 @@ export interface SettingsProviderProps {
 
 export function SettingsProvider({ children, initial }: SettingsProviderProps) {
   const [settings, setSettings] = useState<CalendarSettings | null>(initial ?? null);
+  const { report, clear } = useNotices();
+  /** The settings as they stand, for a retry to write. See `calendar-store.tsx`. */
+  const latest = useRef<CalendarSettings | null>(null);
 
   useEffect(() => {
     if (initial !== undefined) return;
@@ -58,14 +62,23 @@ export function SettingsProvider({ children, initial }: SettingsProviderProps) {
    * effect watching `settings` cannot tell a change from the first read landing, so it would
    * write back exactly what it had just read.
    */
-  const change = useCallback((patch: Partial<CalendarSettings>) => {
-    setSettings((current) => {
-      if (current === null) return current;
-      const next = { ...current, ...patch };
-      void writeSettings(next);
-      return next;
-    });
-  }, []);
+  const change = useCallback(
+    (patch: Partial<CalendarSettings>) => {
+      setSettings((current) => {
+        if (current === null) return current;
+        const next = { ...current, ...patch };
+        // NFR-9, the same way `calendar-store.tsx` does it: the failure is stated, and the retry
+        // writes whatever the settings are when it is pressed rather than the patch that failed.
+        latest.current = next;
+        void writeSettings(next).then((ok) => {
+          if (ok) clear('settings');
+          else report('settings', () => writeSettings(latest.current ?? next));
+        });
+        return next;
+      });
+    },
+    [report, clear],
+  );
 
   const setWeekStartsOn = useCallback(
     (weekStartsOn: WeekStart) => change({ weekStartsOn }),

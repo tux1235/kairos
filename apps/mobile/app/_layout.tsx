@@ -1,5 +1,5 @@
 import { Tabs } from 'expo-router';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text, spacing, useTheme } from '@kairos/ui';
@@ -7,6 +7,7 @@ import { AppearanceProvider } from '../src/appearance';
 import { SettingsProvider } from '../src/calendar-settings';
 import { CalendarStoreProvider } from '../src/calendar-store';
 import { RemindersProvider } from '../src/reminder-scheduler';
+import { NoticeHost, NoticeProvider } from '../src/notices';
 
 /**
  * The navigation shell (P1, restyled P2). Two destinations is the smallest structure that is
@@ -33,21 +34,29 @@ import { RemindersProvider } from '../src/reminder-scheduler';
  * the same way one edited from the board does, and so Settings can read whether the OS will
  * deliver them at all.
  *
+ * `NoticeProvider` sits **above all three stores**, because all three write and any of them can
+ * fail (NFR-9). It draws nothing — a provider mounted above `AppearanceProvider` has no palette
+ * to draw with — so the strip itself is `NoticeHost`, down in the shell where a theme exists.
+ * Like `RemindersProvider` it gates nothing: a board that waited on the notice system before
+ * drawing would be a calendar nobody can read because a *setting* failed to save.
+ *
  * Tabs are labelled, not icon-only, so the destination never depends on recognising a glyph
  * (NFR-6) — and the labels are tracked uppercase, the way every other control names itself.
  */
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <AppearanceProvider>
-        <SettingsProvider>
-          <CalendarStoreProvider>
-            <RemindersProvider>
-              <Shell />
-            </RemindersProvider>
-          </CalendarStoreProvider>
-        </SettingsProvider>
-      </AppearanceProvider>
+      <NoticeProvider>
+        <AppearanceProvider>
+          <SettingsProvider>
+            <CalendarStoreProvider>
+              <RemindersProvider>
+                <Shell />
+              </RemindersProvider>
+            </CalendarStoreProvider>
+          </SettingsProvider>
+        </AppearanceProvider>
+      </NoticeProvider>
     </SafeAreaProvider>
   );
 }
@@ -118,6 +127,13 @@ function Shell() {
             the bar was using. */}
         <Tabs.Screen name="search" options={{ href: null, tabBarStyle: { display: 'none' } }} />
       </Tabs>
+      {/* Anchored to the bottom of the shell rather than placed in the column, because the tab
+          bar is drawn *inside* the navigator: a sibling after it lands below the bar, off the
+          bottom of the screen. Sitting outside the navigator is the point — a write can fail on
+          any destination, and the strip has to be able to say so on whichever one is showing. */}
+      <View style={[styles.notice, { bottom: TAB_BAR_HEIGHT + insets.bottom }]}>
+        <NoticeHost />
+      </View>
     </>
   );
 }
@@ -129,4 +145,8 @@ const styles = StyleSheet.create({
   // The rule above the live destination is the cord: a line under tension marking a selection,
   // which is what the accent means everywhere else in the product.
   tabLabel: { borderTopWidth: 2, paddingTop: spacing.xs, textAlign: 'center' },
+  // Left and right rather than a width, so the strip spans the shell on every screen size, and
+  // no height at all, so a sentence that wraps to two lines grows upward into the board rather
+  // than clipping. It draws nothing when there is nothing to say.
+  notice: { position: 'absolute', left: 0, right: 0 },
 });

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { toEvent } from '@kairos/ui';
 import type { EventDraft, GridEvent } from '@kairos/ui';
 import { fixtureEvents } from './fixtures/calendar';
+import { useNotices } from './notices';
 import { localId, nextLocalCounter, readEvents, writeEvents } from './event-storage';
 
 /** A grid event plus the FR-3 fields the board does not draw but the editor keeps. */
@@ -40,6 +41,11 @@ export interface CalendarStore {
 export function useCalendarEvents(): CalendarStore {
   const [events, setEvents] = useState<StoredEvent[] | null>(null);
   const nextCounter = useRef(1);
+  const { report, clear } = useNotices();
+  // The list as it stands, for a retry to write. A ref rather than the `events` state because a
+  // retry pressed a minute later must send what the board holds *then*, not what a closure
+  // captured at the moment the write failed.
+  const latest = useRef<StoredEvent[] | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -71,14 +77,25 @@ export function useCalendarEvents(): CalendarStore {
    * first read landing, so it would write back everything it had just read. Two calls in one
    * tick still compose correctly, and a repeated call writes the same bytes.
    */
-  const commit = useCallback((change: (current: StoredEvent[]) => StoredEvent[]) => {
-    setEvents((current) => {
-      if (current === null) return current;
-      const next = change(current);
-      void writeEvents(next);
-      return next;
-    });
-  }, []);
+  const commit = useCallback(
+    (change: (current: StoredEvent[]) => StoredEvent[]) => {
+      setEvents((current) => {
+        if (current === null) return current;
+        const next = change(current);
+        // NFR-9: the write says whether it landed, and a failure is stated rather than warned to
+        // a console nobody on a phone can see. The retry writes `latest.current` — what the
+        // store holds when the button is pressed — because the user may have deleted the very
+        // event that failed in between, and writing `next` back would resurrect it.
+        latest.current = next;
+        void writeEvents(next).then((ok) => {
+          if (ok) clear('events');
+          else report('events', () => writeEvents(latest.current ?? next));
+        });
+        return next;
+      });
+    },
+    [report, clear],
+  );
 
   const save = useCallback(
     (draft: EventDraft): StoredEvent => {

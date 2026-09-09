@@ -48,11 +48,11 @@ ADR-001, ADR-002 and ADR-004 written but **not ratified**.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                         | Now working on                                                                                                                                                                                                                                         | Blocked by                                                                                                                                                                                                                                                   |
-| ---------- | ----- | -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Client     | Dev A | **P2 in progress**                                             | **FR-6 has landed and with it the last of FR-15**: alerts per event, the two default-alert sets, and local notifications that are actually scheduled. Three of FR-6's four clauses are deferred with reasons. **Next: the NFR-9 write-failure banner** | Only the signed-in `home_tz` item (Dev B's auth). **Nothing about reminders has been seen on a phone — a new native module means an EAS rebuild, and iOS still waits on the Apple enrolment**                                                                |
-| Platform   | Dev B | **P1 in progress**                                             | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged and now reviewed by both A and C                                                                                                                                               | Nothing on `openapi.yaml` — both sign-offs are in, but Dev A's asks for three changes (below); a fix to the `participant` RLS policy before the migration can be signed off (Dev C review below); Apple enrolment and live Supabase credentials (both human) |
-| Scheduling | Dev C | **P1 done; P2 first pass on `main`, wiring question answered** | Nothing blocking. [#31](https://github.com/tux1235/kairos/issues/31) resolved it: only the parser had a P2 caller and it is Dev A's build; the other two wait for P3/P4 by design                                                                      | **Nothing** — but the queue is genuinely thin, which is a staffing question now rather than a blocked one                                                                                                                                                    |
+| Stream     | Owner | Status                                                         | Now working on                                                                                                                                                                                                                   | Blocked by                                                                                                                                                                                                                                                   |
+| ---------- | ----- | -------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Client     | Dev A | **P2 in progress — the P2 line is built**                      | **NFR-9 has landed**: a failed device write is stated above the tab bar and retryable, and FR-12's parse undo is the same component in its other configuration. **Dev A's own P2 build work is now done. Next: the device pass** | Only the signed-in `home_tz` item (Dev B's auth). **Nothing since the last pass has been seen on a phone — the reminders module means an EAS rebuild first, and iOS still waits on the Apple enrolment**                                                     |
+| Platform   | Dev B | **P1 in progress**                                             | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged and now reviewed by both A and C                                                                                                                         | Nothing on `openapi.yaml` — both sign-offs are in, but Dev A's asks for three changes (below); a fix to the `participant` RLS policy before the migration can be signed off (Dev C review below); Apple enrolment and live Supabase credentials (both human) |
+| Scheduling | Dev C | **P1 done; P2 first pass on `main`, wiring question answered** | Nothing blocking. [#31](https://github.com/tux1235/kairos/issues/31) resolved it: only the parser had a P2 caller and it is Dev A's build; the other two wait for P3/P4 by design                                                | **Nothing** — but the queue is genuinely thin, which is a staffing question now rather than a blocked one                                                                                                                                                    |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C is unassigned.** `.github/CODEOWNERS`
 still uses `@dev-a`/`@dev-b`/`@dev-c` placeholders, which assign nobody — which is why review is
@@ -65,9 +65,13 @@ never requested. See Open decisions.
 _Not created on GitHub yet. These are the agreed next units of work._
 
 **Client (Dev A)** — the shell, tokens, all six FR-4 views, the editor, the **Tension** world, the
-wheels, event persistence, the picker plane, the FR-12 parse, search (FR-7), **all of FR-15** and
-**FR-6's first clause** are done; the review owed to Dev B is delivered; the last device pass is
-through with its one defect closed. `DESIGN.md` holds the reasoning for each surface.
+wheels, event persistence, the picker plane, the FR-12 parse **and its undo**, search (FR-7),
+**all of FR-15**, **FR-6's first clause** and **NFR-9's visible failure** are done; the review owed
+to Dev B is delivered; the last device pass is through with its one defect closed. `DESIGN.md`
+holds the reasoning for each surface.
+
+**Dev A's own SSD §10 P2 line is now built.** What is left on it is not code: nothing added since
+2026-09-03 has been seen on hardware, and that needs an EAS rebuild before it can be.
 
 **FR-6 landed 2026-09-08, three of its four clauses deferred.** An event carries a set of alerts
 (signed minutes before its start, one unit for both kinds of event), ticked on a list that opens
@@ -82,15 +86,25 @@ arrival alerts want a geocoder and a background-location permission;
 [#44](https://github.com/tux1235/kairos/issues/44) a daily agenda push wants its text at fire
 time, which a local notification cannot do and which is Dev B's P5 notification service.
 
-Left on Dev A's own SSD §10 P2 line: **NFR-9 still has nowhere to say a write failed**, and
-**nothing about reminders has been witnessed on hardware**.
+**NFR-9 landed 2026-09-09, and it closed the FR-12 undo with it.** `Notice` is one component in
+two configurations, which is what the debt register meant by designing them once: a sentence, a
+quiet button and the 2dp rod, differing only in ink and in who owns the lifetime. The **failure**
+is hosted at the shell above the tab bar (`NoticeProvider` above the three stores, `NoticeHost`
+inside the theme — a provider above `AppearanceProvider` has no palette to draw with), persists
+until a retry succeeds, and **retries what the store holds now rather than the payload that
+failed**, so an event deleted after the failure is not resurrected. `writeEvents`,
+`writeSettings` and `writeAppearance` return `false` instead of swallowing. The **undo** sits on
+the editor sheet's new `notice` slot and lasts exactly as long as the parse is the last thing
+that happened — derived, not timed, so it can never discard a later edit. Direction through
+Impeccable `shape`; the owner took all three decisions.
 
-1. `[P2][NFR-9]` **The write-failure banner**, with the FR-12 parse's missing undo — one designed
-   surface answers both (see the debt register). `writeSettings` is a third silent caller.
-2. `[P2]` **A device pass over everything P2 has added**, which now needs an **EAS rebuild
-   first**: a new native module means the build on the shelf cannot deliver an alert at all.
-3. `[P1][FR-4]` Render the signed-in user's `home_tz` — **the one genuinely blocked item**,
+1. `[P2]` **A device pass over everything P2 has added**, which needs an **EAS rebuild first**:
+   the reminders native module means the build on the shelf cannot deliver an alert at all. Now
+   the top of the queue and the only thing between P2 and its exit criterion.
+2. `[P1][FR-4]` Render the signed-in user's `home_tz` — **the one genuinely blocked item**,
    waiting on Dev B's `/v1/me`.
+3. `[P2]` Nothing else is queued. **If the device pass is clean, Dev A's P2 is done** and the
+   phase turns on dogfooding rather than on issues (SSD §10).
 
 **Platform (Dev B)**
 
@@ -221,17 +235,17 @@ pnpm --filter @kairos/core test          # time-zone golden files (NFR-3) + cove
 
 ## Verified green
 
-**976 tests, all passing** (`pnpm verify` = format + lint + typecheck + test; 10/10 turbo tasks).
+**996 tests, all passing** (`pnpm verify` = format + lint + typecheck + test; 10/10 turbo tasks).
 
-| Package              | Tests | Covers                                                                                                                                                                                                                                                                                                                                                                                                   |
-| -------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `packages/core`      | 346   | Time-zone/DST goldens, the RRULE engine, the 200+-case RFC 5545 suite (NFR-3's gate), civil dates, conflict detection/free-busy, the NL parser. 100% stmt/branch (98% until 2026-09-03 — closed the 5th-ordinal-BYDAY-doesn't-exist skip and the WKST/UNTIL parse-error paths). NFR-8's gate is 90%.                                                                                                     |
-| `packages/ui`        | 388   | **All six FR-4 views** — the agenda and year builders test-first, full-density month, the switcher plane — plus week-start, the ISO week-number gutter and the working-hours interval (FR-15), **the alert model, the alert list and the default-alert sheet (FR-6)**, a11y, **both benches**, theme, the editor and its docked picker plane, the wheels, the 44dp hit test, the FR-12 parse and search. |
-| `apps/mobile`        | 131   | The calendar screen: which view opens, the six-view switcher, paging by day/3 days/week/month/year, the edit loop, month → day, year → month, the search loop over the shell's one store, every FR-15 control, **what reaches the notification system and when (FR-6)**, and **what survives a relaunch — the calendar, its alerts, the appearance choice and the settings**.                            |
-| `services/solver`    | 39    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle, the `[P4 prep]` benchmark fixtures.                                                                                                                                                                                                                                                                                 |
-| `packages/db`        | 38    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                                                                                                                                                                                                                                                                                                                     |
-| `services/api`       | 24    | Routes, range validation, degraded health (solver and Supabase), 502 when the solver is down.                                                                                                                                                                                                                                                                                                            |
-| `packages/contracts` | 10    | Schema compiles, fixtures validate, OpenAPI parses, `operationId`s unique.                                                                                                                                                                                                                                                                                                                               |
+| Package              | Tests | Covers                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| -------------------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `packages/core`      | 346   | Time-zone/DST goldens, the RRULE engine, the 200+-case RFC 5545 suite (NFR-3's gate), civil dates, conflict detection/free-busy, the NL parser. 100% stmt/branch (98% until 2026-09-03 — closed the 5th-ordinal-BYDAY-doesn't-exist skip and the WKST/UNTIL parse-error paths). NFR-8's gate is 90%.                                                                                                                                                                             |
+| `packages/ui`        | 401   | **All six FR-4 views** — the agenda and year builders test-first, full-density month, the switcher plane — plus week-start, the ISO week-number gutter and the working-hours interval (FR-15), **the alert model, the alert list and the default-alert sheet (FR-6)**, a11y, **both benches**, theme, the editor and its docked picker plane, the wheels, the 44dp hit test, the FR-12 parse **and taking it back**, **the `Notice` in both configurations (NFR-9)** and search. |
+| `apps/mobile`        | 138   | The calendar screen: which view opens, the six-view switcher, paging by day/3 days/week/month/year, the edit loop, month → day, year → month, the search loop over the shell's one store, every FR-15 control, **what reaches the notification system and when (FR-6)**, **a write that failed and the retry that lands it (NFR-9)**, and **what survives a relaunch — the calendar, its alerts, the appearance choice and the settings**.                                       |
+| `services/solver`    | 39    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle, the `[P4 prep]` benchmark fixtures.                                                                                                                                                                                                                                                                                                                                                         |
+| `packages/db`        | 38    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                                                                                                                                                                                                                                                                                                                                                                                             |
+| `services/api`       | 24    | Routes, range validation, degraded health (solver and Supabase), 502 when the solver is down.                                                                                                                                                                                                                                                                                                                                                                                    |
+| `packages/contracts` | 10    | Schema compiles, fixtures validate, OpenAPI parses, `operationId`s unique.                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 **The web bundle is a CI step.** `pnpm test` never bundles, so a Metro-level break would go green
 without it. CI also runs the OpenAPI breaking-change diff on any `openapi.yaml` change.
@@ -321,23 +335,24 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
   the same invalid state. On Supabase the DB check raises `23514`, which no branch handles, so it
   surfaces as `502 Database unavailable` — a status the contract does not declare on that path
   and that invites a sync engine to retry for ever. **Dev B's stream**, from Dev A's #17 review.
-- **The FR-12 sentence parse has no undo.** Committing the Title rewrites Title, Day, Starts,
-  Ends and Location at once, and the only way back is to set them again by hand. Mitigated but
-  not solved by the two rules that are in: nothing is applied unless the parser found _both_ a
-  date and a time, and a sentence is read once rather than once per blur. A real answer is an
-  undo affordance on the sheet — a designed surface, so Impeccable, and it is the same "you can
-  take that back" surface the NFR-9 banner wants. Design them together.
+- **~~The FR-12 sentence parse has no undo~~ — done.** The editor sheet offers `Undo` on a
+  `Notice` in its new docked slot, restoring all five rows the parse overwrote. The offer stands
+  only while the parsed draft is still the one on screen, so it can never discard a later edit,
+  and the sentence stays consumed afterwards — undo means the parse was not wanted, so the next
+  blur must not simply do it again. **Not witnessed on a phone.**
 - **Issue for Dev C: `nl-parser.ts`'s module header does not describe what it does on a partial
   parse.** It says an unrecognised input "is returned untouched as the title", but the trailing
   `at <place>` rule runs whether or not a date and time were found — so "lunch at Franck" comes
   back as title `lunch` + location `Franck` with no `startMs`. The client is unaffected (it
   applies nothing without a `startMs`, which is #31's rule), so this is a doc/contract fix in
   someone else's package, not a defect here.
-- **A failed storage write is silent, and NFR-9 says it must not be.** `writeEvents`,
-  `writeAppearance` and now `writeSettings` all catch and `console.warn`: with site data blocked
-  or a device out of space, the event is on the board and not on the disk and nothing says so. There is nowhere to say it yet — the NFR-9 banner is a
-  designed surface, and it is the same surface a superseded write needs, so design it once for
-  both, through Impeccable.
+- **~~A failed storage write is silent~~ — done.** All three writes return `false` rather than
+  swallowing, and the shell states the failure above the tab bar with a `Retry` that writes the
+  store's current state. Two things are worth knowing. **The strip is anchored at
+  `TAB_BAR_HEIGHT + insets.bottom`**, so on the search screen — where the bar stands down — it
+  floats ~58dp above the bottom edge rather than sitting on it; a line for the device pass, not a
+  defect. And **only device storage reports**: when the sync layer arrives it is the second
+  caller NFR-9 names, and it reports through the same `NoticeProvider` rather than a new surface.
 - **The stored calendar is a JSON blob, which is not what ADR-002 says the client's store is.**
   ADR-002 names local SQLite (WatermelonDB) with PowerSync reconciling. The blob is deliberate — a
   schema for a sync engine that is not here would be a guess — and the interface

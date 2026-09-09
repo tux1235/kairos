@@ -21,6 +21,7 @@ import SettingsScreen from '../app/settings';
 import { SettingsProvider } from '../src/calendar-settings';
 import { CalendarStoreProvider } from '../src/calendar-store';
 import { RemindersProvider } from '../src/reminder-scheduler';
+import { NoticeProvider } from '../src/notices';
 import { SETTINGS_KEY } from '../src/settings-storage';
 import { shownDayKeys } from './screen';
 
@@ -56,14 +57,16 @@ function App() {
       initialMetrics={{ frame: { x: 0, y: 0, width: WIDTH, height: 800 }, insets: INSETS }}
     >
       <ThemeProvider initial="light" systemScheme="light">
-        <SettingsProvider>
-          <CalendarStoreProvider>
-            <RemindersProvider>
-              <CalendarScreen />
-              <SettingsScreen />
-            </RemindersProvider>
-          </CalendarStoreProvider>
-        </SettingsProvider>
+        <NoticeProvider>
+          <SettingsProvider>
+            <CalendarStoreProvider>
+              <RemindersProvider>
+                <CalendarScreen />
+                <SettingsScreen />
+              </RemindersProvider>
+            </CalendarStoreProvider>
+          </SettingsProvider>
+        </NoticeProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );
