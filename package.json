@@ -17,7 +17,8 @@
     "format:check": "prettier --check .",
     "solver:setup": "node services/solver/scripts/venv.mjs setup",
     "verify": "pnpm format:check && pnpm lint && pnpm typecheck && pnpm test",
-    "contracts:diff": "node scripts/openapi-breaking-diff.mjs"
+    "contracts:diff": "node scripts/openapi-breaking-diff.mjs",
+    "eas-build-post-install": "turbo run build --filter=@kairos/mobile^..."
   },
   "pnpm": {
     "onlyBuiltDependencies": [

@@ -580,6 +580,31 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
 
 **Traps worth knowing before the next feature**
 
+- **⚠️ No release-profile EAS build had ever succeeded, and the dev-client profile was hiding
+  it.** The first `preview` build (2026-09-09) failed in **Bundle JavaScript** with
+  `@kairos/core` → `dist/index.js` not found. `packages/core` publishes built output — `main`,
+  `types` and `exports` all point at `dist/` — `dist/` is gitignored, and **nothing on the EAS
+  worker ever built it**. The `development` profile carries `developmentClient: true`, which
+  skips the JS bundle phase entirely and loads from Metro at runtime, so the two builds that
+  worked never needed `dist` at all. **This would have blocked the first production build in
+  exactly the same way.**
+  Fixed with an `eas-build-post-install` hook that runs
+  `turbo run build --filter=@kairos/mobile^...` — every workspace dependency of the app and
+  nothing else, so `services/api` cannot break a client build, and it stays correct if the app's
+  dependencies change. It is declared in **both** `package.json`s: EAS's documentation is not
+  clear about which one it reads in a monorepo, running it twice is a turbo cache hit, and a
+  wrong guess costs an hour of build queue. The app's copy delegates to the root's so the command
+  itself is written once.
+  **Note for whoever owns this next:** the tidier fix is a `react-native` condition on
+  `packages/core`'s `exports` pointing at `src/index.ts`, the way `packages/ui` already resolves
+  to source for Metro — then no build step is needed for the client at all. **`packages/core` is
+  Dev C's** (CLAUDE.md §1), so it is proposed here rather than done.
+- **A local Metro bundle proves nothing about EAS if `dist/` is lying around.** The failure above
+  reproduced locally only after `rm -rf packages/*/dist` — before that, `expo export` and
+  `expo export:embed` both came back clean on stale build output from an earlier `pnpm verify`.
+  `turbo`'s `typecheck` and `test` tasks both `dependsOn: ["^build"]`, so any full verify leaves
+  the packages built and the trap re-armed.
+
 - **⚠️ `locationX` / `locationY` do not exist on the web target, and the types say they do.** RN
   declares both as non-optional `number`s, so TypeScript never warns. `react-native-web` calls
   `onPress` from the DOM **`click`** handler — the `nativeEvent` is a `MouseEvent`, which has
@@ -625,6 +650,10 @@ both" whatever the result.
 
 ### 0. Before the pass can start
 
+- [ ] **A rebuild — and note the profile.** A `preview` or release build needs the
+      `eas-build-post-install` hook that builds `@kairos/core`; without it the JS bundle phase
+      fails outright (debt register). A `development` build skips that phase altogether, which is
+      why the first two passes never met it.
 - [ ] **EAS `development` rebuild.** Non-negotiable: `expo-notifications` is a new native module,
       so the build on the shelf **cannot deliver an alert at all** and FR-6 is unexercisable on
       it. Day to day Metro hot-reloads; a rebuild is needed only for native changes, and this is
