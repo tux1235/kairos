@@ -214,6 +214,41 @@ describe('whether an alert will arrive at all (FR-6)', () => {
   });
 });
 
+describe('the alarm sound (#49)', () => {
+  /** The phone's own screen, reached from here. `renderScreen`'s last argument is the platform. */
+  const withScreen = (ui: Parameters<typeof renderScreen>[0]) =>
+    renderScreen(ui, 1280, DEFAULT_SETTINGS, 'granted', true);
+
+  it('names where the answer lives rather than pretending to hold it', () => {
+    // Kairos does not own the alarm's sound — the channel does, and Android's own settings for
+    // that channel already offer the whole ringtone library. So the reading is a place.
+    withScreen(<SettingsScreen />);
+
+    expect(screen.getByText('In the phone’s settings')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open' })).toBeTruthy();
+  });
+
+  it('hands the question to the phone when pressed', () => {
+    withScreen(<SettingsScreen />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+
+    // Nothing comes back and nothing is stored: what the user changes on that screen belongs to
+    // the channel. That the intent is sent at all is a device-pass line, not a jsdom one.
+    expect(screen.getByText('In the phone’s settings')).toBeTruthy();
+  });
+
+  it('is absent where there is no such screen', () => {
+    // iOS files notifications by category rather than channel and a browser has neither. A
+    // control that leads nowhere is worse than a missing one — the reasoning that keeps month
+    // density off this screen, applied to a platform instead of a place.
+    renderScreen(<SettingsScreen />);
+
+    expect(screen.queryByRole('button', { name: 'Open' })).toBeNull();
+    expect(screen.queryByText('In the phone’s settings')).toBeNull();
+  });
+});
+
 describe('what is deliberately not here', () => {
   it('has no quiet hours, no arrival alerts and no daily agenda push (FR-6)', () => {
     // The other three clauses of FR-6, and none of them is a settings row yet: quiet hours needs

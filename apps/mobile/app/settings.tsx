@@ -145,6 +145,29 @@ export default function SettingsScreen() {
             </Pressable>
           </Field>
 
+          {/* **The alarm's sound is the phone's, and this row says so rather than pretending
+              otherwise (#49).** Every notification channel has a settings screen of its own in
+              Android, and that screen already offers the whole ringtone library, a vibration
+              switch and lock-screen visibility. A picker inside Kairos could only offer the few
+              sounds the app bundled — a channel sound is a `res/raw` resource, not a system URI —
+              so it would be a shorter list in place of a complete one that is already there.
+
+              So the reading is not a value this app holds: it names *where* the answer lives, and
+              the control is the way to it. That is the Notifications row's own shape, one below —
+              a quiet button that hands the question to the OS — and the only row on this screen
+              whose reading is a place rather than a setting.
+
+              Absent where there is no such screen. iOS files by category rather than channel and
+              a browser has neither, and a control that leads nowhere is worse than a missing one. */}
+          {reminders.canChooseAlarmSound ? (
+            <Field label="Alarm sound">
+              <Text variant="body" tone="muted">
+                In the phone&#8217;s settings
+              </Text>
+              <Button label="Open" variant="quiet" onPress={reminders.chooseAlarmSound} />
+            </Field>
+          ) : null}
+
           {/* Whether any of the above will be delivered at all. A row rather than a warning
               banner: it is the ordinary state of the feature and not an error, and on the day
               the answer is yes it is the line that says how many alerts are waiting. */}

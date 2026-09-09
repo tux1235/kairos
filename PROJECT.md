@@ -134,23 +134,26 @@ Never said of an empty set. Three things are worth knowing before anyone touches
   turned up — importance, sound and audio attributes are fixed at creation and every later
   edit is ignored **in silence**, the same failure class as the inexact-alarm bug. Alarms
   therefore have a channel of their own, created only when the calendar actually contains one.
-  Its id is `event-alarms-default` rather than `event-alarms` **on purpose**: a sound cannot be
-  swapped onto an existing channel either, so a choice of sounds means a channel per sound, and
-  the naming had to leave room for that before a device pinned the un-suffixed one.
+  It is `event-alarms`, and that id is now load-bearing: it is what the Settings row's intent
+  names, and it cannot be changed on a device that has already created it.
 - **What makes it an alarm is the audio stream, not the volume.** `AndroidAudioUsage.ALARM` plus
   `MAX` importance is what carries it through a silenced ringer and through Do Not Disturb, whose
   default policy allows alarms. **`bypassDnd` is deliberately not set**: it needs a special access
   granted on a system screen and is ignored in silence without it, and somebody who has gone out
   of their way to disallow alarms in DND has said something worth hearing.
-- **The alarm sound picker is not built, and it needs assets rather than effort.** A channel sound
-  is a bundled `res/raw` resource — `SoundResolver` takes a filename, not a system ringtone
-  URI — so a choice of sounds means shipping the files. None exist, and a picker offering one
-  option is not a choice, so the Settings row was left out rather than stubbed (CLAUDE.md §7).
-  **What it needs: two to four short audio files.** Everything else — the flag, the channel,
-  the storage, the plan — is in and the picker is a small follow-up on top of it. Worth
-  weighing first: Android's own per-channel settings screen already offers the phone's whole
-  ringtone library for this channel, for free, which is a better picker than any three files
-  Kairos could bundle.
+- **The alarm's sound is the phone's, and Kairos opens the screen rather than owning it.** A
+  channel sound is a bundled `res/raw` resource — `SoundResolver` takes a filename, not a system
+  ringtone URI — so a picker inside Kairos could only ever offer the few sounds the app shipped,
+  and would need a channel per sound to get round the immutability above. Android's own
+  per-channel settings screen already offers the whole ringtone library, a vibration switch and
+  lock-screen visibility. So Settings carries **one row that reads a place rather than a value**:
+  `Alarm sound` → `In the phone's settings` → `Open`, which sends
+  `android.settings.CHANNEL_NOTIFICATION_SETTINGS` and **creates the channel on the way**, since
+  it is made lazily and a phone that has never held an alarm has nothing for Android to show.
+  Absent where there is no such screen (iOS files by category; a browser has neither).
+  The intent has to name the application id, which is written out in `notifications.ts` rather
+  than read from `expo-constants` — that module wants `__DEV__` and a native proxy the harness
+  does not have — and `app-identity.test.ts` fails if it ever drifts from `app.json`.
 
 1. `[P2]` **A second EAS build, and a re-run of the device pass.** Sections 3, 4 and 6 are
    through; what needs re-running is **section 1 in full**, because the alarm fix is unverified,
@@ -292,13 +295,13 @@ pnpm --filter @kairos/core test          # time-zone golden files (NFR-3) + cove
 
 ## Verified green
 
-**1030 tests, all passing** (`pnpm verify` = format + lint + typecheck + test; 10/10 turbo tasks).
+**1040 tests, all passing** (`pnpm verify` = format + lint + typecheck + test; 10/10 turbo tasks).
 
 | Package              | Tests | Covers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | -------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `packages/core`      | 346   | Time-zone/DST goldens, the RRULE engine, the 200+-case RFC 5545 suite (NFR-3's gate), civil dates, conflict detection/free-busy, the NL parser. 100% stmt/branch (98% until 2026-09-03 — closed the 5th-ordinal-BYDAY-doesn't-exist skip and the WKST/UNTIL parse-error paths). NFR-8's gate is 90%.                                                                                                                                                                                                                                                                                                                                       |
 | `packages/ui`        | 428   | **All six FR-4 views** — the agenda and year builders test-first, full-density month, the switcher plane — plus week-start, the ISO week-number gutter and the working-hours interval (FR-15), **the alert model, the alert list and the default-alert sheet (FR-6)**, a11y, **both benches**, theme, the editor and its docked picker plane, the wheels, the 44dp hit test, the FR-12 parse **and taking it back**, **the `Notice` in both configurations (NFR-9)**, **the alert list's `None` row**, **a column header that opens its day**, **what the editor forgets between events**, **an alert that is an alarm (#49)** and search. |
-| `apps/mobile`        | 145   | The calendar screen: which view opens, the six-view switcher, paging by day/3 days/week/month/year, the edit loop, month → day, year → month, the search loop over the shell's one store, every FR-15 control, **what reaches the notification system and when (FR-6)**, **a write that failed and the retry that lands it (NFR-9)**, **which channel an alarm is posted to (#49)**, and **what survives a relaunch — the calendar, its alerts, the appearance choice and the settings**.                                                                                                                                                  |
+| `apps/mobile`        | 155   | The calendar screen: which view opens, the six-view switcher, paging by day/3 days/week/month/year, the edit loop, month → day, year → month, the search loop over the shell's one store, every FR-15 control, **what reaches the notification system and when (FR-6)**, **a write that failed and the retry that lands it (NFR-9)**, **which channel an alarm is posted to (#49)**, and **what survives a relaunch — the calendar, its alerts, the appearance choice and the settings**.                                                                                                                                                  |
 | `services/solver`    | 39    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle, the `[P4 prep]` benchmark fixtures.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `packages/db`        | 38    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 | `services/api`       | 24    | Routes, range validation, degraded health (solver and Supabase), 502 when the solver is down.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
@@ -362,9 +365,14 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
   survived to the device pass. `USE_EXACT_ALARM` and `SCHEDULE_EXACT_ALARM` are now declared
   under `android.permissions`. **Two things follow.** The config plugin does _not_ control this —
   its props are icon, colour, defaultChannel and sounds only, so adding the plugin would not have
-  helped. And **`SCHEDULE_EXACT_ALARM` should carry `android:maxSdkVersion="32"`** before this
-  ships: on 33+ `USE_EXACT_ALARM` supersedes it, and Play reviews the older one. `app.json`'s
-  array cannot express `maxSdkVersion`, so that wants a small config plugin at release.
+  helped. And **~~`SCHEDULE_EXACT_ALARM` should carry `android:maxSdkVersion="32"`~~ — done.**
+  On 33+ `USE_EXACT_ALARM` supersedes it and Play reviews the older one. `app.json`'s array
+  cannot express an attribute, so `apps/mobile/plugins/with-exact-alarm-max-sdk.js` edits the
+  generated manifest. It only _constrains_ the permission and never adds it, so `app.json` stays
+  the one place permissions are declared. Its pure half is unit-tested — putting the attribute on
+  the wrong element is silent, since the manifest is still valid and the app still installs — and
+  the whole plugin was verified through `expo config --type introspect`: `SCHEDULE_EXACT_ALARM`
+  comes out capped at 32, `USE_EXACT_ALARM` unbounded.
 - **NFR-1 is measured and failing.** ~5s cold start against a 2s target on a Pixel-class phone,
   and view switching visibly slow (device pass, 2026-09-09). **The measurement is from an EAS
   _development_ build** — unminified JS, dev-mode React — which is not the build NFR-1 is written
@@ -608,6 +616,10 @@ both" whatever the result.
 - [ ] **The alarm's vibration.** Twelve half-second pulses, finite by design: a notification
       cannot ring until dismissed without a full-screen intent, which #49 records as a separate
       thing. Worth deciding on hardware whether finite reads as an alarm or as a long buzz.
+- [ ] **Settings → Alarm sound → Open lands on the alarm channel's own screen**, with the
+      ringtone library on it — not on the app's notification list, and not on an empty screen.
+      Try it **before ever setting an alarm**: the channel is created lazily and this row is what
+      has to create it, which is the one thing here that can be wrong.
 
 ### 2. NFR-9 and the FR-12 undo — landed 2026-09-09, never seen
 

@@ -33,13 +33,16 @@ const INSETS = { top: 47, left: 0, right: 0, bottom: 34 };
  *
  * `RemindersProvider` is given its permission for the same reason, and defaults to the answer a
  * phone that has never been asked gives — so the Settings screen's Allow button is what a test
- * meets unless it says otherwise.
+ * meets unless it says otherwise. It is also told whether this platform has an alarm-sound
+ * screen, which under jsdom is always `false` and is therefore the one capability a test cannot
+ * reach by any other route.
  */
 export function renderScreen(
   ui: ReactElement,
   width = 1280,
   settings = DEFAULT_SETTINGS,
   permission: ReminderPermission = 'undetermined',
+  canChooseAlarmSound = false,
 ) {
   setViewportWidth(width);
   return render(
@@ -50,7 +53,12 @@ export function renderScreen(
         <NoticeProvider>
           <SettingsProvider initial={settings}>
             <CalendarStoreProvider>
-              <RemindersProvider initialPermission={permission}>{ui}</RemindersProvider>
+              <RemindersProvider
+                initialPermission={permission}
+                canChooseAlarmSound={canChooseAlarmSound}
+              >
+                {ui}
+              </RemindersProvider>
             </CalendarStoreProvider>
           </SettingsProvider>
         </NoticeProvider>

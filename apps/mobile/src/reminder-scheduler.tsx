@@ -24,6 +24,10 @@ export interface ReminderStore {
   request: () => void;
   /** How many alerts are currently laid down — what a person can check the feature by. */
   scheduled: number;
+  /** Whether the phone has a screen where an alarm's sound is chosen (#49). Android alone. */
+  canChooseAlarmSound: boolean;
+  /** Open it. The channel is created on the way, so there is always something to show. */
+  chooseAlarmSound: () => void;
 }
 
 const ReminderContext = createContext<ReminderStore | null>(null);
@@ -32,9 +36,21 @@ export interface RemindersProviderProps {
   children: ReactNode;
   /** Overrides what the OS says. Only tests pass it, to start from a known answer. */
   initialPermission?: ReminderPermission;
+  /**
+   * Overrides whether this platform has an alarm-sound screen. Only tests pass it.
+   *
+   * The harness renders through `react-native-web`, so `Platform.OS` is `web` there and the
+   * platform's own answer is always `false` — which would leave the row that depends on it
+   * unrenderable, and therefore untested, on the only target that can run a test at all.
+   */
+  canChooseAlarmSound?: boolean;
 }
 
-export function RemindersProvider({ children, initialPermission }: RemindersProviderProps) {
+export function RemindersProvider({
+  children,
+  initialPermission,
+  canChooseAlarmSound = notifications.hasAlarmSoundSettings,
+}: RemindersProviderProps) {
   const store = useCalendarStore();
   const [permission, setPermission] = useState<ReminderPermission>(
     initialPermission ?? 'undetermined',
@@ -83,8 +99,16 @@ export function RemindersProvider({ children, initialPermission }: RemindersProv
     void notifications.requestPermission().then(setPermission);
   }, []);
 
+  // Nothing to report back: the phone takes over from here, and what the user changes on that
+  // screen belongs to the channel rather than to anything this app stores.
+  const chooseAlarmSound = useCallback(() => {
+    void notifications.openAlarmSoundSettings();
+  }, []);
+
   return (
-    <ReminderContext.Provider value={{ permission, request, scheduled }}>
+    <ReminderContext.Provider
+      value={{ permission, request, scheduled, canChooseAlarmSound, chooseAlarmSound }}
+    >
       {children}
     </ReminderContext.Provider>
   );
