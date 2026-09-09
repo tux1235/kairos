@@ -162,7 +162,10 @@ describe('with permission', () => {
 
     await waitFor(() => expect(pending()).toHaveLength(2));
 
-    expect(channelOf('e1@10')).toBe('event-alarms');
+    // The id carries a version because the first alarm build baked the wrong sound into
+    // `event-alarms` and a channel cannot be corrected — `notifications.ts` says why the fix had
+    // to be a new channel rather than a new configuration.
+    expect(channelOf('e1@10')).toBe('event-alarms-v2');
     expect(channelOf('e2@10')).toBe('event-alerts');
   });
 

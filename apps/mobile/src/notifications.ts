@@ -13,6 +13,7 @@
  */
 import * as Notifications from 'expo-notifications';
 import { Linking, Platform } from 'react-native';
+import { AlarmChannel } from '../modules/alarm-channel';
 import type { NotificationsApi, PlannedReminder, ReminderPermission } from './reminders';
 
 /**
@@ -34,36 +35,33 @@ const CHANNEL_ID = 'event-alerts';
  * notification. So an alarm cannot be the alert channel turned up — it has to be its own channel
  * from the first launch, and the two are separate here for that reason before any aesthetic one.
  *
- * **This is also where the alarm's sound lives, and it is the user's to set rather than ours.**
- * Every channel has a settings screen in the phone's own notification settings, and that screen
- * already offers the whole ringtone library, a vibration switch and lock-screen visibility. A
- * picker inside Kairos could only ever offer the few sounds the app bundled — a channel sound is
- * a `res/raw` resource, not a system URI — so it would be a shorter list, needing a channel per
- * sound to get round the immutability above, in place of one that is already there and complete.
- * `openAlarmSoundSettings` opens it.
+ * **It is created natively, in `modules/alarm-channel`, and that module says why.** The short of
+ * it: `expo-notifications` can reach every field of a channel except a system sound, so from
+ * here an alarm can only ring with a tone we shipped in the APK or with the notification chime.
+ * The first alarm build rang with the chime.
+ *
+ * **The sound is then the owner's to change, and this app does not hold it.** Every channel has
+ * a settings screen in the phone's own notification settings, and that screen offers the whole
+ * alarm library, a vibration switch and lock-screen visibility. `openAlarmSoundSettings` opens
+ * it; a picker of our own could only ever list what we bundled.
  */
-const ALARM_CHANNEL_ID = 'event-alarms';
+const ALARM_CHANNEL_ID = 'event-alarms-v2';
+
+/** What the phone calls it, on the channel's own row in the system settings. */
+const ALARM_CHANNEL_NAME = 'Event alarms';
 
 /**
- * Insistent, and finite.
+ * The alarm channel the first build made, kept named here only so it can be taken away.
  *
- * Six half-second pulses rather than a pattern that repeats until dismissed: a notification
- * cannot be made to ring continuously without a full-screen intent, which is a Play-reviewed
- * permission and a different feature (#49 records what that would take). Promising an alarm that
- * will not stop, and shipping one that does, is the worse of the two failures.
+ * It was created with the default *notification* sound, and a channel cannot be corrected: every
+ * field but the name is fixed at creation, and Android restores a deleted channel's old settings
+ * if one with the same id is made again. So the fix is a new id, and the old row has to be
+ * removed or the phone is left with two channels called `Event alarms`, one of them inert.
+ *
+ * Only ever existed on the P2 dev builds. Delete this once those phones are past it.
  */
-const ALARM_VIBRATION = [0, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500];
+const RETIRED_ALARM_CHANNEL_ID = 'event-alarms';
 
-/**
- * The application id, which the intent that opens a channel's settings has to name.
- *
- * Written out here rather than read back from `expo-constants` at runtime. That module wants
- * `__DEV__` and a native module proxy, neither of which exists under the test harness, so
- * importing it to reach one string would put the whole reminders suite behind a shim of the RN
- * runtime. **A second copy of a value is only a problem when nothing notices they disagree**, so
- * `app-identity.test.ts` reads `app.json` and fails if this drifts from it — the same trade
- * `packages/contracts` already makes for its hand-written types.
- */
 const APPLICATION_ID = 'app.kairos.client';
 
 /**
@@ -153,30 +151,18 @@ export const notifications: NotificationsApi = {
 };
 
 /**
- * Create the alarm channel, or leave the one already there exactly as it is.
+ * Create the alarm channel if the phone has not got one, and clear away the one that was wrong.
  *
- * Android ignores every field of this call for a channel that exists, which is the immutability
- * the two channels exist because of — so this is safe to call as often as it is convenient, and
- * a person who has retuned the alarm's sound or turned its vibration off keeps that.
+ * Android ignores every field of a channel that already exists, which is the immutability the
+ * two channels exist because of — so this is safe to call as often as it is convenient, and a
+ * person who has retuned the alarm's sound or turned its vibration off keeps that.
+ *
+ * The delete runs first and every time. It is a no-op once the old channel is gone, which on any
+ * one phone is after the first call, and that is cheaper than remembering whether it has run.
  */
 async function ensureAlarmChannel(): Promise<void> {
-  await Notifications.setNotificationChannelAsync(ALARM_CHANNEL_ID, {
-    name: 'Event alarms',
-    // MAX rather than HIGH: this is the one the user said they cannot miss.
-    importance: Notifications.AndroidImportance.MAX,
-    // **This is what makes it an alarm rather than a loud notification.** Posting on the alarm
-    // stream is what carries it through a silenced ringer and through Do Not Disturb, whose
-    // default policy allows alarms — and it does so without `bypassDnd`, which needs a special
-    // access the user has to grant on a system screen and which Android ignores in silence when
-    // they have not. Someone who has gone out of their way to disallow alarms in DND has said
-    // something we should hear.
-    audioAttributes: {
-      usage: Notifications.AndroidAudioUsage.ALARM,
-      contentType: Notifications.AndroidAudioContentType.SONIFICATION,
-    },
-    enableVibrate: true,
-    vibrationPattern: ALARM_VIBRATION,
-  });
+  await Notifications.deleteNotificationChannelAsync(RETIRED_ALARM_CHANNEL_ID);
+  await AlarmChannel?.ensureAlarmChannel(ALARM_CHANNEL_ID, ALARM_CHANNEL_NAME);
 }
 
 /**
