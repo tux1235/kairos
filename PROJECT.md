@@ -599,6 +599,17 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
   `packages/core`'s `exports` pointing at `src/index.ts`, the way `packages/ui` already resolves
   to source for Metro — then no build step is needed for the client at all. **`packages/core` is
   Dev C's** (CLAUDE.md §1), so it is proposed here rather than done.
+- **⚠️ A package used only by `babel.config.js` was never declared, and pnpm's hoisting hid
+  it.** The second `preview` attempt got past `@kairos/core` and died in
+  `:app:createBundleReleaseJsAndAssets` with `Cannot find module 'babel-preset-expo'`.
+  `apps/mobile/babel.config.js` names that preset and nothing declared it: locally it resolved
+  only through pnpm's hoisted virtual store at `node_modules/.pnpm/node_modules/`, which is a
+  convenience and not a contract. It is now a declared devDependency of `apps/mobile`, pinned
+  `~` like every other Expo package here, so `apps/mobile/node_modules/babel-preset-expo` is a
+  real link. **A config file is not an import**, which is why nothing — not typecheck, not lint,
+  not the bundler on this machine — had ever noticed. Every actual `import` in the app was
+  audited against the manifest at the same time and is declared.
+
 - **A local Metro bundle proves nothing about EAS if `dist/` is lying around.** The failure above
   reproduced locally only after `rm -rf packages/*/dist` — before that, `expo export` and
   `expo export:embed` both came back clean on stale build output from an earlier `pnpm verify`.
