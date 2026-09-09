@@ -98,9 +98,10 @@ the editor sheet's new `notice` slot and lasts exactly as long as the parse is t
 that happened — derived, not timed, so it can never discard a later edit. Direction through
 Impeccable `shape`; the owner took all three decisions.
 
-1. `[P2]` **A device pass over everything P2 has added**, which needs an **EAS rebuild first**:
-   the reminders native module means the build on the shelf cannot deliver an alert at all. Now
-   the top of the queue and the only thing between P2 and its exit criterion.
+1. `[P2]` **A device pass over everything P2 has added** — the checklist is
+   [The device pass](#the-device-pass--dev-as-p2-checklist) in Reference, and it needs an **EAS
+   rebuild first**: the reminders native module means the build on the shelf cannot deliver an
+   alert at all. Now the top of the queue and the only thing between P2 and its exit criterion.
 2. `[P1][FR-4]` Render the signed-in user's `home_tz` — **the one genuinely blocked item**,
    waiting on Dev B's `/v1/me`.
 3. `[P2]` Nothing else is queued. **If the device pass is clean, Dev A's P2 is done** and the
@@ -350,8 +351,8 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
   swallowing, and the shell states the failure above the tab bar with a `Retry` that writes the
   store's current state. Two things are worth knowing. **The strip is anchored at
   `TAB_BAR_HEIGHT + insets.bottom`**, so on the search screen — where the bar stands down — it
-  floats ~58dp above the bottom edge rather than sitting on it; a line for the device pass, not a
-  defect. And **only device storage reports**: when the sync layer arrives it is the second
+  floats ~58dp above the bottom edge rather than sitting on it; **item 2 on the device-pass
+  checklist**, a judgement call rather than a defect. And **only device storage reports**: when the sync layer arrives it is the second
   caller NFR-9 names, and it reports through the same `NoticeProvider` rather than a new surface.
 - **The stored calendar is a JSON blob, which is not what ADR-002 says the client's store is.**
   ADR-002 names local SQLite (WatermelonDB) with PowerSync reconciling. The blob is deliberate — a
@@ -363,7 +364,8 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
   storage of its own. Verified through a real browser reload against an opposite phone setting.
   **Still not witnessed on a phone**: the line was never added to the device-pass list before that
   pass ran, so the native AsyncStorage backend remains unobserved. One force-quit next time
-  anyone has the dev build open.
+  anyone has the dev build open — **now item 4 on the device-pass checklist**, which is the list
+  that did not exist when this was missed.
 - **Only the first instance of the recurring seed event is shown.** The client will not hand-roll
   RRULE expansion; it renders one instance until Dev C's engine is wired in.
 - **The solver stub enforces 3 of 5 hard constraints.** `resource_capacity` and `opening_hours`
@@ -469,6 +471,101 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
   responder, so the whole class of pointer bug is automatable. The recipe:
   `pnpm --filter @kairos/mobile build:web`, serve `dist` statically, drive headless Chrome over
   CDP. Assigning `scrollTop` instead passes on a scroller no gesture can reach.
+
+---
+
+## The device pass — Dev A's P2 checklist
+
+**This list exists because its absence has already cost a pass.** The appearance-persistence line
+was never written down before the 2026-09-03 run, so the one thing it needed — a force-quit —
+was not done, and the native storage backend is still unobserved. **Anything below that is not
+checked off with a sentence saying what was seen does not count as passed.** Add a line here the
+moment something becomes device-only, not when the pass is being planned.
+
+Everything here is Android. **iOS cannot be run at all** until the Apple enrolment (Open
+decisions), so an iOS pass is not deferred — it is unavailable, and the pass is not "clean on
+both" whatever the result.
+
+### 0. Before the pass can start
+
+- [ ] **EAS `development` rebuild.** Non-negotiable: `expo-notifications` is a new native module,
+      so the build on the shelf **cannot deliver an alert at all** and FR-6 is unexercisable on
+      it. Day to day Metro hot-reloads; a rebuild is needed only for native changes, and this is
+      one.
+- [ ] Seed a realistic calendar first — SSD §7.3 mandates awkward cases, and the interesting
+      defects are all in them: **a 40-appointment day**, events crossing DST, an all-day event in
+      another zone, back-to-back short blocks.
+
+### 1. FR-6 reminders — never seen on hardware, in any form
+
+- [ ] **A notification actually arrives.** The whole feature is unwitnessed; everything else in
+      this group is secondary to this one line.
+- [ ] The permission prompt appears, and refusing it degrades rather than breaks.
+- [ ] **The Android channel** as it reads in the system settings app.
+- [ ] **The notification icon.** No `expo-notifications` config plugin was added to `app.json`, so
+      Android draws its own default rather than a mark of ours — correct for now (the product has
+      no icon set), and a thing to look at rather than be surprised by.
+- [ ] Editing an event **re-lays** its alerts; deleting it cancels them. `RemindersProvider`
+      cancels everything and re-lays the soonest 60 on every change — worth one look under a
+      calendar big enough to exceed 60.
+
+### 2. NFR-9 and the FR-12 undo — landed 2026-09-09, never seen
+
+- [ ] **The undo strip** on the editor sheet after a sentence is read: that it appears, that it
+      restores all five rows, and that it goes away when the draft moves on.
+- [ ] **The failure strip.** Provoking a real storage failure on a device is awkward; the cheap
+      route is a temporary throw in `writeEvents` on a throwaway build. Worth it once — this is
+      the surface NFR-9 is judged on.
+- [ ] **⚠️ The search-screen offset.** The strip is anchored at `TAB_BAR_HEIGHT + insets.bottom`,
+      and on the search screen the tab bar stands down — so it floats ~58dp above the bottom edge
+      instead of sitting on it. **Known, recorded, and a judgement call rather than a defect:**
+      look at it and decide whether it reads as broken. If it does, the fix is for the host to ask
+      whether the bar is showing.
+- [ ] Both strips on the **night bench** as well as the day one.
+
+### 3. Measured but never seen — arithmetic here, a finger there
+
+- [ ] **The week-number gutter.** 26dp fixed against seven flexed columns leaves a **52dp cell at
+      390dp** instead of 55dp, and a test pins both numbers. jsdom lays nothing out, so how a 52dp
+      cell reads with a collar, a date and a chip in it is a device question.
+- [ ] **The working-hours sheet** — two 220dp wheel columns side by side on a 390dp phone.
+- [ ] **The alert list** — eight 44dp rows capped at a wheel's 220dp, scrolling.
+- [ ] **The month view's press state.** The 2dp `borderStrong` rule inset over the cell is covered
+      by 7 behavioural tests and has never been looked at once.
+
+### 4. Fixed on evidence, not yet re-witnessed
+
+- [ ] **The docked picker plane (#30).** Measured at 0dp stranded over CDP, but the defect it
+      closes was found on hardware. Two things need a finger: **spin the wheel** (its
+      `nestedScrollEnabled` half is the Android-specific part), and **press system Back with a
+      picker open** — it must leave the picker, not the sheet.
+- [ ] **Force-quit, then relaunch, and check the appearance choice survived.** The browser reload
+      proved the logic; the native AsyncStorage backend is what is unobserved. This is the line
+      that was missed last time.
+- [ ] **NFR-2 persistence generally.** It is now exercisable and has never been exercised: the
+      calendar, its alerts, the appearance choice and the settings across a real relaunch.
+
+### 5. Measured targets that have never been measured (NFR-1)
+
+- [ ] **Cold start to a usable month view under 2s on a Pixel 6a.** Note that **three storage
+      reads gate the cold start one behind another** — appearance, then settings, then the
+      calendar. Each gate has a reason and the cost is invisible on a dev machine.
+- [ ] **60fps** view switching and scrolling, on the 40-appointment day rather than the seed.
+
+### 6. Never covered by anything, here or in CI
+
+- [ ] **Dynamic Type at large sizes.** Rows have no fixed height by design; this is where that
+      promise is tested. The month grid and the time grid are where it will break first.
+- [ ] A **40-appointment day under a real finger**, including the 44dp touch band on short blocks
+      and the picker sheet that asks which of two stacked blocks was meant.
+- [ ] The two **knowingly sub-44dp targets** (an inert month chip, a 24dp all-day chip) as they
+      actually feel, which is the evidence the deferred "+2 more" band needs.
+
+### Exit
+
+**The pass is clean when every box above carries a sentence saying what was seen.** If it is,
+Dev A's P2 is done — and P2 itself still turns on the dogfood criterion (SSD §10: Kairos as a
+daily calendar for a week, NFR-1/NFR-2 met on a mid-range Android), not on this list.
 
 ---
 
