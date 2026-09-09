@@ -552,6 +552,24 @@ The board, and where the world's thesis is actually drawn.
   with no `hitSlop` — slop on stacked chips would silently resolve between them, which is the
   ambiguity the hit test exists to _ask_ about, in a band with no room to ask.
 
+**A column header opens its day, and its press is a ground rather than a rule.** The month view
+already teaches that pressing a date opens it (The Cell Is The Target Rule); a week whose headers
+ignored that taught the opposite one screen later.
+
+**`MonthView`'s inset-rule press does not transfer here, and the reason is the point.** That cell
+states a press as a rule _because it already carries three grounds_ — `surface`, `surfaceMuted`
+and today's own treatment — so a pressed ground would have needed a fourth. A column header
+carries exactly one: the header band's `surface`, and today has no ground at all (The No Tint
+Behind Today Rule). A second ground is unambiguous here, and `surfaceMuted` is already what an
+unchosen `AlertList` row takes under a finger — an established treatment, not a new one. An inset
+rule would also be the wrong mark on a ~47dp cell that already carries today's 2dp accent cord
+down its leading edge and the collar ring around its date: it would collide with both, and boxes
+are not how this world divides anything.
+
+The header is a target **only where it means something**. A one-column grid already _is_ the day
+view, so its header stays inert — a target that invites a press and answers with silence is worse
+than no target.
+
 ### EventPicker
 
 The sheet that resolves an ambiguous tap into one event. It exists because the hit test refuses to
@@ -660,6 +678,18 @@ reading it back through the current setting would silently relabel every alert o
 The editor's row collapses past the first alert into a count — `30 minutes before +1` — so it
 stays one line at 390dp, and announces all of them by name, because `+1` is a thing to look at
 rather than a thing to hear.
+
+**The list carries its own zero.** `None` is the first row, closed off from the offsets with the
+2dp `borderStrong` rod rather than the hairline that divides them — a hairline separates peers,
+and "no alerts" is not a peer of "10 minutes before". It is drawn as a loaded member exactly when
+the set is empty, because **"on" is one idea in this world**: None-is-on must look no different
+from ten-minutes-is-on. Pressing it clears the set; pressing it when it already holds is a no-op
+that still gives the press its ground.
+
+It is not a tick row among the others — a checkbox that cannot be unticked is a lie about what it
+is, and unticking None would have no meaning to give. It is not a `Clear` button either: an action
+performs the state without ever showing it, and the invisible state was the whole finding (device
+pass, 2026-09-09 — unticking every row had always produced the empty set, and nothing said so).
 
 ### DefaultAlertsPicker
 

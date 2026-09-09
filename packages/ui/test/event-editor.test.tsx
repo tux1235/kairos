@@ -425,6 +425,57 @@ describe('typing an event as a sentence', () => {
 });
 
 /**
+ * What the sheet does not carry from one event to the next.
+ *
+ * Found on the device pass of 2026-09-09: the editor returns `null` for a `null` draft but stays
+ * mounted, so the open picker survived closing the sheet and survived switching to a different
+ * event — the next edit opened with a wheel already docked over a row nobody had asked about.
+ */
+describe('what the sheet forgets between events', () => {
+  const plane = () => screen.queryByTestId('sheet-plane');
+
+  it('opens with no picker docked', () => {
+    open(newDraft());
+
+    expect(plane()).toBeNull();
+  });
+
+  it('closes the picker when the sheet is closed', () => {
+    const { rerender } = openFor(existingDraft());
+    fireEvent.click(reading('Day', 'Thu, 10 Sept 2026'));
+    expect(plane()).toBeTruthy();
+
+    // `null` is the sheet closing. The component stays mounted through it, which is the whole
+    // reason this can go wrong.
+    rerender(null as unknown as EventDraft);
+    rerender(existingDraft());
+
+    expect(plane()).toBeNull();
+  });
+
+  it('closes the picker when a different event is edited', () => {
+    const { rerender } = openFor(existingDraft());
+    fireEvent.click(reading('Day', 'Thu, 10 Sept 2026'));
+    expect(plane()).toBeTruthy();
+
+    rerender({ ...existingDraft(), id: 'seed-2', title: 'Another thing' });
+
+    expect(plane()).toBeNull();
+  });
+
+  it('keeps the picker open while its own wheel is being used', () => {
+    // Every spin hands back a new draft for the same event. Resetting on that would close the
+    // picker under the finger using it.
+    const { rerender } = openFor(existingDraft());
+    fireEvent.click(reading('Day', 'Thu, 10 Sept 2026'));
+
+    rerender({ ...existingDraft(), startMs: existingDraft().startMs + 24 * 60 * MINUTE });
+
+    expect(plane()).toBeTruthy();
+  });
+});
+
+/**
  * Taking back a sentence (FR-12, NFR-9's other half).
  *
  * A parse rewrites Title, Day, Starts, Ends and Location in one movement, and until this existed

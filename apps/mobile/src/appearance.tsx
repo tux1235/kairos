@@ -93,9 +93,15 @@ export function AppearanceProvider({ children, systemScheme }: AppearanceProvide
   useEffect(() => {
     let cancelled = false;
     void readAppearance().then((stored) => {
-      // `system` is what a device that has never been told means, and it is not written back:
-      // the first thing to put a preference on this disk should be someone choosing one.
-      if (!cancelled) setPreference(stored ?? 'system');
+      // **A device that has never been told opens on the night bench** — owner's decision,
+      // 2026-09-09, taken on the first device pass. It is a *hard* default, not a fallback:
+      // Kairos opens dark even on a phone set to light, until someone says otherwise on the
+      // Settings screen. `system` remains one of the three choices and is one press away.
+      //
+      // Still not written back. The first thing to put a preference on this disk should be
+      // someone choosing one, so this stays a default rather than becoming a stored answer
+      // nobody gave — which is what keeps the decision cheap to reverse.
+      if (!cancelled) setPreference(stored ?? 'dark');
     });
     return () => {
       cancelled = true;

@@ -7,7 +7,7 @@
  * coloured line and nothing else.
  */
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderBoard } from './board';
 import { GUTTER_WIDTH, TimeGridView, initialScrollMinute } from '../src/calendar/TimeGridView';
 import { CAPS_LETTER_SPACING, spacing, typography } from '../src/tokens';
@@ -502,5 +502,61 @@ describe('a press on open grid', () => {
     fireEvent.click(column(container), { clientX: undefined, clientY: undefined });
 
     for (const minute of slots) expect(Number.isFinite(minute)).toBe(true);
+  });
+});
+
+/**
+ * Pressing a column header opens that day (device pass, 2026-09-09).
+ *
+ * The month view has always taught that pressing a date opens it; a week whose headers ignored
+ * that taught the opposite one screen later. The header is a target only where it means
+ * something — a one-column grid already *is* the day view.
+ */
+describe('opening a day from its header', () => {
+  const header = (name: string) => screen.queryByRole('button', { name });
+
+  it('makes each column header a button on a week', () => {
+    renderBoard(<TimeGridView grid={grid('2026-09-14', 7)} locale="en-GB" onSelectDay={vi.fn()} />);
+
+    expect(header('2026-09-16, Wed')).toBeTruthy();
+  });
+
+  it('reports the column that was pressed, not the one the week starts on', () => {
+    const onSelectDay = vi.fn();
+    renderBoard(
+      <TimeGridView grid={grid('2026-09-14', 7)} locale="en-GB" onSelectDay={onSelectDay} />,
+    );
+
+    fireEvent.click(header('2026-09-16, Wed') as HTMLElement);
+
+    expect(onSelectDay.mock.calls[0]![0]).toMatchObject({ key: '2026-09-16' });
+  });
+
+  it('leaves the header inert on a grid that is already one day', () => {
+    // A target that does nothing is worse than no target: it invites the press and answers it
+    // with silence.
+    renderBoard(<TimeGridView grid={grid('2026-09-16', 1)} locale="en-GB" onSelectDay={vi.fn()} />);
+
+    expect(header('2026-09-16, Wed')).toBeNull();
+  });
+
+  it('leaves the header inert when no caller wants the day', () => {
+    renderBoard(<TimeGridView grid={grid('2026-09-14', 7)} locale="en-GB" />);
+
+    expect(header('2026-09-16, Wed')).toBeNull();
+  });
+
+  it('keeps naming today in the header it made pressable', () => {
+    // The name carries today for a reader (NFR-6); making the cell a button must not cost it.
+    renderBoard(
+      <TimeGridView
+        grid={grid('2026-09-14', 7)}
+        todayKey="2026-09-16"
+        locale="en-GB"
+        onSelectDay={vi.fn()}
+      />,
+    );
+
+    expect(header('2026-09-16, Wed, today')).toBeTruthy();
   });
 });

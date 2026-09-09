@@ -103,6 +103,16 @@ export interface TimeGridViewProps {
    * rather than by guessing.
    */
   onSelectEvents?: (events: GridEvent[]) => void;
+  /**
+   * A column's header was pressed: open that day on its own.
+   *
+   * The month view already teaches that pressing a date opens it (The Cell Is The Target Rule),
+   * and a week whose headers ignored that taught the opposite one screen later — the
+   * inconsistency the device pass of 2026-09-09 found. Offered only where it means something:
+   * a single-column grid **is** the day view, so its header is left inert rather than made a
+   * target that does nothing.
+   */
+  onSelectDay?: (column: TimeGridColumn) => void;
 }
 
 /**
@@ -122,6 +132,7 @@ export function TimeGridView({
   todayKey,
   nowMinute,
   locale,
+  onSelectDay,
   onSelectSlot,
   onSelectEvents,
 }: TimeGridViewProps) {
@@ -175,6 +186,11 @@ export function TimeGridView({
             withLabel={columns.length <= TODAY_LABEL_MAX_COLUMNS}
             colour={colour}
             locale={locale}
+            onPress={
+              onSelectDay === undefined || columns.length <= 1
+                ? undefined
+                : () => onSelectDay(column)
+            }
           />
         ))}
       </View>
@@ -500,6 +516,8 @@ interface ColumnHeaderProps {
   withLabel: boolean;
   colour: Palette;
   locale?: string;
+  /** Opens this day. Absent on a grid that is already one day, where it would do nothing. */
+  onPress?: () => void;
 }
 
 /**
@@ -513,18 +531,31 @@ interface ColumnHeaderProps {
  * the word is added back wherever there is room for it, and the accessible name says it in every
  * case — the three channels NFR-6 asks for, none of which is colour on its own.
  */
-function ColumnHeader({ column, isToday, withLabel, colour, locale }: ColumnHeaderProps) {
+function ColumnHeader({ column, isToday, withLabel, colour, locale, onPress }: ColumnHeaderProps) {
   // Civil fields formatted in UTC: the weekday is already decided, and a zone here could only
   // move it by a day.
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(
     new Date(Date.UTC(column.year, column.month - 1, column.day)),
   );
 
-  return (
-    <View
-      style={[styles.headerCell, leadingEdge(isToday, colour)]}
-      accessibilityLabel={headerLabel(column, weekday, isToday)}
-    >
+  /**
+   * **The pressed ground is `surfaceMuted`, and the month view's inset rule is deliberately not
+   * reused here.**
+   *
+   * `MonthView` states a press as a rule rather than a ground *because its cell already carries
+   * three grounds* — `surface`, `surfaceMuted` and today's own treatment — so a pressed ground
+   * would have needed a fourth and a fifth. This cell carries exactly one: the header band's
+   * `surface`, and today has no ground at all (The No Tint Behind Today Rule). A second ground
+   * is unambiguous here, and it is the same one an unchosen `AlertList` row already takes under
+   * a finger, so it is an established treatment rather than a new one.
+   *
+   * An inset rule would also be the wrong mark on this cell. At seven columns on a 390dp phone
+   * it is ~47dp wide and already carries today's 2dp accent cord down its leading edge and the
+   * collar ring around its date; a box drawn inside that would collide with both, and boxes are
+   * not how this world divides anything.
+   */
+  const content = (
+    <>
       <Text variant="caption" tone="muted" caps numberOfLines={1}>
         {weekday}
       </Text>
@@ -541,7 +572,34 @@ function ColumnHeader({ column, isToday, withLabel, colour, locale }: ColumnHead
           Today
         </Text>
       ) : null}
-    </View>
+    </>
+  );
+
+  const name = headerLabel(column, weekday, isToday);
+
+  // Inert on a grid that is already one day. A target that does nothing is worse than no target:
+  // it invites the press and then answers it with silence.
+  if (onPress === undefined) {
+    return (
+      <View style={[styles.headerCell, leadingEdge(isToday, colour)]} accessibilityLabel={name}>
+        {content}
+      </View>
+    );
+  }
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={name}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.headerCell,
+        leadingEdge(isToday, colour),
+        pressed && { backgroundColor: colour.surfaceMuted },
+      ]}
+    >
+      {content}
+    </Pressable>
   );
 }
 

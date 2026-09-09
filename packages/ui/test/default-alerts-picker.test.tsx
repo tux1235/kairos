@@ -35,8 +35,9 @@ describe('which list is on the sheet', () => {
     show('timed');
 
     // Twelve 44dp rows would be a sheet nobody reaches the end of on a phone, so the row that
-    // was pressed decides which four or eight of them are here.
-    expect(screen.getAllByRole('checkbox')).toHaveLength(8);
+    // was pressed decides which four or eight of them are here — plus the list's own `None`,
+    // which is a row of the control rather than one of the offsets.
+    expect(screen.getAllByRole('checkbox')).toHaveLength(8 + 1);
     expect(screen.getByText('Timed event alerts')).toBeTruthy();
     expect(screen.queryByRole('checkbox', { name: /On the day/ })).toBeNull();
   });
@@ -44,7 +45,7 @@ describe('which list is on the sheet', () => {
   it('shows the all-day list alone, at the hour the working day starts', () => {
     show('allDay');
 
-    expect(screen.getAllByRole('checkbox')).toHaveLength(4);
+    expect(screen.getAllByRole('checkbox')).toHaveLength(4 + 1);
     expect(
       screen.getByRole('checkbox', { name: 'All-day event alerts, On the day, 09:00' }),
     ).toBeTruthy();

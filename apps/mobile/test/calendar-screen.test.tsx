@@ -234,6 +234,32 @@ describe('the Today button', () => {
   });
 });
 
+describe('tapping a day header in the week view', () => {
+  /**
+   * One gesture, one meaning (device pass, 2026-09-09).
+   *
+   * The month view has always opened the day you pressed. The week's headers did nothing, so the
+   * board taught the rule on one screen and broke it on the next.
+   */
+  it('opens that day, the same way the month view does', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    switchTo('Week');
+
+    fireEvent.click(screen.getByRole('button', { name: /^2026-09-09/ }));
+
+    expect(shownDayKeys()).toEqual(['2026-09-09']);
+  });
+
+  it('leaves the header inert once the day view is the one showing', async () => {
+    // The day view already is that day; a header that invited the press and did nothing would
+    // be the worse of the two inconsistencies.
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    switchTo('Day');
+
+    expect(screen.queryByRole('button', { name: /^2026-09-10/ })).toBeNull();
+  });
+});
+
 describe('tapping a date in the month view (FR-4)', () => {
   /** The month grid's cells are the only buttons whose name opens with a day key. */
   function pressDay(key: string) {

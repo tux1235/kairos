@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { ReactNode } from 'react';
 import { parseEventText } from '@kairos/core';
@@ -131,6 +131,32 @@ export function EventEditor({
   const consumed = useRef<{ from: string; to: string } | null>(null);
   // The draft either side of the last parse, so the rewrite can be taken back (FR-12).
   const [parsed, setParsed] = useState<{ before: EventDraft; after: EventDraft } | null>(null);
+
+  /**
+   * Which event this sheet is currently about. `null` while it is closed.
+   *
+   * A **new** event has no id, so two of them running back to back are told apart by the `null`
+   * the sheet passes through in between — which is the same transition that closes it.
+   */
+  const sheetKey = draft === null ? null : draft.id;
+
+  /**
+   * Nothing the sheet holds of its own outlives the event it was opened for.
+   *
+   * The state here — which picker is showing, and whether a parse can still be taken back — is
+   * the sheet's own business and was always meant to be undone by closing it. It was not: the
+   * component returns `null` for a `null` draft but **stays mounted**, so `open` survived both
+   * closing the sheet and switching to a different event, and the next edit opened with a wheel
+   * already docked over a row nobody had asked about. Found on the device pass of 2026-09-09.
+   *
+   * Keyed on the event rather than on `draft`, because every spin of a wheel produces a new
+   * draft for the *same* event — resetting on that would close the picker under the finger
+   * using it.
+   */
+  useEffect(() => {
+    setOpen(null);
+    setParsed(null);
+  }, [sheetKey]);
 
   const clock = useMemo(() => clockFormat(locale, timeZone), [locale, timeZone]);
   const dayLabel = useMemo(
