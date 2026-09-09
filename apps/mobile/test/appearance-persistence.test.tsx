@@ -85,33 +85,40 @@ function pressSwitch() {
 }
 
 describe('across a relaunch', () => {
-  it('follows the phone the first time a device runs Kairos', async () => {
+  it('opens on the night bench the first time a device runs Kairos, whatever the phone says', async () => {
+    // Owner's decision, 2026-09-09, on the first device pass: dark is a **hard** default, not a
+    // fallback. A phone set to light is deliberately overridden — `system` is still one of the
+    // three choices and is one press away.
     expect(localStorage.getItem(APPEARANCE_KEY)).toBeNull();
 
-    await launch('dark');
+    await launch('light');
 
     expect(showingDark()).toBe(true);
   });
 
   it('writes nothing until the user chooses something', async () => {
-    // A cold start reads `null`, resolves it to `system`, and must not put that back on the
-    // disk: a device that has never been told a preference is different from one told to follow
-    // the phone, and only the second is a decision anybody made.
+    // A cold start reads `null`, resolves it to `dark`, and must not put that back on the disk:
+    // a device that has never been told a preference is different from one told to be dark, and
+    // only the second is a decision anybody made. It is also what keeps the default cheap to
+    // reverse — nothing to migrate off every device that ever launched.
     await launch('light');
 
     expect(localStorage.getItem(APPEARANCE_KEY)).toBeNull();
   });
 
   it('keeps the choice against the phone, which is the whole point of making one', async () => {
-    await launch('light');
-    expect(showingDark()).toBe(false);
+    // Chosen *away* from the default now that the default is dark: the assertion that matters is
+    // that a decision outlives a relaunch on a phone that disagrees with it, and starting from
+    // dark is the only way to make the switch a real choice rather than a no-op.
+    await launch('dark');
+    expect(showingDark()).toBe(true);
 
     pressSwitch();
-    expect(showingDark()).toBe(true);
+    expect(showingDark()).toBe(false);
 
-    // The phone is still light. Before this landed, a restart went back to it.
-    await relaunch('light');
-    expect(showingDark()).toBe(true);
+    // The phone is still dark, and so is the default. Before this landed, a restart went back.
+    await relaunch('dark');
+    expect(showingDark()).toBe(false);
   });
 
   it('keeps a choice that happens to match the phone, and holds it when the phone changes', async () => {

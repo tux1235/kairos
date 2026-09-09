@@ -258,6 +258,7 @@ export default function CalendarScreen() {
           grid={timeGrid}
           todayKey={todayKey}
           nowMinute={nowMinute}
+          onSelectDay={openColumnDay}
           onSelectSlot={openSlot}
           onSelectEvents={openEvents}
         />
@@ -312,6 +313,19 @@ export default function CalendarScreen() {
    */
   function openDay(day: MonthDayCell) {
     setAnchorKey(day.key);
+    setView('day');
+  }
+
+  /**
+   * A column header in the week or 3-day view: open that day, the same way the month does.
+   *
+   * The month view has always taught that pressing a date opens it, and until the device pass of
+   * 2026-09-09 a week taught the opposite one screen later. One gesture, one meaning — and it is
+   * `openDay`'s rule that carries, because "what is in this day" is the same question whichever
+   * view it is asked from.
+   */
+  function openColumnDay(column: TimeGridColumn) {
+    setAnchorKey(column.key);
     setView('day');
   }
 

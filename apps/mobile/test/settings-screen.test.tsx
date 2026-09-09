@@ -141,7 +141,8 @@ describe('default alerts (FR-15, FR-6)', () => {
     renderScreen(<SettingsScreen />);
 
     fireEvent.click(row('All-day'));
-    expect(screen.getAllByRole('checkbox')).toHaveLength(4);
+    // The four all-day offsets, plus the list's own `None`.
+    expect(screen.getAllByRole('checkbox')).toHaveLength(4 + 1);
     expect(
       screen.getByRole('checkbox', { name: 'All-day event alerts, On the day, 09:00' }),
     ).toBeTruthy();

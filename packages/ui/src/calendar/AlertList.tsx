@@ -46,9 +46,49 @@ export function AlertList({ label, offsets, value, onChange, allDay, locale }: A
   const colour = useColour();
   const reading = { allDay, locale };
 
+  // The empty set, which is a state of the whole list rather than one of its rows.
+  const none = value.length === 0;
+
   return (
     <View style={[styles.group, { backgroundColor: colour.surface, borderColor: colour.border }]}>
       <ScrollView>
+        {/* **The list's zero, and not a peer of its offsets.** Unticking every row has always
+            produced the empty set and the row behind has always read it back as `None` — so the
+            state existed and only the way to see it or reach it did not (device pass,
+            2026-09-09). It is closed off from the offsets with the 2dp `borderStrong` rod rather
+            than the hairline that divides them, because a hairline separates peers and "no
+            alerts" is not a peer of "10 minutes before"; and it is drawn as a loaded member when
+            it holds, because "on" is one idea in this world and None-is-on should look no
+            different from ten-minutes-is-on.
+
+            Not a tick row: a checkbox that cannot be unticked is a lie about what it is, and
+            unticking None would have no meaning to give. Not a `Clear` button either — an action
+            performs the state without ever showing it, and the invisible state was the finding. */}
+        <Pressable
+          accessibilityRole="checkbox"
+          aria-checked={none}
+          accessibilityLabel={label + ', None'}
+          // A no-op when it already holds, which is what its own pressed ground says back.
+          onPress={() => onChange([])}
+          style={({ pressed }) => [
+            styles.row,
+            styles.none,
+            { borderBottomColor: colour.borderStrong },
+            none && { backgroundColor: colour.field, ...wash(colour.field, colour.fieldLift) },
+            pressed && !none && { backgroundColor: colour.surfaceMuted },
+            pressed && none && { backgroundColor: colour.fieldPressed },
+          ]}
+        >
+          <Text
+            variant="body"
+            tone={none ? 'onField' : 'default'}
+            numberOfLines={1}
+            style={none ? styles.chosen : null}
+          >
+            None
+          </Text>
+        </Pressable>
+
         {offsets.map((offset, index) => {
           const chosen = value.includes(offset);
           const text = formatAlert(offset, reading);
@@ -100,5 +140,7 @@ const styles = StyleSheet.create({
     maxHeight: WHEEL_HEIGHT,
   },
   row: { minHeight: WHEEL_ITEM_HEIGHT, justifyContent: 'center', paddingHorizontal: spacing.md },
+  // The rod, not a hairline: this is where the list's zero ends and its choices begin.
+  none: { borderBottomWidth: 2 },
   chosen: { fontWeight: '700' },
 });
