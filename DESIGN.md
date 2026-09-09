@@ -714,11 +714,18 @@ English nor true.
 
 **What an alarm sounds like is not set here, and not anywhere in Kairos.** An Android notification
 channel owns its sound, and every channel has a settings screen in the phone's own settings that
-already offers the whole ringtone library, a vibration switch and lock-screen visibility. A picker
-inside Kairos could only offer the few sounds the app bundled — a channel sound is a `res/raw`
-resource, not a system URI — so it would be a shorter list needing a channel per sound, in place
-of a complete one that is already there. The Settings screen names where the answer lives and
-opens it.
+already offers the whole alarm library, a vibration switch and lock-screen visibility. A picker
+inside Kairos would be a shorter list in place of a complete one that is already there — and,
+because a channel's sound is fixed at creation, it would need a channel per sound to work at all.
+The Settings screen names where the answer lives and opens it.
+
+**It opens on the phone's own alarm, and that took a native module to do.** The first build of
+this rang with the _notification_ chime: `expo-notifications` can reach every field of a channel
+except a system sound, so from JavaScript the only tones available are ones bundled into the APK.
+An alarm that sounds like a notification is not the feature, so `modules/alarm-channel` creates
+the channel with the system default alarm — an indirection, so it follows whatever the owner has
+already chosen to be woken by, rather than a tone of ours they have never heard. **This is the
+rule the sound is chosen under: the phone's answer, not ours, wherever the phone has one.**
 
 ### DefaultAlertsPicker
 

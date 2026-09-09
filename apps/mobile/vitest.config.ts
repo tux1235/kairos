@@ -2,9 +2,9 @@ import { defineConfig } from 'vitest/config';
 
 /**
  * The screen harness for `apps/mobile`, mirroring `packages/ui`'s: screens render through
- * `react-native-web`, the same path the app's web target already takes (ADR-004). Three packages
- * are stubbed — `test/safe-area-context.tsx`, `test/expo-router.tsx` and
- * `test/expo-notifications.ts` — for much the same reason: the first two are loaded through Node
+ * `react-native-web`, the same path the app's web target already takes (ADR-004). Four packages
+ * are stubbed — `test/safe-area-context.tsx`, `test/expo-router.tsx`,
+ * `test/expo-notifications.ts` and `test/alarm-channel.ts` — for much the same reason: the first two are loaded through Node
  * before any Vite transform reaches them, and the third is a native module whose scheduler does
  * nothing at all in a browser, which is indistinguishable from never being called. Each stub substitutes
  * only the *source* of a value or the navigator itself, never the screen's use of it, so a
@@ -34,6 +34,10 @@ export default defineConfig({
       {
         find: /^expo-notifications$/,
         replacement: new URL('./test/expo-notifications.ts', import.meta.url).pathname,
+      },
+      {
+        find: /^\.\.\/modules\/alarm-channel$/,
+        replacement: new URL('./test/alarm-channel.ts', import.meta.url).pathname,
       },
     ],
   },
