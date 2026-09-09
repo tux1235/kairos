@@ -84,6 +84,12 @@ function pending(): string[] {
   return notificationState.scheduled.map((request) => request.identifier ?? '');
 }
 
+/** The Android channel one pending notification names. Ignored on iOS, and absent in neither. */
+function channelOf(identifier: string): string | undefined {
+  const request = notificationState.scheduled.find((it) => it.identifier === identifier);
+  return (request?.trigger as { channelId?: string } | undefined)?.channelId;
+}
+
 describe('without permission', () => {
   it('schedules nothing, however many alerts the calendar carries', async () => {
     launch([soon()]);
@@ -144,6 +150,20 @@ describe('with permission', () => {
 
     await waitFor(() => expect(notificationState.cancels).toBeGreaterThan(cancelsBefore));
     await waitFor(() => expect(pending()).toEqual(['e1@60', 'e1@10', 'e2@10']));
+  });
+
+  it('posts an alarm to the alarm channel and everything else to the alert one (#49)', async () => {
+    // The channel is the whole of what an alarm *is* on Android — a channel is immutable once
+    // created, so the loudness, the alarm audio stream and the vibration are all fixed at its
+    // creation and cannot be set per notification. Which channel a notification names is
+    // therefore the one decision that reaches the OS, and it is worth pinning.
+    notificationState.permission = { granted: true, canAskAgain: false };
+    launch([soon({ id: 'e1', alerts: [10], alarm: true }), soon({ id: 'e2', alerts: [10] })]);
+
+    await waitFor(() => expect(pending()).toHaveLength(2));
+
+    expect(channelOf('e1@10')).toBe('event-alarms');
+    expect(channelOf('e2@10')).toBe('event-alerts');
   });
 
   it('leaves nothing pending for an event that has been deleted', async () => {

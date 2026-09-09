@@ -23,7 +23,7 @@
       "bundler": "metro",
       "output": "static"
     },
-    "plugins": ["expo-router", "expo-font"],
+    "plugins": ["expo-router", "expo-font", "./plugins/with-exact-alarm-max-sdk"],
     "experiments": {
       "typedRoutes": true
     },

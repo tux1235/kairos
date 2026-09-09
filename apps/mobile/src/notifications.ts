@@ -12,7 +12,7 @@
  * `reminder-scheduler.tsx` decides *when*, so what is left here is the call itself.
  */
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
+import { Linking, Platform } from 'react-native';
 import type { NotificationsApi, PlannedReminder, ReminderPermission } from './reminders';
 
 /**
@@ -34,16 +34,15 @@ const CHANNEL_ID = 'event-alerts';
  * notification. So an alarm cannot be the alert channel turned up — it has to be its own channel
  * from the first launch, and the two are separate here for that reason before any aesthetic one.
  *
- * **The id carries the sound**, which is why it is not simply `event-alarms`. When Kairos ships a
- * choice of alarm sounds, each one needs a channel of its own for exactly the immutability
- * reason above — a sound cannot be swapped on a channel that already exists — so the naming
- * scheme has to have room for that on the day it arrives rather than after a device has already
- * created the un-suffixed one and pinned it.
- *
- * The upside of two channels is the user's, not ours: Android's own settings then let a person
- * silence event alerts while keeping alarms, or the reverse, without silencing Kairos.
+ * **This is also where the alarm's sound lives, and it is the user's to set rather than ours.**
+ * Every channel has a settings screen in the phone's own notification settings, and that screen
+ * already offers the whole ringtone library, a vibration switch and lock-screen visibility. A
+ * picker inside Kairos could only ever offer the few sounds the app bundled — a channel sound is
+ * a `res/raw` resource, not a system URI — so it would be a shorter list, needing a channel per
+ * sound to get round the immutability above, in place of one that is already there and complete.
+ * `openAlarmSoundSettings` opens it.
  */
-const ALARM_CHANNEL_ID = 'event-alarms-default';
+const ALARM_CHANNEL_ID = 'event-alarms';
 
 /**
  * Insistent, and finite.
@@ -54,6 +53,18 @@ const ALARM_CHANNEL_ID = 'event-alarms-default';
  * will not stop, and shipping one that does, is the worse of the two failures.
  */
 const ALARM_VIBRATION = [0, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500];
+
+/**
+ * The application id, which the intent that opens a channel's settings has to name.
+ *
+ * Written out here rather than read back from `expo-constants` at runtime. That module wants
+ * `__DEV__` and a native module proxy, neither of which exists under the test harness, so
+ * importing it to reach one string would put the whole reminders suite behind a shim of the RN
+ * runtime. **A second copy of a value is only a problem when nothing notices they disagree**, so
+ * `app-identity.test.ts` reads `app.json` and fails if this drifts from it — the same trade
+ * `packages/contracts` already makes for its hand-written types.
+ */
+const APPLICATION_ID = 'app.kairos.client';
 
 /**
  * What to do with an alert that arrives while Kairos is open.
@@ -80,6 +91,28 @@ export const notifications: NotificationsApi = {
     return statusOf(await Notifications.requestPermissionsAsync());
   },
 
+  // Android alone. iOS files notifications by category rather than channel and has no screen
+  // like this one; the browser has neither. Read by the Settings screen, which does not offer a
+  // row it cannot deliver.
+  hasAlarmSoundSettings: Platform.OS === 'android',
+
+  /**
+   * Open the phone's own settings for the alarm channel, where its sound is chosen.
+   *
+   * **The channel is created first, and that is not defensive.** It is created lazily — only
+   * once the calendar actually holds an alarm — so on a phone that has never had one there is
+   * nothing for Android to show, and the intent lands on an empty screen. Pressing a row called
+   * `Alarm sound` is asking for the channel, so making it is part of answering.
+   */
+  async openAlarmSoundSettings() {
+    if (Platform.OS !== 'android') return;
+    await ensureAlarmChannel();
+    await Linking.sendIntent('android.settings.CHANNEL_NOTIFICATION_SETTINGS', [
+      { key: 'android.provider.extra.APP_PACKAGE', value: APPLICATION_ID },
+      { key: 'android.provider.extra.CHANNEL_ID', value: ALARM_CHANNEL_ID },
+    ]);
+  },
+
   async replaceScheduled(reminders: readonly PlannedReminder[]) {
     if (Platform.OS === 'android') {
       await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
@@ -91,25 +124,7 @@ export const notifications: NotificationsApi = {
       // the phone's own settings from the moment it exists, and a person who never asks for an
       // alarm should not have to read about one there — the same reasoning that keeps the app
       // to a single named channel rather than a bucket per kind of event.
-      if (reminders.some((reminder) => reminder.alarm)) {
-        await Notifications.setNotificationChannelAsync(ALARM_CHANNEL_ID, {
-          name: 'Event alarms',
-          // MAX rather than HIGH: this is the one the user said they cannot miss.
-          importance: Notifications.AndroidImportance.MAX,
-          // **This is what makes it an alarm rather than a loud notification.** Posting on the
-          // alarm stream is what carries it through a silenced ringer and through Do Not
-          // Disturb, whose default policy allows alarms — and it does so without `bypassDnd`,
-          // which needs a special access the user has to grant on a system screen and which
-          // Android ignores in silence when they have not. Someone who has gone out of their way
-          // to disallow alarms in DND has said something we should hear.
-          audioAttributes: {
-            usage: Notifications.AndroidAudioUsage.ALARM,
-            contentType: Notifications.AndroidAudioContentType.SONIFICATION,
-          },
-          enableVibrate: true,
-          vibrationPattern: ALARM_VIBRATION,
-        });
-      }
+      if (reminders.some((reminder) => reminder.alarm)) await ensureAlarmChannel();
     }
 
     // Everything, then the plan — `reminders.ts` says why this is a replacement rather than a
@@ -136,6 +151,33 @@ export const notifications: NotificationsApi = {
     }
   },
 };
+
+/**
+ * Create the alarm channel, or leave the one already there exactly as it is.
+ *
+ * Android ignores every field of this call for a channel that exists, which is the immutability
+ * the two channels exist because of — so this is safe to call as often as it is convenient, and
+ * a person who has retuned the alarm's sound or turned its vibration off keeps that.
+ */
+async function ensureAlarmChannel(): Promise<void> {
+  await Notifications.setNotificationChannelAsync(ALARM_CHANNEL_ID, {
+    name: 'Event alarms',
+    // MAX rather than HIGH: this is the one the user said they cannot miss.
+    importance: Notifications.AndroidImportance.MAX,
+    // **This is what makes it an alarm rather than a loud notification.** Posting on the alarm
+    // stream is what carries it through a silenced ringer and through Do Not Disturb, whose
+    // default policy allows alarms — and it does so without `bypassDnd`, which needs a special
+    // access the user has to grant on a system screen and which Android ignores in silence when
+    // they have not. Someone who has gone out of their way to disallow alarms in DND has said
+    // something we should hear.
+    audioAttributes: {
+      usage: Notifications.AndroidAudioUsage.ALARM,
+      contentType: Notifications.AndroidAudioContentType.SONIFICATION,
+    },
+    enableVibrate: true,
+    vibrationPattern: ALARM_VIBRATION,
+  });
+}
 
 /**
  * The OS's answer, in this app's three words.

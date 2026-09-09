@@ -712,6 +712,14 @@ this world states rather than amplifies, and a coloured pill saying ALARM would 
 event blocks were kept out of. **It is never said of an empty set** — `Alarm, None` is neither
 English nor true.
 
+**What an alarm sounds like is not set here, and not anywhere in Kairos.** An Android notification
+channel owns its sound, and every channel has a settings screen in the phone's own settings that
+already offers the whole ringtone library, a vibration switch and lock-screen visibility. A picker
+inside Kairos could only offer the few sounds the app bundled — a channel sound is a `res/raw`
+resource, not a system URI — so it would be a shorter list needing a channel per sound, in place
+of a complete one that is already there. The Settings screen names where the answer lives and
+opens it.
+
 ### DefaultAlertsPicker
 
 The FR-15 default, on the `WorkingHoursPicker`'s construction: the whole content is the control,
@@ -722,6 +730,13 @@ the sheet's title says so too. The default is a **set**, exactly the shape an ev
 which makes "no default" the empty set rather than a `None` row to be reasoned about.
 
 ### The Settings screen
+
+**One row on it reads a place rather than a value.** `Alarm sound` says `In the phone's settings`
+and carries a quiet `Open` — the shape the Notifications row below it already uses, a reading
+beside a control that hands the question to the OS. It is the only row whose answer Kairos does
+not hold, and saying so is more honest than a picker that would hold a worse one. **It is absent
+where there is no such screen**: iOS files notifications by category rather than channel, and a
+browser has neither — a control that leads nowhere is worse than a missing one.
 
 Four groups divided by rule and not by heading, which is how this world separates one thing from
 another: the calendar's shape (first day of week, working hours, week numbers), reminders,

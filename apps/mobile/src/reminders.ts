@@ -130,4 +130,15 @@ export interface NotificationsApi {
   requestPermission: () => Promise<ReminderPermission>;
   /** Cancel everything pending and lay this plan down in its place. */
   replaceScheduled: (reminders: readonly PlannedReminder[]) => Promise<void>;
+  /**
+   * Whether this platform has a screen where an alarm's sound is chosen (#49). Android alone.
+   *
+   * A value rather than a call, because the Settings screen has to decide whether to draw a row
+   * at all — and a row that appears once an answer arrives is a screen that moves under the
+   * reader. iOS files by category rather than channel and has no such screen; a browser has
+   * neither, and no alarm to sound on.
+   */
+  hasAlarmSoundSettings: boolean;
+  /** Open it. Does nothing where `hasAlarmSoundSettings` is false. */
+  openAlarmSoundSettings: () => Promise<void>;
 }

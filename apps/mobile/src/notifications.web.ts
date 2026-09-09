@@ -19,4 +19,8 @@ export const notifications: NotificationsApi = {
   // Not a throw and not a warning: this is the ordinary state of the web target, and the alerts
   // themselves are still saved on the event. Nothing has gone wrong.
   replaceScheduled: async () => {},
+  // No channels, so no channel settings, so no row on the Settings screen offering to open one
+  // (#49). The browser cannot sound an alarm any more than it can raise a notification.
+  hasAlarmSoundSettings: false,
+  openAlarmSoundSettings: async () => {},
 };
