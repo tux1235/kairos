@@ -27,6 +27,7 @@ function event(over: Partial<StoredEvent> = {}): StoredEvent {
     location: '',
     notes: '',
     alerts: [],
+    alarm: false,
     ...over,
   };
 }
@@ -100,6 +101,28 @@ describe('what is left out', () => {
     const plan = planReminders([later, sooner], NOW, options);
 
     expect(plan.map((it) => it.eventId)).toEqual(['sooner', 'later']);
+  });
+});
+
+describe('an alert that is an alarm (#49)', () => {
+  it('marks every alert of an alarmed event, because the flag is the event’s', () => {
+    // One flag over the set, copied down onto each planned notification: the thing the OS is
+    // handed is an alert, so the alert is what has to carry which channel it belongs on.
+    const plan = planReminders([event({ alerts: [10, 60], alarm: true })], NOW, options);
+
+    expect(plan).toHaveLength(2);
+    expect(plan.every((reminder) => reminder.alarm)).toBe(true);
+  });
+
+  it('leaves an ordinary event’s alerts as notifications', () => {
+    const plan = planReminders([event({ alerts: [10] })], NOW, options);
+
+    expect(plan[0]?.alarm).toBe(false);
+  });
+
+  it('plans nothing at all for an alarm with no alerts', () => {
+    // The flag is meaningless without something to sound, and it does not conjure one.
+    expect(planReminders([event({ alarm: true })], NOW, options)).toEqual([]);
   });
 });
 

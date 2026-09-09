@@ -691,6 +691,27 @@ is, and unticking None would have no meaning to give. It is not a `Clear` button
 performs the state without ever showing it, and the invisible state was the whole finding (device
 pass, 2026-09-09 — unticking every row had always produced the empty set, and nothing said so).
 
+**The alarm is on the plane, below the list, and is not part of it** (#49). An event may ask to
+be told as an _alarm_ rather than as a notification — one flag over the whole set, because "I
+cannot miss this" is a fact about the event and a person who wants one alert to sound and another
+to whisper is describing two events. It is a **`Switch` in a `Field`**, the shape this world
+already uses for a boolean property of the event being edited, four rows above it on All-day; a
+tick row would be a second vocabulary for an idea the switch already carries.
+
+It sits _under_ the group rather than in it for two reasons. Every row inside that group is a
+time, and they compose — two rows is two alerts — while the alarm composes with nothing, so a row
+of its own among them would claim to be a ninth offset. And the group scrolls, so a control
+placed inside it could be set and then scrolled out of sight of the thing it changed.
+
+The row behind names it **first**: `Alarm, 10 minutes before +1`. The reading is already collapsed
+to fit one line at 390dp and something will clip at the top of the OS font scale, so the order
+decides what survives — the tail is a count the ear is given in full anyway, the head is the one
+word separating an event that will sound through a silenced phone from one that will not, and an
+ellipsis eats the end of a line. It is a clause of the same sentence, never a badge beside it:
+this world states rather than amplifies, and a coloured pill saying ALARM would be the barcode the
+event blocks were kept out of. **It is never said of an empty set** — `Alarm, None` is neither
+English nor true.
+
 ### DefaultAlertsPicker
 
 The FR-15 default, on the `WorkingHoursPicker`'s construction: the whole content is the control,

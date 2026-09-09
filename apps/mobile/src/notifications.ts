@@ -26,6 +26,36 @@ import type { NotificationsApi, PlannedReminder, ReminderPermission } from './re
 const CHANNEL_ID = 'event-alerts';
 
 /**
+ * The channel an **alarm** is posted to (#49) — a second bucket, not a louder setting.
+ *
+ * **A channel is immutable once Android has created it.** Importance, sound and audio attributes
+ * are fixed at creation and every later edit is silently ignored, which is the same class of
+ * quiet failure as the inexact-alarm bug: nothing throws, and the alarm simply behaves like a
+ * notification. So an alarm cannot be the alert channel turned up — it has to be its own channel
+ * from the first launch, and the two are separate here for that reason before any aesthetic one.
+ *
+ * **The id carries the sound**, which is why it is not simply `event-alarms`. When Kairos ships a
+ * choice of alarm sounds, each one needs a channel of its own for exactly the immutability
+ * reason above — a sound cannot be swapped on a channel that already exists — so the naming
+ * scheme has to have room for that on the day it arrives rather than after a device has already
+ * created the un-suffixed one and pinned it.
+ *
+ * The upside of two channels is the user's, not ours: Android's own settings then let a person
+ * silence event alerts while keeping alarms, or the reverse, without silencing Kairos.
+ */
+const ALARM_CHANNEL_ID = 'event-alarms-default';
+
+/**
+ * Insistent, and finite.
+ *
+ * Six half-second pulses rather than a pattern that repeats until dismissed: a notification
+ * cannot be made to ring continuously without a full-screen intent, which is a Play-reviewed
+ * permission and a different feature (#49 records what that would take). Promising an alarm that
+ * will not stop, and shipping one that does, is the worse of the two failures.
+ */
+const ALARM_VIBRATION = [0, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500, 500];
+
+/**
  * What to do with an alert that arrives while Kairos is open.
  *
  * Set at module scope because the OS asks for the answer at delivery time, which may be before
@@ -56,6 +86,30 @@ export const notifications: NotificationsApi = {
         name: 'Event alerts',
         importance: Notifications.AndroidImportance.HIGH,
       });
+
+      // Created only when the calendar actually contains one. A channel is a permanent row in
+      // the phone's own settings from the moment it exists, and a person who never asks for an
+      // alarm should not have to read about one there — the same reasoning that keeps the app
+      // to a single named channel rather than a bucket per kind of event.
+      if (reminders.some((reminder) => reminder.alarm)) {
+        await Notifications.setNotificationChannelAsync(ALARM_CHANNEL_ID, {
+          name: 'Event alarms',
+          // MAX rather than HIGH: this is the one the user said they cannot miss.
+          importance: Notifications.AndroidImportance.MAX,
+          // **This is what makes it an alarm rather than a loud notification.** Posting on the
+          // alarm stream is what carries it through a silenced ringer and through Do Not
+          // Disturb, whose default policy allows alarms — and it does so without `bypassDnd`,
+          // which needs a special access the user has to grant on a system screen and which
+          // Android ignores in silence when they have not. Someone who has gone out of their way
+          // to disallow alarms in DND has said something we should hear.
+          audioAttributes: {
+            usage: Notifications.AndroidAudioUsage.ALARM,
+            contentType: Notifications.AndroidAudioContentType.SONIFICATION,
+          },
+          enableVibrate: true,
+          vibrationPattern: ALARM_VIBRATION,
+        });
+      }
     }
 
     // Everything, then the plan — `reminders.ts` says why this is a replacement rather than a
@@ -73,7 +127,10 @@ export const notifications: NotificationsApi = {
         trigger: {
           type: Notifications.SchedulableTriggerInputTypes.DATE,
           date: new Date(reminder.fireAtMs),
-          channelId: CHANNEL_ID,
+          // Android-only, and ignored on iOS — where an alarm is not expressible at all without
+          // the critical-alert entitlement Apple grants case by case (#49). The flag is stored
+          // and honoured on the target that can honour it, rather than refused on both.
+          channelId: reminder.alarm ? ALARM_CHANNEL_ID : CHANNEL_ID,
         },
       });
     }

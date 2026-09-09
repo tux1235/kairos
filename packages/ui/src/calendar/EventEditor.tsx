@@ -273,14 +273,35 @@ export function EventEditor({
                 locale={locale}
               />
             ) : (
-              <AlertList
-                label={PICKER_NAME.alerts}
-                offsets={offsets}
-                value={draft.alerts}
-                onChange={(alerts) => onChange({ ...draft, alerts })}
-                allDay={draft.allDay}
-                locale={locale}
-              />
+              <>
+                <AlertList
+                  label={PICKER_NAME.alerts}
+                  offsets={offsets}
+                  value={draft.alerts}
+                  onChange={(alerts) => onChange({ ...draft, alerts })}
+                  allDay={draft.allDay}
+                  locale={locale}
+                />
+
+                {/* **Below the list rather than in it, because it is not one of the offsets.**
+                    Every row inside that group is a time this event may be announced at, and
+                    they compose — two of them is two alerts. The alarm is a property of the
+                    whole set and composes with nothing, so a row of its own inside the scroller
+                    would claim to be a ninth alert; and the group scrolls, so it could be
+                    chosen and then scrolled out of sight of the thing it changed.
+
+                    A `Switch` in a `Field` rather than a tick row, for the same reason: this
+                    world already has one shape for "a boolean property of the event being
+                    edited", and it is the All-day row four fields above this one. A checkbox
+                    here would be a second vocabulary for the idea the switch already carries. */}
+                <Field label="Alarm" last>
+                  <Switch
+                    label="Alarm"
+                    value={draft.alarm}
+                    onChange={(alarm) => onChange({ ...draft, alarm })}
+                  />
+                </Field>
+              </>
             )}
           </PickerPlane>
         )
@@ -369,8 +390,8 @@ export function EventEditor({
       <Field label="Alerts" last>
         <Disclosure
           name={PICKER_NAME.alerts}
-          value={summariseAlerts(draft.alerts, alertReading)}
-          spokenValue={describeAlerts(draft.alerts, alertReading)}
+          value={summariseAlerts(draft.alerts, alertReading, draft.alarm)}
+          spokenValue={describeAlerts(draft.alerts, alertReading, draft.alarm)}
           open={showing === 'alerts'}
           onPress={() => setOpen(showing === 'alerts' ? null : 'alerts')}
         />

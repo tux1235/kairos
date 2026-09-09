@@ -38,6 +38,15 @@ export interface PlannedReminder {
   title: string;
   /** What is read under the title: when the event is. */
   body: string;
+  /**
+   * Whether this one arrives as an alarm rather than a notification (#49).
+   *
+   * Copied down from the event onto every one of its alerts, because the flag is the event's and
+   * the thing that gets delivered is the alert. It is what `notifications.ts` picks a channel
+   * with, and it is the only part of the alarm that reaches this pure layer — the sound, the
+   * importance and the audio stream are all Android's business.
+   */
+  alarm: boolean;
 }
 
 export interface PlanOptions {
@@ -71,6 +80,7 @@ export function planReminders(
         fireAtMs,
         title: event.title,
         body: describeWhen(event, options),
+        alarm: event.alarm,
       });
     }
   }

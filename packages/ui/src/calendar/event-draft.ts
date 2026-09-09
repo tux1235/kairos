@@ -67,6 +67,18 @@ export interface EventDraft {
    * offset, whichever list it came from.
    */
   alerts: number[];
+  /**
+   * Whether those alerts arrive as an **alarm** rather than as a notification (#49).
+   *
+   * One flag for the whole set rather than one per offset: "I cannot miss this" is a fact about
+   * the event, not about one of its warnings, and a person who wants the 10-minute alert to
+   * sound and the 5-minute one to whisper is describing two different events.
+   *
+   * It is meaningless with no alerts, and that costs nothing — an empty set schedules nothing to
+   * arrive in either voice, so the flag is simply not read. The alerts row says so by not naming
+   * an alarm it cannot deliver.
+   */
+  alarm: boolean;
 }
 
 /**
@@ -95,6 +107,12 @@ export function draftAtSlot(
     // The default alert times FR-15 stores, which is the only place a new event's alerts can
     // come from: the caller reads the settings, the draft is handed the answer.
     alerts: [...alerts],
+    // **A new event is never an alarm, and there is deliberately no setting that makes it one.**
+    // An alarm is the exception a person asks for on the one event they cannot miss; a default
+    // that made every event sound like one would be the noise that gets a calendar's
+    // notifications turned off altogether — the same reasoning that leaves all-day events with
+    // no default alert at all.
+    alarm: false,
   };
 }
 
@@ -104,6 +122,7 @@ export function draftFromEvent(
   location = '',
   notes = '',
   alerts: readonly number[] = [],
+  alarm = false,
 ): EventDraft {
   return {
     id: event.id,
@@ -115,6 +134,7 @@ export function draftFromEvent(
     notes,
     colour: event.colour,
     alerts: [...alerts],
+    alarm,
   };
 }
 

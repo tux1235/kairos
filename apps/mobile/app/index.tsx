@@ -359,7 +359,7 @@ export default function CalendarScreen() {
    */
   function openEvent(event: SearchableEvent) {
     const stored = store.find(event.id);
-    setDraft(draftFromEvent(event, stored?.location, stored?.notes, stored?.alerts));
+    setDraft(draftFromEvent(event, stored?.location, stored?.notes, stored?.alerts, stored?.alarm));
   }
 
   /**
@@ -393,7 +393,7 @@ export default function CalendarScreen() {
       return;
     }
     const stored = store.find(first.id);
-    setDraft(draftFromEvent(first, stored?.location, stored?.notes, stored?.alerts));
+    setDraft(draftFromEvent(first, stored?.location, stored?.notes, stored?.alerts, stored?.alarm));
   }
 
   /**
