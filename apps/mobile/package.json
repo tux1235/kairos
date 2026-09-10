@@ -10,6 +10,7 @@
     "build:web": "expo export --platform web --output-dir dist",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "vitest run",
+    "icons": "node scripts/build-icons.mjs",
     "lint": "eslint app src test",
     "eas-build-post-install": "cd ../.. && pnpm run eas-build-post-install"
   },

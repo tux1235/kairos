@@ -365,6 +365,39 @@ every block turned a booking day into a barcode. A block clipped by midnight **l
 its radius**, which is how a continuing event reads as continuing rather than as one beginning at
 00:00. In the month view, where a chip has no duration, the same edge turns to the leading side.
 
+## The mark
+
+**The app icon is the letter K drawn as a structure, because a K already is one.** One upright
+member with two struts meeting it at a point is a tensegrity joint with a name — so the mark is
+not type set in a box but the world's own three silhouettes doing the work of a letter: a **rod**
+for the stem, two **cords** running off it, and a **pin** where they meet. Nothing was invented
+for it. The arms are thinner than the stem because a cord is not a rod, and every terminal is
+round because a rod is turned on a lathe.
+
+**The joint is drawn by taking ink away.** The first pass put a filled white disc at the junction;
+against a white rod it was invisible, and where it crossed the cords it read as an accident. A pin
+— a circle of the ground showing through where members meet — is what a truss diagram actually
+uses, and it is the same reasoning that makes today's marker a collar rather than a chip: **the
+point is marked by an absence, so it can never be mistaken for another filled member.**
+
+**It ships on the bench, not on the plate.** Two palettes were drawn from one geometry. The plate
+(a `field` ground, `onField` rod, `onFieldMuted` cords) has the better argument on paper — an app
+icon is the most literal loaded member in the product, a plate you press — and it is also the
+thing every calendar app already ships: a saturated tile with a white glyph on it. The bench
+(`background` ground, `text` rod, `accent` cords, the pin in the ground) is the one that could
+only be this product. It is the single place in Kairos where the cord is the loudest thing on
+screen, and that is right for a mark whose whole job is to say what the calendar is about. Both
+render from `apps/mobile/scripts/build-icons.mjs`; `SHIPPED` is one line.
+
+**What it costs, stated rather than discovered:** a pale mark among saturated ones is quieter on a
+home screen, and at favicon size the `accent` cords carry less than they do at 1024. That is the
+trade the austerity buys, and it is reversible in a line.
+
+**The mark occupies 55% of its canvas** — inside Android's ~61% adaptive safe circle with room, and
+an ordinary inset on iOS. The geometry is source, not an asset: `pnpm icons` redraws every size
+from one definition, so the 48px favicon and the 1024px store icon are the same drawing rather
+than two that happen to look alike.
+
 ## Components
 
 `Text` · `Button` · `Segmented` · `Switch` · `TextField` · `Field` · `Sheet` · `Notice` ·

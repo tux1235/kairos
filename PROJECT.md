@@ -69,6 +69,12 @@ for every surface. **What is left is not code.**
    a fetch and a piece of state inside `HomeTimeZoneProvider` and **no consumer moves**. Blocked
    on an auth session and generated types, neither of which is Dev A's.
 
+**The app icon landed 2026-09-10** — a K drawn as a tensegrity joint, rendered from
+`apps/mobile/scripts/build-icons.mjs` (`pnpm icons`) rather than stored as an uneditable asset,
+and wired into `app.json` for all three targets. The **notification icon is a different asset and
+still open**: Android wants a flat white silhouette on transparent, which this geometry can
+produce but does not yet.
+
 **Smaller, open:** the notification icon (Android draws its own default — on every alert of every
 dogfood day); whether `modules/alarm-channel` still earns being native now DND is accepted as-is
 (checklist §1); and `app.json`'s `owner: kairos_dev` (the Expo org transfer) is **sitting uncommitted in the
