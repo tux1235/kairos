@@ -33,16 +33,20 @@ research (3 apps each, human task); ADR-001/002/004 written but **not ratified**
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                                                                                                                                                              | Blocked by                                                                                                                      |
-| ---------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 — the device pass is one box from clean.** Run 4 closed the alarm; NFR-1 passed on run 3. **Android is the only platform with an alarm** — the option was removed from iOS on the owner's call | Nothing of Dev A's. iOS has never been compiled once; `home_tz` waits on an auth session that does not exist                    |
-| Platform   | Dev B | **P1 — `/v1/me` merged (#57).** Auth middleware not started; #39 held for review. **P2 progressing**: ICS export + import both done; PowerSync sync-rules drafted, not live                         | Dev C's re-review on #39; a human with live credentials to apply `0002`+`0003`, and a PowerSync project to make sync-rules live |
-| Scheduling | Dev C | **P1 done; P2 has a first pass on `main`**, test-first and fully covered                                                                                                                            | Nothing — the queue is thin, which is a staffing question                                                                       |
+| Stream     | Owner | Status                                                                                                                                                                                                                                                                      | Blocked by                                                                                                                                                               |
+| ---------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Client     | Dev A | **P2 — the device pass is one box from clean.** Run 4 closed the alarm; NFR-1 passed on run 3. **Android is the only platform with an alarm** — the option was removed from iOS on the owner's call                                                                         | Nothing of Dev A's. iOS has never been compiled once; `home_tz` waits on an auth session that does not exist                                                             |
+| Platform   | Dev B | **P1 — `/v1/me` merged (#57).** Auth middleware not started; #39 held for review. **P2 progressing**: ICS export/import + the `services/api` endpoints calling them all drafted in [#70](https://github.com/tux1235/kairos/pull/70); PowerSync sync-rules drafted, not live | Dev C's re-review on #39; a human with live credentials to apply `0002`+`0003`, sign-off on #70's `openapi.yaml` change, and a PowerSync project to make sync-rules live |
+| Scheduling | Dev C | **P1 done; P2 has a first pass on `main`**, test-first and fully covered                                                                                                                                                                                                    | Nothing — the queue is thin, which is a staffing question                                                                                                                |
 
 **P2 progressing for Dev B.** [#61](https://github.com/tux1235/kairos/pull/61) merged (ICS
-export). **ICS import — [#70](https://github.com/tux1235/kairos/pull/70), CI green, not yet merged** (`services/integrations/src/ics-import.ts`) —
-the reverse of export, round-trips through it in tests, skips a bad `VEVENT` with a reason rather
-than failing the whole file. **PowerSync's server half is drafted, not live:**
+export). **[#70](https://github.com/tux1235/kairos/pull/70), CI green, not yet merged**, now
+carries the whole line: `services/integrations/src/ics-import.ts` (the reverse of export,
+round-trips through it in tests, skips a bad `VEVENT` with a reason rather than failing the whole
+file) **and** the `services/api` endpoints that actually call both codecs —
+`GET /v1/calendars/:id/ics` and `POST /v1/calendars/:id/import`, added to `openapi.yaml` (a
+frozen surface, proposed same as #63, not merged without all three signatures — the breaking-diff
+against `origin/main` reports nothing, purely additive). **PowerSync's server half is drafted, not live:**
 `infra/powersync/sync-rules.yaml` defines buckets (one per owned calendar, one for the user's own
 profile row) against `0001_init.sql`; still needs a live PowerSync project wired to Supabase
 Postgres — a human-with-credentials step, same shape as `0002`/`0003`. **WatermelonDB schema and
@@ -116,10 +120,10 @@ is not in FR-6** (SSD §5.1).
 3. `[P1]` **Generate API types from `openapi.yaml`** into `packages/contracts/src/types.ts` — a
    frozen surface, so it needs sign-off rather than being built unprompted. The breaking-change
    diff half is done and in CI.
-4. `[P2][FR-10]` ~~**ICS export, first slice.**~~ **Merged (#61).** **ICS import —
-   [#70](https://github.com/tux1235/kairos/pull/70), CI green, not yet merged** —
-   `services/integrations/src/ics-import.ts`. **A serving/upload endpoint in `services/api` is
-   the next issue on this line** — nothing calls either the encoder or the parser yet.
+4. `[P2][FR-10]` ~~**ICS export, first slice.**~~ **Merged (#61).** **ICS import, plus the
+   `services/api` endpoints that call both codecs — [#70](https://github.com/tux1235/kairos/pull/70),
+   CI green, not yet merged.** `GET /v1/calendars/:id/ics` / `POST /v1/calendars/:id/import`;
+   `openapi.yaml` sign-off is what's blocking this line now, not missing code.
 5. `[P2][NFR-2]` **PowerSync sync-rules drafted, not live.** `infra/powersync/sync-rules.yaml` —
    one bucket per owned calendar plus a profile bucket, mirroring `0002`'s RLS boundary (the
    replication connection bypasses RLS, so the two are hand-kept in sync — debt register). Needs
@@ -226,6 +230,12 @@ were created at P0 and are unchanged._
   `Record<string, unknown>` **and** encoded a model the client does not share. `home_tz` ships
   alone. The 404-vs-auto-create question closed to **`404`** — only the client knows the device's
   zone at sign-up, so the server would return the column default as a confident wrong answer.
+- **`openapi.yaml` gained `GET /v1/calendars/{id}/ics`, `POST /v1/calendars/{id}/import`, and
+  three schemas** (`IcsImportRequest`, `SkippedIcsEvent`, `IcsImportResult`) —
+  [#70](https://github.com/tux1235/kairos/pull/70), CI green, **proposed, not merged, needs all
+  three signatures.** Purely additive (breaking-diff against `origin/main`: none). Import takes
+  the `.ics` text as a JSON string field rather than a file upload, to avoid adding multipart
+  parsing for a first slice.
 
 ---
 
@@ -250,7 +260,9 @@ pnpm --filter @kairos/core test          # time-zone golden files (NFR-3) + cove
 
 ## Verified green
 
-**1068 tests, all passing** (`pnpm verify` = format + lint + typecheck + test; 10/10 turbo tasks).
+**1083 tests, all passing** (`pnpm verify` = format + lint + typecheck + test; 10/10 turbo tasks;
+`services/api`'s count was stale at 24 before this pass — the true figure was already 28 before
+this session's two new tests brought it to 39).
 `apps/mobile`'s suite hit the documented OneDrive `react-native-safe-area-context` resolution
 gotcha (below) in this session's checkout and could not run — untouched by this session's change,
 its 155 are carried forward from the last run that did.
@@ -262,7 +274,7 @@ its 155 are carried forward from the last run that did.
 | `apps/mobile`           | 155   | The calendar screen: which view opens, the six-view switcher, paging by day/3 days/week/month/year, the edit loop, month → day, year → month, the search loop over the shell's one store, every FR-15 control, **what reaches the notification system and when (FR-6)**, **a write that failed and the retry that lands it (NFR-9)**, **which channel an alarm is posted to (#49)**, and **what survives a relaunch — the calendar, its alerts, the appearance choice and the settings**.                                                                                                                                                  |
 | `services/solver`       | 39    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle, the `[P4 prep]` benchmark fixtures.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | `packages/db`           | 38    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `services/api`          | 24    | Routes, range validation, degraded health (solver and Supabase), 502 when the solver is down.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `services/api`          | 39    | Routes, range validation, degraded health (solver and Supabase), 502 when the solver is down, **`GET`/`POST` calendar ICS export and import — including the round-trip through both against a live app instance**.                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `services/integrations` | 28    | ICS export (FR-10): one `StoredEvent` → one `VEVENT`, `TZID`-local time, RFC 5545 line folding/escaping. **ICS import**: the reverse — zoned/bare-UTC/floating/all-day `DTSTART`/`DTEND`, `RRULE` passthrough validated via `packages/core`, one bad `VEVENT` skipped with a reason rather than failing the file. Round-trips against the encoder.                                                                                                                                                                                                                                                                                         |
 | `packages/contracts`    | 10    | Schema compiles, fixtures validate, OpenAPI parses, `operationId`s unique.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
