@@ -712,20 +712,27 @@ this world states rather than amplifies, and a coloured pill saying ALARM would 
 event blocks were kept out of. **It is never said of an empty set** — `Alarm, None` is neither
 English nor true.
 
-**What an alarm sounds like is not set here, and not anywhere in Kairos.** An Android notification
-channel owns its sound, and every channel has a settings screen in the phone's own settings that
-already offers the whole alarm library, a vibration switch and lock-screen visibility. A picker
-inside Kairos would be a shorter list in place of a complete one that is already there — and,
-because a channel's sound is fixed at creation, it would need a channel per sound to work at all.
-The Settings screen names where the answer lives and opens it.
+**An alarm makes no sound at all: it vibrates, and that is the whole of it.** Six half-second
+pulses, finite by design. This is the owner's decision, taken on device-pass run 3 (2026-09-10),
+and it replaced a design that rang with the phone's own alarm tone. What was asked for first —
+firing into the phone's alarm app with the event's title on it — is not reachable:
+`AlarmClock.ACTION_SET_ALARM` takes an hour and a minute but **no date**, so it cannot schedule an
+event more than a day out, and an app cannot cancel an alarm it created, which the
+cancel-and-replace scheduler requires. The other route to an alarm-app _experience_ is a
+full-screen intent, whose permission Google grants by default only to calling and alarm apps and
+revokes from calendars. Silence was chosen over both.
 
-**It opens on the phone's own alarm, and that took a native module to do.** The first build of
-this rang with the _notification_ chime: `expo-notifications` can reach every field of a channel
-except a system sound, so from JavaScript the only tones available are ones bundled into the APK.
-An alarm that sounds like a notification is not the feature, so `modules/alarm-channel` creates
-the channel with the system default alarm — an indirection, so it follows whatever the owner has
-already chosen to be woken by, rather than a tone of ours they have never heard. **This is the
-rule the sound is chosen under: the phone's answer, not ours, wherever the phone has one.**
+**A silent alarm is a promise the word does not make, so the interface has to say so** — see the
+Settings screen below. This is the one place in Kairos where a control's own name works against
+it, and the answer is to state the behaviour rather than to rename the feature: what the switch
+means is _"I cannot miss this"_, and vibration is how that is kept.
+
+**It is still a channel of its own, and still native.** A channel is immutable once created — so
+what an alarm _is_ cannot be edited, only retired and remade under a new id, which is why the id
+is now `event-alarms-v3` and two dead ids are deleted on the way. It stays native for one field:
+`expo-notifications` can set a channel's sound to `null` from JavaScript but cannot set
+`audioAttributes` at all, and `USAGE_ALARM` is what tells the phone's Do Not Disturb policy this
+is an alarm rather than a notification. It is kept even with no tone to play.
 
 ### DefaultAlertsPicker
 
@@ -738,12 +745,17 @@ which makes "no default" the empty set rather than a `None` row to be reasoned a
 
 ### The Settings screen
 
-**One row on it reads a place rather than a value.** `Alarm sound` says `In the phone's settings`
-and carries a quiet `Open` — the shape the Notifications row below it already uses, a reading
-beside a control that hands the question to the OS. It is the only row whose answer Kairos does
-not hold, and saying so is more honest than a picker that would hold a worse one. **It is absent
-where there is no such screen**: iOS files notifications by category rather than channel, and a
-browser has neither — a control that leads nowhere is worse than a missing one.
+**The `Alarm` row states the one fact the switch does not.** It reads `Vibration, no sound` and
+carries a quiet `Open` — the shape the Notifications row below it already uses, a reading beside a
+control that hands the question to the OS. **This row used to name a _place_** (`Alarm sound` →
+`In the phone's settings`), because the sound was the phone's and Kairos did not hold it. That
+argument went with the sound: Kairos now creates the channel silent, so the value is ours to
+state, and it is the fact worth the space — somebody who ticks Alarm expecting a noise must learn
+it here and not at 07:00. The control is unchanged, because the phone's own channel screen is
+still where a vibration switch, lock-screen visibility and a tone, if somebody wants one back,
+actually live. **It is absent where there is no such screen**: iOS files notifications by category
+rather than channel, and a browser has neither — a control that leads nowhere is worse than a
+missing one.
 
 Four groups divided by rule and not by heading, which is how this world separates one thing from
 another: the calendar's shape (first day of week, working hours, week numbers), reminders,

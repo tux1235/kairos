@@ -25,9 +25,9 @@ export interface ReminderStore {
   /** How many alerts are currently laid down — what a person can check the feature by. */
   scheduled: number;
   /** Whether the phone has a screen where an alarm's sound is chosen (#49). Android alone. */
-  canChooseAlarmSound: boolean;
+  canOpenAlarmSettings: boolean;
   /** Open it. The channel is created on the way, so there is always something to show. */
-  chooseAlarmSound: () => void;
+  openAlarmSettings: () => void;
 }
 
 const ReminderContext = createContext<ReminderStore | null>(null);
@@ -43,13 +43,13 @@ export interface RemindersProviderProps {
    * platform's own answer is always `false` — which would leave the row that depends on it
    * unrenderable, and therefore untested, on the only target that can run a test at all.
    */
-  canChooseAlarmSound?: boolean;
+  canOpenAlarmSettings?: boolean;
 }
 
 export function RemindersProvider({
   children,
   initialPermission,
-  canChooseAlarmSound = notifications.hasAlarmSoundSettings,
+  canOpenAlarmSettings = notifications.hasAlarmChannelSettings,
 }: RemindersProviderProps) {
   const store = useCalendarStore();
   const homeTimeZone = useHomeTimeZone();
@@ -102,13 +102,13 @@ export function RemindersProvider({
 
   // Nothing to report back: the phone takes over from here, and what the user changes on that
   // screen belongs to the channel rather than to anything this app stores.
-  const chooseAlarmSound = useCallback(() => {
-    void notifications.openAlarmSoundSettings();
+  const openAlarmSettings = useCallback(() => {
+    void notifications.openAlarmChannelSettings();
   }, []);
 
   return (
     <ReminderContext.Provider
-      value={{ permission, request, scheduled, canChooseAlarmSound, chooseAlarmSound }}
+      value={{ permission, request, scheduled, canOpenAlarmSettings, openAlarmSettings }}
     >
       {children}
     </ReminderContext.Provider>

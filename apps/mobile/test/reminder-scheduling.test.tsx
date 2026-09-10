@@ -168,10 +168,10 @@ describe('with permission', () => {
 
     await waitFor(() => expect(pending()).toHaveLength(2));
 
-    // The id carries a version because the first alarm build baked the wrong sound into
-    // `event-alarms` and a channel cannot be corrected — `notifications.ts` says why the fix had
-    // to be a new channel rather than a new configuration.
-    expect(channelOf('e1@10')).toBe('event-alarms-v2');
+    // The id carries a version because a channel cannot be corrected, and what an alarm *is* has
+    // now changed twice: `event-alarms` baked the notification chime, `event-alarms-v2` the
+    // phone's alarm tone, and `-v3` is silent. `notifications.ts` says why each cost an id.
+    expect(channelOf('e1@10')).toBe('event-alarms-v3');
     expect(channelOf('e2@10')).toBe('event-alerts');
   });
 

@@ -35,32 +35,34 @@ const CHANNEL_ID = 'event-alerts';
  * notification. So an alarm cannot be the alert channel turned up — it has to be its own channel
  * from the first launch, and the two are separate here for that reason before any aesthetic one.
  *
- * **It is created natively, in `modules/alarm-channel`, and that module says why.** The short of
- * it: `expo-notifications` can reach every field of a channel except a system sound, so from
- * here an alarm can only ring with a tone we shipped in the APK or with the notification chime.
- * The first alarm build rang with the chime.
+ * **An alarm is silent: it vibrates and plays no tone at all** — the owner's decision on
+ * device-pass run 3. It is still created natively, in `modules/alarm-channel`, and that module
+ * says why: `audioAttributes` is the one field `expo-notifications` does not expose, and
+ * `USAGE_ALARM` is what the phone's Do Not Disturb policy reads.
  *
- * **The sound is then the owner's to change, and this app does not hold it.** Every channel has
- * a settings screen in the phone's own notification settings, and that screen offers the whole
- * alarm library, a vibration switch and lock-screen visibility. `openAlarmSoundSettings` opens
- * it; a picker of our own could only ever list what we bundled.
+ * **What the channel does is then the owner's to change, and this app does not hold it.** Every
+ * channel has a settings screen in the phone's own notification settings, offering a sound, a
+ * vibration switch and lock-screen visibility. `openAlarmSettings` opens it.
  */
-const ALARM_CHANNEL_ID = 'event-alarms-v2';
+const ALARM_CHANNEL_ID = 'event-alarms-v3';
 
 /** What the phone calls it, on the channel's own row in the system settings. */
 const ALARM_CHANNEL_NAME = 'Event alarms';
 
 /**
- * The alarm channel the first build made, kept named here only so it can be taken away.
+ * Every alarm channel a previous build made, kept named here only so they can be taken away.
  *
- * It was created with the default *notification* sound, and a channel cannot be corrected: every
- * field but the name is fixed at creation, and Android restores a deleted channel's old settings
- * if one with the same id is made again. So the fix is a new id, and the old row has to be
- * removed or the phone is left with two channels called `Event alarms`, one of them inert.
+ * A channel cannot be corrected: every field but the name is fixed at creation, and **Android
+ * restores a deleted channel's old settings if one with the same id is made again**. So each
+ * change of what an alarm *is* costs an id, and each retired id has to keep being deleted or the
+ * phone is left with two or three rows called `Event alarms`, all but one of them inert.
  *
- * Only ever existed on the P2 dev builds. Delete this once those phones are past it.
+ * - `event-alarms` rang with the default *notification* sound (the first alarm build).
+ * - `event-alarms-v2` rang with the phone's alarm tone, before run 3 asked for silence.
+ *
+ * All only ever existed on the P2 dev builds. Delete this list once those phones are past them.
  */
-const RETIRED_ALARM_CHANNEL_ID = 'event-alarms';
+const RETIRED_ALARM_CHANNEL_IDS = ['event-alarms', 'event-alarms-v2'];
 
 const APPLICATION_ID = 'app.kairos.client';
 
@@ -92,17 +94,17 @@ export const notifications: NotificationsApi = {
   // Android alone. iOS files notifications by category rather than channel and has no screen
   // like this one; the browser has neither. Read by the Settings screen, which does not offer a
   // row it cannot deliver.
-  hasAlarmSoundSettings: Platform.OS === 'android',
+  hasAlarmChannelSettings: Platform.OS === 'android',
 
   /**
-   * Open the phone's own settings for the alarm channel, where its sound is chosen.
+   * Open the phone's own settings for the alarm channel.
    *
    * **The channel is created first, and that is not defensive.** It is created lazily — only
    * once the calendar actually holds an alarm — so on a phone that has never had one there is
-   * nothing for Android to show, and the intent lands on an empty screen. Pressing a row called
-   * `Alarm sound` is asking for the channel, so making it is part of answering.
+   * nothing for Android to show, and the intent lands on an empty screen. Pressing the row is
+   * asking for the channel, so making it is part of answering.
    */
-  async openAlarmSoundSettings() {
+  async openAlarmChannelSettings() {
     if (Platform.OS !== 'android') return;
     await ensureAlarmChannel();
     await Linking.sendIntent('android.settings.CHANNEL_NOTIFICATION_SETTINGS', [
@@ -157,11 +159,13 @@ export const notifications: NotificationsApi = {
  * two channels exist because of — so this is safe to call as often as it is convenient, and a
  * person who has retuned the alarm's sound or turned its vibration off keeps that.
  *
- * The delete runs first and every time. It is a no-op once the old channel is gone, which on any
- * one phone is after the first call, and that is cheaper than remembering whether it has run.
+ * The deletes run first and every time. They are a no-op once the old channels are gone, which
+ * on any one phone is after the first call, and that is cheaper than remembering whether it ran.
  */
 async function ensureAlarmChannel(): Promise<void> {
-  await Notifications.deleteNotificationChannelAsync(RETIRED_ALARM_CHANNEL_ID);
+  for (const retired of RETIRED_ALARM_CHANNEL_IDS) {
+    await Notifications.deleteNotificationChannelAsync(retired);
+  }
   await AlarmChannel?.ensureAlarmChannel(ALARM_CHANNEL_ID, ALARM_CHANNEL_NAME);
 }
 

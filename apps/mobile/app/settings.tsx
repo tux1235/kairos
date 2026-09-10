@@ -145,26 +145,26 @@ export default function SettingsScreen() {
             </Pressable>
           </Field>
 
-          {/* **The alarm's sound is the phone's, and this row says so rather than pretending
-              otherwise (#49).** Every notification channel has a settings screen of its own in
-              Android, and that screen already offers the whole ringtone library, a vibration
-              switch and lock-screen visibility. A picker inside Kairos could only offer the few
-              sounds the app bundled — a channel sound is a `res/raw` resource, not a system URI —
-              so it would be a shorter list in place of a complete one that is already there.
+          {/* **An alarm is silent, and this row is where a person finds that out before they
+              trust it (#49).** It vibrates — six half-second pulses — and plays no tone at all,
+              which is the owner's decision and the opposite of what the word "alarm" promises.
+              Somebody who ticks that switch expecting a noise has to be told here, not at 07:00.
 
-              So the reading is not a value this app holds: it names *where* the answer lives, and
-              the control is the way to it. That is the Notifications row's own shape, one below —
-              a quiet button that hands the question to the OS — and the only row on this screen
-              whose reading is a place rather than a setting.
+              **This row used to read a place rather than a value**, because the sound was the
+              phone's and this app did not hold it. That argument is gone with the sound: Kairos
+              creates the channel silent, so the value is ours to state, and it is the one fact on
+              this row worth the space. The control stays what it was — the phone's own channel
+              screen is still where a vibration switch, lock-screen visibility and a tone, if
+              somebody wants one back, actually live.
 
               Absent where there is no such screen. iOS files by category rather than channel and
               a browser has neither, and a control that leads nowhere is worse than a missing one. */}
-          {reminders.canChooseAlarmSound ? (
-            <Field label="Alarm sound">
+          {reminders.canOpenAlarmSettings ? (
+            <Field label="Alarm">
               <Text variant="body" tone="muted">
-                In the phone&#8217;s settings
+                Vibration, no sound
               </Text>
-              <Button label="Open" variant="quiet" onPress={reminders.chooseAlarmSound} />
+              <Button label="Open" variant="quiet" onPress={reminders.openAlarmSettings} />
             </Field>
           ) : null}
 
