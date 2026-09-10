@@ -48,11 +48,11 @@ ADR-001, ADR-002 and ADR-004 written but **not ratified**.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                                                          | Now working on                                                                                                                                                                                                                                                                                                                                                                                                  | Blocked by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ---------- | ----- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 in progress — three device passes run; NFR-1 passes and the alarm is the one open defect** | **Run 3 cleared NFR-1** (cold start under 2s, 60fps on the 40-appointment day) and ticked sections 3, 4 and 6. The home zone is no longer a hardcoded constant — `HomeTimeZoneProvider` resolves the phone's own. **Next: the alarm, which the owner has redirected — a decision is owed before code**                                                                                                          | **The alarm brief changed**: open the phone's alarm app with the event title, or else vibrate silently. `ACTION_SET_ALARM` has no date and cannot be cancelled; a full-screen intent is Play-restricted. **Do Not Disturb still silences everything on One UI 8.** `home_tz` from the account waits on `/v1/me`, which is **unmerged and unratified**. The NFR-9 failure strip is parked. iOS still waits on the Apple enrolment                                                                                                                                                                  |
-| Platform   | Dev B | **P1 in progress — one fix merged, one still needs sign-off**                                   | **~~#38~~ merged 2026-09-10**, closing finding 1 of Dev A's `#17` review (one-sided `end_utc` `PATCH`, no contract touched). **[#39](https://github.com/tux1235/kairos/pull/39)** closes the `participant` RLS column-level gap Dev C flagged (additive `0003_participant_rsvp_trigger.sql`) — rebased onto current `main`, CI green, **held back on purpose: no reviewer yet and it touches a frozen surface** | **#39** needs Dev C's re-review before sign-off (`packages/db/migrations` is frozen, CLAUDE.md §2 — Dev C is currently unassigned, so nobody can give it yet) and a human with live credentials to apply `0002`+`0003`. Findings 2 and 3 of Dev A's `#17` review (undeclared `502`s, no machine-readable `400` discriminator) still need an `openapi.yaml` change — frozen surface, not started, needs the sign-off conversation first. **Apple Developer enrolment: paid 2026-09-10, awaiting Apple's confirmation** — still blocks Apple Sign-In (FR-1) and any iOS device pass until it clears |
-| Scheduling | Dev C | **P1 done; P2 first pass on `main`, wiring question answered**                                  | Nothing blocking. [#31](https://github.com/tux1235/kairos/issues/31) resolved it: only the parser had a P2 caller and it is Dev A's build; the other two wait for P3/P4 by design                                                                                                                                                                                                                               | **Nothing** — but the queue is genuinely thin, which is a staffing question now rather than a blocked one                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Stream     | Owner | Status                                                                      | Now working on                                                                                                                                                                                                                                                                                                                                                                                                  | Blocked by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------- | ----- | --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | Dev A | **P2 in progress — NFR-1 passes; the silent alarm is built and unverified** | **Run 3 cleared NFR-1 on the `preview` build** (cold start under 2s, 60fps on the 40-appointment day) and ticked sections 3, 4 and 6. The home zone is no longer a hardcoded constant. **The alarm was redirected by the owner and rebuilt silent** — it vibrates and plays nothing. **Next: run 4, which needs a build**                                                                                       | **The silent alarm is entirely unverified** — it is native and the channel id moved to `event-alarms-v3`. **Do Not Disturb still silences everything on One UI 8, and silence does not fix it.** `home_tz` from the account waits on `/v1/me`, which is **unmerged and unratified**. The NFR-9 failure strip is parked. iOS still waits on the Apple enrolment                                                                                                                                                                                                                                    |
+| Platform   | Dev B | **P1 in progress — one fix merged, one still needs sign-off**               | **~~#38~~ merged 2026-09-10**, closing finding 1 of Dev A's `#17` review (one-sided `end_utc` `PATCH`, no contract touched). **[#39](https://github.com/tux1235/kairos/pull/39)** closes the `participant` RLS column-level gap Dev C flagged (additive `0003_participant_rsvp_trigger.sql`) — rebased onto current `main`, CI green, **held back on purpose: no reviewer yet and it touches a frozen surface** | **#39** needs Dev C's re-review before sign-off (`packages/db/migrations` is frozen, CLAUDE.md §2 — Dev C is currently unassigned, so nobody can give it yet) and a human with live credentials to apply `0002`+`0003`. Findings 2 and 3 of Dev A's `#17` review (undeclared `502`s, no machine-readable `400` discriminator) still need an `openapi.yaml` change — frozen surface, not started, needs the sign-off conversation first. **Apple Developer enrolment: paid 2026-09-10, awaiting Apple's confirmation** — still blocks Apple Sign-In (FR-1) and any iOS device pass until it clears |
+| Scheduling | Dev C | **P1 done; P2 first pass on `main`, wiring question answered**              | Nothing blocking. [#31](https://github.com/tux1235/kairos/issues/31) resolved it: only the parser had a P2 caller and it is Dev A's build; the other two wait for P3/P4 by design                                                                                                                                                                                                                               | **Nothing** — but the queue is genuinely thin, which is a staffing question now rather than a blocked one                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C is unassigned.** `.github/CODEOWNERS`
 still uses `@dev-a`/`@dev-b`/`@dev-c` placeholders, which assign nobody — which is why review is
@@ -151,65 +151,55 @@ Never said of an empty set. Three things are worth knowing before anyone touches
   than read from `expo-constants` — same `__DEV__` problem — and `app-identity.test.ts` fails if
   it ever drifts from `app.json`.
 
-## The alarm, redirected (2026-09-10) — **a decision is owed before any code**
+## The alarm, redirected and rebuilt (2026-09-10)
 
 **Run 3's verdict on `#49` was not "the fix failed" but "this is not what an alarm should be."**
-The owner's brief: an alarm should **open the phone's default alarm app showing the event's
-title**; failing that, it should **vibrate and make no sound at all**. So
-`modules/alarm-channel` — built to put the phone's alarm _tone_ on the channel — is aimed at a
-target that has moved, and it was never verified on hardware. **Do not verify it. Decide first.**
+The owner asked for the phone's own alarm app, opened with the event's title; failing that, for
+vibration and no sound. **The first is not reachable and the second is now built.**
 
-Three routes exist and they are not close in cost. What is established:
+Why the first is out, established rather than assumed:
 
-- **`AlarmClock.ACTION_SET_ALARM` genuinely creates an entry in the phone's clock app**, with
-  `EXTRA_MESSAGE` carrying the event's title — this is the literal reading of the brief and it
-  works. But its extras are `EXTRA_HOUR`/`EXTRA_MINUTES` only: **there is no date**, so it fires
-  at the next occurrence of a time of day and **cannot schedule an event more than ~24h out**.
-  And **an app cannot programmatically cancel an alarm it created** — which Kairos's scheduler
-  requires, since `RemindersProvider` cancels everything and re-lays the soonest 60 on every
-  change. Deleting an event would strand an alarm in the owner's clock app with no way to take
-  it back down. **Viable as a button a person presses, not as the automatic mechanism.**
-- **A full-screen intent is what "opens like an alarm app" actually means** on Android — our own
-  screen, over the lock screen, with the title on it. `USE_FULL_SCREEN_INTENT` is granted by
-  default only to apps with **calling or alarm functionality**, and since 22 Jan 2025 Play
-  revokes it from apps outside that profile; **a calendar is the reported casualty**. It also
-  needs a native activity and a Play Console declaration. Real, and the most expensive route.
-- **Vibrate-only is one line** — `channel.setSound(null, null)` in `AlarmChannelModule.kt`,
-  importance and vibration pattern unchanged — **plus a channel id bump to `event-alarms-v3`**,
-  because a channel is immutable and Android restores a deleted channel's settings when an id
-  returns (the `-v2` lesson). ⚠️ **It does not solve DND**: run 2 saw One UI silence sound _and_
-  vibration, so a vibrate-only alarm is silent under DND too.
+- **`AlarmClock.ACTION_SET_ALARM` does create a real entry in the phone's clock app** with
+  `EXTRA_MESSAGE` carrying the title. But its extras are `EXTRA_HOUR`/`EXTRA_MINUTES` only —
+  **there is no date** — so it fires at the next occurrence of a time of day and **cannot
+  schedule an event more than ~24h out**. And **an app cannot cancel an alarm it created**, which
+  `RemindersProvider`'s cancel-and-replace requires; deleting an event would strand an alarm in
+  the owner's clock app. Viable as a button a person presses, not as the mechanism.
+- **A full-screen intent is what "opens like an alarm app" means** — our own screen over the lock
+  screen. `USE_FULL_SCREEN_INTENT` is granted by default only to calling and alarm apps, and
+  since 22 Jan 2025 Play revokes it from apps outside that profile, **a calendar being the
+  reported casualty**. A native activity and a Play Console declaration on top.
 
-**Nothing about DND is answered by any of the three.** The free check still comes first —
-whether Alarms is an allowed DND exception on that phone at all (Samsung → Notifications → Do
-not disturb) — before `bypassDnd` and its special-access grant are even worth costing.
+**What shipped: an alarm vibrates and plays nothing.** Six half-second pulses, unchanged.
+`AlarmChannelModule.kt` sets the channel's sound to `null` and **keeps the `USAGE_ALARM` audio
+attributes**, which is also the only reason the module is still native — `expo-notifications`
+reads a null `sound` as silence from JavaScript but omits `audioAttributes` from
+`NotificationChannelInput` entirely, and `USAGE_ALARM` is what Do Not Disturb policy reads.
+**If that ever stops being worth a native module, the whole directory can go.**
 
-**The home zone stopped being a constant on 2026-09-10.** `homeTimeZone` was a literal in
-`src/fixtures/calendar.ts` — Europe/Zagreb for every phone on earth — read directly by the board,
-search, Settings and the reminder scheduler. It is now `src/home-time-zone.tsx`: one
-`HomeTimeZoneProvider` above the shell, `useHomeTimeZone()` at the four call sites, and the
-phone's own IANA zone as the value. It is a context rather than a function each screen calls for
-the reason the calendar store is one — four independent resolutions are four chances to draw
-Monday while laying alerts down for Sunday. It **gates nothing**: `Intl` answers synchronously,
-so there is no read to wait for. The test harness pins Zagreb, which is what keeps every suite
-that predates it meaning what it meant, and `test/home-time-zone.test.tsx` puts the same instant
-in two zones either side of a week boundary to prove the zone actually flows.
+**The channel id is `event-alarms-v3`, and two dead ids are now deleted on the way** —
+`event-alarms` (the notification chime) and `event-alarms-v2` (the alarm tone). A channel is
+immutable and Android restores a deleted id's settings when one returns, so **each change to what
+an alarm _is_ costs an id**, and every retired id must keep being deleted or the phone shows two
+or three rows called `Event alarms`, all but one inert.
 
-**This does not close the P1 item, and the reason matters.** `GET /v1/me` is **not on `main`** —
-it is one commit on `b/p1-fr1-me-endpoint` titled _propose_, held back by Dev B because
-`packages/contracts/openapi.yaml` is frozen (CLAUDE.md §2, all three signatures) and because it
-carries an open product question: 404 versus auto-create when the `app_user` row does not exist
-yet. `apps/mobile` also holds **no auth session and no API client** — nothing in the app calls
-`fetch`. So the account's zone has no route to the client whatever the provider does.
-`resolve` in `home-time-zone.tsx` is the whole seam it will arrive through.
+**Settings says so, through Impeccable `clarify`.** The row was `Alarm sound` → `In the phone's
+settings`; it is now **`Alarm` → `Vibration, no sound`**, keeping the quiet `Open`. The old row
+named a _place_ because the sound was the phone's and Kairos did not hold it — that argument went
+with the sound. Somebody who ticks Alarm expecting a noise has to learn it here and not at 07:00.
+`DESIGN.md` carries the reasoning; the plumbing renamed with it
+(`canOpenAlarmSettings`, `openAlarmChannelSettings`).
 
-What the device zone _does_ close is the honest half of P1's exit criterion: a calendar labelled
-in **the reader's own zone** rather than a stranger's city, which is what a signed-out user
-should see anyway.
+⚠️ **None of this is verified on hardware, and it is native** — the channel id changed again, so
+run 4 needs a build. **Nothing here answers Do Not Disturb.** The free check still comes first:
+whether Alarms is an allowed DND exception on that phone at all (Samsung → Notifications → Do not
+disturb), before `bypassDnd` and its special-access grant are worth costing.
 
-1. `[P2][FR-6]` **The alarm, redirected — see below.** The one open defect on the device pass and
-   the last thing between P2 and its exit criterion. The checklist is
-   [The device pass](#the-device-pass--dev-as-p2-checklist).
+1. `[P2][FR-6]` **Run 4 of the device pass, on a new build.** The silent alarm is built and
+   **entirely unverified** — it is native and the channel id changed again, so nothing on the
+   shelf can show it. Section 1 of the checklist carries its lines, and **DND is still
+   unanswered**. Last thing between P2 and its exit criterion, with the parked NFR-9 strip.
+   The checklist is [The device pass](#the-device-pass--dev-as-p2-checklist).
 2. `[P1][FR-4]` **Wire `home_tz` to the account** once `/v1/me` is ratified and a session exists
    to call it with. The client half is built; this is a fetch and a piece of state inside one
    provider, and **no consumer moves**. Blocked on the sign-off conversation, not on Dev A.
@@ -452,8 +442,7 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
   and dev-mode React, not the build the target is written against. The real number is **under
   2s**, and view switching holds **60fps on the 40-appointment day**. The three serialised
   storage reads stay as they are — they cost less than the budget, so there is nothing here to
-  unpick. ⚠️ The profile the numbers came off is unrecorded; if it was `development` again, this
-  reopens.
+  unpick. Measured on the `preview` build, so it is the fair number and it stands.
 - **⚠️ An alarm (#49) is Android-only in practice, and nothing on screen says so.** iOS has no
   supported way to sound through Do Not Disturb without the **critical-alert entitlement Apple
   grants case by case**, so the flag is stored and simply does nothing there. That is a
@@ -685,12 +674,15 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
 > **Run 3: 2026-09-10, owner-reported. NFR-1 passes and sections 3, 4 and 6 are ticked.**
 > Cold start is **under the 2s target** and view switching holds **60fps on the 40-appointment
 > day** — so the ~5s figure was the development build's, exactly as suspected, and NFR-1 is no
-> longer a defect. ⚠️ **The build profile the numbers were taken on is not recorded here** —
-> section 5 is only fairly answered on a release or preview build, so if these came off a
-> `development` build the line reopens. **Section 2 is parked** (a storage failure cannot be
+> longer a defect. The numbers came off the **`preview`** build, which is the fair
+> measurement — and which means **`#54` and `#55` are confirmed too**, since no non-dev-client
+> build had ever completed in this repo before. **Section 2 is parked** (a storage failure cannot be
 > provoked without a throwaway build). **The alarm is still the one open defect**, and the
-> owner has changed what it should do rather than asking for the current design to be
-> re-verified — see _The alarm, redirected_ below.
+> owner changed what it should do rather than asking for the current design to be re-verified,
+> and **the redirection is now built** — see _The alarm, redirected and rebuilt_ below.
+>
+> **Run 4 is what is owed now**, and it needs a build: the alarm is native and the channel
+> id changed again. Section 1 carries its lines.
 
 **This list exists because its absence has already cost a pass.** The appearance-persistence line
 was never written down before the 2026-09-03 run, so the one thing it needed — a force-quit —
@@ -716,7 +708,7 @@ both" whatever the result.
       defects are all in them: **a 40-appointment day**, events crossing DST, an all-day event in
       another zone, back-to-back short blocks.
 
-### 1. FR-6 reminders — **run 2 cleared the alerts; the alarm is what is left**
+### 1. FR-6 reminders — **the alerts are through; the alarm is rebuilt and unverified**
 
 - [x] **A notification actually arrives** — run 1, but not on time. Fixed by declaring the
       exact-alarm permissions, and **run 2 confirmed it**.
@@ -724,32 +716,34 @@ both" whatever the result.
       the line run 2 existed for and it is closed.
 - [x] The permission prompt appears, and refusing it degrades rather than breaks.
 - [x] **The Android channel** as it reads in the system settings app.
+- [x] Editing an event **re-lays** its alerts; deleting it cancels them.
 - [ ] **The notification icon.** Android still draws its own default — no `expo-notifications`
       config plugin is declared, correct for now (the product has no icon set). A thing to look
       at rather than be surprised by.
-- [x] Editing an event **re-lays** its alerts; deleting it cancels them.
-- [ ] **⚠️ An alarm actually sounds like one (#49) — superseded by a redirection, not by a fix.**
-      Run 2 rang with the phone's _notification_ tone; `modules/alarm-channel` fixes that field
-      and **was never verified**, because run 3 changed what an alarm should be rather than
-      re-testing what it was. **Do not re-run this box as written** — see _The alarm,
-      redirected_. Whatever is built there brings its own lines, and this one retires with the
-      design it was written for.
-- [ ] **⚠️ The alarm under Do Not Disturb — failed on run 2 and is not yet answered.** No sound
-      and no vibration, with `usage: ALARM` verified present on the channel. **Before anything
-      is built for this, check whether Alarms is an allowed DND exception on that phone** —
-      Samsung → Notifications → Do not disturb. If it is allowed and the alarm is still silenced,
-      the only lever left is `bypassDnd` plus its special-access grant, which is a decision.
-- [ ] **Two channels appear**, `Event alerts` and `Event alarms`, and silencing one leaves the
-      other alone. **Run 3 also has to check the old row is gone**: the channel id changed to
-      `event-alarms-v2` and the app deletes `event-alarms` — there must be exactly one
-      `Event alarms`, not two. Absent entirely on a calendar that has never had an alarm.
-- [ ] **The alarm's vibration.** Six half-second pulses, finite by design. Run 2 read four, on a
-      channel Android confirmed held all twelve entries — so it is a count to take again rather
-      than a defect. Worth deciding on hardware whether finite reads as an alarm or a long buzz.
-- [x] **Settings → Alarm sound → Open lands on the alarm channel's own screen** — run 2, from a
-      phone that had never set an alarm, so the lazy creation works. **Run 3 must check what the
-      Sound row now offers**: run 2 gave the _notification_ library, and the whole point of the
-      native channel is that it should now be the **alarm** library.
+- [ ] **⚠️ An alarm vibrates and makes no sound (#49).** The design changed on run 3 and the
+      build is unverified. Set one event's Alarm switch, leave another's off, put the phone on
+      **silent**, let both fire: the alarm should **buzz and play nothing**, the notification
+      should not sound either. Then take the phone **off** silent and fire again — **the alarm
+      must still be silent**, which is the whole of what changed and the thing an ordinary ring
+      would hide.
+- [ ] **⚠️ The vibration is now carrying the alarm alone**, so the count matters more than it did.
+      Six half-second pulses is the intent and run 2 read four. With no tone behind it this is
+      the only thing separating an alarm from an alert, so decide on hardware whether six pulses
+      reads as _an alarm_ or as a long buzz.
+- [ ] **⚠️ Do Not Disturb — still unanswered, and silence does not fix it.** Run 2 saw One UI
+      silence sound _and_ vibration with `usage: ALARM` verified on the channel, so a
+      vibrate-only alarm is silenced just the same. **Take the free check first:** Samsung →
+      Notifications → Do not disturb — is _Alarms_ an allowed exception on that phone at all? If
+      it is and the alarm is still silenced, the only lever left is `bypassDnd` and its
+      special-access grant, which is a decision rather than a fix.
+- [ ] **Exactly one `Event alarms` row**, beside `Event alerts`, and silencing one leaves the
+      other alone. The id is now **`event-alarms-v3`** and **two** dead ids are deleted on the way
+      (`event-alarms`, `event-alarms-v2`) — a phone that has been through runs 2 and 3 is the one
+      that can prove it, and it must not end up with two or three rows of the same name, all but
+      one inert. Absent entirely on a calendar that has never held an alarm.
+- [ ] **Settings → `Alarm` reads `Vibration, no sound`**, and `Open` lands on **`-v3`'s** own
+      screen rather than a stale one. Run 2 proved the lazy creation works from a phone that had
+      never set an alarm; what is new is the reading and the id behind the deep link.
 
 ### 2. NFR-9 and the FR-12 undo — **run 2 saw it; one line is still unwitnessed**
 
@@ -796,8 +790,9 @@ both" whatever the result.
 - [x] **The same two numbers on a build that counts** — run 3: **cold start under 2s**, against
       the ~5s the development build reported. The three storage reads that gate the cold start
       one behind another (appearance, then settings, then the calendar) cost less than the
-      budget after all, so none of them needs unpicking. ⚠️ **Which profile this was measured on
-      is unrecorded** — see the run 3 note above.
+      budget after all, so none of them needs unpicking. Measured on the **`preview`** build, which is the fair
+      one — and the first non-dev-client build this repo has ever completed, so it confirms
+      `#54` and `#55` into the bargain.
 - [x] **60fps** view switching and scrolling — run 3, on the 40-appointment day rather than the
       seed.
 

@@ -138,7 +138,7 @@ export interface NotificationsApi {
    * reader. iOS files by category rather than channel and has no such screen; a browser has
    * neither, and no alarm to sound on.
    */
-  hasAlarmSoundSettings: boolean;
-  /** Open it. Does nothing where `hasAlarmSoundSettings` is false. */
-  openAlarmSoundSettings: () => Promise<void>;
+  hasAlarmChannelSettings: boolean;
+  /** Open it. Does nothing where `hasAlarmChannelSettings` is false. */
+  openAlarmChannelSettings: () => Promise<void>;
 }

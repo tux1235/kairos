@@ -52,7 +52,7 @@ export function renderScreen(
   width = 1280,
   settings = DEFAULT_SETTINGS,
   permission: ReminderPermission = 'undetermined',
-  canChooseAlarmSound = false,
+  canOpenAlarmSettings = false,
   homeTimeZone = FIXTURE_TIME_ZONE,
 ) {
   setViewportWidth(width);
@@ -67,7 +67,7 @@ export function renderScreen(
               <CalendarStoreProvider>
                 <RemindersProvider
                   initialPermission={permission}
-                  canChooseAlarmSound={canChooseAlarmSound}
+                  canOpenAlarmSettings={canOpenAlarmSettings}
                 >
                   {ui}
                 </RemindersProvider>
