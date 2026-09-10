@@ -42,11 +42,11 @@ research (3 apps each, human task); ADR-001/002/004 written but **not ratified**
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                                                                                                                                                                                                                            | Blocked by                                                                                                                                                                         |
-| ---------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 — the device pass is clean.** Run 4 closed the alarm; NFR-1 passed on run 3; the notification icon and the failure strip both closed 2026-09-10. **What is left is code**: FR-10's client half, and #69                                                      | The sync client (#69) waits on Dev B's PowerSync project — **the phase's critical path**. iOS has never been compiled once; `home_tz` waits on an auth session that does not exist |
-| Platform   | Dev B | **P1 — `/v1/me` merged (#57).** Auth middleware not started; #39 held for review. **P2**: ICS export/import + the `services/api` endpoints calling them are **merged** ([#70](https://github.com/tux1235/kairos/pull/70)); PowerSync sync-rules drafted, not live | Dev C's re-review on #39; a human with live credentials to apply `0002`+`0003`, and a PowerSync project to make sync-rules live — **now the P2 critical path**                     |
-| Scheduling | Dev C | **P1 done; P2 has a first pass on `main`**, test-first and fully covered                                                                                                                                                                                          | Nothing — the queue is thin, which is a staffing question                                                                                                                          |
+| Stream     | Owner | Status                                                                                                                                                                                                                                                                                  | Blocked by                                                                                                                                                                         |
+| ---------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | Dev A | **P2 — the device pass is clean.** Run 4 closed the alarm; NFR-1 passed on run 3; the notification icon and the failure strip both closed 2026-09-10. **What is left is code**: FR-10's client half, and #69                                                                            | The sync client (#69) waits on Dev B's PowerSync project — **the phase's critical path**. iOS has never been compiled once; `home_tz` waits on an auth session that does not exist |
+| Platform   | Dev B | **P1 — `/v1/me` merged (#57); #39 re-reviewed by Dev C and merged.** Auth middleware still not started. **P2**: ICS export/import + the `services/api` endpoints calling them are **merged** ([#70](https://github.com/tux1235/kairos/pull/70)); PowerSync sync-rules drafted, not live | A human with live credentials to apply `0002`+`0003`, and a PowerSync project to make sync-rules live — **now the P2 critical path**. **No code review is outstanding anywhere.**  |
+| Scheduling | Dev C | **P1 done; P2 has a first pass on `main`**, test-first and fully covered                                                                                                                                                                                                                | Nothing — the queue is thin, which is a staffing question                                                                                                                          |
 
 **P2 progressing for Dev B.** [#61](https://github.com/tux1235/kairos/pull/61) merged (ICS
 export). **[#70](https://github.com/tux1235/kairos/pull/70) merged 2026-09-10**, carrying the
@@ -64,7 +64,10 @@ despite SSD §7's Dev B roadmap line naming them** — split out as
 [#69](https://github.com/tux1235/kairos/issues/69) rather than built across the seam; see Open
 decisions. `apps/mobile` still makes zero network calls — see Open decisions on NFR-2.
 **[#63](https://github.com/tux1235/kairos/pull/63)** (findings 2/3 + real CODEOWNERS handles)
-**merged 2026-09-10**, also with no review recorded. **`#39` is now the only open PR in the repo.**
+**merged 2026-09-10**, also with no review recorded. **[#39](https://github.com/tux1235/kairos/pull/39)
+merged 2026-09-10 too — but that one _was_ re-reviewed by Dev C, in person, as the frozen-surface
+rule asks.** The review left no trace on the PR, which is the recording problem rather than the
+checking one; see Open decisions. **No PR is now open bar the current one.**
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C has no GitHub account** — the owner
 holds that role and signs frozen-surface changes in person, as on #57. `.github/CODEOWNERS`
@@ -140,8 +143,9 @@ is not in FR-6** (SSD §5.1).
    and no session in `apps/mobile`** — this is the link that blocks Dev A's P1 exit, and it is not
    started. Apple Sign-In is client work (Dev A) with the provider already configured.
 2. `[P1][NFR-10]` **Apply `0002_rls_policies.sql` + `0003_participant_rsvp_trigger.sql`** to the
-   live project. [#39](https://github.com/tux1235/kairos/pull/39) fixes the column-level gap Dev C
-   flagged; CI green, still needs Dev C's re-review (frozen surface) and a human with credentials.
+   live project. **[#39](https://github.com/tux1235/kairos/pull/39) is re-reviewed by Dev C and
+   merged**, so all three migrations are on `main` and **the only thing left on this line is a
+   human with credentials.** Until it is run, RLS is written but not enforcing.
 3. `[P1]` **Generate API types from `openapi.yaml`** into `packages/contracts/src/types.ts` — a
    frozen surface, so it needs sign-off rather than being built unprompted. The breaking-change
    diff half is done and in CI.
@@ -168,6 +172,9 @@ covered. [#31](https://github.com/tux1235/kairos/issues/31) settled the wiring q
 `detectConflicts` surfaces at **P3** and `computeBusyIntervals` feeds the solver at **P4**, so
 both are waiting for their phase rather than for a caller.
 
+**#39's re-review is done (2026-09-10)** — the one item of Dev C's that anybody else was waiting
+on. **Nothing is now blocked on Dev C.**
+
 1. `[P2]` Two optional follow-ups: record the resolved product questions in the module headers,
    and widen `BusyEvent` with `busyStatus?: 'busy' | 'free'` (absent = busy) — widening later
    costs more.
@@ -187,13 +194,16 @@ both are waiting for their phase rather than for a caller.
   [#69](https://github.com/tux1235/kairos/issues/69) for the client half rather than crossing the
   seam. Worth a team word on whether SSD §7 itself should be reworded so this doesn't have to be
   re-decided next time a roadmap line spans two streams.
-- **⚠️ Enforce the frozen-surface rule or drop it. It is now 0 for 4.** `0002`, #17's
-  `openapi.yaml`, and then **#63 and #70 — both merged 2026-09-10 with zero reviews recorded on
-  the PR**, both touching `openapi.yaml`. Nothing was wrong with any of the four changes; nobody
-  checked, four times. **`.github/CODEOWNERS` now carries real handles** (merged in #63),
-  but branch protection requiring that review is still off — turning it on for
-  `packages/contracts` and `packages/db/migrations` is the only thing that makes the rule true
-  rather than aspirational.
+- **⚠️ Enforce the frozen-surface rule or drop it — 1 for 5, and the one that passed left no
+  record.** Four merges skipped the check outright: `0002`, #17's `openapi.yaml`, and **#63 and
+  #70, both merged 2026-09-10 with zero reviews on the PR**. Nothing was wrong with any of them;
+  nobody looked. **#39 is the exception and the encouraging one** — Dev C genuinely re-reviewed a
+  migration before it merged. **But GitHub shows no review on it either**, because Dev C has no
+  account and signs in person, so a reader auditing this repo cannot tell #39 apart from the four
+  that skipped. That is two different problems: **branch protection** fixes the four (turning it
+  on for `packages/contracts` and `packages/db/migrations` is the only thing that makes the rule
+  true rather than aspirational), and **recording Dev C's sign-off on the PR itself** — as #57
+  did, and #39 did not — fixes the fifth. Neither is expensive; both are still undone.
 - **⚠️ The typeface for _Tension_.** The build falls through to the platform sans — SF / Roboto /
   browser default, three faces where `PRODUCT.md` commits to one design language. Self-hosting is
   a licensing commitment for the whole team. **The largest single thing between the client and its
@@ -228,12 +238,16 @@ both are waiting for their phase rather than for a caller.
 _Pre-P1 entries pruned: `solver.schema.json` v1.0.0, `openapi.yaml` v0.1.0 and `0001_init.sql`
 were created at P0 and are unchanged._
 
-- **`0002_rls_policies.sql`** — RLS + ownership for all six tables, additive, **not applied
-  live**. Dev C found a real gap: RLS cannot restrict _columns_, so a participant can `UPDATE`
-  their own `role` or `event_id`, not just `rsvp_status`. Not reachable through the API yet, but
-  RLS is meant to hold alone (SSD §12.2). **Fix drafted:** `0003_participant_rsvp_trigger.sql`
-  ([#39](https://github.com/tux1235/kairos/pull/39), CI green) — **needs Dev C's re-review**, then
-  a human with credentials to apply `0002`+`0003`.
+- **`0002_rls_policies.sql` + `0003_participant_rsvp_trigger.sql`** — RLS + ownership for all six
+  tables, additive, **on `main` and still not applied live**. Dev C found a real gap: RLS cannot
+  restrict _columns_, so a participant could `UPDATE` their own `role` or `event_id`, not just
+  `rsvp_status`. Not reachable through the API yet, but RLS is meant to hold alone (SSD §12.2).
+  **`0003` closes it with a before-update trigger** — the organiser branch passes through
+  unrestricted, a self-update touching anything but `rsvp_status` is rejected, and it runs as
+  invoker rather than security definer so the ownership check resolves under RLS without
+  duplicating any authorization logic. **Re-reviewed by Dev C and merged 2026-09-10**
+  ([#39](https://github.com/tux1235/kairos/pull/39)). **What is left is a human with credentials**
+  — until `0002`+`0003` are run, all of this is written and none of it is enforcing.
 - **`openapi.yaml` gained the event write endpoints** (#17) and `401` paths on the two `GET`s.
   Signed off 2026-09-03 by Dev C (clean) and Dev A (shape approved, 13 findings). **The lesson is
   the part worth keeping: a frozen surface can be clean at the schema level and still not describe
