@@ -1,0 +1,66 @@
+# PowerSync sync streams (ADR-002, infra/README.md's P2 line) — what each device may replicate
+# from the Tier 0 schema in packages/db/migrations/0001_init.sql.
+#
+# Sync Streams, not bucket definitions. This file was originally drafted in the older
+# `bucket_definitions:` format; that format is not accepted by the edition-3 instance this
+# project runs, and its data queries could not express the joins the scoping below needs
+# ("Must SELECT from a single table"). Rewritten and validated against the live instance
+# 2026-09-10 — see the README's runbook.
+#
+# PowerSync replicates via a direct Postgres logical-replication connection, which does not go
+# through PostgREST and therefore does not evaluate row-level security — 0002_rls_policies.sql
+# is not in effect for this connection. Every query below re-states the same ownership boundary
+# RLS encodes (a calendar is scoped to its owner; event/event_exception/participant are scoped
+# through their parent calendar) so a device can only ever receive its own data. If an RLS policy
+# in 0002 changes, the matching query here must change with it — the two are not derived from one
+# source and will drift silently otherwise. That duplication is accepted, not overlooked;
+# recorded in PROJECT.md's debt register.
+#
+# `auth.user_id()` is the caller's id from the same verified Supabase JWT `auth.uid()` reads
+# elsewhere (0002's header comment) — PowerSync is configured to accept Supabase's JWKS, not a
+# separate identity.
+#
+# account_connection carries OAuth tokens (0001: "Encrypted at rest ... never sent to the client",
+# SSD §12.2) and is deliberately not synced by any stream. The client never needs it: it drives
+# provider connections and reconciliation server-side only.
+
+config:
+  edition: 3
+
+streams:
+  # The caller's own app_user row — home_tz, working_hours, tier. Global data, not scoped to a
+  # calendar.
+  user_profile:
+    auto_subscribe: true
+    query: SELECT * FROM app_user WHERE id = auth.user_id()
+
+  # Calendars the caller owns, and everything hanging off them. This is the "partial sync"
+  # ADR-002 calls for: a device only downloads calendars it can see, not every calendar that
+  # exists. Kairos has no shared/visible-to-others calendars yet (SSD §6.4 defers that), so
+  # "owns" and "can see" are the same condition today — this is the thing to extend when they
+  # diverge.
+  owned_calendar:
+    auto_subscribe: true
+    queries:
+      - SELECT * FROM calendar WHERE owner_id = auth.user_id()
+
+      - SELECT * FROM event
+         WHERE calendar_id IN (SELECT id FROM calendar WHERE owner_id = auth.user_id())
+
+      # event_exception and participant carry no calendar_id of their own, so both scope three
+      # tables deep. That validated on the live instance; if a future PowerSync edition tightens
+      # the join limit, the fallback is to denormalise a calendar_id onto both tables (additive
+      # migration, but packages/db is a frozen surface — CLAUDE.md §2).
+      - SELECT * FROM event_exception
+         WHERE event_id IN (
+           SELECT event.id FROM event
+             JOIN calendar ON calendar.id = event.calendar_id
+            WHERE calendar.owner_id = auth.user_id()
+         )
+
+      - SELECT * FROM participant
+         WHERE event_id IN (
+           SELECT event.id FROM event
+             JOIN calendar ON calendar.id = event.calendar_id
+            WHERE calendar.owner_id = auth.user_id()
+         )
