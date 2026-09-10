@@ -47,6 +47,7 @@ describe('POST /v1/events (dev store, Supabase unconfigured)', () => {
     delete missingTitle.title;
     const response = await app.inject({ method: 'POST', url: '/v1/events', payload: missingTitle });
     expect(response.statusCode).toBe(400);
+    expect(response.json().code).toBe('validation_error');
   });
 
   it('rejects an end before start', async () => {
@@ -59,15 +60,17 @@ describe('POST /v1/events (dev store, Supabase unconfigured)', () => {
       }),
     });
     expect(response.statusCode).toBe(400);
+    expect(response.json().code).toBe('validation_error');
   });
 
-  it('rejects a calendar_id that does not exist', async () => {
+  it("rejects a calendar_id that does not exist — a different code from a malformed body, Dev A's #17 review finding 3", async () => {
     const response = await app.inject({
       method: 'POST',
       url: '/v1/events',
       payload: draft({ calendar_id: 'no-such-calendar' }),
     });
     expect(response.statusCode).toBe(400);
+    expect(response.json().code).toBe('invalid_calendar');
   });
 });
 
@@ -104,6 +107,7 @@ describe('PATCH /v1/events/:id', () => {
       payload: { all_day: 'not-a-boolean' },
     });
     expect(response.statusCode).toBe(400);
+    expect(response.json().code).toBe('validation_error');
   });
 
   it('rejects a one-sided end_utc patch that would land before the stored start_utc', async () => {
@@ -118,6 +122,7 @@ describe('PATCH /v1/events/:id', () => {
       payload: { end_utc: '2026-09-21T07:00:00.000Z' },
     });
     expect(response.statusCode).toBe(400);
+    expect(response.json().code).toBe('invalid_range');
 
     // And the event still exists on the day it was on — it did not silently fall out of range.
     const listed = await app.inject({
@@ -137,6 +142,7 @@ describe('PATCH /v1/events/:id', () => {
       payload: { start_utc: '2026-09-21T09:00:00.000Z' },
     });
     expect(response.statusCode).toBe(400);
+    expect(response.json().code).toBe('invalid_range');
   });
 });
 

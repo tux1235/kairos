@@ -69,6 +69,7 @@ paths:
                   data: { $ref: '#/components/schemas/User' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
 
   /v1/calendars:
     get:
@@ -88,6 +89,7 @@ paths:
                     type: array
                     items: { $ref: '#/components/schemas/Calendar' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
 
   /v1/events:
     get:
@@ -126,6 +128,7 @@ paths:
                     items: { $ref: '#/components/schemas/Event' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
     post:
       tags: [events]
       operationId: createEvent
@@ -151,6 +154,7 @@ paths:
                   data: { $ref: '#/components/schemas/Event' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
 
   /v1/events/{id}:
     patch:
@@ -180,6 +184,7 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
     delete:
       tags: [events]
       operationId: deleteEvent
@@ -194,6 +199,7 @@ paths:
           description: Deleted
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
 
   /v1/schedule-jobs/validate:
     post:
@@ -264,6 +270,16 @@ components:
         title: { type: string }
         status: { type: integer }
         detail: { type: string }
+        code:
+          type: string
+          description: |
+            Present only where one HTTP status covers more than one cause a client must handle
+            differently (Dev A's #17 review finding 3) — a 401/404/502 here only ever means one
+            thing, so it carries none. `validation_error` is a client bug (fix the request);
+            `invalid_calendar` and `invalid_range` are user-facing (the calendar is gone, the
+            dates don't make sense) — same `400`, opposite next step, and `detail`'s English
+            sentence was the only way to tell them apart before this.
+          enum: [validation_error, invalid_calendar, invalid_range]
 
     User:
       description: |

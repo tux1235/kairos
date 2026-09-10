@@ -1,32 +1,44 @@
 # Enforces the ownership table in SSD §7.2, so reviewers are assigned automatically and nobody
 # merges into someone else's stream unnoticed.
 #
-# ⚠️  PLACEHOLDERS. Replace @dev-a / @dev-b / @dev-c with real GitHub handles before enabling
-#     branch protection — CODEOWNERS with unknown users silently assigns nobody.
-#     Tracked in PROJECT.md under "Open decisions needing all three".
+# Real handles as of 2026-09-10, verified against `gh api repos/tux1235/kairos/collaborators`
+# (a CODEOWNERS entry for a user without at least read access is silently ignored, same failure
+# as the placeholders this replaces):
+#   - Dev A's PRs and reviews on this repo are actually performed by @tux1235 (admin) — commits
+#     carry a local `matija_tusek` git identity, but that GitHub account (`matija-tusek`, exists,
+#     verified) is not a collaborator here and could not be requested as a reviewer.
+#   - Dev B is @marko-majstorovic (write).
+#   - Dev C: still unassigned as a role (PROJECT.md), but @ercegbojega holds write access with
+#     zero activity on the repo — no commits, no PRs, no comments. Left out below rather than
+#     guessed onto Dev C's paths; PROJECT.md's Open Decisions now asks whether this is Dev C.
+#
+# Until Dev C is a real reviewer, `/packages/contracts/` and `/packages/db/migrations/` name only
+# two of the three CLAUDE.md §2 requires — branch protection requiring CODEOWNERS review on those
+# paths would currently block on a reviewer who doesn't exist, so it is not turned on here. That
+# is a separate step, worth doing once the Dev C question above is answered, not before.
 
 # Default: whoever is on release duty this week reviews anything unclaimed.
-*                           @dev-a @dev-b @dev-c
+*                           @tux1235 @marko-majstorovic
 
 # Dev A — Client & Experience
-/apps/                      @dev-a
-/packages/ui/               @dev-a
+/apps/                      @tux1235
+/packages/ui/               @tux1235
 
 # Dev B — Platform & Data
-/services/api/              @dev-b
-/services/integrations/     @dev-b
-/infra/                     @dev-b
-/.github/workflows/         @dev-b
+/services/api/              @marko-majstorovic
+/services/integrations/     @marko-majstorovic
+/infra/                     @marko-majstorovic
+/.github/workflows/         @marko-majstorovic
 
-# Dev C — Scheduling Intelligence
-/services/solver/           @dev-c
-/packages/core/             @dev-c
+# Dev C — Scheduling Intelligence — no real reviewer yet, see note above
+/services/solver/           @tux1235 @marko-majstorovic
+/packages/core/             @tux1235 @marko-majstorovic
 
-# Frozen surfaces — all three, every time (SSD §7.3)
-/packages/contracts/        @dev-a @dev-b @dev-c
-/packages/db/migrations/    @dev-a @dev-b @dev-c
+# Frozen surfaces — all three, every time (SSD §7.3) — two of three until Dev C is real
+/packages/contracts/        @tux1235 @marko-majstorovic
+/packages/db/migrations/    @tux1235 @marko-majstorovic
 
 # The spec and the state file
-/docs/SSD.md                @dev-a @dev-b @dev-c
-/PROJECT.md                 @dev-a @dev-b @dev-c
-/CLAUDE.md                  @dev-a @dev-b @dev-c
+/docs/SSD.md                @tux1235 @marko-majstorovic
+/PROJECT.md                 @tux1235 @marko-majstorovic
+/CLAUDE.md                  @tux1235 @marko-majstorovic

@@ -26,8 +26,17 @@ export interface BuildOptions {
 
 export const API_VERSION = '0.1.0';
 
-function problem(title: string, status: number, detail?: string) {
-  return { title, status, ...(detail === undefined ? {} : { detail }) };
+/** Only where one status covers more than one cause a client must handle differently — see the
+ * `code` property's description in `openapi.yaml` (Dev A's #17 review finding 3). */
+type ProblemCode = 'validation_error' | 'invalid_calendar' | 'invalid_range';
+
+function problem(title: string, status: number, detail?: string, code?: ProblemCode) {
+  return {
+    title,
+    status,
+    ...(detail === undefined ? {} : { detail }),
+    ...(code === undefined ? {} : { code }),
+  };
 }
 
 async function checkSolver(solverUrl: string): Promise<'ok' | 'unreachable'> {
@@ -282,10 +291,19 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       if (Number.isNaN(fromMs) || Number.isNaN(toMs)) {
         return reply
           .code(400)
-          .send(problem('Invalid range', 400, '`from` and `to` must be RFC 3339 UTC instants'));
+          .send(
+            problem(
+              'Invalid range',
+              400,
+              '`from` and `to` must be RFC 3339 UTC instants',
+              'validation_error',
+            ),
+          );
       }
       if (toMs <= fromMs) {
-        return reply.code(400).send(problem('Invalid range', 400, '`to` must be after `from`'));
+        return reply
+          .code(400)
+          .send(problem('Invalid range', 400, '`to` must be after `from`', 'invalid_range'));
       }
 
       try {
@@ -303,14 +321,23 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
 
     const input = validateEventInput(request.body);
-    if (!input.ok) return reply.code(400).send(problem('Invalid event', 400, input.error));
+    if (!input.ok) {
+      return reply.code(400).send(problem('Invalid event', 400, input.error, 'validation_error'));
+    }
 
     try {
       const result = await store.createEvent(input.value);
       if (!result.ok) {
         return reply
           .code(400)
-          .send(problem('Invalid calendar', 400, '`calendar_id` does not exist or is not yours'));
+          .send(
+            problem(
+              'Invalid calendar',
+              400,
+              '`calendar_id` does not exist or is not yours',
+              'invalid_calendar',
+            ),
+          );
       }
       return reply.code(201).send({ data: result.value });
     } catch {
@@ -323,7 +350,9 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
 
     const patch = validateEventPatch(request.body);
-    if (!patch.ok) return reply.code(400).send(problem('Invalid event', 400, patch.error));
+    if (!patch.ok) {
+      return reply.code(400).send(problem('Invalid event', 400, patch.error, 'validation_error'));
+    }
 
     try {
       const result = await store.updateEvent(request.params.id, patch.value);
@@ -331,7 +360,14 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
         if (result.error === 'invalid_range') {
           return reply
             .code(400)
-            .send(problem('Invalid event', 400, '`end_utc` must not be before `start_utc`'));
+            .send(
+              problem(
+                'Invalid event',
+                400,
+                '`end_utc` must not be before `start_utc`',
+                'invalid_range',
+              ),
+            );
         }
         return reply.code(404).send(problem('Not found', 404));
       }
