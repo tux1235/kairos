@@ -30,7 +30,13 @@
       "bundler": "metro",
       "output": "static"
     },
-    "plugins": ["expo-router", "expo-font", "./plugins/with-exact-alarm-max-sdk"],
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      "./plugins/with-exact-alarm-max-sdk",
+      "expo-secure-store",
+      "expo-web-browser"
+    ],
     "experiments": {
       "typedRoutes": true
     },

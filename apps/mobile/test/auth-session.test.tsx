@@ -1,0 +1,360 @@
+// @vitest-environment jsdom
+/**
+ * The signed-in session (#73, FR-1) — every route in and every route out.
+ *
+ * What is guarded here is the *plumbing*, against a fake Supabase project: that a magic link and
+ * a Google redirect both end in a session, that a session found in secure storage on launch is
+ * one the app is already signed in with (the relaunch criterion), that a brand-new account gets
+ * its `app_user` row made by the client the way `0002_rls_policies.sql` says it must, and that
+ * `GET /v1/me` goes out **with the bearer token on it** — the half `services/api` 401s without.
+ *
+ * The fake is a Supabase client rather than a mocked module because the interesting behaviour is
+ * ours, not theirs: which call we make, what we hand it, and what we do with what comes back.
+ */
+import { act, cleanup, render, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { AuthProvider, useAuth, type AuthStore } from '../src/auth/session';
+import { deviceTimeZone } from '../src/home-time-zone';
+import { linkingState } from './expo-linking';
+import { webBrowserState } from './expo-web-browser';
+
+const API_URL = 'https://api.kairos.test';
+const USER = { id: '2b2f0c9e-6a0e-4c1f-9f2e-6e0a3d5b7c11', email: 'dev@kairos.app' };
+
+const PROFILE = {
+  id: USER.id,
+  email: USER.email,
+  display_name: null,
+  home_tz: 'Europe/Zagreb',
+  tier: 'free' as const,
+};
+
+function sessionFor(token: string) {
+  return { access_token: token, refresh_token: 'r', expires_at: 1, user: USER };
+}
+
+/**
+ * A Supabase project that answers, and a record of what it was asked.
+ *
+ * `onAuthStateChange` reports the current session as soon as it is subscribed, which is what
+ * supabase-js's `INITIAL_SESSION` does and what makes a stored session survive a relaunch — so
+ * a fake that only fired on later changes would make the relaunch test pass for the wrong reason.
+ */
+function fakeSupabase(stored: ReturnType<typeof sessionFor> | null = null) {
+  let session = stored;
+  const listeners = new Set<(event: string, next: typeof session) => void>();
+  const calls = {
+    otp: [] as { email: string; options?: { emailRedirectTo?: string } }[],
+    oauth: [] as { provider: string; options?: { redirectTo?: string } }[],
+    exchanged: [] as string[],
+    upserts: [] as { table: string; values: Record<string, unknown>; options?: unknown }[],
+    signOuts: 0,
+  };
+  /** Set by a test to make the next call fail the way the real one would. */
+  const failures: { otp?: string; exchange?: string; upsert?: string } = {};
+
+  function emit() {
+    for (const listener of listeners) listener('CHANGE', session);
+  }
+
+  const client = {
+    auth: {
+      onAuthStateChange(callback: (event: string, next: typeof session) => void) {
+        listeners.add(callback);
+        callback('INITIAL_SESSION', session);
+        return {
+          data: { subscription: { unsubscribe: () => listeners.delete(callback) } },
+        };
+      },
+      startAutoRefresh: async () => {},
+      stopAutoRefresh: async () => {},
+      async signInWithOtp(args: { email: string; options?: { emailRedirectTo?: string } }) {
+        calls.otp.push(args);
+        return { data: {}, error: failures.otp === undefined ? null : { message: failures.otp } };
+      },
+      async signInWithOAuth(args: { provider: string; options?: { redirectTo?: string } }) {
+        calls.oauth.push(args);
+        return { data: { url: 'https://accounts.google.test/o/oauth2/auth' }, error: null };
+      },
+      async exchangeCodeForSession(code: string) {
+        calls.exchanged.push(code);
+        if (failures.exchange !== undefined) {
+          return { data: {}, error: { message: failures.exchange } };
+        }
+        session = sessionFor(`token-for-${code}`);
+        emit();
+        return { data: { session }, error: null };
+      },
+      async signOut() {
+        calls.signOuts += 1;
+        session = null;
+        emit();
+        return { error: null };
+      },
+    },
+    from(table: string) {
+      return {
+        async upsert(values: Record<string, unknown>, options?: unknown) {
+          calls.upserts.push({ table, values, options });
+          return { error: failures.upsert === undefined ? null : { message: failures.upsert } };
+        },
+      };
+    },
+  };
+
+  return { client: client as unknown as SupabaseClient, calls, failures };
+}
+
+/** The store as it stands right now — reassigned on every render, so it is never stale. */
+let store: AuthStore;
+
+function Probe() {
+  store = useAuth();
+  return null;
+}
+
+async function mount(client: SupabaseClient | null) {
+  const result = render(
+    <AuthProvider client={client}>
+      <Probe />
+    </AuthProvider>,
+  );
+  // The provider's own effects settle in a microtask: the initial session lands, and with it the
+  // account row and the profile read.
+  await act(async () => {});
+  return result;
+}
+
+/** Answers `/v1/me` and records the request, standing in for `services/api`. */
+function stubApi(status: number, body: unknown = { data: PROFILE }) {
+  const fetchMock = vi.fn(
+    async () =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { 'content-type': 'application/json' },
+      }),
+  );
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+beforeEach(() => {
+  process.env.EXPO_PUBLIC_API_URL = API_URL;
+  stubApi(200);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  delete process.env.EXPO_PUBLIC_API_URL;
+});
+
+describe('a build with no Supabase project', () => {
+  it('runs, and says there is nowhere to sign in', async () => {
+    await mount(null);
+
+    expect(store.status).toBe('unavailable');
+    expect(store.email).toBeNull();
+  });
+
+  it('refuses a sign-in with a sentence rather than throwing', async () => {
+    await mount(null);
+
+    const attempt = await store.signInWithEmail('dev@kairos.app');
+
+    expect(attempt).toEqual({ ok: false, error: expect.stringContaining('no Supabase project') });
+  });
+});
+
+describe('signing in with a magic link', () => {
+  it('starts out signed out', async () => {
+    await mount(fakeSupabase().client);
+
+    expect(store.status).toBe('signed-out');
+  });
+
+  it('sends the link back to this app’s own callback', async () => {
+    const project = fakeSupabase();
+    await mount(project.client);
+
+    await act(async () => {
+      await store.signInWithEmail('dev@kairos.app');
+    });
+
+    expect(project.calls.otp).toEqual([
+      { email: 'dev@kairos.app', options: { emailRedirectTo: 'kairos://auth/callback' } },
+    ]);
+    // Sending the mail is not signing in — nobody has opened the link yet.
+    expect(store.status).toBe('signed-out');
+  });
+
+  it('reports a project that would not send it', async () => {
+    const project = fakeSupabase();
+    project.failures.otp = 'Email rate limit exceeded';
+    await mount(project.client);
+
+    const attempt = await act(async () => store.signInWithEmail('dev@kairos.app'));
+
+    expect(attempt).toEqual({ ok: false, error: 'Email rate limit exceeded' });
+    expect(store.error).toBe('Email rate limit exceeded');
+  });
+
+  it('turns the opened link into a session', async () => {
+    const project = fakeSupabase();
+    await mount(project.client);
+
+    await act(async () => {
+      linkingState.open('kairos://auth/callback?code=magic-code');
+    });
+    await act(async () => {});
+
+    expect(project.calls.exchanged).toEqual(['magic-code']);
+    expect(store.status).toBe('signed-in');
+    expect(store.email).toBe('dev@kairos.app');
+  });
+
+  it('spends a code once, however often the link is reported', async () => {
+    const project = fakeSupabase();
+    await mount(project.client);
+
+    await act(async () => linkingState.open('kairos://auth/callback?code=magic-code'));
+    await act(async () => {});
+    await act(async () => linkingState.open('kairos://settings'));
+    await act(async () => linkingState.open('kairos://auth/callback?code=magic-code'));
+    await act(async () => {});
+
+    // Exchanged twice, the second would fail on a spent code and report a sign-in that worked
+    // as one that did not.
+    expect(project.calls.exchanged).toEqual(['magic-code']);
+    expect(store.status).toBe('signed-in');
+  });
+
+  it('says what a refused link said, and exchanges nothing', async () => {
+    const project = fakeSupabase();
+    await mount(project.client);
+
+    await act(async () => {
+      linkingState.open(
+        'kairos://auth/callback?error=access_denied&error_description=Link+expired',
+      );
+    });
+
+    expect(store.error).toBe('Link expired');
+    expect(project.calls.exchanged).toEqual([]);
+    expect(store.status).toBe('signed-out');
+  });
+});
+
+describe('signing in with Google', () => {
+  it('opens the provider against the same callback, and comes back signed in', async () => {
+    const project = fakeSupabase();
+    webBrowserState.answer = { type: 'success', url: 'kairos://auth/callback?code=google-code' };
+    await mount(project.client);
+
+    const attempt = await act(async () => store.signInWithGoogle());
+    await act(async () => {});
+
+    expect(project.calls.oauth[0]?.provider).toBe('google');
+    expect(project.calls.oauth[0]?.options?.redirectTo).toBe('kairos://auth/callback');
+    expect(webBrowserState.opened[0]?.redirect).toBe('kairos://auth/callback');
+    expect(project.calls.exchanged).toEqual(['google-code']);
+    expect(attempt).toEqual({ ok: true });
+    expect(store.status).toBe('signed-in');
+  });
+
+  it('says nothing when the browser is closed without signing in', async () => {
+    const project = fakeSupabase();
+    webBrowserState.answer = { type: 'cancel' };
+    await mount(project.client);
+
+    const attempt = await act(async () => store.signInWithGoogle());
+
+    expect(attempt).toEqual({ ok: false, error: null });
+    expect(store.error).toBeNull();
+    expect(project.calls.exchanged).toEqual([]);
+  });
+});
+
+describe('the account row a new sign-in needs', () => {
+  it('is created by the client, with this device’s zone', async () => {
+    const project = fakeSupabase();
+    await mount(project.client);
+
+    await act(async () => linkingState.open('kairos://auth/callback?code=magic-code'));
+    await act(async () => {});
+
+    expect(project.calls.upserts).toHaveLength(1);
+    const [insert] = project.calls.upserts;
+    expect(insert?.table).toBe('app_user');
+    expect(insert?.values).toEqual({
+      id: USER.id,
+      email: USER.email,
+      home_tz: deviceTimeZone(),
+    });
+    // Ignoring the conflict rather than overwriting: a second device must not reset the zone
+    // the person has since changed.
+    expect(insert?.options).toEqual({ onConflict: 'id', ignoreDuplicates: true });
+  });
+
+  it('reports a row that could not be made', async () => {
+    const project = fakeSupabase();
+    project.failures.upsert = 'new row violates row-level security policy';
+    await mount(project.client);
+
+    await act(async () => linkingState.open('kairos://auth/callback?code=magic-code'));
+    await act(async () => {});
+
+    expect(store.error).toBe('new row violates row-level security policy');
+  });
+});
+
+describe('the session and services/api', () => {
+  it('survives a relaunch, and reads the profile with the token on the request', async () => {
+    const fetchMock = stubApi(200);
+    // What secure storage handed back on launch, before anyone touched anything.
+    await mount(fakeSupabase(sessionFor('stored-token')).client);
+
+    expect(store.status).toBe('signed-in');
+    await waitFor(() => expect(store.profile).toEqual(PROFILE));
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, init] = fetchMock.mock.calls[0] as unknown as [string, RequestInit];
+    expect(url).toBe(`${API_URL}/v1/me`);
+    expect((init.headers as Record<string, string>).Authorization).toBe('Bearer stored-token');
+  });
+
+  it('treats the 404 a brand-new account gets as a profile that is not there yet', async () => {
+    stubApi(404, { title: 'Not found', status: 404 });
+    await mount(fakeSupabase(sessionFor('stored-token')).client);
+
+    expect(store.status).toBe('signed-in');
+    expect(store.profile).toBeNull();
+    // Not an error to put in front of anybody: the row was just made, or is being made.
+    expect(store.error).toBeNull();
+  });
+
+  it('asks for no profile at all while signed out', async () => {
+    const fetchMock = stubApi(200);
+    await mount(fakeSupabase().client);
+
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('signing out', () => {
+  it('drops the session and the profile with it', async () => {
+    const project = fakeSupabase(sessionFor('stored-token'));
+    await mount(project.client);
+    await waitFor(() => expect(store.profile).toEqual(PROFILE));
+
+    await act(async () => {
+      await store.signOut();
+    });
+
+    expect(project.calls.signOuts).toBe(1);
+    expect(store.status).toBe('signed-out');
+    expect(store.email).toBeNull();
+    expect(store.profile).toBeNull();
+  });
+});

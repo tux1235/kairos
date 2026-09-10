@@ -24,6 +24,7 @@ import { CalendarStoreProvider } from '../src/calendar-store';
 import { RemindersProvider } from '../src/reminder-scheduler';
 import { NoticeProvider } from '../src/notices';
 import { HomeTimeZoneProvider } from '../src/home-time-zone';
+import { AuthProvider } from '../src/auth/session';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 afterEach(cleanup);
@@ -52,19 +53,23 @@ function App({ systemScheme }: { systemScheme: ColourScheme }) {
     <SafeAreaProvider
       initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 800 }, insets: INSETS }}
     >
-      <HomeTimeZoneProvider initial={FIXTURE_TIME_ZONE}>
-        <NoticeProvider>
-          <AppearanceProvider systemScheme={systemScheme}>
-            <SettingsProvider>
-              <CalendarStoreProvider>
-                <RemindersProvider>
-                  <SettingsScreen />
-                </RemindersProvider>
-              </CalendarStoreProvider>
-            </SettingsProvider>
-          </AppearanceProvider>
-        </NoticeProvider>
-      </HomeTimeZoneProvider>
+      {/* No project, the same state the shell is in until one is configured: the account
+          row reads "Not in this build" and nothing else on the screen moves. */}
+      <AuthProvider client={null}>
+        <HomeTimeZoneProvider initial={FIXTURE_TIME_ZONE}>
+          <NoticeProvider>
+            <AppearanceProvider systemScheme={systemScheme}>
+              <SettingsProvider>
+                <CalendarStoreProvider>
+                  <RemindersProvider>
+                    <SettingsScreen />
+                  </RemindersProvider>
+                </CalendarStoreProvider>
+              </SettingsProvider>
+            </AppearanceProvider>
+          </NoticeProvider>
+        </HomeTimeZoneProvider>
+      </AuthProvider>
     </SafeAreaProvider>
   );
 }

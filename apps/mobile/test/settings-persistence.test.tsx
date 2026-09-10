@@ -23,6 +23,7 @@ import { CalendarStoreProvider } from '../src/calendar-store';
 import { RemindersProvider } from '../src/reminder-scheduler';
 import { NoticeProvider } from '../src/notices';
 import { HomeTimeZoneProvider } from '../src/home-time-zone';
+import { AuthProvider } from '../src/auth/session';
 import { SETTINGS_KEY } from '../src/settings-storage';
 import { shownDayKeys } from './screen';
 
@@ -60,20 +61,24 @@ function App() {
     <SafeAreaProvider
       initialMetrics={{ frame: { x: 0, y: 0, width: WIDTH, height: 800 }, insets: INSETS }}
     >
-      <ThemeProvider initial="light" systemScheme="light">
-        <HomeTimeZoneProvider initial={FIXTURE_TIME_ZONE}>
-          <NoticeProvider>
-            <SettingsProvider>
-              <CalendarStoreProvider>
-                <RemindersProvider>
-                  <CalendarScreen />
-                  <SettingsScreen />
-                </RemindersProvider>
-              </CalendarStoreProvider>
-            </SettingsProvider>
-          </NoticeProvider>
-        </HomeTimeZoneProvider>
-      </ThemeProvider>
+      {/* No project, the same state the shell is in until one is configured: the account
+          row reads "Not in this build" and nothing else on the screen moves. */}
+      <AuthProvider client={null}>
+        <ThemeProvider initial="light" systemScheme="light">
+          <HomeTimeZoneProvider initial={FIXTURE_TIME_ZONE}>
+            <NoticeProvider>
+              <SettingsProvider>
+                <CalendarStoreProvider>
+                  <RemindersProvider>
+                    <CalendarScreen />
+                    <SettingsScreen />
+                  </RemindersProvider>
+                </CalendarStoreProvider>
+              </SettingsProvider>
+            </NoticeProvider>
+          </HomeTimeZoneProvider>
+        </ThemeProvider>
+      </AuthProvider>
     </SafeAreaProvider>
   );
 }
