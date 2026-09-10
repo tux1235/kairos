@@ -24,7 +24,16 @@ and waits on Dev B's auth** to supply the signed-in user's `home_tz`.
 
 **P2 exit** (SSD §10, and it gates everything downstream) is **dogfooding** — the whole team on
 Kairos as their only calendar for a week, NFR-1/NFR-2 met on a mid-range Android — **not** issue
-closure. See Open decisions: NFR-2 cannot currently be measured at all.
+closure. NFR-1 passed on run 3.
+
+**✅ Decided 2026-09-10 by the owner: the dogfood waits until sync exists.** The gates are _not_
+being split. NFR-2 cannot be measured today — no sync engine in the tree, zero network calls in
+`apps/mobile` — and a week of daily use on a single-device AsyncStorage blob would prove usability
+while leaving the half of the criterion that gates P3 untested. **The critical path to P2 is
+therefore the sync line, not the checklist:** a live PowerSync project on Supabase Postgres
+(Dev B, needs credentials) and then [#69](https://github.com/tux1235/kairos/issues/69), the
+WatermelonDB + client-SDK half (Dev A). Everything else on the P2 board can finish in parallel and
+still not close the phase.
 
 **Still open from P0:** GitHub labels/milestones and branch protection unapplied; competitor
 research (3 apps each, human task); ADR-001/002/004 written but **not ratified**.
@@ -33,20 +42,20 @@ research (3 apps each, human task); ADR-001/002/004 written but **not ratified**
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                                                                                                                                                                                                                                      | Blocked by                                                                                                                                                               |
-| ---------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Client     | Dev A | **P2 — the device pass is one box from clean.** Run 4 closed the alarm; NFR-1 passed on run 3. **Android is the only platform with an alarm** — the option was removed from iOS on the owner's call                                                                         | Nothing of Dev A's. iOS has never been compiled once; `home_tz` waits on an auth session that does not exist                                                             |
-| Platform   | Dev B | **P1 — `/v1/me` merged (#57).** Auth middleware not started; #39 held for review. **P2 progressing**: ICS export/import + the `services/api` endpoints calling them all drafted in [#70](https://github.com/tux1235/kairos/pull/70); PowerSync sync-rules drafted, not live | Dev C's re-review on #39; a human with live credentials to apply `0002`+`0003`, sign-off on #70's `openapi.yaml` change, and a PowerSync project to make sync-rules live |
-| Scheduling | Dev C | **P1 done; P2 has a first pass on `main`**, test-first and fully covered                                                                                                                                                                                                    | Nothing — the queue is thin, which is a staffing question                                                                                                                |
+| Stream     | Owner | Status                                                                                                                                                                                                                                                            | Blocked by                                                                                                                                                     |
+| ---------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | Dev A | **P2 — the device pass is one box from clean.** Run 4 closed the alarm; NFR-1 passed on run 3. **Android is the only platform with an alarm** — the option was removed from iOS on the owner's call                                                               | Nothing of Dev A's. iOS has never been compiled once; `home_tz` waits on an auth session that does not exist                                                   |
+| Platform   | Dev B | **P1 — `/v1/me` merged (#57).** Auth middleware not started; #39 held for review. **P2**: ICS export/import + the `services/api` endpoints calling them are **merged** ([#70](https://github.com/tux1235/kairos/pull/70)); PowerSync sync-rules drafted, not live | Dev C's re-review on #39; a human with live credentials to apply `0002`+`0003`, and a PowerSync project to make sync-rules live — **now the P2 critical path** |
+| Scheduling | Dev C | **P1 done; P2 has a first pass on `main`**, test-first and fully covered                                                                                                                                                                                          | Nothing — the queue is thin, which is a staffing question                                                                                                      |
 
 **P2 progressing for Dev B.** [#61](https://github.com/tux1235/kairos/pull/61) merged (ICS
-export). **[#70](https://github.com/tux1235/kairos/pull/70), CI green, not yet merged**, now
-carries the whole line: `services/integrations/src/ics-import.ts` (the reverse of export,
+export). **[#70](https://github.com/tux1235/kairos/pull/70) merged 2026-09-10**, carrying the
+rest of the line: `services/integrations/src/ics-import.ts` (the reverse of export,
 round-trips through it in tests, skips a bad `VEVENT` with a reason rather than failing the whole
 file) **and** the `services/api` endpoints that actually call both codecs —
 `GET /v1/calendars/:id/ics` and `POST /v1/calendars/:id/import`, added to `openapi.yaml` (a
-frozen surface, proposed same as #63, not merged without all three signatures — the breaking-diff
-against `origin/main` reports nothing, purely additive). **PowerSync's server half is drafted, not live:**
+frozen surface — **merged with no review recorded, same as #63**; purely additive, but see Open
+decisions). **PowerSync's server half is drafted, not live:**
 `infra/powersync/sync-rules.yaml` defines buckets (one per owned calendar, one for the user's own
 profile row) against `0001_init.sql`; still needs a live PowerSync project wired to Supabase
 Postgres — a human-with-credentials step, same shape as `0002`/`0003`. **WatermelonDB schema and
@@ -54,13 +63,13 @@ local event CRUD through sync are `apps/mobile` — Dev A's exclusive directory 
 despite SSD §7's Dev B roadmap line naming them** — split out as
 [#69](https://github.com/tux1235/kairos/issues/69) rather than built across the seam; see Open
 decisions. `apps/mobile` still makes zero network calls — see Open decisions on NFR-2.
-**[#63](https://github.com/tux1235/kairos/pull/63)** (findings 2/3 + real CODEOWNERS handles) is
-CI green, opened for review, not merged — touches the frozen `openapi.yaml`.
+**[#63](https://github.com/tux1235/kairos/pull/63)** (findings 2/3 + real CODEOWNERS handles)
+**merged 2026-09-10**, also with no review recorded. **`#39` is now the only open PR in the repo.**
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C has no GitHub account** — the owner
-holds that role and signs frozen-surface changes in person, as on #57. `.github/CODEOWNERS` still
-uses `@dev-a`/`@dev-b`/`@dev-c` placeholders, which assign nobody, which is why review is never
-requested. See Open decisions.
+holds that role and signs frozen-surface changes in person, as on #57. `.github/CODEOWNERS`
+**now carries real handles** (#63) — but branch protection is still off, so it requests review
+rather than requiring it. See Open decisions.
 
 ---
 
@@ -120,25 +129,23 @@ is not in FR-6** (SSD §5.1).
 3. `[P1]` **Generate API types from `openapi.yaml`** into `packages/contracts/src/types.ts` — a
    frozen surface, so it needs sign-off rather than being built unprompted. The breaking-change
    diff half is done and in CI.
-4. `[P2][FR-10]` ~~**ICS export, first slice.**~~ **Merged (#61).** **ICS import, plus the
-   `services/api` endpoints that call both codecs — [#70](https://github.com/tux1235/kairos/pull/70),
-   CI green, not yet merged.** `GET /v1/calendars/:id/ics` / `POST /v1/calendars/:id/import`;
-   `openapi.yaml` sign-off is what's blocking this line now, not missing code.
+4. `[P2][FR-10]` ~~**ICS export (#61); ICS import + the `services/api` endpoints (#70).**~~
+   **Both merged.** `GET /v1/calendars/:id/ics` / `POST /v1/calendars/:id/import` are live on
+   `main`, 111 tests green across `packages/db` + `services/integrations` + `services/api`.
+   **FR-10's remaining half is Dev A's** — import/export surfaced in the app; nothing a dogfooder
+   can touch exists yet.
 5. `[P2][NFR-2]` **PowerSync sync-rules drafted, not live.** `infra/powersync/sync-rules.yaml` —
    one bucket per owned calendar plus a profile bucket, mirroring `0002`'s RLS boundary (the
    replication connection bypasses RLS, so the two are hand-kept in sync — debt register). Needs
    a live PowerSync project on Supabase Postgres before it does anything. The client SDK +
    WatermelonDB half is [#69](https://github.com/tux1235/kairos/issues/69), Dev A's.
-6. `[P1]` **`#17` findings 2 and 3, drafted — [#63](https://github.com/tux1235/kairos/pull/63).**
-   `502` declared on all six operations that return it (was one of six); `Problem` gains an
-   optional `code` (`validation_error`/`invalid_calendar`/`invalid_range`) where a `400` covers
-   more than one cause needing different client handling — nowhere else, since every other status
-   here only ever means one thing. Frozen surface, proposed not merged.
-7. `[P0]` **`.github/CODEOWNERS` real handles — drafted, same PR.** The placeholders resolved to
-   nobody, which is why review was never requested. Dev A's actual account is `@tux1235`, not
-   `@matija-tusek` (real user, not a collaborator here). Dev C's paths point at `@tux1235` +
-   `@marko-majstorovic` as a stopgap. Branch protection still off — turning it on would enforce
-   the frozen-surface rule for real, and is the natural next step.
+6. ~~`[P1]` **`#17` findings 2 and 3.**~~ **Merged (#63).** `502` declared on all six operations
+   that return it; `Problem` gained an optional `code`
+   (`validation_error`/`invalid_calendar`/`invalid_range`).
+7. `[P0]` **Turn branch protection on.** `.github/CODEOWNERS` real handles are **merged** (#63) —
+   Dev A is `@tux1235`, Dev C's paths point at `@tux1235` + `@marko-majstorovic` as a stopgap. The
+   handles alone changed nothing: #63 and #70 both merged unreviewed after them. Protection on
+   `packages/contracts` + `packages/db/migrations` is the only step that makes the rule real.
 
 **Scheduling (Dev C)** — all three P2 items have a first pass on `main`, test-first and fully
 covered. [#31](https://github.com/tux1235/kairos/issues/31) settled the wiring question:
@@ -164,17 +171,10 @@ both are waiting for their phase rather than for a caller.
   [#69](https://github.com/tux1235/kairos/issues/69) for the client half rather than crossing the
   seam. Worth a team word on whether SSD §7 itself should be reworded so this doesn't have to be
   re-decided next time a roadmap line spans two streams.
-- **⚠️ What the P2 dogfood can actually prove — decide before the build, not after.** P2's exit
-  (SSD §10) is the team on Kairos as their only calendar for a week with **NFR-1 and NFR-2** met.
-  NFR-1 passed on run 3. **NFR-2 is not failing — it does not exist to measure:** no sync engine
-  in the tree and zero network calls in `apps/mobile`, so every event lives in AsyncStorage on one
-  device, with no account, no second device and nothing surviving a reinstall. Either split the
-  gates explicitly (dogfood now for usability, NFR-2 when Dev B's sync line exists) or delay the
-  dogfood until it exists. Deciding after the week is how a criterion gets quietly redefined to
-  match what shipped.
-- **⚠️ Enforce the frozen-surface rule or drop it.** Two merges bypassed it (`0002` and #17's
-  `openapi.yaml`) — a pattern, not an accident. Nothing was wrong with either change; nobody
-  checked. **`.github/CODEOWNERS` real handles are drafted** ([#63](https://github.com/tux1235/kairos/pull/63)),
+- **⚠️ Enforce the frozen-surface rule or drop it. It is now 0 for 4.** `0002`, #17's
+  `openapi.yaml`, and then **#63 and #70 — both merged 2026-09-10 with zero reviews recorded on
+  the PR**, both touching `openapi.yaml`. Nothing was wrong with any of the four changes; nobody
+  checked, four times. **`.github/CODEOWNERS` now carries real handles** (merged in #63),
   but branch protection requiring that review is still off — turning it on for
   `packages/contracts` and `packages/db/migrations` is the only thing that makes the rule true
   rather than aspirational.
@@ -221,8 +221,8 @@ were created at P0 and are unchanged._
 - **`openapi.yaml` gained the event write endpoints** (#17) and `401` paths on the two `GET`s.
   Signed off 2026-09-03 by Dev C (clean) and Dev A (shape approved, 13 findings). **The lesson is
   the part worth keeping: a frozen surface can be clean at the schema level and still not describe
-  what ships.** Finding 1 fixed (#38); **findings 2 and 3 are still open** — undeclared `502`s and
-  no machine-readable `400` discriminator — and need their own change. Not started.
+  what ships.** Finding 1 fixed (#38); **findings 2 and 3 fixed and merged (#63)** — `502`
+  declared on all six operations that return it, and `Problem` gained an optional `code`.
 - **`openapi.yaml` gained `GET /v1/me` and a `User` schema** — **merged 2026-09-10**
   ([#57](https://github.com/tux1235/kairos/pull/57)), additive, all three signatures in (Dev C's
   recorded on the PR, having no account here). Dev A's blocking finding was fixed in place:
@@ -232,8 +232,9 @@ were created at P0 and are unchanged._
   zone at sign-up, so the server would return the column default as a confident wrong answer.
 - **`openapi.yaml` gained `GET /v1/calendars/{id}/ics`, `POST /v1/calendars/{id}/import`, and
   three schemas** (`IcsImportRequest`, `SkippedIcsEvent`, `IcsImportResult`) —
-  [#70](https://github.com/tux1235/kairos/pull/70), CI green, **proposed, not merged, needs all
-  three signatures.** Purely additive (breaking-diff against `origin/main`: none). Import takes
+  [#70](https://github.com/tux1235/kairos/pull/70), **merged 2026-09-10 with no review recorded**
+  — purely additive (breaking-diff: none), but it is the fourth frozen-surface merge to skip the
+  three-signature rule; see Open decisions. Import takes
   the `.ics` text as a JSON string field rather than a file upload, to avoid adding multipart
   parsing for a first slice.
 
