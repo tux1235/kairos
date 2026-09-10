@@ -42,11 +42,11 @@ research (3 apps each, human task); ADR-001/002/004 written but **not ratified**
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                                                                                                                                                                                                                            | Blocked by                                                                                                                                                     |
-| ---------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 — the device pass is one box from clean.** Run 4 closed the alarm; NFR-1 passed on run 3. **Android is the only platform with an alarm** — the option was removed from iOS on the owner's call                                                               | Nothing of Dev A's. iOS has never been compiled once; `home_tz` waits on an auth session that does not exist                                                   |
-| Platform   | Dev B | **P1 — `/v1/me` merged (#57).** Auth middleware not started; #39 held for review. **P2**: ICS export/import + the `services/api` endpoints calling them are **merged** ([#70](https://github.com/tux1235/kairos/pull/70)); PowerSync sync-rules drafted, not live | Dev C's re-review on #39; a human with live credentials to apply `0002`+`0003`, and a PowerSync project to make sync-rules live — **now the P2 critical path** |
-| Scheduling | Dev C | **P1 done; P2 has a first pass on `main`**, test-first and fully covered                                                                                                                                                                                          | Nothing — the queue is thin, which is a staffing question                                                                                                      |
+| Stream     | Owner | Status                                                                                                                                                                                                                                                            | Blocked by                                                                                                                                                                         |
+| ---------- | ----- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | Dev A | **P2 — the device pass is clean.** Run 4 closed the alarm; NFR-1 passed on run 3; the notification icon and the failure strip both closed 2026-09-10. **What is left is code**: FR-10's client half, and #69                                                      | The sync client (#69) waits on Dev B's PowerSync project — **the phase's critical path**. iOS has never been compiled once; `home_tz` waits on an auth session that does not exist |
+| Platform   | Dev B | **P1 — `/v1/me` merged (#57).** Auth middleware not started; #39 held for review. **P2**: ICS export/import + the `services/api` endpoints calling them are **merged** ([#70](https://github.com/tux1235/kairos/pull/70)); PowerSync sync-rules drafted, not live | Dev C's re-review on #39; a human with live credentials to apply `0002`+`0003`, and a PowerSync project to make sync-rules live — **now the P2 critical path**                     |
+| Scheduling | Dev C | **P1 done; P2 has a first pass on `main`**, test-first and fully covered                                                                                                                                                                                          | Nothing — the queue is thin, which is a staffing question                                                                                                                          |
 
 **P2 progressing for Dev B.** [#61](https://github.com/tux1235/kairos/pull/61) merged (ICS
 export). **[#70](https://github.com/tux1235/kairos/pull/70) merged 2026-09-10**, carrying the
@@ -80,15 +80,24 @@ _Not created on GitHub yet. These are the agreed next units of work._
 **Client (Dev A) — everything Dev A's SSD §10 P2 line names is built** (the shell, tokens, six
 FR-4 views, editor and picker plane, the **Tension** world, persistence, the FR-12 parse and its
 undo, FR-7, all of FR-15, FR-6's first clause, NFR-9, the alarm). `DESIGN.md` holds the reasoning
-for every surface. **What is left is not code.**
+for every surface. **The device pass is now clean** — the last two boxes, the notification icon
+and the failure strip, both closed on 2026-09-10.
 
-1. `[P2][NFR-9]` **Witness the failure strip — and it needs no build.** Filling the phone's
-   storage fails all three writers through the real code path on the `preview` build already on
-   the shelf; recipe in the checklist's section 2. **The last unticked box** bar the icon.
-2. `[P2]` **The first iOS build this repo has ever produced**, now the Apple enrolment is active.
+**What is left is code again, and it is the phase's critical path.** SSD §7 gives the sync client
+to Dev B, but it lives in `apps/mobile`; the decision to delay the dogfood until sync exists
+(see Current phase) makes #69 the item P2 now turns on.
+
+1. `[P2][FR-10]` **FR-10's client half** — import and export surfaced in the app. The codecs and
+   both endpoints are merged (#61, #70) and nothing in `apps/mobile` calls them, so there is still
+   nothing a dogfooder can touch.
+2. `[P2][NFR-2]` **[#69](https://github.com/tux1235/kairos/issues/69) — WatermelonDB schema,
+   PowerSync client SDK, and `event-storage.ts`'s AsyncStorage blob swapped for local CRUD through
+   the synced store.** **This is the phase's critical path**, and it cannot start until Dev B has a
+   live PowerSync project. It also brings NFR-9's real test with it.
+3. `[P2]` **The first iOS build this repo has ever produced**, now the Apple enrolment is active.
    Expect a build, not a pass — nothing here has compiled for iOS once. Then `eas credentials`,
    and device UDIDs or TestFlight before anyone can dogfood on a phone.
-3. `[P1][FR-4]` **Wire `home_tz` to the account.** `/v1/me` is **merged** (#57); the client half is
+4. `[P1][FR-4]` **Wire `home_tz` to the account.** `/v1/me` is **merged** (#57); the client half is
    a fetch and a piece of state inside `HomeTimeZoneProvider` and **no consumer moves**. Blocked
    on an auth session and generated types, neither of which is Dev A's.
 
@@ -681,85 +690,44 @@ are not reusable: there are no channels there, and by design **no alarm control 
 
 - [x] **The undo strip** on the editor sheet after a sentence is read — run 2: appears, restores
       the rows, goes away when the draft moves on.
-- [ ] **⚠️ The failure strip — still unwitnessed, but no longer parked.** It is provokable on the
-      `preview` build already on the shelf; **the step-by-step pass is below.** This is the
-      surface NFR-9 is judged on, so it stays an open box until somebody has actually seen it.
+- [x] **The failure strip — closed as a test, not as a sighting (2026-09-10).** The device pass
+      was retired: the failure it provokes needs ~20,000 events or a filled 256 GB volume, and the
+      behaviour was already covered in jsdom. The one real gap — which sentence wins when two
+      stores fail at once — is now a test in `write-failure.test.tsx`. See the note below for what
+      stays unwitnessed and why that is accepted.
 - [x] **The search-screen offset** — run 2 looked and judged it fine. The strip floats ~58dp above
       the bottom edge on the search screen, where the tab bar stands down; it does not read as
       broken, so the host-asks-the-bar fix stays unbuilt.
 - [x] Both strips on the **night bench** as well as the day one — run 2.
 
-**How to provoke a storage failure without a build.** The note that used to stand here said this
-needed a throwaway build with a temporary throw in `writeEvents`. **That was wrong**, and the
-correction is worth an evening: all three writers go through `AsyncStorage.setItem`, which on
-Android is a **SQLite database under a hard ceiling** — `ReactDatabaseSupplier` calls
-`setMaximumSize` with `BuildConfig.AsyncStorage_db_size`, defaulting to **6 MB**
-(`config.gradle`, `getDatabaseSize()`), and this repo sets no `AsyncStorage_db_size_in_MB`
-override. A write therefore fails for real, through the real code path, whenever SQLite cannot
-grow — either because the blob passes 6 MB or because the volume is full.
+**Why this box is closed rather than run, 2026-09-10.** The recipe that stood here filled the
+phone's storage over `adb` to make `AsyncStorage.setItem` raise for real. Three things retired it.
 
-**What the code does, so you know what you are looking for.** All three writers
-(`event-storage.ts`, `settings-storage.ts`, `appearance.tsx`) return `Promise<boolean>` and
-answer `false` from a `catch`. Their callers (`calendar-store.tsx:93`,
-`calendar-settings.tsx:74`, `appearance.tsx:118`) then either `clear(source)` on success or
-`report(source, retry)` on failure. `notices.tsx` holds the rest: **one strip at a time**, showing
-the costliest outstanding failure by the fixed order `events` → `settings` → `appearance`;
-**Retry retries every outstanding write, not just the named one**; and each retry writes
-`latest.current` — _whatever the store holds now_ — rather than the payload that failed.
+**The failure is vanishingly rare.** A `StoredEvent` encodes to roughly 200–400 bytes and
+recurring events are stored as series masters, so AsyncStorage's 6 MB ceiling is about **20,000
+events** — six or seven years at eight events a day. Filling a 256 GB S24 to provoke the other
+route means writing a quarter-terabyte of zeroes. Neither happens in a dogfood week.
 
-### The pass, step by step
+**NFR-9 is not what this box was closing.** The requirement reads _"99.5% API availability target.
+**Sync** failures must be visible and retryable, never silent"_ — sync, not storage. There is no
+API call and no sync engine in `apps/mobile`, so NFR-9 cannot be judged in either direction yet.
+The strip is an early stand-in, and the debt register already says so: sync is "the second caller
+NFR-9 names, and it reports through the same `NoticeProvider`." **NFR-9's real exam arrives with
+[#69](https://github.com/tux1235/kairos/issues/69)**, alongside NFR-2's, where a failed write is
+routine rather than freakish — airplane mode, a tunnel, an expired token.
 
-**Setup.** Use the `preview` build (release-signed, so `run-as` is **not** available and the app's
-data directory is unreachable on an unrooted phone — this is why the disk is filled instead).
-Seed the realistic calendar first, and have the phone plugged in with `adb` reachable.
+**The logic was already covered.** `apps/mobile/test/write-failure.test.tsx` had seven tests
+through the real `catch` path, including the one that matters most — _"writes what the store holds
+now, not the payload that failed"_, the retry-resurrects-deleted-data bug. The genuine gap was the
+**priority order with two failures outstanding at once**, which no screen can provoke (the board
+reads the settings, the Settings screen writes them) and which no test covered. **That gap is now
+closed by a test rather than by a finger:** _"states the costliest of two outstanding failures, not
+the first to arrive"_, verified to fail when `ORDER` is inverted. Eight tests green.
 
-1. **Fill the volume.**
-
-   ```
-   adb shell df -h /data
-   adb shell "dd if=/dev/zero of=/sdcard/kairos-fill bs=1048576 count=4000"
-   adb shell "dd if=/dev/zero of=/sdcard/kairos-fill2 bs=1048576 count=200"   # top up
-   adb shell df -h /data      # repeat with smaller counts until Avail reads ~0
-   ```
-
-   Without a computer: record 4K video until the phone says storage is full — same effect.
-
-2. **`writeAppearance` alone.** Flip dark mode. → **Expect:** the strip says _"The appearance
-   choice could not be saved to this device."_
-3. **`writeSettings` on top of it.** Change a setting (week start, or the working-hours sheet).
-   → **Expect:** the same single strip, now reading _"Your settings could not be saved to this
-   device."_ **Not two strips.** This is the priority order doing its job.
-4. **`writeEvents` on top of both.** Edit an event. → **Expect:** one strip, now
-   _"Your calendar could not be saved to this device."_ Events outrank both.
-5. **It has no timer and does not dismiss.** Navigate to another tab, wait a minute, come back.
-   → **Expect:** still there. A toast that faded would be the NFR-9 failure this strip exists to
-   avoid.
-6. **Press Retry while the disk is still full.** → **Expect:** the strip stays, and still says
-   _calendar_. A strip that came back naming a _different_ store would mean `retryAll` is only
-   retrying one.
-7. **⚠️ The retry-writes-current-state check — the one worth doing carefully.** With the strip
-   still up, **delete an event**. Now free the disk:
-
-   ```
-   adb shell rm /sdcard/kairos-fill*
-   adb shell df -h /data
-   ```
-
-   Press **Retry**. → **Expect:** the strip clears, **and the deleted event does not come back.**
-   If it reappears, the retry wrote the stale payload it captured at failure time instead of
-   `latest.current`, and NFR-9's retry is actively destructive.
-
-8. **Force-quit and relaunch.** → **Expect:** the calendar matches what was on screen after the
-   retry — the deletion included. This is the half that proves the retry actually reached the disk
-   rather than only clearing the strip.
-9. **Both benches.** Repeat step 2 once on the night bench if the day bench was used throughout
-   (run 2 already saw both strips themed correctly, so this is a glance, not a full pass).
-
-**Cleanup:** `adb shell rm /sdcard/kairos-fill*` and confirm `df -h /data` shows the space back.
-
-**What counts as passed:** steps 2–4 each produce the named sentence, step 5 stays put, and
-**step 7 leaves the deleted event deleted**. Write what was seen next to the box — a tick with no
-sentence does not count (this list's opening line exists because of exactly that).
+**What remains unwitnessed, and is accepted:** that `AsyncStorage.setItem` genuinely raises when
+SQLite hits `setMaximumSize`. Everything downstream of the `catch` is proven; the trigger is
+inferred from the AsyncStorage source (`ReactDatabaseSupplier`, `BuildConfig.AsyncStorage_db_size`
+defaulting to 6 MB, no override in this repo). Not worth a device pass to settle.
 
 ### ~~3. Measured but never seen~~ — clear on run 1 (2026-09-09)
 

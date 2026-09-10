@@ -20,7 +20,7 @@ import SettingsScreen from '../app/settings';
 import { SettingsProvider } from '../src/calendar-settings';
 import { CalendarStoreProvider } from '../src/calendar-store';
 import { RemindersProvider } from '../src/reminder-scheduler';
-import { NoticeHost, NoticeProvider } from '../src/notices';
+import { NoticeHost, NoticeProvider, useNotices } from '../src/notices';
 import { HomeTimeZoneProvider } from '../src/home-time-zone';
 
 /** The zone `src/fixtures/calendar.ts` writes its instants against — see `test/screen.tsx`. */
@@ -177,6 +177,51 @@ describe('a write that did not land (NFR-9)', () => {
       title: string;
     }[];
     expect(stored.some((event) => event.title === 'Dentist')).toBe(false);
+  });
+
+  /**
+   * Two stores outstanding at once, which no screen can provoke on its own: the board reads the
+   * settings and the Settings screen writes them (`app/index.tsx`), so nothing writes both. The
+   * ordering lives in `NoticeHost` rather than in either store, so this is the one test here that
+   * reports through `useNotices` directly instead of through a screen.
+   *
+   * `settings` is reported **first** on purpose. If the strip went by arrival it would say
+   * `settings`; `ORDER` is what makes it say `calendar`, and reporting them in the wrong order is
+   * the only way to tell the two apart. The second assertion is the other half of the rule — one
+   * strip, not a stack of them saying the same thing about the device three times over.
+   */
+  it('states the costliest of two outstanding failures, not the first to arrive', async () => {
+    function ReportBoth() {
+      const { report } = useNotices();
+      return (
+        <button
+          onClick={() => {
+            report('settings', async () => false);
+            report('events', async () => false);
+          }}
+        >
+          Break both
+        </button>
+      );
+    }
+
+    render(
+      <SafeAreaProvider
+        initialMetrics={{ frame: { x: 0, y: 0, width: WIDTH, height: 800 }, insets: INSETS }}
+      >
+        <ThemeProvider initial="light" systemScheme="light">
+          <NoticeProvider>
+            <ReportBoth />
+            <NoticeHost />
+          </NoticeProvider>
+        </ThemeProvider>
+      </SafeAreaProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Break both' }));
+
+    expect(await screen.findByText(CALENDAR_FAILED)).toBeTruthy();
+    expect(screen.queryByText(SETTINGS_FAILED)).toBeNull();
   });
 
   it('states a settings failure in its own terms, not the calendar’s', async () => {
