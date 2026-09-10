@@ -96,6 +96,13 @@ export const notifications: NotificationsApi = {
   // row it cannot deliver.
   hasAlarmChannelSettings: Platform.OS === 'android',
 
+  // Android alone honours the flag, and it is worth being precise about why iOS does not: it is
+  // not that the alert fails, it is that it arrives in the ordinary voice. A critical alert —
+  // the one iOS notification that sounds through the ringer switch and Focus — needs an
+  // entitlement Apple grants case by case on written justification, and Kairos has not asked
+  // for one. Until it does, `alert` is the honest answer and the Settings screen states it.
+  alarmDelivery: Platform.OS === 'android' ? 'alarm' : 'alert',
+
   /**
    * Open the phone's own settings for the alarm channel.
    *

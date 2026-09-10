@@ -18,6 +18,7 @@ import {
 import type { WeekStart } from '@kairos/ui';
 import { useSettings } from '../src/calendar-settings';
 import { useReminders } from '../src/reminder-scheduler';
+import type { AlarmDelivery } from '../src/reminders';
 import { deviceTimeZone, useHomeTimeZone } from '../src/home-time-zone';
 
 /**
@@ -157,15 +158,36 @@ export default function SettingsScreen() {
               screen is still where a vibration switch, lock-screen visibility and a tone, if
               somebody wants one back, actually live.
 
-              Absent where there is no such screen. iOS files by category rather than channel and
-              a browser has neither, and a control that leads nowhere is worse than a missing one. */}
-          {reminders.canOpenAlarmSettings ? (
+              **The control is Android's alone.** iOS files by category rather than channel and
+              has no screen to open; a browser has neither. A control that leads nowhere is worse
+              than a missing one — so on iOS the row keeps its reading and loses its button.
+
+              **On iOS the reading is that there is no alarm here yet, and the note says what
+              happens instead.** The switch is still drawn on the event, on purpose — an alarm is
+              a fact about the event, not about the phone it was typed on — so the one thing this
+              screen owes an iPhone owner is that ticking it changes nothing they will hear. The
+              alerts still arrive; they arrive in the ordinary voice. Told here, in the ordinary
+              register of a settings row, rather than discovered at 07:00.
+
+              **Absent in a browser**, where nothing arrives at all: `none` has no reading to
+              give, and the Notifications row below already says alerts are kept with the event
+              and delivered on a phone. Saying it twice would not make it truer. */}
+          {reminders.alarmDelivery === 'none' ? null : (
             <Field label="Alarm">
               <Text variant="body" tone="muted">
-                Vibration, no sound
+                {ALARM_READING[reminders.alarmDelivery]}
               </Text>
-              <Button label="Open" variant="quiet" onPress={reminders.openAlarmSettings} />
+              {reminders.canOpenAlarmSettings ? (
+                <Button label="Open" variant="quiet" onPress={reminders.openAlarmSettings} />
+              ) : null}
             </Field>
+          )}
+          {reminders.alarmDelivery === 'alert' ? (
+            <Text variant="caption" tone="muted" style={styles.note}>
+              Ticking Alarm still schedules the event&rsquo;s alerts; they arrive as ordinary
+              notifications. Delivering them as an alarm needs a permission Apple grants case by
+              case.
+            </Text>
           ) : null}
 
           {/* Whether any of the above will be delivered at all. A row rather than a warning
@@ -249,6 +271,21 @@ const TIMED = { allDay: false } as const;
 const ALL_DAY = { allDay: true } as const;
 
 /** What the notifications row says, for each answer the OS can give that is not "ask me". */
+/**
+ * What an alarm does on this target, as a value the row can state (#49).
+ *
+ * `none` is not a key: a browser draws no row, so there is no reading to look up. Keeping it out
+ * of the map is what makes that a type error rather than an empty row if the guard above is ever
+ * dropped.
+ */
+const ALARM_READING: Record<Exclude<AlarmDelivery, 'none'>, string> = {
+  // The value, not the place. Kairos creates the channel silent, so this is ours to state.
+  alarm: 'Vibration, no sound',
+  // Names the platform on purpose. Somebody carrying both phones is the person most likely to
+  // read this row, and "not available" would not tell them what they actually want to know.
+  alert: 'Not on iPhone yet',
+};
+
 const PERMISSION_READING = {
   granted: 'On this device',
   denied: 'Blocked',

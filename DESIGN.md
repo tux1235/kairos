@@ -753,9 +753,33 @@ argument went with the sound: Kairos now creates the channel silent, so the valu
 state, and it is the fact worth the space — somebody who ticks Alarm expecting a noise must learn
 it here and not at 07:00. The control is unchanged, because the phone's own channel screen is
 still where a vibration switch, lock-screen visibility and a tone, if somebody wants one back,
-actually live. **It is absent where there is no such screen**: iOS files notifications by category
-rather than channel, and a browser has neither — a control that leads nowhere is worse than a
-missing one.
+actually live.
+
+**On iOS the row keeps its reading and loses its button**, because the two are answers to
+different questions. The button is a way into the phone's own channel screen, and iOS files
+notifications by category rather than channel — there is nothing to open, and a control that
+leads nowhere is worse than a missing one. The reading is a different matter: the per-event
+`Alarm` switch is drawn on **every** target, deliberately, because an alarm is a fact about the
+event and not about the phone it was typed on, and hiding the switch on one target would drop the
+flag the moment somebody edited that event there. The cost is a control that is stored and then
+not honoured, and a settings row is the ordinary place to say so. It reads **`Not on iPhone
+yet`**, with the caption beneath carrying what happens instead: the alerts still arrive, in the
+ordinary voice, and delivering them as an alarm needs a permission Apple grants case by case.
+
+Three decisions inside that reading are worth keeping:
+
+- **It names the platform rather than saying "not available".** Somebody carrying both phones is
+  the person most likely to read this row, and the useful fact is _which_ of their phones does it.
+- **It is muted body, not `danger`.** This is the ordinary state of the feature on that target,
+  the same register as the Notifications row stating a permission — not a failure. `danger` in
+  this world is a **failed** member, and nothing here has failed.
+- **The caption is not an apology and makes no promise.** It says what arrives instead, so the
+  reader knows their reminder is not lost, and it names the reason without implying a date.
+  `yet` is the whole of the forward-looking claim, and it is the owner's.
+
+**The row is absent in a browser**, where nothing arrives at all. That is a different answer from
+iOS rather than a quieter one: there is no reading to give, and the Notifications row already says
+alerts are kept with the event and delivered on a phone. Saying it twice would not make it truer.
 
 Four groups divided by rule and not by heading, which is how this world separates one thing from
 another: the calendar's shape (first day of week, working hours, week numbers), reminders,

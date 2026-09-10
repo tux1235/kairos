@@ -239,14 +239,29 @@ describe('the alarm row (#49)', () => {
     expect(screen.getByText('Vibration, no sound')).toBeTruthy();
   });
 
-  it('is absent where there is no such screen', () => {
-    // iOS files notifications by category rather than channel and a browser has neither. A
-    // control that leads nowhere is worse than a missing one — the reasoning that keeps month
-    // density off this screen, applied to a platform instead of a place.
+  it('keeps its reading and loses its button on iOS', () => {
+    // The switch is drawn on the event on every target, because an alarm is a fact about the
+    // event and not about the phone it was typed on. So on iOS the flag is stored and then not
+    // honoured, and this row is the only place that says so — the alerts still arrive, in the
+    // ordinary voice. The button goes because iOS files by category rather than channel and has
+    // no screen to open; a control that leads nowhere is worse than a missing one.
+    renderScreen(<SettingsScreen />, 1280, DEFAULT_SETTINGS, 'granted', false, undefined, 'alert');
+
+    expect(screen.getByText('Not on iPhone yet')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open' })).toBeNull();
+    // And the note says what happens instead, so the row is not read as the feature failing.
+    expect(screen.getByText(/arrive as ordinary notifications/i)).toBeTruthy();
+  });
+
+  it('is absent in a browser, where nothing arrives at all', () => {
+    // `none` is a different answer from `alert`, not a quieter one: there is no reading to give
+    // because nothing is delivered, and the Notifications row already says alerts are kept with
+    // the event and delivered on a phone. Saying it twice would not make it truer.
     renderScreen(<SettingsScreen />);
 
     expect(screen.queryByRole('button', { name: 'Open' })).toBeNull();
     expect(screen.queryByText('Vibration, no sound')).toBeNull();
+    expect(screen.queryByText('Not on iPhone yet')).toBeNull();
   });
 });
 

@@ -9,7 +9,7 @@ import { RemindersProvider } from '../src/reminder-scheduler';
 import { NoticeProvider } from '../src/notices';
 import { HomeTimeZoneProvider } from '../src/home-time-zone';
 import type { CalendarSettings } from '../src/settings-storage';
-import type { ReminderPermission } from '../src/reminders';
+import type { AlarmDelivery, ReminderPermission } from '../src/reminders';
 
 /** Roughly a notched phone: the screen reads `insets.top`, so it cannot be zero everywhere. */
 const INSETS = { top: 47, left: 0, right: 0, bottom: 34 };
@@ -46,6 +46,10 @@ const FIXTURE_TIME_ZONE = 'Europe/Zagreb';
  * meets unless it says otherwise. It is also told whether this platform has an alarm-sound
  * screen, which under jsdom is always `false` and is therefore the one capability a test cannot
  * reach by any other route.
+ *
+ * `alarmDelivery` is the third of those and defaults *from* the second, so that the two Android
+ * capabilities move together and only a test about iOS — the one target with a channel screen it
+ * cannot open and an alarm it cannot sound — has to name it.
  */
 export function renderScreen(
   ui: ReactElement,
@@ -54,6 +58,7 @@ export function renderScreen(
   permission: ReminderPermission = 'undetermined',
   canOpenAlarmSettings = false,
   homeTimeZone = FIXTURE_TIME_ZONE,
+  alarmDelivery: AlarmDelivery = canOpenAlarmSettings ? 'alarm' : 'none',
 ) {
   setViewportWidth(width);
   return render(
@@ -68,6 +73,7 @@ export function renderScreen(
                 <RemindersProvider
                   initialPermission={permission}
                   canOpenAlarmSettings={canOpenAlarmSettings}
+                  alarmDelivery={alarmDelivery}
                 >
                   {ui}
                 </RemindersProvider>
