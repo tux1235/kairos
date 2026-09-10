@@ -87,17 +87,14 @@ and the failure strip, both closed on 2026-09-10.
 to Dev B, but it lives in `apps/mobile`; the decision to delay the dogfood until sync exists
 (see Current phase) makes #69 the item P2 now turns on.
 
-1. `[P2][FR-10]` **FR-10's client half** — import and export surfaced in the app. The codecs and
-   both endpoints are merged (#61, #70) and nothing in `apps/mobile` calls them, so there is still
-   nothing a dogfooder can touch.
-2. `[P2][NFR-2]` **[#69](https://github.com/tux1235/kairos/issues/69) — WatermelonDB schema,
+1. `[P2][NFR-2]` **[#69](https://github.com/tux1235/kairos/issues/69) — WatermelonDB schema,
    PowerSync client SDK, and `event-storage.ts`'s AsyncStorage blob swapped for local CRUD through
    the synced store.** **This is the phase's critical path**, and it cannot start until Dev B has a
    live PowerSync project. It also brings NFR-9's real test with it.
-3. `[P2]` **The first iOS build this repo has ever produced**, now the Apple enrolment is active.
+2. `[P2]` **The first iOS build this repo has ever produced**, now the Apple enrolment is active.
    Expect a build, not a pass — nothing here has compiled for iOS once. Then `eas credentials`,
    and device UDIDs or TestFlight before anyone can dogfood on a phone.
-4. `[P1][FR-4]` **Wire `home_tz` to the account.** `/v1/me` is **merged** (#57); the client half is
+3. `[P1][FR-4]` **Wire `home_tz` to the account.** `/v1/me` is **merged** (#57); the client half is
    a fetch and a piece of state inside `HomeTimeZoneProvider` and **no consumer moves**. Blocked
    on an auth session and generated types, neither of which is Dev A's.
 
@@ -108,10 +105,20 @@ accepted Android's default on 2026-09-10.** A flat white silhouette on transpare
 wants and this geometry could produce one, but the default reads fine and is not worth a build;
 revisit only if a dogfooder mistakes an alert for another app's.
 
-**Smaller, open:** whether `modules/alarm-channel` still earns being native now DND is accepted as-is
-(checklist §1); and `app.json`'s `owner: kairos_dev` (the Expo org transfer) is **sitting uncommitted in the
-owner's working tree** — it belongs on `main` before the next EAS build, or that build lands in a
-personal account.
+**`[P2][FR-10]` FR-10's client half is blocked, not next — [#72](https://github.com/tux1235/kairos/issues/72).**
+The codecs and both endpoints are merged (#61, #70) and nothing in `apps/mobile` calls them, so
+there is still nothing a dogfooder can touch — but it cannot be built as it stands. **Import would
+silently destroy recurrence** (`ics-import.ts` returns an `rrule`; the client store has no
+recurrence field at all, and every real `.ics` carries `RRULE`s). **Export would silently drop
+every reminder** (`alerts[]`/`alarm` have no server-model equivalent; `VALARM` is a
+`services/integrations` change, so Dev B's). **`all_day`'s wire meaning is still unratified** — see
+Open decisions — and export has to pick one. The API route is dead until sync exists besides: the
+endpoints serve Postgres, the client's events are in AsyncStorage. **Blocked on #69**, same as
+everything else this phase.
+
+**Smaller, open:** whether `modules/alarm-channel` still earns being native now DND is accepted
+as-is (checklist §1). **`app.json`'s `owner: kairos_dev` is done** — it landed in #65 (`1273f1c`),
+not sitting in a working tree; the note that said otherwise was stale.
 
 **Three clauses of FR-6 are deferred for reasons, not for time**, each with an issue and each
 still needing a phase: [#42](https://github.com/tux1235/kairos/issues/42) quiet hours (needs a
