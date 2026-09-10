@@ -39,8 +39,9 @@ research (3 apps each, human task); ADR-001/002/004 written but **not ratified**
 | Platform   | Dev B | **P1 — `/v1/me` merged (#57).** Auth middleware not started; #39 held for review                                                                                                                    | Dev C's re-review on #39; a human with live credentials to apply `0002`+`0003`                               |
 | Scheduling | Dev C | **P1 done; P2 has a first pass on `main`**, test-first and fully covered                                                                                                                            | Nothing — the queue is thin, which is a staffing question                                                    |
 
-**⚠️ Dev B has not started P2, and that is the real P2 blocker** — no PowerSync, no WatermelonDB,
-no ICS, and `apps/mobile` makes zero network calls. See Open decisions.
+**P2 has started for Dev B: [#61](https://github.com/tux1235/kairos/pull/61)** (ICS export, the
+encoder half of FR-10 — `services/integrations`). No PowerSync/WatermelonDB yet, and
+`apps/mobile` still makes zero network calls — see Open decisions on NFR-2.
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C has no GitHub account** — the owner
 holds that role and signs frozen-surface changes in person, as on #57. `.github/CODEOWNERS` still
@@ -99,6 +100,10 @@ is not in FR-6** (SSD §5.1).
 3. `[P1]` **Generate API types from `openapi.yaml`** into `packages/contracts/src/types.ts` — a
    frozen surface, so it needs sign-off rather than being built unprompted. The breaking-change
    diff half is done and in CI.
+4. `[P2][FR-10]` **ICS export, first slice — [#61](https://github.com/tux1235/kairos/pull/61).**
+   New package `services/integrations`: one `StoredEvent` to one `VEVENT`/`VCALENDAR`, `TZID`+local
+   time rather than a bare UTC instant (load-bearing across a DST boundary for `RRULE`). No route
+   yet, encoder only; import and a serving endpoint are the next two issues on this line.
 
 **Scheduling (Dev C)** — all three P2 items have a first pass on `main`, test-first and fully
 covered. [#31](https://github.com/tux1235/kairos/issues/31) settled the wiring question:
