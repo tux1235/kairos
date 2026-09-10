@@ -22,6 +22,7 @@ servers:
 
 tags:
   - name: system
+  - name: me
   - name: calendars
   - name: events
   - name: schedule-jobs
@@ -38,6 +39,36 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Health' }
+
+  /v1/me:
+    get:
+      tags: [me]
+      operationId: getMe
+      summary: The signed-in caller's own profile (FR-1)
+      description: |
+        Unblocks Dev A's P1 exit: the client needs `home_tz` to render the calendar in the
+        signed-in user's own zone instead of the seed fixture's. Row Level Security
+        (`app_user_select_own`, `packages/db/migrations/0002_rls_policies.sql`) is the
+        authorisation boundary, same as every other endpoint here.
+
+        `404` when the caller is signed in but has no `app_user` row yet — `0002`'s own comment
+        says the row is created by the client on first sign-in, not by a database trigger, so a
+        brand-new account can reach here first. Decided, not left open (Dev A's review, #57): the
+        server would hand back the column default (`'UTC'`) as a confidently wrong answer, and
+        only the client knows the device's zone at sign-up — auto-creating here would be worse
+        than `404`.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/User' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
 
   /v1/calendars:
     get:
@@ -233,6 +264,26 @@ components:
         title: { type: string }
         status: { type: integer }
         detail: { type: string }
+
+    User:
+      description: |
+        Mirrors `app_user` (`packages/db/migrations/0001_init.sql`), minus `working_hours` —
+        deliberately left off (Dev A's review, #57): the column is per-weekday time-of-day
+        arrays, `packages/ui`'s `WorkingHours` (FR-15) is one civil-hour range, and freezing
+        either shape into the contract before the two are reconciled would be premature.
+        `home_tz` doesn't need it to ship.
+      type: object
+      required: [id, email, home_tz, tier]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        display_name: { type: [string, 'null'] }
+        home_tz:
+          type: string
+          description: IANA time zone id — never a naive local time (CLAUDE.md §3).
+        tier:
+          type: string
+          enum: [free, personal, lifetime, organisation, institution]
 
     Calendar:
       type: object

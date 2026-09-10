@@ -20,6 +20,7 @@ export interface FakePostgrest {
   url: string;
   calendars: Row[];
   events: Row[];
+  users: Row[];
   close(): Promise<void>;
 }
 
@@ -50,9 +51,11 @@ async function readBody(req: IncomingMessage): Promise<unknown> {
 export async function startFakePostgrest(
   seedCalendars: Row[],
   seedEvents: Row[],
+  seedUsers: Row[] = [],
 ): Promise<FakePostgrest> {
   const calendars = seedCalendars.map((row) => ({ ...row }));
   const events = seedEvents.map((row) => ({ ...row }));
+  const users = seedUsers.map((row) => ({ ...row }));
 
   const ownsCalendar = (calendarId: unknown, sub: string) =>
     calendars.some((row) => row.id === calendarId && row.owner_id === sub);
@@ -76,11 +79,13 @@ export async function startFakePostgrest(
         .map(([key, value]) => [key, /^eq\.(.*)$/.exec(value)?.[1]] as const)
         .filter((pair): pair is [string, string] => pair[1] !== undefined);
 
-      const rows = table === 'calendar' ? calendars : events;
+      const rows = table === 'calendar' ? calendars : table === 'app_user' ? users : events;
       const scoped =
         table === 'calendar'
           ? calendars.filter((row) => row.owner_id === sub)
-          : events.filter((row) => ownsCalendar(row.calendar_id, sub));
+          : table === 'app_user'
+            ? users.filter((row) => row.id === sub)
+            : events.filter((row) => ownsCalendar(row.calendar_id, sub));
       const matching = (candidates: Row[]) =>
         candidates.filter((row) => eqFilters.every(([key, value]) => String(row[key]) === value));
 
@@ -134,6 +139,7 @@ export async function startFakePostgrest(
     url: `http://127.0.0.1:${address.port}`,
     calendars,
     events,
+    users,
     close: () => new Promise((resolve, reject) => server.close((e) => (e ? reject(e) : resolve()))),
   };
 }

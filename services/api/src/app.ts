@@ -2,11 +2,15 @@ import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import {
   createInMemoryEventStore,
   createSupabaseEventStore,
+  createInMemoryUserStore,
+  createSupabaseUserStore,
   seedCalendars,
   seedEvents,
+  seedUser,
   type EventInput,
   type EventPatch,
   type EventStore,
+  type UserStore,
 } from '@kairos/db';
 import type { SolveRequest, ValidateResult } from '@kairos/contracts';
 
@@ -214,6 +218,16 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     return createSupabaseEventStore(supabaseUrl, supabaseAnonKey, token);
   }
 
+  const devUserStore = createInMemoryUserStore(seedUser);
+
+  // Same selection rule as storeFor, for the one table storeFor doesn't cover.
+  function userStoreFor(request: FastifyRequest): UserStore | undefined {
+    if (supabaseUrl === undefined || supabaseAnonKey === undefined) return devUserStore;
+    const token = bearerToken(request.headers.authorization);
+    if (token === undefined) return undefined;
+    return createSupabaseUserStore(supabaseUrl, supabaseAnonKey, token);
+  }
+
   app.get('/health', async () => {
     const [solver, database] = await Promise.all([
       checkSolver(solverUrl),
@@ -226,6 +240,22 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       version: API_VERSION,
       dependencies: { solver, database },
     };
+  });
+
+  // FR-1: exposes the signed-in caller's own home_tz, the piece Dev A's client needs to render
+  // the calendar in the right zone instead of the seeded fixture's. See user-store.ts for the
+  // open question this leaves for the caller-has-no-app_user-row-yet case.
+  app.get('/v1/me', async (request, reply) => {
+    const store = userStoreFor(request);
+    if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+
+    try {
+      const result = await store.getCurrentUser();
+      if (!result.ok) return reply.code(404).send(problem('Not found', 404));
+      return { data: result.value };
+    } catch {
+      return reply.code(502).send(problem('Database unavailable', 502));
+    }
   });
 
   app.get('/v1/calendars', async (request, reply) => {
