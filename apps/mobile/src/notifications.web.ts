@@ -21,6 +21,6 @@ export const notifications: NotificationsApi = {
   replaceScheduled: async () => {},
   // No channels, so no channel settings, so no row on the Settings screen offering to open one
   // (#49). The browser cannot sound an alarm any more than it can raise a notification.
-  hasAlarmSoundSettings: false,
-  openAlarmSoundSettings: async () => {},
+  hasAlarmChannelSettings: false,
+  openAlarmChannelSettings: async () => {},
 };

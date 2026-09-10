@@ -214,17 +214,18 @@ describe('whether an alert will arrive at all (FR-6)', () => {
   });
 });
 
-describe('the alarm sound (#49)', () => {
+describe('the alarm row (#49)', () => {
   /** The phone's own screen, reached from here. `renderScreen`'s last argument is the platform. */
   const withScreen = (ui: Parameters<typeof renderScreen>[0]) =>
     renderScreen(ui, 1280, DEFAULT_SETTINGS, 'granted', true);
 
-  it('names where the answer lives rather than pretending to hold it', () => {
-    // Kairos does not own the alarm's sound — the channel does, and Android's own settings for
-    // that channel already offer the whole ringtone library. So the reading is a place.
+  it('says an alarm is silent, which is the opposite of what the word promises', () => {
+    // The row used to name a *place* — the phone's settings — because the sound was the phone's
+    // and this app did not hold it. Kairos now creates the channel silent, so the value is ours
+    // to state, and somebody who ticks Alarm expecting a noise has to learn it here.
     withScreen(<SettingsScreen />);
 
-    expect(screen.getByText('In the phone’s settings')).toBeTruthy();
+    expect(screen.getByText('Vibration, no sound')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Open' })).toBeTruthy();
   });
 
@@ -235,7 +236,7 @@ describe('the alarm sound (#49)', () => {
 
     // Nothing comes back and nothing is stored: what the user changes on that screen belongs to
     // the channel. That the intent is sent at all is a device-pass line, not a jsdom one.
-    expect(screen.getByText('In the phone’s settings')).toBeTruthy();
+    expect(screen.getByText('Vibration, no sound')).toBeTruthy();
   });
 
   it('is absent where there is no such screen', () => {
@@ -245,7 +246,7 @@ describe('the alarm sound (#49)', () => {
     renderScreen(<SettingsScreen />);
 
     expect(screen.queryByRole('button', { name: 'Open' })).toBeNull();
-    expect(screen.queryByText('In the phone’s settings')).toBeNull();
+    expect(screen.queryByText('Vibration, no sound')).toBeNull();
   });
 });
 
