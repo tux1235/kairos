@@ -45,22 +45,22 @@ streams:
       - SELECT * FROM calendar WHERE owner_id = auth.user_id()
 
       - SELECT * FROM event
-         WHERE calendar_id IN (SELECT id FROM calendar WHERE owner_id = auth.user_id())
+        WHERE calendar_id IN (SELECT id FROM calendar WHERE owner_id = auth.user_id())
 
       # event_exception and participant carry no calendar_id of their own, so both scope three
       # tables deep. That validated on the live instance; if a future PowerSync edition tightens
       # the join limit, the fallback is to denormalise a calendar_id onto both tables (additive
       # migration, but packages/db is a frozen surface — CLAUDE.md §2).
       - SELECT * FROM event_exception
-         WHERE event_id IN (
-           SELECT event.id FROM event
-             JOIN calendar ON calendar.id = event.calendar_id
-            WHERE calendar.owner_id = auth.user_id()
-         )
+        WHERE event_id IN (
+        SELECT event.id FROM event
+        JOIN calendar ON calendar.id = event.calendar_id
+        WHERE calendar.owner_id = auth.user_id()
+        )
 
       - SELECT * FROM participant
-         WHERE event_id IN (
-           SELECT event.id FROM event
-             JOIN calendar ON calendar.id = event.calendar_id
-            WHERE calendar.owner_id = auth.user_id()
-         )
+        WHERE event_id IN (
+        SELECT event.id FROM event
+        JOIN calendar ON calendar.id = event.calendar_id
+        WHERE calendar.owner_id = auth.user_id()
+        )

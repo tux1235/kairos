@@ -1,0 +1,163 @@
+/**
+ * Between the row PowerSync replicates and the event the board draws.
+ *
+ * Two shapes exist for good reasons and neither should move to meet the other. `schema.ts`
+ * mirrors Postgres because PowerSync replicates columns verbatim; `StoredEvent` is what
+ * `@kairos/ui` renders. **Everything lossy or ambiguous about crossing between them is in this
+ * file**, and it is pure — no database, no clock — so the awkward cases are ordinary unit tests
+ * rather than something only a device can prove.
+ */
+import type { StoredEvent } from '../calendar-store';
+
+/** One replicated `event` row, as SQLite hands it back. Every column may be null (0001 allows). */
+export interface EventRow {
+  id: string;
+  calendar_id: string | null;
+  title: string | null;
+  start_utc: string | null;
+  end_utc: string | null;
+  tz: string | null;
+  all_day: number | null;
+  location: string | null;
+  notes: string | null;
+}
+
+/** The local-only sidecar carrying what the server has no column for. */
+export interface EventLocalRow {
+  id: string;
+  alerts: string | null;
+  alarm: number | null;
+}
+
+/**
+ * Parse a replicated timestamp to a UTC instant in milliseconds.
+ *
+ * **This is the seam where calendar bugs live, so it is deliberately strict about one thing:
+ * a timestamp with no zone is read as UTC, never as device-local.** `0001_init.sql` stores
+ * `timestamptz` and every value crossing this boundary is an absolute instant (SSD §6.4); a
+ * naive read would shift every event by the device's offset, which is the failure the SSD names
+ * as the single most common source of calendar bugs and is invisible in any zone that happens
+ * to be UTC when you test it.
+ *
+ * Two spellings arrive in practice — `2026-09-11T09:00:00Z` and Postgres's own
+ * `2026-09-11 09:00:00+00` — and both mean the same instant. `null` for anything unparseable,
+ * so a corrupt row is dropped by the caller rather than drawn at the epoch.
+ */
+export function parseInstant(value: string | null): number | null {
+  if (value === null) return null;
+  const trimmed = value.trim();
+  if (trimmed === '') return null;
+  // Postgres separates date and time with a space; ISO-8601 wants `T`.
+  const isoish = trimmed.replace(' ', 'T');
+  // A bare `+00` is a valid Postgres offset and not a valid ISO one; `Date.parse` rejects it.
+  const zoned = /([+-]\d{2})$/.test(isoish) ? `${isoish}:00` : isoish;
+  // No zone marker at all: say UTC rather than letting the runtime assume local.
+  const explicit = /(Z|[+-]\d{2}:\d{2})$/.test(zoned) ? zoned : `${zoned}Z`;
+  const ms = Date.parse(explicit);
+  return Number.isNaN(ms) ? null : ms;
+}
+
+/** A UTC instant as the ISO-8601 text the `event` column takes. */
+export function formatInstant(ms: number): string {
+  return new Date(ms).toISOString();
+}
+
+/**
+ * The alerts array, or `[]` for anything that is not one.
+ *
+ * The column is a JSON string written by this app, so malformed content means the row was
+ * damaged rather than that the user has an unusual reminder. `[]` loses a reminder and keeps the
+ * event; throwing would lose the event too, which is the worse of the two.
+ */
+export function parseAlerts(value: string | null): number[] {
+  if (value === null) return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (entry): entry is number => typeof entry === 'number' && Number.isFinite(entry),
+    );
+  } catch {
+    return [];
+  }
+}
+
+/**
+ * A replicated row plus its local sidecar, as the board's event.
+ *
+ * `null` when the row cannot be drawn — no start, no end, or an unparseable one. A calendar
+ * silently omitting an event is bad; drawing it at 1970 is worse, and the caller reports the
+ * count rather than swallowing it.
+ *
+ * `colour` comes from the owning `calendar` row, not the event: `0001_init.sql` puts colour on
+ * the calendar, and FR-4's colour-coding is per-calendar. The caller supplies it because it has
+ * the calendar in hand and this function will not query.
+ */
+export function toStoredEvent(
+  row: EventRow,
+  local: EventLocalRow | undefined,
+  colour: string,
+): StoredEvent | null {
+  const startMs = parseInstant(row.start_utc);
+  const endMs = parseInstant(row.end_utc);
+  if (startMs === null || endMs === null) return null;
+  return {
+    id: row.id,
+    title: row.title ?? '',
+    startMs,
+    endMs,
+    allDay: row.all_day === 1,
+    colour,
+    location: row.location ?? '',
+    notes: row.notes ?? '',
+    alerts: parseAlerts(local?.alerts ?? null),
+    alarm: local?.alarm === 1,
+  };
+}
+
+/** The columns of an `event` row this client writes. Server-owned ones are absent, not blank. */
+export interface EventWrite {
+  id: string;
+  calendar_id: string;
+  title: string;
+  start_utc: string;
+  end_utc: string;
+  tz: string;
+  all_day: number;
+  location: string;
+  notes: string;
+}
+
+/**
+ * The board's event as the row to write.
+ *
+ * `tz` is passed in rather than read from the event because `StoredEvent` has no zone — the
+ * board works in instants — and the column is `NOT NULL`. The caller's answer is the home zone
+ * (`useHomeTimeZone`), which is what authoring in the app means.
+ *
+ * `rrule`, `url`, `busy_status`, `etag` and both timestamps are left to their `0001` defaults or
+ * to whatever already replicated: this client cannot author a recurring event yet (FR-5 is the
+ * editor's, not the store's) and must not overwrite a provider's `etag` with a blank.
+ */
+export function toEventWrite(event: StoredEvent, calendarId: string, tz: string): EventWrite {
+  return {
+    id: event.id,
+    calendar_id: calendarId,
+    title: event.title,
+    start_utc: formatInstant(event.startMs),
+    end_utc: formatInstant(event.endMs),
+    tz,
+    all_day: event.allDay ? 1 : 0,
+    location: event.location,
+    notes: event.notes,
+  };
+}
+
+/** The local-only sidecar for an event. Always written with it, so the two never disagree. */
+export function toLocalWrite(event: StoredEvent): EventLocalRow {
+  return {
+    id: event.id,
+    alerts: JSON.stringify(event.alerts),
+    alarm: event.alarm ? 1 : 0,
+  };
+}

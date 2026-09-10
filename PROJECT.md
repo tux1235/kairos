@@ -34,8 +34,8 @@ critical path to P2 is therefore the sync line, not the checklist.**
 **Its server half is now done.** The Supabase schema is applied and PowerSync is live and
 replicating (both 2026-09-10, by the owner at the dashboards — see Dev B below for what that
 turned up). **The critical path is now [#69](https://github.com/tux1235/kairos/issues/69) alone**,
-the WatermelonDB + client-SDK half in `apps/mobile` (Dev A), which has a live instance to connect
-to for the first time. Everything else on the P2 board can finish in parallel and still not close
+the client-SDK half in `apps/mobile` (Dev A), which has a live instance to connect to for the
+first time. Everything else on the P2 board can finish in parallel and still not close
 the phase.
 
 **Still open from P0:** GitHub labels/milestones and branch protection unapplied; competitor
@@ -45,11 +45,11 @@ research (3 apps each, human task); ADR-001/002/004 written but **not ratified**
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                                                                                                                                                                                                                                                  | Blocked by                                                                                                                                                                         |
-| ---------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 — the device pass is clean.** Run 4 closed the alarm; NFR-1 passed on run 3; the notification icon and the failure strip both closed 2026-09-10. **What is left is code**: FR-10's client half, [#69](https://github.com/tux1235/kairos/issues/69) (**reopened 2026-09-10** — see below), and the new [#73](https://github.com/tux1235/kairos/issues/73) auth session | **Nothing external.** #69's PowerSync instance went live 2026-09-10, so the phase's critical path is now Dev A's own code. iOS has never been compiled once; `home_tz` waits on #73, not yet started |
-| Platform   | Dev B | **P1 — `/v1/me` merged (#57); #39 re-reviewed by Dev C and merged.** **P2**: ICS export/import + endpoints **merged** ([#70](https://github.com/tux1235/kairos/pull/70)). **2026-09-10: the live infrastructure exists at last** — migrations `0001`–`0003` applied and verified, PowerSync deployed and confirmed replicating. Both had been recorded as done while neither was true; see below | **Nothing.** The stream's P2 server work is complete. **No code review is outstanding anywhere.** |
-| Scheduling | Dev C | **P1 done; P2 has a first pass on `main`**, test-first and fully covered                                                                                                                                                                                                                | Nothing — the queue is thin, which is a staffing question                                                                                                                          |
+| Stream     | Owner | Status                                                                                                                                                                                                                                                                                                                                                                                           | Blocked by                                                                                                                                                                                           |
+| ---------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | Dev A | **P2 — the device pass is clean.** Run 4 closed the alarm; NFR-1 passed on run 3; the notification icon and the failure strip both closed 2026-09-10. **What is left is code**: FR-10's client half, [#69](https://github.com/tux1235/kairos/issues/69) (**reopened 2026-09-10** — see below), and the new [#73](https://github.com/tux1235/kairos/issues/73) auth session                       | **Nothing external.** #69's PowerSync instance went live 2026-09-10, so the phase's critical path is now Dev A's own code. iOS has never been compiled once; `home_tz` waits on #73, not yet started |
+| Platform   | Dev B | **P1 — `/v1/me` merged (#57); #39 re-reviewed by Dev C and merged.** **P2**: ICS export/import + endpoints **merged** ([#70](https://github.com/tux1235/kairos/pull/70)). **2026-09-10: the live infrastructure exists at last** — migrations `0001`–`0003` applied and verified, PowerSync deployed and confirmed replicating. Both had been recorded as done while neither was true; see below | **Nothing.** The stream's P2 server work is complete. **No code review is outstanding anywhere.**                                                                                                    |
+| Scheduling | Dev C | **P1 done; P2 has a first pass on `main`**, test-first and fully covered                                                                                                                                                                                                                                                                                                                         | Nothing — the queue is thin, which is a staffing question                                                                                                                                            |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C has no GitHub account** — the owner
 signs frozen-surface changes in person (as on #57 and #39). `.github/CODEOWNERS` carries real
@@ -60,7 +60,7 @@ decisions on the frozen-surface rule getting skipped four times regardless.
 isn't one. `storeFor`/`userStoreFor` (`services/api/src/app.ts`) already pass the caller's bearer
 token straight to Supabase and let RLS be the authorisation boundary, same as every store in
 `packages/db` — nothing here re-implements a check Postgres already makes. The actual gap is that
-nothing *creates* a token (`signInWithOtp`/`signInWithOAuth`), which is `apps/mobile` — opened
+nothing _creates_ a token (`signInWithOtp`/`signInWithOAuth`), which is `apps/mobile` — opened
 [#73](https://github.com/tux1235/kairos/issues/73) for Dev A rather than cross the seam, same
 split as #69. **Also found and reopened [#69](https://github.com/tux1235/kairos/issues/69):**
 closed as `COMPLETED` with no matching code anywhere in `apps/mobile` — a mistaken closure,
@@ -92,12 +92,23 @@ and the failure strip, both closed on 2026-09-10.
 to Dev B, but it lives in `apps/mobile`; the decision to delay the dogfood until sync exists
 (see Current phase) makes #69 the item P2 now turns on.
 
-1. `[P2][NFR-2]` **[#69](https://github.com/tux1235/kairos/issues/69) — WatermelonDB schema,
+1. `[P2][NFR-2]` **[#69](https://github.com/tux1235/kairos/issues/69) — device sync schema,
    PowerSync client SDK, and `event-storage.ts`'s AsyncStorage blob swapped for local CRUD through
-   the synced store.** **This is the phase's critical path and it is now fully unblocked** — the
-   live PowerSync instance exists as of 2026-09-10 and Dev A has the connection secret. Nothing
-   external is in the way; what is left is the code. It also brings NFR-9's real test with it.
-   **Reopened 2026-09-10** — was closed as completed with none of the code present.
+   the synced store.** **Half done 2026-09-10.** The device schema, the pure row↔event mapping,
+   the connector and the database handle are on `main` with 19 unit tests
+   (`apps/mobile/src/sync/`). **ADR-002 was amended in the same PR:** it named WatermelonDB
+   alongside PowerSync, and the two do not compose — PowerSync's RN SDK ships its own SQLite and
+   its own reactive queries, so pairing them meant hand-bridging two local databases, which is the
+   hand-built sync ADR-002 exists to avoid. **The amendment is proposed, not signed** — it needs
+   Dev B and Dev C.
+
+   **What is left, and why it stopped there:** swapping `calendar-store.tsx` off
+   `event-storage.ts` needs two things this session did not have. The connector cannot
+   authenticate without a Supabase session ([#73](https://github.com/tux1235/kairos/issues/73)),
+   and the test harness runs in jsdom on the web target, where neither `op-sqlite` (native) nor
+   `@powersync/web` (wa-sqlite WASM) runs — so the swap as written would trade 180 green tests for
+   none. **That harness question is the real next decision**, not more sync code.
+
 2. `[P1][FR-1]` **[#73](https://github.com/tux1235/kairos/issues/73) — the auth session itself:**
    sign-in calling `signInWithOtp`/`signInWithOAuth`, the callback, secure token storage, and
    attaching the bearer token to every `services/api` call. **New 2026-09-10** — this was previously
@@ -154,7 +165,7 @@ is not in FR-6** (SSD §5.1).
    is live; magic link and Google both work. What reads as "no auth middleware" isn't one:
    `storeFor`/`userStoreFor` already pass the caller's bearer token straight to Supabase and let RLS
    (`0002`+`0003`) be the authorisation boundary, same as every other store in `packages/db`. The
-   actual gap — nothing calls `signInWithOtp`/`signInWithOAuth` to *create* a token — is
+   actual gap — nothing calls `signInWithOtp`/`signInWithOAuth` to _create_ a token — is
    `apps/mobile`, opened as [#73](https://github.com/tux1235/kairos/issues/73) rather than crossed
    into. Apple Sign-In is the same story, provider already configured.
 2. `[P1][NFR-10]` ~~**Apply `0002` + `0003` to the live project.**~~ **Done 2026-09-10 — and
@@ -176,7 +187,7 @@ is not in FR-6** (SSD §5.1).
    drafted file turned out to be unusable twice over.** It was written as `bucket_definitions:`,
    which the edition-3 instance does not accept; and two of its data queries joined
    `event_exception`/`participant` through `event` → `calendar`, which old-style Sync Rules cannot
-   do at all (*"Must SELECT from a single table"*). **Rewritten as Sync Streams**, which support
+   do at all (_"Must SELECT from a single table"_). **Rewritten as Sync Streams**, which support
    joins and subqueries — now `infra/powersync/sync-streams.yaml`, validated and deployed against
    the live instance. **Replication is confirmed flowing, not merely connected:** three probe rows
    produced three replicated operations in the instance metrics. **The client connection secret
@@ -210,7 +221,7 @@ on. **Nothing is now blocked on Dev C.**
 
 ## Open decisions needing all three
 
-- **SSD §7's Dev B P2 line names client-only work (WatermelonDB schema, local event CRUD through
+- **SSD §7's Dev B P2 line names client-only work (the client sync schema, local event CRUD through
   sync) that CLAUDE.md §1 reserves to `apps/mobile` — Dev A's directory alone.** Resolved
   practically for 2026-09-10: Dev B built only what's legitimately Dev B's (ICS import,
   PowerSync's server-side sync streams) and opened
@@ -484,10 +495,20 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
   floats ~58dp above the bottom edge rather than sitting on it; **item 2 on the device-pass
   checklist**, a judgement call rather than a defect. And **only device storage reports**: when the sync layer arrives it is the second
   caller NFR-9 names, and it reports through the same `NoticeProvider` rather than a new surface.
-- **The stored calendar is a JSON blob, which is not what ADR-002 says the client's store is.**
-  ADR-002 names local SQLite (WatermelonDB) with PowerSync reconciling. The blob is deliberate — a
-  schema for a sync engine that is not here would be a guess — and the interface
-  (`save`/`remove`/`find`) is what survives the swap. Re-read ADR-002 when sync actually starts.
+- **The stored calendar is still a JSON blob, and now the SQLite schema it should be sits beside
+  it unused.** `apps/mobile/src/sync/` landed 2026-09-10 — schema, mapping, connector — but
+  `calendar-store.tsx` still reads and writes `event-storage.ts`. **Two things block the swap and
+  neither is sync code:** the connector has no session to authenticate with (#73), and the whole
+  180-test suite runs in jsdom on the web target, where the native `op-sqlite` cannot load and
+  `@powersync/web`'s wa-sqlite WASM has never been tried. The interface (`save`/`remove`/`find`)
+  is still what survives the swap; the harness decision has to come first.
+- **⚠️ Reminders cannot sync, under any local database, and this is a schema gap not a client
+  one.** `alerts[]` and `alarm` (FR-6) have no column in `0001_init.sql` — the same gap that would
+  make FR-10's export drop every reminder. They live in a PowerSync **local-only** table
+  (`schema.ts`), which keeps them on the device that set them rather than dropping them silently.
+  **The cost lands in the dogfood:** a reminder set on the phone will not appear on a second
+  device. Closing it means `alerts`/`alarm` columns on `event` — a migration, so `packages/db`,
+  so Dev B's and all three signatures (CLAUDE.md §2). Not done unprompted.
 - **~~The appearance choice does not survive a restart~~ — done.** `AppearanceProvider`
   (`apps/mobile/src/appearance.tsx`) reads it off the device and hands it to `ThemeProvider` as
   `initial`; the provider reports a new choice through `onPreferenceChange` and still holds no
@@ -896,7 +917,7 @@ Migrations are Dev B's alone. Nobody but Dev A creates a `Button`.
 
 - **P0** With A & C: scaffold, GitHub config, ADRs; own CI/CD, branch protection, CODEOWNERS.
 - **P1** Supabase project, full schema migration, RLS policies, auth (magic link, Apple, Google), API skeleton generated from OpenAPI.
-- **P2 (critical)** Local event CRUD through sync, PowerSync configured, WatermelonDB schema, ICS import/export (FR-10).
+- **P2 (critical)** Local event CRUD through sync, PowerSync configured, client sync schema, ICS import/export (FR-10).
 - **P3 (lead)** Google Calendar two-way sync, Microsoft Graph, CalDAV; incremental sync tokens; invitation send/receive via iTIP (FR-8).
 - **P4** Job queue (pgmq / Graphile Worker), solver orchestration, groups/memberships/resources API, roster bulk CSV import.
 - **P5** Public link pages, published ICS feeds with versioning (D-3), notification service, invitation emails.

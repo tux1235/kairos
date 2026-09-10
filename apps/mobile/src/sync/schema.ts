@@ -1,0 +1,144 @@
+/**
+ * The device's SQLite schema (ADR-002, NFR-2).
+ *
+ * **These tables are not a design; they are a mirror.** PowerSync replicates Postgres rows into
+ * SQLite verbatim, so every column here exists because `packages/db/migrations/0001_init.sql`
+ * has it, spelled the way Postgres spells it — `start_utc`, not `startMs`. The app's own shape
+ * (`StoredEvent`) is a different thing and `mapping.ts` converts between them. Changing a name
+ * here to suit the UI would silently stop that column syncing.
+ *
+ * Five of the six Tier 0 tables. `account_connection` is deliberately absent: it carries OAuth
+ * tokens, never reaches the client, and no sync stream selects it
+ * (`infra/powersync/sync-streams.yaml`, SSD §12.2).
+ *
+ * **Types are SQLite's three, not Postgres's.** PowerSync has `text`, `integer` and `real` and
+ * nothing else, so `timestamptz` arrives as ISO-8601 text, `boolean` as 0/1, and `jsonb` as a
+ * JSON string. That is the wire format, not a lossy choice — but it does mean nothing here can
+ * be compared or sorted as a date without going through `mapping.ts` first.
+ */
+import { column, Schema, Table } from '@powersync/react-native';
+
+/**
+ * `id` is implicit on every PowerSync table — always present, always text, always the primary
+ * key — so it is never declared below. `0001_init.sql` makes all six ids `uuid`; SQLite has no
+ * uuid type and PowerSync carries them as text, which round-trips exactly.
+ */
+const app_user = new Table({
+  email: column.text,
+  display_name: column.text,
+  home_tz: column.text,
+  /** `{"mon": [["09:00","17:00"]], ...}` as a JSON string — wall-clock, deliberately (0001). */
+  working_hours: column.text,
+  tier: column.text,
+  created_at: column.text,
+  updated_at: column.text,
+});
+
+const calendar = new Table({
+  owner_id: column.text,
+  account_connection_id: column.text,
+  source: column.text,
+  name: column.text,
+  colour: column.text,
+  /** Postgres `boolean` → 0/1. */
+  visible: column.integer,
+  writable: column.integer,
+  created_at: column.text,
+  updated_at: column.text,
+});
+
+const event = new Table(
+  {
+    calendar_id: column.text,
+    title: column.text,
+    /** UTC instant as ISO-8601 text. Never a naive local time — SSD §6.4, and the reason `tz`
+     *  is a separate column rather than an offset baked into these. */
+    start_utc: column.text,
+    end_utc: column.text,
+    /** IANA zone id the event was authored in. `NOT NULL` server-side. */
+    tz: column.text,
+    all_day: column.integer,
+    rrule: column.text,
+    location: column.text,
+    notes: column.text,
+    url: column.text,
+    busy_status: column.text,
+    /** Provider concurrency token. Mirrored, not owned (SSD §6.6). */
+    etag: column.text,
+    created_at: column.text,
+    updated_at: column.text,
+  },
+  {
+    /** Mirrors `event_calendar_time_idx`. The board's every query is "this calendar, this
+     *  range", and on device that runs against SQLite rather than Postgres. */
+    indexes: { calendar_time: ['calendar_id', 'start_utc'] },
+  },
+);
+
+/**
+ * `geo` (Postgres `point`) is **not** mirrored. PowerSync replicates the scalar types above; a
+ * `point` has no SQLite equivalent and nothing in the client reads it — FR-6's arrival alerts,
+ * the only feature that would, are deferred (#43). Left out rather than carried as an
+ * unparseable string, so its absence is a decision someone can find.
+ */
+
+const event_exception = new Table({
+  event_id: column.text,
+  /** The original UTC instant being overridden (RFC 5545 RECURRENCE-ID), ISO-8601 text. */
+  recurrence_id: column.text,
+  override_payload: column.text,
+  cancelled: column.integer,
+  created_at: column.text,
+});
+
+const participant = new Table({
+  event_id: column.text,
+  user_id: column.text,
+  email: column.text,
+  role: column.text,
+  rsvp_status: column.text,
+  created_at: column.text,
+});
+
+/**
+ * **Local-only, because the server has nowhere to put it.**
+ *
+ * `alerts[]` and `alarm` are FR-6 fields the editor writes and no column in `0001_init.sql`
+ * accepts — the same gap PROJECT.md records against FR-10's export half, which would silently
+ * drop every reminder for exactly this reason. A local-only table keeps them on the device
+ * they were set on, which is honest, rather than syncing them into a column that does not exist
+ * or dropping them without saying so.
+ *
+ * **The cost is real and belongs in the dogfood:** a reminder set on the phone will not appear
+ * on a second device. Closing that needs `alerts`/`alarm` columns on `event`, which is a
+ * migration, which is `packages/db` — a frozen surface needing all three signatures (CLAUDE.md
+ * §2) and Dev B's to write. Not done here on purpose.
+ *
+ * Keyed by the event's own id, so the row is found without a join and disappears with the event.
+ */
+const event_local = new Table(
+  {
+    /** Signed minutes before `start_utc`, JSON-encoded (`alerts.ts`). */
+    alerts: column.text,
+    alarm: column.integer,
+  },
+  { localOnly: true },
+);
+
+export const schema = new Schema({
+  app_user,
+  calendar,
+  event,
+  event_exception,
+  participant,
+  event_local,
+});
+
+/** The five tables PowerSync replicates, in `0001_init.sql` order. `event_local` is not one. */
+export const SYNCED_TABLES = [
+  'app_user',
+  'calendar',
+  'event',
+  'event_exception',
+  'participant',
+] as const;

@@ -1,0 +1,194 @@
+/**
+ * Crossing between a replicated row and a drawable event (ADR-002, SSD §6.4).
+ *
+ * `src/sync/mapping.ts` is pure on purpose: the awkward cases here are the ones that otherwise
+ * only show up on a device in a zone nobody tested in. The timestamp cases are the point of the
+ * file — a calendar that reads an absolute instant as a local one is wrong by an offset
+ * everywhere except the machine it was written on.
+ */
+import { describe, expect, it } from 'vitest';
+import {
+  formatInstant,
+  parseAlerts,
+  parseInstant,
+  toEventWrite,
+  toLocalWrite,
+  toStoredEvent,
+} from '../src/sync/mapping';
+import type { EventRow } from '../src/sync/mapping';
+import type { StoredEvent } from '../src/calendar-store';
+
+/** 09:00 UTC on Friday 11 September 2026. */
+const INSTANT = Date.UTC(2026, 8, 11, 9, 0, 0);
+
+function row(overrides: Partial<EventRow> = {}): EventRow {
+  return {
+    id: 'e1',
+    calendar_id: 'c1',
+    title: 'Coffee with Ana',
+    start_utc: '2026-09-11T09:00:00Z',
+    end_utc: '2026-09-11T10:00:00Z',
+    tz: 'Europe/Zagreb',
+    all_day: 0,
+    location: 'Kavana',
+    notes: '',
+    ...overrides,
+  };
+}
+
+describe('parseInstant', () => {
+  it('reads ISO-8601 with an explicit Z', () => {
+    expect(parseInstant('2026-09-11T09:00:00Z')).toBe(INSTANT);
+  });
+
+  it("reads Postgres's space separator and two-digit offset", () => {
+    expect(parseInstant('2026-09-11 09:00:00+00')).toBe(INSTANT);
+  });
+
+  it('reads a full offset', () => {
+    expect(parseInstant('2026-09-11 11:00:00+02:00')).toBe(INSTANT);
+  });
+
+  it('reads a timestamp with no zone as UTC, never as device-local', () => {
+    // The one that matters. Under a local reading this is wrong by the runner's offset in every
+    // zone but UTC — silently, and only for people who do not live in UTC.
+    expect(parseInstant('2026-09-11T09:00:00')).toBe(INSTANT);
+  });
+
+  it('is null for nothing, blank and nonsense', () => {
+    expect(parseInstant(null)).toBeNull();
+    expect(parseInstant('   ')).toBeNull();
+    expect(parseInstant('not a date')).toBeNull();
+  });
+
+  it('round-trips an instant through the column format', () => {
+    expect(parseInstant(formatInstant(INSTANT))).toBe(INSTANT);
+  });
+});
+
+describe('parseAlerts', () => {
+  it('reads the array this app writes', () => {
+    expect(parseAlerts('[-10,-60]')).toEqual([-10, -60]);
+  });
+
+  it('is empty for nothing, malformed JSON and a non-array', () => {
+    expect(parseAlerts(null)).toEqual([]);
+    expect(parseAlerts('[-10,')).toEqual([]);
+    expect(parseAlerts('{"a":1}')).toEqual([]);
+  });
+
+  it('drops entries that are not finite numbers rather than the whole array', () => {
+    // A damaged row costs the reminder it damaged, not the event and not the other reminders.
+    expect(parseAlerts('[-10,"soon",null,-60]')).toEqual([-10, -60]);
+  });
+});
+
+describe('toStoredEvent', () => {
+  it('carries the row and its local sidecar onto one event', () => {
+    const event = toStoredEvent(row(), { id: 'e1', alerts: '[-15]', alarm: 1 }, '#3B82F6');
+    expect(event).toEqual({
+      id: 'e1',
+      title: 'Coffee with Ana',
+      startMs: INSTANT,
+      endMs: INSTANT + 3_600_000,
+      allDay: false,
+      colour: '#3B82F6',
+      location: 'Kavana',
+      notes: '',
+      alerts: [-15],
+      alarm: true,
+    });
+  });
+
+  it('takes colour from the calendar, not the event', () => {
+    // 0001_init.sql puts colour on `calendar`; FR-4 colour-codes per calendar, not per event.
+    expect(toStoredEvent(row(), undefined, '#10B981')?.colour).toBe('#10B981');
+  });
+
+  it('has no alerts and no alarm when the sidecar is missing', () => {
+    // The ordinary case for anything that arrived by sync: the server has no such columns.
+    const event = toStoredEvent(row(), undefined, '#3B82F6');
+    expect(event?.alerts).toEqual([]);
+    expect(event?.alarm).toBe(false);
+  });
+
+  it('reads all_day as the 0/1 Postgres booleans replicate as', () => {
+    expect(toStoredEvent(row({ all_day: 1 }), undefined, '#3B82F6')?.allDay).toBe(true);
+  });
+
+  it('defaults the nullable text columns rather than drawing null', () => {
+    const event = toStoredEvent(
+      row({ title: null, location: null, notes: null }),
+      undefined,
+      '#3B82F6',
+    );
+    expect(event).toMatchObject({ title: '', location: '', notes: '' });
+  });
+
+  it('is null when the row has no usable start or end', () => {
+    // Undrawable rather than drawn at the epoch: the caller counts these, it does not guess.
+    expect(toStoredEvent(row({ start_utc: null }), undefined, '#3B82F6')).toBeNull();
+    expect(toStoredEvent(row({ end_utc: 'not a date' }), undefined, '#3B82F6')).toBeNull();
+  });
+});
+
+describe('toEventWrite', () => {
+  const event: StoredEvent = {
+    id: 'e1',
+    title: 'Coffee with Ana',
+    startMs: INSTANT,
+    endMs: INSTANT + 3_600_000,
+    allDay: false,
+    colour: '#3B82F6',
+    location: 'Kavana',
+    notes: 'downstairs',
+    alerts: [-15],
+    alarm: true,
+  };
+
+  it('writes the columns 0001_init.sql requires, and only those', () => {
+    expect(toEventWrite(event, 'c1', 'Europe/Zagreb')).toEqual({
+      id: 'e1',
+      calendar_id: 'c1',
+      title: 'Coffee with Ana',
+      start_utc: '2026-09-11T09:00:00.000Z',
+      end_utc: '2026-09-11T10:00:00.000Z',
+      tz: 'Europe/Zagreb',
+      all_day: 0,
+      location: 'Kavana',
+      notes: 'downstairs',
+    });
+  });
+
+  it('writes no column it does not own', () => {
+    // Blanking a provider's etag would claim this client owns an event it mirrors (SSD §6.6),
+    // and rrule/busy_status are not the store's to author. Asserted as the whole key set so a
+    // column added here has to be added to this list deliberately.
+    expect(Object.keys(toEventWrite(event, 'c1', 'UTC')).sort()).toEqual([
+      'all_day',
+      'calendar_id',
+      'end_utc',
+      'id',
+      'location',
+      'notes',
+      'start_utc',
+      'title',
+      'tz',
+    ]);
+  });
+
+  it('puts the reminders in the local sidecar, where the server has no column', () => {
+    expect(toLocalWrite(event)).toEqual({ id: 'e1', alerts: '[-15]', alarm: 1 });
+  });
+
+  it('survives a round trip through both directions', () => {
+    const write = toEventWrite(event, 'c1', 'Europe/Zagreb');
+    const local = toLocalWrite(event);
+    const back = toStoredEvent(
+      { ...write, all_day: write.all_day, tz: write.tz },
+      local,
+      '#3B82F6',
+    );
+    expect(back).toEqual(event);
+  });
+});
