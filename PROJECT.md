@@ -44,35 +44,27 @@ research (3 apps each, human task); ADR-001/002/004 written but **not ratified**
 
 | Stream     | Owner | Status                                                                                                                                                                                                                                                                                  | Blocked by                                                                                                                                                                         |
 | ---------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 — the device pass is clean.** Run 4 closed the alarm; NFR-1 passed on run 3; the notification icon and the failure strip both closed 2026-09-10. **What is left is code**: FR-10's client half, and #69                                                                            | The sync client (#69) waits on Dev B's PowerSync project — **the phase's critical path**. iOS has never been compiled once; `home_tz` waits on an auth session that does not exist |
-| Platform   | Dev B | **P1 — `/v1/me` merged (#57); #39 re-reviewed by Dev C and merged.** Auth middleware still not started. **P2**: ICS export/import + the `services/api` endpoints calling them are **merged** ([#70](https://github.com/tux1235/kairos/pull/70)); PowerSync sync-rules drafted, not live | A human with live credentials to apply `0002`+`0003`, and a PowerSync project to make sync-rules live — **now the P2 critical path**. **No code review is outstanding anywhere.**  |
+| Client     | Dev A | **P2 — the device pass is clean.** Run 4 closed the alarm; NFR-1 passed on run 3; the notification icon and the failure strip both closed 2026-09-10. **What is left is code**: FR-10's client half, [#69](https://github.com/tux1235/kairos/issues/69) (**reopened 2026-09-10** — see below), and the new [#73](https://github.com/tux1235/kairos/issues/73) auth session | The sync client (#69) waits on Dev B's PowerSync project — **the phase's critical path**. iOS has never been compiled once; `home_tz` waits on #73, not yet started |
+| Platform   | Dev B | **P1 — `/v1/me` merged (#57); #39 re-reviewed by Dev C and merged.** **P2**: ICS export/import + the `services/api` endpoints calling them are **merged** ([#70](https://github.com/tux1235/kairos/pull/70)); PowerSync sync-rules drafted, not live. **This session: the `0002`+`0003` apply SQL and the PowerSync runbook are both prepared** (see below) — execution needs the owner at the two dashboards | The owner running the prepared SQL Editor paste for `0002`+`0003`, and the owner standing up the PowerSync project per `infra/powersync/README.md`'s runbook — **the P2 critical path**. **No code review is outstanding anywhere.** |
 | Scheduling | Dev C | **P1 done; P2 has a first pass on `main`**, test-first and fully covered                                                                                                                                                                                                                | Nothing — the queue is thin, which is a staffing question                                                                                                                          |
 
-**P2 progressing for Dev B.** [#61](https://github.com/tux1235/kairos/pull/61) merged (ICS
-export). **[#70](https://github.com/tux1235/kairos/pull/70) merged 2026-09-10**, carrying the
-rest of the line: `services/integrations/src/ics-import.ts` (the reverse of export,
-round-trips through it in tests, skips a bad `VEVENT` with a reason rather than failing the whole
-file) **and** the `services/api` endpoints that actually call both codecs —
-`GET /v1/calendars/:id/ics` and `POST /v1/calendars/:id/import`, added to `openapi.yaml` (a
-frozen surface — **merged with no review recorded, same as #63**; purely additive, but see Open
-decisions). **PowerSync's server half is drafted, not live:**
-`infra/powersync/sync-rules.yaml` defines buckets (one per owned calendar, one for the user's own
-profile row) against `0001_init.sql`; still needs a live PowerSync project wired to Supabase
-Postgres — a human-with-credentials step, same shape as `0002`/`0003`. **WatermelonDB schema and
-local event CRUD through sync are `apps/mobile` — Dev A's exclusive directory (CLAUDE.md §1),
-despite SSD §7's Dev B roadmap line naming them** — split out as
-[#69](https://github.com/tux1235/kairos/issues/69) rather than built across the seam; see Open
-decisions. `apps/mobile` still makes zero network calls — see Open decisions on NFR-2.
-**[#63](https://github.com/tux1235/kairos/pull/63)** (findings 2/3 + real CODEOWNERS handles)
-**merged 2026-09-10**, also with no review recorded. **[#39](https://github.com/tux1235/kairos/pull/39)
-merged 2026-09-10 too — but that one _was_ re-reviewed by Dev C, in person, as the frozen-surface
-rule asks.** The review left no trace on the PR, which is the recording problem rather than the
-checking one; see Open decisions. **No PR is now open bar the current one.**
-
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C has no GitHub account** — the owner
-holds that role and signs frozen-surface changes in person, as on #57. `.github/CODEOWNERS`
-**now carries real handles** (#63) — but branch protection is still off, so it requests review
-rather than requiring it. See Open decisions.
+signs frozen-surface changes in person (as on #57 and #39). `.github/CODEOWNERS` carries real
+handles (#63) but branch protection is off, so review is requested, not required — see Open
+decisions on the frozen-surface rule getting skipped four times regardless.
+
+**2026-09-10, this session — auth was misfiled, not missing.** "No auth middleware" read as a
+Dev B gap; it isn't one. `storeFor`/`userStoreFor` (`services/api/src/app.ts`) already pass the
+caller's bearer token straight to Supabase and let RLS be the authorisation boundary, same as
+every store in `packages/db` — nothing here re-implements a check Postgres already makes. The
+actual gap is that nothing *creates* a token (`signInWithOtp`/`signInWithOAuth`), which is
+`apps/mobile` — opened [#73](https://github.com/tux1235/kairos/issues/73) for Dev A rather than
+cross the seam, same split as #69. `0002`+`0003`'s apply SQL and a verification block are prepared
+and handed to the owner directly (SQL Editor paste, not a repo artifact — no connection string
+touches this session). `infra/powersync/README.md` now carries a six-step runbook for the live
+project. **Also found and reopened [#69](https://github.com/tux1235/kairos/issues/69):** closed as
+`COMPLETED` with no matching code anywhere in `apps/mobile` — looks like a mistaken closure,
+commented rather than re-edited (Dev A's call).
 
 ---
 
@@ -93,13 +85,21 @@ to Dev B, but it lives in `apps/mobile`; the decision to delay the dogfood until
 1. `[P2][NFR-2]` **[#69](https://github.com/tux1235/kairos/issues/69) — WatermelonDB schema,
    PowerSync client SDK, and `event-storage.ts`'s AsyncStorage blob swapped for local CRUD through
    the synced store.** **This is the phase's critical path**, and it cannot start until Dev B has a
-   live PowerSync project. It also brings NFR-9's real test with it.
-2. `[P2]` **The first iOS build this repo has ever produced**, now the Apple enrolment is active.
+   live PowerSync project (runbook now in `infra/powersync/README.md`). It also brings NFR-9's real
+   test with it. **Reopened 2026-09-10** — was closed as completed with none of the code present.
+2. `[P1][FR-1]` **[#73](https://github.com/tux1235/kairos/issues/73) — the auth session itself:**
+   sign-in calling `signInWithOtp`/`signInWithOAuth`, the callback, secure token storage, and
+   attaching the bearer token to every `services/api` call. **New 2026-09-10** — this was previously
+   misfiled as Dev B's "auth middleware" line; there's no server-side gap, `services/api` already
+   expects and consumes the token this issue creates. `/v1/me` (#57) and item 3 below both wait on
+   it.
+3. `[P2]` **The first iOS build this repo has ever produced**, now the Apple enrolment is active.
    Expect a build, not a pass — nothing here has compiled for iOS once. Then `eas credentials`,
    and device UDIDs or TestFlight before anyone can dogfood on a phone.
-3. `[P1][FR-4]` **Wire `home_tz` to the account.** `/v1/me` is **merged** (#57); the client half is
-   a fetch and a piece of state inside `HomeTimeZoneProvider` and **no consumer moves**. Blocked
-   on an auth session and generated types, neither of which is Dev A's.
+4. `[P1][FR-4]` **Wire `home_tz` to the account.** `/v1/me` is **merged** (#57); the client half is
+   a fetch and a piece of state inside `HomeTimeZoneProvider` and **no consumer moves**. Blocked on
+   #73 (auth session) and generated types — the former is now Dev A's own tracked work, not a wait
+   on anyone else.
 
 **The app icon landed 2026-09-10** — a K drawn as a tensegrity joint, rendered from
 `apps/mobile/scripts/build-icons.mjs` (`pnpm icons`) rather than stored as an uneditable asset,
@@ -139,13 +139,19 @@ is not in FR-6** (SSD §5.1).
 
 **Platform (Dev B)**
 
-1. `[P1][FR-1]` **Auth.** Supabase is live; magic link and Google both work. **No auth middleware
-   and no session in `apps/mobile`** — this is the link that blocks Dev A's P1 exit, and it is not
-   started. Apple Sign-In is client work (Dev A) with the provider already configured.
+1. `[P1][FR-1]` ~~**Auth.**~~ **Re-scoped 2026-09-10 — nothing left on this stream's side.** Supabase
+   is live; magic link and Google both work. What reads as "no auth middleware" isn't one:
+   `storeFor`/`userStoreFor` already pass the caller's bearer token straight to Supabase and let RLS
+   (`0002`+`0003`) be the authorisation boundary, same as every other store in `packages/db`. The
+   actual gap — nothing calls `signInWithOtp`/`signInWithOAuth` to *create* a token — is
+   `apps/mobile`, opened as [#73](https://github.com/tux1235/kairos/issues/73) rather than crossed
+   into. Apple Sign-In is the same story, provider already configured.
 2. `[P1][NFR-10]` **Apply `0002_rls_policies.sql` + `0003_participant_rsvp_trigger.sql`** to the
    live project. **[#39](https://github.com/tux1235/kairos/pull/39) is re-reviewed by Dev C and
-   merged**, so all three migrations are on `main` and **the only thing left on this line is a
-   human with credentials.** Until it is run, RLS is written but not enforcing.
+   merged**, so all three migrations are on `main`. **2026-09-10: the concatenated apply SQL plus a
+   verification block is prepared** (sent directly to the owner — a paste-and-run artifact for the
+   Supabase SQL Editor, not something this repo carries). **The only thing left is the owner running
+   it.** Until it is run, RLS is written but not enforcing.
 3. `[P1]` **Generate API types from `openapi.yaml`** into `packages/contracts/src/types.ts` — a
    frozen surface, so it needs sign-off rather than being built unprompted. The breaking-change
    diff half is done and in CI.
@@ -156,9 +162,11 @@ is not in FR-6** (SSD §5.1).
    can touch exists yet.
 5. `[P2][NFR-2]` **PowerSync sync-rules drafted, not live.** `infra/powersync/sync-rules.yaml` —
    one bucket per owned calendar plus a profile bucket, mirroring `0002`'s RLS boundary (the
-   replication connection bypasses RLS, so the two are hand-kept in sync — debt register). Needs
-   a live PowerSync project on Supabase Postgres before it does anything. The client SDK +
-   WatermelonDB half is [#69](https://github.com/tux1235/kairos/issues/69), Dev A's.
+   replication connection bypasses RLS, so the two are hand-kept in sync — debt register).
+   **2026-09-10: `infra/powersync/README.md` now carries a six-step runbook** (logical replication
+   → role → project → sync-rules upload → verify → hand Dev A the secret). Account/project creation
+   is a dashboard signup only the owner can do. The client SDK + WatermelonDB half is
+   [#69](https://github.com/tux1235/kairos/issues/69), Dev A's — **reopened 2026-09-10**, see above.
 6. ~~`[P1]` **`#17` findings 2 and 3.**~~ **Merged (#63).** `502` declared on all six operations
    that return it; `Problem` gained an optional `code`
    (`validation_error`/`invalid_calendar`/`invalid_range`).
