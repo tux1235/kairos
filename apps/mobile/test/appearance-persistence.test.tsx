@@ -23,9 +23,13 @@ import { SettingsProvider } from '../src/calendar-settings';
 import { CalendarStoreProvider } from '../src/calendar-store';
 import { RemindersProvider } from '../src/reminder-scheduler';
 import { NoticeProvider } from '../src/notices';
+import { HomeTimeZoneProvider } from '../src/home-time-zone';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 afterEach(cleanup);
+
+/** The zone `src/fixtures/calendar.ts` writes its instants against — see `test/screen.tsx`. */
+const FIXTURE_TIME_ZONE = 'Europe/Zagreb';
 
 const INSETS = { top: 47, left: 0, right: 0, bottom: 34 };
 
@@ -48,17 +52,19 @@ function App({ systemScheme }: { systemScheme: ColourScheme }) {
     <SafeAreaProvider
       initialMetrics={{ frame: { x: 0, y: 0, width: 390, height: 800 }, insets: INSETS }}
     >
-      <NoticeProvider>
-        <AppearanceProvider systemScheme={systemScheme}>
-          <SettingsProvider>
-            <CalendarStoreProvider>
-              <RemindersProvider>
-                <SettingsScreen />
-              </RemindersProvider>
-            </CalendarStoreProvider>
-          </SettingsProvider>
-        </AppearanceProvider>
-      </NoticeProvider>
+      <HomeTimeZoneProvider initial={FIXTURE_TIME_ZONE}>
+        <NoticeProvider>
+          <AppearanceProvider systemScheme={systemScheme}>
+            <SettingsProvider>
+              <CalendarStoreProvider>
+                <RemindersProvider>
+                  <SettingsScreen />
+                </RemindersProvider>
+              </CalendarStoreProvider>
+            </SettingsProvider>
+          </AppearanceProvider>
+        </NoticeProvider>
+      </HomeTimeZoneProvider>
     </SafeAreaProvider>
   );
 }

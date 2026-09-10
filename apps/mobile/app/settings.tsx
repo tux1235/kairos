@@ -18,7 +18,7 @@ import {
 import type { WeekStart } from '@kairos/ui';
 import { useSettings } from '../src/calendar-settings';
 import { useReminders } from '../src/reminder-scheduler';
-import { homeTimeZone } from '../src/fixtures/calendar';
+import { deviceTimeZone, useHomeTimeZone } from '../src/home-time-zone';
 
 /**
  * The second destination of the shell, and where FR-15 lives.
@@ -67,7 +67,7 @@ export default function SettingsScreen() {
   // different rows and are twelve 44dp rows together, which is a sheet nobody reaches the end of.
   const [pickingAlerts, setPickingAlerts] = useState<'timed' | 'allDay' | null>(null);
   const reminders = useReminders();
-  const deviceTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const homeTimeZone = useHomeTimeZone();
 
   return (
     <View style={[styles.screen, { backgroundColor: colour.background }]}>
@@ -201,7 +201,7 @@ export default function SettingsScreen() {
             <Text variant="body">{homeTimeZone}</Text>
           </Field>
           <Field label="Device time zone">
-            <Text variant="body">{deviceTimeZone}</Text>
+            <Text variant="body">{deviceTimeZone()}</Text>
           </Field>
           <Field label="Data source" last>
             <Text variant="body">This device — nothing is synced yet</Text>

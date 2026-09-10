@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EventEditor, SearchView, draftFromEvent, searchEvents } from '@kairos/ui';
 import type { EventDraft, SearchableEvent } from '@kairos/ui';
-import { homeTimeZone } from '../src/fixtures/calendar';
+import { useHomeTimeZone } from '../src/home-time-zone';
 import { useCalendarStore } from '../src/calendar-store';
 import { useSettings } from '../src/calendar-settings';
 
@@ -29,6 +29,7 @@ export default function SearchScreen() {
   const insets = useSafeAreaInsets();
   const store = useCalendarStore();
   const settings = useSettings();
+  const homeTimeZone = useHomeTimeZone();
   const [query, setQuery] = useState('');
   const [draft, setDraft] = useState<EventDraft | null>(null);
   const now = useMemo(() => Date.now(), []);
