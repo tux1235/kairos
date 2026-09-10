@@ -33,17 +33,29 @@ research (3 apps each, human task); ADR-001/002/004 written but **not ratified**
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                                                                                                                                                              | Blocked by                                                                                                   |
-| ---------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Client     | Dev A | **P2 — the device pass is one box from clean.** Run 4 closed the alarm; NFR-1 passed on run 3. **Android is the only platform with an alarm** — the option was removed from iOS on the owner's call | Nothing of Dev A's. iOS has never been compiled once; `home_tz` waits on an auth session that does not exist |
-| Platform   | Dev B | **P1 — `/v1/me` merged (#57).** Auth middleware not started; #39 held for review                                                                                                                    | Dev C's re-review on #39; a human with live credentials to apply `0002`+`0003`                               |
-| Scheduling | Dev C | **P1 done; P2 has a first pass on `main`**, test-first and fully covered                                                                                                                            | Nothing — the queue is thin, which is a staffing question                                                    |
+| Stream     | Owner | Status                                                                                                                                                                                                                                                                      | Blocked by                                                                                                                                                               |
+| ---------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Client     | Dev A | **P2 — the device pass is one box from clean.** Run 4 closed the alarm; NFR-1 passed on run 3. **Android is the only platform with an alarm** — the option was removed from iOS on the owner's call                                                                         | Nothing of Dev A's. iOS has never been compiled once; `home_tz` waits on an auth session that does not exist                                                             |
+| Platform   | Dev B | **P1 — `/v1/me` merged (#57).** Auth middleware not started; #39 held for review. **P2 progressing**: ICS export/import + the `services/api` endpoints calling them all drafted in [#70](https://github.com/tux1235/kairos/pull/70); PowerSync sync-rules drafted, not live | Dev C's re-review on #39; a human with live credentials to apply `0002`+`0003`, sign-off on #70's `openapi.yaml` change, and a PowerSync project to make sync-rules live |
+| Scheduling | Dev C | **P1 done; P2 has a first pass on `main`**, test-first and fully covered                                                                                                                                                                                                    | Nothing — the queue is thin, which is a staffing question                                                                                                                |
 
-**P2 has started for Dev B: [#61](https://github.com/tux1235/kairos/pull/61) merged** (ICS
-export, the encoder half of FR-10 — `services/integrations`). No PowerSync/WatermelonDB yet, and
-`apps/mobile` still makes zero network calls — see Open decisions on NFR-2. **[#63](https://github.com/tux1235/kairos/pull/63)**
-(findings 2/3 + real CODEOWNERS handles) is CI green, opened for review, not merged — touches the
-frozen `openapi.yaml`.
+**P2 progressing for Dev B.** [#61](https://github.com/tux1235/kairos/pull/61) merged (ICS
+export). **[#70](https://github.com/tux1235/kairos/pull/70), CI green, not yet merged**, now
+carries the whole line: `services/integrations/src/ics-import.ts` (the reverse of export,
+round-trips through it in tests, skips a bad `VEVENT` with a reason rather than failing the whole
+file) **and** the `services/api` endpoints that actually call both codecs —
+`GET /v1/calendars/:id/ics` and `POST /v1/calendars/:id/import`, added to `openapi.yaml` (a
+frozen surface, proposed same as #63, not merged without all three signatures — the breaking-diff
+against `origin/main` reports nothing, purely additive). **PowerSync's server half is drafted, not live:**
+`infra/powersync/sync-rules.yaml` defines buckets (one per owned calendar, one for the user's own
+profile row) against `0001_init.sql`; still needs a live PowerSync project wired to Supabase
+Postgres — a human-with-credentials step, same shape as `0002`/`0003`. **WatermelonDB schema and
+local event CRUD through sync are `apps/mobile` — Dev A's exclusive directory (CLAUDE.md §1),
+despite SSD §7's Dev B roadmap line naming them** — split out as
+[#69](https://github.com/tux1235/kairos/issues/69) rather than built across the seam; see Open
+decisions. `apps/mobile` still makes zero network calls — see Open decisions on NFR-2.
+**[#63](https://github.com/tux1235/kairos/pull/63)** (findings 2/3 + real CODEOWNERS handles) is
+CI green, opened for review, not merged — touches the frozen `openapi.yaml`.
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C has no GitHub account** — the owner
 holds that role and signs frozen-surface changes in person, as on #57. `.github/CODEOWNERS` still
@@ -108,16 +120,21 @@ is not in FR-6** (SSD §5.1).
 3. `[P1]` **Generate API types from `openapi.yaml`** into `packages/contracts/src/types.ts` — a
    frozen surface, so it needs sign-off rather than being built unprompted. The breaking-change
    diff half is done and in CI.
-4. `[P2][FR-10]` ~~**ICS export, first slice.**~~ **Merged (#61).** `services/integrations`: one
-   `StoredEvent` to one `VEVENT`/`VCALENDAR`, `TZID`+local time rather than a bare UTC instant
-   (load-bearing across a DST boundary for `RRULE`). Encoder only; import and a serving endpoint
-   are the next two issues on this line.
-5. `[P1]` **`#17` findings 2 and 3, drafted — [#63](https://github.com/tux1235/kairos/pull/63).**
+4. `[P2][FR-10]` ~~**ICS export, first slice.**~~ **Merged (#61).** **ICS import, plus the
+   `services/api` endpoints that call both codecs — [#70](https://github.com/tux1235/kairos/pull/70),
+   CI green, not yet merged.** `GET /v1/calendars/:id/ics` / `POST /v1/calendars/:id/import`;
+   `openapi.yaml` sign-off is what's blocking this line now, not missing code.
+5. `[P2][NFR-2]` **PowerSync sync-rules drafted, not live.** `infra/powersync/sync-rules.yaml` —
+   one bucket per owned calendar plus a profile bucket, mirroring `0002`'s RLS boundary (the
+   replication connection bypasses RLS, so the two are hand-kept in sync — debt register). Needs
+   a live PowerSync project on Supabase Postgres before it does anything. The client SDK +
+   WatermelonDB half is [#69](https://github.com/tux1235/kairos/issues/69), Dev A's.
+6. `[P1]` **`#17` findings 2 and 3, drafted — [#63](https://github.com/tux1235/kairos/pull/63).**
    `502` declared on all six operations that return it (was one of six); `Problem` gains an
    optional `code` (`validation_error`/`invalid_calendar`/`invalid_range`) where a `400` covers
    more than one cause needing different client handling — nowhere else, since every other status
    here only ever means one thing. Frozen surface, proposed not merged.
-6. `[P0]` **`.github/CODEOWNERS` real handles — drafted, same PR.** The placeholders resolved to
+7. `[P0]` **`.github/CODEOWNERS` real handles — drafted, same PR.** The placeholders resolved to
    nobody, which is why review was never requested. Dev A's actual account is `@tux1235`, not
    `@matija-tusek` (real user, not a collaborator here). Dev C's paths point at `@tux1235` +
    `@marko-majstorovic` as a stopgap. Branch protection still off — turning it on would enforce
@@ -140,6 +157,13 @@ both are waiting for their phase rather than for a caller.
 
 ## Open decisions needing all three
 
+- **SSD §7's Dev B P2 line names client-only work (WatermelonDB schema, local event CRUD through
+  sync) that CLAUDE.md §1 reserves to `apps/mobile` — Dev A's directory alone.** Resolved
+  practically for 2026-09-10: Dev B built only what's legitimately Dev B's (ICS import,
+  PowerSync's server-side sync-rules) and opened
+  [#69](https://github.com/tux1235/kairos/issues/69) for the client half rather than crossing the
+  seam. Worth a team word on whether SSD §7 itself should be reworded so this doesn't have to be
+  re-decided next time a roadmap line spans two streams.
 - **⚠️ What the P2 dogfood can actually prove — decide before the build, not after.** P2's exit
   (SSD §10) is the team on Kairos as their only calendar for a week with **NFR-1 and NFR-2** met.
   NFR-1 passed on run 3. **NFR-2 is not failing — it does not exist to measure:** no sync engine
@@ -206,6 +230,12 @@ were created at P0 and are unchanged._
   `Record<string, unknown>` **and** encoded a model the client does not share. `home_tz` ships
   alone. The 404-vs-auto-create question closed to **`404`** — only the client knows the device's
   zone at sign-up, so the server would return the column default as a confident wrong answer.
+- **`openapi.yaml` gained `GET /v1/calendars/{id}/ics`, `POST /v1/calendars/{id}/import`, and
+  three schemas** (`IcsImportRequest`, `SkippedIcsEvent`, `IcsImportResult`) —
+  [#70](https://github.com/tux1235/kairos/pull/70), CI green, **proposed, not merged, needs all
+  three signatures.** Purely additive (breaking-diff against `origin/main`: none). Import takes
+  the `.ics` text as a JSON string field rather than a file upload, to avoid adding multipart
+  parsing for a first slice.
 
 ---
 
@@ -230,17 +260,23 @@ pnpm --filter @kairos/core test          # time-zone golden files (NFR-3) + cove
 
 ## Verified green
 
-**1040 tests, all passing** (`pnpm verify` = format + lint + typecheck + test; 10/10 turbo tasks).
+**1083 tests, all passing** (`pnpm verify` = format + lint + typecheck + test; 10/10 turbo tasks;
+`services/api`'s count was stale at 24 before this pass — the true figure was already 28 before
+this session's two new tests brought it to 39).
+`apps/mobile`'s suite hit the documented OneDrive `react-native-safe-area-context` resolution
+gotcha (below) in this session's checkout and could not run — untouched by this session's change,
+its 155 are carried forward from the last run that did.
 
-| Package              | Tests | Covers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| -------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `packages/core`      | 346   | Time-zone/DST goldens, the RRULE engine, the 200+-case RFC 5545 suite (NFR-3's gate), civil dates, conflict detection/free-busy, the NL parser. 100% stmt/branch (98% until 2026-09-03 — closed the 5th-ordinal-BYDAY-doesn't-exist skip and the WKST/UNTIL parse-error paths). NFR-8's gate is 90%.                                                                                                                                                                                                                                                                                                                                       |
-| `packages/ui`        | 428   | **All six FR-4 views** — the agenda and year builders test-first, full-density month, the switcher plane — plus week-start, the ISO week-number gutter and the working-hours interval (FR-15), **the alert model, the alert list and the default-alert sheet (FR-6)**, a11y, **both benches**, theme, the editor and its docked picker plane, the wheels, the 44dp hit test, the FR-12 parse **and taking it back**, **the `Notice` in both configurations (NFR-9)**, **the alert list's `None` row**, **a column header that opens its day**, **what the editor forgets between events**, **an alert that is an alarm (#49)** and search. |
-| `apps/mobile`        | 155   | The calendar screen: which view opens, the six-view switcher, paging by day/3 days/week/month/year, the edit loop, month → day, year → month, the search loop over the shell's one store, every FR-15 control, **what reaches the notification system and when (FR-6)**, **a write that failed and the retry that lands it (NFR-9)**, **which channel an alarm is posted to (#49)**, and **what survives a relaunch — the calendar, its alerts, the appearance choice and the settings**.                                                                                                                                                  |
-| `services/solver`    | 39    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle, the `[P4 prep]` benchmark fixtures.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| `packages/db`        | 38    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| `services/api`       | 24    | Routes, range validation, degraded health (solver and Supabase), 502 when the solver is down.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| `packages/contracts` | 10    | Schema compiles, fixtures validate, OpenAPI parses, `operationId`s unique.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Package                 | Tests | Covers                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ----------------------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `packages/core`         | 346   | Time-zone/DST goldens, the RRULE engine, the 200+-case RFC 5545 suite (NFR-3's gate), civil dates, conflict detection/free-busy, the NL parser. 100% stmt/branch (98% until 2026-09-03 — closed the 5th-ordinal-BYDAY-doesn't-exist skip and the WKST/UNTIL parse-error paths). NFR-8's gate is 90%.                                                                                                                                                                                                                                                                                                                                       |
+| `packages/ui`           | 428   | **All six FR-4 views** — the agenda and year builders test-first, full-density month, the switcher plane — plus week-start, the ISO week-number gutter and the working-hours interval (FR-15), **the alert model, the alert list and the default-alert sheet (FR-6)**, a11y, **both benches**, theme, the editor and its docked picker plane, the wheels, the 44dp hit test, the FR-12 parse **and taking it back**, **the `Notice` in both configurations (NFR-9)**, **the alert list's `None` row**, **a column header that opens its day**, **what the editor forgets between events**, **an alert that is an alarm (#49)** and search. |
+| `apps/mobile`           | 155   | The calendar screen: which view opens, the six-view switcher, paging by day/3 days/week/month/year, the edit loop, month → day, year → month, the search loop over the shell's one store, every FR-15 control, **what reaches the notification system and when (FR-6)**, **a write that failed and the retry that lands it (NFR-9)**, **which channel an alarm is posted to (#49)**, and **what survives a relaunch — the calendar, its alerts, the appearance choice and the settings**.                                                                                                                                                  |
+| `services/solver`       | 39    | Contract parity with TS, `/validate` conflict codes, placement rules, job lifecycle, the `[P4 prep]` benchmark fixtures.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `packages/db`           | 38    | Migration hygiene (additive-only, `timestamptz`-only), RLS coverage, seed integrity.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `services/api`          | 39    | Routes, range validation, degraded health (solver and Supabase), 502 when the solver is down, **`GET`/`POST` calendar ICS export and import — including the round-trip through both against a live app instance**.                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `services/integrations` | 28    | ICS export (FR-10): one `StoredEvent` → one `VEVENT`, `TZID`-local time, RFC 5545 line folding/escaping. **ICS import**: the reverse — zoned/bare-UTC/floating/all-day `DTSTART`/`DTEND`, `RRULE` passthrough validated via `packages/core`, one bad `VEVENT` skipped with a reason rather than failing the file. Round-trips against the encoder.                                                                                                                                                                                                                                                                                         |
+| `packages/contracts`    | 10    | Schema compiles, fixtures validate, OpenAPI parses, `operationId`s unique.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 **The web bundle is a CI step.** `pnpm test` never bundles, so a Metro-level break would go green
 without it. CI also runs the OpenAPI breaking-change diff on any `openapi.yaml` change.
@@ -421,6 +457,11 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
 - **Credential hygiene:** the `kairos.kalendar.app@gmail.com` password was pasted into an AI chat
   during Google OAuth setup — **rotate it.** The Google OAuth secret and the Apple `.p8` key
   belong in Supabase's dashboard and local `.env`, never in the repo.
+- **`infra/powersync/sync-rules.yaml` re-states `0002_rls_policies.sql`'s ownership boundary by
+  hand.** PowerSync's replication connection bypasses PostgREST and RLS entirely, so the two are
+  not derived from one source — an RLS policy change needs the matching bucket query updated in
+  the same PR or a device could end up seeing another user's calendar. Not yet exercised, since
+  neither is live against the same database. `infra/powersync/README.md` carries the detail.
 
 - **Search matches a substring, not a word.** `ana` finds `Banana`, and on a small local
   calendar that is the forgiving behaviour a phone search box is expected to have. It becomes

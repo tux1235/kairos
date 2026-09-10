@@ -223,6 +223,9 @@ importers:
       '@kairos/db':
         specifier: workspace:*
         version: link:../../packages/db
+      '@kairos/integrations':
+        specifier: workspace:*
+        version: link:../integrations
       fastify:
         specifier: ^5.2.0
         version: 5.12.0

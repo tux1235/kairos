@@ -12,6 +12,7 @@ import {
   type EventStore,
   type UserStore,
 } from '@kairos/db';
+import { calendarToIcs, icsToEvents, type SkippedVevent } from '@kairos/integrations';
 import type { SolveRequest, ValidateResult } from '@kairos/contracts';
 
 export interface BuildOptions {
@@ -207,6 +208,24 @@ function validateEventPatch(body: unknown): ValidationResult<EventPatch> {
   return { ok: true, value: patch };
 }
 
+function validateIcsImportBody(body: unknown): ValidationResult<string> {
+  if (typeof body !== 'object' || body === null) {
+    return { ok: false, error: 'Body must be an object' };
+  }
+  const b = body as Record<string, unknown>;
+  if (typeof b.ics !== 'string' || b.ics.trim() === '') {
+    return { ok: false, error: '`ics` is required and must be a non-empty string' };
+  }
+  return { ok: true, value: b.ics };
+}
+
+// EventStore only exposes range-bounded queries (services/integrations has no "all events"
+// method) — this stands in for "every event a calendar could plausibly hold". A recurring
+// event's own end_utc doesn't bound it anyway (overlapsRange treats rrule !== null as
+// always-in-range); this bound only matters for non-recurring events, and no calendar app needs
+// one before 1900 or after 2200. PROJECT.md's debt register carries the note.
+const ICS_EXPORT_RANGE = { from: '1900-01-01T00:00:00.000Z', to: '2200-01-01T00:00:00.000Z' };
+
 export function buildApp(options: BuildOptions = {}): FastifyInstance {
   const app = Fastify({ logger: options.logger ?? false });
   const solverUrl = options.solverUrl ?? process.env.KAIROS_SOLVER_URL ?? 'http://127.0.0.1:8000';
@@ -277,6 +296,73 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       return reply.code(502).send(problem('Database unavailable', 502));
     }
   });
+
+  // FR-10: one calendar's events as one VCALENDAR. Series masters only, same as GET /v1/events —
+  // recurrence stays client-expanded. listCalendars() is RLS-scoped to the caller (or the dev
+  // store's whole fixture set), so finding the id there doubles as the ownership check listEvents
+  // alone wouldn't give: an unknown or unowned calendar_id there just returns no rows, which would
+  // read as "empty calendar" instead of 404.
+  app.get<{ Params: { id: string } }>('/v1/calendars/:id/ics', async (request, reply) => {
+    const store = storeFor(request);
+    if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+
+    try {
+      const calendar = (await store.listCalendars()).find((c) => c.id === request.params.id);
+      if (!calendar) return reply.code(404).send(problem('Not found', 404));
+
+      const events = await store.listEvents({ ...ICS_EXPORT_RANGE, calendarId: calendar.id });
+      return reply.type('text/calendar; charset=utf-8').send(calendarToIcs(calendar.name, events));
+    } catch {
+      return reply.code(502).send(problem('Database unavailable', 502));
+    }
+  });
+
+  // FR-10, the reverse: a whole .ics file's text in, events created in the caller's calendar.
+  // A VEVENT icsToEvents can't place is reported in `skipped` rather than failing the request;
+  // a VEVENT it places but the store then rejects (a race against the calendar being deleted
+  // mid-import, say) is folded into the same list rather than a second, differently-shaped error.
+  app.post<{ Params: { id: string }; Body: unknown }>(
+    '/v1/calendars/:id/import',
+    async (request, reply) => {
+      const store = storeFor(request);
+      if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+
+      const body = validateIcsImportBody(request.body);
+      if (!body.ok) {
+        return reply.code(400).send(problem('Invalid import', 400, body.error, 'validation_error'));
+      }
+
+      try {
+        const calendar = (await store.listCalendars()).find((c) => c.id === request.params.id);
+        if (!calendar) return reply.code(404).send(problem('Not found', 404));
+
+        // The importing user's own zone resolves an all-day or floating-local-time VEVENT
+        // (icsToEvents' defaultTz). A profile that's missing or unreachable shouldn't block an
+        // otherwise-working import, so this falls back to 'UTC' rather than joining the outer
+        // try/catch's 502.
+        let defaultTz = 'UTC';
+        try {
+          const currentUser = await userStoreFor(request)?.getCurrentUser();
+          if (currentUser?.ok) defaultTz = currentUser.value.home_tz;
+        } catch {
+          // fall through with 'UTC'
+        }
+
+        const { events, skipped } = icsToEvents(body.value, calendar.id, defaultTz);
+        const imported = [];
+        const failed: SkippedVevent[] = [...skipped];
+        for (const input of events) {
+          const result = await store.createEvent(input);
+          if (result.ok) imported.push(result.value);
+          else failed.push({ uid: null, reason: `Could not create: ${result.error}` });
+        }
+
+        return { data: { imported, skipped: failed } };
+      } catch {
+        return reply.code(502).send(problem('Database unavailable', 502));
+      }
+    },
+  );
 
   app.get<{ Querystring: { from?: string; to?: string; calendar_id?: string } }>(
     '/v1/events',
