@@ -117,7 +117,11 @@ describe('toStoredEvent', () => {
   });
 
   it('defaults the nullable text columns rather than drawing null', () => {
-    const event = toStoredEvent(row({ title: null, location: null, notes: null }), undefined, '#3B82F6');
+    const event = toStoredEvent(
+      row({ title: null, location: null, notes: null }),
+      undefined,
+      '#3B82F6',
+    );
     expect(event).toMatchObject({ title: '', location: '', notes: '' });
   });
 

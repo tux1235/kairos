@@ -81,14 +81,14 @@ than to provider identity rules, reopen this ADR before starting P4.
 otherwise change.
 
 **What was wrong.** The decision named "SQLite on device via WatermelonDB" alongside PowerSync.
-Those do not compose. PowerSync's React Native SDK ships its *own* SQLite database
+Those do not compose. PowerSync's React Native SDK ships its _own_ SQLite database
 (`@op-engineering/op-sqlite`) and its own reactive query layer (`watch()`, and `useQuery` from
 `@powersync/react`). There is no WatermelonDB adapter for it. Running both means two SQLite
 databases with a hand-written bridge copying rows between them — which is the hand-built sync
 this ADR adopted PowerSync specifically to avoid, reintroduced one layer down and with the same
 failure modes (lost writes, duplicates) the "Why not the alternatives" section names.
 
-**What the decision should have said.** PowerSync's own SQLite *is* the local database. It
+**What the decision should have said.** PowerSync's own SQLite _is_ the local database. It
 already provides the property WatermelonDB was chosen for — SSD §6.2's "observable local store;
 components re-render on record change without polling" — so nothing is given up. SSD §6.2 already
 offered "op-sqlite + Drizzle" as an alternative in the same cell, so this is closer to picking

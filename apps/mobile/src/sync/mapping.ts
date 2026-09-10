@@ -74,7 +74,9 @@ export function parseAlerts(value: string | null): number[] {
   try {
     const parsed: unknown = JSON.parse(value);
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter((entry): entry is number => typeof entry === 'number' && Number.isFinite(entry));
+    return parsed.filter(
+      (entry): entry is number => typeof entry === 'number' && Number.isFinite(entry),
+    );
   } catch {
     return [];
   }

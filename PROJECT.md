@@ -45,11 +45,11 @@ research (3 apps each, human task); ADR-001/002/004 written but **not ratified**
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                                                                                                                                                                                                                                                  | Blocked by                                                                                                                                                                         |
-| ---------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 — the device pass is clean.** Run 4 closed the alarm; NFR-1 passed on run 3; the notification icon and the failure strip both closed 2026-09-10. **What is left is code**: FR-10's client half, [#69](https://github.com/tux1235/kairos/issues/69) (**reopened 2026-09-10** — see below), and the new [#73](https://github.com/tux1235/kairos/issues/73) auth session | **Nothing external.** #69's PowerSync instance went live 2026-09-10, so the phase's critical path is now Dev A's own code. iOS has never been compiled once; `home_tz` waits on #73, not yet started |
-| Platform   | Dev B | **P1 — `/v1/me` merged (#57); #39 re-reviewed by Dev C and merged.** **P2**: ICS export/import + endpoints **merged** ([#70](https://github.com/tux1235/kairos/pull/70)). **2026-09-10: the live infrastructure exists at last** — migrations `0001`–`0003` applied and verified, PowerSync deployed and confirmed replicating. Both had been recorded as done while neither was true; see below | **Nothing.** The stream's P2 server work is complete. **No code review is outstanding anywhere.** |
-| Scheduling | Dev C | **P1 done; P2 has a first pass on `main`**, test-first and fully covered                                                                                                                                                                                                                | Nothing — the queue is thin, which is a staffing question                                                                                                                          |
+| Stream     | Owner | Status                                                                                                                                                                                                                                                                                                                                                                                           | Blocked by                                                                                                                                                                                           |
+| ---------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | Dev A | **P2 — the device pass is clean.** Run 4 closed the alarm; NFR-1 passed on run 3; the notification icon and the failure strip both closed 2026-09-10. **What is left is code**: FR-10's client half, [#69](https://github.com/tux1235/kairos/issues/69) (**reopened 2026-09-10** — see below), and the new [#73](https://github.com/tux1235/kairos/issues/73) auth session                       | **Nothing external.** #69's PowerSync instance went live 2026-09-10, so the phase's critical path is now Dev A's own code. iOS has never been compiled once; `home_tz` waits on #73, not yet started |
+| Platform   | Dev B | **P1 — `/v1/me` merged (#57); #39 re-reviewed by Dev C and merged.** **P2**: ICS export/import + endpoints **merged** ([#70](https://github.com/tux1235/kairos/pull/70)). **2026-09-10: the live infrastructure exists at last** — migrations `0001`–`0003` applied and verified, PowerSync deployed and confirmed replicating. Both had been recorded as done while neither was true; see below | **Nothing.** The stream's P2 server work is complete. **No code review is outstanding anywhere.**                                                                                                    |
+| Scheduling | Dev C | **P1 done; P2 has a first pass on `main`**, test-first and fully covered                                                                                                                                                                                                                                                                                                                         | Nothing — the queue is thin, which is a staffing question                                                                                                                                            |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C has no GitHub account** — the owner
 signs frozen-surface changes in person (as on #57 and #39). `.github/CODEOWNERS` carries real
@@ -60,7 +60,7 @@ decisions on the frozen-surface rule getting skipped four times regardless.
 isn't one. `storeFor`/`userStoreFor` (`services/api/src/app.ts`) already pass the caller's bearer
 token straight to Supabase and let RLS be the authorisation boundary, same as every store in
 `packages/db` — nothing here re-implements a check Postgres already makes. The actual gap is that
-nothing *creates* a token (`signInWithOtp`/`signInWithOAuth`), which is `apps/mobile` — opened
+nothing _creates_ a token (`signInWithOtp`/`signInWithOAuth`), which is `apps/mobile` — opened
 [#73](https://github.com/tux1235/kairos/issues/73) for Dev A rather than cross the seam, same
 split as #69. **Also found and reopened [#69](https://github.com/tux1235/kairos/issues/69):**
 closed as `COMPLETED` with no matching code anywhere in `apps/mobile` — a mistaken closure,
@@ -108,6 +108,7 @@ to Dev B, but it lives in `apps/mobile`; the decision to delay the dogfood until
    and the test harness runs in jsdom on the web target, where neither `op-sqlite` (native) nor
    `@powersync/web` (wa-sqlite WASM) runs — so the swap as written would trade 180 green tests for
    none. **That harness question is the real next decision**, not more sync code.
+
 2. `[P1][FR-1]` **[#73](https://github.com/tux1235/kairos/issues/73) — the auth session itself:**
    sign-in calling `signInWithOtp`/`signInWithOAuth`, the callback, secure token storage, and
    attaching the bearer token to every `services/api` call. **New 2026-09-10** — this was previously
@@ -164,7 +165,7 @@ is not in FR-6** (SSD §5.1).
    is live; magic link and Google both work. What reads as "no auth middleware" isn't one:
    `storeFor`/`userStoreFor` already pass the caller's bearer token straight to Supabase and let RLS
    (`0002`+`0003`) be the authorisation boundary, same as every other store in `packages/db`. The
-   actual gap — nothing calls `signInWithOtp`/`signInWithOAuth` to *create* a token — is
+   actual gap — nothing calls `signInWithOtp`/`signInWithOAuth` to _create_ a token — is
    `apps/mobile`, opened as [#73](https://github.com/tux1235/kairos/issues/73) rather than crossed
    into. Apple Sign-In is the same story, provider already configured.
 2. `[P1][NFR-10]` ~~**Apply `0002` + `0003` to the live project.**~~ **Done 2026-09-10 — and
@@ -186,7 +187,7 @@ is not in FR-6** (SSD §5.1).
    drafted file turned out to be unusable twice over.** It was written as `bucket_definitions:`,
    which the edition-3 instance does not accept; and two of its data queries joined
    `event_exception`/`participant` through `event` → `calendar`, which old-style Sync Rules cannot
-   do at all (*"Must SELECT from a single table"*). **Rewritten as Sync Streams**, which support
+   do at all (_"Must SELECT from a single table"_). **Rewritten as Sync Streams**, which support
    joins and subqueries — now `infra/powersync/sync-streams.yaml`, validated and deployed against
    the live instance. **Replication is confirmed flowing, not merely connected:** three probe rows
    produced three replicated operations in the instance metrics. **The client connection secret
