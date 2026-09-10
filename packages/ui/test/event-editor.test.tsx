@@ -643,6 +643,40 @@ describe('alerts (FR-6)', () => {
  * to reads it back once the plane has closed.
  */
 describe('an alarm rather than a notification (#49)', () => {
+  describe('on a platform that cannot deliver one', () => {
+    it('does not offer the switch', () => {
+      // The owner's call (2026-09-10): a platform that cannot sound an alarm should not draw the
+      // control. Offering it and explaining the gap in Settings was the previous answer, and the
+      // worse one — it asked the reader to learn a limitation somewhere other than where they
+      // met it.
+      open(newDraft(), { canAlarm: false });
+      fireEvent.click(reading('Alerts', 'None'));
+
+      expect(screen.queryByRole('switch', { name: 'Alarm' })).toBeNull();
+    });
+
+    it('keeps an alarm that was set on a platform that can', () => {
+      // **The line this whole prop turns on.** An event created on Android and opened on an
+      // iPhone must not lose its alarm just because the sheet has nowhere to show it. Editing
+      // anything else has to leave the flag exactly where it was.
+      const { onChange } = open({ ...newDraft(), alerts: [10], alarm: true }, { canAlarm: false });
+      // The reading does not name the alarm here — that is the test below — so open by offset.
+      fireEvent.click(reading('Alerts', '10 minutes before'));
+      fireEvent.click(screen.getByRole('checkbox', { name: 'Alerts, 30 minutes before' }));
+
+      expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ alarm: true }));
+    });
+
+    it('does not name an alarm the reader cannot see', () => {
+      // The flag survives, but the reading stops announcing it: a row that says `Alarm, …` on a
+      // sheet with no alarm control describes a property the reader can neither find nor change.
+      open({ ...newDraft(), alerts: [10], alarm: true }, { canAlarm: false });
+
+      expect(reading('Alerts', '10 minutes before')).toBeTruthy();
+      expect(screen.queryByText(/Alarm, 10 minutes before/)).toBeNull();
+    });
+  });
+
   it('is on the alerts plane and nowhere else on the sheet', () => {
     // Not a row of the form: an alarm with no alerts is nothing, so the control belongs with
     // the thing that gives it something to do rather than beside Location and Notes.

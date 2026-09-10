@@ -6,6 +6,7 @@ import type { EventDraft, SearchableEvent } from '@kairos/ui';
 import { useHomeTimeZone } from '../src/home-time-zone';
 import { useCalendarStore } from '../src/calendar-store';
 import { useSettings } from '../src/calendar-settings';
+import { useReminders } from '../src/reminder-scheduler';
 
 /**
  * Searching the calendar (FR-7) — the screen, over the shell's one store.
@@ -29,6 +30,9 @@ export default function SearchScreen() {
   const insets = useSafeAreaInsets();
   const store = useCalendarStore();
   const settings = useSettings();
+  // Only for whether the editor offers an alarm (#49) — an event edited from a search result has
+  // to offer exactly what the board's editor offers.
+  const reminders = useReminders();
   const homeTimeZone = useHomeTimeZone();
   const [query, setQuery] = useState('');
   const [draft, setDraft] = useState<EventDraft | null>(null);
@@ -57,6 +61,7 @@ export default function SearchScreen() {
         onDelete={draft?.id == null ? undefined : () => deleteDraft(draft.id as string)}
         timeZone={homeTimeZone}
         workingStartHour={settings.workingHours.startHour}
+        canAlarm={reminders.deliversAlarms}
         bottomInset={insets.bottom}
       />
     </>

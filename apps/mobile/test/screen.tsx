@@ -9,7 +9,7 @@ import { RemindersProvider } from '../src/reminder-scheduler';
 import { NoticeProvider } from '../src/notices';
 import { HomeTimeZoneProvider } from '../src/home-time-zone';
 import type { CalendarSettings } from '../src/settings-storage';
-import type { AlarmDelivery, ReminderPermission } from '../src/reminders';
+import type { ReminderPermission } from '../src/reminders';
 
 /** Roughly a notched phone: the screen reads `insets.top`, so it cannot be zero everywhere. */
 const INSETS = { top: 47, left: 0, right: 0, bottom: 34 };
@@ -47,9 +47,9 @@ const FIXTURE_TIME_ZONE = 'Europe/Zagreb';
  * screen, which under jsdom is always `false` and is therefore the one capability a test cannot
  * reach by any other route.
  *
- * `alarmDelivery` is the third of those and defaults *from* the second, so that the two Android
- * capabilities move together and only a test about iOS — the one target with a channel screen it
- * cannot open and an alarm it cannot sound — has to name it.
+ * `deliversAlarms` is the third of those and defaults *from* the second, so the two Android
+ * capabilities move together: today a platform that has an alarm channel screen is exactly one
+ * that delivers alarms, and no test needs to separate them.
  */
 export function renderScreen(
   ui: ReactElement,
@@ -58,7 +58,7 @@ export function renderScreen(
   permission: ReminderPermission = 'undetermined',
   canOpenAlarmSettings = false,
   homeTimeZone = FIXTURE_TIME_ZONE,
-  alarmDelivery: AlarmDelivery = canOpenAlarmSettings ? 'alarm' : 'none',
+  deliversAlarms = canOpenAlarmSettings,
 ) {
   setViewportWidth(width);
   return render(
@@ -73,7 +73,7 @@ export function renderScreen(
                 <RemindersProvider
                   initialPermission={permission}
                   canOpenAlarmSettings={canOpenAlarmSettings}
-                  alarmDelivery={alarmDelivery}
+                  deliversAlarms={deliversAlarms}
                 >
                   {ui}
                 </RemindersProvider>
@@ -121,8 +121,18 @@ export async function renderScreenReady(
   settings?: CalendarSettings,
   permission?: ReminderPermission,
   homeTimeZone?: string,
+  /** Whether this platform delivers alarms — a board test about one has to say so (#49). */
+  deliversAlarms = false,
 ) {
-  const result = renderScreen(ui, width, settings, permission, undefined, homeTimeZone);
+  const result = renderScreen(
+    ui,
+    width,
+    settings,
+    permission,
+    undefined,
+    homeTimeZone,
+    deliversAlarms,
+  );
   await screen.findByRole('button', { name: 'New' });
   return result;
 }

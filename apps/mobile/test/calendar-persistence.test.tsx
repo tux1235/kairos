@@ -227,7 +227,27 @@ describe('alerts across a relaunch (FR-6)', () => {
   });
 
   it('keeps an alarm across a relaunch, and not merely for the session', async () => {
-    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    // Rendered as a platform that delivers alarms, because that is the only one whose editor
+    // draws the switch (#49) — the harness is a browser and answers `false` left to itself.
+    await renderScreenReady(<CalendarScreen />, DESKTOP, undefined, undefined, undefined, true);
+    press(/^Coffee with Ana/);
+    fireEvent.click(screen.getByRole('button', { name: /^Alerts, / }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Alerts, 10 minutes before' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Alarm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    cleanup();
+    await renderScreenReady(<CalendarScreen />, DESKTOP, undefined, undefined, undefined, true);
+    press(/^Coffee with Ana/);
+
+    expect(screen.getByRole('button', { name: 'Alerts, Alarm, 10 minutes before' })).toBeTruthy();
+  });
+
+  it('keeps that alarm when the same event is edited where alarms do not exist', async () => {
+    // The iPhone case, and the reason `canAlarm` hides the control rather than clearing the flag:
+    // an event carrying an alarm set on Android must still carry it after being opened, edited
+    // and saved on a platform whose editor has no alarm switch at all.
+    await renderScreenReady(<CalendarScreen />, DESKTOP, undefined, undefined, undefined, true);
     press(/^Coffee with Ana/);
     fireEvent.click(screen.getByRole('button', { name: /^Alerts, / }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Alerts, 10 minutes before' }));
@@ -236,6 +256,13 @@ describe('alerts across a relaunch (FR-6)', () => {
 
     cleanup();
     await renderScreenReady(<CalendarScreen />, DESKTOP);
+    press(/^Coffee with Ana/);
+    // No alarm switch here, and the reading does not name one either.
+    expect(screen.getByRole('button', { name: 'Alerts, 10 minutes before' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    cleanup();
+    await renderScreenReady(<CalendarScreen />, DESKTOP, undefined, undefined, undefined, true);
     press(/^Coffee with Ana/);
 
     expect(screen.getByRole('button', { name: 'Alerts, Alarm, 10 minutes before' })).toBeTruthy();

@@ -33,11 +33,11 @@ research (3 apps each, human task); ADR-001/002/004 written but **not ratified**
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                                                        | Blocked by                                                                                                   |
-| ---------- | ----- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Client     | Dev A | **P2 — the device pass is one box from clean.** Run 4 closed the alarm; NFR-1 passed on run 3 | Nothing of Dev A's. iOS has never been compiled once; `home_tz` waits on an auth session that does not exist |
-| Platform   | Dev B | **P1 — `/v1/me` merged (#57).** Auth middleware not started; #39 held for review              | Dev C's re-review on #39; a human with live credentials to apply `0002`+`0003`                               |
-| Scheduling | Dev C | **P1 done; P2 has a first pass on `main`**, test-first and fully covered                      | Nothing — the queue is thin, which is a staffing question                                                    |
+| Stream     | Owner | Status                                                                                                                                                                                              | Blocked by                                                                                                   |
+| ---------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Client     | Dev A | **P2 — the device pass is one box from clean.** Run 4 closed the alarm; NFR-1 passed on run 3. **Android is the only platform with an alarm** — the option was removed from iOS on the owner's call | Nothing of Dev A's. iOS has never been compiled once; `home_tz` waits on an auth session that does not exist |
+| Platform   | Dev B | **P1 — `/v1/me` merged (#57).** Auth middleware not started; #39 held for review                                                                                                                    | Dev C's re-review on #39; a human with live credentials to apply `0002`+`0003`                               |
+| Scheduling | Dev C | **P1 done; P2 has a first pass on `main`**, test-first and fully covered                                                                                                                            | Nothing — the queue is thin, which is a staffing question                                                    |
 
 **⚠️ Dev B has not started P2, and that is the real P2 blocker** — no PowerSync, no WatermelonDB,
 no ICS, and `apps/mobile` makes zero network calls. See Open decisions.
@@ -82,8 +82,11 @@ agenda push (needs text at fire time — Dev B's P5 notification service).
 
 **The alarm's hard-won facts are in `AlarmChannelModule.kt`'s doc comment and the checklist's
 section 1** — channel immutability and the id cost, the one field that makes the module native,
-and the two closed routes. **One decision binds beyond the code: `#49` is `[P2]` by the owner's
-instruction and is not in FR-6** (SSD §5.1).
+and the two closed routes. **Android is the only platform with an alarm at all**: the owner
+removed the option from iOS on 2026-09-10 rather than offer one the platform ignores, and
+`EventEditor`'s `canAlarm` hides the control without clearing the flag, so an event keeps its
+alarm through an edit on a phone that has none. **`#49` is `[P2]` by the owner's instruction and
+is not in FR-6** (SSD §5.1).
 
 **Platform (Dev B)**
 
@@ -143,7 +146,9 @@ both are waiting for their phase rather than for a caller.
   from busy intervals — one answer nobody ratified. The answer belongs in `openapi.yaml`, or Dev A
   renders one reading while Dev C computes another.
 - **Whether iOS applies for Apple's critical-alert entitlement**, which is the only supported way
-  an alarm sounds there. Until somebody decides, Settings reads `Not on iPhone yet`.
+  an alarm sounds there. Until somebody decides, **iOS has no alarm at all** — the owner's call on
+  2026-09-10 was to remove the option rather than offer one the platform ignores (alerts are
+  enough for now). The flag survives on events that carry it; only the control is gone.
 - **Reconcile the two working-hours models** — the DB's per-weekday arrays against `packages/ui`'s
   single range — before `working_hours` returns to the `User` schema. Needs an issue.
 - **Ratify ADR-001, ADR-002, ADR-004.** ADR-004 commits the team to one component tree.
@@ -302,15 +307,14 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
   2s**, and view switching holds **60fps on the 40-appointment day**. The three serialised
   storage reads stay as they are — they cost less than the budget, so there is nothing here to
   unpick. Measured on the `preview` build, so it is the fair number and it stands.
-- **~~An alarm is Android-only in practice and nothing on screen says so.~~ Said, 2026-09-10.**
-  The Settings row now reads **`Not on iPhone yet`** on iOS with a caption explaining that the
-  alerts still arrive as ordinary notifications, and the per-event switch stays on every target
-  by the owner's instruction (an alarm is a fact about the event, not the phone it was typed on).
-  **What is left is not copy but a product decision nobody has taken:** whether to apply for the
-  **critical-alert entitlement**, which Apple grants case by case on written justification and
-  which is the only supported way an iOS notification sounds through Focus and the ringer switch.
-  Until somebody decides, `Not on iPhone yet` is the honest reading and the word `yet` is the
-  whole of the promise.
+- **~~An alarm is Android-only in practice and nothing on screen says so.~~ Closed 2026-09-10 —
+  by removing the option, not by explaining it.** For part of that day the iOS Settings row read
+  `Not on iPhone yet` while the editor still drew the switch; the owner reversed it the same day.
+  **iOS now has no alarm control and no row about one.** `EventEditor`'s `canAlarm` hides the
+  switch and **never touches the flag**, so an event carrying an alarm set on Android keeps it
+  through an edit on an iPhone, and the alerts reading stops naming an alarm the reader cannot
+  see. What is left is a product decision, not copy: whether to apply for Apple's
+  **critical-alert entitlement** (Open decisions).
 - **Alerts never fire on the web target, by design.** A browser can only raise a notification
   while the page is open, or through a service worker and a push server the client does not have —
   which is Dev B's notification service at P5. `notifications.web.ts` is a no-op and the Settings
@@ -556,7 +560,7 @@ Everything here is Android, and **the pass is not "clean on both" whatever the r
 in this repo has ever been compiled for iOS. The enrolment blocker is gone (confirmed active
 2026-09-10); what stands between here and an iOS pass is `eas credentials` and then a first build,
 which is Dev A's work rather than a wait. **An iOS pass will need its own lines**, and section 1's
-are not reusable: there are no channels there, and the alarm is `Not on iPhone yet` by design.
+are not reusable: there are no channels there, and by design **no alarm control at all**.
 
 ### 0. Before the pass can start
 

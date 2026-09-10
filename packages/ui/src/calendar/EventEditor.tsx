@@ -75,6 +75,23 @@ export interface EventEditorProps {
    * alerts landing at midnight.
    */
   workingStartHour?: number;
+  /**
+   * Whether this platform can deliver an alarm at all (#49). Android alone today.
+   *
+   * **It hides the control; it never touches the flag.** An event created on Android and then
+   * edited on an iPhone keeps its `alarm` — the draft passes through untouched — because the
+   * alarm is a property of the event and not of whichever phone last opened it. Clearing it here
+   * would let the quieter platform silently overwrite a decision taken on the louder one.
+   *
+   * The alerts row's reading follows the same rule and stops naming the alarm where there is
+   * none to set, so the sheet never announces a property the reader cannot see or change. The
+   * flag is still there, still stored, and still honoured the next time that event is opened on
+   * a phone that has alarms.
+   *
+   * Defaults to `true` so the browser bench and the tests get the full sheet without arranging
+   * for it; `apps/mobile` passes the platform's real answer.
+   */
+  canAlarm?: boolean;
 }
 
 /**
@@ -120,6 +137,7 @@ export function EventEditor({
   bottomInset,
   now = Date.now,
   workingStartHour = DEFAULT_WORKING_HOURS.startHour,
+  canAlarm = true,
 }: EventEditorProps) {
   const colour = useColour();
   // Which picker is showing is the sheet's own business, not the draft's: it is undone by
@@ -293,14 +311,21 @@ export function EventEditor({
                     A `Switch` in a `Field` rather than a tick row, for the same reason: this
                     world already has one shape for "a boolean property of the event being
                     edited", and it is the All-day row four fields above this one. A checkbox
-                    here would be a second vocabulary for the idea the switch already carries. */}
-                <Field label="Alarm" last>
-                  <Switch
-                    label="Alarm"
-                    value={draft.alarm}
-                    onChange={(alarm) => onChange({ ...draft, alarm })}
-                  />
-                </Field>
+                    here would be a second vocabulary for the idea the switch already carries.
+
+                    **Absent where the platform cannot sound an alarm** (`canAlarm`), which is
+                    everywhere but Android today. Offering the switch and then not honouring it
+                    was the honest-but-worse option: it asked the reader to learn a limitation
+                    from a settings row rather than simply not promising anything. */}
+                {canAlarm ? (
+                  <Field label="Alarm" last>
+                    <Switch
+                      label="Alarm"
+                      value={draft.alarm}
+                      onChange={(alarm) => onChange({ ...draft, alarm })}
+                    />
+                  </Field>
+                ) : null}
               </>
             )}
           </PickerPlane>
@@ -390,8 +415,8 @@ export function EventEditor({
       <Field label="Alerts" last>
         <Disclosure
           name={PICKER_NAME.alerts}
-          value={summariseAlerts(draft.alerts, alertReading, draft.alarm)}
-          spokenValue={describeAlerts(draft.alerts, alertReading, draft.alarm)}
+          value={summariseAlerts(draft.alerts, alertReading, canAlarm && draft.alarm)}
+          spokenValue={describeAlerts(draft.alerts, alertReading, canAlarm && draft.alarm)}
           open={showing === 'alerts'}
           onPress={() => setOpen(showing === 'alerts' ? null : 'alerts')}
         />
