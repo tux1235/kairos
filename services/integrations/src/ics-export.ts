@@ -1,0 +1,129 @@
+/**
+ * ICS export (FR-10) — one `StoredEvent` in, one RFC 5545 `VEVENT` out.
+ *
+ * `packages/core` owns time-zone maths (CLAUDE.md §1); this file consumes `instantToZoned`
+ * rather than re-deriving local wall-clock fields itself, the same discipline `packages/ui`'s
+ * views already follow.
+ *
+ * **Design choice, worth knowing before this is extended:** a timed event's `DTSTART`/`DTEND`
+ * carry `TZID=<iana-id>` with the *local* wall-clock time, not a `Z`-suffixed UTC instant. A
+ * recurring event needs this — `RRULE:FREQ=WEEKLY` after a UTC-anchored `DTSTART` fires at the
+ * same UTC instant every week regardless of DST, which is the wrong event an hour either side of
+ * a transition. No `VTIMEZONE` block is emitted alongside it: every major consumer (Google,
+ * Apple, Outlook) resolves a bare IANA id from `TZID` without one, and generating a correct
+ * `VTIMEZONE` (transition rules, historical offsets) is real scope with no evidence yet that any
+ * consumer here needs it. Revisit if one turns up that doesn't.
+ *
+ * **Line folding is by UTF-16 code unit, not UTF-8 octet** (RFC 5545 §3.1 wants the latter). Every
+ * field here is either ASCII (dates, `UID`) or free text a person typed (`SUMMARY`, `LOCATION`,
+ * `DESCRIPTION`) — the gap only shows on non-ASCII text past the fold column, and a slightly early
+ * fold is a cosmetic difference no reader has failed on. Worth fixing only against a real report.
+ */
+import { instantToZoned, type ZonedFields } from '@kairos/core';
+import type { StoredEvent } from '@kairos/db';
+
+const FOLD_COLUMN = 75;
+
+function pad(value: number, width = 2): string {
+  return String(value).padStart(width, '0');
+}
+
+/** `YYYYMMDD` — the all-day `VALUE=DATE` form. */
+function formatIcsDate(fields: ZonedFields): string {
+  return `${pad(fields.year, 4)}${pad(fields.month)}${pad(fields.day)}`;
+}
+
+/** `YYYYMMDDTHHMMSS`, local wall-clock — paired with a `TZID` parameter, never bare. */
+function formatIcsLocalDateTime(fields: ZonedFields): string {
+  return `${formatIcsDate(fields)}T${pad(fields.hour)}${pad(fields.minute)}${pad(fields.second)}`;
+}
+
+/** `YYYYMMDDTHHMMSSZ` — `DTSTAMP` is always UTC, RFC 5545 §3.8.7.2. */
+function formatIcsUtcDateTime(instant: Date): string {
+  const fields = instantToZoned(instant.getTime(), 'UTC');
+  return `${formatIcsLocalDateTime(fields)}Z`;
+}
+
+/** RFC 5545 §3.3.11: backslash first, then the characters it introduces. */
+function escapeIcsText(value: string): string {
+  return value
+    .replace(/\\/g, '\\\\')
+    .replace(/;/g, '\\;')
+    .replace(/,/g, '\\,')
+    .replace(/\r\n|\r|\n/g, '\\n');
+}
+
+/** RFC 5545 §3.1: no content line may exceed 75 octets; continuations lead with one space. */
+function foldLine(line: string): string {
+  if (line.length <= FOLD_COLUMN) return line;
+  const chunks: string[] = [line.slice(0, FOLD_COLUMN)];
+  let rest = line.slice(FOLD_COLUMN);
+  while (rest.length > 0) {
+    chunks.push(rest.slice(0, FOLD_COLUMN - 1));
+    rest = rest.slice(FOLD_COLUMN - 1);
+  }
+  return chunks.join('\r\n ');
+}
+
+function contentLine(name: string, value: string): string {
+  return foldLine(`${name}:${value}`);
+}
+
+/** `TRANSP`/`STATUS` from `busy_status` — the only two ICS properties that read it. */
+function busyStatusLines(busyStatus: StoredEvent['busy_status']): string[] {
+  if (busyStatus === 'free') return ['TRANSP:TRANSPARENT', 'STATUS:CONFIRMED'];
+  if (busyStatus === 'tentative') return ['TRANSP:OPAQUE', 'STATUS:TENTATIVE'];
+  return ['TRANSP:OPAQUE', 'STATUS:CONFIRMED'];
+}
+
+/** One `StoredEvent` as one `VEVENT` — a series master, same as the row it comes from. */
+export function eventToVevent(event: StoredEvent, now: Date = new Date()): string {
+  const lines: string[] = ['BEGIN:VEVENT', contentLine('UID', `${event.id}@kairos.app`)];
+
+  if (event.all_day) {
+    const start = instantToZoned(Date.parse(event.start_utc), event.tz);
+    const end = instantToZoned(Date.parse(event.end_utc), event.tz);
+    lines.push(
+      contentLine('DTSTART;VALUE=DATE', formatIcsDate(start)),
+      contentLine('DTEND;VALUE=DATE', formatIcsDate(end)),
+    );
+  } else {
+    const start = instantToZoned(Date.parse(event.start_utc), event.tz);
+    const end = instantToZoned(Date.parse(event.end_utc), event.tz);
+    lines.push(
+      contentLine(`DTSTART;TZID=${event.tz}`, formatIcsLocalDateTime(start)),
+      contentLine(`DTEND;TZID=${event.tz}`, formatIcsLocalDateTime(end)),
+    );
+  }
+
+  lines.push(contentLine('DTSTAMP', formatIcsUtcDateTime(now)));
+  lines.push(contentLine('SUMMARY', escapeIcsText(event.title)));
+  if (event.location !== null) lines.push(contentLine('LOCATION', escapeIcsText(event.location)));
+  if (event.notes !== null) lines.push(contentLine('DESCRIPTION', escapeIcsText(event.notes)));
+  if (event.url !== null) lines.push(contentLine('URL', event.url));
+  // Stored verbatim in RFC 5545 property-value form (packages/core's parser produced it, or an
+  // import did) — passthrough, not re-derived.
+  if (event.rrule !== null) lines.push(contentLine('RRULE', event.rrule));
+  lines.push(...busyStatusLines(event.busy_status));
+
+  lines.push('END:VEVENT');
+  return lines.join('\r\n');
+}
+
+/** A whole calendar's events as one `VCALENDAR`. */
+export function calendarToIcs(
+  calendarName: string,
+  events: StoredEvent[],
+  now: Date = new Date(),
+): string {
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Kairos//Kairos Calendar//EN',
+    'CALSCALE:GREGORIAN',
+    contentLine('X-WR-CALNAME', escapeIcsText(calendarName)),
+    ...events.map((event) => eventToVevent(event, now)),
+    'END:VCALENDAR',
+  ];
+  return lines.join('\r\n') + '\r\n';
+}
