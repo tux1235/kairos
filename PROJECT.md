@@ -21,9 +21,15 @@ working P2 items.
 recurrence green in CI. → Recurrence is **done**. The calendar labels correctly but renders the
 _seeded_ user's zone on _fixture_ data. **The auth session landed 2026-09-10**
 ([#73](https://github.com/tux1235/kairos/issues/73)) — sign-up on device is now built rather than
-missing, so the exit no longer waits on another stream. What is left of it is two things and both
-are Dev A's: **the session has never been run against the live project** (no credentials on the
-build machine yet — see below), and `home_tz` is still the phone's zone rather than the account's.
+missing, so the exit no longer waits on another stream. It was then **run against the live project
+the same day, and the client code is not what is failing**: the project, the anon key, live RLS and
+the magic-link mail all check out, while three pieces of _configuration_ do not
+([#80](https://github.com/tux1235/kairos/issues/80),
+[#81](https://github.com/tux1235/kairos/issues/81),
+[#82](https://github.com/tux1235/kairos/issues/82) — the last is a credential in a client env var
+and should be read first). What is left of the exit: **finish that live run** once #80's two
+dashboard steps are done, and wire `home_tz`, which is still the phone's zone rather than the
+account's.
 
 **P2 exit** (SSD §10, and it gates everything downstream) is **dogfooding** — the whole team on
 Kairos as their only calendar for a week, NFR-1/NFR-2 met on a mid-range Android — **not** issue
@@ -175,13 +181,19 @@ is not in FR-6** (SSD §5.1).
 
 **Platform (Dev B)**
 
-1. `[P1][FR-1]` ~~**Auth.**~~ **Re-scoped 2026-09-10 — nothing left on this stream's side.** Supabase
-   is live; magic link and Google both work. What reads as "no auth middleware" isn't one:
+1. `[P1][FR-1]` ~~**Auth.**~~ **Re-scoped 2026-09-10, then corrected the same day.** Supabase is
+   live and **magic link works — mail was delivered in a live test**. **Google and Apple do not:
+   `GET /auth/v1/settings` reports every external provider `false` except `email`.** The line below
+   said both were configured; that was never checked and is wrong. Nor is `kairos://auth/callback`
+   in the redirect allowlist — a live magic link came back pointing at the Site URL, so on a phone
+   it would open a browser rather than the app. Both are dashboard steps, filed as
+   [#80](https://github.com/tux1235/kairos/issues/80). What reads as "no auth middleware" isn't one:
    `storeFor`/`userStoreFor` already pass the caller's bearer token straight to Supabase and let RLS
    (`0002`+`0003`) be the authorisation boundary, same as every other store in `packages/db`. The
    actual gap — nothing calls `signInWithOtp`/`signInWithOAuth` to _create_ a token — is
    `apps/mobile`, opened as [#73](https://github.com/tux1235/kairos/issues/73) rather than crossed
-   into. Apple Sign-In is the same story, provider already configured.
+   into. **Apple Sign-In is _not_ "the same story, provider already configured"** — it is off too, and it
+   is mandatory for the App Store once any social login ships (#80).
 2. `[P1][NFR-10]` ~~**Apply `0002` + `0003` to the live project.**~~ **Done 2026-09-10 — and
    `0001` turned out to need applying too.** The live database was **empty**: `app_user` did not
    exist, so `0002` could not have run against it. All three migrations were tracked as applied
@@ -386,17 +398,31 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
 
 **Correctness and product gaps**
 
-- **⚠️ The auth session has never talked to Supabase.** #73 is built and covered — against a
-  _fake_ project, in jsdom. Nothing in `apps/mobile/src/auth/` has met the live instance: not the
-  magic-link mail, not the Google redirect, not the `app_user` insert against the real RLS policy,
-  not `/v1/me`. Two human steps stand in the way and neither is code: **`apps/mobile/.env` does not
-  exist on any build machine** (copy `.env.example`; the values are the owner's to supply), and
-  **`kairos://auth/callback` has to be added to the project's allowed redirect URLs** or both routes
-  come back to nothing. This is the same shape as the two failures of 2026-09-10 — something
-  recorded as done on the strength of a merge, with the live half never exercised — so it is filed
-  here rather than ticked. **The surface has also never been looked at**: browser tooling was
-  unavailable in the session that built it, so the account group and the sign-in sheet are proven
-  in jsdom and unseen on a screen.
+- **⚠️ #73's live exercise is half done, and what it found is config, not code.** Credentials
+  arrived 2026-09-10 and the session was run against the real project. **Proven live:** the project
+  and anon key, **RLS refusing an anonymous `app_user` insert and hiding every row** — the boundary
+  `session.tsx` relies on — **magic-link mail actually delivered**, and `services/api` genuinely
+  wired to Supabase rather than the fixture store (401 with no bearer, 502 on a junk token).
+  **Still unproven:** the code exchange, the first-sign-in `app_user` row against live RLS, and
+  `GET /v1/me` with a real token. All three are blocked on getting a session; none is blocked on
+  the client code.
+
+  Three things stand in the way, each filed: `kairos://auth/callback` is **not allowlisted** and
+  **Google and Apple are not enabled** ([#80](https://github.com/tux1235/kairos/issues/80));
+  `/health` calls a healthy database unreachable
+  ([#81](https://github.com/tux1235/kairos/issues/81)); and `EXPO_PUBLIC_POWERSYNC_URL` holds a
+  **Postgres connection string with credentials**, which `EXPO_PUBLIC_` would inline into the app
+  bundle ([#82](https://github.com/tux1235/kairos/issues/82) — read that one first).
+
+  **And a magic link may not be testable by paste at all.** The emailed token came back
+  `otp_expired` minutes after sending, and the mail arrived Gmail-wrapped: Google's link scanner
+  follows URLs in mail and spends a single-use token before a human touches it. Adding
+  `{{ .Token }}` to the Magic Link email template gives a 6-digit code no scanner can burn — worth
+  doing for the dogfooders themselves, not only for testing.
+
+- **⚠️ #73's surface has never been looked at.** Browser tooling was unavailable in the session that
+  built it, so the Settings account group and the sign-in sheet are proven in jsdom and unseen on a
+  screen. Belongs to the next device pass.
 
 - **⚠️ Do Not Disturb silences the alarm on One UI 8, and there is no answer yet.** Run 2 read
   the channel back off a Galaxy S24 / Android 16: `usage: ALARM` and `MAX` importance are both
