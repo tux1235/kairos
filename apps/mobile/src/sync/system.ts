@@ -1,0 +1,27 @@
+/**
+ * The device's PowerSync database (ADR-002).
+ *
+ * Opened lazily and once. Opening is cheap and local — it creates the SQLite file and applies
+ * `schema.ts` — and it is deliberately **not** connecting: `connect` needs a session that
+ * [#73](https://github.com/tux1235/kairos/issues/73) has yet to create, and calling it without
+ * one would replicate an empty result set down over whatever is on the device. Local reads and
+ * writes work fully in this state, which is what NFR-2 asks of a device that has never been
+ * online.
+ *
+ * **Native only.** `@op-engineering/op-sqlite` is a native module, so this file cannot be
+ * imported by the web target or by the jsdom test harness. `schema.ts` and `mapping.ts` are pure
+ * and are where the logic worth testing lives.
+ */
+import { PowerSyncDatabase } from '@powersync/react-native';
+import { schema } from './schema';
+
+let database: PowerSyncDatabase | undefined;
+
+/** The one database for this device. */
+export function powerSync(): PowerSyncDatabase {
+  database ??= new PowerSyncDatabase({
+    schema,
+    database: { dbFilename: 'kairos.sqlite' },
+  });
+  return database;
+}

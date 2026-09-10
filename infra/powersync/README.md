@@ -2,8 +2,8 @@
 
 ADR-002's sync engine (Postgres ↔ SQLite via PowerSync). This directory holds what Dev B owns:
 the sync streams PowerSync uses to decide what each device is allowed to replicate. It does
-**not** hold the client half — the WatermelonDB schema and the PowerSync client SDK wiring live in
-`apps/mobile`, which is Dev A's stream (CLAUDE.md §1); see the tracking issue below.
+**not** hold the client half — the device's sync schema and the PowerSync client SDK wiring live
+in `apps/mobile`, which is Dev A's stream (CLAUDE.md §1); see the tracking issue below.
 
 ## What is here
 
@@ -35,8 +35,9 @@ metrics, and were then deleted.
 
 The client's PowerSync connection secret was handed to Dev A on 2026-09-10 and belongs in
 `apps/mobile`'s environment config — **never in this repo**. Wiring it up is part of
-[#69](https://github.com/tux1235/kairos/issues/69), once there is a WatermelonDB schema to sync
-into.
+[#69](https://github.com/tux1235/kairos/issues/69). The device's schema landed 2026-09-10; what
+is still missing is the session token the connector authenticates with
+([#73](https://github.com/tux1235/kairos/issues/73)).
 
 ## Known duplication, accepted for now
 
@@ -49,7 +50,7 @@ the same PR (CLAUDE.md §0).
 
 ## Tracking
 
-The client half — WatermelonDB schema, the PowerSync client SDK, and swapping
+The client half — the device's sync schema, the PowerSync client SDK, and swapping
 `apps/mobile/src/event-storage.ts`'s AsyncStorage blob for local event CRUD through the synced
 store — is out of this stream's directories and tracked as a GitHub issue for Dev A instead of
 built here (CLAUDE.md §1: "If a change needs another stream's directories, stop and open an issue

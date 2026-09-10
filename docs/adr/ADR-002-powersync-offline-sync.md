@@ -22,7 +22,10 @@ That leaves three broad options:
 
 ## Decision
 
-**PowerSync over Supabase Postgres, with SQLite on device via WatermelonDB.**
+**PowerSync over Supabase Postgres, with SQLite on device.**
+
+> **Amended 2026-09-10** — this line originally read "with SQLite on device via WatermelonDB".
+> See the amendment at the foot of this file. The sync decision itself is unchanged.
 
 - The local SQLite database is the source of truth for the UI. All reads and writes hit it
   first; the sync engine reconciles in the background.
@@ -69,3 +72,35 @@ than to provider identity rules, reopen this ADR before starting P4.
   migrations are Dev B's alone, partly for this reason.
 - The cost ceiling (NFR-10, ~€150/month at 10k MAU) includes PowerSync; it must be re-checked
   at each phase boundary rather than assumed.
+
+---
+
+## Amendment, 2026-09-10 — WatermelonDB is dropped
+
+**Status:** proposed. Needs the same three signatures as the decision above, which this does not
+otherwise change.
+
+**What was wrong.** The decision named "SQLite on device via WatermelonDB" alongside PowerSync.
+Those do not compose. PowerSync's React Native SDK ships its *own* SQLite database
+(`@op-engineering/op-sqlite`) and its own reactive query layer (`watch()`, and `useQuery` from
+`@powersync/react`). There is no WatermelonDB adapter for it. Running both means two SQLite
+databases with a hand-written bridge copying rows between them — which is the hand-built sync
+this ADR adopted PowerSync specifically to avoid, reintroduced one layer down and with the same
+failure modes (lost writes, duplicates) the "Why not the alternatives" section names.
+
+**What the decision should have said.** PowerSync's own SQLite *is* the local database. It
+already provides the property WatermelonDB was chosen for — SSD §6.2's "observable local store;
+components re-render on record change without polling" — so nothing is given up. SSD §6.2 already
+offered "op-sqlite + Drizzle" as an alternative in the same cell, so this is closer to picking
+one of two options that were always on the table than to reversing a decision.
+
+**What changes in practice.** The local schema is declared with PowerSync's `Schema`/`Table`
+(`apps/mobile/src/sync/schema.ts`) and mirrors `packages/db/migrations/0001_init.sql` column for
+column, because PowerSync replicates Postgres rows verbatim. Reads are watched queries. Nothing
+about buckets, conflict resolution, the cost ceiling or the provider boundary moves.
+
+**One thing the amendment exposes rather than causes.** `alerts[]` and `alarm` (FR-6) have no
+column in `0001_init.sql`, so they cannot sync at all — under either local database. They live in
+a PowerSync local-only table, which keeps them on the device that set them and does not pretend
+otherwise. Making reminders cross devices needs columns on `event`, which is a migration, which
+is `packages/db` and needs all three signatures. Not smuggled in here.

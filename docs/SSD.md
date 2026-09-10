@@ -236,7 +236,7 @@ The reasoning is specific to a three-person team, not a general claim that React
 | Mobile app | React Native + Expo (New Architecture / Fabric), Expo Router | iOS and Android from one codebase; OTA updates; managed builds. |
 | Web app | Expo Router web target with react-native-web; Next.js only for marketing and public link pages | Maximum code reuse for the app; real HTML where SEO and cold-load matter. |
 | Shared logic | `packages/core` — pure TypeScript, zero I/O | Recurrence, time maths, conflict detection, availability algebra. Fully unit tested (NFR-8). |
-| Local database | SQLite via WatermelonDB (or op-sqlite + Drizzle) | Observable local store; components re-render on record change without polling. Proven offline-first choice for React Native. |
+| Local database | SQLite, via the PowerSync client SDK's own `op-sqlite` database | Observable local store; components re-render on record change without polling. **Amended 2026-09-10** (ADR-002): this cell read "WatermelonDB (or op-sqlite + Drizzle)"; PowerSync ships its own SQLite and reactive queries, and pairing it with a second local database would mean hand-bridging two of them. |
 | Sync | PowerSync over Postgres | Purpose-built Postgres↔SQLite sync with first-class offline support and bucket-based partial sync; avoids hand-building a sync protocol, which is where small teams lose months. |
 | Backend & data | Supabase (managed Postgres, Auth, Storage, Row Level Security) | Removes backend plumbing; RLS gives per-user data isolation declaratively; fits the NFR-10 cost ceiling. |
 | API layer | TypeScript service (Fastify or Hono) on a container host, exposing OpenAPI | Owns invitations, external calendar sync, billing webhooks, and orchestration of solver jobs. |
@@ -258,7 +258,7 @@ The reasoning is specific to a three-person team, not a general claim that React
            │                      │                      │
    ┌───────▼────────┐    ┌────────▼────────┐    ┌────────▼─────────┐
    │ Local SQLite   │    │  PowerSync      │    │  API (Fastify)   │
-   │ (WatermelonDB) │◄──►│  sync service   │◄──►│  OpenAPI + auth  │
+   │ (op-sqlite)    │◄──►│  sync service   │◄──►│  OpenAPI + auth  │
    └────────────────┘    └────────┬────────┘    └───┬──────────┬───┘
                                   │                 │          │
                           ┌───────▼─────────────────▼───┐  ┌───▼──────────┐
@@ -483,7 +483,7 @@ Eight phases. Each has an explicit **exit criterion** — the phase is not compl
 ### P2 — The calendar works (≈4 weeks) — the critical phase
 
 - **Dev A:** all views (FR-4), event editor, search, reminders, settings, offline states, dark mode.
-- **Dev B:** local event CRUD through sync, PowerSync configured, WatermelonDB schema, ICS import/export (FR-10).
+- **Dev B:** local event CRUD through sync, PowerSync configured, client sync schema, ICS import/export (FR-10). *(The client-side half of this line lives in `apps/mobile` and is Dev A's by directory — see PROJECT.md's open decision on this line, and issue #69.)*
 - **Dev C:** conflict detection, free/busy computation, first version of the natural-language parser (FR-12).
 
 **Exit:** the whole team uses Kairos as their only calendar for one week — dogfooding is the acceptance test — and NFR-1 and NFR-2 are measured and met on a mid-range Android device. **Do not start P3 until this holds. A beautiful solver on a mediocre calendar is a product nobody keeps.**
