@@ -1,62 +1,51 @@
 # Kairos — Project State
 
-> **This file is the state; `docs/SSD.md` (the SSD) is the plan.**
-> Read this first — top to bottom — at the start of every session. It exists so that
-> a developer returning after a week, or an AI assistant with no memory, can reconstruct
-> exactly where things stand in under two minutes.
+> **This file is the state; `docs/SSD.md` is the plan.** Read it top to bottom at the start of
+> every session — it exists so somebody returning after a week, or an assistant with no memory,
+> can reconstruct where things stand in two minutes. The session ritual itself lives in
+> CLAUDE.md §0 and is not repeated here.
 >
-> **Session ritual (SSD §11.4):**
->
-> 1. `git fetch origin && git pull --ff-only` — then read this file.
-> 2. Pick the top issue from your own stream's _Next 3_ list below.
-> 3. Tell your assistant: _"Read PROJECT.md and docs/SSD.md §7. I am Dev X. Continue with issue #NNN."_
-> 4. Work **one** issue. Open the PR. **Update this file in the same PR.**
-> 5. Blocked > half a day? Apply the escalation rule (SSD §7.5): open a `blocked` issue, tag the owner, switch tasks.
->
-> **Golden rule:** commit + push this file after any work; fetch it before any session.
-> A session that changes code but not `PROJECT.md` is incomplete.
->
-> **This file records _state_, not history.** Git holds the history — thirteen sittings of
-> `Last updated:` narrative were pruned out of it on 2026-09-03 (see `git log PROJECT.md`).
-> Do not add a session block on top; **edit the sections below to say what is true now.**
-
-Last pruned: 2026-09-03. **Adding to this file is not free — if a section stops being true, delete
-it.** Keep everything above `# Reference` under ~150 lines (CLAUDE.md §0).
+> **It records _state_, not history.** Git holds the history. **Do not add a session block on
+> top — edit the sections below to say what is true now**, and delete a section the moment it
+> stops being true. Everything above `# Reference` stays under ~150 lines (CLAUDE.md §0).
+> Last pruned: 2026-09-10.
 
 ---
 
 ## Current phase
 
-**P1 — Skeleton & design system.** Started 2026-09-01; P0 closed the same day (`pnpm dev` brings
-up mobile + web + API + solver on seeded data in one command). Dev A is already working P2 items.
+**P1 — Skeleton & design system.** Started 2026-09-01; P0 closed the same day. Dev A is already
+working P2 items.
 
-**P1 exit:** a user can sign up on device and see an empty, correctly-labelled calendar in their
-own time zone; recurrence tests green in CI.
-→ Recurrence is **done** (Dev C's suite is on `main`, green). The calendar renders correctly
-labelled, but in the _seeded_ user's zone on _fixture_ data. **Dev A's P1 build work is done; the
-exit is cross-stream and waits on Dev B's auth** to supply the signed-in user's `home_tz`.
+**P1 exit:** sign up on device and see an empty, correctly-labelled calendar in your own zone;
+recurrence green in CI. → Recurrence is **done**. The calendar labels correctly but renders the
+_seeded_ user's zone on _fixture_ data. **Dev A's P1 build work is done; the exit is cross-stream
+and waits on Dev B's auth** to supply the signed-in user's `home_tz`.
 
-**P2 exit** (SSD §10, and it gates everything downstream) is _dogfooding_ — the whole team on
+**P2 exit** (SSD §10, and it gates everything downstream) is **dogfooding** — the whole team on
 Kairos as their only calendar for a week, NFR-1/NFR-2 met on a mid-range Android — **not** issue
-closure.
+closure. See Open decisions: NFR-2 cannot currently be measured at all.
 
-**Still open from P0:** GitHub labels/milestones + branch protection are not applied (`gh` is
-authenticated as `tux1235`, so nothing blocks it); competitor research (3 apps each — human task);
-ADR-001, ADR-002 and ADR-004 written but **not ratified**.
+**Still open from P0:** GitHub labels/milestones and branch protection unapplied; competitor
+research (3 apps each, human task); ADR-001/002/004 written but **not ratified**.
 
 ---
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                                       | Now working on                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Blocked by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| ---------- | ----- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 in progress — the device pass is one box from clean**                   | **Run 4 closed section 1 (the alarm) on the owner's verdict**, and DND silencing an alarm is **accepted behaviour**, not a defect to chase. Settings now states what an alarm does on each target — `Vibration, no sound` on Android, **`Not on iPhone yet`** on iOS, absent in a browser. NFR-1 passed on run 3. **Next: the NFR-9 failure strip, which needs no build** — fill the phone's storage and AsyncStorage's 6 MB SQLite ceiling does the rest                                                                                                                                                                                                                                                     | **One thing does not reconcile:** run 4 reports a tone, and `event-alarms-v3` sets `setSound(null, …)` — most likely a pre-#60 build was on the phone, so **the silent alarm may still never have been observed** (checklist §1). **iOS has never been built once** — the enrolment is active, so this is now work rather than a wait, plus device UDIDs or TestFlight. `home_tz` from the account: #57 is **merged**, but `apps/mobile` has no auth session, so the fetch cannot be written yet                                                                                                                                                                                                                                                                                                                                                                                      |
-| Platform   | Dev B | **P1 in progress — one fix merged, one reviewed and updated, one held back** | **~~#38~~ merged 2026-09-10**, closing finding 1 of Dev A's `#17` review. **[#57](https://github.com/tux1235/kairos/pull/57)** (`GET /v1/me`) got Dev A's review 2026-09-10 — not approved yet but not blocked: dropped `working_hours` from `User` (Dev A's finding — no schema, and the DB's per-weekday model doesn't match the client's single-range one; `home_tz` ships alone), added `format: uuid`/`format: email`, and closed the open question to **`404`** (Dev A's own argument: the server can't infer a sensible `home_tz`, only the client can — client-creates-the-row stands). Rebased onto current `main`. **[#39](https://github.com/tux1235/kairos/pull/39)** unchanged — still held back | **#57** now needs Dev C's sign-off too (two of three needed on a frozen `openapi.yaml` change) — Dev A's findings are addressed, not yet re-approved. **Per Dev A's review: merging #57 alone does not unblock Dev A's P1 exit** — `apps/mobile` has no auth session or HTTP client yet, so the chain is auth (Dev B, not started) → generated types (Dev B, blocked on this same sign-off) → a fetch in `HomeTimeZoneProvider` (Dev A, small, seam already there). #57 is the first link, not the last. **#39** needs Dev C's re-review (`packages/db/migrations` frozen — Dev C unassigned, nobody can give it yet) and a human with live credentials to apply `0002`+`0003`. Findings 2/3 of Dev A's `#17` review (undeclared `502`s, no `400` discriminator) still need a separate `openapi.yaml` change, not started. **Apple Developer enrolment confirmed active 2026-09-10.** |
-| Scheduling | Dev C | **P1 done; P2 first pass on `main`, wiring question answered**               | Nothing blocking. [#31](https://github.com/tux1235/kairos/issues/31) resolved it: only the parser had a P2 caller and it is Dev A's build; the other two wait for P3/P4 by design                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | **Nothing** — but the queue is genuinely thin, which is a staffing question now rather than a blocked one                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Stream     | Owner | Status                                                                                        | Blocked by                                                                                                   |
+| ---------- | ----- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
+| Client     | Dev A | **P2 — the device pass is one box from clean.** Run 4 closed the alarm; NFR-1 passed on run 3 | Nothing of Dev A's. iOS has never been compiled once; `home_tz` waits on an auth session that does not exist |
+| Platform   | Dev B | **P1 — `/v1/me` merged (#57).** Auth middleware not started; #39 held for review              | Dev C's re-review on #39; a human with live credentials to apply `0002`+`0003`                               |
+| Scheduling | Dev C | **P1 done; P2 has a first pass on `main`**, test-first and fully covered                      | Nothing — the queue is thin, which is a staffing question                                                    |
 
-**Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C is unassigned.** `.github/CODEOWNERS`
-still uses `@dev-a`/`@dev-b`/`@dev-c` placeholders, which assign nobody — which is why review is
-never requested. See Open decisions.
+**⚠️ Dev B has not started P2, and that is the real P2 blocker** — no PowerSync, no WatermelonDB,
+no ICS, and `apps/mobile` makes zero network calls. See Open decisions.
+
+**Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C has no GitHub account** — the owner
+holds that role and signs frozen-surface changes in person, as on #57. `.github/CODEOWNERS` still
+uses `@dev-a`/`@dev-b`/`@dev-c` placeholders, which assign nobody, which is why review is never
+requested. See Open decisions.
 
 ---
 
@@ -64,192 +53,101 @@ never requested. See Open decisions.
 
 _Not created on GitHub yet. These are the agreed next units of work._
 
-**Client (Dev A)** — the shell, tokens, all six FR-4 views, the editor, the **Tension** world, the
-wheels, event persistence, the picker plane, the FR-12 parse **and its undo**, search (FR-7),
-**all of FR-15**, **FR-6's first clause** and **NFR-9's visible failure** are done; the review owed
-to Dev B is delivered; the last device pass is through with its one defect closed. `DESIGN.md`
-holds the reasoning for each surface.
+**Client (Dev A) — everything Dev A's SSD §10 P2 line names is built** (the shell, tokens, six
+FR-4 views, editor and picker plane, the **Tension** world, persistence, the FR-12 parse and its
+undo, FR-7, all of FR-15, FR-6's first clause, NFR-9, the alarm). `DESIGN.md` holds the reasoning
+for every surface. **What is left is not code.**
 
-**Dev A's own SSD §10 P2 line is now built.** What is left on it is not code: nothing added since
-2026-09-03 has been seen on hardware, and that needs an EAS rebuild before it can be.
+1. `[P2][NFR-9]` **Witness the failure strip — and it needs no build.** Filling the phone's
+   storage fails all three writers through the real code path on the `preview` build already on
+   the shelf; recipe in the checklist's section 2. **The last unticked box** bar the icon.
+2. `[P2]` **The first iOS build this repo has ever produced**, now the Apple enrolment is active.
+   Expect a build, not a pass — nothing here has compiled for iOS once. Then `eas credentials`,
+   and device UDIDs or TestFlight before anyone can dogfood on a phone.
+3. `[P1][FR-4]` **Wire `home_tz` to the account.** `/v1/me` is **merged** (#57); the client half is
+   a fetch and a piece of state inside `HomeTimeZoneProvider` and **no consumer moves**. Blocked
+   on an auth session and generated types, neither of which is Dev A's.
 
-**FR-6 landed 2026-09-08, three of its four clauses deferred.** An event carries a set of alerts
-(signed minutes before its start, one unit for both kinds of event), ticked on a list that opens
-on the editor's existing docked plane; a new one starts from the FR-15 defaults, which are what
-completed FR-15. `RemindersProvider` cancels everything and re-lays the soonest 60 on every
-change (iOS keeps 64 and drops the wrong end). `expo-notifications` is Dev A's first native
-module; `notifications.web.ts` keeps it out of the web bundle, verified against the export.
-**Deferred for reasons, not for time**, each with an issue and each needing a phase (see Open
-decisions): [#42](https://github.com/tux1235/kairos/issues/42) quiet hours wants a product answer
-to what an alert inside the window does; [#43](https://github.com/tux1235/kairos/issues/43)
-arrival alerts want a geocoder and a background-location permission;
-[#44](https://github.com/tux1235/kairos/issues/44) a daily agenda push wants its text at fire
-time, which a local notification cannot do and which is Dev B's P5 notification service.
+**Smaller, open:** the notification icon (Android draws its own default — on every alert of every
+dogfood day); whether `modules/alarm-channel` still earns being native now DND is accepted as-is
+(checklist §1); and `app.json`'s `owner: kairos_dev` (the Expo org transfer) is **sitting uncommitted in the
+owner's working tree** — it belongs on `main` before the next EAS build, or that build lands in a
+personal account.
 
-**NFR-9 landed 2026-09-09, and it closed the FR-12 undo with it.** `Notice` is one component in
-two configurations, which is what the debt register meant by designing them once: a sentence, a
-quiet button and the 2dp rod, differing only in ink and in who owns the lifetime. The **failure**
-is hosted at the shell above the tab bar (`NoticeProvider` above the three stores, `NoticeHost`
-inside the theme — a provider above `AppearanceProvider` has no palette to draw with), persists
-until a retry succeeds, and **retries what the store holds now rather than the payload that
-failed**, so an event deleted after the failure is not resurrected. `writeEvents`,
-`writeSettings` and `writeAppearance` return `false` instead of swallowing. The **undo** sits on
-the editor sheet's new `notice` slot and lasts exactly as long as the parse is the last thing
-that happened — derived, not timed, so it can never discard a later edit. Direction through
-Impeccable `shape`; the owner took all three decisions.
+**Three clauses of FR-6 are deferred for reasons, not for time**, each with an issue and each
+still needing a phase: [#42](https://github.com/tux1235/kairos/issues/42) quiet hours (needs a
+product answer), [#43](https://github.com/tux1235/kairos/issues/43) arrival alerts (needs a
+geocoder and background location), [#44](https://github.com/tux1235/kairos/issues/44) daily
+agenda push (needs text at fire time — Dev B's P5 notification service).
 
-**Runs 1 and 2 of the device pass (2026-09-09) are history now that run 3 has landed** — six
-findings, all closed: the inexact-alarm defect (`USE_EXACT_ALARM`/`SCHEDULE_EXACT_ALARM`, since
-verified), the editor plane leaking between events, dark as a hard default, `None` as a row of
-the alert list, a week column header opening its day, and `#49` taken off the shelf. `git log`
-holds the detail. **One decision from them still binds:** `#49` is `[P2]` by the owner's
-instruction and is **not in FR-6** (SSD §5.1) — a decision taken, not a requirement discovered,
-recorded here so the SSD and the board do not disagree about what P2 contains.
-
-**The alarm (#49) is done and closed on run 4.** One `alarm` flag over an event's whole alert
-set — "I cannot miss this" is a fact about the event, not about one of its warnings — drawn as a
-`Switch` on the alerts plane and named first in the row behind (`Alarm, 10 minutes before +1`),
-never said of an empty set. It **vibrates and plays nothing**: six half-second pulses, no tone.
-`DESIGN.md` holds the reasoning; `git log` holds how it got here (three channel ids, an alarm
-tone, a notification chime, and a redirection by the owner on run 3).
-
-Four things from it still bind and would be expensive to rediscover:
-
-- **An Android channel is immutable once created.** Every field but the name is fixed at
-  creation and later edits are ignored **in silence**; Android also restores a _deleted_
-  channel's settings when the same id returns. So **each change to what an alarm _is_ costs a
-  new id**, and every retired id must keep being deleted or the phone grows two or three rows
-  called `Event alarms`, all but one inert. Live id: **`event-alarms-v3`**. Deleted on the way:
-  `event-alarms`, `event-alarms-v2`.
-- **`apps/mobile/modules/alarm-channel` exists for exactly one field.** `expo-notifications` can
-  set a channel's sound to `null` from JavaScript but omits `audioAttributes` from
-  `NotificationChannelInput` entirely, so `USAGE_ALARM` is unreachable from there. **That is the
-  whole justification for the repo's first native module** — and it is now in question, because
-  DND was the last thing the attribute might have bought. See the checklist's section 1.
-- **The routes that are closed, established rather than assumed.**
-  `AlarmClock.ACTION_SET_ALARM` has `EXTRA_HOUR`/`EXTRA_MINUTES` but **no date**, so it cannot
-  schedule beyond ~24h, and an app **cannot cancel an alarm it created**, which
-  cancel-and-replace requires. `USE_FULL_SCREEN_INTENT` is granted by default only to calling and
-  alarm apps and has been revoked from calendars by Play since 22 Jan 2025.
-- **`#49` is `[P2]` by the owner's instruction and is not in FR-6** (SSD §5.1) — a decision
-  taken, not a requirement discovered, recorded so the SSD and the board agree on what P2 holds.
-
-**Settings tells the truth on all three targets (2026-09-10, Impeccable `clarify`).** The row is
-`Alarm` → `Vibration, no sound` → quiet `Open` on Android; **`Alarm` → `Not on iPhone yet`, no
-button, with a caption saying the alerts still arrive as ordinary notifications**, on iOS; and
-absent in a browser, where nothing arrives at all and the Notifications row already says so.
-The per-event switch is drawn on **every** target on purpose — an alarm is a fact about the
-event, not about the phone it was typed on, so hiding it would drop the flag the moment somebody
-edited that event on the wrong device. `notifications.alarmDelivery` (`'alarm' | 'alert' |
-'none'`) is what the screen reads. **An iOS alarm needs Apple's critical-alert entitlement,
-granted case by case on written justification, and Kairos has not applied** — whether to is a
-product decision nobody has taken.
-
-1. `[P2][NFR-9]` **Witness the failure strip — and it needs no build.** The note that said it
-   required a throwaway build with a temporary throw was **wrong**: Android's AsyncStorage is
-   SQLite under a 6 MB ceiling, so filling the phone's storage makes all three writers fail
-   through the real code path on the `preview` build already on the shelf. Recipe in the
-   checklist's section 2. This is the last unticked box on the pass bar the icon.
-2. `[P2]` **The first iOS build this repo has ever produced**, now that the Apple enrolment is
-   active. Expect a build, not a pass: nothing here has compiled for iOS once. Then internal
-   distribution (device UDIDs) or TestFlight before anyone can dogfood on a phone.
-3. `[P1][FR-4]` **Wire `home_tz` to the account.** `/v1/me` is **merged** (#57, 2026-09-10), so
-   the contract half is done; the client half is a fetch and a piece of state inside
-   `HomeTimeZoneProvider` and **no consumer moves**. Still blocked: `apps/mobile` has no auth
-   session and no generated types. Not Dev A's to unblock.
-
-**Also open, smaller:** the notification icon (Android draws its own default — on every alert of
-every dogfood day); and whether `apps/mobile/modules/alarm-channel` still earns being native now
-that DND has been accepted as-is (see checklist section 1).
+**The alarm's hard-won facts are in `AlarmChannelModule.kt`'s doc comment and the checklist's
+section 1** — channel immutability and the id cost, the one field that makes the module native,
+and the two closed routes. **One decision binds beyond the code: `#49` is `[P2]` by the owner's
+instruction and is not in FR-6** (SSD §5.1).
 
 **Platform (Dev B)**
 
-1. `[P1][FR-1]` **Auth.** Supabase project is live (`izeepfiekmtttktvrqvp.supabase.co`); magic link
-   and Google both confirmed working; `SUPABASE_URL`/`SUPABASE_ANON_KEY` feed `/health`. **`GET
-/v1/me` on [#57](https://github.com/tux1235/kairos/pull/57)**, reviewed by Dev A 2026-09-10 and
-   updated in response: `working_hours` **dropped** from `User` (the DB's per-weekday model and
-   the client's single-range one are different shapes, not different encodings of one —
-   `home_tz`, `email`, `display_name`, `tier` ship alone), `id`/`email` now carry `format:
-uuid`/`format: email`, and the open 404-vs-auto-create question is **closed to `404`** — Dev A's
-   review supplied the reason `services/api` couldn't: only the client knows the device's zone at
-   sign-up, the server would hand back the column default (`'UTC'`) confidently wrong. Rebased onto
-   current `main`. CI green, **still not merged** — needs Dev C's sign-off too (frozen
-   `openapi.yaml`), and per Dev A's review, merging it alone does not close this line: `apps/mobile`
-   has no auth session or HTTP client yet, so the remaining chain is auth (below, not started) then
-   generated types then a fetch inside `HomeTimeZoneProvider` (Dev A, small). Apple Sign-In itself
-   is client work (`apps/mobile`, Dev A's stream) — Supabase's Apple provider is configured and
-   **the enrolment is confirmed active (2026-09-10)**, so nothing server-side blocks it now.
-2. `[P1][NFR-10]` **Apply `0002_rls_policies.sql` + `0003_participant_rsvp_trigger.sql` to the
-   live project.** The column-level gap Dev C flagged in `0002` now has a fix —
-   [#39](https://github.com/tux1235/kairos/pull/39), additive, CI green — but still needs Dev C's
-   re-review before sign-off, and a human with live credentials to apply both.
-3. `[P1]` **Generate API types from `openapi.yaml`.** Its output lands in
-   `packages/contracts/src/types.ts`, a frozen surface — so it waits for the same sign-off the
-   contract requires rather than being built unprompted. (The other half of this line, the
-   breaking-change diff, is done and in CI.)
+1. `[P1][FR-1]` **Auth.** Supabase is live; magic link and Google both work. **No auth middleware
+   and no session in `apps/mobile`** — this is the link that blocks Dev A's P1 exit, and it is not
+   started. Apple Sign-In is client work (Dev A) with the provider already configured.
+2. `[P1][NFR-10]` **Apply `0002_rls_policies.sql` + `0003_participant_rsvp_trigger.sql`** to the
+   live project. [#39](https://github.com/tux1235/kairos/pull/39) fixes the column-level gap Dev C
+   flagged; CI green, still needs Dev C's re-review (frozen surface) and a human with credentials.
+3. `[P1]` **Generate API types from `openapi.yaml`** into `packages/contracts/src/types.ts` — a
+   frozen surface, so it needs sign-off rather than being built unprompted. The breaking-change
+   diff half is done and in CI.
 
 **Scheduling (Dev C)** — all three P2 items have a first pass on `main`, test-first and fully
-covered. **The wiring question is answered** ([#31](https://github.com/tux1235/kairos/issues/31),
-Dev A, 2026-09-07), and the answer is that two of the three were never P2 work.
+covered. [#31](https://github.com/tux1235/kairos/issues/31) settled the wiring question:
+`detectConflicts` surfaces at **P3** and `computeBusyIntervals` feeds the solver at **P4**, so
+both are waiting for their phase rather than for a caller.
 
-1. `[P2]` ~~**Wire all three into a caller.**~~ **Answered.** Only `parseEventText` has a P2
-   caller, and it is Dev A's build. `detectConflicts` surfaces as conflict banners at **P3**;
-   `computeBusyIntervals` feeds the **solver at P4** (SSD §10: "the solver depends on
-   `packages/core` free/busy logic being correct"). **Both are correct as they stand and are
-   waiting for their phase, not for a caller** — a different thing from being unwired.
-2. `[P2]` **Both deferred product questions resolved, and both to what is already built.**
-   All-day never conflicts and is never busy; a bare weekday/time correctly does not default,
-   because the caller holds the missing half. Two optional non-blocking follow-ups: record those
-   in the module headers, and widen `BusyEvent` with `busyStatus?: 'busy' | 'free'` (absent =
-   busy) — a `'free'` event should neither conflict nor be busy, and widening later costs more.
-3. `[P4 prep]` The school fixture's infeasibility under the P0 greedy placer is a ready-made
-   CP-SAT regression case. **Not started** — P4 doesn't open until the P2 dogfood exit holds.
-   **Now effectively the top of Dev C's queue**, which is P4 prep during P2: worth a team word on
-   whether Dev C should take P2 work outside their stream instead.
+1. `[P2]` Two optional follow-ups: record the resolved product questions in the module headers,
+   and widen `BusyEvent` with `busyStatus?: 'busy' | 'free'` (absent = busy) — widening later
+   costs more.
+2. `[P4 prep]` The school fixture's infeasibility under the P0 greedy placer is a ready-made
+   CP-SAT regression case. Not started; P4 waits on the P2 dogfood exit.
+3. **The queue is genuinely thin** — a staffing question, not a blocked one. Worth a team word on
+   whether Dev C takes P2 work outside their stream.
 
 ---
 
 ## Open decisions needing all three
 
-- **⚠️ Enforce the frozen-surface rule or drop it.** Two merges have bypassed it —
-  `0002_rls_policies.sql` and #17's `openapi.yaml` — so it is a pattern, not an accident. Nothing
-  is wrong with either change; the point is that nobody checked. **Assign A/B/C by name in
-  `.github/CODEOWNERS`** (the placeholders assign nobody) and turn on branch protection requiring
-  CODEOWNERS review for `packages/contracts` and `packages/db/migrations`. Minutes of work, and
-  the only thing that will make the rule true.
-- **⚠️ iOS still cannot be run — Apple Developer enrolment is confirmed active (2026-09-10), but
-  nothing has used it yet.** The repo is on Expo SDK 57; Expo Go ships SDK 54, so Expo Go is out
-  for everyone (confirmed end to end on an iPhone 17 — the network was ruled out first). Android is
-  answered: an EAS dev build works and Kairos runs on a phone. **The enrolment blocker is gone**,
-  but an iOS EAS build still needs Team ID + App Store Connect API key wired into `eas credentials`
-  (Dev A's stream) before a device pass can happen — that's the next concrete step, not a second
-  payment or wait. The alternatives to enrolment itself, now moot, were a monorepo-wide SDK 54
-  downgrade (drags RN 0.86 → ~0.81, disturbs Reanimated 4 and the New Architecture) or staying on
-  web, which can never exercise native touch, Dynamic Type or real gestures. **Also worth settling:
-  was SDK 57 chosen, or is it just what the scaffold produced?** Either answer deserves an ADR.
+- **⚠️ What the P2 dogfood can actually prove — decide before the build, not after.** P2's exit
+  (SSD §10) is the team on Kairos as their only calendar for a week with **NFR-1 and NFR-2** met.
+  NFR-1 passed on run 3. **NFR-2 is not failing — it does not exist to measure:** no sync engine
+  in the tree and zero network calls in `apps/mobile`, so every event lives in AsyncStorage on one
+  device, with no account, no second device and nothing surviving a reinstall. Either split the
+  gates explicitly (dogfood now for usability, NFR-2 when Dev B's sync line exists) or delay the
+  dogfood until it exists. Deciding after the week is how a criterion gets quietly redefined to
+  match what shipped.
+- **⚠️ Enforce the frozen-surface rule or drop it.** Two merges bypassed it (`0002` and #17's
+  `openapi.yaml`) — a pattern, not an accident. Nothing was wrong with either change; nobody
+  checked. **Assign A/B/C by name in `.github/CODEOWNERS`** and require CODEOWNERS review on
+  `packages/contracts` and `packages/db/migrations`. Minutes of work, and the only thing that
+  makes the rule true.
+- **⚠️ The typeface for _Tension_.** The build falls through to the platform sans — SF / Roboto /
+  browser default, three faces where `PRODUCT.md` commits to one design language. Self-hosting is
+  a licensing commitment for the whole team. **The largest single thing between the client and its
+  craft ceiling**, and the one item the Impeccable finish review left at `fix`.
 - **⚠️ Ratify or reverse `.claude/settings.json` — Dev A decided it alone.** It declares the
   `pbakaus/impeccable` marketplace and enables the plugin, so B and C are prompted to trust a
-  third-party plugin that brings 2 harness hooks and 4 agents into their sessions. That is a real
-  change to someone else's tooling. Opt out per-person in `.claude/settings.local.json`
-  (gitignored). No version pin is possible — the marketplace tracks `main` and publishes no tags.
-- **⚠️ The typeface for _Tension_.** The build falls through to the platform sans, so it renders
-  as SF / Roboto / browser default — three faces where `PRODUCT.md` commits to one design
-  language. Self-hosting is a licensing commitment for the whole team. **The single largest thing
-  between the client and its craft ceiling**, and the one item the Impeccable finish review left
-  at `fix`. Decide face and licence together; it is then a one-file change plus an asset.
-- **Which phase takes FR-6's other three clauses.** Quiet hours, location-based arrival alerts
-  and the daily agenda push are in the SSD's FR-6 and are not in the build, each blocked on
-  something real rather than on effort (see the debt register). They are not P8+ backlog fodder —
-  they are named requirements — so they need a phase and an owner. Two of the three are arguably
-  not Dev A's at all: a geocoder is a service, and the daily push is the notification service the
-  SSD already gives Dev B at P5.
+  third-party plugin bringing 2 hooks and 4 agents into their sessions. Opt out per-person in
+  `.claude/settings.local.json`. No version pin is possible — the marketplace tracks `main`.
+- **Which phase takes FR-6's other three clauses**, and who owns them. They are named
+  requirements, not backlog fodder, and two are arguably not Dev A's: a geocoder is a service, and
+  the daily push is the notification service the SSD already gives Dev B at P5.
 - **What `all_day` means on the wire.** The contract says `all_day: boolean` and nothing about
-  what `start_utc`/`end_utc` mean when it is true — midnight in `tz`, date-only, inclusive end?
-  `packages/core`'s `availability.ts` already drops all-day events from busy intervals, which is
-  one answer nobody ratified, and Dev C's second P2 item is the same question from the other end.
-  The answer belongs in `openapi.yaml`, or Dev A renders one reading and Dev C computes another.
-- **Ratify ADR-001, ADR-002, ADR-004.** ADR-004 commits the team to one component tree for mobile
-  and web.
+  what `start_utc`/`end_utc` mean when it is true. `availability.ts` already drops all-day events
+  from busy intervals — one answer nobody ratified. The answer belongs in `openapi.yaml`, or Dev A
+  renders one reading while Dev C computes another.
+- **Whether iOS applies for Apple's critical-alert entitlement**, which is the only supported way
+  an alarm sounds there. Until somebody decides, Settings reads `Not on iPhone yet`.
+- **Reconcile the two working-hours models** — the DB's per-weekday arrays against `packages/ui`'s
+  single range — before `working_hours` returns to the `User` schema. Needs an issue.
+- **Ratify ADR-001, ADR-002, ADR-004.** ADR-004 commits the team to one component tree.
+- **Was SDK 57 chosen, or is it what the scaffold produced?** Either answer deserves an ADR.
 - Find one real school / club / team as the P4 validation partner (week one).
 - Record the part-time effort multiplier against the SSD's ~23 focused weeks.
 - Keep the hand-rolled `Intl` time layer, or adopt Temporal / Luxon.
@@ -261,42 +159,24 @@ Dev A, 2026-09-07), and the answer is that two of the three were never P2 work.
 _Pre-P1 entries pruned: `solver.schema.json` v1.0.0, `openapi.yaml` v0.1.0 and `0001_init.sql`
 were created at P0 and are unchanged._
 
-- **`packages/db/migrations/0002_rls_policies.sql`** — RLS + ownership policies for all six
-  tables, additive-only, **not applied to the live project**. **Dev C reviewed 2026-09-03 — not
-  clean.** `participant_update_organiser_or_self_rsvp` restricts _which rows_ a non-organiser can
-  touch, not _which columns_ (RLS can't express that) — despite the comment above it, a
-  participant can `UPDATE` their own row's `role` or `event_id`, not just `rsvp_status`. Not
-  reachable through the API yet (no participant write endpoint), but RLS is supposed to hold on
-  its own (SSD §12.2). **Fix drafted:** `0003_participant_rsvp_trigger.sql`, additive, a
-  `before update` trigger rejecting a non-organiser self-update touching anything but
-  `rsvp_status` — [PR #39](https://github.com/tux1235/kairos/pull/39), CI green, **still needs
-  Dev C's re-review to close the gap they flagged**, then a human to apply `0002`+`0003` live.
-- **`packages/contracts/openapi.yaml`** gained `POST /v1/events`, `PATCH`/`DELETE /v1/events/{id}`
-  and `EventInput`/`EventPatch` (#17); `GET /v1/calendars` and `GET /v1/events` gained a `401`
-  path. **Both halves of the sign-off are now in, and they disagree — read both.**
-  **Dev C, 2026-09-03 — clean.** Types line up with `packages/core`'s UTC+IANA-`tz` model;
-  `busy_status` round-trips but nothing reads it yet (Dev C item 1 above).
-  **Dev A, 2026-09-03 — approves the shape, asks for three changes** before the client generates
-  types against it; 13 findings on the PR rather than repeated here
-  ([#17](https://github.com/tux1235/kairos/pull/17#issuecomment-5530295803)).
-  They disagree because they looked at different things and neither is wrong — Dev C at the
-  schemas against `packages/core`, Dev A at the contract against the API and `0001_init.sql`,
-  where a reproduced `PATCH` bug and three undeclared status codes live (see debt). **A frozen
-  surface can be clean at the schema level and still not describe what ships.**
-- **`packages/contracts/openapi.yaml`** gains `GET /v1/me` and a `User` schema (mirrors
-  `app_user`, minus `working_hours`) — **proposed, not merged.**
-  [PR #57](https://github.com/tux1235/kairos/pull/57), additive (breaking-change diff passes
-  clean). **Dev A, 2026-09-10 — not approved, one blocking finding, addressed in the same PR:**
-  `working_hours` as an unconstrained `object` generates as `Record<string, unknown>` client-side
-  and, worse, the DB's per-weekday-array model (`0001_init.sql`) and `packages/ui`'s single-range
-  `WorkingHours` (`working-hours.ts`, FR-15) are different shapes, not different encodings of
-  one — freezing either into the contract now would be premature. **Dropped from `User`**; `home_tz`
-  ships alone, `working_hours` returns when the two models are reconciled (needs an issue, Dev A's
-  side). Also added `format: uuid`/`format: email` (Dev A, cheap, while the file was open). The
-  open 404-vs-auto-create question is **closed, to `404`** — Dev A's review supplied the argument:
-  the server would hand back the column default (`'UTC'`) as a confident wrong answer; only the
-  client knows the device's zone at sign-up, so client-creates-the-row (`0002`'s own design) stays
-  right. **Still needs Dev C's sign-off** — two of three in, not three of three.
+- **`0002_rls_policies.sql`** — RLS + ownership for all six tables, additive, **not applied
+  live**. Dev C found a real gap: RLS cannot restrict _columns_, so a participant can `UPDATE`
+  their own `role` or `event_id`, not just `rsvp_status`. Not reachable through the API yet, but
+  RLS is meant to hold alone (SSD §12.2). **Fix drafted:** `0003_participant_rsvp_trigger.sql`
+  ([#39](https://github.com/tux1235/kairos/pull/39), CI green) — **needs Dev C's re-review**, then
+  a human with credentials to apply `0002`+`0003`.
+- **`openapi.yaml` gained the event write endpoints** (#17) and `401` paths on the two `GET`s.
+  Signed off 2026-09-03 by Dev C (clean) and Dev A (shape approved, 13 findings). **The lesson is
+  the part worth keeping: a frozen surface can be clean at the schema level and still not describe
+  what ships.** Finding 1 fixed (#38); **findings 2 and 3 are still open** — undeclared `502`s and
+  no machine-readable `400` discriminator — and need their own change. Not started.
+- **`openapi.yaml` gained `GET /v1/me` and a `User` schema** — **merged 2026-09-10**
+  ([#57](https://github.com/tux1235/kairos/pull/57)), additive, all three signatures in (Dev C's
+  recorded on the PR, having no account here). Dev A's blocking finding was fixed in place:
+  `working_hours` left the schema, because an unconstrained `object` generates as
+  `Record<string, unknown>` **and** encoded a model the client does not share. `home_tz` ships
+  alone. The 404-vs-auto-create question closed to **`404`** — only the client knows the device's
+  zone at sign-up, so the server would return the column default as a confident wrong answer.
 
 ---
 
