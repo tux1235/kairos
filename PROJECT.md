@@ -48,11 +48,11 @@ ADR-001, ADR-002 and ADR-004 written but **not ratified**.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                                               | Now working on                                                                                                                                                                                                                                          | Blocked by                                                                                                                                                                                                                                                                               |
-| ---------- | ----- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 in progress — two device passes run; the alarm's sound is the one open defect** | **Run 2 verified the exact-alarm fix and cleared section 2**; it also found the alarm ringing with the notification chime, which is now fixed by the repo's **first native module** (`modules/alarm-channel`). **Next: a third EAS build to verify it** | Only the signed-in `home_tz` item (Dev B's auth). **The new alarm channel is unverified until the next build** — it is native, and the channel id changed with it. **Do Not Disturb still silences the alarm on One UI 8** and has no answer yet. iOS still waits on the Apple enrolment |
-| Platform   | Dev B | **P1 in progress**                                                                   | OpenAPI breaking-change diff landed in CI. Event write API (#17) merged and now reviewed by both A and C                                                                                                                                                | Nothing on `openapi.yaml` — both sign-offs are in, but Dev A's asks for three changes (below); a fix to the `participant` RLS policy before the migration can be signed off (Dev C review below); Apple enrolment and live Supabase credentials (both human)                             |
-| Scheduling | Dev C | **P1 done; P2 first pass on `main`, wiring question answered**                       | Nothing blocking. [#31](https://github.com/tux1235/kairos/issues/31) resolved it: only the parser had a P2 caller and it is Dev A's build; the other two wait for P3/P4 by design                                                                       | **Nothing** — but the queue is genuinely thin, which is a staffing question now rather than a blocked one                                                                                                                                                                                |
+| Stream     | Owner | Status                                                                               | Now working on                                                                                                                                                                                                                                                                                                                                                                                                  | Blocked by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------- | ----- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | Dev A | **P2 in progress — two device passes run; the alarm's sound is the one open defect** | **Run 2 verified the exact-alarm fix and cleared section 2**; it also found the alarm ringing with the notification chime, which is now fixed by the repo's **first native module** (`modules/alarm-channel`). **Next: a third EAS build to verify it**                                                                                                                                                         | Only the signed-in `home_tz` item (Dev B's auth). **The new alarm channel is unverified until the next build** — it is native, and the channel id changed with it. **Do Not Disturb still silences the alarm on One UI 8** and has no answer yet. iOS still waits on the Apple enrolment                                                                                                                                                                                                                                                                                                          |
+| Platform   | Dev B | **P1 in progress — one fix merged, one still needs sign-off**                        | **~~#38~~ merged 2026-09-10**, closing finding 1 of Dev A's `#17` review (one-sided `end_utc` `PATCH`, no contract touched). **[#39](https://github.com/tux1235/kairos/pull/39)** closes the `participant` RLS column-level gap Dev C flagged (additive `0003_participant_rsvp_trigger.sql`) — rebased onto current `main`, CI green, **held back on purpose: no reviewer yet and it touches a frozen surface** | **#39** needs Dev C's re-review before sign-off (`packages/db/migrations` is frozen, CLAUDE.md §2 — Dev C is currently unassigned, so nobody can give it yet) and a human with live credentials to apply `0002`+`0003`. Findings 2 and 3 of Dev A's `#17` review (undeclared `502`s, no machine-readable `400` discriminator) still need an `openapi.yaml` change — frozen surface, not started, needs the sign-off conversation first. **Apple Developer enrolment: paid 2026-09-10, awaiting Apple's confirmation** — still blocks Apple Sign-In (FR-1) and any iOS device pass until it clears |
+| Scheduling | Dev C | **P1 done; P2 first pass on `main`, wiring question answered**                       | Nothing blocking. [#31](https://github.com/tux1235/kairos/issues/31) resolved it: only the parser had a P2 caller and it is Dev A's build; the other two wait for P3/P4 by design                                                                                                                                                                                                                               | **Nothing** — but the queue is genuinely thin, which is a staffing question now rather than a blocked one                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C is unassigned.** `.github/CODEOWNERS`
 still uses `@dev-a`/`@dev-b`/`@dev-c` placeholders, which assign nobody — which is why review is
@@ -193,9 +193,13 @@ release build.
    and Google both confirmed working; `SUPABASE_URL`/`SUPABASE_ANON_KEY` feed `/health`. **No
    `/v1/me` or auth middleware exists** — exposing `home_tz` needs a new endpoint in
    `openapi.yaml`, a frozen surface. **That sign-off conversation is what unblocks Dev A's last P1
-   item.** Apple Sign In still needs the paid enrolment (human).
-2. `[P1][NFR-10]` **Apply `0002_rls_policies.sql` to the live project.** Needs Dev C's sign-off
-   first, and a human with live credentials.
+   item**, and is not started — proposing it needs Dev A and Dev C at the table, not a unilateral
+   edit. Apple Sign-In: **enrolment paid 2026-09-10**, waiting on Apple's confirmation before it
+   can be built.
+2. `[P1][NFR-10]` **Apply `0002_rls_policies.sql` + `0003_participant_rsvp_trigger.sql` to the
+   live project.** The column-level gap Dev C flagged in `0002` now has a fix —
+   [#39](https://github.com/tux1235/kairos/pull/39), additive, CI green — but still needs Dev C's
+   re-review before sign-off, and a human with live credentials to apply both.
 3. `[P1]` **Generate API types from `openapi.yaml`.** Its output lands in
    `packages/contracts/src/types.ts`, a frozen surface — so it waits for the same sign-off the
    contract requires rather than being built unprompted. (The other half of this line, the
@@ -230,14 +234,15 @@ Dev A, 2026-09-07), and the answer is that two of the three were never P2 work.
   `.github/CODEOWNERS`** (the placeholders assign nobody) and turn on branch protection requiring
   CODEOWNERS review for `packages/contracts` and `packages/db/migrations`. Minutes of work, and
   the only thing that will make the rule true.
-- **⚠️ iOS cannot be run at all.** The repo is on Expo SDK 57; Expo Go ships SDK 54, so Expo Go is
-  out for everyone (confirmed end to end on an iPhone 17 — the network was ruled out first).
-  Android is answered: an EAS dev build works and Kairos runs on a phone. **iOS needs the $99/yr
-  Apple Developer enrolment, which is already owed for Dev B's Apple Sign In** — one payment
-  unblocks device testing _and_ FR-1. The alternatives are a monorepo-wide SDK 54 downgrade
-  (drags RN 0.86 → ~0.81, disturbs Reanimated 4 and the New Architecture) or staying on web,
-  which can never exercise native touch, Dynamic Type or real gestures. **Also worth settling:
-  was SDK 57 chosen, or is it just what the scaffold produced?** Either answer deserves an ADR.
+- **⚠️ iOS cannot be run at all — Apple Developer enrolment paid 2026-09-10, awaiting Apple's
+  confirmation.** The repo is on Expo SDK 57; Expo Go ships SDK 54, so Expo Go is out for everyone
+  (confirmed end to end on an iPhone 17 — the network was ruled out first). Android is answered: an
+  EAS dev build works and Kairos runs on a phone. **The $99/yr enrolment Dev B owed for Apple
+  Sign-In is paid**, but Apple has not yet confirmed it — until it does, device testing _and_ FR-1
+  stay blocked the same as before. The alternatives are a monorepo-wide SDK 54 downgrade (drags RN
+  0.86 → ~0.81, disturbs Reanimated 4 and the New Architecture) or staying on web, which can never
+  exercise native touch, Dynamic Type or real gestures. **Also worth settling: was SDK 57 chosen,
+  or is it just what the scaffold produced?** Either answer deserves an ADR.
 - **⚠️ Ratify or reverse `.claude/settings.json` — Dev A decided it alone.** It declares the
   `pbakaus/impeccable` marketplace and enables the plugin, so B and C are prompted to trust a
   third-party plugin that brings 2 harness hooks and 4 agents into their sessions. That is a real
@@ -278,8 +283,10 @@ were created at P0 and are unchanged._
   touch, not _which columns_ (RLS can't express that) — despite the comment above it, a
   participant can `UPDATE` their own row's `role` or `event_id`, not just `rsvp_status`. Not
   reachable through the API yet (no participant write endpoint), but RLS is supposed to hold on
-  its own (SSD §12.2). Fix: a `before update` trigger rejecting a non-organiser changing anything
-  but `rsvp_status`. Dev B's to fix (CLAUDE.md §1) — flagged here, not fixed here.
+  its own (SSD §12.2). **Fix drafted:** `0003_participant_rsvp_trigger.sql`, additive, a
+  `before update` trigger rejecting a non-organiser self-update touching anything but
+  `rsvp_status` — [PR #39](https://github.com/tux1235/kairos/pull/39), CI green, **still needs
+  Dev C's re-review to close the gap they flagged**, then a human to apply `0002`+`0003` live.
 - **`packages/contracts/openapi.yaml`** gained `POST /v1/events`, `PATCH`/`DELETE /v1/events/{id}`
   and `EventInput`/`EventPatch` (#17); `GET /v1/calendars` and `GET /v1/events` gained a `401`
   path. **Both halves of the sign-off are now in, and they disagree — read both.**
@@ -454,14 +461,12 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
   all-day into its own band, so it has no all-day-first clause), but the two will drift if the
   tie-break ever changes. Not touched here — it is working code outside this change.
 
-- **`PATCH /v1/events/{id}` accepts a one-sided `end_utc` that lands before the stored
-  `start_utc`, and the event then disappears from the day it is on.** `validateEventPatch`
-  compares the two only when both are in the body, so patching one is unchecked; `overlapsRange`
-  then needs `end > from` and the row stops matching its own window. Reproduced against the dev
-  store. `POST` rejects the identical interval with a 400, so create and update disagree about
-  the same invalid state. On Supabase the DB check raises `23514`, which no branch handles, so it
-  surfaces as `502 Database unavailable` — a status the contract does not declare on that path
-  and that invites a sync engine to retry for ever. **Dev B's stream**, from Dev A's #17 review.
+- **~~`PATCH /v1/events/{id}` accepts a one-sided `end_utc`~~ — done, merged 2026-09-10 ([#38](https://github.com/tux1235/kairos/pull/38)).**
+  `validateEventPatch` used to compare start against end only when both were in the body, so
+  patching one was unchecked and the row silently dropped out of its own `overlapsRange` window;
+  the Supabase store also threw an undeclared `502` on the DB's `23514` check-constraint instead
+  of a `400`. Both stores now validate the _merged_ record and return the same `invalid_range` →
+  `400` `POST` already used. No `openapi.yaml` change needed. From Dev A's `#17` review.
 - **~~The FR-12 sentence parse has no undo~~ — done.** The editor sheet offers `Undo` on a
   `Notice` in its new docked slot, restoring all five rows the parse overwrote. The offer stands
   only while the parsed draft is still the one on screen, so it can never discard a later edit,
