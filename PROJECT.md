@@ -94,10 +94,10 @@ to Dev B, but it lives in `apps/mobile`; the decision to delay the dogfood until
 
 1. `[P2][NFR-2]` **[#69](https://github.com/tux1235/kairos/issues/69) — WatermelonDB schema,
    PowerSync client SDK, and `event-storage.ts`'s AsyncStorage blob swapped for local CRUD through
-   the synced store.** **This is the phase's critical path and it is now unblocked** — the live
-   PowerSync instance it was waiting for exists as of 2026-09-10, and Dev A needs the connection
-   secret from the owner to start. It also brings NFR-9's real test with it. **Reopened
-   2026-09-10** — was closed as completed with none of the code present.
+   the synced store.** **This is the phase's critical path and it is now fully unblocked** — the
+   live PowerSync instance exists as of 2026-09-10 and Dev A has the connection secret. Nothing
+   external is in the way; what is left is the code. It also brings NFR-9's real test with it.
+   **Reopened 2026-09-10** — was closed as completed with none of the code present.
 2. `[P1][FR-1]` **[#73](https://github.com/tux1235/kairos/issues/73) — the auth session itself:**
    sign-in calling `signInWithOtp`/`signInWithOAuth`, the callback, secure token storage, and
    attaching the bearer token to every `services/api` call. **New 2026-09-10** — this was previously
@@ -179,9 +179,9 @@ is not in FR-6** (SSD §5.1).
    do at all (*"Must SELECT from a single table"*). **Rewritten as Sync Streams**, which support
    joins and subqueries — now `infra/powersync/sync-streams.yaml`, validated and deployed against
    the live instance. **Replication is confirmed flowing, not merely connected:** three probe rows
-   produced three replicated operations in the instance metrics. **What is left is the owner
-   handing Dev A the client connection secret**, which unblocks
-   [#69](https://github.com/tux1235/kairos/issues/69).
+   produced three replicated operations in the instance metrics. **The client connection secret
+   was handed to Dev A on 2026-09-10**, so nothing on this stream gates
+   [#69](https://github.com/tux1235/kairos/issues/69) any more.
 6. ~~`[P1]` **`#17` findings 2 and 3.**~~ **Merged (#63).** `502` declared on all six operations
    that return it; `Problem` gained an optional `code`
    (`validation_error`/`invalid_calendar`/`invalid_range`).
@@ -525,9 +525,10 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
   sat on `main` for over a week recorded as applied, while the live database had no tables at
   all**, and `PROJECT.md` said RLS was "written but not enforcing" when in fact there was nothing
   to enforce it on. The repo cannot distinguish "merged" from "deployed" and neither could anyone
-  reading it. **Issue for Dev B** (`packages/db` + `infra`, his stream): a tracking table plus
-  either a runner or a CI check that fails when `main` carries a migration the environment lacks.
-  Until that exists, treat every claim in this file about live database state as unverified.
+  reading it. **[#75](https://github.com/tux1235/kairos/issues/75)** (Dev B — `packages/db` +
+  `infra`): a tracking table plus either a runner or a CI check that fails when `main` carries a
+  migration the environment lacks. Until that exists, treat every claim in this file about live
+  database state as unverified.
 
 - **Search matches a substring, not a word.** `ana` finds `Banana`, and on a small local
   calendar that is the forgiving behaviour a phone search box is expected to have. It becomes
