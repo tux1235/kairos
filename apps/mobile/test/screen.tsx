@@ -7,11 +7,15 @@ import { DEFAULT_SETTINGS } from '../src/settings-storage';
 import { CalendarStoreProvider } from '../src/calendar-store';
 import { RemindersProvider } from '../src/reminder-scheduler';
 import { NoticeProvider } from '../src/notices';
+import { HomeTimeZoneProvider } from '../src/home-time-zone';
 import type { CalendarSettings } from '../src/settings-storage';
 import type { ReminderPermission } from '../src/reminders';
 
 /** Roughly a notched phone: the screen reads `insets.top`, so it cannot be zero everywhere. */
 const INSETS = { top: 47, left: 0, right: 0, bottom: 34 };
+
+/** The zone `src/fixtures/calendar.ts` writes its instants against. */
+const FIXTURE_TIME_ZONE = 'Europe/Zagreb';
 
 /**
  * Render a screen inside the providers `app/_layout.tsx` puts above every route.
@@ -31,6 +35,12 @@ const INSETS = { top: 47, left: 0, right: 0, bottom: 34 };
  * answers; here the answer is the test's, so a screen is on screen from the first commit and a
  * test that is about the week start can start from the week start it means.
  *
+ * `HomeTimeZoneProvider` is pinned for the same reason again, and it is the one pin that is
+ * load-bearing for every other file here: the shell resolves the phone's zone, so left to
+ * itself a suite would draw whichever week is current on the machine running it. Zagreb is
+ * chosen because it is the zone the fixtures were written in, so the assertions that predate
+ * this provider still mean what they meant.
+ *
  * `RemindersProvider` is given its permission for the same reason, and defaults to the answer a
  * phone that has never been asked gives — so the Settings screen's Allow button is what a test
  * meets unless it says otherwise. It is also told whether this platform has an alarm-sound
@@ -43,6 +53,7 @@ export function renderScreen(
   settings = DEFAULT_SETTINGS,
   permission: ReminderPermission = 'undetermined',
   canChooseAlarmSound = false,
+  homeTimeZone = FIXTURE_TIME_ZONE,
 ) {
   setViewportWidth(width);
   return render(
@@ -50,18 +61,20 @@ export function renderScreen(
       initialMetrics={{ frame: { x: 0, y: 0, width, height: 800 }, insets: INSETS }}
     >
       <ThemeProvider initial="light" systemScheme="light">
-        <NoticeProvider>
-          <SettingsProvider initial={settings}>
-            <CalendarStoreProvider>
-              <RemindersProvider
-                initialPermission={permission}
-                canChooseAlarmSound={canChooseAlarmSound}
-              >
-                {ui}
-              </RemindersProvider>
-            </CalendarStoreProvider>
-          </SettingsProvider>
-        </NoticeProvider>
+        <HomeTimeZoneProvider initial={homeTimeZone}>
+          <NoticeProvider>
+            <SettingsProvider initial={settings}>
+              <CalendarStoreProvider>
+                <RemindersProvider
+                  initialPermission={permission}
+                  canChooseAlarmSound={canChooseAlarmSound}
+                >
+                  {ui}
+                </RemindersProvider>
+              </CalendarStoreProvider>
+            </SettingsProvider>
+          </NoticeProvider>
+        </HomeTimeZoneProvider>
       </ThemeProvider>
     </SafeAreaProvider>,
   );
@@ -101,8 +114,9 @@ export async function renderScreenReady(
   width = 1280,
   settings?: CalendarSettings,
   permission?: ReminderPermission,
+  homeTimeZone?: string,
 ) {
-  const result = renderScreen(ui, width, settings, permission);
+  const result = renderScreen(ui, width, settings, permission, undefined, homeTimeZone);
   await screen.findByRole('button', { name: 'New' });
   return result;
 }

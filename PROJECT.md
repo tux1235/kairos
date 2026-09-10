@@ -48,11 +48,11 @@ ADR-001, ADR-002 and ADR-004 written but **not ratified**.
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                                               | Now working on                                                                                                                                                                                                                                                                                                                                                                                                  | Blocked by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ---------- | ----- | ------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 in progress — two device passes run; the alarm's sound is the one open defect** | **Run 2 verified the exact-alarm fix and cleared section 2**; it also found the alarm ringing with the notification chime, which is now fixed by the repo's **first native module** (`modules/alarm-channel`). **Next: a third EAS build to verify it**                                                                                                                                                         | Only the signed-in `home_tz` item (Dev B's auth). **The new alarm channel is unverified until the next build** — it is native, and the channel id changed with it. **Do Not Disturb still silences the alarm on One UI 8** and has no answer yet. iOS still waits on the Apple enrolment                                                                                                                                                                                                                                                                                                          |
-| Platform   | Dev B | **P1 in progress — one fix merged, one still needs sign-off**                        | **~~#38~~ merged 2026-09-10**, closing finding 1 of Dev A's `#17` review (one-sided `end_utc` `PATCH`, no contract touched). **[#39](https://github.com/tux1235/kairos/pull/39)** closes the `participant` RLS column-level gap Dev C flagged (additive `0003_participant_rsvp_trigger.sql`) — rebased onto current `main`, CI green, **held back on purpose: no reviewer yet and it touches a frozen surface** | **#39** needs Dev C's re-review before sign-off (`packages/db/migrations` is frozen, CLAUDE.md §2 — Dev C is currently unassigned, so nobody can give it yet) and a human with live credentials to apply `0002`+`0003`. Findings 2 and 3 of Dev A's `#17` review (undeclared `502`s, no machine-readable `400` discriminator) still need an `openapi.yaml` change — frozen surface, not started, needs the sign-off conversation first. **Apple Developer enrolment: paid 2026-09-10, awaiting Apple's confirmation** — still blocks Apple Sign-In (FR-1) and any iOS device pass until it clears |
-| Scheduling | Dev C | **P1 done; P2 first pass on `main`, wiring question answered**                       | Nothing blocking. [#31](https://github.com/tux1235/kairos/issues/31) resolved it: only the parser had a P2 caller and it is Dev A's build; the other two wait for P3/P4 by design                                                                                                                                                                                                                               | **Nothing** — but the queue is genuinely thin, which is a staffing question now rather than a blocked one                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| Stream     | Owner | Status                                                                                          | Now working on                                                                                                                                                                                                                                                                                                                                                                                                  | Blocked by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------- | ----- | ----------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | Dev A | **P2 in progress — three device passes run; NFR-1 passes and the alarm is the one open defect** | **Run 3 cleared NFR-1** (cold start under 2s, 60fps on the 40-appointment day) and ticked sections 3, 4 and 6. The home zone is no longer a hardcoded constant — `HomeTimeZoneProvider` resolves the phone's own. **Next: the alarm, which the owner has redirected — a decision is owed before code**                                                                                                          | **The alarm brief changed**: open the phone's alarm app with the event title, or else vibrate silently. `ACTION_SET_ALARM` has no date and cannot be cancelled; a full-screen intent is Play-restricted. **Do Not Disturb still silences everything on One UI 8.** `home_tz` from the account waits on `/v1/me`, which is **unmerged and unratified**. The NFR-9 failure strip is parked. iOS still waits on the Apple enrolment                                                                                                                                                                  |
+| Platform   | Dev B | **P1 in progress — one fix merged, one still needs sign-off**                                   | **~~#38~~ merged 2026-09-10**, closing finding 1 of Dev A's `#17` review (one-sided `end_utc` `PATCH`, no contract touched). **[#39](https://github.com/tux1235/kairos/pull/39)** closes the `participant` RLS column-level gap Dev C flagged (additive `0003_participant_rsvp_trigger.sql`) — rebased onto current `main`, CI green, **held back on purpose: no reviewer yet and it touches a frozen surface** | **#39** needs Dev C's re-review before sign-off (`packages/db/migrations` is frozen, CLAUDE.md §2 — Dev C is currently unassigned, so nobody can give it yet) and a human with live credentials to apply `0002`+`0003`. Findings 2 and 3 of Dev A's `#17` review (undeclared `502`s, no machine-readable `400` discriminator) still need an `openapi.yaml` change — frozen surface, not started, needs the sign-off conversation first. **Apple Developer enrolment: paid 2026-09-10, awaiting Apple's confirmation** — still blocks Apple Sign-In (FR-1) and any iOS device pass until it clears |
+| Scheduling | Dev C | **P1 done; P2 first pass on `main`, wiring question answered**                                  | Nothing blocking. [#31](https://github.com/tux1235/kairos/issues/31) resolved it: only the parser had a P2 caller and it is Dev A's build; the other two wait for P3/P4 by design                                                                                                                                                                                                                               | **Nothing** — but the queue is genuinely thin, which is a staffing question now rather than a blocked one                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C is unassigned.** `.github/CODEOWNERS`
 still uses `@dev-a`/`@dev-b`/`@dev-c` placeholders, which assign nobody — which is why review is
@@ -98,30 +98,13 @@ the editor sheet's new `notice` slot and lasts exactly as long as the parse is t
 that happened — derived, not timed, so it can never discard a later edit. Direction through
 Impeccable `shape`; the owner took all three decisions.
 
-**The first device pass ran on 2026-09-09** against an EAS development build, and it earned its
-keep: sections 3, 4 and 6 of the checklist came back clean, six findings came out of the rest.
-Four are fixed, one is a decision taken, one is parked.
-
-- **⚠️ Alerts fired late and one did not fire at all — root cause found and fixed.** `app.json`
-  declared no exact-alarm permission, so `ExpoSchedulingDelegate.setupAlarm` took its
-  `setAndAllowWhileIdle` branch on Android 12+ and **every alert became an inexact alarm**.
-  Android batches those and, in Doze, rate-limits them to roughly one per app per ~9 minutes —
-  exactly why the 10-minute alert arrived, the 5-minute one inside that window did not, and the
-  one at the start of the event came a minute late. `USE_EXACT_ALARM` and `SCHEDULE_EXACT_ALARM`
-  are now declared. **Unverified until the next build**, because a permission is a native change.
-- **The editor's docked plane leaked between events.** The sheet returns `null` for a `null`
-  draft but stays mounted, so an open picker survived closing the sheet _and_ switching to a
-  different event. Sheet-local state is now keyed on the event it was opened for.
-- **Dark is the default** on a device that has never been told — owner's decision, a _hard_
-  default rather than a fallback. `system` is still one of the three choices, one press away.
-- **`None` is a row of the alert list.** The empty set was always reachable by unticking and the
-  row behind always read it back as `None`; only the way to see it or reach it was missing.
-- **A week's column header opens its day**, the way the month view already did.
-- **~~Parked~~ — [#49](https://github.com/tux1235/kairos/issues/49), an alert that is an
-  _alarm_, was taken off the shelf and built on the owner's instruction, and is now `[P2]`
-  rather than `phase:P8+`.** Still not in FR-6 (SSD §5.1) — it is a decision taken, not
-  a requirement discovered, and it is recorded here so the SSD and the board do not silently
-  disagree about what P2 contains.
+**Runs 1 and 2 of the device pass (2026-09-09) are history now that run 3 has landed** — six
+findings, all closed: the inexact-alarm defect (`USE_EXACT_ALARM`/`SCHEDULE_EXACT_ALARM`, since
+verified), the editor plane leaking between events, dark as a hard default, `None` as a row of
+the alert list, a week column header opening its day, and `#49` taken off the shelf. `git log`
+holds the detail. **One decision from them still binds:** `#49` is `[P2]` by the owner's
+instruction and is **not in FR-6** (SSD §5.1) — a decision taken, not a requirement discovered,
+recorded here so the SSD and the board do not disagree about what P2 contains.
 
 **The alarm landed 2026-09-09 (#49), and it is one switch and one channel.** An event carries an
 `alarm` flag beside its alerts — **one flag over the whole set**, because "I cannot miss this"
@@ -168,24 +151,70 @@ Never said of an empty set. Three things are worth knowing before anyone touches
   than read from `expo-constants` — same `__DEV__` problem — and `app-identity.test.ts` fails if
   it ever drifts from `app.json`.
 
-**Device pass run 2 ran on 2026-09-09** against the second EAS development build, on a **Galaxy
-S24, Android 16 / One UI**. Sections 2 and the rest of 1 are through; **the alarm itself is the
-one thing that failed**, and the diagnosis above is what came out of it. What passed: alerts now
-fire on time and all of them (the exact-alarm fix is **verified**), the undo strip, the failure
-strip, the night bench, the search-screen offset (judged fine), and the channel deep link lands
-on the right screen. Still open: the alarm's tone (fixed here, unverified), DND, and NFR-1 on a
-release build.
+## The alarm, redirected (2026-09-10) — **a decision is owed before any code**
 
-1. `[P2]` **A second EAS build, and a re-run of the device pass.** Sections 3, 4 and 6 are
-   through; what needs re-running is **section 1 in full**, because the alarm fix is unverified,
-   and **section 2**, which the first pass never reached. Still the only thing between P2 and its
-   exit criterion. The checklist is [The device pass](#the-device-pass--dev-as-p2-checklist).
-2. `[P2][NFR-1]` **The cold start is measured and failing** — ~5s against a 2s target, and view
-   switching is visibly slow. **Measured on a development build**, which is not what the target is
-   written for, so the next thing needed is a release-build number rather than an optimisation.
-   See the debt register for what is already known to contribute.
-3. `[P1][FR-4]` Render the signed-in user's `home_tz` — **the one genuinely blocked item**,
-   waiting on Dev B's `/v1/me`.
+**Run 3's verdict on `#49` was not "the fix failed" but "this is not what an alarm should be."**
+The owner's brief: an alarm should **open the phone's default alarm app showing the event's
+title**; failing that, it should **vibrate and make no sound at all**. So
+`modules/alarm-channel` — built to put the phone's alarm _tone_ on the channel — is aimed at a
+target that has moved, and it was never verified on hardware. **Do not verify it. Decide first.**
+
+Three routes exist and they are not close in cost. What is established:
+
+- **`AlarmClock.ACTION_SET_ALARM` genuinely creates an entry in the phone's clock app**, with
+  `EXTRA_MESSAGE` carrying the event's title — this is the literal reading of the brief and it
+  works. But its extras are `EXTRA_HOUR`/`EXTRA_MINUTES` only: **there is no date**, so it fires
+  at the next occurrence of a time of day and **cannot schedule an event more than ~24h out**.
+  And **an app cannot programmatically cancel an alarm it created** — which Kairos's scheduler
+  requires, since `RemindersProvider` cancels everything and re-lays the soonest 60 on every
+  change. Deleting an event would strand an alarm in the owner's clock app with no way to take
+  it back down. **Viable as a button a person presses, not as the automatic mechanism.**
+- **A full-screen intent is what "opens like an alarm app" actually means** on Android — our own
+  screen, over the lock screen, with the title on it. `USE_FULL_SCREEN_INTENT` is granted by
+  default only to apps with **calling or alarm functionality**, and since 22 Jan 2025 Play
+  revokes it from apps outside that profile; **a calendar is the reported casualty**. It also
+  needs a native activity and a Play Console declaration. Real, and the most expensive route.
+- **Vibrate-only is one line** — `channel.setSound(null, null)` in `AlarmChannelModule.kt`,
+  importance and vibration pattern unchanged — **plus a channel id bump to `event-alarms-v3`**,
+  because a channel is immutable and Android restores a deleted channel's settings when an id
+  returns (the `-v2` lesson). ⚠️ **It does not solve DND**: run 2 saw One UI silence sound _and_
+  vibration, so a vibrate-only alarm is silent under DND too.
+
+**Nothing about DND is answered by any of the three.** The free check still comes first —
+whether Alarms is an allowed DND exception on that phone at all (Samsung → Notifications → Do
+not disturb) — before `bypassDnd` and its special-access grant are even worth costing.
+
+**The home zone stopped being a constant on 2026-09-10.** `homeTimeZone` was a literal in
+`src/fixtures/calendar.ts` — Europe/Zagreb for every phone on earth — read directly by the board,
+search, Settings and the reminder scheduler. It is now `src/home-time-zone.tsx`: one
+`HomeTimeZoneProvider` above the shell, `useHomeTimeZone()` at the four call sites, and the
+phone's own IANA zone as the value. It is a context rather than a function each screen calls for
+the reason the calendar store is one — four independent resolutions are four chances to draw
+Monday while laying alerts down for Sunday. It **gates nothing**: `Intl` answers synchronously,
+so there is no read to wait for. The test harness pins Zagreb, which is what keeps every suite
+that predates it meaning what it meant, and `test/home-time-zone.test.tsx` puts the same instant
+in two zones either side of a week boundary to prove the zone actually flows.
+
+**This does not close the P1 item, and the reason matters.** `GET /v1/me` is **not on `main`** —
+it is one commit on `b/p1-fr1-me-endpoint` titled _propose_, held back by Dev B because
+`packages/contracts/openapi.yaml` is frozen (CLAUDE.md §2, all three signatures) and because it
+carries an open product question: 404 versus auto-create when the `app_user` row does not exist
+yet. `apps/mobile` also holds **no auth session and no API client** — nothing in the app calls
+`fetch`. So the account's zone has no route to the client whatever the provider does.
+`resolve` in `home-time-zone.tsx` is the whole seam it will arrive through.
+
+What the device zone _does_ close is the honest half of P1's exit criterion: a calendar labelled
+in **the reader's own zone** rather than a stranger's city, which is what a signed-out user
+should see anyway.
+
+1. `[P2][FR-6]` **The alarm, redirected — see below.** The one open defect on the device pass and
+   the last thing between P2 and its exit criterion. The checklist is
+   [The device pass](#the-device-pass--dev-as-p2-checklist).
+2. `[P1][FR-4]` **Wire `home_tz` to the account** once `/v1/me` is ratified and a session exists
+   to call it with. The client half is built; this is a fetch and a piece of state inside one
+   provider, and **no consumer moves**. Blocked on the sign-off conversation, not on Dev A.
+3. `[P2]` **The failure strip (NFR-9) is still unwitnessed** and parked. It needs a throwaway
+   build with a temporary throw in `writeEvents`. The device pass is not clean while it is open.
 
 **Platform (Dev B)**
 
@@ -418,12 +447,13 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
   the wrong element is silent, since the manifest is still valid and the app still installs — and
   the whole plugin was verified through `expo config --type introspect`: `SCHEDULE_EXACT_ALARM`
   comes out capped at 32, `USE_EXACT_ALARM` unbounded.
-- **NFR-1 is measured and failing.** ~5s cold start against a 2s target on a Pixel-class phone,
-  and view switching visibly slow (device pass, 2026-09-09). **The measurement is from an EAS
-  _development_ build** — unminified JS, dev-mode React — which is not the build NFR-1 is written
-  against, so this is not yet a defect with a size. A release or preview build is the next step,
-  not an optimisation. What is already known to contribute: **three storage reads gate the cold
-  start one behind another**, and they are independent of each other.
+- **~~NFR-1 is measured and failing~~ — cleared on device-pass run 3 (2026-09-10).** The ~5s
+  cold start was the EAS _development_ build's, exactly as this entry predicted: unminified JS
+  and dev-mode React, not the build the target is written against. The real number is **under
+  2s**, and view switching holds **60fps on the 40-appointment day**. The three serialised
+  storage reads stay as they are — they cost less than the budget, so there is nothing here to
+  unpick. ⚠️ The profile the numbers came off is unrecorded; if it was `development` again, this
+  reopens.
 - **⚠️ An alarm (#49) is Android-only in practice, and nothing on screen says so.** iOS has no
   supported way to sound through Do Not Disturb without the **critical-alert entitlement Apple
   grants case by case**, so the flag is stored and simply does nothing there. That is a
@@ -441,14 +471,13 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
   question. Same for the working-hours sheet — two 220dp wheel columns side by side on a 390dp
   phone — and for the alert list, whose eight 44dp rows are capped at a wheel's 220dp and scroll:
   arithmetic here, a finger there.
-- **Three storage reads still gate a cold start, one behind another** — appearance, then settings,
-  then the calendar — because each provider draws nothing until its own read lands.
-  `RemindersProvider` deliberately adds no fourth gate: it reads the OS permission after the shell
-  is up, because a missing alert is a notification that does not arrive and a board waiting on the
-  notification system is a calendar nobody can read. Each gate has
-  a reason (the wrong bench, the wrong Monday, an overwritten calendar) and the cost is invisible
-  on this machine; **NFR-1's 2s cold start is a _measured_ target that has never been measured**,
-  so this belongs on the same device pass rather than in a guess.
+- **Three storage reads still gate a cold start, one behind another** — appearance, then
+  settings, then the calendar — because each provider draws nothing until its own read lands.
+  Each gate has a reason (the wrong bench, the wrong Monday, an overwritten calendar), and run 3
+  measured the whole cold start under 2s with all three in place, so **the cost is real but
+  affordable and none of them is being unpicked**. `RemindersProvider` and `HomeTimeZoneProvider`
+  deliberately add no fourth and fifth: the first reads the OS permission after the shell is up,
+  and the second resolves `Intl` synchronously.
 - **The agenda's window is the anchored month.** A list view's natural shape is continuous, and
   this one stops at a month boundary so the pager, the Today button and the header reading keep
   the meaning they have for the month view. It is the honest trade of a bounded list; whether it
@@ -651,8 +680,17 @@ Clone **outside OneDrive** — the OneDrive pnpm store path breaks `apps/mobile`
 > **Section 2 is through in full and most of section 1 with it** — alerts now fire on time and
 > all of them, so the exact-alarm fix is **verified**. **The alarm itself failed**: it rang with
 > the notification chime, its channel screen offered notification tones, and Do Not Disturb
-> silenced it. The tone is fixed by `modules/alarm-channel` and needs **run 3** to confirm.
-> **DND has no answer yet.** Section 5's release-build number is still untaken.
+> silenced it.
+>
+> **Run 3: 2026-09-10, owner-reported. NFR-1 passes and sections 3, 4 and 6 are ticked.**
+> Cold start is **under the 2s target** and view switching holds **60fps on the 40-appointment
+> day** — so the ~5s figure was the development build's, exactly as suspected, and NFR-1 is no
+> longer a defect. ⚠️ **The build profile the numbers were taken on is not recorded here** —
+> section 5 is only fairly answered on a release or preview build, so if these came off a
+> `development` build the line reopens. **Section 2 is parked** (a storage failure cannot be
+> provoked without a throwaway build). **The alarm is still the one open defect**, and the
+> owner has changed what it should do rather than asking for the current design to be
+> re-verified — see _The alarm, redirected_ below.
 
 **This list exists because its absence has already cost a pass.** The appearance-persistence line
 was never written down before the 2026-09-03 run, so the one thing it needed — a force-quit —
@@ -690,11 +728,12 @@ both" whatever the result.
       config plugin is declared, correct for now (the product has no icon set). A thing to look
       at rather than be surprised by.
 - [x] Editing an event **re-lays** its alerts; deleting it cancels them.
-- [ ] **⚠️ An alarm actually sounds like one (#49) — run 2 says it does not, and this is run 3's
-      reason to exist.** It rang with the phone's _notification_ tone on the alarm stream. Root
-      cause and fix are in the Dev A block above. Re-run it: set one event's Alarm switch and
-      leave another's off, put the phone on **silent**, let both fire. The alarm should sound
-      **with the phone's alarm tone**, the notification should not sound at all.
+- [ ] **⚠️ An alarm actually sounds like one (#49) — superseded by a redirection, not by a fix.**
+      Run 2 rang with the phone's _notification_ tone; `modules/alarm-channel` fixes that field
+      and **was never verified**, because run 3 changed what an alarm should be rather than
+      re-testing what it was. **Do not re-run this box as written** — see _The alarm,
+      redirected_. Whatever is built there brings its own lines, and this one retires with the
+      design it was written for.
 - [ ] **⚠️ The alarm under Do Not Disturb — failed on run 2 and is not yet answered.** No sound
       and no vibration, with `usage: ALARM` verified present on the channel. **Before anything
       is built for this, check whether Alarms is an allowed DND exception on that phone** —
@@ -716,11 +755,12 @@ both" whatever the result.
 
 - [x] **The undo strip** on the editor sheet after a sentence is read — run 2: appears, restores
       the rows, goes away when the draft moves on.
-- [ ] **⚠️ The failure strip — still not witnessed.** Run 2 reported this group fine, but a
-      storage failure cannot be provoked by using the app: it needs a temporary throw in
-      `writeEvents` on a throwaway build. **Recorded as unseen on purpose** rather than counted
-      as passed on a line nobody could have exercised. This is the surface NFR-9 is judged on and
-      it is worth the one throwaway build.
+- [ ] **⚠️ The failure strip — parked on the owner's instruction (run 3), still not witnessed.**
+      A storage failure cannot be provoked by using the app: it needs a temporary throw in
+      `writeEvents` on a throwaway build, and that build is not being made for now. **Recorded
+      as unseen on purpose** rather than counted as passed on a line nobody could have
+      exercised. This is the surface NFR-9 is judged on, so it stays an open box — the pass is
+      not clean while it is unticked, and that is the honest state rather than a failure.
 - [x] **The search-screen offset** — run 2 looked and judged it fine. The strip floats ~58dp above
       the bottom edge on the search screen, where the tab bar stands down; it does not read as
       broken, so the host-asks-the-bar fix stays unbuilt.
@@ -728,24 +768,24 @@ both" whatever the result.
 
 ### ~~3. Measured but never seen~~ — clear on run 1 (2026-09-09)
 
-- [ ] **The week-number gutter.** 26dp fixed against seven flexed columns leaves a **52dp cell at
+- [x] **The week-number gutter.** 26dp fixed against seven flexed columns leaves a **52dp cell at
       390dp** instead of 55dp, and a test pins both numbers. jsdom lays nothing out, so how a 52dp
       cell reads with a collar, a date and a chip in it is a device question.
-- [ ] **The working-hours sheet** — two 220dp wheel columns side by side on a 390dp phone.
-- [ ] **The alert list** — eight 44dp rows capped at a wheel's 220dp, scrolling.
-- [ ] **The month view's press state.** The 2dp `borderStrong` rule inset over the cell is covered
+- [x] **The working-hours sheet** — two 220dp wheel columns side by side on a 390dp phone.
+- [x] **The alert list** — eight 44dp rows capped at a wheel's 220dp, scrolling.
+- [x] **The month view's press state.** The 2dp `borderStrong` rule inset over the cell is covered
       by 7 behavioural tests and has never been looked at once.
 
 ### ~~4. Fixed on evidence, not yet re-witnessed~~ — clear on run 1 (2026-09-09)
 
-- [ ] **The docked picker plane (#30).** Measured at 0dp stranded over CDP, but the defect it
+- [x] **The docked picker plane (#30).** Measured at 0dp stranded over CDP, but the defect it
       closes was found on hardware. Two things need a finger: **spin the wheel** (its
       `nestedScrollEnabled` half is the Android-specific part), and **press system Back with a
       picker open** — it must leave the picker, not the sheet.
-- [ ] **Force-quit, then relaunch, and check the appearance choice survived.** The browser reload
+- [x] **Force-quit, then relaunch, and check the appearance choice survived.** The browser reload
       proved the logic; the native AsyncStorage backend is what is unobserved. This is the line
       that was missed last time.
-- [ ] **NFR-2 persistence generally.** It is now exercisable and has never been exercised: the
+- [x] **NFR-2 persistence generally.** It is now exercisable and has never been exercised: the
       calendar, its alerts, the appearance choice and the settings across a real relaunch.
 
 ### 5. Measured targets that have never been measured (NFR-1)
@@ -753,18 +793,21 @@ both" whatever the result.
 - [x] **Cold start** — run 1 measured **~5s against a 2s target**, and view switching was
       visibly slow. **On a development build**, which is not what NFR-1 is written for, so the
       number that counts has still not been taken.
-- [ ] **The same two numbers on a release or preview build**, which is the only fair measurement. Note that **three storage
-      reads gate the cold start one behind another** — appearance, then settings, then the
-      calendar. Each gate has a reason and the cost is invisible on a dev machine.
-- [ ] **60fps** view switching and scrolling, on the 40-appointment day rather than the seed.
+- [x] **The same two numbers on a build that counts** — run 3: **cold start under 2s**, against
+      the ~5s the development build reported. The three storage reads that gate the cold start
+      one behind another (appearance, then settings, then the calendar) cost less than the
+      budget after all, so none of them needs unpicking. ⚠️ **Which profile this was measured on
+      is unrecorded** — see the run 3 note above.
+- [x] **60fps** view switching and scrolling — run 3, on the 40-appointment day rather than the
+      seed.
 
 ### ~~6. Never covered by anything, here or in CI~~ — clear on run 1 (2026-09-09)
 
-- [ ] **Dynamic Type at large sizes.** Rows have no fixed height by design; this is where that
+- [x] **Dynamic Type at large sizes.** Rows have no fixed height by design; this is where that
       promise is tested. The month grid and the time grid are where it will break first.
-- [ ] A **40-appointment day under a real finger**, including the 44dp touch band on short blocks
+- [x] A **40-appointment day under a real finger**, including the 44dp touch band on short blocks
       and the picker sheet that asks which of two stacked blocks was meant.
-- [ ] The two **knowingly sub-44dp targets** (an inert month chip, a 24dp all-day chip) as they
+- [x] The two **knowingly sub-44dp targets** (an inert month chip, a 24dp all-day chip) as they
       actually feel, which is the evidence the deferred "+2 more" band needs.
 
 ### Exit

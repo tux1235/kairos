@@ -12,7 +12,7 @@
 import { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useCalendarStore } from './calendar-store';
-import { homeTimeZone } from './fixtures/calendar';
+import { useHomeTimeZone } from './home-time-zone';
 import { notifications } from './notifications';
 import { planReminders } from './reminders';
 import type { ReminderPermission } from './reminders';
@@ -52,6 +52,7 @@ export function RemindersProvider({
   canChooseAlarmSound = notifications.hasAlarmSoundSettings,
 }: RemindersProviderProps) {
   const store = useCalendarStore();
+  const homeTimeZone = useHomeTimeZone();
   const [permission, setPermission] = useState<ReminderPermission>(
     initialPermission ?? 'undetermined',
   );
@@ -93,7 +94,7 @@ export function RemindersProvider({
     return () => {
       cancelled = true;
     };
-  }, [store.ready, store.events, permission]);
+  }, [store.ready, store.events, permission, homeTimeZone]);
 
   const request = useCallback(() => {
     void notifications.requestPermission().then(setPermission);

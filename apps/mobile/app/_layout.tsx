@@ -7,6 +7,7 @@ import { AppearanceProvider } from '../src/appearance';
 import { SettingsProvider } from '../src/calendar-settings';
 import { CalendarStoreProvider } from '../src/calendar-store';
 import { RemindersProvider } from '../src/reminder-scheduler';
+import { HomeTimeZoneProvider } from '../src/home-time-zone';
 import { NoticeHost, NoticeProvider } from '../src/notices';
 
 /**
@@ -40,23 +41,30 @@ import { NoticeHost, NoticeProvider } from '../src/notices';
  * Like `RemindersProvider` it gates nothing: a board that waited on the notice system before
  * drawing would be a calendar nobody can read because a *setting* failed to save.
  *
+ * `HomeTimeZoneProvider` sits above all of them and gates nothing: it resolves the phone's own
+ * zone synchronously, so there is no read to wait for. It is above the tabs because the board,
+ * search, Settings and the reminder scheduler must read one zone — four resolutions would be
+ * four chances to draw Monday while laying alerts down for Sunday.
+ *
  * Tabs are labelled, not icon-only, so the destination never depends on recognising a glyph
  * (NFR-6) — and the labels are tracked uppercase, the way every other control names itself.
  */
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <NoticeProvider>
-        <AppearanceProvider>
-          <SettingsProvider>
-            <CalendarStoreProvider>
-              <RemindersProvider>
-                <Shell />
-              </RemindersProvider>
-            </CalendarStoreProvider>
-          </SettingsProvider>
-        </AppearanceProvider>
-      </NoticeProvider>
+      <HomeTimeZoneProvider>
+        <NoticeProvider>
+          <AppearanceProvider>
+            <SettingsProvider>
+              <CalendarStoreProvider>
+                <RemindersProvider>
+                  <Shell />
+                </RemindersProvider>
+              </CalendarStoreProvider>
+            </SettingsProvider>
+          </AppearanceProvider>
+        </NoticeProvider>
+      </HomeTimeZoneProvider>
     </SafeAreaProvider>
   );
 }

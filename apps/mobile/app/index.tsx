@@ -35,7 +35,8 @@ import type {
   TimeGridColumn,
   WeekStart,
 } from '@kairos/ui';
-import { calendarColours, homeTimeZone } from '../src/fixtures/calendar';
+import { calendarColours } from '../src/fixtures/calendar';
+import { useHomeTimeZone } from '../src/home-time-zone';
 import { useSettings } from '../src/calendar-settings';
 import { useCalendarStore } from '../src/calendar-store';
 
@@ -63,7 +64,8 @@ export default function CalendarScreen() {
   // board title sits under the Dynamic Island on iOS and the status bar on Android. A browser
   // capture cannot show it, which is exactly why it has to be reasoned about rather than seen.
   const insets = useSafeAreaInsets();
-  const today = useMemo(() => instantToZoned(Date.now(), homeTimeZone), []);
+  const homeTimeZone = useHomeTimeZone();
+  const today = useMemo(() => instantToZoned(Date.now(), homeTimeZone), [homeTimeZone]);
   const todayKey = dayKey(today.year, today.month, today.day);
   // The now rail steps with the wall clock rather than with whatever else happens to re-render.
   const minute = useMinuteTick();

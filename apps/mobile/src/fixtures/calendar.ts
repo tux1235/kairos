@@ -13,9 +13,6 @@
  */
 import type { GridEvent } from '@kairos/ui';
 
-/** From `seedUser.home_tz`. Replaced by the signed-in user's zone when auth lands (Dev B, P1). */
-export const homeTimeZone = 'Europe/Zagreb';
-
 export const calendarColours = {
   personal: '#3B82F6',
   work: '#10B981',

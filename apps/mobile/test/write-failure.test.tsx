@@ -21,6 +21,10 @@ import { SettingsProvider } from '../src/calendar-settings';
 import { CalendarStoreProvider } from '../src/calendar-store';
 import { RemindersProvider } from '../src/reminder-scheduler';
 import { NoticeHost, NoticeProvider } from '../src/notices';
+import { HomeTimeZoneProvider } from '../src/home-time-zone';
+
+/** The zone `src/fixtures/calendar.ts` writes its instants against — see `test/screen.tsx`. */
+const FIXTURE_TIME_ZONE = 'Europe/Zagreb';
 
 /** 11:00 on Thursday 10 September 2026 in Europe/Zagreb, the fixture's home zone. */
 const NOW = Date.parse('2026-09-10T09:00:00.000Z');
@@ -70,16 +74,18 @@ function App({ screen: which = 'calendar' }: { screen?: 'calendar' | 'settings' 
       initialMetrics={{ frame: { x: 0, y: 0, width: WIDTH, height: 800 }, insets: INSETS }}
     >
       <ThemeProvider initial="light" systemScheme="light">
-        <NoticeProvider>
-          <SettingsProvider>
-            <CalendarStoreProvider>
-              <RemindersProvider>
-                {which === 'calendar' ? <CalendarScreen /> : <SettingsScreen />}
-                <NoticeHost />
-              </RemindersProvider>
-            </CalendarStoreProvider>
-          </SettingsProvider>
-        </NoticeProvider>
+        <HomeTimeZoneProvider initial={FIXTURE_TIME_ZONE}>
+          <NoticeProvider>
+            <SettingsProvider>
+              <CalendarStoreProvider>
+                <RemindersProvider>
+                  {which === 'calendar' ? <CalendarScreen /> : <SettingsScreen />}
+                  <NoticeHost />
+                </RemindersProvider>
+              </CalendarStoreProvider>
+            </SettingsProvider>
+          </NoticeProvider>
+        </HomeTimeZoneProvider>
       </ThemeProvider>
     </SafeAreaProvider>
   );

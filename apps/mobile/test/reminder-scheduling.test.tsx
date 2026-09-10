@@ -20,11 +20,15 @@ import { draftFromEvent } from '@kairos/ui';
 import { CalendarStoreProvider, useCalendarStore } from '../src/calendar-store';
 import { RemindersProvider, useReminders } from '../src/reminder-scheduler';
 import { NoticeProvider } from '../src/notices';
+import { HomeTimeZoneProvider } from '../src/home-time-zone';
 import { EVENTS_KEY } from '../src/event-storage';
 import { notificationState } from './expo-notifications';
 import type { StoredEvent } from '../src/calendar-store';
 
 afterEach(cleanup);
+
+/** The zone `src/fixtures/calendar.ts` writes its instants against — see `test/screen.tsx`. */
+const FIXTURE_TIME_ZONE = 'Europe/Zagreb';
 
 const HOUR = 3_600_000;
 
@@ -69,13 +73,15 @@ function Controls() {
 function launch(events: StoredEvent[]) {
   localStorage.setItem(EVENTS_KEY, JSON.stringify(events));
   return render(
-    <NoticeProvider>
-      <CalendarStoreProvider>
-        <RemindersProvider>
-          <Controls />
-        </RemindersProvider>
-      </CalendarStoreProvider>
-    </NoticeProvider>,
+    <HomeTimeZoneProvider initial={FIXTURE_TIME_ZONE}>
+      <NoticeProvider>
+        <CalendarStoreProvider>
+          <RemindersProvider>
+            <Controls />
+          </RemindersProvider>
+        </CalendarStoreProvider>
+      </NoticeProvider>
+    </HomeTimeZoneProvider>,
   );
 }
 
