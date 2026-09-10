@@ -33,15 +33,18 @@ research (3 apps each, human task); ADR-001/002/004 written but **not ratified**
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                                                                                                                                                              | Blocked by                                                                                                   |
-| ---------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| Client     | Dev A | **P2 — the device pass is one box from clean.** Run 4 closed the alarm; NFR-1 passed on run 3. **Android is the only platform with an alarm** — the option was removed from iOS on the owner's call | Nothing of Dev A's. iOS has never been compiled once; `home_tz` waits on an auth session that does not exist |
-| Platform   | Dev B | **P1 — `/v1/me` merged (#57).** Auth middleware not started; #39 held for review                                                                                                                    | Dev C's re-review on #39; a human with live credentials to apply `0002`+`0003`                               |
-| Scheduling | Dev C | **P1 done; P2 has a first pass on `main`**, test-first and fully covered                                                                                                                            | Nothing — the queue is thin, which is a staffing question                                                    |
+| Stream     | Owner | Status                                                                                                                                                                                                          | Blocked by                                                                                                                                                                   |
+| ---------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | Dev A | **P2 — the device pass is one box from clean.** Run 4 closed the alarm; NFR-1 passed on run 3; the app icon landed (#67). **Android is the only platform with an alarm** — removed from iOS on the owner's call | Nothing of Dev A's. iOS has never been compiled once; `home_tz` waits on an auth session that does not exist. The final builds wait on Dev B's FR-10 by the owner's decision |
+| Platform   | Dev B | **P1 — `/v1/me` merged (#57).** Auth middleware not started; #39 held for review                                                                                                                                | Dev C's re-review on #39; a human with live credentials to apply `0002`+`0003`                                                                                               |
+| Scheduling | Dev C | **P1 done; P2 has a first pass on `main`**, test-first and fully covered                                                                                                                                        | Nothing — the queue is thin, which is a staffing question                                                                                                                    |
 
 **P2 has started for Dev B: [#61](https://github.com/tux1235/kairos/pull/61)** (ICS export, the
-encoder half of FR-10 — `services/integrations`). No PowerSync/WatermelonDB yet, and
-`apps/mobile` still makes zero network calls — see Open decisions on NFR-2.
+encoder half of FR-10 — `services/integrations`). **Merged, and nothing calls it**: no endpoint,
+no client, nothing outside its own tests importing it — so there is not yet anything a dogfooder
+can touch. No PowerSync/WatermelonDB either, and `apps/mobile` still makes zero network calls —
+see Open decisions on NFR-2. **The final builds wait on FR-10 finishing** (owner, 2026-09-10),
+and FR-10's client half — import and export in the app — is Dev A's stream, not Dev B's.
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C has no GitHub account** — the owner
 holds that role and signs frozen-surface changes in person, as on #57. `.github/CODEOWNERS` still
@@ -128,14 +131,14 @@ both are waiting for their phase rather than for a caller.
 
 ## Open decisions needing all three
 
-- **⚠️ What the P2 dogfood can actually prove — decide before the build, not after.** P2's exit
-  (SSD §10) is the team on Kairos as their only calendar for a week with **NFR-1 and NFR-2** met.
-  NFR-1 passed on run 3. **NFR-2 is not failing — it does not exist to measure:** no sync engine
-  in the tree and zero network calls in `apps/mobile`, so every event lives in AsyncStorage on one
-  device, with no account, no second device and nothing surviving a reinstall. Either split the
-  gates explicitly (dogfood now for usability, NFR-2 when Dev B's sync line exists) or delay the
-  dogfood until it exists. Deciding after the week is how a criterion gets quietly redefined to
-  match what shipped.
+- **~~What the P2 dogfood can prove.~~ Decided 2026-09-10: wait for FR-10, then build.** The
+  owner holds the final Android and iOS builds until Dev B finishes FR-10 rather than dogfood on
+  what exists today. **The question that prompted this is not answered by FR-10 and still stands:**
+  P2's exit (SSD §10) needs NFR-1 **and NFR-2**; NFR-1 passed on run 3; **NFR-2 has nothing to
+  measure.** ICS export is not sync — `apps/mobile` still makes zero network calls, every event
+  still lives in AsyncStorage on one device, with no account and nothing surviving a reinstall. So
+  the dogfood will produce real usability evidence and **still not close P2**. Whoever calls the
+  exit has to say that out loud rather than discover it after the week.
 - **⚠️ Enforce the frozen-surface rule or drop it.** Two merges bypassed it (`0002` and #17's
   `openapi.yaml`) — a pattern, not an accident. Nothing was wrong with either change; nobody
   checked. **Assign A/B/C by name in `.github/CODEOWNERS`** and require CODEOWNERS review on
