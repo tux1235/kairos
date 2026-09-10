@@ -39,9 +39,11 @@ research (3 apps each, human task); ADR-001/002/004 written but **not ratified**
 | Platform   | Dev B | **P1 — `/v1/me` merged (#57).** Auth middleware not started; #39 held for review                                                                                                                    | Dev C's re-review on #39; a human with live credentials to apply `0002`+`0003`                               |
 | Scheduling | Dev C | **P1 done; P2 has a first pass on `main`**, test-first and fully covered                                                                                                                            | Nothing — the queue is thin, which is a staffing question                                                    |
 
-**P2 has started for Dev B: [#61](https://github.com/tux1235/kairos/pull/61)** (ICS export, the
-encoder half of FR-10 — `services/integrations`). No PowerSync/WatermelonDB yet, and
-`apps/mobile` still makes zero network calls — see Open decisions on NFR-2.
+**P2 has started for Dev B: [#61](https://github.com/tux1235/kairos/pull/61) merged** (ICS
+export, the encoder half of FR-10 — `services/integrations`). No PowerSync/WatermelonDB yet, and
+`apps/mobile` still makes zero network calls — see Open decisions on NFR-2. **[#63](https://github.com/tux1235/kairos/pull/63)**
+(findings 2/3 + real CODEOWNERS handles) is CI green, opened for review, not merged — touches the
+frozen `openapi.yaml`.
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C has no GitHub account** — the owner
 holds that role and signs frozen-surface changes in person, as on #57. `.github/CODEOWNERS` still
@@ -106,10 +108,20 @@ is not in FR-6** (SSD §5.1).
 3. `[P1]` **Generate API types from `openapi.yaml`** into `packages/contracts/src/types.ts` — a
    frozen surface, so it needs sign-off rather than being built unprompted. The breaking-change
    diff half is done and in CI.
-4. `[P2][FR-10]` **ICS export, first slice — [#61](https://github.com/tux1235/kairos/pull/61).**
-   New package `services/integrations`: one `StoredEvent` to one `VEVENT`/`VCALENDAR`, `TZID`+local
-   time rather than a bare UTC instant (load-bearing across a DST boundary for `RRULE`). No route
-   yet, encoder only; import and a serving endpoint are the next two issues on this line.
+4. `[P2][FR-10]` ~~**ICS export, first slice.**~~ **Merged (#61).** `services/integrations`: one
+   `StoredEvent` to one `VEVENT`/`VCALENDAR`, `TZID`+local time rather than a bare UTC instant
+   (load-bearing across a DST boundary for `RRULE`). Encoder only; import and a serving endpoint
+   are the next two issues on this line.
+5. `[P1]` **`#17` findings 2 and 3, drafted — [#63](https://github.com/tux1235/kairos/pull/63).**
+   `502` declared on all six operations that return it (was one of six); `Problem` gains an
+   optional `code` (`validation_error`/`invalid_calendar`/`invalid_range`) where a `400` covers
+   more than one cause needing different client handling — nowhere else, since every other status
+   here only ever means one thing. Frozen surface, proposed not merged.
+6. `[P0]` **`.github/CODEOWNERS` real handles — drafted, same PR.** The placeholders resolved to
+   nobody, which is why review was never requested. Dev A's actual account is `@tux1235`, not
+   `@matija-tusek` (real user, not a collaborator here). Dev C's paths point at `@tux1235` +
+   `@marko-majstorovic` as a stopgap. Branch protection still off — turning it on would enforce
+   the frozen-surface rule for real, and is the natural next step.
 
 **Scheduling (Dev C)** — all three P2 items have a first pass on `main`, test-first and fully
 covered. [#31](https://github.com/tux1235/kairos/issues/31) settled the wiring question:
@@ -138,9 +150,10 @@ both are waiting for their phase rather than for a caller.
   match what shipped.
 - **⚠️ Enforce the frozen-surface rule or drop it.** Two merges bypassed it (`0002` and #17's
   `openapi.yaml`) — a pattern, not an accident. Nothing was wrong with either change; nobody
-  checked. **Assign A/B/C by name in `.github/CODEOWNERS`** and require CODEOWNERS review on
-  `packages/contracts` and `packages/db/migrations`. Minutes of work, and the only thing that
-  makes the rule true.
+  checked. **`.github/CODEOWNERS` real handles are drafted** ([#63](https://github.com/tux1235/kairos/pull/63)),
+  but branch protection requiring that review is still off — turning it on for
+  `packages/contracts` and `packages/db/migrations` is the only thing that makes the rule true
+  rather than aspirational.
 - **⚠️ The typeface for _Tension_.** The build falls through to the platform sans — SF / Roboto /
   browser default, three faces where `PRODUCT.md` commits to one design language. Self-hosting is
   a licensing commitment for the whole team. **The largest single thing between the client and its

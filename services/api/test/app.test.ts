@@ -93,18 +93,25 @@ describe('GET /v1/events', () => {
   });
 
   it('rejects a missing or unparseable range', async () => {
-    expect((await app.inject({ method: 'GET', url: '/v1/events' })).statusCode).toBe(400);
-    expect(
-      (await app.inject({ method: 'GET', url: '/v1/events?from=tuesday&to=friday' })).statusCode,
-    ).toBe(400);
+    const missing = await app.inject({ method: 'GET', url: '/v1/events' });
+    expect(missing.statusCode).toBe(400);
+    expect(missing.json().code).toBe('validation_error');
+
+    const unparseable = await app.inject({
+      method: 'GET',
+      url: '/v1/events?from=tuesday&to=friday',
+    });
+    expect(unparseable.statusCode).toBe(400);
+    expect(unparseable.json().code).toBe('validation_error');
   });
 
-  it('rejects an inverted range', async () => {
+  it('rejects an inverted range — well-formed dates, a different code from a malformed one', async () => {
     const response = await app.inject({
       method: 'GET',
       url: '/v1/events?from=2026-09-30T00:00:00Z&to=2026-09-01T00:00:00Z',
     });
     expect(response.statusCode).toBe(400);
+    expect(response.json().code).toBe('invalid_range');
   });
 });
 
