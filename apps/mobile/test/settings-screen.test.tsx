@@ -239,28 +239,15 @@ describe('the alarm row (#49)', () => {
     expect(screen.getByText('Vibration, no sound')).toBeTruthy();
   });
 
-  it('keeps its reading and loses its button on iOS', () => {
-    // The switch is drawn on the event on every target, because an alarm is a fact about the
-    // event and not about the phone it was typed on. So on iOS the flag is stored and then not
-    // honoured, and this row is the only place that says so — the alerts still arrive, in the
-    // ordinary voice. The button goes because iOS files by category rather than channel and has
-    // no screen to open; a control that leads nowhere is worse than a missing one.
-    renderScreen(<SettingsScreen />, 1280, DEFAULT_SETTINGS, 'granted', false, undefined, 'alert');
+  it('is absent wherever an alarm cannot be delivered', () => {
+    // It briefly read `Not on iPhone yet` here, because the editor drew the switch on every
+    // target and somebody had to be told it did nothing. The owner reversed that: the switch is
+    // gone from iOS instead, so a row explaining a control the reader cannot find would be worse
+    // than no row. Android is the only platform that has either.
+    renderScreen(<SettingsScreen />, 1280, DEFAULT_SETTINGS, 'granted', false, undefined, false);
 
-    expect(screen.getByText('Not on iPhone yet')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Open' })).toBeNull();
-    // And the note says what happens instead, so the row is not read as the feature failing.
-    expect(screen.getByText(/arrive as ordinary notifications/i)).toBeTruthy();
-  });
-
-  it('is absent in a browser, where nothing arrives at all', () => {
-    // `none` is a different answer from `alert`, not a quieter one: there is no reading to give
-    // because nothing is delivered, and the Notifications row already says alerts are kept with
-    // the event and delivered on a phone. Saying it twice would not make it truer.
-    renderScreen(<SettingsScreen />);
-
-    expect(screen.queryByRole('button', { name: 'Open' })).toBeNull();
     expect(screen.queryByText('Vibration, no sound')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Open' })).toBeNull();
     expect(screen.queryByText('Not on iPhone yet')).toBeNull();
   });
 });

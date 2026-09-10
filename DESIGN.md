@@ -755,31 +755,22 @@ it here and not at 07:00. The control is unchanged, because the phone's own chan
 still where a vibration switch, lock-screen visibility and a tone, if somebody wants one back,
 actually live.
 
-**On iOS the row keeps its reading and loses its button**, because the two are answers to
-different questions. The button is a way into the phone's own channel screen, and iOS files
-notifications by category rather than channel — there is nothing to open, and a control that
-leads nowhere is worse than a missing one. The reading is a different matter: the per-event
-`Alarm` switch is drawn on **every** target, deliberately, because an alarm is a fact about the
-event and not about the phone it was typed on, and hiding the switch on one target would drop the
-flag the moment somebody edited that event there. The cost is a control that is stored and then
-not honoured, and a settings row is the ordinary place to say so. It reads **`Not on iPhone
-yet`**, with the caption beneath carrying what happens instead: the alerts still arrive, in the
-ordinary voice, and delivering them as an alarm needs a permission Apple grants case by case.
+**The row is absent wherever an alarm cannot be delivered**, which is everywhere but Android. It
+read `Not on iPhone yet` there for part of a day, on the reasoning that the editor drew the switch
+on every target and somebody had to be told the switch did nothing. **The owner reversed that on
+2026-09-10, and the reversal is the better design:** the switch is gone from iOS instead, so there
+is no gap for a settings row to explain. A row describing a control the reader cannot find is
+worse than no row, and copy is a poor place to carry a limitation the interface could simply not
+promise.
 
-Three decisions inside that reading are worth keeping:
-
-- **It names the platform rather than saying "not available".** Somebody carrying both phones is
-  the person most likely to read this row, and the useful fact is _which_ of their phones does it.
-- **It is muted body, not `danger`.** This is the ordinary state of the feature on that target,
-  the same register as the Notifications row stating a permission — not a failure. `danger` in
-  this world is a **failed** member, and nothing here has failed.
-- **The caption is not an apology and makes no promise.** It says what arrives instead, so the
-  reader knows their reminder is not lost, and it names the reason without implying a date.
-  `yet` is the whole of the forward-looking claim, and it is the owner's.
-
-**The row is absent in a browser**, where nothing arrives at all. That is a different answer from
-iOS rather than a quieter one: there is no reading to give, and the Notifications row already says
-alerts are kept with the event and delivered on a phone. Saying it twice would not make it truer.
+**What that costs, and how it is paid.** The `alarm` flag is a property of the event, and events
+move between phones. So `canAlarm` on `EventEditor` **hides the control and never touches the
+flag** — an event created on Android and then edited on an iPhone keeps its alarm, because
+clearing it would let the quieter platform silently overwrite a decision taken on the louder one.
+The alerts row's reading follows the same rule from the other side and stops naming the alarm
+where there is none to set: the sheet never announces a property the reader can neither see nor
+change. The flag is still stored, and still there the next time that event is opened on a phone
+that has alarms.
 
 Four groups divided by rule and not by heading, which is how this world separates one thing from
 another: the calendar's shape (first day of week, working hours, week numbers), reminders,

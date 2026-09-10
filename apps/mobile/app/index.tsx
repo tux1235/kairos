@@ -39,6 +39,7 @@ import { calendarColours } from '../src/fixtures/calendar';
 import { useHomeTimeZone } from '../src/home-time-zone';
 import { useSettings } from '../src/calendar-settings';
 import { useCalendarStore } from '../src/calendar-store';
+import { useReminders } from '../src/reminder-scheduler';
 
 /**
  * The calendar screen (P2, FR-4): the six views over the same fixture data, set as a standing
@@ -60,6 +61,9 @@ export default function CalendarScreen() {
   // FR-15's three: which day a week starts on, whether the month carries week numbers, and when
   // the working day begins. The board reads them; the Settings screen writes them.
   const settings = useSettings();
+  // Only for whether the editor offers an alarm at all (#49) — this screen schedules nothing
+  // itself; `RemindersProvider` above it does that from the store.
+  const reminders = useReminders();
   // The navigator header is off, so nothing else is supplying the top inset: without this the
   // board title sits under the Dynamic Island on iOS and the status bar on Android. A browser
   // capture cannot show it, which is exactly why it has to be reasoned about rather than seen.
@@ -276,6 +280,7 @@ export default function CalendarScreen() {
         }
         timeZone={homeTimeZone}
         workingStartHour={settings.workingHours.startHour}
+        canAlarm={reminders.deliversAlarms}
         bottomInset={insets.bottom}
       />
 

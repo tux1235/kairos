@@ -15,7 +15,7 @@ import { useCalendarStore } from './calendar-store';
 import { useHomeTimeZone } from './home-time-zone';
 import { notifications } from './notifications';
 import { planReminders } from './reminders';
-import type { AlarmDelivery, ReminderPermission } from './reminders';
+import type { ReminderPermission } from './reminders';
 
 export interface ReminderStore {
   /** What the OS will do with an alert today. */
@@ -28,8 +28,8 @@ export interface ReminderStore {
   canOpenAlarmSettings: boolean;
   /** Open it. The channel is created on the way, so there is always something to show. */
   openAlarmSettings: () => void;
-  /** What ticking an event's Alarm switch actually does here (#49). */
-  alarmDelivery: AlarmDelivery;
+  /** Whether an alarm can be delivered here at all (#49). Gates the editor's switch. */
+  deliversAlarms: boolean;
 }
 
 const ReminderContext = createContext<ReminderStore | null>(null);
@@ -47,20 +47,19 @@ export interface RemindersProviderProps {
    */
   canOpenAlarmSettings?: boolean;
   /**
-   * Overrides what an alarm does here. Only tests pass it.
+   * Overrides whether alarms are delivered here. Only tests pass it.
    *
    * Same reason as `canOpenAlarmSettings`: the harness runs on `react-native-web`, so the
-   * platform's own answer is always `none` there and the two readings that matter on a phone
-   * would be unreachable from a test.
+   * platform's own answer is always `false` and the Android reading would be unreachable.
    */
-  alarmDelivery?: AlarmDelivery;
+  deliversAlarms?: boolean;
 }
 
 export function RemindersProvider({
   children,
   initialPermission,
   canOpenAlarmSettings = notifications.hasAlarmChannelSettings,
-  alarmDelivery = notifications.alarmDelivery,
+  deliversAlarms = notifications.deliversAlarms,
 }: RemindersProviderProps) {
   const store = useCalendarStore();
   const homeTimeZone = useHomeTimeZone();
@@ -125,7 +124,7 @@ export function RemindersProvider({
         scheduled,
         canOpenAlarmSettings,
         openAlarmSettings,
-        alarmDelivery,
+        deliversAlarms,
       }}
     >
       {children}
