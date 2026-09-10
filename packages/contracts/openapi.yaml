@@ -91,6 +91,69 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
 
+  /v1/calendars/{id}/ics:
+    get:
+      tags: [calendars]
+      operationId: exportCalendarIcs
+      summary: Export a calendar as an RFC 5545 ICS file (FR-10)
+      description: |
+        Every series master on a calendar the caller owns, as one VCALENDAR
+        (`services/integrations`'s `calendarToIcs`). Recurrence stays client-expanded
+        (`packages/core`), same as `GET /v1/events` — this returns masters, not instances.
+        Uses a wide fixed date range internally rather than a true unbounded query, which
+        `EventStore` does not expose yet (PROJECT.md's debt register).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            text/calendar:
+              schema: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /v1/calendars/{id}/import:
+    post:
+      tags: [calendars]
+      operationId: importCalendarIcs
+      summary: Import events from an ICS file into a calendar (FR-10)
+      description: |
+        Accepts a whole `.ics` file's text as a JSON string field rather than a file upload —
+        the client already has the picked file's contents in memory, and this avoids adding
+        multipart parsing for a first slice. A `VEVENT` `services/integrations`'s `icsToEvents`
+        can't place (a bad `RRULE`, a missing `DTEND`, `DURATION` instead of `DTEND`, an end
+        before its start) is skipped and reported in `skipped` rather than failing the whole
+        import.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IcsImportRequest' }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/IcsImportResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
   /v1/events:
     get:
       tags: [events]
@@ -378,3 +441,30 @@ components:
         busy_status:
           type: string
           enum: [busy, free, tentative]
+
+    IcsImportRequest:
+      type: object
+      required: [ics]
+      properties:
+        ics:
+          type: string
+          description: Raw RFC 5545 VCALENDAR text — a whole `.ics` file's contents.
+
+    SkippedIcsEvent:
+      description: One VEVENT importCalendarIcs could not place, and why.
+      type: object
+      required: [uid, reason]
+      properties:
+        uid: { type: [string, 'null'] }
+        reason: { type: string }
+
+    IcsImportResult:
+      type: object
+      required: [imported, skipped]
+      properties:
+        imported:
+          type: array
+          items: { $ref: '#/components/schemas/Event' }
+        skipped:
+          type: array
+          items: { $ref: '#/components/schemas/SkippedIcsEvent' }
