@@ -98,6 +98,19 @@ export async function startFakePostgrest(
 
       if (req.method === 'PATCH') {
         const matched = matching(scoped);
+        if (table === 'event') {
+          for (const row of matched) {
+            const merged = { ...row, ...(body as Record<string, unknown>) };
+            if (Date.parse(String(merged.end_utc)) < Date.parse(String(merged.start_utc))) {
+              return respond(400, {
+                code: '23514',
+                message:
+                  'new row for relation "event" violates check constraint ' +
+                  '"event_ends_after_it_starts"',
+              });
+            }
+          }
+        }
         for (const row of matched) Object.assign(row, body as Record<string, unknown>);
         return respond(200, matched);
       }

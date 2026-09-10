@@ -73,6 +73,34 @@ describe('createInMemoryEventStore', () => {
     expect(result).toEqual({ ok: false, error: 'not_found' });
   });
 
+  it('rejects a one-sided end_utc patch that would land before the stored start_utc', async () => {
+    const store = createInMemoryEventStore(seedCalendars, seedEvents);
+    const created = await store.createEvent(draft());
+    if (!created.ok) throw new Error('unreachable');
+    // Only end_utc is patched; start_utc (09:00) is never in this body, so a check that compares
+    // only the two patch fields present in the same request never sees this.
+    const result = await store.updateEvent(created.value.id, {
+      end_utc: '2026-09-20T08:00:00.000Z',
+    });
+    expect(result).toEqual({ ok: false, error: 'invalid_range' });
+    // And the stored row is untouched by the rejected patch.
+    const listed = await store.listEvents({
+      from: '2026-09-20T00:00:00Z',
+      to: '2026-09-21T00:00:00Z',
+    });
+    expect(listed.find((event) => event.id === created.value.id)).toEqual(created.value);
+  });
+
+  it('rejects a one-sided start_utc patch that would land after the stored end_utc', async () => {
+    const store = createInMemoryEventStore(seedCalendars, seedEvents);
+    const created = await store.createEvent(draft());
+    if (!created.ok) throw new Error('unreachable');
+    const result = await store.updateEvent(created.value.id, {
+      start_utc: '2026-09-20T10:00:00.000Z',
+    });
+    expect(result).toEqual({ ok: false, error: 'invalid_range' });
+  });
+
   it('deletes an event, after which it no longer appears in a listing', async () => {
     const store = createInMemoryEventStore(seedCalendars, seedEvents);
     const created = await store.createEvent(draft());

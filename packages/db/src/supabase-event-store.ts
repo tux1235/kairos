@@ -17,6 +17,11 @@ const CALENDAR_REJECTED_CODES = new Set([
   '23503', // foreign_key_violation — calendar_id doesn't exist at all.
 ]);
 
+// check_violation — `event_ends_after_it_starts` (0001_init.sql). A patch carrying only one of
+// start_utc/end_utc merges against the stored row inside Postgres itself, so this is the only
+// point where an out-of-order result can be caught.
+const CHECK_VIOLATION_CODE = '23514';
+
 /**
  * A Supabase-backed event store, scoped to one signed-in user's access token.
  *
@@ -74,7 +79,10 @@ export function createSupabaseEventStore(
         .update(patch)
         .eq('id', id)
         .select(EVENT_COLUMNS);
-      if (error) throw new Error(error.message);
+      if (error) {
+        if (error.code === CHECK_VIOLATION_CODE) return { ok: false, error: 'invalid_range' };
+        throw new Error(error.message);
+      }
       const [row] = (data ?? []) as StoredEvent[];
       if (!row) return { ok: false, error: 'not_found' };
       return { ok: true, value: row };
