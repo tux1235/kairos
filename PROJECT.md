@@ -94,12 +94,12 @@ for every surface. **What is left is not code.**
 
 **The app icon landed 2026-09-10** — a K drawn as a tensegrity joint, rendered from
 `apps/mobile/scripts/build-icons.mjs` (`pnpm icons`) rather than stored as an uneditable asset,
-and wired into `app.json` for all three targets. The **notification icon is a different asset and
-still open**: Android wants a flat white silhouette on transparent, which this geometry can
-produce but does not yet.
+and wired into `app.json` for all three targets. **The notification icon is closed — the owner
+accepted Android's default on 2026-09-10.** A flat white silhouette on transparent is what Android
+wants and this geometry could produce one, but the default reads fine and is not worth a build;
+revisit only if a dogfooder mistakes an alert for another app's.
 
-**Smaller, open:** the notification icon (Android draws its own default — on every alert of every
-dogfood day); whether `modules/alarm-channel` still earns being native now DND is accepted as-is
+**Smaller, open:** whether `modules/alarm-channel` still earns being native now DND is accepted as-is
 (checklist §1); and `app.json`'s `owner: kairos_dev` (the Expo org transfer) is **sitting uncommitted in the
 owner's working tree** — it belongs on `main` before the next EAS build, or that build lands in a
 personal account.
@@ -654,9 +654,9 @@ are not reusable: there are no channels there, and by design **no alarm control 
       that as correct behaviour.** So `bypassDnd` and its special-access grant are **not** being
       pursued — this is now a decision taken, not an open question, and the run-2 finding that
       One UI ignores `USAGE_ALARM` under DND stands as recorded rather than as something to fix.
-- [ ] **The notification icon.** Android draws its own default, correct for now (the product has
-      no icon set) — carried forward to the dogfood rather than closed, because it is on every
-      alert of every day once daily use starts.
+- [x] **The notification icon.** Android draws its own default. **Accepted by the owner on
+      2026-09-10** — it reads fine on the alert, and this box is closed rather than carried into
+      the dogfood.
 
 > ⚠️ **One thing does not reconcile, and it is recorded rather than resolved.** The build on
 > `main` since #60 sets the alarm channel's sound to `null` on `event-alarms-v3`, so a correctly
@@ -682,8 +682,8 @@ are not reusable: there are no channels there, and by design **no alarm control 
 - [x] **The undo strip** on the editor sheet after a sentence is read — run 2: appears, restores
       the rows, goes away when the draft moves on.
 - [ ] **⚠️ The failure strip — still unwitnessed, but no longer parked.** It is provokable on the
-      `preview` build already on the shelf; the recipe is below. This is the surface NFR-9 is
-      judged on, so it stays an open box until somebody has actually seen it.
+      `preview` build already on the shelf; **the step-by-step pass is below.** This is the
+      surface NFR-9 is judged on, so it stays an open box until somebody has actually seen it.
 - [x] **The search-screen offset** — run 2 looked and judged it fine. The strip floats ~58dp above
       the bottom edge on the search screen, where the tab bar stands down; it does not read as
       broken, so the host-asks-the-bar fix stays unbuilt.
@@ -696,22 +696,70 @@ Android is a **SQLite database under a hard ceiling** — `ReactDatabaseSupplier
 `setMaximumSize` with `BuildConfig.AsyncStorage_db_size`, defaulting to **6 MB**
 (`config.gradle`, `getDatabaseSize()`), and this repo sets no `AsyncStorage_db_size_in_MB`
 override. A write therefore fails for real, through the real code path, whenever SQLite cannot
-grow — either because the blob passes 6 MB or because the volume is full. Fill the phone:
+grow — either because the blob passes 6 MB or because the volume is full.
 
-```
-adb shell df -h /data
-adb shell "dd if=/dev/zero of=/sdcard/kairos-fill bs=1048576 count=4000"
-# top up with smaller counts until /data reads ~0 available
-```
+**What the code does, so you know what you are looking for.** All three writers
+(`event-storage.ts`, `settings-storage.ts`, `appearance.tsx`) return `Promise<boolean>` and
+answer `false` from a `catch`. Their callers (`calendar-store.tsx:93`,
+`calendar-settings.tsx:74`, `appearance.tsx:118`) then either `clear(source)` on success or
+`report(source, retry)` on failure. `notices.tsx` holds the rest: **one strip at a time**, showing
+the costliest outstanding failure by the fixed order `events` → `settings` → `appearance`;
+**Retry retries every outstanding write, not just the named one**; and each retry writes
+`latest.current` — _whatever the store holds now_ — rather than the payload that failed.
 
-Then edit an event (`writeEvents`), change a setting (`writeSettings`) and flip dark mode
-(`writeAppearance`) — **all three should raise the strip**. `adb shell rm /sdcard/kairos-fill*`
-restores the phone, and **retrying after that is the other half of the test**: the strip must
-clear, and it must save _what the store holds now_ rather than the payload that failed — so
-delete an event while the strip is up and confirm it does not come back. Without a computer:
-record 4K video until the phone says storage is full, same effect. `run-as` is **not** an option
-— a `preview` build is release-signed and not debuggable, so the app's data directory is
-unreachable on an unrooted phone.
+### The pass, step by step
+
+**Setup.** Use the `preview` build (release-signed, so `run-as` is **not** available and the app's
+data directory is unreachable on an unrooted phone — this is why the disk is filled instead).
+Seed the realistic calendar first, and have the phone plugged in with `adb` reachable.
+
+1. **Fill the volume.**
+
+   ```
+   adb shell df -h /data
+   adb shell "dd if=/dev/zero of=/sdcard/kairos-fill bs=1048576 count=4000"
+   adb shell "dd if=/dev/zero of=/sdcard/kairos-fill2 bs=1048576 count=200"   # top up
+   adb shell df -h /data      # repeat with smaller counts until Avail reads ~0
+   ```
+
+   Without a computer: record 4K video until the phone says storage is full — same effect.
+
+2. **`writeAppearance` alone.** Flip dark mode. → **Expect:** the strip says _"The appearance
+   choice could not be saved to this device."_
+3. **`writeSettings` on top of it.** Change a setting (week start, or the working-hours sheet).
+   → **Expect:** the same single strip, now reading _"Your settings could not be saved to this
+   device."_ **Not two strips.** This is the priority order doing its job.
+4. **`writeEvents` on top of both.** Edit an event. → **Expect:** one strip, now
+   _"Your calendar could not be saved to this device."_ Events outrank both.
+5. **It has no timer and does not dismiss.** Navigate to another tab, wait a minute, come back.
+   → **Expect:** still there. A toast that faded would be the NFR-9 failure this strip exists to
+   avoid.
+6. **Press Retry while the disk is still full.** → **Expect:** the strip stays, and still says
+   _calendar_. A strip that came back naming a _different_ store would mean `retryAll` is only
+   retrying one.
+7. **⚠️ The retry-writes-current-state check — the one worth doing carefully.** With the strip
+   still up, **delete an event**. Now free the disk:
+
+   ```
+   adb shell rm /sdcard/kairos-fill*
+   adb shell df -h /data
+   ```
+
+   Press **Retry**. → **Expect:** the strip clears, **and the deleted event does not come back.**
+   If it reappears, the retry wrote the stale payload it captured at failure time instead of
+   `latest.current`, and NFR-9's retry is actively destructive.
+
+8. **Force-quit and relaunch.** → **Expect:** the calendar matches what was on screen after the
+   retry — the deletion included. This is the half that proves the retry actually reached the disk
+   rather than only clearing the strip.
+9. **Both benches.** Repeat step 2 once on the night bench if the day bench was used throughout
+   (run 2 already saw both strips themed correctly, so this is a glance, not a full pass).
+
+**Cleanup:** `adb shell rm /sdcard/kairos-fill*` and confirm `df -h /data` shows the space back.
+
+**What counts as passed:** steps 2–4 each produce the named sentence, step 5 stays put, and
+**step 7 leaves the deleted event deleted**. Write what was seen next to the box — a tick with no
+sentence does not count (this list's opening line exists because of exactly that).
 
 ### ~~3. Measured but never seen~~ — clear on run 1 (2026-09-09)
 
