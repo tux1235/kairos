@@ -1,0 +1,182 @@
+// @vitest-environment jsdom
+/**
+ * The Account group on the Settings screen (#73, FR-1).
+ *
+ * The behaviour worth pinning down is that **the calendar never depends on it**. Signing in is
+ * optional here — FR-1 keeps an anonymous local-only mode — so the row has three readings, one
+ * of which is "this build has no account server at all", and none of them changes anything else
+ * on the screen. That last state is the one a test harness and an unconfigured build both live
+ * in, and it is the easiest to leave broken because nothing about it looks like an error.
+ *
+ * The sheet is exercised through the screen rather than on its own, because the interesting part
+ * is the wiring: which of the two routes a press reaches, and what the strip says afterwards.
+ */
+import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, describe, expect, it } from 'vitest';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import SettingsScreen from '../app/settings';
+import { renderScreen } from './screen';
+import { webBrowserState } from './expo-web-browser';
+
+const USER = { id: '2b2f0c9e-6a0e-4c1f-9f2e-6e0a3d5b7c11', email: 'dev@kairos.app' };
+
+/** A project that answers everything, and says what it was asked. */
+function fakeSupabase(signedIn = false) {
+  const session = signedIn
+    ? { access_token: 'stored-token', refresh_token: 'r', expires_at: 1, user: USER }
+    : null;
+  const calls = { otp: [] as string[], oauth: 0, signOuts: 0 };
+
+  const client = {
+    auth: {
+      onAuthStateChange(callback: (event: string, next: typeof session) => void) {
+        callback('INITIAL_SESSION', session);
+        return { data: { subscription: { unsubscribe: () => {} } } };
+      },
+      startAutoRefresh: async () => {},
+      stopAutoRefresh: async () => {},
+      async signInWithOtp(args: { email: string }) {
+        calls.otp.push(args.email);
+        return { data: {}, error: null };
+      },
+      async signInWithOAuth() {
+        calls.oauth += 1;
+        return { data: { url: 'https://accounts.google.test/o/oauth2/auth' }, error: null };
+      },
+      async exchangeCodeForSession() {
+        return { data: {}, error: null };
+      },
+      async signOut() {
+        calls.signOuts += 1;
+        return { error: null };
+      },
+    },
+    from() {
+      return {
+        async upsert() {
+          return { error: null };
+        },
+      };
+    },
+  };
+
+  return { client: client as unknown as SupabaseClient, calls };
+}
+
+/** The Settings screen at phone width, against a given project — or against none. */
+function renderSettings(client: SupabaseClient | null) {
+  return renderScreen(
+    <SettingsScreen />,
+    390,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    false,
+    client,
+  );
+}
+
+const button = (name: string) => screen.getByRole('button', { name });
+const emailInput = () => screen.getByLabelText('Email address') as HTMLInputElement;
+
+afterEach(cleanup);
+
+describe('the account row', () => {
+  it('says there is nowhere to sign in when the build has no project', () => {
+    renderSettings(null);
+
+    expect(screen.getByText('Not in this build')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+    // And the rest of the screen is untouched — the row is a reading, not a gate.
+    expect(screen.getByText('Device time zone')).toBeTruthy();
+  });
+
+  it('offers a way in when there is a project and nobody is signed in', () => {
+    renderSettings(fakeSupabase().client);
+
+    expect(screen.getByText('Signed out')).toBeTruthy();
+    expect(button('Sign in')).toBeTruthy();
+  });
+
+  it('shows the account and the way out once somebody is', () => {
+    renderSettings(fakeSupabase(true).client);
+
+    expect(screen.getByText('dev@kairos.app')).toBeTruthy();
+    expect(button('Sign out')).toBeTruthy();
+    // Signing out is quiet rather than destructive, and the caption is what promises that: the
+    // calendar on this device is not what is being signed out of.
+    expect(screen.getByText(/leaves this device’s calendar exactly as it is/)).toBeTruthy();
+  });
+
+  it('signs out when asked', async () => {
+    const project = fakeSupabase(true);
+    renderSettings(project.client);
+
+    fireEvent.click(button('Sign out'));
+
+    await waitFor(() => expect(project.calls.signOuts).toBe(1));
+  });
+});
+
+describe('the sign-in sheet', () => {
+  it('opens from the row, carrying both routes', () => {
+    renderSettings(fakeSupabase().client);
+
+    fireEvent.click(button('Sign in'));
+
+    expect(emailInput()).toBeTruthy();
+    expect(button('Send a sign-in link')).toBeTruthy();
+    expect(button('Continue with Google')).toBeTruthy();
+  });
+
+  it('will not send a link to nowhere', () => {
+    renderSettings(fakeSupabase().client);
+
+    fireEvent.click(button('Sign in'));
+
+    // Nothing typed, nothing to send to. The Google route is unaffected — it needs no address.
+    expect(button('Send a sign-in link').getAttribute('aria-disabled')).toBe('true');
+    expect(button('Continue with Google').getAttribute('aria-disabled')).not.toBe('true');
+  });
+
+  it('sends the link to the address that was typed, and says where it went', async () => {
+    const project = fakeSupabase();
+    renderSettings(project.client);
+
+    fireEvent.click(button('Sign in'));
+    fireEvent.change(emailInput(), { target: { value: 'dev@kairos.app' } });
+    fireEvent.click(button('Send a sign-in link'));
+
+    await waitFor(() => expect(project.calls.otp).toEqual(['dev@kairos.app']));
+    // The strip names the address: the commonest failure of a magic link is that it went
+    // somewhere the reader did not mean, and only they can see that.
+    expect(await screen.findByText(/on its way to dev@kairos\.app/)).toBeTruthy();
+  });
+
+  it('takes the Google route to the provider, and says nothing when it is backed out of', async () => {
+    const project = fakeSupabase();
+    webBrowserState.answer = { type: 'cancel' };
+    renderSettings(project.client);
+
+    fireEvent.click(button('Sign in'));
+    fireEvent.click(button('Continue with Google'));
+
+    await waitFor(() => expect(project.calls.oauth).toBe(1));
+    // The sheet stays where it was, with nothing said about a decision the person took.
+    expect(emailInput()).toBeTruthy();
+  });
+
+  it('keeps the address when the sheet is dismissed and opened again', () => {
+    renderSettings(fakeSupabase().client);
+
+    fireEvent.click(button('Sign in'));
+    fireEvent.change(emailInput(), { target: { value: 'dev@kairos.app' } });
+    fireEvent.click(button('Cancel'));
+    fireEvent.click(button('Sign in'));
+
+    // The one way to fix a mistyped address is to open the sheet again and correct it, which
+    // needs the address to still be there.
+    expect(emailInput().value).toBe('dev@kairos.app');
+  });
+});

@@ -1,0 +1,285 @@
+/**
+ * The signed-in session (#73, FR-1), and the only thing in this app that has one.
+ *
+ * **It gates nothing.** Kairos is a local calendar that can also sync, not an app you must log
+ * in to use — FR-1 names anonymous local-only mode as a supported way to run it — so this
+ * provider sits above the shell, publishes a status, and lets every screen carry on drawing
+ * whatever it drew before. That is also why it is a context rather than a hook each screen
+ * calls: the Settings screen shows the account, `api.ts` needs the token and
+ * `sync/connector.ts` will need the same one, and three independent reads would be three
+ * sessions refreshing on three schedules.
+ *
+ * **Four statuses, and `unavailable` is not a failure.** A build with no Supabase project
+ * configured (`supabase.ts`) can still run the calendar; it simply has nowhere to sign in to,
+ * and saying so is more honest than a sign-in button that cannot work.
+ *
+ * What is deliberately *not* here: `home_tz`. This provider fetches the profile that carries it,
+ * because `/v1/me` is the call that proves the token is attached, but wiring that zone into
+ * `HomeTimeZoneProvider` is its own issue and moves no consumer here.
+ */
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
+import type { ReactNode } from 'react';
+import { AppState } from 'react-native';
+import * as Linking from 'expo-linking';
+import * as WebBrowser from 'expo-web-browser';
+import type { Session, SupabaseClient, User } from '@supabase/supabase-js';
+import { deviceTimeZone } from '../home-time-zone';
+import { authCodeFromUrl, authErrorFromUrl, redirectUrl } from './callback';
+import { fetchProfile, type UserProfile } from './api';
+import { supabaseClient } from './supabase';
+
+export type AuthStatus = 'unavailable' | 'loading' | 'signed-out' | 'signed-in';
+
+/**
+ * The result of asking to sign in. `error: null` is the person backing out of the browser —
+ * a decision, not a failure, and nothing should be said about it on screen.
+ */
+export type AuthAttempt = { ok: true } | { ok: false; error: string | null };
+
+export interface AuthStore {
+  status: AuthStatus;
+  /** The signed-in account's address, from the session itself rather than from the server. */
+  email: string | null;
+  /** `GET /v1/me`, once it answers. Null while signed out, and while the row is still being made. */
+  profile: UserProfile | null;
+  /** Whether a sign-in is in flight — a link being sent, a browser open, a code being exchanged. */
+  busy: boolean;
+  /** The last failure, in words meant for a person. Cleared by the next attempt. */
+  error: string | null;
+  /** Sends a magic link. `ok` means the mail was accepted for delivery, not that anyone clicked it. */
+  signInWithEmail: (email: string) => Promise<AuthAttempt>;
+  /** Opens Google in a browser and comes back. `ok` means there is a session now. */
+  signInWithGoogle: () => Promise<AuthAttempt>;
+  signOut: () => Promise<void>;
+}
+
+const UNAVAILABLE =
+  'This build has no Supabase project configured, so there is nowhere to sign in.';
+
+const AuthContext = createContext<AuthStore | null>(null);
+
+export interface AuthProviderProps {
+  children: ReactNode;
+  /** Overrides the app's own client. Only tests pass it, to sign in against a fake project. */
+  client?: SupabaseClient | null;
+}
+
+/**
+ * Create the caller's `app_user` row if it is not already there.
+ *
+ * `0002_rls_policies.sql` puts this on the client on purpose — its insert policy is
+ * `id = auth.uid()`, and the server has no honest `home_tz` to fill in, only the device does
+ * (`packages/db/src/user-store.ts` says as much where it explains `/v1/me`'s 404). Ignoring the
+ * conflict rather than upserting is the whole point: every later sign-in on every later device
+ * must leave a zone the person may since have changed exactly as it is.
+ */
+async function ensureAccountRow(client: SupabaseClient, user: User): Promise<string | null> {
+  if (typeof user.email !== 'string' || user.email === '') {
+    return 'That account has no email address, and Kairos needs one to make a profile.';
+  }
+  const { error } = await client
+    .from('app_user')
+    .upsert(
+      { id: user.id, email: user.email, home_tz: deviceTimeZone() },
+      { onConflict: 'id', ignoreDuplicates: true },
+    );
+  return error === null ? null : error.message;
+}
+
+export function AuthProvider({ children, client = supabaseClient() }: AuthProviderProps) {
+  const [status, setStatus] = useState<AuthStatus>(client === null ? 'unavailable' : 'loading');
+  const [session, setSession] = useState<Session | null>(null);
+  const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  /**
+   * The session, from supabase-js and nowhere else.
+   *
+   * `onAuthStateChange` fires `INITIAL_SESSION` as soon as it is subscribed — with whatever was
+   * in secure storage, which is what makes a session survive a force-quit — and then again on
+   * every sign-in, sign-out and token refresh. Reading `getSession()` separately as well would
+   * be a second source of truth that can answer after the first and overwrite it with an older
+   * one.
+   */
+  useEffect(() => {
+    if (client === null) return;
+    const { data } = client.auth.onAuthStateChange((_event, next) => {
+      setSession(next);
+      setStatus(next === null ? 'signed-out' : 'signed-in');
+    });
+    return () => data.subscription.unsubscribe();
+  }, [client]);
+
+  /**
+   * Refresh the token while the app is in front, and stop while it is not.
+   *
+   * supabase-js refreshes on a timer, and a phone does not run timers in the background — so
+   * left to itself the timer fires late, or on a token that expired hours ago, and the person is
+   * signed out for no reason they can see. Tying it to foreground is what React Native's own
+   * Supabase guidance asks for, and it is what makes "an expired token refreshes without a
+   * re-login" true rather than usually true.
+   */
+  useEffect(() => {
+    if (client === null) return;
+    if (AppState.currentState === 'active') void client.auth.startAutoRefresh();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') void client.auth.startAutoRefresh();
+      else void client.auth.stopAutoRefresh();
+    });
+    return () => subscription.remove();
+  }, [client]);
+
+  /**
+   * The way back in from a magic link.
+   *
+   * Google comes back through `openAuthSessionAsync` in `signInWithGoogle` instead — that call
+   * returns the redirect to its own caller and never opens the app — so this path is the mail
+   * one. The codes are single-use: the same link opened twice, or `useURL` re-reporting the URL
+   * the app was launched with, would spend a code that has already become a session and answer
+   * with an error about a sign-in that in fact worked. Hence the set.
+   */
+  const handled = useRef(new Set<string>());
+  const url = Linking.useURL();
+  useEffect(() => {
+    if (client === null || url === null || handled.current.has(url)) return;
+    handled.current.add(url);
+
+    const refused = authErrorFromUrl(url);
+    if (refused !== null) {
+      setError(refused);
+      return;
+    }
+    const code = authCodeFromUrl(url);
+    if (code === null) return;
+
+    setBusy(true);
+    void client.auth
+      .exchangeCodeForSession(code)
+      .then(({ error: failure }) => setError(failure === null ? null : failure.message))
+      .finally(() => setBusy(false));
+  }, [client, url]);
+
+  /**
+   * On a session: make sure the account row exists, then read the profile back through the API.
+   *
+   * The read is what proves the bearer token is actually attached (`api.ts`), which is why it
+   * happens here rather than waiting for the first screen that wants a profile. It runs again
+   * when the token refreshes: an insert that does nothing and a read that confirms itself, which
+   * is cheaper than the alternative — an effect pinned to the user id, holding a closure over a
+   * token that has since expired.
+   */
+  useEffect(() => {
+    if (client === null || session === null) {
+      setProfile(null);
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      const failure = await ensureAccountRow(client, session.user);
+      if (cancelled) return;
+      if (failure !== null) setError(failure);
+      const result = await fetchProfile(session.access_token);
+      // A 404 here is not a failure worth saying anything about: it means the row was made a
+      // moment ago and PostgREST has not caught up, or that there is no API configured at all.
+      if (!cancelled) setProfile(result.ok ? result.profile : null);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [client, session]);
+
+  const signInWithEmail = useCallback(
+    async (address: string): Promise<AuthAttempt> => {
+      if (client === null) return { ok: false, error: UNAVAILABLE };
+      setError(null);
+      setBusy(true);
+      try {
+        const { error: failure } = await client.auth.signInWithOtp({
+          email: address,
+          options: { emailRedirectTo: redirectUrl() },
+        });
+        if (failure === null) return { ok: true };
+        setError(failure.message);
+        return { ok: false, error: failure.message };
+      } finally {
+        setBusy(false);
+      }
+    },
+    [client],
+  );
+
+  const signInWithGoogle = useCallback(async (): Promise<AuthAttempt> => {
+    if (client === null) return { ok: false, error: UNAVAILABLE };
+    setError(null);
+    setBusy(true);
+    try {
+      const redirect = redirectUrl();
+      // `skipBrowserRedirect` because the browser is opened here, not by supabase-js: this has to
+      // be an auth session the OS can hand back to *this* app when the redirect fires.
+      const { data, error: failure } = await client.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: redirect, skipBrowserRedirect: true },
+      });
+      if (failure !== null) {
+        setError(failure.message);
+        return { ok: false, error: failure.message };
+      }
+
+      const result = await WebBrowser.openAuthSessionAsync(data.url, redirect);
+      // Dismissed, backed out of, or swallowed by the OS. Nothing went wrong and nothing is said.
+      if (result.type !== 'success') return { ok: false, error: null };
+
+      const code = authCodeFromUrl(result.url);
+      if (code === null) {
+        const refused = authErrorFromUrl(result.url) ?? 'Google did not return a sign-in code.';
+        setError(refused);
+        return { ok: false, error: refused };
+      }
+
+      const { error: exchange } = await client.auth.exchangeCodeForSession(code);
+      if (exchange === null) return { ok: true };
+      setError(exchange.message);
+      return { ok: false, error: exchange.message };
+    } finally {
+      setBusy(false);
+    }
+  }, [client]);
+
+  const signOut = useCallback(async () => {
+    if (client === null) return;
+    setError(null);
+    await client.auth.signOut();
+  }, [client]);
+
+  const store = useMemo<AuthStore>(
+    () => ({
+      status,
+      email: session?.user.email ?? null,
+      profile,
+      busy,
+      error,
+      signInWithEmail,
+      signInWithGoogle,
+      signOut,
+    }),
+    [status, session, profile, busy, error, signInWithEmail, signInWithGoogle, signOut],
+  );
+
+  return <AuthContext.Provider value={store}>{children}</AuthContext.Provider>;
+}
+
+/** The session. Throws outside the provider: there is no sensible signed-out default to invent. */
+export function useAuth(): AuthStore {
+  const store = useContext(AuthContext);
+  if (store === null) throw new Error('useAuth outside AuthProvider');
+  return store;
+}

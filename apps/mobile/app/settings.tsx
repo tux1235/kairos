@@ -6,6 +6,7 @@ import {
   DefaultAlertsPicker,
   Field,
   Segmented,
+  SignInSheet,
   Switch,
   Text,
   WorkingHoursPicker,
@@ -19,18 +20,21 @@ import type { WeekStart } from '@kairos/ui';
 import { useSettings } from '../src/calendar-settings';
 import { useReminders } from '../src/reminder-scheduler';
 import { deviceTimeZone, useHomeTimeZone } from '../src/home-time-zone';
+import { useAuth } from '../src/auth/session';
 
 /**
  * The second destination of the shell, and where FR-15 lives.
  *
- * **Four groups, divided by rule and not by heading**, which is how the rest of this world
+ * **Five groups, divided by rule and not by heading**, which is how the rest of this world
  * separates one thing from another. The calendar's own shape — the settings that change what the
  * board draws. Then reminders, which change what the phone does when nobody is looking at the
- * board. Then appearance. The last is not a setting at all: it is what the client currently
- * *is*, which is a different kind of row and gets a rule of its own rather than a caption
- * explaining that it cannot be pressed.
+ * board. Then appearance. The last two are not settings at all: they are what the client
+ * currently *is* — the two zones and the data source, then the account — which is a different
+ * kind of row and gets a rule of its own rather than a caption explaining that it cannot be
+ * pressed.
  *
- * The shape group comes first because it is the one a person opens this screen to reach.
+ * The shape group comes first because it is the one a person opens this screen to reach, and the
+ * account comes last for the same reason read backwards: nobody opens Settings twice to sign in.
  *
  * Appearance lives **only** here. The board briefly carried a second control for it, which made
  * the same setting reachable in two places with two different vocabularies — and put a
@@ -68,6 +72,14 @@ export default function SettingsScreen() {
   const [pickingAlerts, setPickingAlerts] = useState<'timed' | 'allDay' | null>(null);
   const reminders = useReminders();
   const homeTimeZone = useHomeTimeZone();
+  const auth = useAuth();
+  const [signingIn, setSigningIn] = useState(false);
+  // The address lives here rather than in the sheet, so a dismissed sheet does not throw away
+  // what was typed into it — the one way to fix a mistyped address is to open it again.
+  const [signInEmail, setSignInEmail] = useState('');
+  // Whether a link has gone out on this attempt. Cleared when the sheet closes, because the
+  // strip is about what just happened and not about the account.
+  const [linkSent, setLinkSent] = useState(false);
 
   return (
     <View style={[styles.screen, { backgroundColor: colour.background }]}>
@@ -212,6 +224,53 @@ export default function SettingsScreen() {
             <Text variant="body">This device — nothing is synced yet</Text>
           </Field>
         </View>
+
+        {/* **The account closes the screen, beside the two zones and the data source.** It is
+            the same kind of row as those three — what the client currently *is*, rather than
+            something it is set to — and it is not what anybody opens Settings to reach: the
+            shape group above is, which is why it keeps the top.
+
+            Signing in is **optional and says so** (FR-1 keeps an anonymous local-only mode), so
+            the row states the fact and the caption states what an account is for. The reading is
+            never the control here, unlike the working-hours and alert rows: those disclose a
+            value they already show, and "Signed out" is not a value anybody is pressing to
+            change by hand. */}
+        <View style={[styles.group, { borderTopColor: colour.border }]}>
+          <Field label="Account" last>
+            {auth.status === 'signed-in' ? (
+              <>
+                <Text variant="body" numberOfLines={1} style={styles.account}>
+                  {auth.email}
+                </Text>
+                {/* Quiet, not danger: this leaves the calendar on the device exactly as it is,
+                    and a red control would promise a loss that does not happen. */}
+                <Button label="Sign out" variant="quiet" onPress={() => void auth.signOut()} />
+              </>
+            ) : auth.status === 'unavailable' ? (
+              <Text variant="body" tone="muted">
+                Not in this build
+              </Text>
+            ) : (
+              <>
+                <Text variant="body" tone="muted">
+                  Signed out
+                </Text>
+                <Button
+                  label="Sign in"
+                  variant="quiet"
+                  disabled={auth.status === 'loading'}
+                  onPress={() => {
+                    setLinkSent(false);
+                    setSigningIn(true);
+                  }}
+                />
+              </>
+            )}
+          </Field>
+          <Text variant="caption" tone="muted" style={styles.note}>
+            {ACCOUNT_NOTE[auth.status]}
+          </Text>
+        </View>
       </ScrollView>
 
       <WorkingHoursPicker
@@ -219,6 +278,30 @@ export default function SettingsScreen() {
         value={settings.workingHours}
         onChange={settings.setWorkingHours}
         onDismiss={() => setPickingHours(false)}
+        bottomInset={insets.bottom}
+      />
+
+      <SignInSheet
+        visible={signingIn}
+        onDismiss={() => setSigningIn(false)}
+        email={signInEmail}
+        onEmailChange={setSignInEmail}
+        onSendLink={() => {
+          setLinkSent(false);
+          void auth.signInWithEmail(signInEmail.trim()).then((attempt) => setLinkSent(attempt.ok));
+        }}
+        onGoogle={() => {
+          setLinkSent(false);
+          // Google comes back with a session rather than with a link, so the sheet's work is
+          // done the moment it succeeds and staying open would leave a sign-in form over an
+          // account that is already signed in.
+          void auth.signInWithGoogle().then((attempt) => {
+            if (attempt.ok) setSigningIn(false);
+          });
+        }}
+        sent={linkSent}
+        busy={auth.busy}
+        error={auth.error}
         bottomInset={insets.bottom}
       />
 
@@ -282,6 +365,22 @@ function scheduledReading(scheduled: number): string {
   return scheduled === 1 ? '1 alert is waiting.' : scheduled + ' alerts are waiting.';
 }
 
+/**
+ * The line under the account row, for each state the session can be in.
+ *
+ * It says what an account is *for* rather than urging anybody to make one, because the calendar
+ * this screen belongs to works without one. The signed-in line is the one that earns its space:
+ * `Sign out` is a word that sounds like it takes something away, and here it does not.
+ */
+const ACCOUNT_NOTE = {
+  loading: '',
+  'signed-out':
+    'Kairos works as a local calendar without an account. An account is what a second device reads the same calendar from.',
+  'signed-in': 'Signing out leaves this device’s calendar exactly as it is.',
+  unavailable:
+    'This build was made without an account server, so there is nowhere to sign in. Nothing else on this screen changes.',
+} as const;
+
 const WEEK_START_OPTIONS = [
   { value: 0, label: 'Sunday' },
   { value: 1, label: 'Monday' },
@@ -298,5 +397,8 @@ const styles = StyleSheet.create({
   control: { flex: 1 },
   // The whole width of the row is the target, and it clears 44dp on its own.
   disclosure: { flex: 1, minHeight: 44, justifyContent: 'center' },
+  // The address yields to the button beside it rather than pushing it off the row: an address is
+  // long, and the way out of the account is the part that must stay reachable.
+  account: { flexShrink: 1 },
   note: { paddingBottom: spacing.sm },
 });

@@ -8,8 +8,10 @@ import { CalendarStoreProvider } from '../src/calendar-store';
 import { RemindersProvider } from '../src/reminder-scheduler';
 import { NoticeProvider } from '../src/notices';
 import { HomeTimeZoneProvider } from '../src/home-time-zone';
+import { AuthProvider } from '../src/auth/session';
 import type { CalendarSettings } from '../src/settings-storage';
 import type { ReminderPermission } from '../src/reminders';
+import type { SupabaseClient } from '@supabase/supabase-js';
 
 /** Roughly a notched phone: the screen reads `insets.top`, so it cannot be zero everywhere. */
 const INSETS = { top: 47, left: 0, right: 0, bottom: 34 };
@@ -50,6 +52,10 @@ const FIXTURE_TIME_ZONE = 'Europe/Zagreb';
  * `deliversAlarms` is the third of those and defaults *from* the second, so the two Android
  * capabilities move together: today a platform that has an alarm channel screen is exactly one
  * that delivers alarms, and no test needs to separate them.
+ *
+ * `AuthProvider` defaults to **no project**, which is what a harness has and what a build with no
+ * environment configured has — the Settings account row says so and nothing else on any screen
+ * moves. A test about signing in hands over a fake project instead.
  */
 export function renderScreen(
   ui: ReactElement,
@@ -59,29 +65,32 @@ export function renderScreen(
   canOpenAlarmSettings = false,
   homeTimeZone = FIXTURE_TIME_ZONE,
   deliversAlarms = canOpenAlarmSettings,
+  authClient: SupabaseClient | null = null,
 ) {
   setViewportWidth(width);
   return render(
     <SafeAreaProvider
       initialMetrics={{ frame: { x: 0, y: 0, width, height: 800 }, insets: INSETS }}
     >
-      <ThemeProvider initial="light" systemScheme="light">
-        <HomeTimeZoneProvider initial={homeTimeZone}>
-          <NoticeProvider>
-            <SettingsProvider initial={settings}>
-              <CalendarStoreProvider>
-                <RemindersProvider
-                  initialPermission={permission}
-                  canOpenAlarmSettings={canOpenAlarmSettings}
-                  deliversAlarms={deliversAlarms}
-                >
-                  {ui}
-                </RemindersProvider>
-              </CalendarStoreProvider>
-            </SettingsProvider>
-          </NoticeProvider>
-        </HomeTimeZoneProvider>
-      </ThemeProvider>
+      <AuthProvider client={authClient}>
+        <ThemeProvider initial="light" systemScheme="light">
+          <HomeTimeZoneProvider initial={homeTimeZone}>
+            <NoticeProvider>
+              <SettingsProvider initial={settings}>
+                <CalendarStoreProvider>
+                  <RemindersProvider
+                    initialPermission={permission}
+                    canOpenAlarmSettings={canOpenAlarmSettings}
+                    deliversAlarms={deliversAlarms}
+                  >
+                    {ui}
+                  </RemindersProvider>
+                </CalendarStoreProvider>
+              </SettingsProvider>
+            </NoticeProvider>
+          </HomeTimeZoneProvider>
+        </ThemeProvider>
+      </AuthProvider>
     </SafeAreaProvider>,
   );
 }

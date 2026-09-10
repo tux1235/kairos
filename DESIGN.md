@@ -401,6 +401,7 @@ than two that happen to look alike.
 ## Components
 
 `Text` · `Button` · `Segmented` · `Switch` · `TextField` · `Field` · `Sheet` · `Notice` ·
+`SignInSheet` ·
 `Wheel` · `DateTimeWheels` · `MonthView` · `TimeGridView` · `EventEditor` · `EventPicker` ·
 `WorkingHoursPicker` · `AlertList` · `DefaultAlertsPicker`.
 
@@ -445,8 +446,12 @@ because an unlit switch and an unavailable control are both "nothing is happenin
 
 A `Field` is a form row: a tracked-caps name, a value, and a hairline rule closing it — the last
 row in a group closes on its own edge instead. `TextField` sets its value as text on that row
-rather than inside a box, and themes the two browser surfaces a form cannot leave at their
-defaults: **the caret and selection take the cord** — the closest thing this world has to a live
+rather than inside a box, and **knows what kind of thing it holds** — one `kind` prop rather than
+three passthroughs, because the keyboard, the autocapitalisation and the autocorrection always
+move together and a caller choosing them separately is a caller who gets two of them right. An
+`email` field turns all three off: an address is not a sentence, and a phone capitalising the
+first letter of one produces a sign-in that fails with nothing on screen to say why. It also
+themes the two browser surfaces a form cannot leave at their defaults: **the caret and selection take the cord** — the closest thing this world has to a live
 cursor, and the one place the accent is not about _now_ — and the placeholder takes `textMuted`,
 an asserted token, rather than the platform grey that is chosen against a white page and fails on
 the night bench.
@@ -479,6 +484,35 @@ the column is over its cap by design, so left to itself it takes the loss from a
 clipped the title's descenders and would squash a 220dp wheel. And the system Back button and
 Escape close the plane before the sheet — a Back that discards a half-typed event because the
 user was looking at a wheel is the worst outcome this screen has.
+
+### SignInSheet
+
+The sheet that signs somebody in (FR-1), reached from the Settings account row.
+
+**Two routes, and neither is the recommended one.** Email is first because it works for a person
+with no Google account, not because it is preferred — so both are **quiet members** separated by
+an ordinary hairline, and the loaded plate this world reserves for the primary action appears
+nowhere on it. A plate under one of them would claim Kairos knows which way in is right, which it
+does not: the routes cost the same, and Apple — whose provider is already configured — joins the
+row without the composition changing. The hairline is the point as much as the absent plate is: a
+2dp rod would say the thing below it is a different kind of answer, the way `AlertList` closes
+`None` off from the offsets, and these two are peers.
+
+**It is a sheet because signing in is a self-contained task**, which is what this world's
+modality is for. It is also the only construction that keeps a text input, two actions and a
+transient "check your mail" state off a Settings screen whose every other row is a reading.
+
+The strip above the footer is the `Notice`, in both of its configurations and never in both at
+once: a failure states what went wrong in `danger` ink **with no action on it**, because both ways
+to try again are the two buttons directly above and a Retry there could not say which it meant; a
+sent link is the quiet one, and it **names the address it went to**, because the commonest failure
+of a magic link is that it went somewhere the reader did not mean and only they can see that.
+
+**Nothing here gates the calendar.** The sheet dismisses to a working local calendar in every
+state, including the ones where signing in failed — anonymous local-only use is a supported way to
+run Kairos, not a consolation for people who could not get in. The address is held by the caller
+rather than by the sheet, so a stray dismissal does not throw away what was typed: correcting a
+mistyped address means opening the sheet again, and it has to still be there.
 
 ### Notice
 
@@ -805,10 +839,11 @@ where there is none to set: the sheet never announces a property the reader can 
 change. The flag is still stored, and still there the next time that event is opened on a phone
 that has alarms.
 
-Four groups divided by rule and not by heading, which is how this world separates one thing from
+Five groups divided by rule and not by heading, which is how this world separates one thing from
 another: the calendar's shape (first day of week, working hours, week numbers), reminders,
-appearance, and what the client currently _is_ — the two zones and the data source, which are not
-settings at all and get a rule rather than a caption explaining that they cannot be pressed. **A
+appearance, and then two that are not settings at all but what the client currently _is_ — the two
+zones and the data source, then the account. Those last two get a rule rather than a caption
+explaining that they cannot be pressed. **A
 caption belongs to the row above it**, so a row with one closes its group without a rule; that is
 what orders the shape rows rather than taste. The working-hours and default-alert rows are
 **readings that are their own control** — the editor's disclosure, in the cord, with no chevron
@@ -822,6 +857,21 @@ it beside it — an `Allow` button while the answer can still change, the plain 
 deserves when it cannot — and when the answer is yes, the caption becomes the one measurement on
 the screen: how many alerts are actually waiting. The controls stay usable in every state, because
 the event still records what was asked for even where nothing will deliver it.
+
+**The account closes the screen, and it is a reading with a control beside it — not a
+disclosure.** The working-hours and default-alert rows above it disclose a value they are already
+showing, in the cord, with no chevron; `Signed out` is not a value anybody presses to edit by
+hand, so the row states it and puts a quiet `Sign in` alongside, the shape the Notifications and
+Alarm rows already use. It comes **last** for the reason the shape group comes first, read
+backwards: nobody opens Settings twice to sign in.
+
+Three readings, because there are three real states and one of them is easy to forget: signed out,
+the account's own address with a quiet `Sign out`, and `Not in this build` — a build made with no
+Supabase project configured, which is what a test harness and an unconfigured checkout both are.
+The caption carries what the row cannot. Signed out, it says an account is what a second device
+reads the same calendar from, so the reason to make one is a fact rather than a nudge. Signed in,
+it says **signing out leaves this device's calendar exactly as it is** — which is why that control
+is quiet and not `danger`: the word sounds like it takes something away, and here it does not.
 
 **Density is still not on this screen.** It lives on the view plane under Month — one stored value
 with one disclosure, beside the control that chooses the view it belongs to. Nor are FR-6's other

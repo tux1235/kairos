@@ -8,6 +8,7 @@ import { SettingsProvider } from '../src/calendar-settings';
 import { CalendarStoreProvider } from '../src/calendar-store';
 import { RemindersProvider } from '../src/reminder-scheduler';
 import { HomeTimeZoneProvider } from '../src/home-time-zone';
+import { AuthProvider } from '../src/auth/session';
 import { NoticeHost, NoticeProvider } from '../src/notices';
 
 /**
@@ -46,25 +47,33 @@ import { NoticeHost, NoticeProvider } from '../src/notices';
  * search, Settings and the reminder scheduler must read one zone — four resolutions would be
  * four chances to draw Monday while laying alerts down for Sunday.
  *
+ * `AuthProvider` is outermost of all, and gates nothing either: signing in is optional (FR-1
+ * keeps an anonymous local-only mode), so a shell that waited on a session would be a calendar
+ * held up by a feature the reader may never use. It is *above* `HomeTimeZoneProvider` because
+ * that is the direction the one dependency runs — the account's `home_tz` comes from the signed-in
+ * profile, and the zone provider is what will read it.
+ *
  * Tabs are labelled, not icon-only, so the destination never depends on recognising a glyph
  * (NFR-6) — and the labels are tracked uppercase, the way every other control names itself.
  */
 export default function RootLayout() {
   return (
     <SafeAreaProvider>
-      <HomeTimeZoneProvider>
-        <NoticeProvider>
-          <AppearanceProvider>
-            <SettingsProvider>
-              <CalendarStoreProvider>
-                <RemindersProvider>
-                  <Shell />
-                </RemindersProvider>
-              </CalendarStoreProvider>
-            </SettingsProvider>
-          </AppearanceProvider>
-        </NoticeProvider>
-      </HomeTimeZoneProvider>
+      <AuthProvider>
+        <HomeTimeZoneProvider>
+          <NoticeProvider>
+            <AppearanceProvider>
+              <SettingsProvider>
+                <CalendarStoreProvider>
+                  <RemindersProvider>
+                    <Shell />
+                  </RemindersProvider>
+                </CalendarStoreProvider>
+              </SettingsProvider>
+            </AppearanceProvider>
+          </NoticeProvider>
+        </HomeTimeZoneProvider>
+      </AuthProvider>
     </SafeAreaProvider>
   );
 }

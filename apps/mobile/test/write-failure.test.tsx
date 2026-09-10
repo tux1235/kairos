@@ -22,6 +22,7 @@ import { CalendarStoreProvider } from '../src/calendar-store';
 import { RemindersProvider } from '../src/reminder-scheduler';
 import { NoticeHost, NoticeProvider, useNotices } from '../src/notices';
 import { HomeTimeZoneProvider } from '../src/home-time-zone';
+import { AuthProvider } from '../src/auth/session';
 
 /** The zone `src/fixtures/calendar.ts` writes its instants against — see `test/screen.tsx`. */
 const FIXTURE_TIME_ZONE = 'Europe/Zagreb';
@@ -73,20 +74,24 @@ function App({ screen: which = 'calendar' }: { screen?: 'calendar' | 'settings' 
     <SafeAreaProvider
       initialMetrics={{ frame: { x: 0, y: 0, width: WIDTH, height: 800 }, insets: INSETS }}
     >
-      <ThemeProvider initial="light" systemScheme="light">
-        <HomeTimeZoneProvider initial={FIXTURE_TIME_ZONE}>
-          <NoticeProvider>
-            <SettingsProvider>
-              <CalendarStoreProvider>
-                <RemindersProvider>
-                  {which === 'calendar' ? <CalendarScreen /> : <SettingsScreen />}
-                  <NoticeHost />
-                </RemindersProvider>
-              </CalendarStoreProvider>
-            </SettingsProvider>
-          </NoticeProvider>
-        </HomeTimeZoneProvider>
-      </ThemeProvider>
+      {/* No project, the same state the shell is in until one is configured: the account
+          row reads "Not in this build" and nothing else on the screen moves. */}
+      <AuthProvider client={null}>
+        <ThemeProvider initial="light" systemScheme="light">
+          <HomeTimeZoneProvider initial={FIXTURE_TIME_ZONE}>
+            <NoticeProvider>
+              <SettingsProvider>
+                <CalendarStoreProvider>
+                  <RemindersProvider>
+                    {which === 'calendar' ? <CalendarScreen /> : <SettingsScreen />}
+                    <NoticeHost />
+                  </RemindersProvider>
+                </CalendarStoreProvider>
+              </SettingsProvider>
+            </NoticeProvider>
+          </HomeTimeZoneProvider>
+        </ThemeProvider>
+      </AuthProvider>
     </SafeAreaProvider>
   );
 }

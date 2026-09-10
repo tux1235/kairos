@@ -11,6 +11,16 @@ export interface TextFieldProps {
   /** Notes are the only multi-line field in the editor. */
   multiline?: boolean;
   /**
+   * What is being typed, which decides the keyboard and the corrections applied to it.
+   *
+   * One prop rather than three passthroughs, because the three always move together and a caller
+   * choosing them separately is a caller who can get two of them right. `email` turns off the
+   * autocapitalisation and autocorrection a phone otherwise applies — an address is not a
+   * sentence, and iOS capitalising the first letter of one produces a sign-in that fails with no
+   * visible reason.
+   */
+  kind?: 'text' | 'email';
+  /**
    * The value was committed: focus left the field, or the return key was pressed.
    *
    * Distinct from `onChange`, which fires per keystroke. Anything that rewrites the field, or
@@ -39,6 +49,7 @@ export function TextField({
   onChange,
   placeholder,
   multiline = false,
+  kind = 'text',
   onCommit,
 }: TextFieldProps) {
   const colour = useColour();
@@ -52,6 +63,10 @@ export function TextField({
       placeholderTextColor={colour.textMuted}
       selectionColor={colour.accent}
       cursorColor={colour.accent}
+      keyboardType={kind === 'email' ? 'email-address' : 'default'}
+      autoCapitalize={kind === 'email' ? 'none' : 'sentences'}
+      autoCorrect={kind !== 'email'}
+      autoComplete={kind === 'email' ? 'email' : 'off'}
       multiline={multiline}
       onBlur={onCommit}
       onSubmitEditing={onCommit}
