@@ -23,4 +23,8 @@ export const notifications: NotificationsApi = {
   // (#49). The browser cannot sound an alarm any more than it can raise a notification.
   hasAlarmChannelSettings: false,
   openAlarmChannelSettings: async () => {},
+  // Not `alert` either: on the phone that word means the alerts still arrive, in the ordinary
+  // voice. Here nothing arrives at all, so there is nothing to say about how — and the
+  // Notifications row above already says that much.
+  alarmDelivery: 'none',
 };

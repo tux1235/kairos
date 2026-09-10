@@ -141,4 +141,29 @@ export interface NotificationsApi {
   hasAlarmChannelSettings: boolean;
   /** Open it. Does nothing where `hasAlarmChannelSettings` is false. */
   openAlarmChannelSettings: () => Promise<void>;
+  /**
+   * What ticking an event's Alarm switch actually does on this platform (#49).
+   *
+   * The switch itself is drawn on **every** target, deliberately: an alarm is a property of the
+   * event and not of the phone it was typed on, so a calendar that hid the switch on one target
+   * would lose the flag the moment somebody edited that event there. The cost is that on two of
+   * the three targets the flag is stored and then not honoured, and **that is what this value
+   * exists to let the Settings screen say out loud.**
+   *
+   * A value rather than a call, for the same reason `hasAlarmChannelSettings` is one: the screen
+   * decides whether to draw a row at all, and a row that appears once an answer arrives is a
+   * screen that moves under the reader.
+   */
+  alarmDelivery: AlarmDelivery;
 }
+
+/**
+ * The three answers, one per target, in descending order of how much arrives.
+ *
+ * - `alarm` — delivered as an alarm: its own channel, `USAGE_ALARM`, vibration. Android alone.
+ * - `alert` — the event's alerts arrive, but as ordinary notifications. An iOS alarm needs the
+ *   critical-alert entitlement, which Apple grants case by case and Kairos has not asked for.
+ * - `none` — nothing arrives at all, so there is nothing to say about *how* it arrives. The
+ *   browser, where the Notifications row already says alerts are kept and delivered on a phone.
+ */
+export type AlarmDelivery = 'alarm' | 'alert' | 'none';
