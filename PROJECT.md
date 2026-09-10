@@ -40,7 +40,7 @@ research (3 apps each, human task); ADR-001/002/004 written but **not ratified**
 | Scheduling | Dev C | **P1 done; P2 has a first pass on `main`**, test-first and fully covered                                                                                                                            | Nothing — the queue is thin, which is a staffing question                                                                       |
 
 **P2 progressing for Dev B.** [#61](https://github.com/tux1235/kairos/pull/61) merged (ICS
-export). **ICS import lands with this session** (`services/integrations/src/ics-import.ts`) —
+export). **ICS import — [#70](https://github.com/tux1235/kairos/pull/70), CI green, not yet merged** (`services/integrations/src/ics-import.ts`) —
 the reverse of export, round-trips through it in tests, skips a bad `VEVENT` with a reason rather
 than failing the whole file. **PowerSync's server half is drafted, not live:**
 `infra/powersync/sync-rules.yaml` defines buckets (one per owned calendar, one for the user's own
@@ -116,10 +116,10 @@ is not in FR-6** (SSD §5.1).
 3. `[P1]` **Generate API types from `openapi.yaml`** into `packages/contracts/src/types.ts` — a
    frozen surface, so it needs sign-off rather than being built unprompted. The breaking-change
    diff half is done and in CI.
-4. `[P2][FR-10]` ~~**ICS export, first slice.**~~ **Merged (#61).** ~~**ICS import.**~~ **Done
-   this session** — `services/integrations/src/ics-import.ts`. **A serving/upload endpoint in
-   `services/api` is the next issue on this line** — nothing calls either the encoder or the
-   parser yet.
+4. `[P2][FR-10]` ~~**ICS export, first slice.**~~ **Merged (#61).** **ICS import —
+   [#70](https://github.com/tux1235/kairos/pull/70), CI green, not yet merged** —
+   `services/integrations/src/ics-import.ts`. **A serving/upload endpoint in `services/api` is
+   the next issue on this line** — nothing calls either the encoder or the parser yet.
 5. `[P2][NFR-2]` **PowerSync sync-rules drafted, not live.** `infra/powersync/sync-rules.yaml` —
    one bucket per owned calendar plus a profile bucket, mirroring `0002`'s RLS boundary (the
    replication connection bypasses RLS, so the two are hand-kept in sync — debt register). Needs
