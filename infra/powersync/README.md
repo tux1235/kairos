@@ -31,10 +31,12 @@ from inside the repo and is not:
 into `app_user`/`calendar`/`event` showed up as three replicated operations in the instance
 metrics, and were then deleted.
 
-## What still needs a human with credentials
+## Credentials
 
-- **The client's PowerSync connection secret** belongs in `apps/mobile`'s environment config —
-  Dev A's to wire up once the WatermelonDB schema exists to sync into. Not in this repo.
+The client's PowerSync connection secret was handed to Dev A on 2026-09-10 and belongs in
+`apps/mobile`'s environment config — **never in this repo**. Wiring it up is part of
+[#69](https://github.com/tux1235/kairos/issues/69), once there is a WatermelonDB schema to sync
+into.
 
 ## Known duplication, accepted for now
 
