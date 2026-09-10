@@ -9,12 +9,12 @@ Infrastructure as code, CI configuration and environments.
 
 ## What lands later
 
-| Phase | Item                                                                   |
-| ----- | ---------------------------------------------------------------------- |
-| P1    | Supabase project, RLS policies, auth providers, environment management |
-| P2    | PowerSync instance and bucket configuration (see ADR-002)              |
-| P4    | Job queue (pgmq or Graphile Worker), solver container deployment       |
-| P7    | Load testing, error budgets, runbooks in `docs/runbooks/`              |
+| Phase | Item                                                                                |
+| ----- | ----------------------------------------------------------------------------------- |
+| P1    | Supabase project, RLS policies, auth providers, environment management              |
+| P2    | PowerSync instance and bucket configuration — drafted in `powersync/` (see ADR-002) |
+| P4    | Job queue (pgmq or Graphile Worker), solver container deployment                    |
+| P7    | Load testing, error budgets, runbooks in `docs/runbooks/`                           |
 
 ## Cost ceiling
 
