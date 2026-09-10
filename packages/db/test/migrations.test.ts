@@ -92,6 +92,34 @@ describe('row level security (SSD §12.2)', () => {
   });
 });
 
+describe('participant column-level restriction (SSD §12.2, closes the 0002 gap)', () => {
+  // RLS `using`/`with check` can only restrict which rows a caller touches, not which columns —
+  // 0002's own policy comment promises a non-organiser "may only ever change their own
+  // rsvp_status", which the row-level check alone cannot enforce. There is no Postgres to execute
+  // this trigger against in this suite (see 0002's own review, done by reading), so this asserts
+  // the same way the RLS tests above do: the SQL text says what it must.
+  const trigger = read('0003_participant_rsvp_trigger.sql').toLowerCase();
+
+  it('adds a before-update trigger on participant', () => {
+    expect(trigger).toMatch(/create trigger \w+\s+before update on participant/);
+  });
+
+  it("lets the organiser's branch through unrestricted", () => {
+    expect(trigger).toMatch(
+      /where event\.id = old\.event_id and calendar\.owner_id = auth\.uid\(\)/,
+    );
+    expect(trigger).toMatch(/then\s+return new;/);
+  });
+
+  it('rejects a self-update that touches anything but rsvp_status', () => {
+    for (const column of ['event_id', 'user_id', 'email', 'role']) {
+      expect(trigger).toMatch(new RegExp(`new\\.${column} is distinct from old\\.${column}`));
+    }
+    expect(trigger).not.toMatch(/new\.rsvp_status is distinct from old\.rsvp_status/);
+    expect(trigger).toMatch(/raise exception/);
+  });
+});
+
 describe('development seed', () => {
   it('belongs to one user and references only real calendars', () => {
     const calendarIds = new Set(seedCalendars.map((calendar) => calendar.id));
