@@ -79,10 +79,11 @@ Steps 1–3 are unchanged from the original draft and were accurate.
    PowerSync connects directly to Postgres over the replication protocol, bypassing PostgREST
    (and therefore RLS), which is why `sync-streams.yaml` restates `0002`'s boundary by hand.
 4. **Apply the migrations first if the database is empty.** Not in the original draft, and the
-   reason this took two attempts: there is no migration runner in this repo and nothing records
-   which migrations are live. Paste `packages/db/migrations/0001`→`0003` into the Supabase SQL
-   Editor in order, inside one transaction, then verify (tables, indexes, `pg_policies`,
-   `pg_trigger`) rather than trusting the absence of an error.
+   reason this took two attempts: there was no migration runner in this repo and nothing recorded
+   which migrations were live. **Fixed by #75** — `packages/db`'s `migrate:status`/`migrate:apply`
+   (see `packages/db/README.md`) replace the hand-paste: `migrate:status` reports drift read-only,
+   `migrate:apply` applies whatever is pending, one transaction per migration. Still verify after
+   (tables, indexes, `pg_policies`, `pg_trigger`) rather than trusting the absence of an error.
 5. **Paste `sync-streams.yaml` into the dashboard's sync-streams editor**, replacing the starter
    contents entirely, and **Validate before deploying**. Validation is the cheapest signal that
    step 2's grants are complete — if PowerSync cannot see the tables, it says so here.
