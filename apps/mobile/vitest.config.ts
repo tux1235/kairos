@@ -46,8 +46,23 @@ export default defineConfig({
         replacement: new URL('./test/expo-linking.ts', import.meta.url).pathname,
       },
       {
+        find: /^expo-crypto$/,
+        replacement: new URL('./test/expo-crypto.ts', import.meta.url).pathname,
+      },
+      {
         find: /^expo-web-browser$/,
         replacement: new URL('./test/expo-web-browser.ts', import.meta.url).pathname,
+      },
+      // The one alias that substitutes a *real* implementation rather than a stub. `@powersync/node`
+      // and `@powersync/react-native` are both thin drivers over the same `@powersync/common@2.2.1`
+      // and `@powersync/shared-internals@1.2.0`, and take the same constructor — so `schema.ts`,
+      // `mapping.ts` and `system.ts` compile against either unchanged, and the SQL in this suite is
+      // executed by a real SQLite rather than asserted against a hand-written fake. What it does not
+      // buy is the native driver: `op-sqlite` is a different one, so a driver-specific bug still
+      // needs the device pass, the same caveat this file's header states about native layout.
+      {
+        find: /^@powersync\/react-native$/,
+        replacement: '@powersync/node',
       },
       {
         find: /^\.\.\/modules\/alarm-channel$/,

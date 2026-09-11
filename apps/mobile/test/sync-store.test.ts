@@ -1,0 +1,289 @@
+/**
+ * The synced event store, against a real SQLite (`vitest.config.ts`'s `@powersync/node` alias).
+ *
+ * **The point of running real SQL here is that the queries are the thing most likely to be
+ * wrong.** `schema.ts` is a mirror of `0001_init.sql` rather than a design, and a mirror can be
+ * wrong in ways no hand-written fake would catch — a column that does not exist, a join that
+ * drops rows, an upsert that clobbers a column the server owns. Each of those is a test below.
+ */
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { PowerSyncDatabase } from '@powersync/react-native';
+import type { AbstractPowerSyncDatabase } from '@powersync/react-native';
+import { schema } from '../src/sync/schema';
+import {
+  defaultCalendarId,
+  readSyncedEvents,
+  removeSyncedEvent,
+  saveSyncedEvent,
+} from '../src/sync/event-store';
+import type { StoredEvent } from '../src/calendar-store';
+
+let db: AbstractPowerSyncDatabase;
+let directory: string;
+
+/** A fresh database file per test — the suite's equivalent of a phone nobody has used. */
+beforeEach(async () => {
+  directory = mkdtempSync(join(tmpdir(), 'kairos-sync-'));
+  db = new PowerSyncDatabase({
+    schema,
+    database: { dbFilename: 'kairos.sqlite', dbLocation: directory },
+  });
+  await db.init();
+});
+
+afterEach(async () => {
+  await db.close();
+  rmSync(directory, { recursive: true, force: true });
+});
+
+/** A replicated calendar, as PowerSync would have put it there. */
+async function seedCalendar(id: string, colour: string): Promise<void> {
+  await db.execute(
+    'INSERT INTO calendar (id, owner_id, name, colour, visible) VALUES (?,?,?,?,1)',
+    [id, 'user-1', 'Personal', colour],
+  );
+}
+
+async function seedEvent(row: Record<string, string | number | null>): Promise<void> {
+  const columns = Object.keys(row);
+  await db.execute(
+    `INSERT INTO event (${columns.join(',')}) VALUES (${columns.map(() => '?').join(',')})`,
+    Object.values(row),
+  );
+}
+
+function draft(overrides: Partial<StoredEvent> = {}): StoredEvent {
+  return {
+    id: 'e1',
+    title: 'Standup',
+    startMs: Date.UTC(2026, 8, 11, 9, 0),
+    endMs: Date.UTC(2026, 8, 11, 9, 15),
+    allDay: false,
+    colour: '#3B82F6',
+    location: '',
+    notes: '',
+    alerts: [],
+    alarm: false,
+    ...overrides,
+  };
+}
+
+describe('reading the device calendar', () => {
+  it('reads a replicated row back as the event the board draws', async () => {
+    await seedCalendar('c1', '#10B981');
+    await seedEvent({
+      id: 'e1',
+      calendar_id: 'c1',
+      title: 'Standup',
+      start_utc: '2026-09-11T09:00:00Z',
+      end_utc: '2026-09-11T09:15:00Z',
+      tz: 'Europe/Zagreb',
+      all_day: 0,
+      location: 'Kitchen',
+      notes: 'bring the board',
+    });
+
+    const { events, dropped } = await readSyncedEvents(db);
+
+    expect(dropped).toBe(0);
+    expect(events).toEqual([
+      {
+        id: 'e1',
+        title: 'Standup',
+        startMs: Date.UTC(2026, 8, 11, 9, 0),
+        endMs: Date.UTC(2026, 8, 11, 9, 15),
+        allDay: false,
+        // The owning calendar's colour, not the event's — 0001 puts colour on the calendar.
+        colour: '#10B981',
+        location: 'Kitchen',
+        notes: 'bring the board',
+        alerts: [],
+        alarm: false,
+      },
+    ]);
+  });
+
+  it('carries the alerts and the alarm from the local-only sidecar', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    await seedEvent({
+      id: 'e1',
+      calendar_id: 'c1',
+      title: 'Dentist',
+      start_utc: '2026-09-11T09:00:00Z',
+      end_utc: '2026-09-11T10:00:00Z',
+      tz: 'Europe/Zagreb',
+    });
+    await db.execute('INSERT INTO event_local (id, alerts, alarm) VALUES (?,?,1)', [
+      'e1',
+      JSON.stringify([-10, -60]),
+    ]);
+
+    const { events } = await readSyncedEvents(db);
+
+    expect(events[0]?.alerts).toEqual([-10, -60]);
+    expect(events[0]?.alarm).toBe(true);
+  });
+
+  it('keeps an event whose calendar has not replicated yet, rather than hiding it', async () => {
+    // The two tables replicate independently, so an event can land a moment before its calendar.
+    // A plain JOIN would make the event invisible until the calendar caught up — a calendar
+    // silently missing an appointment, which is the one failure NFR-2 cannot have.
+    await seedEvent({
+      id: 'e1',
+      calendar_id: 'c-not-here-yet',
+      title: 'Orphan',
+      start_utc: '2026-09-11T09:00:00Z',
+      end_utc: '2026-09-11T10:00:00Z',
+      tz: 'Europe/Zagreb',
+    });
+
+    const { events } = await readSyncedEvents(db);
+
+    expect(events).toHaveLength(1);
+    expect(events[0]?.title).toBe('Orphan');
+  });
+
+  it('drops a row it cannot place in time, and says how many', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    await seedEvent({
+      id: 'bad',
+      calendar_id: 'c1',
+      title: 'Corrupt',
+      start_utc: 'not-a-timestamp',
+      end_utc: '2026-09-11T10:00:00Z',
+      tz: 'Europe/Zagreb',
+    });
+
+    const { events, dropped } = await readSyncedEvents(db);
+
+    expect(events).toEqual([]);
+    expect(dropped).toBe(1);
+  });
+
+  it('orders events by when they start', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    await seedEvent({
+      id: 'late',
+      calendar_id: 'c1',
+      title: 'Late',
+      start_utc: '2026-09-11T17:00:00Z',
+      end_utc: '2026-09-11T18:00:00Z',
+      tz: 'Europe/Zagreb',
+    });
+    await seedEvent({
+      id: 'early',
+      calendar_id: 'c1',
+      title: 'Early',
+      start_utc: '2026-09-11T08:00:00Z',
+      end_utc: '2026-09-11T09:00:00Z',
+      tz: 'Europe/Zagreb',
+    });
+
+    const { events } = await readSyncedEvents(db);
+
+    expect(events.map((event) => event.title)).toEqual(['Early', 'Late']);
+  });
+});
+
+describe('writing to the device calendar', () => {
+  it('saves an event and reads it back through the same store', async () => {
+    await seedCalendar('c1', '#3B82F6');
+
+    await saveSyncedEvent(db, draft({ title: 'Lunch' }), 'c1', 'Europe/Zagreb');
+    const { events } = await readSyncedEvents(db);
+
+    expect(events).toHaveLength(1);
+    expect(events[0]?.title).toBe('Lunch');
+  });
+
+  it('writes the zone it was authored in, because the column cannot be null', async () => {
+    await seedCalendar('c1', '#3B82F6');
+
+    await saveSyncedEvent(db, draft(), 'c1', 'Europe/Zagreb');
+
+    const row = await db.get<{ tz: string }>('SELECT tz FROM event WHERE id = ?', ['e1']);
+    expect(row.tz).toBe('Europe/Zagreb');
+  });
+
+  it('updates an event in place rather than adding a second one', async () => {
+    await seedCalendar('c1', '#3B82F6');
+
+    await saveSyncedEvent(db, draft({ title: 'First' }), 'c1', 'Europe/Zagreb');
+    await saveSyncedEvent(db, draft({ title: 'Second' }), 'c1', 'Europe/Zagreb');
+
+    const { events } = await readSyncedEvents(db);
+    expect(events).toHaveLength(1);
+    expect(events[0]?.title).toBe('Second');
+  });
+
+  it('leaves the columns the server owns alone when it updates one', async () => {
+    // The editor cannot author a recurrence or mint an etag, so a save that blanked them would
+    // destroy a provider's row on the next sync — the same silent loss FR-10's import half is
+    // blocked on. An upsert that replaced the whole row would do exactly that.
+    await seedCalendar('c1', '#3B82F6');
+    await seedEvent({
+      id: 'e1',
+      calendar_id: 'c1',
+      title: 'Weekly',
+      start_utc: '2026-09-11T09:00:00Z',
+      end_utc: '2026-09-11T09:15:00Z',
+      tz: 'Europe/Zagreb',
+      rrule: 'FREQ=WEEKLY;BYDAY=FR',
+      etag: 'server-etag-1',
+    });
+
+    await saveSyncedEvent(db, draft({ title: 'Weekly, renamed' }), 'c1', 'Europe/Zagreb');
+
+    const row = await db.get<{ title: string; rrule: string; etag: string }>(
+      'SELECT title, rrule, etag FROM event WHERE id = ?',
+      ['e1'],
+    );
+    expect(row.title).toBe('Weekly, renamed');
+    expect(row.rrule).toBe('FREQ=WEEKLY;BYDAY=FR');
+    expect(row.etag).toBe('server-etag-1');
+  });
+
+  it('keeps the alerts sidecar in step with the event', async () => {
+    await seedCalendar('c1', '#3B82F6');
+
+    await saveSyncedEvent(db, draft({ alerts: [-15], alarm: true }), 'c1', 'Europe/Zagreb');
+    await saveSyncedEvent(db, draft({ alerts: [], alarm: false }), 'c1', 'Europe/Zagreb');
+
+    const { events } = await readSyncedEvents(db);
+    expect(events[0]?.alerts).toEqual([]);
+    expect(events[0]?.alarm).toBe(false);
+  });
+
+  it('takes the sidecar with the event when it is deleted', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    await saveSyncedEvent(db, draft({ alerts: [-15] }), 'c1', 'Europe/Zagreb');
+
+    await removeSyncedEvent(db, 'e1');
+
+    const { events } = await readSyncedEvents(db);
+    expect(events).toEqual([]);
+    // A sidecar left behind would be re-attached to the next event minted with the same id.
+    const orphans = await db.getAll('SELECT id FROM event_local');
+    expect(orphans).toEqual([]);
+  });
+});
+
+describe('which calendar a new event belongs to', () => {
+  it('is the replicated one when there is exactly one', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    await expect(defaultCalendarId(db)).resolves.toBe('c1');
+  });
+
+  it('is null on a device with nothing replicated yet, so the caller can say so', async () => {
+    await expect(defaultCalendarId(db)).resolves.toBeNull();
+  });
+
+  it('is stable when several calendars exist, rather than whichever SQLite returns first', async () => {
+    await seedCalendar('c2', '#10B981');
+    await seedCalendar('c1', '#3B82F6');
+    await expect(defaultCalendarId(db)).resolves.toBe('c1');
+  });
+});

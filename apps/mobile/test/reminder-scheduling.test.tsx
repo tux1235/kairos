@@ -21,6 +21,7 @@ import { CalendarStoreProvider, useCalendarStore } from '../src/calendar-store';
 import { RemindersProvider, useReminders } from '../src/reminder-scheduler';
 import { NoticeProvider } from '../src/notices';
 import { HomeTimeZoneProvider } from '../src/home-time-zone';
+import { AuthProvider } from '../src/auth/session';
 import { EVENTS_KEY } from '../src/event-storage';
 import { notificationState } from './expo-notifications';
 import type { StoredEvent } from '../src/calendar-store';
@@ -75,11 +76,17 @@ function launch(events: StoredEvent[]) {
   return render(
     <HomeTimeZoneProvider initial={FIXTURE_TIME_ZONE}>
       <NoticeProvider>
-        <CalendarStoreProvider>
-          <RemindersProvider>
-            <Controls />
-          </RemindersProvider>
-        </CalendarStoreProvider>
+        {/* The shell puts `AuthProvider` above the calendar (`app/_layout.tsx`), and since #69 the
+            store reads it to decide whether it is the synced one or the local one. `client={null}`
+            is the signed-out build these tests are about: the calendar is AsyncStorage's, which is
+            what every assertion below was written against. */}
+        <AuthProvider client={null}>
+          <CalendarStoreProvider>
+            <RemindersProvider>
+              <Controls />
+            </RemindersProvider>
+          </CalendarStoreProvider>
+        </AuthProvider>
       </NoticeProvider>
     </HomeTimeZoneProvider>,
   );
