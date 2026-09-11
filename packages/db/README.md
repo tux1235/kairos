@@ -5,6 +5,14 @@ ones `services/api` uses live), the P0 development seed, and `packages/db/migrat
 **frozen surface** (CLAUDE.md §2), additive-only within a phase, needing sign-off from all three
 developers.
 
+## `@kairos/db/seed`
+
+A second entry point exporting only `seed.ts` (`seedUser`/`seedCalendars`/`seedEvents`) — no
+`node:fs`, unlike the root export, which pulls in `migration-runner.ts`/`migrations-dir.ts` and
+so cannot be bundled by Metro. Use it wherever the seed data is wanted outside a Node process
+(`apps/mobile/src/fixtures/calendar.ts` currently hand-copies these values instead, which is the
+drift risk this subpath exists to close).
+
 ## Migrations
 
 `packages/db/migrations/000N_*.sql`, applied in filename order. Nothing runs them for you — write
