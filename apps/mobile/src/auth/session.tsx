@@ -276,8 +276,14 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
    * `exchangeCodeForSession` rather than replacing it: the link still works wherever the mail is
    * not scanned, and `onAuthStateChange` is what notices either of them landing.
    *
-   * Both arguments are trimmed and the code is stripped of the spaces a six-digit field invites —
-   * `123 456` is what people type and is not what the server will accept.
+   * Both arguments are trimmed and the code is stripped of the spaces a grouped field invites —
+   * `1234 5678` is what people type and is not what the server will accept.
+   *
+   * **The code's length is a project setting, not a constant, and this project is not on the
+   * default.** A live sign-in on 2026-09-11 returned an **8**-digit code, where Supabase's own
+   * documentation says six. Nothing here assumes a length and nothing should: whatever builds the
+   * field to type it into must not be a fixed row of six boxes (#80), or it will be unable to
+   * accept the codes this project actually issues.
    */
   const verifyEmailCode = useCallback(
     async (address: string, code: string): Promise<AuthAttempt> => {

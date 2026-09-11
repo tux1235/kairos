@@ -315,14 +315,16 @@ describe('the code in the magic-link mail', () => {
     expect(store.status).toBe('signed-out');
   });
 
-  it('ignores the spaces people type into a six-digit field', async () => {
+  it('ignores the spaces people type into a grouped code field', async () => {
     const project = fakeSupabase();
     await mount(project.client);
 
-    await act(async () => store.verifyEmailCode('  dev@kairos.app ', ' 123 456 '));
+    // Eight digits, not six: this project's OTP length is not Supabase's default, proven by a
+    // live sign-in on 2026-09-11. Nothing here may assume a length.
+    await act(async () => store.verifyEmailCode('  dev@kairos.app ', ' 0849 7996 '));
 
     expect(project.calls.verified).toEqual([
-      { email: 'dev@kairos.app', token: '123456', type: 'email' },
+      { email: 'dev@kairos.app', token: '08497996', type: 'email' },
     ]);
   });
 

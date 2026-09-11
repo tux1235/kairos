@@ -22,24 +22,22 @@ recurrence green in CI. → Recurrence is **done**. The calendar labels correctl
 _seeded_ user's zone on _fixture_ data. **The auth session landed 2026-09-10**
 ([#73](https://github.com/tux1235/kairos/issues/73)) — sign-up on device is now built rather than
 missing, so the exit no longer waits on another stream. It was then **run against the live project
-the same day, and the client code is not what is failing**: the project, the anon key, live RLS and
-the magic-link mail all check out, while three pieces of _configuration_ do not
-([#80](https://github.com/tux1235/kairos/issues/80),
-[#81](https://github.com/tux1235/kairos/issues/81),
-[#82](https://github.com/tux1235/kairos/issues/82)). **#81 and #82 are closed** — the PowerSync
-variable now holds an `https://…journeyapps.com` instance URL with no credentials in it (verified
-by shape 2026-09-11). What is left of the exit: **finish that live run** once #80 is done, and wire
-`home_tz`, which is still the phone's zone rather than the account's.
+the same day, and the client code is not what is failing**. **That run is now finished
+(2026-09-11) and every server-side step passes** — custom SMTP to a non-team Gmail address, the
+emailed code redeeming into a real session, `app_user` and `calendar` written and read back under
+live RLS, `GET /v1/me` `200` with a bearer and `401` without, and `/health` reporting
+`database: ok`. **#81 and #82 are closed; #80 is down to Google and Apple, both deferred.** See
+the debt register for exactly what was and was not covered — everything above was `curl`, so
+**the client itself is still unwitnessed on a phone**. What is left of the exit: that device pass,
+and wiring `home_tz`, which is still the phone's zone rather than the account's.
 
-**#80 is now split, and only its cheap half is actionable.** The redirect allowlist —
-`kairos://auth/callback`, plus `exp://**/--/auth/callback` for a dev client and a Site URL that is
-not `localhost` — is a two-minute dashboard edit and is what magic-link sign-in actually waits on.
-**Google is deferred by the owner (2026-09-11): the OAuth client has to be created under the
-company account, which is not available yet.** A Google Cloud project's credentials belong to the
-project rather than to the person who made it, so making one under a personal account now and
-handing it over later would work — the owner's call is to wait rather than to migrate. **Apple is
-deferred too** and for a stronger reason: iOS has never compiled here once. Neither blocks the
-dogfood, which is magic-link and Android; both block a store submission.
+**#80 is down to Google and Apple, and both are deferred.** Its redirect allowlist is **done**
+(2026-09-11) and its `{{ .Token }}` template step with it — together those are what made the live
+run above possible. **Google waits on a company Google account to own the Cloud project**; a
+project's OAuth credentials belong to the project rather than to whoever created it, so making one
+personally now and handing it over later would work — the owner's call is to wait. **Apple is
+deferred for a stronger reason**: iOS has never compiled here once. Neither blocks the dogfood,
+which is magic-link on Android; both block a store submission.
 
 **P2 exit** (SSD §10, and it gates everything downstream) is **dogfooding** — the whole team on
 Kairos as their only calendar for a week, NFR-1/NFR-2 met on a mid-range Android — **not** issue
@@ -484,38 +482,39 @@ entry, or confirmation it's the identical root cause.
   phone does not reach a second device. That was acceptable when there was one device; the moment
   sync works it is a visible asymmetry. Closing it is a migration, so Dev B's and a frozen surface.
 
-- **⚠️ #73's live exercise is half done, and what it found is config, not code.** Credentials
-  arrived 2026-09-10 and the session was run against the real project. **Proven live:** the project
-  and anon key, **RLS refusing an anonymous `app_user` insert and hiding every row** — the boundary
-  `session.tsx` relies on — **magic-link mail actually delivered**, and `services/api` genuinely
-  wired to Supabase rather than the fixture store (401 with no bearer, 502 on a junk token).
-  **Still unproven:** the code exchange, the first-sign-in `app_user` row against live RLS, and
-  `GET /v1/me` with a real token. All three are blocked on getting a session; none is blocked on
-  the client code. **2026-09-11: the session will arrive by magic link, not Google** — Google is
-  deferred until a company account can own the Cloud project (see Current phase), so the redirect
-  allowlist plus `{{ .Token }}` in the mail template is the whole path to a live session.
+- **~~#73's live exercise is half done~~ — finished 2026-09-11, and it all passes.** Run end to
+  end against the live project with a real session, in this order: custom SMTP delivers
+  (Google Workspace relay, `smtp-relay.gmail.com`, sender `noreply@` on the company domain) to a
+  **non-team Gmail address**, which the built-in service refuses outright; the mail carries a code
+  because `{{ .Token }}` is now in the Magic Link template; that code redeems through
+  `/auth/v1/verify` into a real session (`amr: [{method: "otp"}]`); `ensureAccountRow` and
+  `ensureDefaultCalendar` both write and read back **under live RLS**; `GET /v1/me` answers `200`
+  with the profile on that bearer and `401` without one. **`/health` also reported
+  `database: ok` against the live project for the first time** — #81's fix, previously only
+  pinned by a test double.
 
-  Three things stand in the way, each filed: `kairos://auth/callback` is **not allowlisted** and
-  **Google and Apple are not enabled** ([#80](https://github.com/tux1235/kairos/issues/80));
-  `/health` calls a healthy database unreachable
-  ([#81](https://github.com/tux1235/kairos/issues/81)); and `EXPO_PUBLIC_POWERSYNC_URL` holds a
-  **Postgres connection string with credentials**, which `EXPO_PUBLIC_` would inline into the app
-  bundle ([#82](https://github.com/tux1235/kairos/issues/82) — read that one first).
+  **The three things this had been blocked on are all closed.** #81 and #82 are fixed; #80's
+  redirect allowlist is done and its template step with it. What it did **not** cover is anything
+  needing a device: the deep-link round trip (`kairos://auth/callback`), Google, and the client
+  code actually doing any of it — every call above was `curl`. **The client is still unwitnessed
+  on a phone.**
 
-  **And a magic link may not be testable by paste at all — nor usable by a dogfooder on Gmail.**
-  The emailed token came back `otp_expired` minutes after sending, and the mail arrived
-  Gmail-wrapped: Google's link scanner follows URLs in mail and spends a single-use token before a
-  human touches it. **The client half of the answer is built (2026-09-11):** `verifyEmailCode` on
-  `useAuth()` redeems a six-digit code through `verifyOtp`, trimming the spaces a six-digit field
-  invites, with four tests. It sits **alongside** `exchangeCodeForSession` rather than replacing it,
-  so the link still works wherever mail is not scanned.
+  **The calendar row's defaults are now confirmed rather than assumed**: `colour` came back
+  `#3B82F6`, which is exactly `event-store.ts`'s `UNREPLICATED_COLOUR` — that constant is the
+  migration's own default, not a guess.
 
-  **Two things still stand between that and a person signing in, and neither is logic.**
-  `{{ .Token }}` is not yet in the Magic Link email template (#80's last dashboard step) — without
-  it the mail carries only a link and there is nothing to redeem. And **`SignInSheet` has no field
-  to type a code into**: the sheet gaining a second state is a design change, so it goes through
-  Impeccable (CLAUDE.md §5) rather than being guessed here. **`verifyEmailCode` has no caller until
-  that lands** — deliberately, and it is the named next step rather than a forgotten one.
+- **⚠️ The emailed code is 8 digits here, not the 6 Supabase documents.** OTP length is a project
+  setting and this project is not on the default — found by a live sign-in 2026-09-11, where the
+  code was `08497996`. Nothing in `verifyEmailCode` assumes a length (it strips whitespace and
+  passes through), and its test now uses a real 8-digit code. **The trap is downstream:** whatever
+  builds the field to type a code into must not be a fixed row of six boxes, which is exactly how
+  an OTP input gets built by default and would fail on first use. Named here because that field is
+  still to be designed (#80).
+
+- **Who authenticates the auth mail is a person, and that will break quietly one day.** The SMTP
+  relay sends _as_ `noreply@`, but authenticates _as_ a licensed Workspace user with an app
+  password. If that account is deleted or its app password revoked, auth mail stops with no
+  obvious cause. Fine for three people; worth a shared account before launch.
 
 - **⚠️ #73's surface has never been looked at.** Browser tooling was unavailable in the session that
   built it, so the Settings account group and the sign-in sheet are proven in jsdom and unseen on a
