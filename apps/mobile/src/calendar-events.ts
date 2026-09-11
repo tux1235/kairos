@@ -26,6 +26,7 @@ import { useAuth } from './auth/session';
 import { useHomeTimeZone } from './home-time-zone';
 import { useNotices } from './notices';
 import { powerSync } from './sync/system';
+import { createConnector, syncEndpoint } from './sync/connector';
 import {
   defaultCalendarId,
   readSyncedEvents,
@@ -41,7 +42,7 @@ const WATCHED = ['event', 'calendar', 'event_local'];
 
 export function useCalendarEvents(): CalendarStore {
   const local = useLocalCalendarEvents();
-  const { status, userId } = useAuth();
+  const { status, userId, client } = useAuth();
   const tz = useHomeTimeZone();
   const { report, clear } = useNotices();
   // A session always carries a user id, so the second clause is an invariant rather than a case
@@ -52,6 +53,56 @@ export function useCalendarEvents(): CalendarStore {
   const [calendarId, setCalendarId] = useState<string | null>(null);
   /** Whether this session has already moved the local calendar across. Once per sign-in. */
   const handedOver = useRef(false);
+  /** Whether the last run of the effect below left a connection open. See its cleanup. */
+  const connected = useRef(false);
+
+  /**
+   * Replicate, for as long as somebody is signed in (NFR-2).
+   *
+   * **This is the line between a local database and a synced one.** Everything else in this file
+   * works with the connection closed — that is the whole design — and what `connect` adds is the
+   * background half: PowerSync pulls this account's rows down through the streams in
+   * `infra/powersync/sync-streams.yaml` and drains the CRUD queue up through `connector.ts`,
+   * neither of which any screen waits on. Two devices showing the same calendar is this effect.
+   *
+   * It is tied to the session and not to the app's lifetime because the connector authenticates
+   * as the session: connecting without one replicates an empty result set down over whatever is
+   * on the device (`connector.ts`). A build with no `EXPO_PUBLIC_POWERSYNC_URL` is the same
+   * supported nowhere-to-sync-to state `supabaseClient()` answering null is, and it stays local.
+   *
+   * **Signing out takes the account's rows off the device**, which unmounting deliberately does
+   * not — a phone that is closed still belongs to the person who was using it, and a phone that
+   * was signed out may be handed to somebody else before the next sign-in has a checkpoint to
+   * replace them with. `clearLocal: false` keeps `event_local`, whose reminders are this
+   * device's own and were never the account's.
+   */
+  useEffect(() => {
+    const endpoint = syncEndpoint();
+    if (!syncing || client === null || endpoint === undefined) {
+      // Distinguishing a sign-out from an unmount is what the ref is for: React runs the cleanup
+      // below in both cases, and only this branch — the effect running again with no session —
+      // means the person actually left.
+      if (connected.current) {
+        connected.current = false;
+        void powerSync().disconnectAndClear({ clearLocal: false });
+      }
+      return;
+    }
+    connected.current = true;
+    const db = powerSync();
+    void db.connect(
+      createConnector({
+        supabase: client,
+        // A discarded write is a permanent loss, so it is stated rather than retried — the row
+        // was refused by a constraint or by RLS and would be refused again (`connector.ts`).
+        // ADR-002: a silent loss is a bug, a shown-and-explained loss is a design decision.
+        onWriteDiscarded: () => report('sync'),
+      }),
+    );
+    return () => {
+      void db.disconnect();
+    };
+  }, [syncing, client, report]);
 
   /**
    * Read the device's calendar, and read it again whenever anything changes it.

@@ -13,6 +13,7 @@
  */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider } from '@kairos/ui';
 import CalendarScreen from '../app/index';
@@ -98,6 +99,7 @@ function App({ screen: which = 'calendar' }: { screen?: 'calendar' | 'settings' 
 
 const CALENDAR_FAILED = 'Your calendar could not be saved to this device.';
 const SETTINGS_FAILED = 'Your settings could not be saved to this device.';
+const SYNC_DISCARDED = 'Some changes could not be synced to your account, and have been discarded.';
 
 /**
  * Create an event through the board's own New button and save it.
@@ -239,5 +241,102 @@ describe('a write that did not land (NFR-9)', () => {
 
     expect(await screen.findByText(SETTINGS_FAILED)).toBeTruthy();
     expect(screen.queryByText(CALENDAR_FAILED)).toBeNull();
+  });
+});
+
+/**
+ * The one failure that is already final (ADR-002, NFR-9).
+ *
+ * A write the server refused outright — a constraint, or RLS — is discarded by the connector so
+ * the queue behind it can move, and there is nothing a retry could do about it: the row would be
+ * refused again. That makes it the one source in the strip with no action but being read, and
+ * the reason `report`'s retry is optional at all.
+ */
+describe('a write the server discarded (ADR-002)', () => {
+  function Host({ children }: { children: ReactNode }) {
+    return (
+      <SafeAreaProvider
+        initialMetrics={{ frame: { x: 0, y: 0, width: WIDTH, height: 800 }, insets: INSETS }}
+      >
+        <ThemeProvider initial="light" systemScheme="light">
+          <NoticeProvider>
+            {children}
+            <NoticeHost />
+          </NoticeProvider>
+        </ThemeProvider>
+      </SafeAreaProvider>
+    );
+  }
+
+  /** A button per source, so a test can provoke exactly the combination it is about. */
+  function Report() {
+    const { report } = useNotices();
+    return (
+      <>
+        <button onClick={() => report('sync')}>Discard</button>
+        <button onClick={() => report('events', async () => false)}>Break events</button>
+      </>
+    );
+  }
+
+  it('says so in its own terms, not the device’s', async () => {
+    // The calendar sentence would be a lie here: this device saved the event perfectly well.
+    render(
+      <Host>
+        <Report />
+      </Host>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+
+    expect(await screen.findByText(SYNC_DISCARDED)).toBeTruthy();
+    expect(screen.queryByText(CALENDAR_FAILED)).toBeNull();
+  });
+
+  it('offers acknowledgement rather than a retry that would be refused again', async () => {
+    render(
+      <Host>
+        <Report />
+      </Host>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+
+    expect(await screen.findByRole('button', { name: 'Dismiss' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('goes away when it has been read, because nothing else will clear it', async () => {
+    render(
+      <Host>
+        <Report />
+      </Host>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+    await screen.findByText(SYNC_DISCARDED);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+
+    await waitFor(() => expect(screen.queryByText(SYNC_DISCARDED)).toBeNull());
+  });
+
+  it('speaks before a failure that has not happened for good yet', async () => {
+    // `events` is a write that may well land on the next press; this one never will. Ordering it
+    // second would hide a permanent loss behind a temporary one.
+    render(
+      <Host>
+        <Report />
+      </Host>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Break events' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Discard' }));
+
+    expect(await screen.findByText(SYNC_DISCARDED)).toBeTruthy();
+    expect(screen.queryByText(CALENDAR_FAILED)).toBeNull();
+
+    // And the one underneath is still there to be retried once this has been read.
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(await screen.findByText(CALENDAR_FAILED)).toBeTruthy();
   });
 });

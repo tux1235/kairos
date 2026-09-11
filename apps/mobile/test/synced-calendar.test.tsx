@@ -11,15 +11,17 @@
  * answering rather than AsyncStorage still doing the work.
  */
 import { act, render } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PowerSyncDatabase } from '@powersync/react-native';
+import type { PowerSyncBackendConnector, PowerSyncCredentials } from '@powersync/react-native';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ReactNode } from 'react';
 import { HomeTimeZoneProvider } from '../src/home-time-zone';
-import { NoticeProvider } from '../src/notices';
+import { NoticeProvider, useNotices } from '../src/notices';
+import type { NoticeStore } from '../src/notices';
 import { AuthProvider } from '../src/auth/session';
 import { CalendarStoreProvider, useCalendarStore } from '../src/calendar-store';
 import type { CalendarStore } from '../src/calendar-store';
@@ -29,10 +31,22 @@ import { setPowerSyncDatabase } from '../src/sync/system';
 
 const USER = { id: '11111111-1111-4111-8111-111111111111', email: 'dev@kairos.test' };
 const ZONE = 'Europe/Zagreb';
+const TOKEN = 'the-session-token';
+/** Any well-formed instance URL. Nothing here opens a socket — `connect` is a spy. */
+const ENDPOINT = 'https://65f0.powersync.journeyapps.com';
 
 let database: PowerSyncDatabase;
 let directory: string;
 let store: CalendarStore;
+let client: SupabaseClient;
+/** Signs the fake client's session out, the way `onAuthStateChange` reports a real one. */
+let signOut: () => void;
+let notices: NoticeStore;
+/** What the fake project answers an upsert with. Null until a test wants a refusal. */
+let upsertError: { code: string; message: string } | null;
+let connect: ReturnType<typeof vi.fn>;
+let disconnect: ReturnType<typeof vi.fn>;
+let cleared: ReturnType<typeof vi.fn>;
 
 /**
  * Just enough Supabase for `AuthProvider` to report a signed-in session.
@@ -42,12 +56,23 @@ let store: CalendarStore;
  * covers. What this file needs from it is a session, so the calendar takes the synced branch.
  */
 function signedInClient(): SupabaseClient {
-  const session = { access_token: 'token', user: USER };
+  let session: unknown = { access_token: TOKEN, user: USER };
+  let announce: ((event: string, session: unknown) => void) | undefined;
+  signOut = () => {
+    session = null;
+    announce?.('SIGNED_OUT', null);
+  };
   return {
     auth: {
       onAuthStateChange(listener: (event: string, session: unknown) => void) {
+        announce = listener;
         listener('INITIAL_SESSION', session);
         return { data: { subscription: { unsubscribe() {} } } };
+      },
+      // What the connector authenticates with. It is the session itself rather than a second
+      // token, which is the property `fetchCredentials` exists to keep true.
+      async getSession() {
+        return { data: { session }, error: null };
       },
       // The foreground-tied refresh (#73). It has nothing to do this file cares about, but the
       // provider calls it on mount and a missing method is a thrown error, not a no-op.
@@ -57,7 +82,7 @@ function signedInClient(): SupabaseClient {
     from() {
       return {
         async upsert() {
-          return { error: null };
+          return { error: upsertError };
         },
       };
     },
@@ -66,15 +91,39 @@ function signedInClient(): SupabaseClient {
 
 function Probe() {
   store = useCalendarStore();
+  notices = useNotices();
   return null;
 }
 
-/** The shell's own nesting: auth above the calendar, exactly as `app/_layout.tsx` has it. */
+/** An event the editor could have produced, for the tests that need something in the queue. */
+function draft() {
+  return {
+    id: null,
+    title: 'Lunch',
+    startMs: Date.UTC(2026, 8, 11, 12, 0),
+    endMs: Date.UTC(2026, 8, 11, 13, 0),
+    allDay: false,
+    colour: '#3B82F6',
+    location: '',
+    notes: '',
+    alerts: [],
+    alarm: false,
+  };
+}
+
+/**
+ * The shell's own nesting: auth above the calendar, exactly as `app/_layout.tsx` has it.
+ *
+ * The client is the one built in `beforeEach` rather than a fresh one per render. On a device
+ * `supabaseClient()` is a singleton, and handing the provider a new object every render would
+ * re-subscribe the session and re-open the sync connection on each one — a harness artefact that
+ * would look like a reconnect loop.
+ */
 function Tree({ children }: { children: ReactNode }) {
   return (
     <HomeTimeZoneProvider initial={ZONE}>
       <NoticeProvider>
-        <AuthProvider client={signedInClient()}>
+        <AuthProvider client={client}>
           <CalendarStoreProvider>{children}</CalendarStoreProvider>
         </AuthProvider>
       </NoticeProvider>
@@ -99,13 +148,14 @@ async function settle(): Promise<void> {
 }
 
 /** Mount, and let the read, the subscription and the handover all settle. */
-async function mount(): Promise<void> {
-  render(
+async function mount(): Promise<() => void> {
+  const { unmount } = render(
     <Tree>
       <Probe />
     </Tree>,
   );
   await settle();
+  return unmount;
 }
 
 /** A replicated calendar for the account, as PowerSync would have delivered it. */
@@ -124,9 +174,24 @@ beforeEach(async () => {
   });
   await database.init();
   setPowerSyncDatabase(database);
+  upsertError = null;
+  client = signedInClient();
+
+  // The three that would talk to a PowerSync instance, replaced in place. Everything else on the
+  // database is the real thing, so the SQL in this file is still executed by a real SQLite — what
+  // is stubbed is the socket, not the store.
+  connect = vi.fn(async () => {});
+  disconnect = vi.fn(async () => {});
+  cleared = vi.fn(async () => {});
+  database.connect = connect as unknown as PowerSyncDatabase['connect'];
+  database.disconnect = disconnect as unknown as PowerSyncDatabase['disconnect'];
+  database.disconnectAndClear = cleared as unknown as PowerSyncDatabase['disconnectAndClear'];
+
+  vi.stubEnv('EXPO_PUBLIC_POWERSYNC_URL', ENDPOINT);
 });
 
 afterEach(async () => {
+  vi.unstubAllEnvs();
   setPowerSyncDatabase(undefined);
   await database.close();
   rmSync(directory, { recursive: true, force: true });
@@ -287,5 +352,110 @@ describe('the events somebody typed before they had an account', () => {
     await mount();
 
     expect(store.events.map((event) => event.title)).toEqual(['Already synced']);
+  });
+});
+
+describe('replicating, while somebody is signed in (NFR-2)', () => {
+  /** The connector `connect` was handed — the object that decides what the device syncs as. */
+  function connector(): PowerSyncBackendConnector {
+    return connect.mock.calls[0]?.[0] as PowerSyncBackendConnector;
+  }
+
+  it('connects, because a local database that never replicates is not sync', async () => {
+    await seedCalendar();
+
+    await mount();
+
+    expect(connect).toHaveBeenCalledTimes(1);
+  });
+
+  it('authenticates as the session rather than with a token of its own', async () => {
+    // One identity, two enforcement points: `auth.user_id()` in the sync streams and `auth.uid()`
+    // in the RLS policies read the same claim from this same token. A second token here would
+    // quietly decouple what the device may read from what it may write.
+    await seedCalendar();
+    await mount();
+
+    const credentials = (await connector().fetchCredentials()) as PowerSyncCredentials;
+
+    expect(credentials.token).toBe(TOKEN);
+    expect(credentials.endpoint).toBe(ENDPOINT);
+  });
+
+  it('stays local in a build with no PowerSync instance configured', async () => {
+    // The same supported nowhere-to-sync-to state `supabaseClient()` answering null is. The
+    // calendar still has to work; it simply has nothing to replicate with.
+    vi.stubEnv('EXPO_PUBLIC_POWERSYNC_URL', undefined);
+    await seedCalendar();
+
+    await mount();
+
+    expect(connect).not.toHaveBeenCalled();
+    expect(store.ready).toBe(true);
+  });
+
+  it('closes the connection when the tree goes away, and keeps the rows', async () => {
+    // Closing the app is not leaving the account. Clearing here would mean a force-quit emptied
+    // the calendar of a device that is still signed in.
+    await seedCalendar();
+    const unmount = await mount();
+
+    unmount();
+
+    expect(disconnect).toHaveBeenCalled();
+    expect(cleared).not.toHaveBeenCalled();
+  });
+
+  it('takes the account off the device when the person signs out', async () => {
+    // A phone that was signed out may be handed to somebody else before the next sign-in has a
+    // checkpoint to replace these rows with, and until then they would be on screen.
+    await seedCalendar();
+    await mount();
+
+    await act(async () => {
+      signOut();
+    });
+    await settle();
+
+    expect(cleared).toHaveBeenCalledWith({ clearLocal: false });
+  });
+
+  it('states a write the server threw away rather than losing it in silence', async () => {
+    // ADR-002: a silent loss is a bug, a shown-and-explained loss is a design decision. The
+    // connector discards a row no retry can fix — here RLS refusing it, `42501` — so the queue
+    // behind it can move; this is the half that makes the person hear about it. Driven through
+    // the real `uploadData` rather than by calling the callback, because what is being tested is
+    // that the two halves are actually joined up.
+    await seedCalendar();
+    await mount();
+    await act(async () => {
+      store.save(draft());
+    });
+    await settle();
+
+    upsertError = { code: '42501', message: 'new row violates row-level security policy' };
+    await act(async () => {
+      await connector().uploadData(database);
+    });
+
+    expect(notices.pending).toContain('sync');
+  });
+
+  it('keeps quiet about a write that is merely waiting for the network', async () => {
+    // A transient failure is retried by PowerSync itself and the event is not lost, so saying so
+    // would train the reader to ignore the one sentence that means something.
+    await seedCalendar();
+    await mount();
+    await act(async () => {
+      store.save(draft());
+    });
+    await settle();
+
+    upsertError = { code: '08006', message: 'connection failure' };
+    await act(async () => {
+      await expect(connector().uploadData(database)).rejects.toBeTruthy();
+    });
+
+    expect(notices.pending).toEqual([]);
   });
 });
