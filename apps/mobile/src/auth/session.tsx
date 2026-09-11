@@ -6,8 +6,8 @@
  * provider sits above the shell, publishes a status, and lets every screen carry on drawing
  * whatever it drew before. That is also why it is a context rather than a hook each screen
  * calls: the Settings screen shows the account, `api.ts` needs the token and
- * `sync/connector.ts` will need the same one, and three independent reads would be three
- * sessions refreshing on three schedules.
+ * `sync/connector.ts` needs the same one, and three independent reads would be three sessions
+ * refreshing on three schedules.
  *
  * **Four statuses, and `unavailable` is not a failure.** A build with no Supabase project
  * configured (`supabase.ts`) can still run the calendar; it simply has nowhere to sign in to,
@@ -46,6 +46,15 @@ export type AuthAttempt = { ok: true } | { ok: false; error: string | null };
 
 export interface AuthStore {
   status: AuthStatus;
+  /**
+   * The client this session lives on — `null` in a build with no Supabase project.
+   *
+   * Published because the sync connector authenticates as *this* session and uploads through it
+   * (`sync/connector.ts`), and reaching for `supabaseClient()` there instead would be a second
+   * read of the module singleton that a test's injected client could not stand in for. It is the
+   * same object every consumer already shares, not a new one.
+   */
+  client: SupabaseClient | null;
   /** The signed-in account's address, from the session itself rather than from the server. */
   email: string | null;
   /**
@@ -301,6 +310,7 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
   const store = useMemo<AuthStore>(
     () => ({
       status,
+      client,
       email: session?.user.email ?? null,
       userId: session?.user.id ?? null,
       profile,
@@ -310,7 +320,7 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
       signInWithGoogle,
       signOut,
     }),
-    [status, session, profile, busy, error, signInWithEmail, signInWithGoogle, signOut],
+    [status, client, session, profile, busy, error, signInWithEmail, signInWithGoogle, signOut],
   );
 
   return <AuthContext.Provider value={store}>{children}</AuthContext.Provider>;
