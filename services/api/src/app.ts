@@ -59,12 +59,13 @@ async function checkDatabase(
   // this stays 'skipped' rather than 'unreachable' until both env vars are actually configured.
   if (!supabaseUrl || !supabaseAnonKey) return 'skipped';
   try {
-    const response = await fetch(new URL('/rest/v1/', supabaseUrl), {
+    // Not the bare root: PostgREST answers 401 there on a live, healthy project too (no table
+    // requested), which read a working database as unreachable (#81). A known table exercises
+    // the same path the stores use and answers 200 for a healthy project.
+    const response = await fetch(new URL('/rest/v1/app_user?select=id&limit=1', supabaseUrl), {
       headers: { apikey: supabaseAnonKey },
       signal: AbortSignal.timeout(1000),
     });
-    // PostgREST answers 200 at its root with no table requested; anything else means the
-    // project or the key is wrong.
     return response.ok ? 'ok' : 'unreachable';
   } catch {
     return 'unreachable';

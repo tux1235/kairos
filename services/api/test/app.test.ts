@@ -1,3 +1,4 @@
+import { createServer } from 'node:http';
 import { afterAll, describe, expect, it } from 'vitest';
 import { seedCalendars } from '@kairos/db';
 import { buildApp } from '../src/app.js';
@@ -41,6 +42,41 @@ describe('GET /health', () => {
       expect(body.dependencies.database).toBe('unreachable');
     } finally {
       await supabaseApp.close();
+    }
+  });
+
+  it('reports the database as ok on a real table even when the PostgREST root 401s (#81)', async () => {
+    // A live, healthy PostgREST project answers 401 at the bare /rest/v1/ root (no table
+    // requested) but 200 on a known table with the same apikey — this double reproduces exactly
+    // that split, so the regression is the path checkDatabase probes, not its error handling.
+    const server = createServer((req, res) => {
+      const url = new URL(req.url ?? '/', 'http://localhost');
+      if (url.pathname === '/rest/v1/app_user') {
+        res.writeHead(200, { 'content-type': 'application/json' });
+        return res.end('[]');
+      }
+      res.writeHead(401, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ message: 'no table requested' }));
+    });
+    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
+    const address = server.address();
+    if (address === null || typeof address === 'string') {
+      throw new Error('fake PostgREST root failed to bind');
+    }
+
+    const supabaseApp = buildApp({
+      solverUrl: 'http://127.0.0.1:1',
+      supabaseUrl: `http://127.0.0.1:${address.port}`,
+      supabaseAnonKey: 'test-anon-key',
+    });
+    try {
+      const response = await supabaseApp.inject({ method: 'GET', url: '/health' });
+      expect(response.json().dependencies.database).toBe('ok');
+    } finally {
+      await supabaseApp.close();
+      await new Promise<void>((resolve, reject) =>
+        server.close((e) => (e ? reject(e) : resolve())),
+      );
     }
   });
 });
