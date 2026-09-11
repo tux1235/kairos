@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Button,
@@ -268,7 +268,7 @@ export default function SettingsScreen() {
             )}
           </Field>
           <Text variant="caption" tone="muted" style={styles.note}>
-            {ACCOUNT_NOTE[auth.status]}
+            {accountNote(auth.status)}
           </Text>
         </View>
       </ScrollView>
@@ -380,6 +380,23 @@ const ACCOUNT_NOTE = {
   unavailable:
     'This build was made without an account server, so there is nowhere to sign in. Nothing else on this screen changes.',
 } as const;
+
+/**
+ * The account note, with the one thing the browser has to say for itself.
+ *
+ * **The web build does not sync, and a dogfooder must not have to discover that** by watching a
+ * phone and a browser disagree about the same account. The signed-in line is the only one that
+ * changes: signed out, both targets are the same local calendar, and there is nothing to warn
+ * about. Same shape as `PERMISSION_NOTE`'s `unsupported` line — a platform that cannot do the
+ * thing says so in words rather than leaving a control that quietly does nothing
+ * (`calendar-events.web.ts` has the reason why).
+ */
+function accountNote(status: keyof typeof ACCOUNT_NOTE): string {
+  if (status === 'signed-in' && Platform.OS === 'web') {
+    return 'This browser keeps its own calendar and does not sync with your account. Your phone does.';
+  }
+  return ACCOUNT_NOTE[status];
+}
 
 const WEEK_START_OPTIONS = [
   { value: 0, label: 'Sunday' },

@@ -25,3 +25,12 @@ export function powerSync(): PowerSyncDatabase {
   });
   return database;
 }
+
+/**
+ * Put a different database behind `powerSync()`. **Only tests call this**, the same way only
+ * tests pass `AuthProvider` its `client` — the suite needs a fresh file per test, and a singleton
+ * keyed to one filename cannot give it one. Passing `undefined` restores the lazy device default.
+ */
+export function setPowerSyncDatabase(next: PowerSyncDatabase | undefined): void {
+  database = next;
+}

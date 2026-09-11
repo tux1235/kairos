@@ -1,0 +1,180 @@
+/**
+ * Where a phone's events live: the device's SQLite, through PowerSync (ADR-002, FR-3, NFR-2).
+ *
+ * **Two stores, and which one answers depends on whether anybody is signed in.** Signed out —
+ * including a build with no Supabase project configured at all — there is nothing to sync with
+ * and nothing to scope a row to, so the calendar is `local-calendar-events.ts`'s AsyncStorage
+ * one, exactly as it was before this file existed (FR-1's anonymous local-only mode). Signed in,
+ * every read and write goes to SQLite and PowerSync replicates it in the background.
+ *
+ * **Nothing is stranded when somebody crosses that line.** The first render after a sign-in
+ * hands the local calendar's events over to the synced one and then empties it, so the events
+ * somebody typed before making an account follow them into it. That is the one-time migration
+ * [#69](https://github.com/tux1235/kairos/issues/69)'s first acceptance criterion asks to be
+ * decided explicitly rather than silently — and it is a copy, never a discard.
+ *
+ * The web sibling is `calendar-events.web.ts`, which has no sync at all and says why.
+ */
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { randomUUID } from 'expo-crypto';
+import { toEvent } from '@kairos/ui';
+import type { EventDraft } from '@kairos/ui';
+import type { CalendarStore, StoredEvent } from './calendar-store';
+import { useLocalCalendarEvents } from './local-calendar-events';
+import { readEvents, writeEvents } from './event-storage';
+import { useAuth } from './auth/session';
+import { useHomeTimeZone } from './home-time-zone';
+import { useNotices } from './notices';
+import { powerSync } from './sync/system';
+import {
+  defaultCalendarId,
+  readSyncedEvents,
+  removeSyncedEvent,
+  saveSyncedEvent,
+} from './sync/event-store';
+
+/** One array rather than a fresh `[]` per render, so a `useMemo` over it is not defeated. */
+const EMPTY: StoredEvent[] = [];
+
+/** The tables a change to which means the board is out of date — local writes and replication alike. */
+const WATCHED = ['event', 'calendar', 'event_local'];
+
+export function useCalendarEvents(): CalendarStore {
+  const local = useLocalCalendarEvents();
+  const { status, userId } = useAuth();
+  const tz = useHomeTimeZone();
+  const { report, clear } = useNotices();
+  // A session always carries a user id, so the second clause is an invariant rather than a case
+  // worth handling — it is here because it makes `userId` non-null below without an assertion.
+  const syncing = status === 'signed-in' && userId !== null;
+
+  const [events, setEvents] = useState<StoredEvent[] | null>(null);
+  const [calendarId, setCalendarId] = useState<string | null>(null);
+  /** Whether this session has already moved the local calendar across. Once per sign-in. */
+  const handedOver = useRef(false);
+
+  /**
+   * Read the device's calendar, and read it again whenever anything changes it.
+   *
+   * **The subscription is what makes a replicated edit appear without a refresh**, which is the
+   * acceptance criterion PowerSync's reactivity is here for — and it covers this device's own
+   * writes too, so a save does not need to remember to re-read. The optimistic update in `save`
+   * is only there to spare the board a frame; this is what makes it true.
+   */
+  useEffect(() => {
+    if (!syncing) {
+      setEvents(null);
+      setCalendarId(null);
+      handedOver.current = false;
+      return;
+    }
+    const db = powerSync();
+    let cancelled = false;
+    const refresh = async (): Promise<void> => {
+      const read = await readSyncedEvents(db);
+      if (cancelled) return;
+      setEvents(read.events);
+      // `readSyncedEvents` also counts the rows it could not place in time. Saying so on screen
+      // needs a fourth `NoticeSource` — the three that exist are all "a write did not land", and
+      // this is a read that arrived damaged, which wants different words and no Retry. Left for
+      // its own change rather than widened here (CLAUDE.md §4).
+      //
+      // `defaultCalendarId` is null until the calendar row replicates down, a second or two after
+      // a first sign-in. The account's own id is that same value (`ensureDefaultCalendar` derives
+      // it), so creating an event in that window works rather than failing on a race.
+      setCalendarId((await defaultCalendarId(db)) ?? userId);
+    };
+    void refresh();
+    const dispose = db.onChange({ onChange: () => void refresh() }, { tables: WATCHED });
+    return () => {
+      cancelled = true;
+      dispose();
+    };
+  }, [syncing, userId]);
+
+  /**
+   * Move the signed-out calendar into the account, once.
+   *
+   * **It reads storage rather than the local store's list, and that distinction is the whole
+   * correctness of it.** `useLocalCalendarEvents` shows the fixture calendar on a device that has
+   * never been written to — 46 events nobody typed — and handing *those* over would fill a real
+   * account with demo data on its first sign-in. `readEvents` answers `null` for exactly that
+   * state, which is the difference between "this person has no events" and "this person has not
+   * used the app yet".
+   *
+   * Each event crosses under a fresh id: `local-3` is not a uuid and `0001_init.sql`'s `event.id`
+   * is, so carrying the old one over would be a row the server refuses. The local copy is emptied
+   * only after every write has landed — a failure half way leaves it intact, so the next launch
+   * tries again rather than losing what it was moving.
+   */
+  useEffect(() => {
+    if (!syncing || handedOver.current || calendarId === null) return;
+    handedOver.current = true;
+    const db = powerSync();
+    void (async () => {
+      try {
+        const stored = await readEvents();
+        if (stored === null || stored.length === 0) return;
+        for (const event of stored) {
+          await saveSyncedEvent(db, { ...event, id: randomUUID() }, calendarId, tz);
+        }
+        await writeEvents([]);
+      } catch {
+        // Left in place on purpose — see above. Nothing is said on screen because nothing was
+        // lost and the next launch retries; a banner here would report a failure the person
+        // cannot act on.
+        handedOver.current = false;
+      }
+    })();
+  }, [syncing, calendarId, tz]);
+
+  const save = useCallback(
+    (draft: EventDraft): StoredEvent => {
+      const id = draft.id ?? randomUUID();
+      const saved: StoredEvent = {
+        ...toEvent(draft, id),
+        location: draft.location.trim(),
+        notes: draft.notes.trim(),
+        alerts: [...draft.alerts],
+        alarm: draft.alarm,
+      };
+      // Unreachable in practice: with no calendar this hook hands back the local store below, so
+      // this `save` is never the one a screen is holding. It is a guard rather than a case.
+      if (calendarId === null) return saved;
+      // Optimistic, so the editor closes onto a board that already has the event. The
+      // subscription above replaces this with what SQLite actually holds a moment later.
+      setEvents((current) => {
+        if (current === null) return current;
+        const index = current.findIndex((event) => event.id === saved.id);
+        if (index === -1) return [...current, saved];
+        return current.map((event, at) => (at === index ? saved : event));
+      });
+      const write = (): Promise<boolean> =>
+        saveSyncedEvent(powerSync(), saved, calendarId, tz).then(
+          () => true,
+          () => false,
+        );
+      void write().then((ok) => (ok ? clear('events') : report('events', write)));
+      return saved;
+    },
+    [calendarId, tz, report, clear],
+  );
+
+  const remove = useCallback(
+    (id: string) => {
+      setEvents((current) => current?.filter((event) => event.id !== id) ?? current);
+      const write = (): Promise<boolean> =>
+        removeSyncedEvent(powerSync(), id).then(
+          () => true,
+          () => false,
+        );
+      void write().then((ok) => (ok ? clear('events') : report('events', write)));
+    },
+    [report, clear],
+  );
+
+  const find = useCallback((id: string) => events?.find((event) => event.id === id), [events]);
+
+  if (!syncing) return local;
+  return { ready: events !== null, events: events ?? EMPTY, save, remove, find };
+}

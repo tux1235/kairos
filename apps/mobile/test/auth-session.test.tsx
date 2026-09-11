@@ -284,9 +284,7 @@ describe('the account row a new sign-in needs', () => {
     await act(async () => linkingState.open('kairos://auth/callback?code=magic-code'));
     await act(async () => {});
 
-    expect(project.calls.upserts).toHaveLength(1);
-    const [insert] = project.calls.upserts;
-    expect(insert?.table).toBe('app_user');
+    const insert = project.calls.upserts.find((call) => call.table === 'app_user');
     expect(insert?.values).toEqual({
       id: USER.id,
       email: USER.email,
@@ -294,6 +292,24 @@ describe('the account row a new sign-in needs', () => {
     });
     // Ignoring the conflict rather than overwriting: a second device must not reset the zone
     // the person has since changed.
+    expect(insert?.options).toEqual({ onConflict: 'id', ignoreDuplicates: true });
+  });
+
+  it('creates the calendar a new account has nowhere to put events without', async () => {
+    // `event.calendar_id` is NOT NULL and references `calendar`, and nothing else in the system
+    // makes that row — not `0001_init.sql`, which has no default calendar, and not a trigger.
+    // Without it the first event a new account creates has no parent and cannot be written at
+    // all, so this belongs beside the `app_user` row rather than at the first save.
+    const project = fakeSupabase();
+    await mount(project.client);
+
+    await act(async () => linkingState.open('kairos://auth/callback?code=magic-code'));
+    await act(async () => {});
+
+    const insert = project.calls.upserts.find((call) => call.table === 'calendar');
+    expect(insert?.values).toEqual({ id: USER.id, owner_id: USER.id, name: 'Personal' });
+    // Keyed by the owner's own id so signing in again — on this device or a second one — cannot
+    // mint a second default. Every other column takes the migration's default.
     expect(insert?.options).toEqual({ onConflict: 'id', ignoreDuplicates: true });
   });
 

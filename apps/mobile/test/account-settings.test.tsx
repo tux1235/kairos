@@ -104,9 +104,13 @@ describe('the account row', () => {
 
     expect(screen.getByText('dev@kairos.app')).toBeTruthy();
     expect(button('Sign out')).toBeTruthy();
-    // Signing out is quiet rather than destructive, and the caption is what promises that: the
-    // calendar on this device is not what is being signed out of.
-    expect(screen.getByText(/leaves this device’s calendar exactly as it is/)).toBeTruthy();
+    // **This harness is the web target** (`vitest.config.ts` renders through `react-native-web`),
+    // so `Platform.OS` is `web` here and the caption is the one a browser gets: it does not sync,
+    // and saying so is the whole point of the line (#69, `calendar-events.web.ts`). The phone's
+    // caption — that signing out leaves this device's calendar as it is — cannot be reached from
+    // jsdom without faking the platform, and belongs to the device pass alongside every other
+    // native-only reading.
+    expect(screen.getByText(/does not sync with your account/)).toBeTruthy();
   });
 
   it('signs out when asked', async () => {

@@ -48,6 +48,14 @@ export interface AuthStore {
   status: AuthStatus;
   /** The signed-in account's address, from the session itself rather than from the server. */
   email: string | null;
+  /**
+   * The signed-in account's id, from the session rather than from `/v1/me`.
+   *
+   * It is also the id of the account's default calendar (`ensureDefaultCalendar` derives one from
+   * the other), which is what lets the synced store write an event in the seconds before that
+   * calendar row has replicated down.
+   */
+  userId: string | null;
   /** `GET /v1/me`, once it answers. Null while signed out, and while the row is still being made. */
   profile: UserProfile | null;
   /** Whether a sign-in is in flight — a link being sent, a browser open, a code being exchanged. */
@@ -89,6 +97,34 @@ async function ensureAccountRow(client: SupabaseClient, user: User): Promise<str
     .from('app_user')
     .upsert(
       { id: user.id, email: user.email, home_tz: deviceTimeZone() },
+      { onConflict: 'id', ignoreDuplicates: true },
+    );
+  return error === null ? null : error.message;
+}
+
+/**
+ * Create the account's default calendar if it is not already there.
+ *
+ * **Nothing else in the system makes this row.** `0001_init.sql` has no default calendar and no
+ * trigger that mints one, and `event.calendar_id` is `NOT NULL` referencing it — so a brand-new
+ * account has nowhere to put its first event. Doing it here rather than at the first save means
+ * the failure surfaces at sign-in, where there is already somewhere to report it, instead of
+ * turning the first appointment somebody types into an error.
+ *
+ * **Keyed by the owner's own id, which makes it idempotent without a read.** A `calendar` id is
+ * a uuid and the owner's is one too, so using it is legal, unique per account, and lets the same
+ * `ignoreDuplicates` upsert `ensureAccountRow` uses do the work — signing in again, here or on a
+ * second device, cannot mint a second default. A calendar the user creates later gets an
+ * ordinary `gen_random_uuid()` from Postgres; only this one is derived.
+ *
+ * Every other column takes its migration default: `source` `local`, `colour` `#3B82F6`,
+ * `visible` and `writable` true.
+ */
+async function ensureDefaultCalendar(client: SupabaseClient, user: User): Promise<string | null> {
+  const { error } = await client
+    .from('calendar')
+    .upsert(
+      { id: user.id, owner_id: user.id, name: 'Personal' },
       { onConflict: 'id', ignoreDuplicates: true },
     );
   return error === null ? null : error.message;
@@ -184,7 +220,9 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
     }
     let cancelled = false;
     void (async () => {
-      const failure = await ensureAccountRow(client, session.user);
+      const failure =
+        (await ensureAccountRow(client, session.user)) ??
+        (await ensureDefaultCalendar(client, session.user));
       if (cancelled) return;
       if (failure !== null) setError(failure);
       const result = await fetchProfile(session.access_token);
@@ -264,6 +302,7 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
     () => ({
       status,
       email: session?.user.email ?? null,
+      userId: session?.user.id ?? null,
       profile,
       busy,
       error,
