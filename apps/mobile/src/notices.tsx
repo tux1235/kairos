@@ -21,7 +21,7 @@ import { Notice } from '@kairos/ui';
  * Which store failed to write. The key, so a second failure from the same store replaces its own
  * entry rather than stacking a duplicate of the same sentence.
  */
-export type NoticeSource = 'events' | 'settings' | 'appearance';
+export type NoticeSource = 'sync' | 'events' | 'settings' | 'appearance';
 
 /**
  * What the user is told, per store, in their own terms rather than the exception's.
@@ -32,6 +32,7 @@ export type NoticeSource = 'events' | 'settings' | 'appearance';
  * the credibility the first sentence needs.
  */
 const MESSAGE: Record<NoticeSource, string> = {
+  sync: 'Some changes could not be synced to your account, and have been discarded.',
   events: 'Your calendar could not be saved to this device.',
   settings: 'Your settings could not be saved to this device.',
   appearance: 'The appearance choice could not be saved to this device.',
@@ -40,11 +41,16 @@ const MESSAGE: Record<NoticeSource, string> = {
 /**
  * Which failure gets to speak when more than one is outstanding.
  *
- * They fail together far more often than separately — the cause is the device, not the store —
- * so the strip states the costliest of them and **Retry retries all of them**. Stacking three
- * strips over the tab bar to say one thing three times would bury the board they are about.
+ * The three local ones fail together far more often than separately — the cause is the device,
+ * not the store — so the strip states the costliest of them and **Retry retries all of them**.
+ * Stacking three strips over the tab bar to say one thing three times would bury the board they
+ * are about.
+ *
+ * `sync` leads because it is the only one that is already final: the other three are a write
+ * that has not landed *yet*, and a discarded upload is a write that never will. It is also the
+ * only one with nothing to retry, so it is acknowledged rather than retried — see `NoticeHost`.
  */
-const ORDER: NoticeSource[] = ['events', 'settings', 'appearance'];
+const ORDER: NoticeSource[] = ['sync', 'events', 'settings', 'appearance'];
 
 /** Re-runs the write that failed, against whatever the store holds **now**. */
 type Retry = () => Promise<boolean>;
@@ -58,9 +64,13 @@ export interface NoticeStore {
    * The retry writes the store's current state rather than the payload that failed: between the
    * failure and the press the user may have deleted the very event that could not be saved, and
    * writing the stale array back would resurrect it.
+   *
+   * **Omitting the retry means there is genuinely nothing to try** — a `sync` upload the server
+   * refused outright is gone, and offering a button that would be refused again is worse than
+   * offering none. Such a notice is cleared by the reader acknowledging it, not by a success.
    */
-  report: (source: NoticeSource, retry: Retry) => void;
-  /** Called by a write that succeeded, so a failure that has since fixed itself stops showing. */
+  report: (source: NoticeSource, retry?: Retry) => void;
+  /** Called by a write that succeeded, or by the reader acknowledging one that cannot be retried. */
   clear: (source: NoticeSource) => void;
   /** Try every outstanding write again. The strip's one action. */
   retryAll: () => void;
@@ -74,8 +84,11 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
   // on screen does not depend on which closure will run when it is pressed.
   const retries = useRef(new Map<NoticeSource, Retry>());
 
-  const report = useCallback((source: NoticeSource, retry: Retry) => {
-    retries.current.set(source, retry);
+  const report = useCallback((source: NoticeSource, retry?: Retry) => {
+    // Deleting rather than leaving the old one is what keeps `retryAll` honest: a source that
+    // reports itself unretryable must not still be carrying a closure from an earlier failure.
+    if (retry === undefined) retries.current.delete(source);
+    else retries.current.set(source, retry);
     setPending((current) => (current.includes(source) ? current : [...current, source]));
   }, []);
 
@@ -124,15 +137,17 @@ export function useNotices(): NoticeStore {
  * rules out. It goes away when a retry succeeds, and not before.
  */
 export function NoticeHost() {
-  const { pending, retryAll } = useNotices();
+  const { pending, clear, retryAll } = useNotices();
   const showing = ORDER.find((source) => pending.includes(source));
   if (showing === undefined) return null;
 
-  return (
-    <Notice
-      message={MESSAGE[showing]}
-      tone="failure"
-      action={{ label: 'Retry', onPress: retryAll }}
-    />
-  );
+  // A discarded upload cannot be retried — the server refused the row, and it will refuse it
+  // again — so the one action it can offer is the reader saying they have read it. Every other
+  // source is a write that may well land on the next press.
+  const action =
+    showing === 'sync'
+      ? { label: 'Dismiss', onPress: () => clear('sync') }
+      : { label: 'Retry', onPress: retryAll };
+
+  return <Notice message={MESSAGE[showing]} tone="failure" action={action} />;
 }

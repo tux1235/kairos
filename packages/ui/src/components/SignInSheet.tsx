@@ -21,6 +21,17 @@ export interface SignInSheetProps {
   onEmailChange: (email: string) => void;
   onSendLink: () => void;
   onGoogle: () => void;
+  /**
+   * The code from that mail, held by the caller for the same reason the address is.
+   *
+   * Kept across a dismissal on purpose: the commonest way to need it is to leave the app, read
+   * the mail, and come back, and a sheet that emptied itself on the way out would be a sheet that
+   * threw the code away exactly when it was fetched.
+   */
+  code: string;
+  onCodeChange: (code: string) => void;
+  /** Redeem `code` for a session. Only reachable once a mail has gone out. */
+  onVerifyCode: () => void;
   /** A link has gone out to `email` and nothing has come back yet. */
   sent: boolean;
   /** A link is being sent, a browser is open, or a code is being exchanged. */
@@ -32,6 +43,17 @@ export interface SignInSheetProps {
 
 /**
  * Signing in (FR-1). Two routes, and neither is the recommended one.
+ *
+ * **The mail carries a link and a code, and until the code had somewhere to go only one of them
+ * worked.** A link hands off to the app through the browser, and on a phone that is several
+ * things agreeing — the mail client opening the right browser, the browser holding the PKCE
+ * verifier, the scheme reaching this app. Any of them can fail, and some mail providers spend the
+ * link on a scanner before the reader ever sees it. The code is the route that needs none of
+ * that, so the sheet grows a row for it the moment a mail goes out.
+ *
+ * **The row appears; it does not replace anything.** Making the code a second step would hide the
+ * Google route mid-task and put a mistyped address behind a Back — on a sheet whose whole argument
+ * is that the routes are peers and that a stray dismissal must not cost what was typed.
  *
  * **Both are quiet members, not one plate and one afterthought.** A loaded member here would
  * claim that one of the two is the answer, which Kairos has no grounds to claim: the routes cost
@@ -56,6 +78,9 @@ export function SignInSheet({
   onEmailChange,
   onSendLink,
   onGoogle,
+  code,
+  onCodeChange,
+  onVerifyCode,
   sent,
   busy,
   error = null,
@@ -77,14 +102,22 @@ export function SignInSheet({
           // saying which. The sentence names the problem; the recovery is already on screen.
           <Notice message={error} tone="failure" />
         ) : sent ? (
+          // It names the address because the commonest failure of a magic link is that it went
+          // somewhere the reader did not mean, and only they can see that. It names the code
+          // **without** saying where the row is: the strip docks below the form, so "below" would
+          // point the wrong way, and the row's own label says what it holds.
+          //
+          // No action on it any more, for the reason the failure strip has never had one: the way
+          // to try again is a button directly above, and it now says `Send another link` in as
+          // many words. Two controls for one action, twenty pixels apart and differently worded,
+          // is a reader working out whether they do the same thing.
           <Notice
-            message={`A sign-in link is on its way to ${email}. Open it on this phone.`}
-            action={{ label: 'Send again', onPress: onSendLink }}
+            message={`A sign-in link is on its way to ${email}. Open it on this phone, or type the code in the same mail.`}
           />
         ) : undefined
       }
     >
-      <Field label="Email" last>
+      <Field label="Email" last={!sent}>
         <TextField
           label="Email address"
           kind="email"
@@ -94,9 +127,43 @@ export function SignInSheet({
         />
       </Field>
 
+      {/* No placeholder, deliberately: the length is a project setting rather than a constant —
+          this one sends eight digits — and a greyed `123456` would be a promise about the shape
+          of the thing in the mail that the mail does not keep. */}
+      {sent ? (
+        <>
+          <Field label="Code from the mail" last>
+            <TextField
+              label="Sign-in code"
+              kind="code"
+              value={code}
+              onChange={onCodeChange}
+              // No `onCommit`: it fires on blur as well as on return, so tapping anywhere else
+              // would spend a half-typed code and answer with an error about a sign-in nobody
+              // asked for yet. The length varies, so there is nothing to submit on either — the
+              // button below is the only thing that says "this is the whole code".
+            />
+          </Field>
+
+          {/* Not `Sign in`, which is what the Settings row that opened this sheet is called —
+              two controls with one accessible name, both on screen at once, and a reader hearing
+              the same words for the thing that opens a form and the thing that submits it. The
+              grammar is `Continue with Google`'s, because this is the third way in and the
+              hairline below is what separates it from the second. */}
+          <View style={styles.route}>
+            <Button
+              label="Continue with this code"
+              variant="quiet"
+              disabled={busy || code.trim() === ''}
+              onPress={onVerifyCode}
+            />
+          </View>
+        </>
+      ) : null}
+
       <View style={styles.route}>
         <Button
-          label="Send a sign-in link"
+          label={sent ? 'Send another link' : 'Send a sign-in link'}
           variant="quiet"
           disabled={busy || email.trim() === ''}
           onPress={onSendLink}

@@ -6,8 +6,8 @@
  * provider sits above the shell, publishes a status, and lets every screen carry on drawing
  * whatever it drew before. That is also why it is a context rather than a hook each screen
  * calls: the Settings screen shows the account, `api.ts` needs the token and
- * `sync/connector.ts` will need the same one, and three independent reads would be three
- * sessions refreshing on three schedules.
+ * `sync/connector.ts` needs the same one, and three independent reads would be three sessions
+ * refreshing on three schedules.
  *
  * **Four statuses, and `unavailable` is not a failure.** A build with no Supabase project
  * configured (`supabase.ts`) can still run the calendar; it simply has nowhere to sign in to,
@@ -47,6 +47,15 @@ export type AuthAttempt = { ok: true } | { ok: false; error: string | null };
 
 export interface AuthStore {
   status: AuthStatus;
+  /**
+   * The client this session lives on — `null` in a build with no Supabase project.
+   *
+   * Published because the sync connector authenticates as *this* session and uploads through it
+   * (`sync/connector.ts`), and reaching for `supabaseClient()` there instead would be a second
+   * read of the module singleton that a test's injected client could not stand in for. It is the
+   * same object every consumer already shares, not a new one.
+   */
+  client: SupabaseClient | null;
   /** The signed-in account's address, from the session itself rather than from the server. */
   email: string | null;
   /**
@@ -65,6 +74,17 @@ export interface AuthStore {
   error: string | null;
   /** Sends a magic link. `ok` means the mail was accepted for delivery, not that anyone clicked it. */
   signInWithEmail: (email: string) => Promise<AuthAttempt>;
+  /**
+   * Redeems the code from that same mail. `ok` means there is a session now.
+   *
+   * **Its length is a project setting, not a constant** — this one issues 8 digits where
+   * Supabase documents 6, so nothing that builds the field to type it into may assume six
+   * boxes. See the implementation for the live sign-in that established that.
+   *
+   * The second way in, and on some mail providers the only working one — see the implementation
+   * for why a link is not always enough.
+   */
+  verifyEmailCode: (email: string, code: string) => Promise<AuthAttempt>;
   /** Opens Google in a browser and comes back. `ok` means there is a session now. */
   signInWithGoogle: () => Promise<AuthAttempt>;
   signOut: () => Promise<void>;
@@ -256,6 +276,50 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
     [client],
   );
 
+  /**
+   * Sign in with the code out of the magic-link mail rather than the link itself.
+   *
+   * **A link is not always enough, and that is not a theory.** On 2026-09-10 a live magic link
+   * came back `otp_expired` minutes after it was sent: Gmail's scanner follows URLs in mail and
+   * spends the single-use token before a human touches it. A code sitting in the body cannot be
+   * burned that way, because nothing follows it. `{{ .Token }}` in the Magic Link email template
+   * is what puts it there (#80) — without that dashboard edit the mail carries only a link and
+   * there is nothing for this to redeem.
+   *
+   * `verifyOtp` returns a session directly and needs no PKCE verifier, so this sits alongside
+   * `exchangeCodeForSession` rather than replacing it: the link still works wherever the mail is
+   * not scanned, and `onAuthStateChange` is what notices either of them landing.
+   *
+   * Both arguments are trimmed and the code is stripped of the spaces a grouped field invites —
+   * `1234 5678` is what people type and is not what the server will accept.
+   *
+   * **The code's length is a project setting, not a constant, and this project is not on the
+   * default.** A live sign-in on 2026-09-11 returned an **8**-digit code, where Supabase's own
+   * documentation says six. Nothing here assumes a length and nothing should: whatever builds the
+   * field to type it into must not be a fixed row of six boxes (#80), or it will be unable to
+   * accept the codes this project actually issues.
+   */
+  const verifyEmailCode = useCallback(
+    async (address: string, code: string): Promise<AuthAttempt> => {
+      if (client === null) return { ok: false, error: UNAVAILABLE };
+      setError(null);
+      setBusy(true);
+      try {
+        const { error: failure } = await client.auth.verifyOtp({
+          email: address.trim(),
+          token: code.replace(/\s+/g, ''),
+          type: 'email',
+        });
+        if (failure === null) return { ok: true };
+        setError(failure.message);
+        return { ok: false, error: failure.message };
+      } finally {
+        setBusy(false);
+      }
+    },
+    [client],
+  );
+
   const signInWithGoogle = useCallback(async (): Promise<AuthAttempt> => {
     if (client === null) return { ok: false, error: UNAVAILABLE };
     setError(null);
@@ -302,16 +366,29 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
   const store = useMemo<AuthStore>(
     () => ({
       status,
+      client,
       email: session?.user.email ?? null,
       userId: session?.user.id ?? null,
       profile,
       busy,
       error,
       signInWithEmail,
+      verifyEmailCode,
       signInWithGoogle,
       signOut,
     }),
-    [status, session, profile, busy, error, signInWithEmail, signInWithGoogle, signOut],
+    [
+      status,
+      client,
+      session,
+      profile,
+      busy,
+      error,
+      signInWithEmail,
+      verifyEmailCode,
+      signInWithGoogle,
+      signOut,
+    ],
   );
 
   return <AuthContext.Provider value={store}>{children}</AuthContext.Provider>;

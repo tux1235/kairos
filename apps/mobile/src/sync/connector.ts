@@ -8,12 +8,10 @@
  * (`0002_rls_policies.sql`) finally evaluates it — the replication connection bypasses RLS, the
  * write path does not.
  *
- * **Nothing constructs this yet, on purpose.** `fetchCredentials` needs a Supabase session and
- * nothing in `apps/mobile` creates one — that is
- * [#73](https://github.com/tux1235/kairos/issues/73), the auth session. Until it lands there is
- * no `auth.user_id()`, every stream's parameter query matches nothing, and connecting would sync
- * an empty database down over the local one. `system.ts` therefore opens the database and does
- * not call `connect`.
+ * **`calendar-events.ts` constructs it, and only while somebody is signed in.** Connecting
+ * without a session would give every stream's parameter query no `auth.user_id()` to match, and
+ * PowerSync would faithfully replicate that empty result set down over whatever is on the device.
+ * `system.ts` therefore still only *opens* the database; the connection is tied to the session.
  */
 import type {
   AbstractPowerSyncDatabase,
@@ -25,11 +23,24 @@ import { UpdateType } from '@powersync/react-native';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 /**
- * The instance this device syncs with. Public by design — it identifies the project, it is not a
- * secret, and the session token is what actually authorises anything (SSD §12.2). Supplied by
- * the environment rather than committed, so a staging instance is a config change.
+ * The instance this device syncs with, or `undefined` in a build configured without one.
+ *
+ * Public by design — it identifies the project, it is not a secret, and the session token is what
+ * actually authorises anything (SSD §12.2). Supplied by the environment rather than committed, so
+ * a staging instance is a config change.
+ *
+ * **A missing endpoint is a supported state, not a failure**, the same way `supabaseClient()`
+ * answering null is: the calendar runs locally on a build that has nowhere to sync to. Callers
+ * ask before connecting; `fetchCredentials` throwing below is the case where something already
+ * connected and the variable has since gone, which is a misconfiguration worth hearing about.
+ *
+ * Read through a function rather than captured once at module load so the suite can set it. Metro
+ * inlines `process.env.EXPO_PUBLIC_*` literally at build time, so on a device this is a constant
+ * either way.
  */
-const ENDPOINT = process.env.EXPO_PUBLIC_POWERSYNC_URL;
+export function syncEndpoint(): string | undefined {
+  return process.env.EXPO_PUBLIC_POWERSYNC_URL;
+}
 
 /**
  * Postgres error classes that will never succeed on a retry.
@@ -71,7 +82,8 @@ export function createConnector({
      * second identity and quietly decouple the two.
      */
     async fetchCredentials(): Promise<PowerSyncCredentials | null> {
-      if (ENDPOINT === undefined) {
+      const endpoint = syncEndpoint();
+      if (endpoint === undefined) {
         throw new Error('EXPO_PUBLIC_POWERSYNC_URL is not set; see infra/powersync/README.md');
       }
       const { data, error } = await supabase.auth.getSession();
@@ -79,7 +91,7 @@ export function createConnector({
       // No session is not an error: a signed-out device syncs nothing and must not be told it
       // failed. Returning null leaves PowerSync disconnected and quiet.
       if (data.session === null) return null;
-      return { endpoint: ENDPOINT, token: data.session.access_token };
+      return { endpoint, token: data.session.access_token };
     },
 
     /**
