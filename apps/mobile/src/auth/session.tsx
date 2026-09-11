@@ -64,6 +64,13 @@ export interface AuthStore {
   error: string | null;
   /** Sends a magic link. `ok` means the mail was accepted for delivery, not that anyone clicked it. */
   signInWithEmail: (email: string) => Promise<AuthAttempt>;
+  /**
+   * Redeems the six-digit code from that same mail. `ok` means there is a session now.
+   *
+   * The second way in, and on some mail providers the only working one — see the implementation
+   * for why a link is not always enough.
+   */
+  verifyEmailCode: (email: string, code: string) => Promise<AuthAttempt>;
   /** Opens Google in a browser and comes back. `ok` means there is a session now. */
   signInWithGoogle: () => Promise<AuthAttempt>;
   signOut: () => Promise<void>;
@@ -255,6 +262,44 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
     [client],
   );
 
+  /**
+   * Sign in with the code out of the magic-link mail rather than the link itself.
+   *
+   * **A link is not always enough, and that is not a theory.** On 2026-09-10 a live magic link
+   * came back `otp_expired` minutes after it was sent: Gmail's scanner follows URLs in mail and
+   * spends the single-use token before a human touches it. A code sitting in the body cannot be
+   * burned that way, because nothing follows it. `{{ .Token }}` in the Magic Link email template
+   * is what puts it there (#80) — without that dashboard edit the mail carries only a link and
+   * there is nothing for this to redeem.
+   *
+   * `verifyOtp` returns a session directly and needs no PKCE verifier, so this sits alongside
+   * `exchangeCodeForSession` rather than replacing it: the link still works wherever the mail is
+   * not scanned, and `onAuthStateChange` is what notices either of them landing.
+   *
+   * Both arguments are trimmed and the code is stripped of the spaces a six-digit field invites —
+   * `123 456` is what people type and is not what the server will accept.
+   */
+  const verifyEmailCode = useCallback(
+    async (address: string, code: string): Promise<AuthAttempt> => {
+      if (client === null) return { ok: false, error: UNAVAILABLE };
+      setError(null);
+      setBusy(true);
+      try {
+        const { error: failure } = await client.auth.verifyOtp({
+          email: address.trim(),
+          token: code.replace(/\s+/g, ''),
+          type: 'email',
+        });
+        if (failure === null) return { ok: true };
+        setError(failure.message);
+        return { ok: false, error: failure.message };
+      } finally {
+        setBusy(false);
+      }
+    },
+    [client],
+  );
+
   const signInWithGoogle = useCallback(async (): Promise<AuthAttempt> => {
     if (client === null) return { ok: false, error: UNAVAILABLE };
     setError(null);
@@ -307,10 +352,21 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
       busy,
       error,
       signInWithEmail,
+      verifyEmailCode,
       signInWithGoogle,
       signOut,
     }),
-    [status, session, profile, busy, error, signInWithEmail, signInWithGoogle, signOut],
+    [
+      status,
+      session,
+      profile,
+      busy,
+      error,
+      signInWithEmail,
+      verifyEmailCode,
+      signInWithGoogle,
+      signOut,
+    ],
   );
 
   return <AuthContext.Provider value={store}>{children}</AuthContext.Provider>;
