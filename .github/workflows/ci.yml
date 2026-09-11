@@ -49,6 +49,40 @@ jobs:
       - name: Bundle the web target
         run: pnpm --filter @kairos/mobile build:web
 
+  migration-drift:
+    name: migration drift (packages/db, #75)
+    runs-on: ubuntu-latest
+    # Live-database drift only means something on main, not on an unmerged PR.
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --filter @kairos/db build
+
+      # No staging environment has ever existed (PROJECT.md), so there is nothing to check drift
+      # against yet — this step becomes real the day STAGING_DATABASE_URL is added as a repo
+      # secret pointing at a direct Postgres connection (not the Supabase REST URL/anon key).
+      - name: Check for migrations on main not yet applied to the configured environment
+        if: ${{ env.STAGING_DATABASE_URL != '' }}
+        env:
+          DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+        run: pnpm --filter @kairos/db migrate:status -- --check
+
+      - name: No environment configured to check drift against
+        if: ${{ env.STAGING_DATABASE_URL == '' }}
+        env:
+          STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
+        run: echo "::warning::STAGING_DATABASE_URL is not set — migration drift cannot be checked against any environment. See issue #75."
+
   contracts-changed:
     name: contract change notice
     runs-on: ubuntu-latest
