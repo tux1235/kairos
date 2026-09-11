@@ -17,15 +17,21 @@
  * a frame drawn on the wrong Monday moves under the reader. The device's zone is synchronous —
  * there is no read to wait for and so no gate to justify.
  *
- * **Where the signed-in user's `home_tz` will come from.** `resolve` below is the whole seam.
- * `GET /v1/me` carries the account's zone (SSD §5, `user.home_tz`), and when that endpoint is
- * ratified and an auth session exists to call it with, this provider grows a fetch and a piece
- * of state and no consumer moves. Today there is neither — the endpoint is an unmerged proposal
- * against a frozen contract and `apps/mobile` holds no session — so the phone's own zone is the
- * answer, which is a better one than a foreign city either way.
+ * **The signed-in account's zone wins, and the phone's is the answer until it arrives.**
+ * `GET /v1/me` carries `user.home_tz` (SSD §5) and `AuthProvider` already fetches it, so this
+ * provider reads the profile rather than fetching anything itself — one session, one request, the
+ * reason both are contexts. The account's zone is the one the reader chose; the phone's is where
+ * the reader happens to be standing, and for somebody abroad those are different questions. The
+ * Settings screen has shown them as two rows since P1 and they can now genuinely differ.
+ *
+ * **Nothing is gated on the profile.** It arrives a moment after the session does, and a calendar
+ * that drew nothing until then would be held up by a feature the reader may never use — the same
+ * argument `_layout.tsx` makes for `AuthProvider` itself. So the board is drawn in the phone's
+ * zone and redrawn if the account's turns out to differ, which for almost everybody it does not.
  */
 import { createContext, useContext } from 'react';
 import type { ReactNode } from 'react';
+import { useAuth } from './auth/session';
 
 /**
  * The phone's IANA zone.
@@ -37,17 +43,52 @@ export function deviceTimeZone(): string {
   return Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
+/**
+ * Whether a zone can actually be read in.
+ *
+ * `home_tz` is a `text` column. This client writes a real IANA id into it at first sign-in, but
+ * the row is the account's own and RLS lets the account update it, so the string coming back is
+ * not one this app has necessarily produced. **Every grid the board builds passes the zone to
+ * `Intl`, which throws on an unknown one** — so one bad value would not misdraw the calendar, it
+ * would take the calendar down. Falling back to the phone is the same answer as being signed out.
+ */
+function usable(zone: string | null | undefined): zone is string {
+  if (typeof zone !== 'string' || zone === '') return false;
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone: zone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 const HomeTimeZoneContext = createContext<string | null>(null);
 
 export interface HomeTimeZoneProviderProps {
   children: ReactNode;
-  /** Overrides the device's zone. Only tests pass it, to start from a known one. */
+  /**
+   * The zone, outright. Only tests pass it, to pin one so a suite does not move with the machine
+   * it runs on — and because it is a pin rather than a starting point it also stands in for the
+   * account, which is what lets a tree be mounted without an `AuthProvider` over it.
+   */
   initial?: string;
 }
 
 export function HomeTimeZoneProvider({ children, initial }: HomeTimeZoneProviderProps) {
+  // Split rather than branched inside one component, so a pinned tree never calls `useAuth` and
+  // so the hook below is never conditional.
+  if (initial !== undefined) {
+    return <HomeTimeZoneContext.Provider value={initial}>{children}</HomeTimeZoneContext.Provider>;
+  }
+  return <ResolvedHomeTimeZone>{children}</ResolvedHomeTimeZone>;
+}
+
+/** The shell's own resolution: the account's zone if there is one, else this phone's. */
+function ResolvedHomeTimeZone({ children }: { children: ReactNode }) {
+  const { profile } = useAuth();
+  const account = profile?.home_tz;
   return (
-    <HomeTimeZoneContext.Provider value={initial ?? deviceTimeZone()}>
+    <HomeTimeZoneContext.Provider value={usable(account) ? account : deviceTimeZone()}>
       {children}
     </HomeTimeZoneContext.Provider>
   );

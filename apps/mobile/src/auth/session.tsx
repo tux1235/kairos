@@ -13,9 +13,10 @@
  * configured (`supabase.ts`) can still run the calendar; it simply has nowhere to sign in to,
  * and saying so is more honest than a sign-in button that cannot work.
  *
- * What is deliberately *not* here: `home_tz`. This provider fetches the profile that carries it,
- * because `/v1/me` is the call that proves the token is attached, but wiring that zone into
- * `HomeTimeZoneProvider` is its own issue and moves no consumer here.
+ * `home_tz` is not read here either, but it is now read *from* here: this provider fetches the
+ * profile that carries it — `/v1/me` is the call that proves the token is attached — and
+ * `HomeTimeZoneProvider`, mounted directly inside, takes the zone off it. One session, one
+ * request, which is the whole reason both are contexts.
  */
 import {
   createContext,
