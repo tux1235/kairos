@@ -1,6 +1,20 @@
-import { StyleSheet, TextInput } from 'react-native';
+import { Platform, StyleSheet, TextInput } from 'react-native';
+import type { TextStyle } from 'react-native';
 import { useColour } from '../theme';
 import { typography } from '../tokens';
+
+/**
+ * Tabular figures, on every target — `Text`'s own fork, for the one input that holds digits.
+ *
+ * The Tabular Rule is written about times, and a one-time code is not one. The reason behind it
+ * is the same though, and here it is sharper: the reader is copying a run of digits off a mail
+ * and checking it against what they have typed, and proportional figures make `11111111` and
+ * `1111111` the same length by eye.
+ */
+const TABULAR: TextStyle = Platform.select({
+  web: { fontVariantNumeric: 'tabular-nums' } as TextStyle,
+  default: { fontVariant: ['tabular-nums'] },
+});
 
 export interface TextFieldProps {
   /** The accessible name. The visible label is the `Field` row this sits in. */
@@ -18,8 +32,14 @@ export interface TextFieldProps {
    * autocapitalisation and autocorrection a phone otherwise applies — an address is not a
    * sentence, and iOS capitalising the first letter of one produces a sign-in that fails with no
    * visible reason.
+   *
+   * `code` is a one-time sign-in code: a number pad rather than a keyboard, nothing corrected,
+   * and `one-time-code` so the phone offers the digits it has just seen arrive rather than
+   * making somebody hold them in their head while they switch apps. **Its length is not fixed** —
+   * it is a project setting, and this one currently sends eight — so it is one field that takes a
+   * numeric string, never a row of boxes sized to a guess.
    */
-  kind?: 'text' | 'email';
+  kind?: 'text' | 'email' | 'code';
   /**
    * The value was committed: focus left the field, or the return key was pressed.
    *
@@ -63,17 +83,34 @@ export function TextField({
       placeholderTextColor={colour.textMuted}
       selectionColor={colour.accent}
       cursorColor={colour.accent}
-      keyboardType={kind === 'email' ? 'email-address' : 'default'}
-      autoCapitalize={kind === 'email' ? 'none' : 'sentences'}
-      autoCorrect={kind !== 'email'}
-      autoComplete={kind === 'email' ? 'email' : 'off'}
+      keyboardType={KEYBOARD[kind]}
+      autoCapitalize={kind === 'text' ? 'sentences' : 'none'}
+      autoCorrect={kind === 'text'}
+      autoComplete={AUTOCOMPLETE[kind]}
       multiline={multiline}
       onBlur={onCommit}
       onSubmitEditing={onCommit}
-      style={[styles.input, multiline && styles.multiline, { color: colour.text }]}
+      style={[
+        styles.input,
+        multiline && styles.multiline,
+        kind === 'code' && TABULAR,
+        { color: colour.text },
+      ]}
     />
   );
 }
+
+const KEYBOARD = {
+  text: 'default',
+  email: 'email-address',
+  code: 'number-pad',
+} as const;
+
+const AUTOCOMPLETE = {
+  text: 'off',
+  email: 'email',
+  code: 'one-time-code',
+} as const;
 
 const styles = StyleSheet.create({
   input: {

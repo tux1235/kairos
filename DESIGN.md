@@ -450,7 +450,10 @@ rather than inside a box, and **knows what kind of thing it holds** — one `kin
 three passthroughs, because the keyboard, the autocapitalisation and the autocorrection always
 move together and a caller choosing them separately is a caller who gets two of them right. An
 `email` field turns all three off: an address is not a sentence, and a phone capitalising the
-first letter of one produces a sign-in that fails with nothing on screen to say why. It also
+first letter of one produces a sign-in that fails with nothing on screen to say why. A `code` field
+is the third kind: a number pad, nothing corrected, `one-time-code` autofill, and tabular figures —
+the one input in the product that borrows The Tabular Rule, because its reader is checking digits
+against digits rather than reading a time. It also
 themes the two browser surfaces a form cannot leave at their defaults: **the caret and selection take the cord** — the closest thing this world has to a live
 cursor, and the one place the accent is not about _now_ — and the placeholder takes `textMuted`,
 an asserted token, rather than the platform grey that is chosen against a white page and fails on
@@ -502,11 +505,41 @@ row without the composition changing. The hairline is the point as much as the a
 modality is for. It is also the only construction that keeps a text input, two actions and a
 transient "check your mail" state off a Settings screen whose every other row is a reading.
 
+**The mail carries a link and a code, and the sheet grew a row for the code once the link proved
+not to be enough.** A link is several things agreeing — the mail client opening the right browser,
+the browser still holding the PKCE verifier, the scheme reaching this app — and some providers
+spend it on a scanner before the reader ever sees it. So `CODE FROM THE MAIL` appears under
+`EMAIL` the moment a mail goes out, with `Continue with this code` beneath it, and everything that
+was already on the sheet stays exactly where it was. **A second step was the obvious shape and the
+wrong one:** it would hide the Google route in the middle of a task on a sheet whose whole argument
+is that the routes are peers, and put a mistyped address behind a Back. The hairline still divides
+the two routes, so the code row reads as the tail of the email one rather than as a third peer —
+which is what it is.
+
+**The code field is one field, never a row of digit boxes.** The length is a project setting rather
+than a constant, and this project currently mails **eight** digits, not the six every OTP component
+on the internet draws. Boxes sized to a guess become unfillable the day somebody changes the
+setting, so `TextField` grew a `code` kind instead — number pad, nothing corrected,
+`one-time-code` so the phone offers the digits it just saw arrive, and tabular figures because the
+reader is checking a run of digits against a mail and proportional ones make `11111111` and
+`1111111` the same length by eye. It carries **no placeholder**: a greyed `123456` would be a
+promise about the shape of the thing in the mail that the mail does not keep.
+
+**The strip lost its `Send again`.** It was always a second copy of the button above it, and once
+that button reads `Send another link` in as many words, two controls for one action twenty pixels
+apart is a reader working out whether they do the same thing — the rule the failure configuration
+has followed from the start. The code's own control is `Continue with this code` and not `Sign in`,
+because `Sign in` is what the Settings row that opened the sheet is called: one accessible name for
+the thing that opens a form and the thing that submits it is the kind of collision NFR-6 exists to
+catch.
+
 The strip above the footer is the `Notice`, in both of its configurations and never in both at
 once: a failure states what went wrong in `danger` ink **with no action on it**, because both ways
 to try again are the two buttons directly above and a Retry there could not say which it meant; a
 sent link is the quiet one, and it **names the address it went to**, because the commonest failure
-of a magic link is that it went somewhere the reader did not mean and only they can see that.
+of a magic link is that it went somewhere the reader did not mean and only they can see that. It
+names the code too, and deliberately does **not** say where the row is — the strip docks below the
+form, so "below" would point the wrong way and the row's own label already says what it holds.
 
 **Nothing here gates the calendar.** The sheet dismisses to a working local calendar in every
 state, including the ones where signing in failed — anonymous local-only use is a supported way to
