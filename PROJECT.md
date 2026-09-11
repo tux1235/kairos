@@ -26,10 +26,20 @@ the same day, and the client code is not what is failing**: the project, the ano
 the magic-link mail all check out, while three pieces of _configuration_ do not
 ([#80](https://github.com/tux1235/kairos/issues/80),
 [#81](https://github.com/tux1235/kairos/issues/81),
-[#82](https://github.com/tux1235/kairos/issues/82) — the last is a credential in a client env var
-and should be read first). What is left of the exit: **finish that live run** once #80's two
-dashboard steps are done, and wire `home_tz`, which is still the phone's zone rather than the
-account's.
+[#82](https://github.com/tux1235/kairos/issues/82)). **#81 and #82 are closed** — the PowerSync
+variable now holds an `https://…journeyapps.com` instance URL with no credentials in it (verified
+by shape 2026-09-11). What is left of the exit: **finish that live run** once #80 is done, and wire
+`home_tz`, which is still the phone's zone rather than the account's.
+
+**#80 is now split, and only its cheap half is actionable.** The redirect allowlist —
+`kairos://auth/callback`, plus `exp://**/--/auth/callback` for a dev client and a Site URL that is
+not `localhost` — is a two-minute dashboard edit and is what magic-link sign-in actually waits on.
+**Google is deferred by the owner (2026-09-11): the OAuth client has to be created under the
+company account, which is not available yet.** A Google Cloud project's credentials belong to the
+project rather than to the person who made it, so making one under a personal account now and
+handing it over later would work — the owner's call is to wait rather than to migrate. **Apple is
+deferred too** and for a stronger reason: iOS has never compiled here once. Neither blocks the
+dogfood, which is magic-link and Android; both block a store submission.
 
 **P2 exit** (SSD §10, and it gates everything downstream) is **dogfooding** — the whole team on
 Kairos as their only calendar for a week, NFR-1/NFR-2 met on a mid-range Android — **not** issue
@@ -47,7 +57,8 @@ sign-in handover and the default calendar, 24 new tests. **What it has never don
 the live instance**, because `EXPO_PUBLIC_POWERSYNC_URL` still holds the wrong value
 ([#82](https://github.com/tux1235/kairos/issues/82)) and no build carrying any of this exists yet.
 **The critical path is therefore no longer code — it is a build, a device and three config
-items** (#80, #82, and the PowerSync instance URL).
+items** — and of those only #80's redirect allowlist is still open, Google and Apple being
+deferred (see above).
 
 **Still open from P0:** GitHub labels/milestones and branch protection unapplied; competitor
 research (3 apps each, human task); ADR-001/002/004 written but **not ratified**.
@@ -222,7 +233,10 @@ is not in FR-6** (SSD §5.1).
    actual gap — nothing calls `signInWithOtp`/`signInWithOAuth` to _create_ a token — is
    `apps/mobile`, opened as [#73](https://github.com/tux1235/kairos/issues/73) rather than crossed
    into. **Apple Sign-In is _not_ "the same story, provider already configured"** — it is off too, and it
-   is mandatory for the App Store once any social login ships (#80).
+   is mandatory for the App Store once any social login ships (#80). **2026-09-11: Google and Apple
+   are both deferred by the owner** — Google until a company Google account exists to own the Cloud
+   project, Apple until iOS compiles at all. The redirect allowlist is the only part of #80 the
+   dogfood needs.
 2. ~~`[P1][NFR-10]` **Apply `0002` + `0003` to the live project.**~~ **Done 2026-09-10**, `0001`
    applied too since the database was empty. Verified by query: 6 tables, 4 indexes, RLS on all
    six, 11 policies, the `0003` trigger. RLS enforcing. (Backfilling this into #75's tracking
@@ -477,7 +491,9 @@ entry, or confirmation it's the identical root cause.
   wired to Supabase rather than the fixture store (401 with no bearer, 502 on a junk token).
   **Still unproven:** the code exchange, the first-sign-in `app_user` row against live RLS, and
   `GET /v1/me` with a real token. All three are blocked on getting a session; none is blocked on
-  the client code.
+  the client code. **2026-09-11: the session will arrive by magic link, not Google** — Google is
+  deferred until a company account can own the Cloud project (see Current phase), so the redirect
+  allowlist plus `{{ .Token }}` in the mail template is the whole path to a live session.
 
   Three things stand in the way, each filed: `kairos://auth/callback` is **not allowlisted** and
   **Google and Apple are not enabled** ([#80](https://github.com/tux1235/kairos/issues/80));
