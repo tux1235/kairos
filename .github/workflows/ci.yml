@@ -81,7 +81,8 @@ jobs:
         if: ${{ env.STAGING_DATABASE_URL == '' }}
         env:
           STAGING_DATABASE_URL: ${{ secrets.STAGING_DATABASE_URL }}
-        run: echo "::warning::STAGING_DATABASE_URL is not set — migration drift cannot be checked against any environment. See issue #75."
+        run: |
+          echo "::warning::STAGING_DATABASE_URL is not set - migration drift cannot be checked against any environment. See issue #75."
 
   contracts-changed:
     name: contract change notice
