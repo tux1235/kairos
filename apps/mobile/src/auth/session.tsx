@@ -65,7 +65,11 @@ export interface AuthStore {
   /** Sends a magic link. `ok` means the mail was accepted for delivery, not that anyone clicked it. */
   signInWithEmail: (email: string) => Promise<AuthAttempt>;
   /**
-   * Redeems the six-digit code from that same mail. `ok` means there is a session now.
+   * Redeems the code from that same mail. `ok` means there is a session now.
+   *
+   * **Its length is a project setting, not a constant** — this one issues 8 digits where
+   * Supabase documents 6, so nothing that builds the field to type it into may assume six
+   * boxes. See the implementation for the live sign-in that established that.
    *
    * The second way in, and on some mail providers the only working one — see the implementation
    * for why a link is not always enough.
