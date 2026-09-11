@@ -25,7 +25,14 @@ function fakeSupabase(signedIn = false) {
   const session = signedIn
     ? { access_token: 'stored-token', refresh_token: 'r', expires_at: 1, user: USER }
     : null;
-  const calls = { otp: [] as string[], oauth: 0, signOuts: 0 };
+  const calls = {
+    otp: [] as string[],
+    verified: [] as { email: string; token: string; type: string }[],
+    oauth: 0,
+    signOuts: 0,
+  };
+  /** Set by the one test about a code the project refuses. */
+  const failures = { verify: null as string | null };
 
   const client = {
     auth: {
@@ -37,6 +44,11 @@ function fakeSupabase(signedIn = false) {
       stopAutoRefresh: async () => {},
       async signInWithOtp(args: { email: string }) {
         calls.otp.push(args.email);
+        return { data: {}, error: null };
+      },
+      async verifyOtp(args: { email: string; token: string; type: string }) {
+        calls.verified.push(args);
+        if (failures.verify !== null) return { data: {}, error: { message: failures.verify } };
         return { data: {}, error: null };
       },
       async signInWithOAuth() {
@@ -60,7 +72,7 @@ function fakeSupabase(signedIn = false) {
     },
   };
 
-  return { client: client as unknown as SupabaseClient, calls };
+  return { client: client as unknown as SupabaseClient, calls, failures };
 }
 
 /** The Settings screen at phone width, against a given project — or against none. */
@@ -182,5 +194,83 @@ describe('the sign-in sheet', () => {
     // The one way to fix a mistyped address is to open the sheet again and correct it, which
     // needs the address to still be there.
     expect(emailInput().value).toBe('dev@kairos.app');
+  });
+});
+
+/**
+ * The code out of the mail (#80).
+ *
+ * `verifyEmailCode` existed for a session with nothing calling it: the project was configured to
+ * mail a code and the app had nowhere to type one, so the whole route was unreachable from the
+ * interface. These pin the wiring — that the code goes to the project with the address it belongs
+ * to, and what the screen does once it is spent.
+ */
+describe('signing in with the code instead of the link', () => {
+  /** Open the sheet, type an address, and send — the state the code row appears in. */
+  async function sendLink(project: ReturnType<typeof fakeSupabase>) {
+    fireEvent.click(button('Sign in'));
+    fireEvent.change(emailInput(), { target: { value: 'dev@kairos.app' } });
+    fireEvent.click(button('Send a sign-in link'));
+    await waitFor(() => expect(project.calls.otp).toEqual(['dev@kairos.app']));
+    return screen.getByLabelText('Sign-in code') as HTMLInputElement;
+  }
+
+  it('redeems the code against the address it was sent to', async () => {
+    // Supabase verifies the pair, not the code alone. Sending the untrimmed field would refuse a
+    // perfectly good code because somebody's keyboard put a space after their address.
+    const project = fakeSupabase();
+    renderSettings(project.client);
+    const code = await sendLink(project);
+
+    fireEvent.change(code, { target: { value: '12345678' } });
+    fireEvent.click(button('Continue with this code'));
+
+    // `type: 'email'` and not `magiclink`: the two are different grants, and the one the mail's
+    // `{{ .Token }}` carries is this one. The wrong type refuses a code that is perfectly valid.
+    await waitFor(() =>
+      expect(project.calls.verified).toEqual([
+        { email: 'dev@kairos.app', token: '12345678', type: 'email' },
+      ]),
+    );
+  });
+
+  it('closes the sheet once the code has worked, because there is a session now', async () => {
+    // Unlike the link, which comes back through a deep link this screen is no longer on top of.
+    const project = fakeSupabase();
+    renderSettings(project.client);
+    const code = await sendLink(project);
+
+    fireEvent.change(code, { target: { value: '12345678' } });
+    fireEvent.click(button('Continue with this code'));
+
+    await waitFor(() => expect(screen.queryByLabelText('Sign-in code')).toBeNull());
+  });
+
+  it('stays open and says why when the project refuses it', async () => {
+    const project = fakeSupabase();
+    project.failures.verify = 'Token has expired or is invalid';
+    renderSettings(project.client);
+    const code = await sendLink(project);
+
+    fireEvent.change(code, { target: { value: '00000000' } });
+    fireEvent.click(button('Continue with this code'));
+
+    expect(await screen.findByText('Token has expired or is invalid')).toBeTruthy();
+    // A code typed one digit wrong is corrected in the row it was typed in, not by starting over.
+    expect(screen.getByLabelText('Sign-in code')).toBeTruthy();
+  });
+
+  it('clears a spent code when another link is sent', async () => {
+    // The old code belongs to the old mail. Left in the row, it invites a press that answers with
+    // a refusal the reader will read as the *new* mail not having worked.
+    const project = fakeSupabase();
+    renderSettings(project.client);
+    const code = await sendLink(project);
+    fireEvent.change(code, { target: { value: '12345678' } });
+
+    fireEvent.click(button('Send another link'));
+
+    await waitFor(() => expect(project.calls.otp).toHaveLength(2));
+    expect((screen.getByLabelText('Sign-in code') as HTMLInputElement).value).toBe('');
   });
 });

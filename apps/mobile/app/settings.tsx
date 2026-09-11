@@ -77,6 +77,10 @@ export default function SettingsScreen() {
   // The address lives here rather than in the sheet, so a dismissed sheet does not throw away
   // what was typed into it — the one way to fix a mistyped address is to open it again.
   const [signInEmail, setSignInEmail] = useState('');
+  // The code out of that mail, held here for the same reason and more sharply: reading it means
+  // leaving the app for the mail client and coming back, and a sheet that owned it would empty
+  // itself on the way out — exactly when it had just been fetched.
+  const [signInCode, setSignInCode] = useState('');
   // Whether a link has gone out on this attempt. Cleared when the sheet closes, because the
   // strip is about what just happened and not about the account.
   const [linkSent, setLinkSent] = useState(false);
@@ -288,7 +292,24 @@ export default function SettingsScreen() {
         onEmailChange={setSignInEmail}
         onSendLink={() => {
           setLinkSent(false);
+          // The old code belongs to the old mail. Leaving it in the row would invite somebody to
+          // press Sign in on a code that has just been superseded and read the refusal as the new
+          // mail not having worked.
+          setSignInCode('');
           void auth.signInWithEmail(signInEmail.trim()).then((attempt) => setLinkSent(attempt.ok));
+        }}
+        code={signInCode}
+        onCodeChange={setSignInCode}
+        onVerifyCode={() => {
+          // A code that works is a session, so the sheet's work is done — the same reason Google
+          // closes it. The link route cannot do this: it comes back through a deep link that this
+          // screen is not on top of by then.
+          void auth.verifyEmailCode(signInEmail.trim(), signInCode).then((attempt) => {
+            if (!attempt.ok) return;
+            setSignInCode('');
+            setLinkSent(false);
+            setSigningIn(false);
+          });
         }}
         onGoogle={() => {
           setLinkSent(false);

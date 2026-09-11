@@ -20,22 +20,26 @@ afterEach(cleanup);
 
 interface Overrides {
   email?: string;
+  code?: string;
   sent?: boolean;
   busy?: boolean;
   error?: string | null;
   onSendLink?: () => void;
   onGoogle?: () => void;
+  onVerifyCode?: () => void;
   onDismiss?: () => void;
 }
 
 function renderSheet(overrides: Overrides = {}) {
   const props = {
     email: '',
+    code: '',
     sent: false,
     busy: false,
     error: null,
     onSendLink: vi.fn(),
     onGoogle: vi.fn(),
+    onVerifyCode: vi.fn(),
     onDismiss: vi.fn(),
     ...overrides,
   };
@@ -47,6 +51,9 @@ function renderSheet(overrides: Overrides = {}) {
       onEmailChange={() => {}}
       onSendLink={props.onSendLink}
       onGoogle={props.onGoogle}
+      code={props.code}
+      onCodeChange={() => {}}
+      onVerifyCode={props.onVerifyCode}
       sent={props.sent}
       busy={props.busy}
       error={props.error}
@@ -90,12 +97,23 @@ describe('SignInSheet', () => {
     expect(button('Continue with Google').getAttribute('aria-disabled')).toBe('true');
   });
 
-  it('says where a sent link went, and offers to send it again', () => {
-    const props = renderSheet({ email: 'dev@kairos.app', sent: true });
+  it('says where a sent link went, and that the same mail carries a code', () => {
+    // The address, because the commonest failure of a magic link is that it went somewhere the
+    // reader did not mean and only they can see that. The code, because a reader who never learns
+    // the mail has one will sit waiting for a link that a scanner may already have spent.
+    renderSheet({ email: 'dev@kairos.app', sent: true });
 
     expect(screen.getByText(/on its way to dev@kairos\.app/)).toBeTruthy();
+    expect(screen.getByText(/code in the same mail/)).toBeTruthy();
+  });
 
-    fireEvent.click(button('Send again'));
+  it('leaves resending to the button above the strip, rather than a second copy on it', () => {
+    // The same rule the failure strip has always followed. Two controls for one action, twenty
+    // pixels apart and differently worded, is a reader working out whether they do the same thing.
+    const props = renderSheet({ email: 'dev@kairos.app', sent: true });
+
+    expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
+    fireEvent.click(button('Send another link'));
     expect(props.onSendLink).toHaveBeenCalledTimes(1);
   });
 
@@ -134,5 +152,64 @@ describe('SignInSheet', () => {
     // visible reason, which is the whole point of the field knowing what it holds.
     expect(input.getAttribute('autocapitalize')).toBe('none');
     expect(input.getAttribute('autocomplete')).toBe('email');
+  });
+});
+
+/**
+ * The code out of the mail (#80).
+ *
+ * The link and the code arrive together and only one of them had anywhere to go. A link is
+ * several things agreeing — the mail client opening the right browser, the browser holding the
+ * PKCE verifier, the scheme reaching this app — and some providers spend it on a scanner before
+ * the reader sees it. These pin the row that makes the other half reachable.
+ */
+describe('SignInSheet, the code', () => {
+  it('is not there until there is a mail to take it from', () => {
+    // A row asking for a code nobody has been sent is a form asking a question with no answer.
+    renderSheet({ email: 'dev@kairos.app' });
+
+    expect(screen.queryByLabelText('Sign-in code')).toBeNull();
+  });
+
+  it('appears the moment one goes out, without taking the routes away', () => {
+    // Not a second step: hiding Google mid-task would undo the sheet's whole argument that the
+    // two routes are peers, and it would put a mistyped address behind a Back.
+    renderSheet({ email: 'dev@kairos.app', sent: true });
+
+    expect(screen.getByLabelText('Sign-in code')).toBeTruthy();
+    expect(button('Continue with Google')).toBeTruthy();
+    expect(button('Send another link')).toBeTruthy();
+  });
+
+  it('redeems what was typed', () => {
+    const props = renderSheet({ email: 'dev@kairos.app', sent: true, code: '12345678' });
+
+    fireEvent.click(button('Continue with this code'));
+
+    expect(props.onVerifyCode).toHaveBeenCalledTimes(1);
+  });
+
+  it('will not redeem an empty one', () => {
+    renderSheet({ email: 'dev@kairos.app', sent: true, code: '  ' });
+
+    expect(button('Continue with this code').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('stands down while something else is in flight', () => {
+    renderSheet({ email: 'dev@kairos.app', sent: true, code: '12345678', busy: true });
+
+    expect(button('Continue with this code').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('asks for digits, and takes however many the project sends', () => {
+    // **The length is a project setting, not a constant** — this one currently mails eight, not
+    // the six every OTP component on the internet draws. A row of fixed boxes would be unfillable
+    // the day somebody changes it, so it is one field with no placeholder promising a shape.
+    renderSheet({ email: 'dev@kairos.app', sent: true });
+
+    const input = screen.getByLabelText('Sign-in code');
+    expect(input.getAttribute('inputmode')).toBe('numeric');
+    expect(input.getAttribute('autocomplete')).toBe('one-time-code');
+    expect(input.getAttribute('placeholder')).toBeNull();
   });
 });

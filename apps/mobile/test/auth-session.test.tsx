@@ -48,11 +48,12 @@ function fakeSupabase(stored: ReturnType<typeof sessionFor> | null = null) {
     otp: [] as { email: string; options?: { emailRedirectTo?: string } }[],
     oauth: [] as { provider: string; options?: { redirectTo?: string } }[],
     exchanged: [] as string[],
+    verified: [] as { email: string; token: string; type: string }[],
     upserts: [] as { table: string; values: Record<string, unknown>; options?: unknown }[],
     signOuts: 0,
   };
   /** Set by a test to make the next call fail the way the real one would. */
-  const failures: { otp?: string; exchange?: string; upsert?: string } = {};
+  const failures: { otp?: string; exchange?: string; upsert?: string; verify?: string } = {};
 
   function emit() {
     for (const listener of listeners) listener('CHANGE', session);
@@ -83,6 +84,15 @@ function fakeSupabase(stored: ReturnType<typeof sessionFor> | null = null) {
           return { data: {}, error: { message: failures.exchange } };
         }
         session = sessionFor(`token-for-${code}`);
+        emit();
+        return { data: { session }, error: null };
+      },
+      async verifyOtp(args: { email: string; token: string; type: string }) {
+        calls.verified.push(args);
+        if (failures.verify !== undefined) {
+          return { data: {}, error: { message: failures.verify } };
+        }
+        session = sessionFor(`token-for-${args.token}`);
         emit();
         return { data: { session }, error: null };
       },
@@ -273,6 +283,58 @@ describe('signing in with Google', () => {
     expect(attempt).toEqual({ ok: false, error: null });
     expect(store.error).toBeNull();
     expect(project.calls.exchanged).toEqual([]);
+  });
+});
+
+describe('the code in the magic-link mail', () => {
+  it('signs in, so a link a scanner already spent is not the only way through', async () => {
+    // Gmail follows URLs in mail and spends the single-use link before a human touches it —
+    // observed live on 2026-09-10, and the reason the emailed code exists at all. A code in the
+    // body cannot be burned that way because nothing follows it.
+    const project = fakeSupabase();
+    await mount(project.client);
+
+    const attempt = await act(async () => store.verifyEmailCode('dev@kairos.app', '123456'));
+
+    expect(attempt).toEqual({ ok: true });
+    expect(project.calls.verified).toEqual([
+      { email: 'dev@kairos.app', token: '123456', type: 'email' },
+    ]);
+    expect(store.status).toBe('signed-in');
+  });
+
+  it('says so when the code is wrong or has expired, in the words the server used', async () => {
+    const project = fakeSupabase();
+    project.failures.verify = 'Token has expired or is invalid';
+    await mount(project.client);
+
+    const attempt = await act(async () => store.verifyEmailCode('dev@kairos.app', '000000'));
+
+    expect(attempt).toEqual({ ok: false, error: 'Token has expired or is invalid' });
+    expect(store.error).toBe('Token has expired or is invalid');
+    expect(store.status).toBe('signed-out');
+  });
+
+  it('ignores the spaces people type into a grouped code field', async () => {
+    const project = fakeSupabase();
+    await mount(project.client);
+
+    // Eight digits, not six: this project's OTP length is not Supabase's default, proven by a
+    // live sign-in on 2026-09-11. Nothing here may assume a length.
+    await act(async () => store.verifyEmailCode('  dev@kairos.app ', ' 0849 7996 '));
+
+    expect(project.calls.verified).toEqual([
+      { email: 'dev@kairos.app', token: '08497996', type: 'email' },
+    ]);
+  });
+
+  it('says the same thing as every other route when the build has no project', async () => {
+    await mount(null);
+
+    const attempt = await act(async () => store.verifyEmailCode('dev@kairos.app', '123456'));
+
+    expect(attempt.ok).toBe(false);
+    expect(attempt).toHaveProperty('error', expect.stringContaining('no Supabase project'));
   });
 });
 
