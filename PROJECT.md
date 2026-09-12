@@ -1095,8 +1095,9 @@ harness**. It is the half of the P2 exit that NFR-2 gates, so it is the pass tha
       the other half and says nothing yet** (debt register): witness what it actually does.
 - [ ] **The emailed code** (#86), which is the route a Gmail scanner cannot burn. Note the length:
       this project issues **8** digits, not the documented six.
-- [ ] **Google**, whose provider was turned on 2026-09-11 and which nothing has been through.
-      Needs the redirect allowlist to carry the callback — a dashboard step.
+- [ ] **Google**, whose provider was turned on 2026-09-11 and which nothing has been through. On
+      the phone it comes back through `kairos://auth/callback`, which #80 allowlisted — so this
+      one is not waiting on a dashboard step; only the browser's origin is.
 - [ ] **Replication, both ways** (#69, NFR-2): an event typed on the phone reaching Postgres, and
       one written elsewhere arriving. Then **airplane mode** and a **conflicting concurrent edit**
       — criteria 3 and 4, which no test covers.
