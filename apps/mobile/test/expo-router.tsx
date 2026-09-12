@@ -17,15 +17,17 @@ import { vi } from 'vitest';
  */
 const push = vi.fn();
 const back = vi.fn();
+const replace = vi.fn();
 
-export const router = { push, back };
+export const router = { push, back, replace };
 
 /** The calls made since the last `resetNavigation()`. */
 export function navigation() {
-  return { push, back };
+  return { push, back, replace };
 }
 
 export function resetNavigation() {
   push.mockClear();
   back.mockClear();
+  replace.mockClear();
 }

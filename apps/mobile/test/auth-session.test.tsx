@@ -16,7 +16,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AuthProvider, useAuth, type AuthStore } from '../src/auth/session';
 import { deviceTimeZone } from '../src/home-time-zone';
+import AuthCallback from '../app/auth/callback';
 import { linkingState } from './expo-linking';
+import { navigation, resetNavigation } from './expo-router';
 import { webBrowserState } from './expo-web-browser';
 
 const API_URL = 'https://api.kairos.test';
@@ -434,5 +436,96 @@ describe('signing out', () => {
     expect(store.status).toBe('signed-out');
     expect(store.email).toBeNull();
     expect(store.profile).toBeNull();
+  });
+});
+
+/**
+ * Where a sign-in actually lands, which until now was nowhere.
+ *
+ * Both routes come back to `auth/callback`, and `app/` had no such route — so a magic link
+ * opened on a phone, and every redirect on the web target, arrived at expo-router's Unmatched
+ * Route screen with the exchange running invisibly behind it. On the web target it is worse than
+ * cosmetic: `openAuthSessionAsync` opens a *popup* there and resolves `success` only when the
+ * redirect page hands the URL back to the opener, so with no page to do the handing the popup
+ * shuts, `signInWithGoogle` reads `dismiss` as "they closed the window", and says nothing at all.
+ */
+describe('the callback the redirect lands on', () => {
+  beforeEach(() => resetNavigation());
+  afterEach(() => {
+    Reflect.deleteProperty(window, 'opener');
+  });
+
+  /** The screen as the shell mounts it: inside the provider that does the exchanging. */
+  async function mountCallback(client: SupabaseClient | null) {
+    const result = render(
+      <AuthProvider client={client}>
+        <Probe />
+        <AuthCallback />
+      </AuthProvider>,
+    );
+    await act(async () => {});
+    return result;
+  }
+
+  /** What `window.opener` is inside a popup the app opened itself. */
+  function asPopup() {
+    Object.defineProperty(window, 'opener', { value: {}, configurable: true, writable: true });
+  }
+
+  it('puts the reader back on the calendar once the link has been spent', async () => {
+    const project = fakeSupabase();
+    await mountCallback(project.client);
+
+    await act(async () => linkingState.open('kairos://auth/callback?code=magic-code'));
+    await act(async () => {});
+
+    expect(project.calls.exchanged).toEqual(['magic-code']);
+    expect(store.status).toBe('signed-in');
+    // Nobody is meant to read this screen: it exists so the redirect has somewhere to land.
+    expect(navigation().replace).toHaveBeenCalledWith('/');
+  });
+
+  it('goes home after a refused link too, rather than leaving a blank screen up', async () => {
+    const project = fakeSupabase();
+    await mountCallback(project.client);
+
+    await act(async () =>
+      linkingState.open(
+        'kairos://auth/callback?error=access_denied&error_description=Link+expired',
+      ),
+    );
+    await act(async () => {});
+
+    expect(store.error).toBe('Link expired');
+    expect(navigation().replace).toHaveBeenCalledWith('/');
+  });
+
+  it('leaves the code to the window that opened the popup, and hands the redirect back', async () => {
+    // The popup and the opener are the same origin and share one localStorage, so both hold the
+    // PKCE verifier and either *could* spend the code — but only the opener is still on screen
+    // to be signed in by it. A popup that spent it would leave the app signed out holding a code
+    // that no longer works.
+    asPopup();
+    const project = fakeSupabase();
+    await mountCallback(project.client);
+
+    await act(async () => linkingState.open('http://localhost:8081/auth/callback?code=popup-code'));
+    await act(async () => {});
+
+    expect(project.calls.exchanged).toEqual([]);
+    expect(webBrowserState.completed).toBe(1);
+    // And it stays where it is: navigating a popup home would replace the page that is mid-handoff.
+    expect(navigation().replace).not.toHaveBeenCalled();
+  });
+
+  it('goes home when the callback carries nothing to sign in with', async () => {
+    const project = fakeSupabase();
+    await mountCallback(project.client);
+
+    await act(async () => linkingState.open('kairos://auth/callback'));
+    await act(async () => {});
+
+    expect(project.calls.exchanged).toEqual([]);
+    expect(navigation().replace).toHaveBeenCalledWith('/');
   });
 });

@@ -29,11 +29,12 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 import { AppState } from 'react-native';
+import { router } from 'expo-router';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import type { Session, SupabaseClient, User } from '@supabase/supabase-js';
 import { deviceTimeZone } from '../home-time-zone';
-import { authCodeFromUrl, authErrorFromUrl, redirectUrl } from './callback';
+import { authCodeFromUrl, authErrorFromUrl, isAuthPopup, redirectUrl } from './callback';
 import { fetchProfile, type UserProfile } from './api';
 import { supabaseClient } from './supabase';
 
@@ -196,6 +197,16 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
   }, [client]);
 
   /**
+   * Off the callback route and onto the calendar.
+   *
+   * The link opens the app *at* `auth/callback`, which draws nothing — so whoever handles the
+   * link owns getting the reader off it, and that is this provider: it is what knows when the
+   * code has been spent. Doing it from the screen instead would race the exchange, because a
+   * child's effects run before its parent's and the URL would be gone before this ever saw it.
+   */
+  const home = useCallback(() => router.replace('/'), []);
+
+  /**
    * The way back in from a magic link.
    *
    * Google comes back through `openAuthSessionAsync` in `signInWithGoogle` instead — that call
@@ -210,9 +221,15 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
     if (client === null || url === null || handled.current.has(url)) return;
     handled.current.add(url);
 
+    // In the web target's sign-in popup the code belongs to the window that opened it: both
+    // windows share an origin and so a verifier, but only the opener is still on screen to be
+    // signed in, and a one-time code spends once. `app/auth/callback.tsx` hands it back there.
+    if (isAuthPopup()) return;
+
     const refused = authErrorFromUrl(url);
     if (refused !== null) {
       setError(refused);
+      home();
       return;
     }
     const code = authCodeFromUrl(url);
@@ -222,7 +239,10 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
     void client.auth
       .exchangeCodeForSession(code)
       .then(({ error: failure }) => setError(failure === null ? null : failure.message))
-      .finally(() => setBusy(false));
+      .finally(() => {
+        setBusy(false);
+        home();
+      });
   }, [client, url]);
 
   /**
