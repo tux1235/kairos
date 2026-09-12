@@ -143,6 +143,14 @@ function Shell() {
             is worse than not being there. Search carries its own way out, and gets the height
             the bar was using. */}
         <Tabs.Screen name="search" options={{ href: null, tabBarStyle: { display: 'none' } }} />
+        {/* Not a destination at all: it is where a magic link and an OAuth redirect land, and it
+            draws nothing before sending the reader on to the board. Registered for the same
+            reason Search is — a route the bar must not name — and without it the redirect meets
+            expo-router's Unmatched Route screen instead. */}
+        <Tabs.Screen
+          name="auth/callback"
+          options={{ href: null, tabBarStyle: { display: 'none' } }}
+        />
       </Tabs>
       {/* Anchored to the bottom of the shell rather than placed in the column, because the tab
           bar is drawn *inside* the navigator: a sibling after it lands below the bar, off the

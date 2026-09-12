@@ -14,9 +14,12 @@ export const webBrowserState = {
   answer: { type: 'cancel' } as AuthSessionResult,
   /** Every URL the app asked to open, so a test can check the redirect it handed the provider. */
   opened: [] as { url: string; redirect: string }[],
+  /** How often the popup handed its redirect back to the window that opened it. */
+  completed: 0,
   reset() {
     this.answer = { type: 'cancel' };
     this.opened = [];
+    this.completed = 0;
   },
 };
 
@@ -26,4 +29,15 @@ export async function openAuthSessionAsync(
 ): Promise<AuthSessionResult> {
   webBrowserState.opened.push({ url, redirect });
   return webBrowserState.answer;
+}
+
+/**
+ * On the web target this is what a popup calls to hand its redirect back to the opener — the
+ * postMessage `openAuthSessionAsync` is waiting on, and without which it resolves `dismiss`
+ * however well the sign-in went. It does nothing at all on a phone, where the OS carries the
+ * redirect back itself.
+ */
+export function maybeCompleteAuthSession(): { type: string } {
+  webBrowserState.completed += 1;
+  return { type: 'success' };
 }

@@ -12,6 +12,7 @@
  * that only ever read a query parameter are cheaper than finding out on a device which build of
  * which platform disagrees.
  */
+import { Platform } from 'react-native';
 import * as Linking from 'expo-linking';
 
 /** Registered with Supabase as an allowed redirect; `app.json`'s `scheme` supplies the rest. */
@@ -49,4 +50,22 @@ export function authCodeFromUrl(url: string): string | null {
 /** What went wrong, when the link carries a refusal instead of a code. */
 export function authErrorFromUrl(url: string): string | null {
   return param(url, 'error_description') ?? param(url, 'error');
+}
+
+/**
+ * Whether this window is the popup the web target signs in through.
+ *
+ * On a phone `openAuthSessionAsync` hands the redirect back to the app itself. On the web there
+ * is no OS to do that: `expo-web-browser` opens a **popup**, and the redirect lands *in the
+ * popup*, on this app's own origin — so the shell mounts a second time there, deep link and all.
+ * Both windows share one origin and therefore one `localStorage`, so both hold the PKCE verifier
+ * and either could spend the one-time code; only the opener is still on screen to be signed in
+ * by it. This is how the two tell themselves apart.
+ *
+ * `window.opener !== window` because a page that was not opened by another reports itself on
+ * some browsers rather than null.
+ */
+export function isAuthPopup(): boolean {
+  if (Platform.OS !== 'web' || typeof window === 'undefined') return false;
+  return window.opener != null && window.opener !== window;
 }
