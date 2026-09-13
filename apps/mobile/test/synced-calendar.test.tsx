@@ -406,18 +406,61 @@ describe('replicating, while somebody is signed in (NFR-2)', () => {
     expect(cleared).not.toHaveBeenCalled();
   });
 
-  it('takes the account off the device when the person signs out', async () => {
-    // A phone that was signed out may be handed to somebody else before the next sign-in has a
-    // checkpoint to replace these rows with, and until then they would be on screen.
+  it('keeps the board exactly as it is when the person signs out (#106)', async () => {
+    // The owner's call: Settings promises that signing out leaves this device's calendar as it
+    // is, and that promise wins over clearing the rows for a phone that might be handed on. If
+    // somebody else signs in, their account's replication replaces the board.
     await seedCalendar();
     await mount();
+    await act(async () => {
+      store.save(draft());
+    });
+    await settle();
 
     await act(async () => {
       signOut();
     });
     await settle();
 
-    expect(cleared).toHaveBeenCalledWith({ clearLocal: false });
+    expect(cleared).not.toHaveBeenCalled();
+    expect(disconnect).toHaveBeenCalled();
+    expect(store.ready).toBe(true);
+    expect(store.events.map((event) => event.title)).toEqual(['Lunch']);
+  });
+
+  it('leaves a phone that has never signed in on its own local calendar (#106)', async () => {
+    // Keeping an account's board is only for a device that has held one. With no account
+    // calendar in SQLite, signed out is FR-1's anonymous local mode, exactly as before.
+    signOut();
+
+    await mount();
+
+    expect(connect).not.toHaveBeenCalled();
+    expect(store.ready).toBe(true);
+    // The local store's first-run calendar, which nothing in SQLite could have produced.
+    expect(store.events.length).toBeGreaterThan(0);
+    expect(await database.getAll('SELECT id FROM event')).toEqual([]);
+  });
+
+  it('still reads that calendar on a later launch with nobody signed in (#106)', async () => {
+    await seedCalendar();
+    const unmount = await mount();
+    await act(async () => {
+      store.save(draft());
+    });
+    await settle();
+    await act(async () => {
+      signOut();
+    });
+    await settle();
+    unmount();
+
+    // The fake client's session is gone now, so this mount starts signed out.
+    await mount();
+
+    expect(connect).toHaveBeenCalledTimes(1);
+    expect(store.ready).toBe(true);
+    expect(store.events.map((event) => event.title)).toEqual(['Lunch']);
   });
 
   it('states a write the server threw away rather than losing it in silence', async () => {

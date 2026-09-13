@@ -1,11 +1,13 @@
 /**
  * Where a phone's events live: the device's SQLite, through PowerSync (ADR-002, FR-3, NFR-2).
  *
- * **Two stores, and which one answers depends on whether anybody is signed in.** Signed out —
- * including a build with no Supabase project configured at all — there is nothing to sync with
- * and nothing to scope a row to, so the calendar is `local-calendar-events.ts`'s AsyncStorage
- * one, exactly as it was before this file existed (FR-1's anonymous local-only mode). Signed in,
- * every read and write goes to SQLite and PowerSync replicates it in the background.
+ * **Two stores, and which one answers depends on whether this device has had an account.** A
+ * device that never signed in — including a build with no Supabase project configured at all —
+ * has nothing to sync with and nothing to scope a row to, so the calendar is
+ * `local-calendar-events.ts`'s AsyncStorage one, exactly as it was before this file existed
+ * (FR-1's anonymous local-only mode). Signed in, every read and write goes to SQLite and PowerSync
+ * replicates it in the background — and after signing out the board keeps reading that SQLite,
+ * unchanged, until the next sign-in replaces it (#106).
  *
  * **Nothing is stranded when somebody crosses that line.** The first render after a sign-in
  * hands the local calendar's events over to the synced one and then empties it, so the events
@@ -53,8 +55,33 @@ export function useCalendarEvents(): CalendarStore {
   const [calendarId, setCalendarId] = useState<string | null>(null);
   /** Whether this session has already moved the local calendar across. Once per sign-in. */
   const handedOver = useRef(false);
-  /** Whether the last run of the effect below left a connection open. See its cleanup. */
-  const connected = useRef(false);
+
+  /**
+   * Signed out: whether this device still holds an account's calendar (#106). `null` until read.
+   *
+   * **Signing out leaves the board exactly as it is** — the owner's call, and what Settings says.
+   * So a device that has been signed in keeps reading SQLite after signing out, and a later
+   * sign-in, by the same person or somebody else, is left to replication to reconcile. A device
+   * that has never held an account has no calendar row, and stays on the local store.
+   *
+   * Only asked where syncing is possible at all: a build with no project or no PowerSync instance
+   * has never written SQLite, and opening the database there would be work for no answer.
+   */
+  const canSync = client !== null && syncEndpoint() !== undefined;
+  const [heldAccount, setHeldAccount] = useState<boolean | null>(null);
+  useEffect(() => {
+    if (syncing || !canSync) return;
+    let cancelled = false;
+    defaultCalendarId(powerSync()).then(
+      (id) => !cancelled && setHeldAccount(id !== null),
+      () => !cancelled && setHeldAccount(false),
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [syncing, canSync]);
+  const synced = syncing || (canSync && heldAccount === true);
+  const deciding = !syncing && canSync && heldAccount === null;
 
   /**
    * Replicate, for as long as somebody is signed in (NFR-2).
@@ -70,25 +97,14 @@ export function useCalendarEvents(): CalendarStore {
    * on the device (`connector.ts`). A build with no `EXPO_PUBLIC_POWERSYNC_URL` is the same
    * supported nowhere-to-sync-to state `supabaseClient()` answering null is, and it stays local.
    *
-   * **Signing out takes the account's rows off the device**, which unmounting deliberately does
-   * not — a phone that is closed still belongs to the person who was using it, and a phone that
-   * was signed out may be handed to somebody else before the next sign-in has a checkpoint to
-   * replace them with. `clearLocal: false` keeps `event_local`, whose reminders are this
-   * device's own and were never the account's.
+   * **Signing out only closes the connection** (#106): the cleanup below runs, and the rows stay
+   * where they are — see `heldAccount`. Writes made while signed out wait in the upload queue
+   * for the next session; if that session is somebody else's, RLS refuses them and the connector
+   * says so rather than losing them silently.
    */
   useEffect(() => {
     const endpoint = syncEndpoint();
-    if (!syncing || client === null || endpoint === undefined) {
-      // Distinguishing a sign-out from an unmount is what the ref is for: React runs the cleanup
-      // below in both cases, and only this branch — the effect running again with no session —
-      // means the person actually left.
-      if (connected.current) {
-        connected.current = false;
-        void powerSync().disconnectAndClear({ clearLocal: false });
-      }
-      return;
-    }
-    connected.current = true;
+    if (!syncing || client === null || endpoint === undefined) return;
     const db = powerSync();
     void db.connect(
       createConnector({
@@ -113,10 +129,10 @@ export function useCalendarEvents(): CalendarStore {
    * is only there to spare the board a frame; this is what makes it true.
    */
   useEffect(() => {
-    if (!syncing) {
+    if (!syncing) handedOver.current = false;
+    if (!synced) {
       setEvents(null);
       setCalendarId(null);
-      handedOver.current = false;
       return;
     }
     const db = powerSync();
@@ -141,7 +157,7 @@ export function useCalendarEvents(): CalendarStore {
       cancelled = true;
       dispose();
     };
-  }, [syncing, userId]);
+  }, [synced, syncing, userId]);
 
   /**
    * Move the signed-out calendar into the account, once.
@@ -189,8 +205,9 @@ export function useCalendarEvents(): CalendarStore {
         alerts: [...draft.alerts],
         alarm: draft.alarm,
       };
-      // Unreachable in practice: with no calendar this hook hands back the local store below, so
-      // this `save` is never the one a screen is holding. It is a guard rather than a case.
+      // Unreachable in practice: with no calendar this hook hands back either the local store or a
+      // store that is not ready yet (below), and neither lets a screen open the editor on this
+      // `save`. It is a guard rather than a case.
       if (calendarId === null) return saved;
       // Optimistic, so the editor closes onto a board that already has the event. The
       // subscription above replaces this with what SQLite actually holds a moment later.
@@ -226,6 +243,9 @@ export function useCalendarEvents(): CalendarStore {
 
   const find = useCallback((id: string) => events?.find((event) => event.id === id), [events]);
 
-  if (!syncing) return local;
+  // Until it is known whether a signed-out device holds an account's calendar, nothing is drawn:
+  // drawing the local store first would flash a different calendar before the real one arrives.
+  if (deciding) return { ready: false, events: EMPTY, save, remove, find };
+  if (!synced) return local;
   return { ready: events !== null, events: events ?? EMPTY, save, remove, find };
 }
