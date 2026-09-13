@@ -192,9 +192,11 @@ outside a test harness.
    **The connection was missing, and landed on 2026-09-11.** The first pass shipped the store and
    never called `connect()` — reads and writes were local and nothing replicated in either
    direction, which is half of NFR-2 unimplemented while looking finished. It is now tied to the
-   session in `calendar-events.ts`: connect while signed in, `disconnect()` on unmount, and
-   `disconnectAndClear({ clearLocal: false })` on sign-out so a phone handed to somebody else does
-   not still hold the account's rows (local-only reminders survive). A build with no
+   session in `calendar-events.ts`: connect while signed in, and `disconnect()` on unmount and on
+   sign-out. **Sign-out no longer clears the rows** ([#106](https://github.com/tux1235/kairos/issues/106),
+   owner's call 2026-09-13, in review): the board stays as Settings promises, a device that has
+   held an account keeps reading SQLite signed out, and the next sign-in's replication replaces it.
+   A build with no
    `EXPO_PUBLIC_POWERSYNC_URL` stays local rather than failing, the same supported state
    `supabaseClient()` answering null is. A write the server refuses outright is now **stated**:
    `NoticeSource` gained a fourth member, `sync`, which is the one with no Retry — the row would
@@ -586,11 +588,11 @@ entry, or confirmation it's the identical root cause.
   the CRUD queue drains, and not that a rejected row really carries a `23`/`42` code. What stands
   in the way is a build that contains `op-sqlite` at all. **Criteria 3 and 4 of #69 — airplane
   mode, and a conflicting concurrent edit — are unproven and belong to the device pass.**
-- **Sign-out discards whatever the CRUD queue had not uploaded.** `disconnectAndClear` is
-  PowerSync's own sign-out pattern and clears the queue with the rows; an edit made offline and
-  then signed out from is gone, silently, which is the one thing NFR-9 rules out. Keeping it would
-  mean holding one account's pending writes on a device somebody else may now be signed into, so
-  neither answer is free. Small window, real loss — it wants an issue, not a guess.
+- **Sign-out no longer discards the CRUD queue (#106), and the cost moved rather than vanished.**
+  Pending writes, including edits made signed out, now wait for the next session. If that session
+  is somebody else's, RLS refuses them, and the connector discards them with the `sync` notice,
+  so they are stated, not silent. `event_local` reminders for the previous account's events stay
+  behind as orphans until a sign-in replaces the events they belong to.
 - **`event-storage.ts` is not retired, on purpose (#69 criterion 5).** It is still the store for a
   signed-out device and for the whole web target. Retiring it means deciding that the web syncs
   too, which needs `@powersync/web` and the worker/COOP-COEP headers `apps/web` does not serve.
