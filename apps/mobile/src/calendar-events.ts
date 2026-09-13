@@ -19,6 +19,7 @@
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { randomUUID } from 'expo-crypto';
+import { SyncStreamConnectionMethod } from '@powersync/react-native';
 import { toEvent } from '@kairos/ui';
 import type { EventDraft } from '@kairos/ui';
 import type { CalendarStore, StoredEvent } from './calendar-store';
@@ -131,6 +132,10 @@ export function useCalendarEvents(): CalendarStore {
           // ADR-002: a silent loss is a bug, a shown-and-explained loss is a design decision.
           onWriteDiscarded: () => report('sync'),
         }),
+        // Over a WebSocket, not the SDK's default HTTP stream (#98). On Android `expo/fetch` sent
+        // `POST /sync/stream` and never resolved it: no headers, no error, `connecting` until the
+        // request was cancelled. The same session over a WebSocket connected in half a second.
+        { connectionMethod: SyncStreamConnectionMethod.WEB_SOCKET },
       );
     })();
     return () => {
