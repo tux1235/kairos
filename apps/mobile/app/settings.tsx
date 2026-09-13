@@ -324,6 +324,7 @@ export default function SettingsScreen() {
         busy={auth.busy}
         error={auth.error}
         bottomInset={insets.bottom}
+        topInset={insets.top}
       />
 
       <DefaultAlertsPicker

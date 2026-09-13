@@ -282,6 +282,7 @@ export default function CalendarScreen() {
         workingStartHour={settings.workingHours.startHour}
         canAlarm={reminders.deliversAlarms}
         bottomInset={insets.bottom}
+        topInset={insets.top}
       />
 
       <ViewPicker
