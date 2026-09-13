@@ -33,7 +33,7 @@ import { router } from 'expo-router';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
 import type { Session, SupabaseClient, User } from '@supabase/supabase-js';
-import { deviceTimeZone } from '../home-time-zone';
+import { deviceTimeZone } from '../device-time-zone';
 import { authCodeFromUrl, authErrorFromUrl, isAuthPopup, redirectUrl } from './callback';
 import { fetchProfile, type UserProfile } from './api';
 import { supabaseClient } from './supabase';

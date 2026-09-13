@@ -19,7 +19,8 @@ import {
 import type { WeekStart } from '@kairos/ui';
 import { useSettings } from '../src/calendar-settings';
 import { useReminders } from '../src/reminder-scheduler';
-import { deviceTimeZone, useHomeTimeZone } from '../src/home-time-zone';
+import { deviceTimeZone } from '../src/device-time-zone';
+import { useHomeTimeZone } from '../src/home-time-zone';
 import { useAuth } from '../src/auth/session';
 
 /**
