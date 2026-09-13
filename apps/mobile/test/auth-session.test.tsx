@@ -48,7 +48,10 @@ function fakeSupabase(stored: ReturnType<typeof sessionFor> | null = null) {
   const listeners = new Set<(event: string, next: typeof session) => void>();
   const calls = {
     otp: [] as { email: string; options?: { emailRedirectTo?: string } }[],
-    oauth: [] as { provider: string; options?: { redirectTo?: string } }[],
+    oauth: [] as {
+      provider: string;
+      options?: { redirectTo?: string; queryParams?: Record<string, string> };
+    }[],
     exchanged: [] as string[],
     verified: [] as { email: string; token: string; type: string }[],
     upserts: [] as { table: string; values: Record<string, unknown>; options?: unknown }[],
@@ -76,7 +79,10 @@ function fakeSupabase(stored: ReturnType<typeof sessionFor> | null = null) {
         calls.otp.push(args);
         return { data: {}, error: failures.otp === undefined ? null : { message: failures.otp } };
       },
-      async signInWithOAuth(args: { provider: string; options?: { redirectTo?: string } }) {
+      async signInWithOAuth(args: {
+        provider: string;
+        options?: { redirectTo?: string; queryParams?: Record<string, string> };
+      }) {
         calls.oauth.push(args);
         return { data: { url: 'https://accounts.google.test/o/oauth2/auth' }, error: null };
       },
@@ -273,6 +279,17 @@ describe('signing in with Google', () => {
     expect(project.calls.exchanged).toEqual(['google-code']);
     expect(attempt).toEqual({ ok: true });
     expect(store.status).toBe('signed-in');
+  });
+
+  it('asks Google to show its account chooser every time (#104)', async () => {
+    // The system browser keeps Google's own session across a Kairos sign-out, and without a
+    // prompt Google signs straight back into it, so a second account can never be picked.
+    const project = fakeSupabase();
+    await mount(project.client);
+
+    await act(async () => store.signInWithGoogle());
+
+    expect(project.calls.oauth[0]?.options?.queryParams).toEqual({ prompt: 'select_account' });
   });
 
   it('says nothing when the browser is closed without signing in', async () => {
