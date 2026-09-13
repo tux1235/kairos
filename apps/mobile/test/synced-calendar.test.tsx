@@ -463,6 +463,58 @@ describe('replicating, while somebody is signed in (NFR-2)', () => {
     expect(store.events.map((event) => event.title)).toEqual(['Lunch']);
   });
 
+  describe('when a different account signs in on a phone that held one (#111)', () => {
+    const PREVIOUS = '22222222-2222-4222-8222-222222222222';
+
+    /** The previous account's calendar, as its replication left it. */
+    async function seedPreviousAccount(): Promise<void> {
+      await database.execute(
+        'INSERT INTO calendar (id, owner_id, name, colour, visible) VALUES (?,?,?,?,1)',
+        [PREVIOUS, PREVIOUS, 'Personal', '#3B82F6'],
+      );
+    }
+
+    it('clears the previous account before connecting, so the new one can replace the board', async () => {
+      // On the device PowerSync downloaded the new account's rows and refused to apply them —
+      // "Could not apply checkpoint due to local data" — because the device's write target was a
+      // checkpoint in the previous account's sequence, which the new account's stream never reports.
+      await seedPreviousAccount();
+
+      await mount();
+
+      expect(cleared).toHaveBeenCalledTimes(1);
+      expect(connect).toHaveBeenCalledTimes(1);
+      expect(cleared.mock.invocationCallOrder[0]).toBeLessThan(
+        connect.mock.invocationCallOrder[0]!,
+      );
+    });
+
+    it('says so when that drops writes still queued from the previous account', async () => {
+      // They would be refused by RLS under the new session anyway; ADR-002 asks that the loss is
+      // stated, and the `sync` notice's sentence is exactly this.
+      await seedPreviousAccount();
+      await database.execute(
+        'INSERT INTO event (id, calendar_id, title, start_utc, end_utc, tz) VALUES (?,?,?,?,?,?)',
+        ['e1', PREVIOUS, 'Queued', '2026-09-11T09:00:00Z', '2026-09-11T10:00:00Z', ZONE],
+      );
+
+      await mount();
+
+      expect(cleared).toHaveBeenCalledTimes(1);
+      expect(notices.pending).toContain('sync');
+    });
+
+    it('clears nothing when the same account signs back in', async () => {
+      await seedCalendar();
+
+      await mount();
+
+      expect(cleared).not.toHaveBeenCalled();
+      expect(connect).toHaveBeenCalledTimes(1);
+      expect(notices.pending).toEqual([]);
+    });
+  });
+
   it('states a write the server threw away rather than losing it in silence', async () => {
     // ADR-002: a silent loss is a bug, a shown-and-explained loss is a design decision. The
     // connector discards a row no retry can fix — here RLS refusing it, `42501` — so the queue
