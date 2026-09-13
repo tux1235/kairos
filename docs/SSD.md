@@ -147,7 +147,7 @@ Recording these prevents the most common three-person-team failure, which is sco
 
 ### 5.1 Tier 0 — the baseline calendar
 
-None of this is differentiating, and all of it is mandatory. A calendar that solves exam timetables but cannot reliably show next Tuesday will not be adopted. **Treat this section as the definition of the Phase 2 milestone.**
+None of this is differentiating, and all of it is mandatory. A calendar that solves exam timetables but cannot reliably show next Tuesday will not be adopted. **Treat this section as the definition of the Phase 2 milestone.** *(Amended 2026-09-13, ADR-005: FR-10 import/export is P3 work, not P2's.)*
 
 | ID | Feature | Notes |
 |---|---|---|
@@ -483,14 +483,14 @@ Eight phases. Each has an explicit **exit criterion** — the phase is not compl
 ### P2 — The calendar works (≈4 weeks) — the critical phase
 
 - **Dev A:** all views (FR-4), event editor, search, reminders, settings, offline states, dark mode.
-- **Dev B:** local event CRUD through sync, PowerSync configured, client sync schema, ICS import/export (FR-10). *(The client-side half of this line lives in `apps/mobile` and is Dev A's by directory — see PROJECT.md's open decision on this line, and issue #69.)*
+- **Dev B:** local event CRUD through sync, PowerSync configured, client sync schema. *(Amended 2026-09-13, ADR-005: ICS import/export (FR-10) moved to P3.)* *(The client-side half of this line lives in `apps/mobile` and is Dev A's by directory — see PROJECT.md's open decision on this line, and issue #69.)*
 - **Dev C:** conflict detection, free/busy computation, first version of the natural-language parser (FR-12).
 
 **Exit:** the whole team uses Kairos as their only calendar for one week — dogfooding is the acceptance test — and NFR-1 and NFR-2 are measured and met on a mid-range Android device. **Do not start P3 until this holds. A beautiful solver on a mediocre calendar is a product nobody keeps.**
 
 ### P3 — External calendars (≈3 weeks)
 
-- **Dev B (lead):** Google Calendar two-way sync, Microsoft Graph, CalDAV; incremental sync tokens; invitation send/receive via iTIP (FR-8).
+- **Dev B (lead):** Google Calendar two-way sync, Microsoft Graph, CalDAV; incremental sync tokens; invitation send/receive via iTIP (FR-8); ICS import/export and remote feed subscription (FR-10, from P2 — ADR-005).
 - **Dev A:** multi-account UI, per-calendar colour and visibility, sync status and error surfaces, conflict banners.
 - **Dev C:** cross-provider deduplication and the event-identity rules that stop the same meeting appearing three times.
 
