@@ -32,16 +32,7 @@
 import { createContext, useContext } from 'react';
 import type { ReactNode } from 'react';
 import { useAuth } from './auth/session';
-
-/**
- * The phone's IANA zone.
- *
- * `Intl` is the only source of it that needs no native module, and it is what the Settings
- * screen has always shown in its Device time zone row.
- */
-export function deviceTimeZone(): string {
-  return Intl.DateTimeFormat().resolvedOptions().timeZone;
-}
+import { deviceTimeZone } from './device-time-zone';
 
 /**
  * Whether a zone can actually be read in.

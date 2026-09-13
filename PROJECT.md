@@ -257,9 +257,10 @@ writes wait for a restart, a second sign-in looks empty). Already ruled out: eff
 **The leading hypothesis is `fetchCredentials` answering `null` on a later ask** — `connector.ts`
 says in as many words that this "leaves PowerSync disconnected and quiet", and quiet is exactly
 what this is. Instrument that call and turn on the SDK logger before changing anything.
-**[#99](https://github.com/tux1235/kairos/issues/99)** is a ten-minute fix alongside it: #89 left
-a require cycle between `session.tsx` and `home-time-zone.tsx`, warned about on every launch;
-moving `deviceTimeZone` into its own module breaks it.
+**[#99](https://github.com/tux1235/kairos/issues/99)'s fix is in review (2026-09-13)**: the require cycle #89 left between
+`session.tsx` and `home-time-zone.tsx` is broken by moving `deviceTimeZone` into
+`src/device-time-zone.ts`, which imports nothing; all three callers use it. No behaviour change,
+mobile 271 green. The warning's absence on launch is for the next device pass to confirm.
 
 **`[P2][FR-1]` What run 5 found in front of the account, all Dev A's:**
 [#95](https://github.com/tux1235/kairos/issues/95) — the sign-in sheet stays open and nothing says

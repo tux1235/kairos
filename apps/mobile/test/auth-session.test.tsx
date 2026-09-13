@@ -15,7 +15,7 @@ import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { AuthProvider, useAuth, type AuthStore } from '../src/auth/session';
-import { deviceTimeZone } from '../src/home-time-zone';
+import { deviceTimeZone } from '../src/device-time-zone';
 import AuthCallback from '../app/auth/callback';
 import { linkingState } from './expo-linking';
 import { navigation, resetNavigation } from './expo-router';
