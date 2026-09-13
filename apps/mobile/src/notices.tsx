@@ -21,7 +21,7 @@ import { Notice } from '@kairos/ui';
  * Which store failed to write. The key, so a second failure from the same store replaces its own
  * entry rather than stacking a duplicate of the same sentence.
  */
-export type NoticeSource = 'sync' | 'events' | 'settings' | 'appearance';
+export type NoticeSource = 'sync' | 'events' | 'connection' | 'settings' | 'appearance';
 
 /**
  * What the user is told, per store, in their own terms rather than the exception's.
@@ -34,6 +34,10 @@ export type NoticeSource = 'sync' | 'events' | 'settings' | 'appearance';
 const MESSAGE: Record<NoticeSource, string> = {
   sync: 'Some changes could not be synced to your account, and have been discarded.',
   events: 'Your calendar could not be saved to this device.',
+  // A connection the account keeps refusing (#117, `sync/refusal.ts`). Nothing is lost, and the
+  // second sentence is there to say so; the first is the only sign it is not ordinary offline.
+  connection:
+    'This phone can’t sync with your account right now. Your changes are kept on this device.',
   settings: 'Your settings could not be saved to this device.',
   appearance: 'The appearance choice could not be saved to this device.',
 };
@@ -49,8 +53,11 @@ const MESSAGE: Record<NoticeSource, string> = {
  * `sync` leads because it is the only one that is already final: the other three are a write
  * that has not landed *yet*, and a discarded upload is a write that never will. It is also the
  * only one with nothing to retry, so it is acknowledged rather than retried — see `NoticeHost`.
+ *
+ * `connection` comes after `events`: a refused connection loses nothing, while a calendar that did
+ * not reach the device's own storage is at risk now.
  */
-const ORDER: NoticeSource[] = ['sync', 'events', 'settings', 'appearance'];
+const ORDER: NoticeSource[] = ['sync', 'events', 'connection', 'settings', 'appearance'];
 
 /** Re-runs the write that failed, against whatever the store holds **now**. */
 type Retry = () => Promise<boolean>;
@@ -142,11 +149,12 @@ export function NoticeHost() {
   if (showing === undefined) return null;
 
   // A discarded upload cannot be retried — the server refused the row, and it will refuse it
-  // again — so the one action it can offer is the reader saying they have read it. Every other
-  // source is a write that may well land on the next press.
+  // again — so the one action it can offer is the reader saying they have read it. A refused
+  // connection is the same: PowerSync is already retrying, and a button that repeats it would do
+  // nothing. Every other source is a write that may well land on the next press.
   const action =
-    showing === 'sync'
-      ? { label: 'Dismiss', onPress: () => clear('sync') }
+    showing === 'sync' || showing === 'connection'
+      ? { label: 'Dismiss', onPress: () => clear(showing) }
       : { label: 'Retry', onPress: retryAll };
 
   return <Notice message={MESSAGE[showing]} tone="failure" action={action} />;

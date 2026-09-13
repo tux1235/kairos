@@ -76,7 +76,8 @@ until that instance setting is changed. Everything else run 5 found is smaller a
 Kairos as their only calendar for a week, NFR-1/NFR-2 met on a mid-range Android — **not** issue
 closure. NFR-1 passed on run 3. **What stands between here and the dogfood (2026-09-13):**
 [#117](https://github.com/tux1235/kairos/issues/117) (NFR-2's device witness on a `main` build,
-token refresh, a concurrent edit, and a connection that gives up being stated);
+a concurrent edit, the shared-phone sign-out; the refused-connection notice is **built, in review
+2026-09-13**);
 [#115](https://github.com/tux1235/kairos/issues/115) repeating events (**built, in review
 2026-09-13** — see below), then
 [#116](https://github.com/tux1235/kairos/issues/116) single-occurrence edits (FR-5 — a week of
@@ -277,9 +278,13 @@ then `POST /sync/stream` goes out and `expo/fetch` never resolves it — no head
 0.4 s. Over `SyncStreamConnectionMethod.WEB_SOCKET` the same session was `connected` and had
 applied a checkpoint in half a second, and reconnected cleanly across a sign-out and sign-in.
 `calendar-events.ts` now connects that way. **On the integration build** a server-side row
-arrived live and offline writes drained on reconnect. **Still open, now #117:** the same on a
-`main` build, a session surviving the hourly token refresh, a concurrent edit, and a connection
-that gives up reaching `NoticeSource` (NFR-9 — needs Impeccable).
+arrived live, offline writes drained on reconnect, and a session outlived the hourly token
+refresh. **#117's notice is built and in review (2026-09-13), through Impeccable:** a fifth
+`NoticeSource`, `connection`, in failure ink with `Dismiss` — raised by `sync/refusal.ts` when a
+`PSYNC_S21…` refusal survives PowerSync's retry with fresh credentials (an expired token recovers on
+that retry; a wrong key or audience does not), never for ordinary offline, once per run of
+refusals, cleared by a successful connection. **Still open on #117:** the witnesses on a `main`
+build, a concurrent edit, the shared-phone sequence (device pass §7).
 **[#99](https://github.com/tux1235/kairos/issues/99)'s fix is merged (2026-09-13)**: the require cycle #89 left between
 `session.tsx` and `home-time-zone.tsx` is broken by moving `deviceTimeZone` into
 `src/device-time-zone.ts`, which imports nothing; all three callers use it. No behaviour change,
@@ -1226,14 +1231,10 @@ defaulting to 6 MB, no override in this repo). Not worth a device pass to settle
 
 ### 7. The account, and the calendar it syncs — run 5 reached it, and it is half through
 
-**Signing in is done. Syncing works once and then stops.** All three routes end in a session with
-the right address. #94 — the instance's client auth — was fixed the same day in two gates (JWKS
-URI, then audience), and the device then synced for real: three buckets, 55 events, the calendar
-and the `app_user` row, **including a row inserted server-side with SQL**, with the board
-rendering all 55 and dropping none. What remains is
-[#98](https://github.com/tux1235/kairos/issues/98): `connected: false` after that first sync, no
-error and no flow, so nothing arrives live. The boxes below say what was witnessed and what #98
-still holds back.
+**Signing in is done, and sync is live since #98's WebSocket fix.** All three routes end in a
+session with the right address; #94 was fixed in two gates (JWKS URI, then audience). What is left
+is [#117](https://github.com/tux1235/kairos/issues/117): the same witnesses on a `main` build, a
+concurrent edit, the shared-phone sequence, and the refused-connection notice on a device.
 
 - [x] **A magic link tapped on the phone ends on the board, signed in** — run 5, and the first
       time this has worked on any target: before #92 there was no route to land on. Settings shows
@@ -1248,26 +1249,33 @@ still holds back.
 - [x] **Google** — run 5: works, the first thing to go through the provider since it was turned
       on 2026-09-11. It comes back through `kairos://auth/callback`, which #80 allowlisted. The
       401s follow it too (#94).
-- [~] **Replication, both ways — but only at connect** (#69, NFR-2). **Up passed**: an event made
-  on the phone is in Postgres with the right columns — `start_utc` `2026-09-12 12:00:00+00` for a
-  14:00 Europe/Zagreb event, `tz` beside it rather than folded into the instant, which is SSD §6.4
-  holding on hardware. **Down passed too, once #94 was fixed**: `from the server` is on the device
-  at `start_utc 2026-09-12T12:41:46.014894Z` and the board draws it. **What fails is liveness** —
-  it arrived on the next connect rather than when it was written (#98). The box stays open until a
-  change appears without a restart.
-- [~] **Airplane mode** (criterion 3) — half. Reading and writing the calendar offline is
-  **fine**. The queued writes did **not** drain when the network came back; they reached Postgres
-  only after the app was restarted. **Now known to be #98** rather than the auth error it was
-  first attributed to: there is no live connection for the queue to drain through.
-- [ ] **A conflicting concurrent edit** (criterion 4) — not reached; it needs a live connection (#98).
+- [x] **Replication, both ways, live** (#69, NFR-2). **Up**: an event made on the phone is in
+      Postgres with the right columns — `start_utc` `2026-09-12 12:00:00+00` for a 14:00 Europe/Zagreb
+      event, `tz` beside it, SSD §6.4 holding on hardware. **Down**: a row inserted server-side arrived
+      on the board **without a restart** once #98's WebSocket transport was in — witnessed by the owner
+      2026-09-13 on the integration build (`integration/p2-device-pass`), **not yet on a `main` build**
+      (#117 item 2).
+- [x] **Airplane mode** (criterion 3). Reading and writing offline is fine, and the queued writes
+      **drained when the network came back**, and Settings' Data source row flipped between `Synced with
+your account` and `Waiting to sync` — the owner, 2026-09-13, integration build; `main` build
+      still to do.
+- [x] **Token refresh** (#117 item 3): a session left open past the hourly JWT expiry kept syncing
+      — the owner, 2026-09-13, integration build.
+- [ ] **A refused connection is stated** (#117 item 1, NFR-9): the `connection` notice after a
+      `PSYNC_S21…` refusal survives a retry with fresh credentials. jsdom-tested; not yet seen on a
+      device — it needs the instance to refuse the token (e.g. a wrong audience on a staging instance).
+- [ ] **A conflicting concurrent edit** (criterion 4, #117 item 4): the same event edited on two
+      phones; last write wins and both boards agree. Not reported yet.
 - [~] **The sign-in handover** — run 5: **passes on the way in.** Events typed before signing in
   moved into the account and the 46-event fixture did not. **Signing in a second time left the
   board empty** — sign-out clears the replicated tables by design, and the re-download that
   refills them needs a live connection, so this is most likely #98. **Re-test once #98 is fixed;
   if it survives that, it is a defect in its own right.**
-- [ ] **Sign-out on a shared phone**: the account's rows go, local-only reminders stay.
-      **Deferred by the owner on run 5** until #98 is fixed — with no live connection, "the rows
-      came back" cannot be told apart from "the rows were never cleared".
+- [ ] **Sign-out on a shared phone** (#117 item 5, rewritten for #106/#111): signing out **keeps**
+      the board and Settings reads `This device` with the last account's caption; signing back in
+      as the same account picks it up unchanged; **a different account's sign-in replaces it** (and
+      states any queued writes it drops). #106 and #111 were device-confirmed individually; this
+      box wants the whole sequence on a `main` build.
 
 ### Exit
 

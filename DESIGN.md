@@ -603,6 +603,17 @@ rows for — and a strip that outlived the next edit would offer to discard that
 **It never dismisses itself on a tap elsewhere**, which is the toast behaviour NFR-9 exists to
 rule out: unsaved data does not stop being unsaved because the user looked at something else.
 
+**A refused sync connection is a failure notice, and being offline is not** (#117). Offline is an
+ordinary state for a calendar that works offline, and Settings already says so, muted, as `Waiting
+to sync`. A connection the account keeps refusing looks exactly the same there while nothing will
+ever sync, so it gets the strip: `This phone can't sync with your account right now. Your changes
+are kept on this device.` The second sentence is there because nothing is lost, and saying so is
+what keeps the red ink honest. Its action is `Dismiss`, like a discarded upload's, because PowerSync
+is already retrying and a Retry would be a button that does nothing. It clears itself when a
+connection succeeds, and once dismissed it does not return until a connection has worked and been
+refused again. It speaks after a calendar that did not reach the device, which is the one actually
+at risk.
+
 The failure is red **and** an alert **and** a sentence, because state is never colour alone
 (NFR-6). The quiet one takes no colour at all — a blue or red strip after an action that _worked_
 would teach the reader to see the ink as alarm and then be wrong most of the time.

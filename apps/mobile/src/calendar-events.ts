@@ -30,6 +30,7 @@ import { useHomeTimeZone } from './home-time-zone';
 import { useNotices } from './notices';
 import { powerSync } from './sync/system';
 import { createConnector, syncEndpoint } from './sync/connector';
+import { watchRefusals } from './sync/refusal';
 import {
   defaultCalendarId,
   readSyncedEvents,
@@ -158,8 +159,18 @@ export function useCalendarEvents(): CalendarStore {
     }
     const db = powerSync();
     setConnected(db.currentStatus.connected);
-    return db.registerListener({ statusChanged: (status) => setConnected(status.connected) });
-  }, [syncing, canSync]);
+    // A connection the account keeps refusing is stated; ordinary offline is not (#117).
+    const watch = watchRefusals(
+      () => report('connection'),
+      () => clear('connection'),
+    );
+    return db.registerListener({
+      statusChanged: (status) => {
+        setConnected(status.connected);
+        watch(status);
+      },
+    });
+  }, [syncing, canSync, report, clear]);
 
   /**
    * Read the device's calendar, and read it again whenever anything changes it.
