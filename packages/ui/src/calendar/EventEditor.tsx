@@ -58,6 +58,8 @@ export interface EventEditorProps {
   timeZone: string;
   locale?: string;
   bottomInset?: number;
+  /** See `Sheet`: what keeps the title clear of the status bar while the keyboard is up. */
+  topInset?: number;
   /**
    * The clock FR-12's parse resolves "tomorrow" against, read at the moment of the commit.
    *
@@ -135,6 +137,7 @@ export function EventEditor({
   timeZone,
   locale,
   bottomInset,
+  topInset,
   now = Date.now,
   workingStartHour = DEFAULT_WORKING_HOURS.startHour,
   canAlarm = true,
@@ -265,6 +268,7 @@ export function EventEditor({
       title={draft.id === null ? 'New event' : 'Edit event'}
       onDismiss={onDismiss}
       bottomInset={bottomInset}
+      topInset={topInset}
       onPlaneClose={close}
       plane={
         showing === null ? undefined : (

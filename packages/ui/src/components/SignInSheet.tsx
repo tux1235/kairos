@@ -39,6 +39,7 @@ export interface SignInSheetProps {
   /** What went wrong, in a sentence. Nothing to say is `null`. */
   error?: string | null;
   bottomInset?: number;
+  topInset?: number;
 }
 
 /**
@@ -85,6 +86,7 @@ export function SignInSheet({
   busy,
   error = null,
   bottomInset,
+  topInset,
 }: SignInSheetProps) {
   const colour = useColour();
 
@@ -94,6 +96,7 @@ export function SignInSheet({
       title="Sign in"
       onDismiss={onDismiss}
       bottomInset={bottomInset}
+      topInset={topInset}
       footer={<Button label="Cancel" variant="quiet" onPress={onDismiss} />}
       notice={
         error !== null ? (

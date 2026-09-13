@@ -1,5 +1,17 @@
-import { useEffect, useRef } from 'react';
-import { Animated, Easing, Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Animated,
+  Easing,
+  Keyboard,
+  LayoutAnimation,
+  Modal,
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+} from 'react-native';
+import type { KeyboardEvent, LayoutChangeEvent } from 'react-native';
 import type { ReactNode } from 'react';
 import { Text } from './Text';
 import { useColour } from '../theme';
@@ -24,6 +36,13 @@ export interface SheetProps {
    * sheet already has the provider, so it hands the number over.
    */
   bottomInset?: number;
+  /**
+   * The device's top safe-area inset, in dp — passed in for `bottomInset`'s reason.
+   *
+   * Only read while the keyboard is up. Then the 85% cap gives way to all the room above the
+   * keyboard, and this is what keeps the title out from under the status bar and the notch.
+   */
+  topInset?: number;
   /**
    * A picker docked between the scrolling form and the footer, on a plane of its own.
    *
@@ -53,6 +72,41 @@ export interface SheetProps {
 }
 
 /**
+ * How a sheet sits over an open keyboard (#96).
+ *
+ * `lift` is how far the sheet's bottom edge rises, and `maxHeight` is what it may fill once it
+ * has — `undefined` while the keyboard is down, when the 85% cap in the styles applies.
+ *
+ * **The lift is the part of the keyboard the window has not already made room for.** A window
+ * that resizes for the keyboard (Android's `adjustResize`) shrinks the modal by the keyboard's
+ * height, and lifting by the full height on top of that would leave a keyboard-sized gap. So the
+ * shrink seen since the keyboard was down is subtracted, which answers the full height where
+ * nothing resized and zero where the OS already did the work. `restHeight` is the modal's height
+ * with no keyboard; before anything has been measured the two are equal and the lift is the whole
+ * keyboard, which is the case this was built for.
+ *
+ * **The cap gives way while the keyboard is up.** The board behind is already covered by it, so
+ * holding back 15% of what is left for a board nobody can see only takes room from the field
+ * being typed into. The sheet keeps clear of the status bar by `topInset` and a step of air.
+ */
+export function keyboardLift({
+  keyboard,
+  restHeight,
+  height,
+  topInset,
+}: {
+  keyboard: number;
+  restHeight: number;
+  height: number;
+  topInset: number;
+}): { lift: number; maxHeight: number | undefined } {
+  if (keyboard <= 0) return { lift: 0, maxHeight: undefined };
+  const lift = Math.max(0, keyboard - Math.max(0, restHeight - height));
+  if (height <= 0) return { lift, maxHeight: undefined };
+  return { lift, maxHeight: Math.max(0, height - lift - topInset - spacing.md) };
+}
+
+/**
  * A modal sheet over the board.
  *
  * It rises rather than replacing the screen, because what is being edited sits on a grid the
@@ -69,6 +123,10 @@ export interface SheetProps {
  * touch, `onRequestClose` for Android's system back and web's Escape, and an explicit control in
  * the footer for anyone who reaches neither. While a `plane` is docked, that middle one closes
  * the plane instead: the first Back on a phone leaves the picker, not the work.
+ *
+ * **It rides the keyboard** (#96): the bottom edge sits on it, the form is what yields, and the
+ * notice and footer stay pinned directly above it — see `keyboardLift`. That is the sheet's
+ * behaviour rather than a screen's, so any sheet that gains a text field inherits it.
  */
 export function Sheet({
   visible,
@@ -77,6 +135,7 @@ export function Sheet({
   children,
   footer,
   bottomInset = 0,
+  topInset = 0,
   plane,
   onPlaneClose,
   notice,
@@ -84,6 +143,49 @@ export function Sheet({
   const colour = useColour();
   const reducedMotion = useReducedMotion();
   const rise = useRef(new Animated.Value(0)).current;
+  const [keyboard, setKeyboard] = useState(0);
+  const [height, setHeight] = useState(0);
+  /** The modal's height the last time it was measured with the keyboard down. */
+  const restHeight = useRef(0);
+
+  useEffect(() => {
+    if (!visible) return;
+    // iOS reports the keyboard as it *starts* moving, so the sheet can move with it; Android only
+    // reports it once it has arrived, and the sheet follows in one step, as Android's own do.
+    const ios = Platform.OS === 'ios';
+    const moveWith = (event: KeyboardEvent) => {
+      if (!ios || reducedMotion || !(event.duration > 0)) return;
+      LayoutAnimation.configureNext(
+        LayoutAnimation.create(event.duration, LayoutAnimation.Types.keyboard, 'opacity'),
+      );
+    };
+    const shown = Keyboard.addListener(ios ? 'keyboardWillShow' : 'keyboardDidShow', (event) => {
+      moveWith(event);
+      setKeyboard(event.endCoordinates.height);
+    });
+    const hidden = Keyboard.addListener(ios ? 'keyboardWillHide' : 'keyboardDidHide', (event) => {
+      moveWith(event);
+      setKeyboard(0);
+    });
+    return () => {
+      shown.remove();
+      hidden.remove();
+      setKeyboard(0);
+    };
+  }, [visible, reducedMotion]);
+
+  const measure = (event: LayoutChangeEvent) => {
+    const next = event.nativeEvent.layout.height;
+    if (keyboard === 0) restHeight.current = next;
+    setHeight(next);
+  };
+
+  const { lift, maxHeight } = keyboardLift({
+    keyboard,
+    restHeight: restHeight.current === 0 ? height : restHeight.current,
+    height,
+    topInset,
+  });
 
   useEffect(() => {
     if (!visible) {
@@ -110,7 +212,7 @@ export function Sheet({
       onRequestClose={plane === undefined || onPlaneClose === undefined ? onDismiss : onPlaneClose}
       accessibilityViewIsModal
     >
-      <View style={styles.root}>
+      <View testID="sheet-root" style={[styles.root, { paddingBottom: lift }]} onLayout={measure}>
         {/* The scrim is a dismiss target, and says so. Without the label a screen reader meets
             an unnamed full-screen button sitting over the content it wants to read. */}
         <Pressable
@@ -126,7 +228,9 @@ export function Sheet({
             {
               backgroundColor: colour.surface,
               borderTopColor: colour.borderStrong,
-              paddingBottom: bottomInset,
+              // The keyboard covers the home indicator, so its inset is not the sheet's to keep.
+              paddingBottom: keyboard > 0 ? 0 : bottomInset,
+              ...(maxHeight === undefined ? null : { maxHeight }),
               transform: [
                 { translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) },
               ],

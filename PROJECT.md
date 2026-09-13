@@ -266,10 +266,10 @@ mobile 271 green. The warning's absence on launch is for the next device pass to
 [#95](https://github.com/tux1235/kairos/issues/95) — the sign-in sheet stays open and nothing says
 the sign-in worked, on every route; the mechanical half is dismissing on `status`, the other half
 is what confirms it, which is Impeccable's and belongs with the refused-link gap in the debt
-register. [#96](https://github.com/tux1235/kairos/issues/96) — the keyboard covers the sheet while
-the address is typed; `Sheet` has no keyboard avoidance because this is the first modal in the
-product with a text field in it, so whatever lands is the sheet's behaviour and every later one
-inherits it. [#97](https://github.com/tux1235/kairos/issues/97) — the alarm control is unreachable
+register. [#96](https://github.com/tux1235/kairos/issues/96) — the keyboard covered the sign-in sheet.
+**Fix in review (2026-09-13), through Impeccable:** `Sheet` rides the keyboard, only the form
+yields, the notice and footer stay pinned, and the 85% cap gives way above the keys (`topInset`
+now wired to the editor and sign-in). jsdom-tested; the device pass must still witness it. [#97](https://github.com/tux1235/kairos/issues/97) — the alarm control is unreachable
 when notifications are denied, and the owner's own reading is that an alarm which now only
 vibrates may not be a distinct choice worth offering.
 

@@ -488,6 +488,19 @@ clipped the title's descenders and would squash a 220dp wheel. And the system Ba
 Escape close the plane before the sheet — a Back that discards a half-typed event because the
 user was looking at a wheel is the worst outcome this screen has.
 
+**It rides the keyboard** (#96). The sign-in sheet was the first modal with a text field in it, and
+on a phone the keyboard covered the field, its action and the Google route together. The sheet's
+bottom edge now sits on the keyboard, and the column follows the same rule as a docked plane:
+**only the form yields**. The notice and the footer stay pinned directly above the keys, because a
+strip saying where a link went and a Cancel are worth nothing below them. **The 85% cap gives way
+while the keyboard is up.** The cap exists to keep the board legible, and with the keyboard up
+the board is already covered, so holding that room back only takes it from the field being typed
+into. The sheet fills what is left above the keys, less the status bar (`topInset`, passed in
+for `bottomInset`'s reason) and a step of air. A window the OS has already shrunk for the keyboard
+is not lifted a second time. iOS moves the sheet with the keyboard's own curve, and Android follows
+in one step the way its own sheets do. It belongs to `Sheet` and not to a screen, so every later
+sheet with a field in it (the editor already has three) inherits it.
+
 ### SignInSheet
 
 The sheet that signs somebody in (FR-1), reached from the Settings account row.
