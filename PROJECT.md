@@ -563,12 +563,11 @@ entry, or confirmation it's the identical root cause.
   (use `created_at`); and the SDK takes a `logger` —
   `createConsoleLogger({ minLevel: LogLevels.debug })`, `minLevel` not `minimumLevel` — which is
   the next thing to turn on for #98.
-- **A refused sign-in link says nothing to the person holding it (#92).** The callback route draws
-  nothing on purpose and sends the reader to the board; the sentence the provider stored — an
-  expired link, a refused provider — is only read by the Settings sheet, which is closed by then.
-  So a link that failed and a link that worked look identical from the calendar. The honest home
-  for it is the `NoticeProvider` strip NFR-9 already uses, which is a design decision (CLAUDE.md
-  §5) rather than a wiring one. **Nobody has been through the failed-link path on a device yet.**
+- **A refused sign-in link said nothing to the person holding it (#92). Fix in review with #95
+  (2026-09-13), through Impeccable:** a link now lands on Settings, a session closes the sign-in
+  sheet by any route with the Account row as the confirmation, and a refused link or failed
+  exchange reopens the sheet with the reason (`/settings?signIn=refused`). The owner chose the
+  sheet over a shell strip. **Nobody has been through either path on a device yet.**
 - **⚠️ #69's sync client has never talked to a PowerSync instance.** `connect()` is now called
   (`calendar-events.ts`), but every test in it runs against a local SQLite through
   `@powersync/node` with the socket stubbed — which proves the schema, the queries, the handover

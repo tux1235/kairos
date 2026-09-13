@@ -10,8 +10,8 @@
  * the exchange it is waiting on is a network round trip, not a task. Giving it a spinner and a
  * sentence would be a new surface to design (CLAUDE.md §5) for a moment that should not be long
  * enough to look at. What it does instead is get out of the way: `AuthProvider` sends the reader
- * to the calendar the moment the code is spent, and the two cases the provider has nothing to do
- * with are sent there from here.
+ * to Settings the moment the code is spent (#95), and the two cases the provider has nothing to
+ * do with are sent to the calendar from here.
  *
  * **The popup is the web target's whole reason for this file.** `openAuthSessionAsync` opens a
  * popup in a browser rather than a system browser the OS owns, and it resolves `success` *only*

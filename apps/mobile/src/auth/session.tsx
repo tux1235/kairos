@@ -197,14 +197,23 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
   }, [client]);
 
   /**
-   * Off the callback route and onto the calendar.
+   * Off the callback route and back to where signing in started (#95).
    *
    * The link opens the app *at* `auth/callback`, which draws nothing — so whoever handles the
    * link owns getting the reader off it, and that is this provider: it is what knows when the
    * code has been spent. Doing it from the screen instead would race the exchange, because a
    * child's effects run before its parent's and the URL would be gone before this ever saw it.
+   *
+   * **Settings, not the board, because the Account row is the confirmation.** A link that worked
+   * and one that failed used to look identical from the calendar. Landing on the row that now
+   * reads the address says the sign-in worked without inventing a strip for it. A refusal lands
+   * there too, with `signIn=refused` so the screen reopens the sheet: the sentence is there, and
+   * so are both ways to try again.
    */
-  const home = useCallback(() => router.replace('/'), []);
+  const land = useCallback(
+    (refused: boolean) => router.replace(refused ? '/settings?signIn=refused' : '/settings'),
+    [],
+  );
 
   /**
    * The way back in from a magic link.
@@ -229,7 +238,7 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
     const refused = authErrorFromUrl(url);
     if (refused !== null) {
       setError(refused);
-      home();
+      land(true);
       return;
     }
     const code = authCodeFromUrl(url);
@@ -238,10 +247,14 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
     setBusy(true);
     void client.auth
       .exchangeCodeForSession(code)
-      .then(({ error: failure }) => setError(failure === null ? null : failure.message))
-      .finally(() => {
+      .then(
+        ({ error: failure }) => failure,
+        (failure: Error) => failure,
+      )
+      .then((failure) => {
+        setError(failure === null ? null : failure.message);
         setBusy(false);
-        home();
+        land(failure !== null);
       });
   }, [client, url]);
 
