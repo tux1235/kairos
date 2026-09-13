@@ -20,6 +20,7 @@ import { Platform } from 'react-native';
 import * as SecureStore from 'expo-secure-store';
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { createChunkedStorage } from './secure-storage';
+import { installWebCrypto } from './web-crypto';
 
 const SUPABASE_URL = process.env.EXPO_PUBLIC_SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
@@ -29,6 +30,10 @@ let client: SupabaseClient | null | undefined;
 
 export function supabaseClient(): SupabaseClient | null {
   if (client !== undefined) return client;
+
+  // Before the client exists, because PKCE is what it uses the moment anybody signs in: without
+  // this, Hermes has no WebCrypto and the challenge silently degrades to `plain` (#105).
+  if (Platform.OS !== 'web') installWebCrypto();
 
   client =
     SUPABASE_URL === undefined || SUPABASE_ANON_KEY === undefined
