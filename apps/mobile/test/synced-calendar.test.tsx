@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { PowerSyncDatabase } from '@powersync/react-native';
+import { PowerSyncDatabase, SyncStreamConnectionMethod } from '@powersync/react-native';
 import type { PowerSyncBackendConnector, PowerSyncCredentials } from '@powersync/react-native';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { ReactNode } from 'react';
@@ -369,6 +369,19 @@ describe('replicating, while somebody is signed in (NFR-2)', () => {
     expect(connect).toHaveBeenCalledTimes(1);
   });
 
+  it('connects over a WebSocket, because the HTTP stream never answers on Android (#98)', async () => {
+    // Over HTTP the device sent `POST /sync/stream` and `expo/fetch` never resolved it — no
+    // headers, no error, `connecting` until cancelled. The same session over a WebSocket was
+    // `connected` and had applied a checkpoint within half a second.
+    await seedCalendar();
+
+    await mount();
+
+    expect(connect.mock.calls[0]?.[1]).toMatchObject({
+      connectionMethod: SyncStreamConnectionMethod.WEB_SOCKET,
+    });
+  });
+
   it('authenticates as the session rather than with a token of its own', async () => {
     // One identity, two enforcement points: `auth.user_id()` in the sync streams and `auth.uid()`
     // in the RLS policies read the same claim from this same token. A second token here would
@@ -504,6 +517,58 @@ describe('replicating, while somebody is signed in (NFR-2)', () => {
       await mount();
 
       expect(store.source).toBe('device');
+    });
+  });
+
+  describe('when a different account signs in on a phone that held one (#111)', () => {
+    const PREVIOUS = '22222222-2222-4222-8222-222222222222';
+
+    /** The previous account's calendar, as its replication left it. */
+    async function seedPreviousAccount(): Promise<void> {
+      await database.execute(
+        'INSERT INTO calendar (id, owner_id, name, colour, visible) VALUES (?,?,?,?,1)',
+        [PREVIOUS, PREVIOUS, 'Personal', '#3B82F6'],
+      );
+    }
+
+    it('clears the previous account before connecting, so the new one can replace the board', async () => {
+      // On the device PowerSync downloaded the new account's rows and refused to apply them —
+      // "Could not apply checkpoint due to local data" — because the device's write target was a
+      // checkpoint in the previous account's sequence, which the new account's stream never reports.
+      await seedPreviousAccount();
+
+      await mount();
+
+      expect(cleared).toHaveBeenCalledTimes(1);
+      expect(connect).toHaveBeenCalledTimes(1);
+      expect(cleared.mock.invocationCallOrder[0]).toBeLessThan(
+        connect.mock.invocationCallOrder[0]!,
+      );
+    });
+
+    it('says so when that drops writes still queued from the previous account', async () => {
+      // They would be refused by RLS under the new session anyway; ADR-002 asks that the loss is
+      // stated, and the `sync` notice's sentence is exactly this.
+      await seedPreviousAccount();
+      await database.execute(
+        'INSERT INTO event (id, calendar_id, title, start_utc, end_utc, tz) VALUES (?,?,?,?,?,?)',
+        ['e1', PREVIOUS, 'Queued', '2026-09-11T09:00:00Z', '2026-09-11T10:00:00Z', ZONE],
+      );
+
+      await mount();
+
+      expect(cleared).toHaveBeenCalledTimes(1);
+      expect(notices.pending).toContain('sync');
+    });
+
+    it('clears nothing when the same account signs back in', async () => {
+      await seedCalendar();
+
+      await mount();
+
+      expect(cleared).not.toHaveBeenCalled();
+      expect(connect).toHaveBeenCalledTimes(1);
+      expect(notices.pending).toEqual([]);
     });
   });
 

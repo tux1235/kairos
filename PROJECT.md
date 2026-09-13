@@ -58,7 +58,10 @@ device syncs: three buckets, the account's rows, and a row inserted with SQL amo
 board rendering all 55 and dropping none.** What is left is that the connection does not
 _persist_ — one sync at `connect()` and then `connected: false`, no errors, no flow — so nothing
 arrives live, offline writes wait for a restart, and a second sign-in looks empty. One defect,
-three symptoms. The original reading of #94 below is kept because the two-gate shape is the part
+three symptoms. **2026-09-13: #98's cause is found and the fix is in review** — on Android the
+SDK's default HTTP stream never answers (`expo/fetch` sends `POST /sync/stream` and never
+resolves it), while the same session over a WebSocket connected and applied a checkpoint in half a
+second. The original reading of #94 below is kept because the two-gate shape is the part
 worth remembering.
 
 **Superseded — what #94 looked like before it was fixed:** Run 5 (2026-09-12) put all three sign-in routes through on hardware and found replication
@@ -194,8 +197,12 @@ outside a test harness.
    direction, which is half of NFR-2 unimplemented while looking finished. It is now tied to the
    session in `calendar-events.ts`: connect while signed in, and `disconnect()` on unmount and on
    sign-out. **Sign-out no longer clears the rows** ([#106](https://github.com/tux1235/kairos/issues/106),
-   owner's call 2026-09-13, in review): the board stays as Settings promises, a device that has
-   held an account keeps reading SQLite signed out, and the next sign-in's replication replaces it.
+   owner's call 2026-09-13, merged and device-confirmed): the board stays as Settings promises, a device that has
+   held an account keeps reading SQLite signed out, and the same account's next sign-in picks it up.
+   **A different account's sign-in never replaced it** ([#111](https://github.com/tux1235/kairos/issues/111),
+   merged and device-confirmed 2026-09-13): PowerSync refused the new account's checkpoint ("due to local data")
+   because the device's write target was in the previous account's sequence. Such a sign-in now
+   `disconnectAndClear()`s before connecting; queued writes it drops raise the `sync` notice.
    A build with no
    `EXPO_PUBLIC_POWERSYNC_URL` stays local rather than failing, the same supported state
    `supabaseClient()` answering null is. A write the server refuses outright is now **stated**:
@@ -250,16 +257,17 @@ front of the device pass**: a magic link tapped on a phone lands on that same mi
 `kairos://auth/callback` and no web origin, so a browser sign-in still cannot come back — a
 dashboard step, like #80's was.
 
-**`[P2][NFR-2]` [#98](https://github.com/tux1235/kairos/issues/98) is the first thing to pick up.**
-The sync connection does not persist: one sync at `connect()`, then `connected: false` with no
-error and no flow, which is three of run 5's symptoms in one defect (nothing arrives live, offline
-writes wait for a restart, a second sign-in looks empty). Already ruled out: effect churn
-(`report`/`clear` are `useCallback(…, [])`, `client` is a module singleton), a second mount of
-`useCalendarEvents` (only `calendar-store.tsx` calls it), StrictMode (unused), and the read path.
-**The leading hypothesis is `fetchCredentials` answering `null` on a later ask** — `connector.ts`
-says in as many words that this "leaves PowerSync disconnected and quiet", and quiet is exactly
-what this is. Instrument that call and turn on the SDK logger before changing anything.
-**[#99](https://github.com/tux1235/kairos/issues/99)'s fix is in review (2026-09-13)**: the require cycle #89 left between
+**`[P2][NFR-2]` [#98](https://github.com/tux1235/kairos/issues/98) — cause found, transport fix in
+review (2026-09-13).** Traced on the device: credentials answer in ~50 ms with a valid session,
+then `POST /sync/stream` goes out and `expo/fetch` never resolves it — no headers, no error,
+`connecting` until cancelled. **Not** the credentials hypothesis, and **not** compression
+(`Accept-Encoding: identity` changed nothing); the instance answers the same request from a PC in
+0.4 s. Over `SyncStreamConnectionMethod.WEB_SOCKET` the same session was `connected` and had
+applied a checkpoint in half a second, and reconnected cleanly across a sign-out and sign-in.
+`calendar-events.ts` now connects that way. **Still open on #98:** the device witnessing a
+server-side row arrive live, offline writes draining, a session surviving the hourly token
+refresh, and a connection that gives up reaching `NoticeSource` (NFR-9 — needs Impeccable).
+**[#99](https://github.com/tux1235/kairos/issues/99)'s fix is merged (2026-09-13)**: the require cycle #89 left between
 `session.tsx` and `home-time-zone.tsx` is broken by moving `deviceTimeZone` into
 `src/device-time-zone.ts`, which imports nothing; all three callers use it. No behaviour change,
 mobile 271 green. The warning's absence on launch is for the next device pass to confirm.
@@ -269,7 +277,7 @@ mobile 271 green. The warning's absence on launch is for the next device pass to
 the sign-in worked, on every route; the mechanical half is dismissing on `status`, the other half
 is what confirms it, which is Impeccable's and belongs with the refused-link gap in the debt
 register. [#96](https://github.com/tux1235/kairos/issues/96) — the keyboard covered the sign-in sheet.
-**Fix in review (2026-09-13), through Impeccable:** `Sheet` rides the keyboard, only the form
+**Fixed and merged (2026-09-13), through Impeccable, device-confirmed:** `Sheet` rides the keyboard, only the form
 yields, the notice and footer stay pinned, and the 85% cap gives way above the keys (`topInset`
 now wired to the editor and sign-in). jsdom-tested; the device pass must still witness it. [#97](https://github.com/tux1235/kairos/issues/97) — the alarm control is unreachable
 when notifications are denied, and the owner's own reading is that an alarm which now only
@@ -283,7 +291,7 @@ phone still holding an account's calendar. The owner approved the states. PowerS
 drives it. Device pass: watch it flip with airplane mode.
 
 **`[P2][FR-1]` [#104](https://github.com/tux1235/kairos/issues/104) — Google never offered a
-different account after the first sign-in. Fix in review (2026-09-13):** `signInWithOAuth` now
+different account after the first sign-in. Fixed and merged (2026-09-13), device-confirmed:** `signInWithOAuth` now
 passes `prompt: select_account`. Device pass: the chooser appears after a sign-out.
 
 **The app icon landed 2026-09-10** — a K drawn as a tensegrity joint, rendered from
@@ -294,7 +302,7 @@ wants and this geometry could produce one, but the default reads fine and is not
 revisit only if a dogfooder mistakes an alert for another app's.
 
 **`[P2][FR-1]` [#105](https://github.com/tux1235/kairos/issues/105) — PKCE fell back to `plain` on
-Android (Hermes has no WebCrypto), and the verifier to `Math.random`. Fix in review (2026-09-13):**
+Android (Hermes has no WebCrypto), and the verifier to `Math.random`. Fixed and merged (2026-09-13), device-confirmed:**
 `src/auth/web-crypto.ts` supplies `getRandomValues` and a SHA-256 `subtle.digest` from
 `expo-crypto` before the client is made. Device pass: no WebCrypto warning during sign-in.
 
@@ -580,9 +588,10 @@ entry, or confirmation it's the identical root cause.
   Postgres's `2026-09-12 12:00:00+00` spelling correctly. **Two incidentals worth keeping:**
   PowerSync's tables are SQLite _views_, so `ORDER BY rowid` fails with `no such column: rowid`
   (use `created_at`); and the SDK takes a `logger` —
-  `createConsoleLogger({ minLevel: LogLevels.debug })`, `minLevel` not `minimumLevel` — which is
-  the next thing to turn on for #98.
-- **A refused sign-in link said nothing to the person holding it (#92). Fix in review with #95
+  `createConsoleLogger({ minLevel: LogLevels.debug })`, `minLevel` not `minimumLevel`. **On RN
+  0.86 its debug/info lines go through `console.log`, which never reaches Metro** — route them
+  through `console.warn` to see them (how #98 was traced).
+- **A refused sign-in link said nothing to the person holding it (#92). Fixed with #95, merged
   (2026-09-13), through Impeccable:** a link now lands on Settings, a session closes the sign-in
   sheet by any route with the Account row as the confirmation, and a refused link or failed
   exchange reopens the sheet with the reason (`/settings?signIn=refused`). The owner chose the
