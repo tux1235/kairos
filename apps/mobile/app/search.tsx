@@ -2,12 +2,19 @@ import { useMemo, useState } from 'react';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EventEditor, SearchView, searchEvents } from '@kairos/ui';
-import type { EventDraft, SearchableEvent } from '@kairos/ui';
+import type { EventDraft, OccurrenceScope, SearchableEvent } from '@kairos/ui';
 import { useHomeTimeZone } from '../src/home-time-zone';
 import { useCalendarStore } from '../src/calendar-store';
 import { useSettings } from '../src/calendar-settings';
 import { useReminders } from '../src/reminder-scheduler';
-import { draftToSave, nextOccurrence, openEvent as openStored } from '../src/occurrences';
+import {
+  applyPlan,
+  nextOccurrence,
+  occurrenceScopes,
+  openEvent as openStored,
+  planDelete,
+  planSave,
+} from '../src/occurrences';
 
 /**
  * Searching the calendar (FR-7) — the screen, over the shell's one store.
@@ -39,6 +46,8 @@ export default function SearchScreen() {
   const [draft, setDraft] = useState<EventDraft | null>(null);
   // See the board: which occurrence of a repeating event the draft was opened on (FR-5).
   const [occurrenceStart, setOccurrenceStart] = useState<number | null>(null);
+  const opened = draft === null ? null : { draft, occurrenceStartMs: occurrenceStart };
+  const scopes = opened === null ? undefined : occurrenceScopes(opened, opened.draft, store.find);
   const now = useMemo(() => Date.now(), []);
 
   // A repeating event is one result, listed at its next occurrence (FR-5) — its first may be
@@ -71,7 +80,9 @@ export default function SearchScreen() {
         onChange={setDraft}
         onSave={saveDraft}
         onDismiss={closeEditor}
-        onDelete={draft?.id == null ? undefined : () => deleteDraft(draft.id as string)}
+        onDelete={draft?.id == null ? undefined : deleteDraft}
+        saveScopes={scopes?.save}
+        deleteScopes={scopes?.remove}
         timeZone={homeTimeZone}
         workingStartHour={settings.workingHours.startHour}
         canAlarm={reminders.deliversAlarms}
@@ -89,14 +100,15 @@ export default function SearchScreen() {
     setDraft(opened.draft);
   }
 
-  function saveDraft() {
-    if (draft === null) return;
-    store.save(draftToSave({ draft, occurrenceStartMs: occurrenceStart }, store.find));
+  function saveDraft(scope: OccurrenceScope = 'all') {
+    if (opened === null) return;
+    applyPlan(store, planSave(opened, scope, store.find, homeTimeZone));
     closeEditor();
   }
 
-  function deleteDraft(id: string) {
-    store.remove(id);
+  function deleteDraft(scope: OccurrenceScope = 'all') {
+    if (opened === null) return;
+    applyPlan(store, planDelete(opened, scope, store.find));
     closeEditor();
   }
 

@@ -287,6 +287,91 @@ describe('writing to the device calendar', () => {
   });
 });
 
+/**
+ * Occurrences cancelled one at a time (#116), as `event_exception` rows with `cancelled` set —
+ * the defined columns only, so no `override_payload` shape has to be agreed first.
+ */
+describe('cancelled occurrences', () => {
+  const WEEK = 7 * 86_400_000;
+  const series = () => draft({ rrule: 'FREQ=WEEKLY' });
+  const second = Date.UTC(2026, 8, 18, 9, 0);
+  const third = second + WEEK;
+
+  async function exceptions() {
+    return db.getAll<{ event_id: string; recurrence_id: string; cancelled: number }>(
+      'SELECT event_id, recurrence_id, cancelled FROM event_exception ORDER BY recurrence_id',
+    );
+  }
+
+  it('writes one cancelled row per occurrence, and reads them back onto the series', async () => {
+    await seedCalendar('c1', '#3B82F6');
+
+    await saveSyncedEvent(db, series(), 'c1', 'Europe/Zagreb', [second, third]);
+
+    expect(await exceptions()).toEqual([
+      { event_id: 'e1', recurrence_id: '2026-09-18T09:00:00.000Z', cancelled: 1 },
+      { event_id: 'e1', recurrence_id: '2026-09-25T09:00:00.000Z', cancelled: 1 },
+    ]);
+    expect((await readSyncedEvents(db)).events[0]?.exdates).toEqual([second, third]);
+  });
+
+  it('replaces the set when given one, and leaves it alone when not', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    await saveSyncedEvent(db, series(), 'c1', 'Europe/Zagreb', [second, third]);
+
+    await saveSyncedEvent(db, { ...series(), title: 'Renamed' }, 'c1', 'Europe/Zagreb');
+    expect((await readSyncedEvents(db)).events[0]?.exdates).toEqual([second, third]);
+
+    await saveSyncedEvent(db, series(), 'c1', 'Europe/Zagreb', [third]);
+    expect((await exceptions()).map((row) => row.recurrence_id)).toEqual([
+      '2026-09-25T09:00:00.000Z',
+    ]);
+  });
+
+  it('hides an occurrence the server cancelled, in either spelling of the instant', async () => {
+    // An ICS EXDATE imported server-side arrives as a replicated row, not through this client.
+    await seedCalendar('c1', '#3B82F6');
+    await saveSyncedEvent(db, series(), 'c1', 'Europe/Zagreb');
+    await db.execute(
+      'INSERT INTO event_exception (id, event_id, recurrence_id, cancelled) VALUES (?,?,?,1)',
+      ['x1', 'e1', '2026-09-18 09:00:00+00'],
+    );
+
+    expect((await readSyncedEvents(db)).events[0]?.exdates).toEqual([second]);
+  });
+
+  it('does not take an override that is not a cancellation for one', async () => {
+    // A detached instance with a payload is drawn as the generated occurrence until the payload
+    // has an agreed shape — hiding it would lose the appointment altogether.
+    await seedCalendar('c1', '#3B82F6');
+    await saveSyncedEvent(db, series(), 'c1', 'Europe/Zagreb');
+    await db.execute(
+      'INSERT INTO event_exception (id, event_id, recurrence_id, override_payload, cancelled) VALUES (?,?,?,?,0)',
+      ['x1', 'e1', '2026-09-18T09:00:00Z', '{"title":"Moved"}'],
+    );
+
+    expect((await readSyncedEvents(db)).events[0]?.exdates).toBeUndefined();
+  });
+
+  it('cancels an occurrence that already has a row by setting it, not by adding a second', async () => {
+    // `0001_init.sql` makes (event_id, recurrence_id) unique; a second row would be refused
+    // upstream and discarded, and the cancellation lost with it.
+    await seedCalendar('c1', '#3B82F6');
+    await saveSyncedEvent(db, series(), 'c1', 'Europe/Zagreb');
+    await db.execute(
+      'INSERT INTO event_exception (id, event_id, recurrence_id, cancelled) VALUES (?,?,?,0)',
+      ['x1', 'e1', '2026-09-18T09:00:00Z'],
+    );
+
+    await saveSyncedEvent(db, series(), 'c1', 'Europe/Zagreb', [second]);
+
+    const rows = await db.getAll<{ id: string; cancelled: number }>(
+      'SELECT id, cancelled FROM event_exception',
+    );
+    expect(rows).toEqual([{ id: 'x1', cancelled: 1 }]);
+  });
+});
+
 describe('which calendar a new event belongs to', () => {
   it('is the replicated one when there is exactly one', async () => {
     await seedCalendar('c1', '#3B82F6');

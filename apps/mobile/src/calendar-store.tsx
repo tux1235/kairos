@@ -24,6 +24,11 @@ export interface StoredEvent extends GridEvent {
    * series; the board draws its occurrences through `occurrences.ts`.
    */
   rrule: string | null;
+  /**
+   * The starts of occurrences cancelled one at a time (FR-5's EXDATE, #116), as UTC instants.
+   * Absent means none. Only a series has any; the board leaves each one out.
+   */
+  exdates?: number[];
 }
 
 /**
@@ -39,8 +44,13 @@ export interface CalendarStore {
   ready: boolean;
   source: DataSource;
   events: StoredEvent[];
-  /** Returns the saved event, so a caller can keep editing the thing it just created. */
-  save: (draft: EventDraft) => StoredEvent;
+  /**
+   * Returns the saved event, so a caller can keep editing the thing it just created.
+   *
+   * `exdates`, when given, replaces the event's cancelled occurrences; left out, they are kept as
+   * stored — an ordinary edit must not bring back an occurrence somebody cancelled.
+   */
+  save: (draft: EventDraft, exdates?: readonly number[]) => StoredEvent;
   remove: (id: string) => void;
   find: (id: string) => StoredEvent | undefined;
 }

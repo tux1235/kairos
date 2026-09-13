@@ -9,7 +9,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import { draftFromEvent } from '@kairos/ui';
-import { nextOccurrence, occurrenceOf, occurrencesIn, seriesDraft } from '../src/occurrences';
+import {
+  nextOccurrence,
+  occurrenceOf,
+  occurrenceScopes,
+  occurrencesIn,
+  planDelete,
+  planSave,
+  seriesDraft,
+} from '../src/occurrences';
 import type { StoredEvent } from '../src/calendar-store';
 
 const ZAGREB = 'Europe/Zagreb';
@@ -154,6 +162,15 @@ describe('occurrencesIn', () => {
     ]);
   });
 
+  it('leaves out an occurrence that was cancelled, and only that one (#116)', () => {
+    const second = Date.UTC(2026, 9, 26, 8); // Mon 26 Oct, 09:00 CET — after the clocks went back
+    const weekly = event({ rrule: 'FREQ=WEEKLY', exdates: [second] });
+
+    const drawn = occurrencesIn([weekly], MON_19_OCT_0900, MON_19_OCT_0900 + 21 * DAY, ZAGREB);
+
+    expect(drawn.map((it) => it.startMs)).toEqual([MON_19_OCT_0900, Date.UTC(2026, 10, 2, 8)]);
+  });
+
   it('draws a rule the engine cannot read as the event it was stored as, rather than dropping it', () => {
     // FREQ=HOURLY is refused by `parseRRule`. Hiding the appointment would be the worse failure.
     const unreadable = event({ rrule: 'FREQ=HOURLY' });
@@ -176,6 +193,17 @@ describe('nextOccurrence', () => {
 
     expect(next.startMs).toBe(Date.UTC(2026, 10, 9, 8));
     expect(occurrenceOf(next.id)?.seriesId).toBe('standup');
+  });
+
+  it('skips a cancelled occurrence', () => {
+    const now = Date.UTC(2026, 10, 4, 12);
+    const next = nextOccurrence(
+      event({ rrule: 'FREQ=WEEKLY', exdates: [Date.UTC(2026, 10, 9, 8)] }),
+      now,
+      ZAGREB,
+    );
+
+    expect(next.startMs).toBe(Date.UTC(2026, 10, 16, 8));
   });
 
   it('is the series as stored once every occurrence is over', () => {
@@ -231,5 +259,245 @@ describe('seriesDraft — an edit made on one occurrence', () => {
 
     expect(saved.startMs).toBe(third);
     expect(saved.rrule).toBeNull();
+  });
+});
+
+/**
+ * Which occurrences an edit or a delete applies to (#116).
+ *
+ * The weekly standup runs Mondays at 09:00 in Zagreb from 19 October, and the clocks go back on
+ * the 25th — so every split below falls either side of a DST change, where an occurrence's UTC
+ * instant moves by an hour and its wall-clock time must not.
+ */
+describe('editing or deleting one occurrence', () => {
+  const MON_26_OCT = Date.UTC(2026, 9, 26, 8); // 09:00 CET
+  const MON_2_NOV = Date.UTC(2026, 10, 2, 8);
+  const MON_9_NOV = Date.UTC(2026, 10, 9, 8);
+  const WINDOW_END = MON_19_OCT_0900 + 28 * DAY;
+
+  function openedOn(series: StoredEvent, startMs: number, changes: Partial<StoredEvent> = {}) {
+    const shown = { ...series, startMs, endMs: startMs + HOUR / 4, ...changes };
+    return {
+      draft: draftFromEvent(
+        { ...shown, id: series.id },
+        shown.location,
+        shown.notes,
+        shown.alerts,
+        shown.alarm,
+        shown.rrule,
+      ),
+      occurrenceStartMs: startMs,
+    };
+  }
+
+  /** The store as it would stand after a plan was applied to it. */
+  function applied(stored: StoredEvent[], plan: ReturnType<typeof planSave>): StoredEvent[] {
+    let next = stored.filter((it) => !plan.removes.includes(it.id));
+    plan.saves.forEach(({ draft, exdates }, index) => {
+      const id = draft.id ?? `new-${index}`;
+      const existing = next.find((it) => it.id === id);
+      const saved: StoredEvent = {
+        ...draft,
+        id,
+        exdates: exdates ?? existing?.exdates ?? [],
+      };
+      next =
+        existing === undefined ? [...next, saved] : next.map((it) => (it.id === id ? saved : it));
+    });
+    return next;
+  }
+
+  function starts(events: StoredEvent[]): number[] {
+    return occurrencesIn(events, MON_19_OCT_0900, WINDOW_END, ZAGREB)
+      .map((it) => it.startMs)
+      .sort((a, b) => a - b);
+  }
+
+  describe('occurrenceScopes', () => {
+    const weekly = event({ rrule: 'FREQ=WEEKLY' });
+    const find = (id: string) => (id === weekly.id ? weekly : undefined);
+
+    it('offers all three on a later occurrence', () => {
+      const opened = openedOn(weekly, MON_2_NOV);
+
+      expect(occurrenceScopes(opened, opened.draft, find)).toEqual({
+        save: ['this', 'following', 'all'],
+        remove: ['this', 'following', 'all'],
+      });
+    });
+
+    it('does not offer "this and following" on the first, where it means all of them', () => {
+      const opened = openedOn(weekly, MON_19_OCT_0900);
+
+      expect(occurrenceScopes(opened, opened.draft, find)).toEqual({
+        save: ['this', 'all'],
+        remove: ['this', 'all'],
+      });
+    });
+
+    it('does not offer "this event" for a change to how it repeats', () => {
+      const opened = openedOn(weekly, MON_2_NOV);
+      const edited = { ...opened.draft, rrule: 'FREQ=DAILY' };
+
+      expect(occurrenceScopes(opened, edited, find).save).toEqual(['following', 'all']);
+    });
+
+    it('has nothing to ask about an event that does not repeat', () => {
+      const single = event();
+      const opened = { draft: draftFromEvent(single), occurrenceStartMs: null };
+
+      expect(occurrenceScopes(opened, opened.draft, () => single)).toEqual({
+        save: ['all'],
+        remove: ['all'],
+      });
+    });
+  });
+
+  describe('saving', () => {
+    it('"this event" cancels the occurrence and saves the edit as an event of its own', () => {
+      const weekly = event({ rrule: 'FREQ=WEEKLY' });
+      const opened = openedOn(weekly, MON_26_OCT);
+      const edited = {
+        ...opened.draft,
+        startMs: MON_26_OCT + HOUR,
+        endMs: MON_26_OCT + 1.25 * HOUR,
+      };
+
+      const plan = planSave({ ...opened, draft: edited }, 'this', () => weekly, ZAGREB);
+
+      expect(plan.removes).toEqual([]);
+      expect(plan.saves[0]).toMatchObject({
+        draft: { id: 'standup', startMs: MON_19_OCT_0900, rrule: 'FREQ=WEEKLY' },
+        exdates: [MON_26_OCT],
+      });
+      expect(plan.saves[1]?.draft).toMatchObject({
+        id: null,
+        startMs: MON_26_OCT + HOUR,
+        rrule: null,
+      });
+      // Only the 26th moved, and every other Monday stayed at 09:00 on the wall.
+      expect(starts(applied([weekly], plan))).toEqual([
+        MON_19_OCT_0900,
+        MON_26_OCT + HOUR,
+        MON_2_NOV,
+        MON_9_NOV,
+      ]);
+    });
+
+    it('"this and following" ends the series before the occurrence and starts a new one from it', () => {
+      const weekly = event({ rrule: 'FREQ=WEEKLY' });
+      const opened = openedOn(weekly, MON_2_NOV);
+      const edited = { ...opened.draft, startMs: MON_2_NOV + HOUR, endMs: MON_2_NOV + 1.25 * HOUR };
+
+      const plan = planSave({ ...opened, draft: edited }, 'following', () => weekly, ZAGREB);
+
+      expect(plan.saves[0]?.draft).toMatchObject({
+        id: 'standup',
+        startMs: MON_19_OCT_0900,
+        rrule: 'FREQ=WEEKLY;UNTIL=20261102T075959Z',
+      });
+      expect(plan.saves[1]?.draft).toMatchObject({
+        id: null,
+        startMs: MON_2_NOV + HOUR,
+        rrule: 'FREQ=WEEKLY',
+      });
+      // Weeks one and two unchanged — including the one after the clocks went back — and the
+      // third on at 10:00.
+      expect(starts(applied([weekly], plan))).toEqual([
+        MON_19_OCT_0900,
+        MON_26_OCT,
+        MON_2_NOV + HOUR,
+        MON_9_NOV + HOUR,
+      ]);
+    });
+
+    it('"this and following" shares a COUNT between the two series', () => {
+      const counted = event({ rrule: 'FREQ=WEEKLY;COUNT=4' });
+      const opened = openedOn(counted, MON_2_NOV);
+
+      const plan = planSave(opened, 'following', () => counted, ZAGREB);
+
+      expect(plan.saves[0]?.draft.rrule).toBe('FREQ=WEEKLY;UNTIL=20261102T075959Z');
+      expect(plan.saves[1]?.draft.rrule).toBe('FREQ=WEEKLY;COUNT=2');
+      expect(starts(applied([counted], plan))).toEqual([
+        MON_19_OCT_0900,
+        MON_26_OCT,
+        MON_2_NOV,
+        MON_9_NOV,
+      ]);
+    });
+
+    it('"this and following" takes the cancellations after the split to the new series, moved with it', () => {
+      const weekly = event({ rrule: 'FREQ=WEEKLY', exdates: [MON_26_OCT, MON_9_NOV] });
+      const opened = openedOn(weekly, MON_2_NOV);
+      const edited = { ...opened.draft, startMs: MON_2_NOV + HOUR, endMs: MON_2_NOV + 1.25 * HOUR };
+
+      const plan = planSave({ ...opened, draft: edited }, 'following', () => weekly, ZAGREB);
+
+      expect(plan.saves[0]?.exdates).toEqual([MON_26_OCT]);
+      expect(plan.saves[1]?.exdates).toEqual([MON_9_NOV + HOUR]);
+      expect(starts(applied([weekly], plan))).toEqual([MON_19_OCT_0900, MON_2_NOV + HOUR]);
+    });
+
+    it('"all events" moves the series, and its cancellations with it', () => {
+      const weekly = event({ rrule: 'FREQ=WEEKLY', exdates: [MON_26_OCT] });
+      const opened = openedOn(weekly, MON_2_NOV);
+      const edited = { ...opened.draft, startMs: MON_2_NOV + HOUR, endMs: MON_2_NOV + 1.25 * HOUR };
+
+      const plan = planSave({ ...opened, draft: edited }, 'all', () => weekly, ZAGREB);
+
+      expect(plan.saves).toEqual([
+        { draft: seriesDraft(edited, MON_2_NOV, weekly), exdates: [MON_26_OCT + HOUR] },
+      ]);
+      expect(starts(applied([weekly], plan))).toEqual([
+        MON_19_OCT_0900 + HOUR,
+        MON_2_NOV + HOUR,
+        MON_9_NOV + HOUR,
+      ]);
+    });
+
+    it('saves an event that does not repeat as it is', () => {
+      const single = event();
+      const opened = {
+        draft: { ...draftFromEvent(single), title: 'Retro' },
+        occurrenceStartMs: null,
+      };
+
+      expect(planSave(opened, 'all', () => single, ZAGREB)).toEqual({
+        saves: [{ draft: opened.draft }],
+        removes: [],
+      });
+    });
+  });
+
+  describe('deleting', () => {
+    const weekly = event({ rrule: 'FREQ=WEEKLY' });
+
+    it('"this event" cancels only that occurrence', () => {
+      const plan = planDelete(openedOn(weekly, MON_26_OCT), 'this', () => weekly);
+
+      expect(plan.removes).toEqual([]);
+      expect(starts(applied([weekly], plan))).toEqual([MON_19_OCT_0900, MON_2_NOV, MON_9_NOV]);
+    });
+
+    it('"this and following" ends the series before it', () => {
+      const plan = planDelete(openedOn(weekly, MON_2_NOV), 'following', () => weekly);
+
+      expect(plan.removes).toEqual([]);
+      expect(starts(applied([weekly], plan))).toEqual([MON_19_OCT_0900, MON_26_OCT]);
+    });
+
+    it('"this and following" from the first occurrence deletes the series', () => {
+      const plan = planDelete(openedOn(weekly, MON_19_OCT_0900), 'following', () => weekly);
+
+      expect(plan).toEqual({ saves: [], removes: ['standup'] });
+    });
+
+    it('"all events" deletes the series', () => {
+      expect(planDelete(openedOn(weekly, MON_2_NOV), 'all', () => weekly)).toEqual({
+        saves: [],
+        removes: ['standup'],
+      });
+    });
   });
 });

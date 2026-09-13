@@ -212,6 +212,33 @@ describe('the calendar a signed-in device reads', () => {
     expect(store.events.map((event) => event.title)).toEqual(['Replicated']);
   });
 
+  it('takes an occurrence cancelled on another phone the moment it replicates (#116)', async () => {
+    await seedCalendar();
+    await database.execute(
+      'INSERT INTO event (id, calendar_id, title, start_utc, end_utc, tz, rrule) VALUES (?,?,?,?,?,?,?)',
+      [
+        'e1',
+        USER.id,
+        'Lecture',
+        '2026-09-11T09:00:00Z',
+        '2026-09-11T10:00:00Z',
+        ZONE,
+        'FREQ=WEEKLY',
+      ],
+    );
+    await mount();
+
+    await act(async () => {
+      await database.execute(
+        'INSERT INTO event_exception (id, event_id, recurrence_id, cancelled) VALUES (?,?,?,1)',
+        ['x1', 'e1', '2026-09-18T09:00:00Z'],
+      );
+    });
+    await settle();
+
+    expect(store.events[0]?.exdates).toEqual([Date.UTC(2026, 8, 18, 9)]);
+  });
+
   it('writes a new event into the database rather than into the blob', async () => {
     await seedCalendar();
     await mount();
