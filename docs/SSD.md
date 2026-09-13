@@ -147,7 +147,7 @@ Recording these prevents the most common three-person-team failure, which is sco
 
 ### 5.1 Tier 0 — the baseline calendar
 
-None of this is differentiating, and all of it is mandatory. A calendar that solves exam timetables but cannot reliably show next Tuesday will not be adopted. **Treat this section as the definition of the Phase 2 milestone.** *(Amended 2026-09-13, ADR-005: FR-10 import/export is P3 work, not P2's.)*
+None of this is differentiating, and all of it is mandatory. A calendar that solves exam timetables but cannot reliably show next Tuesday will not be adopted. **Treat this section as the definition of the Phase 2 milestone.** *(Amended 2026-09-13, ADR-005: FR-10 import/export is P3 work, not P2's.)* *(Amended 2026-09-13, ADR-006: FR-13 is P3, FR-14 is P5, FR-11 is P6.)*
 
 | ID | Feature | Notes |
 |---|---|---|
@@ -491,7 +491,7 @@ Eight phases. Each has an explicit **exit criterion** — the phase is not compl
 ### P3 — External calendars (≈3 weeks)
 
 - **Dev B (lead):** Google Calendar two-way sync, Microsoft Graph, CalDAV; incremental sync tokens; invitation send/receive via iTIP (FR-8); ICS import/export and remote feed subscription (FR-10, from P2 — ADR-005).
-- **Dev A:** multi-account UI, per-calendar colour and visibility, sync status and error surfaces, conflict banners.
+- **Dev A:** multi-account UI, per-calendar colour and visibility, per-event colour and tags (FR-13, ADR-006), sync status and error surfaces, conflict banners.
 - **Dev C:** cross-provider deduplication and the event-identity rules that stop the same meeting appearing three times.
 
 **Exit:** a user with Google, Outlook and iCloud accounts sees one coherent merged calendar, edits propagate both ways within 60 seconds, and a two-week soak test shows no duplicate or lost events.
@@ -506,6 +506,7 @@ Eight phases. Each has an explicit **exit criterion** — the phase is not compl
 
 ### P5 — Coordination & sharing (≈3 weeks)
 
+- **All three, first:** lightweight tasks with due dates on the calendar surface (FR-14, ADR-006) — schema and sync (Dev B), views (Dev A), tasks in D-4 free time (Dev C). If P5 cannot hold them, they go to `phase:P8+`.
 - **Dev A:** the account-free availability grid (D-2) — mobile web first, sub-60-second completion, no login; schedule overlay UI (D-3).
 - **Dev B:** public link pages, published ICS feeds with versioning, notification service, invitation emails.
 - **Dev C:** availability aggregation, max-attendance objective, D-4 true free time, D-5 conflict radar.
@@ -515,7 +516,7 @@ Eight phases. Each has an explicit **exit criterion** — the phase is not compl
 ### P6 — Monetisation & polish (≈3 weeks)
 
 - **Dev B:** RevenueCat and Stripe, entitlement service, organisation admin console, the conversion funnel analytics.
-- **Dev A:** paywall and upgrade flows, onboarding, widgets and Live Activity (FR-11), full accessibility pass (NFR-6).
+- **Dev A:** paywall and upgrade flows, onboarding, widgets, Live Activity, Siri/Google Assistant "add event" intents and share-sheet capture (FR-11, ADR-006), full accessibility pass (NFR-6).
 - **Dev C:** solver performance tuning, priority queue for paid tiers, natural-language parser hardening.
 
 **Exit:** a purchase completes on iOS, Android and web, entitlements are honoured across devices, and a full accessibility audit passes.
