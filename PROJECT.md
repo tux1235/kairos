@@ -273,6 +273,10 @@ now wired to the editor and sign-in). jsdom-tested; the device pass must still w
 when notifications are denied, and the owner's own reading is that an alarm which now only
 vibrates may not be a distinct choice worth offering.
 
+**`[P2][FR-1]` [#104](https://github.com/tux1235/kairos/issues/104) — Google never offered a
+different account after the first sign-in. Fix in review (2026-09-13):** `signInWithOAuth` now
+passes `prompt: select_account`. Device pass: the chooser appears after a sign-out.
+
 **The app icon landed 2026-09-10** — a K drawn as a tensegrity joint, rendered from
 `apps/mobile/scripts/build-icons.mjs` (`pnpm icons`) rather than stored as an uneditable asset,
 and wired into `app.json` for all three targets. **The notification icon is closed — the owner

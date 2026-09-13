@@ -361,9 +361,17 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
       const redirect = redirectUrl();
       // `skipBrowserRedirect` because the browser is opened here, not by supabase-js: this has to
       // be an auth session the OS can hand back to *this* app when the redirect fires.
+      //
+      // `prompt: select_account` (#104): the system browser keeps Google's own session across a
+      // Kairos sign-out, and without it Google signs straight back into that account, so a second
+      // one can never be chosen on this phone. With it, the signed-in account is still one tap.
       const { data, error: failure } = await client.auth.signInWithOAuth({
         provider: 'google',
-        options: { redirectTo: redirect, skipBrowserRedirect: true },
+        options: {
+          redirectTo: redirect,
+          skipBrowserRedirect: true,
+          queryParams: { prompt: 'select_account' },
+        },
       });
       if (failure !== null) {
         setError(failure.message);
