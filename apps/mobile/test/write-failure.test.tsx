@@ -340,3 +340,67 @@ describe('a write the server discarded (ADR-002)', () => {
     expect(await screen.findByText(CALENDAR_FAILED)).toBeTruthy();
   });
 });
+
+/**
+ * A connection the account keeps refusing (#117, NFR-9). Nothing is lost — every change is on the
+ * device — but nothing will sync until something outside the phone changes, and the only other
+ * sign of it was a muted `Waiting to sync` in Settings that reads exactly like being offline.
+ */
+describe('a sync connection that is refused', () => {
+  const REFUSED =
+    'This phone can’t sync with your account right now. Your changes are kept on this device.';
+
+  function Host({ children }: { children: ReactNode }) {
+    return (
+      <SafeAreaProvider
+        initialMetrics={{ frame: { x: 0, y: 0, width: WIDTH, height: 800 }, insets: INSETS }}
+      >
+        <ThemeProvider initial="light" systemScheme="light">
+          <NoticeProvider>
+            {children}
+            <NoticeHost />
+          </NoticeProvider>
+        </ThemeProvider>
+      </SafeAreaProvider>
+    );
+  }
+
+  function Report() {
+    const { report } = useNotices();
+    return (
+      <>
+        <button onClick={() => report('connection')}>Refuse</button>
+        <button onClick={() => report('events', async () => false)}>Break events</button>
+      </>
+    );
+  }
+
+  it('says nothing is lost, and offers acknowledgement rather than a retry', async () => {
+    // PowerSync is already retrying on its own; a Retry here would be a button that does nothing.
+    render(
+      <Host>
+        <Report />
+      </Host>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refuse' }));
+
+    expect(await screen.findByText(REFUSED)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Dismiss' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull();
+  });
+
+  it('gives way to a calendar that could not be saved to the device', async () => {
+    render(
+      <Host>
+        <Report />
+      </Host>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Refuse' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Break events' }));
+
+    expect(await screen.findByText(CALENDAR_FAILED)).toBeTruthy();
+    expect(screen.queryByText(REFUSED)).toBeNull();
+  });
+});

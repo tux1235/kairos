@@ -541,6 +541,78 @@ describe('replicating, while somebody is signed in (NFR-2)', () => {
       expect(store.source).toBe('held');
     });
 
+    describe('a connection the account refuses (#117)', () => {
+      /** PowerSync's status after a failed attempt, carrying the error that ended it. */
+      async function fail(message: string): Promise<void> {
+        type Listener = {
+          statusChanged?: (status: { connected: boolean; downloadError?: Error }) => void;
+        };
+        const observer = database as unknown as {
+          iterateListeners(each: (listener: Listener) => void): void;
+        };
+        const downloadError = new Error(message);
+        await act(async () => {
+          observer.iterateListeners((listener) =>
+            listener.statusChanged?.({ connected: false, downloadError }),
+          );
+        });
+      }
+
+      // The instance refusing the token's key: what #94 looked like before the JWKS was set.
+      const REFUSED = 'PSYNC_S2101: Could not find an appropriate key in the keystore';
+
+      it('is stated once a refusal survives the retry with fresh credentials', async () => {
+        // PowerSync invalidates the credentials on a `PSYNC_S21` error and asks for them again, so
+        // an expired token recovers on the next attempt. The second refusal is the one that will not.
+        await seedCalendar();
+        await mount();
+
+        await fail(REFUSED);
+        expect(notices.pending).not.toContain('connection');
+
+        await fail(REFUSED);
+        expect(notices.pending).toContain('connection');
+      });
+
+      it('says nothing about being offline, however long it lasts', async () => {
+        await seedCalendar();
+        await mount();
+
+        for (let attempt = 0; attempt < 5; attempt += 1) {
+          await fail('Network request failed');
+        }
+
+        expect(notices.pending).not.toContain('connection');
+      });
+
+      it('clears itself when a connection succeeds', async () => {
+        await seedCalendar();
+        await mount();
+        await fail(REFUSED);
+        await fail(REFUSED);
+
+        await announce(true);
+
+        expect(notices.pending).not.toContain('connection');
+      });
+
+      it('stays away once dismissed, until a connection has worked and been refused again', async () => {
+        await seedCalendar();
+        await mount();
+        await fail(REFUSED);
+        await fail(REFUSED);
+
+        await act(async () => notices.clear('connection'));
+        await fail(REFUSED);
+        expect(notices.pending).not.toContain('connection');
+
+        await announce(true);
+        await fail(REFUSED);
+        await fail(REFUSED);
+        expect(notices.pending).toContain('connection');
+      });
+    });
+
     it('is this device on a phone that has never signed in', async () => {
       signOut();
 
