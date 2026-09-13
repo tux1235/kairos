@@ -40,6 +40,10 @@ describe('a new draft', () => {
     expect(created.startMs).toBe(SEP_10 + 15 * 60 * MINUTE);
     expect((created.endMs - created.startMs) / MINUTE).toBe(30);
   });
+
+  it('does not repeat (FR-5)', () => {
+    expect(draftAtSlot(SEP_10, 15 * 60, '#3B82F6').rrule).toBeNull();
+  });
 });
 
 describe('reading a draft back', () => {
@@ -196,6 +200,14 @@ describe('saving', () => {
     expect(reopened.colour).toBe('#10B981');
     expect(reopened.location).toBe('Room 3');
     expect(reopened.notes).toBe('Bring the roadmap');
+  });
+
+  it('reopens a repeating event with its rule, verbatim (FR-5)', () => {
+    const event = toEvent(draft(), 'local-3');
+    const reopened = draftFromEvent(event, '', '', [], false, 'FREQ=WEEKLY;BYDAY=MO,WE');
+
+    expect(reopened.rrule).toBe('FREQ=WEEKLY;BYDAY=MO,WE');
+    expect(draftFromEvent(event).rrule).toBeNull();
   });
 });
 

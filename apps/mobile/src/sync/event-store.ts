@@ -69,10 +69,10 @@ export async function readSyncedEvents(db: AbstractPowerSyncDatabase): Promise<S
  * Write an event and its sidecar, as one transaction.
  *
  * **Update and insert are separate statements on purpose.** An upsert that replaced the row would
- * blank `rrule`, `etag`, `url` and `busy_status` — columns this client cannot author and the
- * server or a provider owns — and PowerSync would faithfully replicate that blanking upstream.
- * Writing only the columns `toEventWrite` names keeps a replicated recurrence intact through an
- * edit made on the phone.
+ * blank `etag`, `url` and `busy_status` — columns this client cannot author and the server or a
+ * provider owns — and PowerSync would faithfully replicate that blanking upstream. Writing only
+ * the columns `toEventWrite` names keeps them intact through an edit made on the phone. `rrule`
+ * is one of those columns since #115, and an edit writes back the rule it read.
  */
 export async function saveSyncedEvent(
   db: AbstractPowerSyncDatabase,
@@ -88,8 +88,8 @@ export async function saveSyncedEvent(
     ]);
     if (existing === null) {
       await tx.execute(
-        `INSERT INTO event (id, calendar_id, title, start_utc, end_utc, tz, all_day, location, notes)
-         VALUES (?,?,?,?,?,?,?,?,?)`,
+        `INSERT INTO event (id, calendar_id, title, start_utc, end_utc, tz, all_day, location, notes, rrule)
+         VALUES (?,?,?,?,?,?,?,?,?,?)`,
         [
           row.id,
           row.calendar_id,
@@ -100,13 +100,14 @@ export async function saveSyncedEvent(
           row.all_day,
           row.location,
           row.notes,
+          row.rrule,
         ],
       );
     } else {
       await tx.execute(
         `UPDATE event
             SET calendar_id = ?, title = ?, start_utc = ?, end_utc = ?, tz = ?,
-                all_day = ?, location = ?, notes = ?
+                all_day = ?, location = ?, notes = ?, rrule = ?
           WHERE id = ?`,
         [
           row.calendar_id,
@@ -117,6 +118,7 @@ export async function saveSyncedEvent(
           row.all_day,
           row.location,
           row.notes,
+          row.rrule,
           row.id,
         ],
       );

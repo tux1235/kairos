@@ -15,7 +15,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toEvent } from '@kairos/ui';
 import type { EventDraft } from '@kairos/ui';
-import { fixtureEvents } from './fixtures/calendar';
+import { fixtureEvents, seedRules } from './fixtures/calendar';
 import { useNotices } from './notices';
 import { localId, nextLocalCounter, readEvents, writeEvents } from './event-storage';
 import type { CalendarStore, StoredEvent } from './calendar-store';
@@ -102,6 +102,7 @@ export function useLocalCalendarEvents(): CalendarStore {
         notes: draft.notes.trim(),
         alerts: [...draft.alerts],
         alarm: draft.alarm,
+        rrule: draft.rrule,
       };
       commit((current) => {
         const index = current.findIndex((event) => event.id === saved.id);
@@ -136,5 +137,6 @@ function seedEvents(): StoredEvent[] {
     notes: '',
     alerts: [],
     alarm: false,
+    rrule: seedRules[event.id] ?? null,
   }));
 }

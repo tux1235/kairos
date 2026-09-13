@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { EventEditor, SearchView, draftFromEvent, searchEvents } from '@kairos/ui';
+import { EventEditor, SearchView, searchEvents } from '@kairos/ui';
 import type { EventDraft, SearchableEvent } from '@kairos/ui';
 import { useHomeTimeZone } from '../src/home-time-zone';
 import { useCalendarStore } from '../src/calendar-store';
 import { useSettings } from '../src/calendar-settings';
 import { useReminders } from '../src/reminder-scheduler';
+import { draftToSave, nextOccurrence, openEvent as openStored } from '../src/occurrences';
 
 /**
  * Searching the calendar (FR-7) — the screen, over the shell's one store.
@@ -36,9 +37,21 @@ export default function SearchScreen() {
   const homeTimeZone = useHomeTimeZone();
   const [query, setQuery] = useState('');
   const [draft, setDraft] = useState<EventDraft | null>(null);
+  // See the board: which occurrence of a repeating event the draft was opened on (FR-5).
+  const [occurrenceStart, setOccurrenceStart] = useState<number | null>(null);
   const now = useMemo(() => Date.now(), []);
 
-  const results = useMemo(() => searchEvents(store.events, query, now), [store.events, query, now]);
+  // A repeating event is one result, listed at its next occurrence (FR-5) — its first may be
+  // years gone, and every occurrence as a row of its own would bury everything else.
+  const results = useMemo(
+    () =>
+      searchEvents(
+        store.events.map((event) => nextOccurrence(event, now, homeTimeZone)),
+        query,
+        now,
+      ),
+    [store.events, query, now, homeTimeZone],
+  );
 
   return (
     <>
@@ -57,7 +70,7 @@ export default function SearchScreen() {
         draft={draft}
         onChange={setDraft}
         onSave={saveDraft}
-        onDismiss={() => setDraft(null)}
+        onDismiss={closeEditor}
         onDelete={draft?.id == null ? undefined : () => deleteDraft(draft.id as string)}
         timeZone={homeTimeZone}
         workingStartHour={settings.workingHours.startHour}
@@ -71,18 +84,24 @@ export default function SearchScreen() {
   // The row hands back what the view was given, so the location and notes are looked up on the
   // store rather than read off it — the same thing the board does when a block is tapped.
   function openEvent(event: SearchableEvent) {
-    const stored = store.find(event.id);
-    setDraft(draftFromEvent(event, stored?.location, stored?.notes, stored?.alerts, stored?.alarm));
+    const opened = openStored(event, store.find);
+    setOccurrenceStart(opened.occurrenceStartMs);
+    setDraft(opened.draft);
   }
 
   function saveDraft() {
     if (draft === null) return;
-    store.save(draft);
-    setDraft(null);
+    store.save(draftToSave({ draft, occurrenceStartMs: occurrenceStart }, store.find));
+    closeEditor();
   }
 
   function deleteDraft(id: string) {
     store.remove(id);
+    closeEditor();
+  }
+
+  function closeEditor() {
     setDraft(null);
+    setOccurrenceStart(null);
   }
 }

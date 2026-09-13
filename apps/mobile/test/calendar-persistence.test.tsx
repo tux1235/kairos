@@ -16,7 +16,7 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CalendarScreen from '../app/index';
-import { EVENTS_KEY } from '../src/event-storage';
+import { EVENTS_KEY, parseStoredEvents } from '../src/event-storage';
 import { renderScreenReady } from './screen';
 
 /** 11:00 on Thursday 10 September 2026 in Europe/Zagreb, the fixture's home zone. */
@@ -224,6 +224,37 @@ describe('alerts across a relaunch (FR-6)', () => {
     press(/^Written before alarms/);
 
     expect(screen.getByRole('button', { name: 'Alerts, 10 minutes before' })).toBeTruthy();
+  });
+
+  it('reads an event written before repeating events as one that does not repeat (FR-5)', () => {
+    // The third field to arrive after the key was minted, and it takes the same treatment.
+    const read = parseStoredEvents(
+      JSON.stringify([
+        {
+          id: 'old-3',
+          title: 'Written before Repeat',
+          startMs: NOW,
+          endMs: NOW + 1_800_000,
+          allDay: false,
+          colour: '#3B82F6',
+          location: '',
+          notes: '',
+        },
+        {
+          id: 'new-1',
+          title: 'Weekly',
+          startMs: NOW,
+          endMs: NOW + 1_800_000,
+          allDay: false,
+          colour: '#3B82F6',
+          location: '',
+          notes: '',
+          rrule: 'FREQ=WEEKLY',
+        },
+      ]),
+    );
+
+    expect(read?.map((event) => event.rrule)).toEqual([null, 'FREQ=WEEKLY']);
   });
 
   it('keeps an alarm across a relaunch, and not merely for the session', async () => {

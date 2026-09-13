@@ -28,11 +28,38 @@ function event(over: Partial<StoredEvent> = {}): StoredEvent {
     notes: '',
     alerts: [],
     alarm: false,
+    rrule: null,
     ...over,
   };
 }
 
 const options = { timeZone: ZAGREB, locale: 'en-GB' };
+
+describe('a repeating event (FR-5)', () => {
+  it('is owed an alert for each occurrence coming up, not only its first', () => {
+    const plan = planReminders(
+      [event({ alerts: [10], rrule: 'FREQ=WEEKLY', startMs: SEP_10_0900 - 7 * 24 * 3_600_000 })],
+      NOW,
+      options,
+    );
+
+    // The series started a week ago; what is owed is this week's and the weeks after it.
+    expect(plan[0]!.fireAtMs).toBe(SEP_10_0900 - 10 * MINUTE);
+    expect(plan[1]!.fireAtMs).toBe(SEP_10_0900 + 7 * 24 * 3_600_000 - 10 * MINUTE);
+    // Keys stay distinct, and a tapped notification still names the event it belongs to.
+    expect(new Set(plan.map((it) => it.key)).size).toBe(plan.length);
+    expect(plan.every((it) => it.eventId === 'e1')).toBe(true);
+  });
+
+  it('looks a few weeks ahead, not forever', () => {
+    const daily = event({ alerts: [10], rrule: 'FREQ=DAILY' });
+
+    const plan = planReminders([daily], NOW, options);
+
+    expect(plan.length).toBeGreaterThan(20);
+    expect(plan.at(-1)!.fireAtMs).toBeLessThan(NOW + 36 * 24 * 3_600_000);
+  });
+});
 
 describe('what is planned', () => {
   it('plans nothing for a calendar nobody asked to be told about', () => {

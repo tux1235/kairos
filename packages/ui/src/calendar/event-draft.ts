@@ -79,6 +79,13 @@ export interface EventDraft {
    * an alarm it cannot deliver.
    */
   alarm: boolean;
+  /**
+   * How it repeats (FR-5): an RFC 5545 RRULE value, or `null` for an event that happens once.
+   *
+   * Carried as the string it was stored as, so a rule the Repeat row cannot express survives an
+   * edit unchanged. `repeat.ts` says how it reads on the row.
+   */
+  rrule: string | null;
 }
 
 /**
@@ -113,6 +120,7 @@ export function draftAtSlot(
     // notifications turned off altogether — the same reasoning that leaves all-day events with
     // no default alert at all.
     alarm: false,
+    rrule: null,
   };
 }
 
@@ -123,6 +131,7 @@ export function draftFromEvent(
   notes = '',
   alerts: readonly number[] = [],
   alarm = false,
+  rrule: string | null = null,
 ): EventDraft {
   return {
     id: event.id,
@@ -135,6 +144,7 @@ export function draftFromEvent(
     colour: event.colour,
     alerts: [...alerts],
     alarm,
+    rrule,
   };
 }
 

@@ -97,7 +97,16 @@ describe('toStoredEvent', () => {
       notes: '',
       alerts: [-15],
       alarm: true,
+      rrule: null,
     });
+  });
+
+  it('carries the recurrence rule as written, and none as null (FR-5)', () => {
+    expect(
+      toStoredEvent(row({ rrule: 'FREQ=WEEKLY;BYDAY=MO,WE' }), undefined, '#3B82F6')?.rrule,
+    ).toBe('FREQ=WEEKLY;BYDAY=MO,WE');
+    // `0001` defaults the column to NULL, and an empty string means the same thing.
+    expect(toStoredEvent(row({ rrule: '' }), undefined, '#3B82F6')?.rrule).toBeNull();
   });
 
   it('takes colour from the calendar, not the event', () => {
@@ -144,6 +153,7 @@ describe('toEventWrite', () => {
     notes: 'downstairs',
     alerts: [-15],
     alarm: true,
+    rrule: 'FREQ=WEEKLY',
   };
 
   it('writes the columns 0001_init.sql requires, and only those', () => {
@@ -157,13 +167,15 @@ describe('toEventWrite', () => {
       all_day: 0,
       location: 'Kavana',
       notes: 'downstairs',
+      rrule: 'FREQ=WEEKLY',
     });
   });
 
   it('writes no column it does not own', () => {
     // Blanking a provider's etag would claim this client owns an event it mirrors (SSD §6.6),
-    // and rrule/busy_status are not the store's to author. Asserted as the whole key set so a
-    // column added here has to be added to this list deliberately.
+    // and busy_status is not the store's to author. `rrule` is, since the Repeat row (#115).
+    // Asserted as the whole key set so a column added here has to be added to this list
+    // deliberately.
     expect(Object.keys(toEventWrite(event, 'c1', 'UTC')).sort()).toEqual([
       'all_day',
       'calendar_id',
@@ -171,6 +183,7 @@ describe('toEventWrite', () => {
       'id',
       'location',
       'notes',
+      'rrule',
       'start_utc',
       'title',
       'tz',

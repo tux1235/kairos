@@ -77,7 +77,8 @@ Kairos as their only calendar for a week, NFR-1/NFR-2 met on a mid-range Android
 closure. NFR-1 passed on run 3. **What stands between here and the dogfood (2026-09-13):**
 [#117](https://github.com/tux1235/kairos/issues/117) (NFR-2's device witness on a `main` build,
 token refresh, a concurrent edit, and a connection that gives up being stated);
-[#115](https://github.com/tux1235/kairos/issues/115) repeating events, then
+[#115](https://github.com/tux1235/kairos/issues/115) repeating events (**built, in review
+2026-09-13** — see below), then
 [#116](https://github.com/tux1235/kairos/issues/116) single-occurrence edits (FR-5 — a week of
 real use needs both); [#72](https://github.com/tux1235/kairos/issues/72) import/export, blocked;
 iOS, which has never compiled, for anyone dogfooding on an iPhone. **Unconfirmed against the
@@ -318,12 +319,23 @@ Android (Hermes has no WebCrypto), and the verifier to `Math.random`. Fixed and 
 `src/auth/web-crypto.ts` supplies `getRandomValues` and a SHA-256 `subtle.digest` from
 `expo-crypto` before the client is made. Device pass: no WebCrypto warning during sign-in.
 
+**`[P2][FR-5]` [#115](https://github.com/tux1235/kairos/issues/115) — the Repeat option. Built and
+in review 2026-09-13, through Impeccable.** The editor has a Repeat row (Never / Daily / `Weekly on
+Thursday` / `Monthly on day 10`) after Ends; a rule it cannot say reads `Custom` and is kept
+verbatim. `rrule` now travels through `StoredEvent`, `mapping.ts`, both stores and AsyncStorage
+(an older blob reads as no rule). Every view, search (next occurrence) and the reminder plan
+expand series through `packages/core`'s `expandRecurrence` in `src/occurrences.ts`; the seed's
+weekly standup now repeats. **Owner's calls:** every edit is to the whole series and moves it by
+what the tapped occurrence moved by; the phone writes the three preset strings itself (`core`
+has no formatter — Dev C may object on #115). Device pass: make a weekly event, see it next
+month and on a second phone; `select rrule from event` reads `FREQ=WEEKLY`.
+
 **`[P2][FR-10]` FR-10's client half is blocked, not next — [#72](https://github.com/tux1235/kairos/issues/72).**
 The codecs and both endpoints are merged (#61, #70) and nothing in `apps/mobile` calls them, so
 there is still nothing a dogfooder can touch — but it cannot be built as it stands. **Import would
 silently destroy recurrence** (`ics-import.ts` returns an `rrule`; the client store has no
-recurrence field at all, and every real `.ics` carries `RRULE`s) — that half clears with
-[#115](https://github.com/tux1235/kairos/issues/115). **Export would silently drop
+recurrence field at all, and every real `.ics` carries `RRULE`s) — that half clears when
+[#115](https://github.com/tux1235/kairos/issues/115) merges, which gives the store one. **Export would silently drop
 every reminder** (`alerts[]`/`alarm` have no server-model equivalent; `VALARM` is a
 `services/integrations` change, so Dev B's). **`all_day`'s wire meaning is still unratified** — see
 Open decisions — and export has to pick one. The API route is dead until sync exists besides: the
@@ -822,9 +834,15 @@ entry, or confirmation it's the identical root cause.
   pass ran, so the native AsyncStorage backend remains unobserved. One force-quit next time
   anyone has the dev build open — **now item 4 on the device-pass checklist**, which is the list
   that did not exist when this was missed.
-- **Only the first instance of the recurring seed event is shown.** The client will not hand-roll
-  RRULE expansion; it renders one instance until Dev C's engine is wired in — that is
-  [#115](https://github.com/tux1235/kairos/issues/115).
+- **Repeating events expand in the home zone, not the event's own `tz`** (#115). `StoredEvent`
+  has no zone and this client writes the home zone into `event.tz`, so everything the phone
+  authors is right; an event from another zone (P3's providers) keeps its wall-clock time in the
+  wrong zone across a DST change only one of the two zones has. Widen `StoredEvent` when P3 lands.
+- **A repeating event's alerts are laid down five weeks ahead** (`reminders.ts`), re-planned
+  whenever the app opens or the calendar changes. A phone not opened for over a month misses
+  monthly alerts past the horizon.
+- **Editing or deleting one occurrence is not possible yet** — every edit is to the series, and the
+  sheet says so. That is [#116](https://github.com/tux1235/kairos/issues/116).
 - **The solver stub enforces 3 of 5 hard constraints.** `resource_capacity` and `opening_hours`
   are refused at `/validate` with `unknown_constraint` rather than ignored — correct, but the stub
   will happily schedule an exam at midnight. P4 replaces the greedy placer with CP-SAT.

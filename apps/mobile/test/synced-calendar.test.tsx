@@ -108,6 +108,7 @@ function draft() {
     notes: '',
     alerts: [],
     alarm: false,
+    rrule: null,
   };
 }
 
@@ -227,6 +228,7 @@ describe('the calendar a signed-in device reads', () => {
         notes: '',
         alerts: [],
         alarm: false,
+        rrule: null,
       });
     });
     await settle();
@@ -252,6 +254,7 @@ describe('the calendar a signed-in device reads', () => {
         notes: '',
         alerts: [],
         alarm: false,
+        rrule: null,
       });
     });
     await settle();
