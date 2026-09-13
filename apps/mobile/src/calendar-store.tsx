@@ -21,9 +21,18 @@ export interface StoredEvent extends GridEvent {
   alarm: boolean;
 }
 
+/**
+ * Where the board's calendar is coming from, for Settings to say (`data-source.ts`).
+ *
+ * `device`: this device's own calendar and nobody's account. `synced` / `waiting`: an account's,
+ * signed in, with the sync connection up or not. `held`: an account's, kept after signing out (#106).
+ */
+export type DataSource = 'device' | 'synced' | 'waiting' | 'held';
+
 export interface CalendarStore {
   /** `false` until the device's copy has been read. Nothing may be saved before it is true. */
   ready: boolean;
+  source: DataSource;
   events: StoredEvent[];
   /** Returns the saved event, so a caller can keep editing the thing it just created. */
   save: (draft: EventDraft) => StoredEvent;

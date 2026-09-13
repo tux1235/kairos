@@ -200,7 +200,7 @@ outside a test harness.
    owner's call 2026-09-13, merged and device-confirmed): the board stays as Settings promises, a device that has
    held an account keeps reading SQLite signed out, and the same account's next sign-in picks it up.
    **A different account's sign-in never replaced it** ([#111](https://github.com/tux1235/kairos/issues/111),
-   fix device-confirmed 2026-09-13, in review): PowerSync refused the new account's checkpoint ("due to local data")
+   merged and device-confirmed 2026-09-13): PowerSync refused the new account's checkpoint ("due to local data")
    because the device's write target was in the previous account's sequence. Such a sign-in now
    `disconnectAndClear()`s before connecting; queued writes it drops raise the `sync` notice.
    A build with no
@@ -282,6 +282,13 @@ yields, the notice and footer stay pinned, and the 85% cap gives way above the k
 now wired to the editor and sign-in). jsdom-tested; the device pass must still witness it. [#97](https://github.com/tux1235/kairos/issues/97) — the alarm control is unreachable
 when notifications are denied, and the owner's own reading is that an alarm which now only
 vibrates may not be a distinct choice worth offering.
+
+**`[P2][FR-1]` [#113](https://github.com/tux1235/kairos/issues/113) — Settings' Data source row
+always said "nothing is synced yet". Fix in review (2026-09-13), through Impeccable:** the row now
+reads the store's live `source`: `This device only`, `Synced with your account`, `Waiting to sync`
+(muted, with a caption saying changes are kept), or `This device` with a caption for a signed-out
+phone still holding an account's calendar. The owner approved the states. PowerSync's own status
+drives it. Device pass: watch it flip with airplane mode.
 
 **`[P2][FR-1]` [#104](https://github.com/tux1235/kairos/issues/104) — Google never offered a
 different account after the first sign-in. Fixed and merged (2026-09-13), device-confirmed:** `signInWithOAuth` now

@@ -119,6 +119,16 @@ describe('the account row', () => {
     expect(screen.getByText('Device time zone')).toBeTruthy();
   });
 
+  it('reads the data source from the calendar store rather than a fixed sentence', () => {
+    // Signed in with nothing connected — this harness never opens a socket — is waiting to sync,
+    // and the caption says nothing is lost. The other readings are `data-source.test.ts`'s.
+    renderSettings(fakeSupabase(true).client);
+
+    expect(screen.getByText('Waiting to sync')).toBeTruthy();
+    expect(screen.getByText(/saved on this device/)).toBeTruthy();
+    expect(screen.queryByText(/nothing is synced yet/)).toBeNull();
+  });
+
   it('offers a way in when there is a project and nobody is signed in', () => {
     renderSettings(fakeSupabase().client);
 
