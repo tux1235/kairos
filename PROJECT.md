@@ -83,10 +83,10 @@ never compiled, for anyone dogfooding on an iPhone. FR-5's repeating events (#11
 single-occurrence edits ([#116](https://github.com/tux1235/kairos/issues/116)) and #117's
 refused-connection notice are **merged 2026-09-13**. **FR-10 import/export
 ([#72](https://github.com/tux1235/kairos/issues/72)) moved to P3** (owner 2026-09-13,
-[ADR-005](docs/adr/ADR-005-fr10-moves-to-p3.md), **proposed — needs Dev B**, whose P2 line it was). **Unconfirmed against the
-SSD:** §5.1 calls FR-1–FR-15 the P2 milestone while §10 places some later (FR-2 and FR-8 in P3),
-and FR-11, FR-13 and FR-14 have no issue or state here — a team word on whether the dogfood
-needs them.
+[ADR-005](docs/adr/ADR-005-fr10-moves-to-p3.md), **proposed — needs Dev B**, whose P2 line it was). **FR-11, FR-13 and FR-14 are not P2's** (team
+2026-09-13, [ADR-006](docs/adr/ADR-006-fr11-13-14-phases.md)): FR-13 colour and tags in P3,
+FR-14 tasks first in P5 (else `phase:P8+`), FR-11 widgets and platform surfaces in P6. FR-2 and
+FR-8 were already P3's in SSD §10.
 
 **✅ Decided 2026-09-10 by the owner: the dogfood waits until sync exists.** The gates are _not_
 being split. NFR-2 cannot be measured on a single-device AsyncStorage blob — a week of daily use
@@ -1348,10 +1348,10 @@ Migrations are Dev B's alone. Nobody but Dev A creates a `Button`.
 - **P0** With B & C: scaffold, GitHub config, ADRs, competitor research.
 - **P1** Navigation shell, design tokens, `packages/ui` core components, static month view on fixture data. **The design system lands here, before anyone else needs components.**
 - **P2 (critical)** All views (FR-4: day/3-day/week/month/agenda/year + full-density month), event editor, search (FR-7), reminders (FR-6), settings (FR-15), offline states, dark mode.
-- **P3** Multi-account UI, per-calendar colour & visibility (FR-13), sync status / error surfaces, conflict banners.
+- **P3** Multi-account UI, per-calendar and per-event colour, tags & visibility (FR-13, ADR-006), sync status / error surfaces, conflict banners.
 - **P4** Schedule Job creation wizard, constraint editor, solution comparison view, publishing flow.
-- **P5** Account-free availability grid (D-2, mobile-web-first, sub-60s, no login); schedule overlay UI (D-3).
-- **P6** Paywall & upgrade flows, onboarding, widgets + iOS Live Activity (FR-11), full accessibility pass (NFR-6).
+- **P5** Tasks on the calendar surface first (FR-14, ADR-006); account-free availability grid (D-2, mobile-web-first, sub-60s, no login); schedule overlay UI (D-3).
+- **P6** Paywall & upgrade flows, onboarding, widgets + iOS Live Activity + assistant intents + share-sheet capture (FR-11, ADR-006), full accessibility pass (NFR-6).
 - **P7** Beta fixes only; store listings, screenshots, privacy manifests.
 
 **Build against mocks (MSW):** exercise the awkward cases from day one — 40-event days, events crossing DST, all-day events in the wrong time zone, a failed sync.

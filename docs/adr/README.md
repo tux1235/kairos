@@ -13,6 +13,7 @@ part of the record.
 | [003](ADR-003-p0-defers-client-scaffolding.md)  | P0 defers `expo init` to P1; P0 exit only partly met | Closed   |
 | [004](ADR-004-web-is-the-expo-router-target.md) | `apps/web` is the Expo Router web target, not an app | Accepted |
 | [005](ADR-005-fr10-moves-to-p3.md)              | FR-10 import/export moves from P2 to P3              | Proposed |
+| [006](ADR-006-fr11-13-14-phases.md)             | FR-13 in P3, FR-14 in P5, FR-11 in P6                | Accepted |
 
 ## Writing one
 
