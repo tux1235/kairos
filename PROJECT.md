@@ -76,10 +76,12 @@ until that instance setting is changed. Everything else run 5 found is smaller a
 Kairos as their only calendar for a week, NFR-1/NFR-2 met on a mid-range Android — **not** issue
 closure. NFR-1 passed on run 3. **What stands between here and the dogfood (2026-09-13):**
 the dogfood build itself — a `preview` APK, not a dev client (which needs Metro on this machine);
-`eas.json`'s `preview` profile reads the EAS `preview` environment, which still needs
-`EXPO_PUBLIC_SUPABASE_URL`, `_ANON_KEY` and `_POWERSYNC_URL` created (`eas env:create`), and
+`eas.json`'s `preview` profile reads the EAS `preview` environment, which **holds
+`EXPO_PUBLIC_SUPABASE_URL`, `_ANON_KEY` (sensitive) and `_POWERSYNC_URL` as of 2026-09-13**, and
 deliberately no `EXPO_PUBLIC_API_URL` since `services/api` is not deployed and nothing the dogfood
-needs reads it; [#117](https://github.com/tux1235/kairos/issues/117)'s remaining device
+needs reads it. **Next: `eas build -p android --profile preview`, not yet run.** An iOS `preview`
+build needs no `.env` — Dev B needs `kairos_dev` Expo membership, Apple team access, and every
+iPhone registered (`eas device:create`) before the build; [#117](https://github.com/tux1235/kairos/issues/117)'s remaining device
 witnesses (NFR-2 on a `main` build, a concurrent edit, the shared-phone sign-out), which the
 **owner decided 2026-09-13 to run on the iOS or dogfood build** rather than a separate pass — at
 least one of them on a mid-range Android, since that is what the exit measures; iOS, which has
