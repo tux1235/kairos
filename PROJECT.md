@@ -75,7 +75,11 @@ until that instance setting is changed. Everything else run 5 found is smaller a
 **P2 exit** (SSD §10, and it gates everything downstream) is **dogfooding** — the whole team on
 Kairos as their only calendar for a week, NFR-1/NFR-2 met on a mid-range Android — **not** issue
 closure. NFR-1 passed on run 3. **What stands between here and the dogfood (2026-09-13):**
-the dogfood build itself; [#117](https://github.com/tux1235/kairos/issues/117)'s remaining device
+the dogfood build itself — a `preview` APK, not a dev client (which needs Metro on this machine);
+`eas.json`'s `preview` profile reads the EAS `preview` environment, which still needs
+`EXPO_PUBLIC_SUPABASE_URL`, `_ANON_KEY` and `_POWERSYNC_URL` created (`eas env:create`), and
+deliberately no `EXPO_PUBLIC_API_URL` since `services/api` is not deployed and nothing the dogfood
+needs reads it; [#117](https://github.com/tux1235/kairos/issues/117)'s remaining device
 witnesses (NFR-2 on a `main` build, a concurrent edit, the shared-phone sign-out), which the
 **owner decided 2026-09-13 to run on the iOS or dogfood build** rather than a separate pass — at
 least one of them on a mid-range Android, since that is what the exit measures; iOS, which has
