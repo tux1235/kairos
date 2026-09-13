@@ -190,33 +190,10 @@ export default function SettingsScreen() {
             </Pressable>
           </Field>
 
-          {/* **An alarm is silent, and this row is where a person finds that out before they
-              trust it (#49).** It vibrates — six half-second pulses — and plays no tone at all,
-              which is the owner's decision and the opposite of what the word "alarm" promises.
-              Somebody who ticks that switch expecting a noise has to be told here, not at 07:00.
-
-              **This row used to read a place rather than a value**, because the sound was the
-              phone's and this app did not hold it. That argument is gone with the sound: Kairos
-              creates the channel silent, so the value is ours to state, and it is the one fact on
-              this row worth the space. The control stays what it was — the phone's own channel
-              screen is still where a vibration switch, lock-screen visibility and a tone, if
-              somebody wants one back, actually live.
-
-              **Absent wherever an alarm cannot be delivered**, which is everywhere but Android.
-              It briefly read `Not on iPhone yet` there, on the reasoning that the editor drew the
-              switch on every target and somebody had to be told it did nothing. The owner
-              reversed that on 2026-09-10: the switch is gone from iOS instead, and a row
-              explaining a control the reader cannot find is worse than no row. */}
-          {reminders.deliversAlarms ? (
-            <Field label="Alarm">
-              <Text variant="body" tone="muted">
-                Vibration, no sound
-              </Text>
-              {reminders.canOpenAlarmSettings ? (
-                <Button label="Open" variant="quiet" onPress={reminders.openAlarmSettings} />
-              ) : null}
-            </Field>
-          ) : null}
+          {/* No Alarm row (#97, the owner's call on 2026-09-13). The editor's Alarm switch is the
+              whole of the alarm: on vibrates, off leaves only the alerts' sound. The row that said
+              so and opened the channel screen is gone; `openAlarmSettings` is kept, unused, in
+              case it returns. */}
 
           {/* Whether any of the above will be delivered at all. A row rather than a warning
               banner: it is the ordinary state of the feature and not an error, and on the day

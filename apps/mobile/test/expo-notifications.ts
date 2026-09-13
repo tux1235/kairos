@@ -32,10 +32,16 @@ export const notificationState = {
   /** What the OS answers today, and what it answers once asked. */
   permission: { granted: false, canAskAgain: true } as PermissionAnswer,
   onRequest: { granted: true, canAskAgain: false } as PermissionAnswer,
+  /** Every Android channel created, by id, with what it was created with. */
+  channels: {} as Record<string, Record<string, unknown>>,
+  /** Every channel id deleted, in order. */
+  deletedChannels: [] as string[],
   reset() {
     this.scheduled = [];
     this.cancels = 0;
     this.asked = false;
+    this.channels = {};
+    this.deletedChannels = [];
     this.permission = { granted: false, canAskAgain: true };
     this.onRequest = { granted: true, canAskAgain: false };
   },
@@ -56,7 +62,16 @@ export async function requestPermissionsAsync(): Promise<PermissionAnswer> {
   return notificationState.permission;
 }
 
-export async function setNotificationChannelAsync(): Promise<void> {}
+export async function setNotificationChannelAsync(
+  id: string,
+  channel: Record<string, unknown>,
+): Promise<void> {
+  notificationState.channels[id] = channel;
+}
+
+export async function deleteNotificationChannelAsync(id: string): Promise<void> {
+  notificationState.deletedChannels.push(id);
+}
 
 export async function cancelAllScheduledNotificationsAsync(): Promise<void> {
   notificationState.cancels += 1;

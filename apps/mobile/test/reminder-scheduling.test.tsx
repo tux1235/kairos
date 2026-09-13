@@ -16,6 +16,7 @@
  */
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
+import { Platform } from 'react-native';
 import { draftFromEvent } from '@kairos/ui';
 import { CalendarStoreProvider, useCalendarStore } from '../src/calendar-store';
 import { RemindersProvider, useReminders } from '../src/reminder-scheduler';
@@ -179,7 +180,27 @@ describe('with permission', () => {
     // now changed twice: `event-alarms` baked the notification chime, `event-alarms-v2` the
     // phone's alarm tone, and `-v3` is silent. `notifications.ts` says why each cost an id.
     expect(channelOf('e1@10')).toBe('event-alarms-v3');
-    expect(channelOf('e2@10')).toBe('event-alerts');
+    // `-v2` because an alert stopped vibrating (#97): the vibration is the alarm's alone now.
+    expect(channelOf('e2@10')).toBe('event-alerts-v2');
+  });
+
+  it('makes an alert sound without vibrating, and retires the channel that did (#97)', async () => {
+    // The owner's split: the Alarm switch on means the phone vibrates, off means only the sound
+    // of the alerts that are set. A channel's vibration is fixed at creation, so the alert
+    // channel has to be a new id with vibration off, and the old one has to go.
+    const os = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true });
+    try {
+      notificationState.permission = { granted: true, canAskAgain: false };
+      launch([soon({ id: 'e2', alerts: [10] })]);
+
+      await waitFor(() => expect(pending()).toHaveLength(1));
+      expect(notificationState.channels['event-alerts-v2']).toMatchObject({ enableVibrate: false });
+      expect(notificationState.channels['event-alerts']).toBeUndefined();
+      expect(notificationState.deletedChannels).toContain('event-alerts');
+    } finally {
+      Object.defineProperty(Platform, 'OS', { value: os, configurable: true });
+    }
   });
 
   it('leaves nothing pending for an event that has been deleted', async () => {

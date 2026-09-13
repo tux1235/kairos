@@ -214,41 +214,17 @@ describe('whether an alert will arrive at all (FR-6)', () => {
   });
 });
 
-describe('the alarm row (#49)', () => {
-  /** The phone's own screen, reached from here. `renderScreen`'s last argument is the platform. */
-  const withScreen = (ui: Parameters<typeof renderScreen>[0]) =>
-    renderScreen(ui, 1280, DEFAULT_SETTINGS, 'granted', true);
+describe('the alarm (#97)', () => {
+  it('has no row in Settings, even on a phone that delivers alarms', () => {
+    // The owner's call on 2026-09-13: the editor's Alarm switch is the whole of the alarm — on
+    // vibrates, off leaves only the alerts' sound — so there is no setting to state or open here.
+    // It also ends #97's first half: a row that led into channel settings Android hides while
+    // notifications are denied was the thing that could not be reached.
+    renderScreen(<SettingsScreen />, 1280, DEFAULT_SETTINGS, 'granted', true);
 
-  it('says an alarm is silent, which is the opposite of what the word promises', () => {
-    // The row used to name a *place* — the phone's settings — because the sound was the phone's
-    // and this app did not hold it. Kairos now creates the channel silent, so the value is ours
-    // to state, and somebody who ticks Alarm expecting a noise has to learn it here.
-    withScreen(<SettingsScreen />);
-
-    expect(screen.getByText('Vibration, no sound')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Open' })).toBeTruthy();
-  });
-
-  it('hands the question to the phone when pressed', () => {
-    withScreen(<SettingsScreen />);
-
-    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
-
-    // Nothing comes back and nothing is stored: what the user changes on that screen belongs to
-    // the channel. That the intent is sent at all is a device-pass line, not a jsdom one.
-    expect(screen.getByText('Vibration, no sound')).toBeTruthy();
-  });
-
-  it('is absent wherever an alarm cannot be delivered', () => {
-    // It briefly read `Not on iPhone yet` here, because the editor drew the switch on every
-    // target and somebody had to be told it did nothing. The owner reversed that: the switch is
-    // gone from iOS instead, so a row explaining a control the reader cannot find would be worse
-    // than no row. Android is the only platform that has either.
-    renderScreen(<SettingsScreen />, 1280, DEFAULT_SETTINGS, 'granted', false, undefined, false);
-
+    expect(screen.queryByText('Alarm')).toBeNull();
     expect(screen.queryByText('Vibration, no sound')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Open' })).toBeNull();
-    expect(screen.queryByText('Not on iPhone yet')).toBeNull();
   });
 });
 

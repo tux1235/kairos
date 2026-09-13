@@ -872,23 +872,15 @@ which makes "no default" the empty set rather than a `None` row to be reasoned a
 
 ### The Settings screen
 
-**The `Alarm` row states the one fact the switch does not.** It reads `Vibration, no sound` and
-carries a quiet `Open` — the shape the Notifications row below it already uses, a reading beside a
-control that hands the question to the OS. **This row used to name a _place_** (`Alarm sound` →
-`In the phone's settings`), because the sound was the phone's and Kairos did not hold it. That
-argument went with the sound: Kairos now creates the channel silent, so the value is ours to
-state, and it is the fact worth the space — somebody who ticks Alarm expecting a noise must learn
-it here and not at 07:00. The control is unchanged, because the phone's own channel screen is
-still where a vibration switch, lock-screen visibility and a tone, if somebody wants one back,
-actually live.
-
-**The row is absent wherever an alarm cannot be delivered**, which is everywhere but Android. It
-read `Not on iPhone yet` there for part of a day, on the reasoning that the editor drew the switch
-on every target and somebody had to be told the switch did nothing. **The owner reversed that on
-2026-09-10, and the reversal is the better design:** the switch is gone from iOS instead, so there
-is no gap for a settings row to explain. A row describing a control the reader cannot find is
-worse than no row, and copy is a poor place to carry a limitation the interface could simply not
-promise.
+**There is no `Alarm` row** (#97, the owner's call on 2026-09-13). The editor's Alarm switch is the
+whole of the alarm, and it now means one plain thing: **on, the phone vibrates; off, an alert makes
+only its sound.** The alert channel is built with vibration off, so the switch is the only thing
+that adds it. The row that used to read `Vibration, no sound` with a quiet `Open` into the
+channel's own screen went for two reasons. Once the switch's meaning is that simple, there is no
+longer a fact the switch fails to state. And the row led into channel settings that Android hides
+while notifications are denied, so it was the one part of the alarm a person could not reach. The
+switch itself is still absent wherever an alarm cannot be delivered, which is everywhere but
+Android; the owner removed it from iOS on 2026-09-10 rather than offer a switch that does nothing.
 
 **What that costs, and how it is paid.** The `alarm` flag is a property of the event, and events
 move between phones. So `canAlarm` on `EventEditor` **hides the control and never touches the
