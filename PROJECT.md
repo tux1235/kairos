@@ -14,10 +14,12 @@
 
 ## Current phase
 
-**P1 — Skeleton & design system.** Started 2026-09-01; P0 closed the same day. Dev A is already
-working P2 items.
+**P2 — The calendar works.** P1 (started 2026-09-01) had its exit met on device run 5
+(2026-09-12): all three sign-in routes end on the board on hardware, in the account's zone, with
+recurrence green in CI. The P1 notes below are kept until the next prune for how it got there.
+**What P2 still needs is under "P2 exit" below.**
 
-**P1 exit:** sign up on device and see an empty, correctly-labelled calendar in your own zone;
+**P1 exit (met):** sign up on device and see an empty, correctly-labelled calendar in your own zone;
 recurrence green in CI. → Recurrence is **done**. The calendar labels correctly but renders the
 _seeded_ user's zone on _fixture_ data. **The auth session landed 2026-09-10**
 ([#73](https://github.com/tux1235/kairos/issues/73)) — sign-up on device is now built rather than
@@ -58,10 +60,10 @@ device syncs: three buckets, the account's rows, and a row inserted with SQL amo
 board rendering all 55 and dropping none.** What is left is that the connection does not
 _persist_ — one sync at `connect()` and then `connected: false`, no errors, no flow — so nothing
 arrives live, offline writes wait for a restart, and a second sign-in looks empty. One defect,
-three symptoms. **2026-09-13: #98's cause is found and the fix is in review** — on Android the
+three symptoms. **2026-09-13: #98 is fixed and merged** (#110) — on Android the
 SDK's default HTTP stream never answers (`expo/fetch` sends `POST /sync/stream` and never
 resolves it), while the same session over a WebSocket connected and applied a checkpoint in half a
-second. The original reading of #94 below is kept because the two-gate shape is the part
+second. What it left open is [#117](https://github.com/tux1235/kairos/issues/117). The original reading of #94 below is kept because the two-gate shape is the part
 worth remembering.
 
 **Superseded — what #94 looked like before it was fixed:** Run 5 (2026-09-12) put all three sign-in routes through on hardware and found replication
@@ -72,7 +74,16 @@ until that instance setting is changed. Everything else run 5 found is smaller a
 
 **P2 exit** (SSD §10, and it gates everything downstream) is **dogfooding** — the whole team on
 Kairos as their only calendar for a week, NFR-1/NFR-2 met on a mid-range Android — **not** issue
-closure. NFR-1 passed on run 3.
+closure. NFR-1 passed on run 3. **What stands between here and the dogfood (2026-09-13):**
+[#117](https://github.com/tux1235/kairos/issues/117) (NFR-2's device witness on a `main` build,
+token refresh, a concurrent edit, and a connection that gives up being stated);
+[#115](https://github.com/tux1235/kairos/issues/115) repeating events, then
+[#116](https://github.com/tux1235/kairos/issues/116) single-occurrence edits (FR-5 — a week of
+real use needs both); [#72](https://github.com/tux1235/kairos/issues/72) import/export, blocked;
+iOS, which has never compiled, for anyone dogfooding on an iPhone. **Unconfirmed against the
+SSD:** §5.1 calls FR-1–FR-15 the P2 milestone while §10 places some later (FR-2 and FR-8 in P3),
+and FR-11, FR-13 and FR-14 have no issue or state here — a team word on whether the dogfood
+needs them.
 
 **✅ Decided 2026-09-10 by the owner: the dogfood waits until sync exists.** The gates are _not_
 being split. NFR-2 cannot be measured on a single-device AsyncStorage blob — a week of daily use
@@ -257,16 +268,17 @@ front of the device pass**: a magic link tapped on a phone lands on that same mi
 `kairos://auth/callback` and no web origin, so a browser sign-in still cannot come back — a
 dashboard step, like #80's was.
 
-**`[P2][NFR-2]` [#98](https://github.com/tux1235/kairos/issues/98) — cause found, transport fix in
-review (2026-09-13).** Traced on the device: credentials answer in ~50 ms with a valid session,
+**`[P2][NFR-2]` [#98](https://github.com/tux1235/kairos/issues/98) — cause found, transport fix
+merged (#110, 2026-09-13); the rest moved to [#117](https://github.com/tux1235/kairos/issues/117).** Traced on the device: credentials answer in ~50 ms with a valid session,
 then `POST /sync/stream` goes out and `expo/fetch` never resolves it — no headers, no error,
 `connecting` until cancelled. **Not** the credentials hypothesis, and **not** compression
 (`Accept-Encoding: identity` changed nothing); the instance answers the same request from a PC in
 0.4 s. Over `SyncStreamConnectionMethod.WEB_SOCKET` the same session was `connected` and had
 applied a checkpoint in half a second, and reconnected cleanly across a sign-out and sign-in.
-`calendar-events.ts` now connects that way. **Still open on #98:** the device witnessing a
-server-side row arrive live, offline writes draining, a session surviving the hourly token
-refresh, and a connection that gives up reaching `NoticeSource` (NFR-9 — needs Impeccable).
+`calendar-events.ts` now connects that way. **On the integration build** a server-side row
+arrived live and offline writes drained on reconnect. **Still open, now #117:** the same on a
+`main` build, a session surviving the hourly token refresh, a concurrent edit, and a connection
+that gives up reaching `NoticeSource` (NFR-9 — needs Impeccable).
 **[#99](https://github.com/tux1235/kairos/issues/99)'s fix is merged (2026-09-13)**: the require cycle #89 left between
 `session.tsx` and `home-time-zone.tsx` is broken by moving `deviceTimeZone` into
 `src/device-time-zone.ts`, which imports nothing; all three callers use it. No behaviour change,
@@ -284,7 +296,7 @@ when notifications are denied, and the owner's own reading is that an alarm whic
 vibrates may not be a distinct choice worth offering.
 
 **`[P2][FR-1]` [#113](https://github.com/tux1235/kairos/issues/113) — Settings' Data source row
-always said "nothing is synced yet". Fix in review (2026-09-13), through Impeccable:** the row now
+always said "nothing is synced yet". Fixed and merged (#114, 2026-09-13), through Impeccable:** the row now
 reads the store's live `source`: `This device only`, `Synced with your account`, `Waiting to sync`
 (muted, with a caption saying changes are kept), or `This device` with a caption for a signed-out
 phone still holding an account's calendar. The owner approved the states. PowerSync's own status
@@ -310,7 +322,8 @@ Android (Hermes has no WebCrypto), and the verifier to `Math.random`. Fixed and 
 The codecs and both endpoints are merged (#61, #70) and nothing in `apps/mobile` calls them, so
 there is still nothing a dogfooder can touch — but it cannot be built as it stands. **Import would
 silently destroy recurrence** (`ics-import.ts` returns an `rrule`; the client store has no
-recurrence field at all, and every real `.ics` carries `RRULE`s). **Export would silently drop
+recurrence field at all, and every real `.ics` carries `RRULE`s) — that half clears with
+[#115](https://github.com/tux1235/kairos/issues/115). **Export would silently drop
 every reminder** (`alerts[]`/`alarm` have no server-model equivalent; `VALARM` is a
 `services/integrations` change, so Dev B's). **`all_day`'s wire meaning is still unratified** — see
 Open decisions — and export has to pick one. The API route is dead until sync exists besides: the
@@ -810,7 +823,8 @@ entry, or confirmation it's the identical root cause.
   anyone has the dev build open — **now item 4 on the device-pass checklist**, which is the list
   that did not exist when this was missed.
 - **Only the first instance of the recurring seed event is shown.** The client will not hand-roll
-  RRULE expansion; it renders one instance until Dev C's engine is wired in.
+  RRULE expansion; it renders one instance until Dev C's engine is wired in — that is
+  [#115](https://github.com/tux1235/kairos/issues/115).
 - **The solver stub enforces 3 of 5 hard constraints.** `resource_capacity` and `opening_hours`
   are refused at `/validate` with `unknown_constraint` rather than ignored — correct, but the stub
   will happily schedule an exam at midnight. P4 replaces the greedy placer with CP-SAT.

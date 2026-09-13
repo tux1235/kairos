@@ -42,9 +42,7 @@ describe('installWebCrypto', () => {
     const target: { crypto?: Crypto } = {};
     installWebCrypto(target);
 
-    await expect(target.crypto!.subtle.digest('SHA-1', new Uint8Array(1))).rejects.toThrow(
-      /SHA-1/,
-    );
+    await expect(target.crypto!.subtle.digest('SHA-1', new Uint8Array(1))).rejects.toThrow(/SHA-1/);
   });
 
   it('leaves a runtime that already has WebCrypto exactly as it was', () => {
