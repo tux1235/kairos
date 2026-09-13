@@ -1,6 +1,6 @@
 # ADR-005 — FR-10 import/export moves from P2 to P3
 
-- **Status:** Proposed — Dev A (owner) 2026-09-13; needs Dev B, whose P2 line it changes
+- **Status:** Accepted — team agreed 2026-09-13
 - **Date:** 2026-09-13
 - **Deciders:** Dev A, Dev B, Dev C
 - **Related:** SSD §5.1, §10 (P2 and P3), issue #72
