@@ -19,6 +19,11 @@ export interface StoredEvent extends GridEvent {
   alerts: number[];
   /** Whether those alerts arrive as an alarm rather than a notification (#49). */
   alarm: boolean;
+  /**
+   * How it repeats (FR-5): an RRULE value, or `null`. A repeating event is stored **once**, as its
+   * series; the board draws its occurrences through `occurrences.ts`.
+   */
+  rrule: string | null;
 }
 
 /**

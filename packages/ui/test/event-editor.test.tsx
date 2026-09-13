@@ -748,3 +748,97 @@ describe('an alarm rather than a notification (#49)', () => {
     expect(screen.queryByText('Alarm, 10 minutes before')).toBeNull();
   });
 });
+
+describe('repeating (FR-5)', () => {
+  /** Rows of the repeat plane, by what they read. */
+  function choice(name: string): HTMLElement {
+    return screen.getByRole('radio', { name: 'Repeat, ' + name });
+  }
+
+  it('sits between the end and the alerts, reading Never for a new event', () => {
+    open(newDraft());
+
+    const names = screen
+      .getAllByRole('button')
+      .map((node) => node.getAttribute('aria-label') ?? '');
+    const ends = names.findIndex((name) => name.startsWith('End time, '));
+    const repeat = names.indexOf('Repeat, Never');
+    const alerts = names.findIndex((name) => name.startsWith('Alerts, '));
+    expect(repeat).toBeGreaterThan(ends);
+    expect(repeat).toBeLessThan(alerts);
+  });
+
+  it('discloses the docked plane, offering the four choices said against the event’s own day', () => {
+    open(newDraft());
+
+    fireEvent.click(reading('Repeat', 'Never'));
+
+    expect(screen.getAllByText('Repeat')).toHaveLength(2);
+    expect(screen.getAllByRole('radio')).toHaveLength(4);
+    expect(choice('Never').getAttribute('aria-checked')).toBe('true');
+    // 10 September 2026 is a Thursday.
+    expect(choice('Daily')).toBeTruthy();
+    expect(choice('Weekly on Thursday')).toBeTruthy();
+    expect(choice('Monthly on day 10')).toBeTruthy();
+  });
+
+  it('reports the rule of the choice pressed without holding it', () => {
+    const { onChange } = open(newDraft());
+
+    fireEvent.click(reading('Repeat', 'Never'));
+    fireEvent.click(choice('Weekly on Thursday'));
+
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ rrule: 'FREQ=WEEKLY' }));
+  });
+
+  it('reads a repeating event back by its choice', () => {
+    open({ ...newDraft(), rrule: 'FREQ=MONTHLY' });
+
+    expect(reading('Repeat', 'Monthly on day 10')).toBeTruthy();
+  });
+
+  describe('a rule the four choices cannot say', () => {
+    const custom = () => ({ ...existingDraft(), rrule: 'FREQ=WEEKLY;BYDAY=MO,WE' });
+
+    it('reads Custom, and is shown held on the plane with a word on what happens to it', () => {
+      open(custom());
+
+      fireEvent.click(reading('Repeat', 'Custom'));
+
+      expect(choice('Custom').getAttribute('aria-checked')).toBe('true');
+      expect(choice('Never').getAttribute('aria-checked')).toBe('false');
+      expect(screen.getByText(/kept as it is/i)).toBeTruthy();
+    });
+
+    it('is replaced only when another choice is pressed', () => {
+      const { onChange } = open(custom());
+
+      fireEvent.click(reading('Repeat', 'Custom'));
+      fireEvent.click(choice('Custom'));
+      expect(onChange).not.toHaveBeenCalled();
+
+      fireEvent.click(choice('Daily'));
+      expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ rrule: 'FREQ=DAILY' }));
+    });
+  });
+
+  describe('editing a series', () => {
+    it('says every occurrence changes, in the title and beside the actions', () => {
+      open({ ...existingDraft(), rrule: 'FREQ=WEEKLY' }, { onDelete: vi.fn() });
+
+      expect(screen.getByText('Edit repeating event')).toBeTruthy();
+      expect(screen.getByText(/every occurrence/)).toBeTruthy();
+    });
+
+    it('says nothing of the kind for a new repeating event, or for one that does not repeat', () => {
+      open({ ...newDraft(), rrule: 'FREQ=WEEKLY' });
+      expect(screen.getByText('New event')).toBeTruthy();
+      expect(screen.queryByText(/every occurrence/)).toBeNull();
+      cleanup();
+
+      open(existingDraft());
+      expect(screen.getByText('Edit event')).toBeTruthy();
+      expect(screen.queryByText(/every occurrence/)).toBeNull();
+    });
+  });
+});

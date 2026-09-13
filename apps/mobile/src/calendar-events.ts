@@ -245,6 +245,7 @@ export function useCalendarEvents(): CalendarStore {
         notes: draft.notes.trim(),
         alerts: [...draft.alerts],
         alarm: draft.alarm,
+        rrule: draft.rrule,
       };
       // Unreachable in practice: with no calendar this hook hands back either the local store or a
       // store that is not ready yet (below), and neither lets a screen open the editor on this

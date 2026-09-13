@@ -19,7 +19,6 @@ import {
   buildTimeGrid,
   buildYearGrid,
   draftAtSlot,
-  draftFromEvent,
   spacing,
   startOfWeekKey,
   useColour,
@@ -40,6 +39,7 @@ import { useHomeTimeZone } from '../src/home-time-zone';
 import { useSettings } from '../src/calendar-settings';
 import { useCalendarStore } from '../src/calendar-store';
 import { useReminders } from '../src/reminder-scheduler';
+import { draftToSave, occurrencesIn, openEvent as openStored } from '../src/occurrences';
 
 /**
  * The calendar screen (P2, FR-4): the six views over the same fixture data, set as a standing
@@ -89,6 +89,9 @@ export default function CalendarScreen() {
   // was ambiguous. Two nullable values rather than a mode enum, because they cannot both be
   // meaningful at once and each carries the data its own sheet needs.
   const [draft, setDraft] = useState<EventDraft | null>(null);
+  // Which occurrence of a repeating event the open draft was tapped on (FR-5), so Save can move
+  // the series by what that occurrence was moved by. `null` for anything that does not repeat.
+  const [occurrenceStart, setOccurrenceStart] = useState<number | null>(null);
   const [ambiguous, setAmbiguous] = useState<readonly GridEvent[]>([]);
 
   // A week is seven days on every screen. The earlier build dropped to three below 600dp to keep
@@ -106,7 +109,7 @@ export default function CalendarScreen() {
         start: anchorKey,
         dayCount,
         timeZone: homeTimeZone,
-        events: store.events,
+        events: expanded(anchorKey, dayCount),
       }),
     [anchorKey, dayCount, store.events],
   );
@@ -117,7 +120,8 @@ export default function CalendarScreen() {
       year,
       month,
       timeZone: homeTimeZone,
-      events: store.events,
+      // Six weeks of cells, and the lead week can start before the first.
+      events: expanded(dayKey(year, month, 1), MONTH_CELLS, MONTH_CELLS - daysInMonth(year, month)),
       weekStartsOn: settings.weekStartsOn,
     });
   }, [anchorKey, store.events, settings.weekStartsOn]);
@@ -130,7 +134,7 @@ export default function CalendarScreen() {
       from: dayKey(year, month, 1),
       dayCount: daysInMonth(year, month),
       timeZone: homeTimeZone,
-      events: store.events,
+      events: expanded(dayKey(year, month, 1), daysInMonth(year, month)),
     });
   }, [anchorKey, store.events]);
 
@@ -139,7 +143,7 @@ export default function CalendarScreen() {
     return buildYearGrid({
       year,
       timeZone: homeTimeZone,
-      events: store.events,
+      events: expanded(dayKey(year, 1, 1), daysInYear(year)),
       weekStartsOn: settings.weekStartsOn,
     });
   }, [anchorKey, store.events, settings.weekStartsOn]);
@@ -156,6 +160,19 @@ export default function CalendarScreen() {
     if (view !== 'week') return;
     setAnchorKey((current) => startOfWeekKey(current, settings.weekStartsOn));
   }, [view, settings.weekStartsOn]);
+
+  /**
+   * The store's events with every repeating one expanded over `dayCount` days from `fromKey`
+   * (FR-5), for a builder to place. `leadDays` widens the window backwards for a grid that draws
+   * days before its first. A day of slack either side covers every zone's offset from UTC; the
+   * builders still decide exactly what falls on which day.
+   */
+  function expanded(fromKey: string, dayCount: number, leadDays = 0) {
+    const [year, month, day] = civilParts(fromKey);
+    const from = Date.UTC(year, month - 1, day) - (leadDays + 1) * DAY_MS;
+    const to = Date.UTC(year, month - 1, day) + (dayCount + 1) * DAY_MS;
+    return occurrencesIn(store.events, from, to, homeTimeZone);
+  }
 
   const todayColumn = timeGrid.columns.find((column) => column.key === todayKey);
   const nowMinute = todayColumn ? (minute - todayColumn.startMs) / 60_000 : undefined;
@@ -274,7 +291,7 @@ export default function CalendarScreen() {
         draft={draft}
         onChange={setDraft}
         onSave={saveDraft}
-        onDismiss={() => setDraft(null)}
+        onDismiss={closeEditor}
         onDelete={
           draft?.id === null || draft === null ? undefined : () => deleteDraft(draft.id as string)
         }
@@ -366,8 +383,14 @@ export default function CalendarScreen() {
    * what a tap on a search result does. One gesture means one thing everywhere.
    */
   function openEvent(event: SearchableEvent) {
-    const stored = store.find(event.id);
-    setDraft(draftFromEvent(event, stored?.location, stored?.notes, stored?.alerts, stored?.alarm));
+    open(event);
+  }
+
+  /** Any tap on an existing event. A repeating one opens on the occurrence that was tapped. */
+  function open(event: GridEvent) {
+    const opened = openStored(event, store.find);
+    setOccurrenceStart(opened.occurrenceStartMs);
+    setDraft(opened.draft);
   }
 
   /**
@@ -378,6 +401,7 @@ export default function CalendarScreen() {
    * setting change reach backwards into events already saved.
    */
   function openSlot(column: TimeGridColumn, startMinute: number) {
+    setOccurrenceStart(null);
     setDraft(
       draftAtSlot(
         column.startMs,
@@ -400,8 +424,7 @@ export default function CalendarScreen() {
       setAmbiguous(events);
       return;
     }
-    const stored = store.find(first.id);
-    setDraft(draftFromEvent(first, stored?.location, stored?.notes, stored?.alerts, stored?.alarm));
+    open(first);
   }
 
   /**
@@ -413,6 +436,7 @@ export default function CalendarScreen() {
   function openNewEvent() {
     const column = timeGrid.columns.find((it) => it.key === todayKey) ?? timeGrid.columns[0];
     if (column === undefined) return;
+    setOccurrenceStart(null);
     setDraft(
       draftAtSlot(
         column.startMs,
@@ -425,13 +449,18 @@ export default function CalendarScreen() {
 
   function saveDraft() {
     if (draft === null) return;
-    store.save(draft);
-    setDraft(null);
+    store.save(draftToSave({ draft, occurrenceStartMs: occurrenceStart }, store.find));
+    closeEditor();
   }
 
   function deleteDraft(id: string) {
     store.remove(id);
+    closeEditor();
+  }
+
+  function closeEditor() {
     setDraft(null);
+    setOccurrenceStart(null);
   }
 
   /** Page by whole units of whatever is on screen: some days, a month, a year. */
@@ -494,6 +523,11 @@ const DAYS_IN_WEEK = 7;
 /** The 3-day view is a real view now, not what a narrow screen does to the week. */
 const DAYS_IN_THREE_DAY = 3;
 
+/** The month grid is always six weeks of cells (`buildMonthGrid`). */
+const MONTH_CELLS = 42;
+
+const DAY_MS = 86_400_000;
+
 function civilParts(key: string): [number, number, number] {
   return key.split('-').map(Number) as [number, number, number];
 }
@@ -511,6 +545,10 @@ function dayKey(year: number, month: number, day: number): string {
 /** How many days a civil month has. No zone is involved. */
 function daysInMonth(year: number, month: number): number {
   return new Date(Date.UTC(year, month, 0)).getUTCDate();
+}
+
+function daysInYear(year: number): number {
+  return (Date.UTC(year + 1, 0, 1) - Date.UTC(year, 0, 1)) / DAY_MS;
 }
 
 /** Civil-date arithmetic: no zone is involved, so UTC is just a convenient calendar. */

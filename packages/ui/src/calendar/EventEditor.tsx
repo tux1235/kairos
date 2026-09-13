@@ -12,6 +12,8 @@ import { Text } from '../components/Text';
 import { useColour } from '../theme';
 import { spacing } from '../tokens';
 import { AlertList } from './AlertList';
+import { RepeatList } from './RepeatList';
+import { describeRepeat, repeatOf } from './repeat';
 import { DateWheel, TimeWheel } from './DateTimeWheels';
 import { alertOffsets, describeAlerts, realignAlerts, summariseAlerts } from './alerts';
 import { clockFormat } from './clock';
@@ -30,7 +32,7 @@ import {
 import type { EventDraft } from './event-draft';
 
 /** Which row has its picker open. One at a time: three open wheels are not a form. */
-type OpenRow = 'day' | 'start' | 'end' | 'alerts' | null;
+type OpenRow = 'day' | 'start' | 'end' | 'repeat' | 'alerts' | null;
 
 /**
  * What each picker sets, named once.
@@ -43,6 +45,7 @@ const PICKER_NAME = {
   day: 'Day',
   start: 'Start time',
   end: 'End time',
+  repeat: 'Repeat',
   alerts: 'Alerts',
 } as const;
 
@@ -213,6 +216,11 @@ export function EventEditor({
     clock.format(new Date(draft.endMs)) +
     (endsOnAnotherDay ? ' (' + dayOnly.format(new Date(draft.endMs)) + ')' : '');
   const close = () => setOpen(null);
+  const repeatReading = { timeZone, locale };
+  const repeatValue = describeRepeat(repeatOf(draft.rrule), draft.startMs, repeatReading);
+  // An existing event that repeats is a series, and every edit here is to all of it (#115; the
+  // per-occurrence half is #116). A new one has nothing yet to be ambiguous about.
+  const editingSeries = draft.id !== null && draft.rrule !== null;
 
   /**
    * Read the Title as a sentence (FR-12), on commit rather than per keystroke.
@@ -265,7 +273,9 @@ export function EventEditor({
   return (
     <Sheet
       visible
-      title={draft.id === null ? 'New event' : 'Edit event'}
+      title={
+        draft.id === null ? 'New event' : editingSeries ? 'Edit repeating event' : 'Edit event'
+      }
       onDismiss={onDismiss}
       bottomInset={bottomInset}
       topInset={topInset}
@@ -293,6 +303,14 @@ export function EventEditor({
                 value={endTime(draft, timeZone)}
                 onChange={(time) => onChange(setEndTime(draft, time, timeZone))}
                 locale={locale}
+              />
+            ) : showing === 'repeat' ? (
+              <RepeatList
+                label={PICKER_NAME.repeat}
+                value={draft.rrule}
+                onChange={(rrule) => onChange({ ...draft, rrule })}
+                startMs={draft.startMs}
+                reading={repeatReading}
               />
             ) : (
               <>
@@ -414,6 +432,20 @@ export function EventEditor({
         </>
       )}
 
+      {/* **Repeat follows the times and comes before the alerts** (FR-5): it answers "which days",
+          which is the last thing to know about *when* the event is, and every alert below is laid
+          down once per occurrence it produces. It discloses the docked plane like its neighbours —
+          four rows would be a segmented control too narrow for "Monthly" in tracked caps, and a
+          fifth, `Custom`, has to be able to appear. */}
+      <Field label="Repeat">
+        <Disclosure
+          name={PICKER_NAME.repeat}
+          value={repeatValue}
+          open={showing === 'repeat'}
+          onPress={() => setOpen(showing === 'repeat' ? null : 'repeat')}
+        />
+      </Field>
+
       {/* Alerts close the timing group, because an alert is a time — the last question this
           half of the form asks, and the one that depends on every answer above it. */}
       <Field label="Alerts" last>
@@ -446,6 +478,14 @@ export function EventEditor({
           />
         </Field>
       </View>
+
+      {/* Said beside the actions it is about, in the sheet's one voice for a consequence: the
+          caption the all-day note already uses. The title says it too, where the sheet opens. */}
+      {editingSeries ? (
+        <Text variant="caption" tone="muted" style={styles.note}>
+          Saving or deleting changes every occurrence, not only the one you opened.
+        </Text>
+      ) : null}
 
       {draft.allDay ? (
         <Text variant="caption" tone="muted" style={styles.note}>

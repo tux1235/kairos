@@ -403,7 +403,7 @@ than two that happen to look alike.
 `Text` · `Button` · `Segmented` · `Switch` · `TextField` · `Field` · `Sheet` · `Notice` ·
 `SignInSheet` ·
 `Wheel` · `DateTimeWheels` · `MonthView` · `TimeGridView` · `EventEditor` · `EventPicker` ·
-`WorkingHoursPicker` · `AlertList` · `DefaultAlertsPicker`.
+`WorkingHoursPicker` · `AlertList` · `RepeatList` · `DefaultAlertsPicker`.
 
 ### Buttons
 
@@ -860,6 +860,38 @@ is now `event-alarms-v3` and two dead ids are deleted on the way. It stays nativ
 `expo-notifications` can set a channel's sound to `null` from JavaScript but cannot set
 `audioAttributes` at all, and `USAGE_ALARM` is what tells the phone's Do Not Disturb policy this
 is an alarm rather than a notification. It is kept even with no tone to play.
+
+### RepeatList and the Repeat row
+
+How often an event happens (FR-5, #115). **The row sits after Ends and before Alerts**: it answers
+"which days", the last thing to know about _when_ the event is, and every alert below it is laid
+down once per occurrence it produces. It discloses the docked plane like its neighbours. A
+segmented control was the other candidate and fails on two counts: `MONTHLY` in tracked caps does
+not fit a quarter of a 390dp row beside the field's name, and a fifth state has to be able to
+appear.
+
+**`AlertList`'s construction with one answer instead of a set** — the same 44dp rows, every one a
+button, the same hairline group, a chosen row a loaded member. The rows are **radios**, not
+checkboxes, because pressing a second one takes the first away and a screen reader should say so
+before the press. `Never` is the list's zero and closed off with the rod, for the reason `None` is:
+"happens once" is not a peer of "every week".
+
+**Each choice is said against the event's own day**: `Weekly on Thursday`, `Monthly on day 10`. The
+rule carries no day — the engine takes it from the start — so the row is the only place to check
+which one before a whole term is filled with it. A number rather than an ordinal, because an
+ordinal is a grammar per language (NFR-7).
+
+**A rule the four cannot say is shown held, as a fifth row, `Custom`** — never read as `Never` and
+never rounded to its nearest choice, because either would destroy it on the next Save. It arrives
+from outside the app, nothing on the phone can build one, so pressing it is a no-op, and a caption
+under the group says it is kept as it is unless another choice is pressed.
+
+**Editing a series says so twice.** Every edit to a repeating event is to the whole series for now
+(#116 is the per-occurrence half), and the owner's call is that the series moves by what the tapped
+occurrence was moved by. The sheet's title becomes `Edit repeating event`, where the sheet opens,
+and the caption voice the all-day note already uses says that saving or deleting changes every
+occurrence. No banner, no confirmation: the sheet states a consequence, it does not interrupt one.
+A new event has nothing yet to be ambiguous about and says neither.
 
 ### DefaultAlertsPicker
 

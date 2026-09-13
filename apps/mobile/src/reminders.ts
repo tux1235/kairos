@@ -13,8 +13,10 @@
  */
 import { clockFormat } from '@kairos/ui';
 import type { StoredEvent } from './calendar-store';
+import { occurrenceOf, occurrencesIn } from './occurrences';
 
 const MS_PER_MINUTE = 60_000;
+const DAY_MS = 86_400_000;
 
 /**
  * How many notifications are laid down at once.
@@ -69,14 +71,18 @@ export function planReminders(
   options: PlanOptions,
 ): PlannedReminder[] {
   const planned: PlannedReminder[] = [];
+  const horizonMs = nowMs + REPEAT_HORIZON_DAYS * DAY_MS;
 
-  for (const event of events) {
+  for (const event of withAlerts(events, nowMs, options.timeZone)) {
+    const series = occurrenceOf(event.id);
     for (const offset of event.alerts) {
       const fireAtMs = event.startMs - offset * MS_PER_MINUTE;
       if (fireAtMs <= nowMs) continue;
+      if (series !== null && fireAtMs > horizonMs) continue;
       planned.push({
         key: event.id + '@' + offset,
-        eventId: event.id,
+        // The series, not the occurrence: a tapped notification names the event that is stored.
+        eventId: series?.seriesId ?? event.id,
         fireAtMs,
         title: event.title,
         body: describeWhen(event, options),
@@ -86,6 +92,34 @@ export function planReminders(
   }
 
   return planned.sort((a, b) => a.fireAtMs - b.fireAtMs).slice(0, MAX_SCHEDULED);
+}
+
+/**
+ * How far ahead a repeating event's alerts are laid down (FR-5).
+ *
+ * A series has no last occurrence to plan up to, and `MAX_SCHEDULED` would be spent on one daily
+ * event's next two months. Five weeks covers the next alert of every preset but Monthly, and the
+ * plan is laid down again whenever the app opens or the calendar changes — so a phone opened once
+ * a month still hears about each occurrence. Monthly alerts past the horizon wait for that.
+ */
+const REPEAT_HORIZON_DAYS = 35;
+
+/** The largest offset an alert can have in either direction, in days (`alerts.ts`: 1 week before). */
+const ALERT_REACH_DAYS = 7;
+
+/** Every event with alerts, with a repeating one expanded into its occurrences near `nowMs`. */
+function withAlerts(
+  events: readonly StoredEvent[],
+  nowMs: number,
+  timeZone: string,
+): StoredEvent[] {
+  const alerted = events.filter((event) => event.alerts.length > 0);
+  return occurrencesIn(
+    alerted,
+    nowMs - ALERT_REACH_DAYS * DAY_MS,
+    nowMs + (REPEAT_HORIZON_DAYS + ALERT_REACH_DAYS) * DAY_MS,
+    timeZone,
+  );
 }
 
 /**

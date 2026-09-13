@@ -67,6 +67,7 @@ function draft(overrides: Partial<StoredEvent> = {}): StoredEvent {
     notes: '',
     alerts: [],
     alarm: false,
+    rrule: null,
     ...overrides,
   };
 }
@@ -102,6 +103,7 @@ describe('reading the device calendar', () => {
         notes: 'bring the board',
         alerts: [],
         alarm: false,
+        rrule: null,
       },
     ]);
   });
@@ -219,10 +221,23 @@ describe('writing to the device calendar', () => {
     expect(events[0]?.title).toBe('Second');
   });
 
+  it('saves the recurrence rule, and changes it when the Repeat row does (FR-5)', async () => {
+    await seedCalendar('c1', '#3B82F6');
+
+    await saveSyncedEvent(db, draft({ rrule: 'FREQ=WEEKLY' }), 'c1', 'Europe/Zagreb');
+    expect((await readSyncedEvents(db)).events[0]?.rrule).toBe('FREQ=WEEKLY');
+
+    await saveSyncedEvent(db, draft({ rrule: null }), 'c1', 'Europe/Zagreb');
+    const row = await db.get<{ rrule: string | null }>('SELECT rrule FROM event WHERE id = ?', [
+      'e1',
+    ]);
+    expect(row.rrule).toBeNull();
+  });
+
   it('leaves the columns the server owns alone when it updates one', async () => {
-    // The editor cannot author a recurrence or mint an etag, so a save that blanked them would
-    // destroy a provider's row on the next sync — the same silent loss FR-10's import half is
-    // blocked on. An upsert that replaced the whole row would do exactly that.
+    // The editor cannot mint an etag, so a save that blanked it would destroy a provider's row on
+    // the next sync. An upsert that replaced the whole row would do exactly that. A rule the
+    // Repeat row cannot express comes through untouched too: the edit carries it as it was read.
     await seedCalendar('c1', '#3B82F6');
     await seedEvent({
       id: 'e1',
@@ -235,7 +250,8 @@ describe('writing to the device calendar', () => {
       etag: 'server-etag-1',
     });
 
-    await saveSyncedEvent(db, draft({ title: 'Weekly, renamed' }), 'c1', 'Europe/Zagreb');
+    const [read] = (await readSyncedEvents(db)).events;
+    await saveSyncedEvent(db, { ...read!, title: 'Weekly, renamed' }, 'c1', 'Europe/Zagreb');
 
     const row = await db.get<{ title: string; rrule: string; etag: string }>(
       'SELECT title, rrule, etag FROM event WHERE id = ?',

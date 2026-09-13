@@ -120,7 +120,9 @@ function withAlertFields(event: StoredEvent): StoredEvent {
   const alerts = Array.isArray(raw.alerts)
     ? raw.alerts.filter((offset): offset is number => Number.isFinite(offset))
     : [];
-  return { ...event, alerts, alarm: raw.alarm === true };
+  // `rrule` (#115) is the third field to arrive after the key was minted; absent is a one-off.
+  const rrule = typeof (event as { rrule?: unknown }).rrule === 'string' ? event.rrule : null;
+  return { ...event, alerts, alarm: raw.alarm === true, rrule };
 }
 
 /** The prefix on an id this client minted, as opposed to one that came from the seed. */

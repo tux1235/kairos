@@ -44,8 +44,8 @@ const seeded: GridEvent[] = [
   {
     id: '00000000-0000-4000-8000-000000000202',
     title: 'Weekly standup',
-    // Recurring in the seed (FREQ=WEEKLY;BYDAY=MO). Only the first instance is shown: RRULE
-    // expansion is Dev C's P1 work in `packages/core`, and the client will not hand-roll it.
+    // Recurring in the seed (FREQ=WEEKLY;BYDAY=MO) — `seedRules` carries the rule, and the
+    // board draws every Monday through `packages/core`'s engine (#115).
     startMs: Date.parse('2026-09-07T07:00:00.000Z'),
     endMs: Date.parse('2026-09-07T07:15:00.000Z'),
     allDay: false,
@@ -94,3 +94,8 @@ const denseDay: GridEvent[] = Array.from({ length: 40 }, (_, index) => {
 });
 
 export const fixtureEvents: GridEvent[] = [...seeded, ...denseDay];
+
+/** The seed's recurrence rules, by event id. `GridEvent` has no rule; the stored event does. */
+export const seedRules: Readonly<Record<string, string>> = {
+  '00000000-0000-4000-8000-000000000202': 'FREQ=WEEKLY;BYDAY=MO',
+};

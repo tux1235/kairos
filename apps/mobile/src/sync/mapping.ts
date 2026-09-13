@@ -20,6 +20,7 @@ export interface EventRow {
   all_day: number | null;
   location: string | null;
   notes: string | null;
+  rrule?: string | null;
 }
 
 /** The local-only sidecar carrying what the server has no column for. */
@@ -112,6 +113,8 @@ export function toStoredEvent(
     notes: row.notes ?? '',
     alerts: parseAlerts(local?.alerts ?? null),
     alarm: local?.alarm === 1,
+    // Empty and absent both mean an event that happens once.
+    rrule: row.rrule === undefined || row.rrule === null || row.rrule === '' ? null : row.rrule,
   };
 }
 
@@ -126,6 +129,7 @@ export interface EventWrite {
   all_day: number;
   location: string;
   notes: string;
+  rrule: string | null;
 }
 
 /**
@@ -133,11 +137,13 @@ export interface EventWrite {
  *
  * `tz` is passed in rather than read from the event because `StoredEvent` has no zone — the
  * board works in instants — and the column is `NOT NULL`. The caller's answer is the home zone
- * (`useHomeTimeZone`), which is what authoring in the app means.
+ * (`useHomeTimeZone`), which is what authoring in the app means. It is also the zone a repeating
+ * event's wall-clock time is held in (`occurrences.ts`).
  *
- * `rrule`, `url`, `busy_status`, `etag` and both timestamps are left to their `0001` defaults or
- * to whatever already replicated: this client cannot author a recurring event yet (FR-5 is the
- * editor's, not the store's) and must not overwrite a provider's `etag` with a blank.
+ * `rrule` is the Repeat row's (#115), written as the event carries it — which, for a rule the row
+ * cannot express, is exactly as it was read. `url`, `busy_status`, `etag` and both timestamps are
+ * left to their `0001` defaults or to whatever already replicated: this client must not
+ * overwrite a provider's `etag` with a blank.
  */
 export function toEventWrite(event: StoredEvent, calendarId: string, tz: string): EventWrite {
   return {
@@ -150,6 +156,7 @@ export function toEventWrite(event: StoredEvent, calendarId: string, tz: string)
     all_day: event.allDay ? 1 : 0,
     location: event.location,
     notes: event.notes,
+    rrule: event.rrule,
   };
 }
 
