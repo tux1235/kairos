@@ -42,7 +42,7 @@ import {
 const EMPTY: StoredEvent[] = [];
 
 /** The tables a change to which means the board is out of date — local writes and replication alike. */
-const WATCHED = ['event', 'calendar', 'event_local'];
+const WATCHED = ['event', 'calendar', 'event_local', 'event_exception'];
 
 export function useCalendarEvents(): CalendarStore {
   const local = useLocalCalendarEvents();
@@ -235,7 +235,7 @@ export function useCalendarEvents(): CalendarStore {
         const stored = await readEvents();
         if (stored === null || stored.length === 0) return;
         for (const event of stored) {
-          await saveSyncedEvent(db, { ...event, id: randomUUID() }, calendarId, tz);
+          await saveSyncedEvent(db, { ...event, id: randomUUID() }, calendarId, tz, event.exdates);
         }
         await writeEvents([]);
       } catch {
@@ -248,7 +248,7 @@ export function useCalendarEvents(): CalendarStore {
   }, [syncing, calendarId, tz]);
 
   const save = useCallback(
-    (draft: EventDraft): StoredEvent => {
+    (draft: EventDraft, exdates?: readonly number[]): StoredEvent => {
       const id = draft.id ?? randomUUID();
       const saved: StoredEvent = {
         ...toEvent(draft, id),
@@ -267,11 +267,13 @@ export function useCalendarEvents(): CalendarStore {
       setEvents((current) => {
         if (current === null) return current;
         const index = current.findIndex((event) => event.id === saved.id);
-        if (index === -1) return [...current, saved];
-        return current.map((event, at) => (at === index ? saved : event));
+        const kept = exdates ?? current[index]?.exdates;
+        const next = kept === undefined ? saved : { ...saved, exdates: [...kept] };
+        if (index === -1) return [...current, next];
+        return current.map((event, at) => (at === index ? next : event));
       });
       const write = (): Promise<boolean> =>
-        saveSyncedEvent(powerSync(), saved, calendarId, tz).then(
+        saveSyncedEvent(powerSync(), saved, calendarId, tz, exdates).then(
           () => true,
           () => false,
         );

@@ -12,8 +12,15 @@
  */
 import type { AbstractPowerSyncDatabase } from '@powersync/react-native';
 import type { StoredEvent } from '../calendar-store';
-import type { EventRow } from './mapping';
-import { toEventWrite, toLocalWrite, toStoredEvent } from './mapping';
+import type { CancelledRow, EventRow } from './mapping';
+import {
+  exdatesByEvent,
+  formatInstant,
+  parseInstant,
+  toEventWrite,
+  toLocalWrite,
+  toStoredEvent,
+} from './mapping';
 
 /**
  * The colour an event is drawn in when its own calendar has not replicated yet.
@@ -50,6 +57,14 @@ export async function readSyncedEvents(db: AbstractPowerSyncDatabase): Promise<S
       ORDER BY event.start_utc`,
   );
 
+  // Only cancellations (#116). A row carrying an `override_payload` has no agreed shape yet, so
+  // its occurrence is drawn as generated rather than hidden.
+  const cancelled = exdatesByEvent(
+    await db.getAll<CancelledRow>(
+      'SELECT event_id, recurrence_id FROM event_exception WHERE cancelled = 1',
+    ),
+  );
+
   const events: StoredEvent[] = [];
   let dropped = 0;
   for (const row of rows) {
@@ -59,8 +74,9 @@ export async function readSyncedEvents(db: AbstractPowerSyncDatabase): Promise<S
       { id: row.id, alerts: sidecar.local_alerts, alarm: sidecar.local_alarm ?? 0 },
       row.calendar_colour ?? UNREPLICATED_COLOUR,
     );
+    const exdates = cancelled.get(row.id);
     if (event === null) dropped += 1;
-    else events.push(event);
+    else events.push(exdates === undefined ? event : { ...event, exdates });
   }
   return { events, dropped };
 }
@@ -73,12 +89,17 @@ export async function readSyncedEvents(db: AbstractPowerSyncDatabase): Promise<S
  * provider owns — and PowerSync would faithfully replicate that blanking upstream. Writing only
  * the columns `toEventWrite` names keeps them intact through an edit made on the phone. `rrule`
  * is one of those columns since #115, and an edit writes back the rule it read.
+ *
+ * `exdates`, when given, becomes the series' set of cancelled occurrences (#116); left out, the
+ * `event_exception` rows are not touched, so an ordinary edit cannot undo a cancellation that
+ * replicated in while the sheet was open.
  */
 export async function saveSyncedEvent(
   db: AbstractPowerSyncDatabase,
   event: StoredEvent,
   calendarId: string,
   tz: string,
+  exdates?: readonly number[],
 ): Promise<void> {
   const row = toEventWrite(event, calendarId, tz);
   const local = toLocalWrite(event);
@@ -132,6 +153,35 @@ export async function saveSyncedEvent(
       local.alerts,
       local.alarm,
     ]);
+
+    if (exdates === undefined) return;
+    // Compared as instants, not as text: a replicated row spells the same instant the way Postgres
+    // does, and a string comparison would read it as a different occurrence.
+    const rows = await tx.getAll<{ id: string; recurrence_id: string | null; cancelled: number }>(
+      'SELECT id, recurrence_id, cancelled FROM event_exception WHERE event_id = ?',
+      [row.id],
+    );
+    const wanted = new Set(exdates);
+    for (const existing of rows) {
+      const startMs = parseInstant(existing.recurrence_id);
+      if (existing.cancelled === 1 && (startMs === null || !wanted.has(startMs))) {
+        await tx.execute('DELETE FROM event_exception WHERE id = ?', [existing.id]);
+      }
+    }
+    for (const startMs of wanted) {
+      const existing = rows.find((it) => parseInstant(it.recurrence_id) === startMs);
+      if (existing?.cancelled === 1) continue;
+      // `(event_id, recurrence_id)` is unique upstream, so an occurrence that already has a row
+      // is cancelled on that row; a second would be refused and the cancellation discarded.
+      if (existing !== undefined) {
+        await tx.execute('UPDATE event_exception SET cancelled = 1 WHERE id = ?', [existing.id]);
+      } else {
+        await tx.execute(
+          'INSERT INTO event_exception (id, event_id, recurrence_id, cancelled) VALUES (uuid(),?,?,1)',
+          [row.id, formatInstant(startMs)],
+        );
+      }
+    }
   });
 }
 

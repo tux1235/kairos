@@ -30,6 +30,7 @@ import type {
   GridEvent,
   MonthDayCell,
   MonthDensity,
+  OccurrenceScope,
   SearchableEvent,
   TimeGridColumn,
   WeekStart,
@@ -39,7 +40,14 @@ import { useHomeTimeZone } from '../src/home-time-zone';
 import { useSettings } from '../src/calendar-settings';
 import { useCalendarStore } from '../src/calendar-store';
 import { useReminders } from '../src/reminder-scheduler';
-import { draftToSave, occurrencesIn, openEvent as openStored } from '../src/occurrences';
+import {
+  applyPlan,
+  occurrenceScopes,
+  occurrencesIn,
+  openEvent as openStored,
+  planDelete,
+  planSave,
+} from '../src/occurrences';
 
 /**
  * The calendar screen (P2, FR-4): the six views over the same fixture data, set as a standing
@@ -89,9 +97,11 @@ export default function CalendarScreen() {
   // was ambiguous. Two nullable values rather than a mode enum, because they cannot both be
   // meaningful at once and each carries the data its own sheet needs.
   const [draft, setDraft] = useState<EventDraft | null>(null);
-  // Which occurrence of a repeating event the open draft was tapped on (FR-5), so Save can move
-  // the series by what that occurrence was moved by. `null` for anything that does not repeat.
+  // Which occurrence of a repeating event the open draft was tapped on (FR-5), so Save and Delete
+  // can ask which occurrences they apply to (#116). `null` for anything that does not repeat.
   const [occurrenceStart, setOccurrenceStart] = useState<number | null>(null);
+  const opened = draft === null ? null : { draft, occurrenceStartMs: occurrenceStart };
+  const scopes = opened === null ? undefined : occurrenceScopes(opened, opened.draft, store.find);
   const [ambiguous, setAmbiguous] = useState<readonly GridEvent[]>([]);
 
   // A week is seven days on every screen. The earlier build dropped to three below 600dp to keep
@@ -292,9 +302,9 @@ export default function CalendarScreen() {
         onChange={setDraft}
         onSave={saveDraft}
         onDismiss={closeEditor}
-        onDelete={
-          draft?.id === null || draft === null ? undefined : () => deleteDraft(draft.id as string)
-        }
+        onDelete={draft?.id === null || draft === null ? undefined : deleteDraft}
+        saveScopes={scopes?.save}
+        deleteScopes={scopes?.remove}
         timeZone={homeTimeZone}
         workingStartHour={settings.workingHours.startHour}
         canAlarm={reminders.deliversAlarms}
@@ -447,14 +457,15 @@ export default function CalendarScreen() {
     );
   }
 
-  function saveDraft() {
-    if (draft === null) return;
-    store.save(draftToSave({ draft, occurrenceStartMs: occurrenceStart }, store.find));
+  function saveDraft(scope: OccurrenceScope = 'all') {
+    if (opened === null) return;
+    applyPlan(store, planSave(opened, scope, store.find, homeTimeZone));
     closeEditor();
   }
 
-  function deleteDraft(id: string) {
-    store.remove(id);
+  function deleteDraft(scope: OccurrenceScope = 'all') {
+    if (opened === null) return;
+    applyPlan(store, planDelete(opened, scope, store.find));
     closeEditor();
   }
 

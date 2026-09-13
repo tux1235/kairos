@@ -403,7 +403,7 @@ than two that happen to look alike.
 `Text` · `Button` · `Segmented` · `Switch` · `TextField` · `Field` · `Sheet` · `Notice` ·
 `SignInSheet` ·
 `Wheel` · `DateTimeWheels` · `MonthView` · `TimeGridView` · `EventEditor` · `EventPicker` ·
-`WorkingHoursPicker` · `AlertList` · `RepeatList` · `DefaultAlertsPicker`.
+`WorkingHoursPicker` · `AlertList` · `RepeatList` · `ScopeList` · `DefaultAlertsPicker`.
 
 ### Buttons
 
@@ -897,12 +897,46 @@ never rounded to its nearest choice, because either would destroy it on the next
 from outside the app, nothing on the phone can build one, so pressing it is a no-op, and a caption
 under the group says it is kept as it is unless another choice is pressed.
 
-**Editing a series says so twice.** Every edit to a repeating event is to the whole series for now
-(#116 is the per-occurrence half), and the owner's call is that the series moves by what the tapped
-occurrence was moved by. The sheet's title becomes `Edit repeating event`, where the sheet opens,
-and the caption voice the all-day note already uses says that saving or deleting changes every
-occurrence. No banner, no confirmation: the sheet states a consequence, it does not interrupt one.
-A new event has nothing yet to be ambiguous about and says neither.
+**Editing a series is titled as one.** The sheet's title becomes `Edit repeating event` where the
+sheet opens. A new event has nothing yet to be ambiguous about and says nothing of the kind.
+
+### ScopeList — which occurrences
+
+Save or Delete pressed on one occurrence of a repeating event asks **which of them** before
+anything is written (FR-5, #116): `This event` · `This and following` · `All events`. The caption
+that used to say "saving or deleting changes every occurrence" went with it, since it stopped
+being true.
+
+**It asks on the editor's docked plane, not in a sheet of its own.** The question is about the edit
+on screen, so the edit stays visible above it. A second sheet stacked on the first would cover the
+very thing being asked about and add a scrim for no reason. The plane is titled with the question
+(`SAVE CHANGES TO`, `DELETE`) and **takes the place of any open picker**, because a docked plane
+holds one thing at a time.
+
+**Every row is the action.** These are `RepeatList`'s 44dp rows in a hairline group, but they are
+buttons, not radios. The press has already been made, so a radio followed by a confirm would ask
+for the same decision twice. No row is loaded, because nothing is chosen until one is pressed. On a
+delete the rows take `danger` ink and stay ruled, never a red plate (The Stated-Not-Amplified
+Rule).
+
+**Only answers that mean something different are offered.** On the first occurrence,
+`This and following` is the same thing as `All events`, so it is left out. `This event` is left
+out of a save that changed the Repeat row, because one occurrence cannot repeat on a rule of its
+own. When one answer is left, the sheet saves at once rather than asking a question with one
+answer.
+
+**The way out is `Keep editing`, not `Cancel`.** The footer's `Cancel` throws the whole edit away,
+and the same word on the plane doing something gentler would give one screen two meanings. The
+system Back button and Escape close the plane first, as they do for every plane.
+
+**What each answer does** (`apps/mobile/src/occurrences.ts`):
+
+- `This event` cancels that occurrence and saves the edit as an event of its own. It is not linked
+  back to its series, which is the owner's call so that no `override_payload` shape has to be agreed
+  first.
+- `This and following` ends the series just before the occurrence and starts a new series from it.
+- `All events` moves the whole series by what the occurrence was moved by, and its cancellations
+  move with it.
 
 ### DefaultAlertsPicker
 

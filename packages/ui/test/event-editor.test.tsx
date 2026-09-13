@@ -823,22 +823,67 @@ describe('repeating (FR-5)', () => {
   });
 
   describe('editing a series', () => {
-    it('says every occurrence changes, in the title and beside the actions', () => {
+    it('is titled as a repeating event, and only when it is one', () => {
       open({ ...existingDraft(), rrule: 'FREQ=WEEKLY' }, { onDelete: vi.fn() });
-
       expect(screen.getByText('Edit repeating event')).toBeTruthy();
-      expect(screen.getByText(/every occurrence/)).toBeTruthy();
-    });
+      cleanup();
 
-    it('says nothing of the kind for a new repeating event, or for one that does not repeat', () => {
       open({ ...newDraft(), rrule: 'FREQ=WEEKLY' });
       expect(screen.getByText('New event')).toBeTruthy();
-      expect(screen.queryByText(/every occurrence/)).toBeNull();
       cleanup();
 
       open(existingDraft());
       expect(screen.getByText('Edit event')).toBeTruthy();
-      expect(screen.queryByText(/every occurrence/)).toBeNull();
+    });
+  });
+
+  /** Which occurrences a save or a delete applies to (#116), asked on the docked plane. */
+  describe('choosing which occurrences', () => {
+    const ALL = ['this', 'following', 'all'];
+    const series = () => ({ ...existingDraft(), rrule: 'FREQ=WEEKLY' });
+
+    it('asks on Save rather than saving, and saves to the one pressed', () => {
+      const { onSave } = open(series(), { saveScopes: ALL });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      expect(onSave).not.toHaveBeenCalled();
+      expect(screen.getByText('Save changes to')).toBeTruthy();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save changes to, This and following' }));
+      expect(onSave).toHaveBeenCalledWith('following');
+    });
+
+    it('asks on Delete, offering only what it was given', () => {
+      const onDelete = vi.fn();
+      open(series(), { onDelete, deleteScopes: ['this', 'all'] });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      expect(onDelete).not.toHaveBeenCalled();
+      expect(screen.queryByRole('button', { name: 'Delete, This and following' })).toBeNull();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Delete, This event' }));
+      expect(onDelete).toHaveBeenCalledWith('this');
+    });
+
+    it('does nothing when the question is put away, and keeps the edit open', () => {
+      // Not `Cancel`: the footer's Cancel throws the whole edit away, and the same word on the
+      // plane doing something gentler would be two meanings on one screen.
+      const { onSave, onDismiss } = open(series(), { saveScopes: ALL });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Keep editing' }));
+
+      expect(onSave).not.toHaveBeenCalled();
+      expect(onDismiss).not.toHaveBeenCalled();
+      expect(screen.queryByText('Save changes to')).toBeNull();
+    });
+
+    it('saves at once when there is only one answer', () => {
+      const { onSave } = open(series(), { saveScopes: ['all'] });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+      expect(onSave).toHaveBeenCalledWith('all');
     });
   });
 });
