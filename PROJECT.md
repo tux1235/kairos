@@ -198,7 +198,11 @@ outside a test harness.
    session in `calendar-events.ts`: connect while signed in, and `disconnect()` on unmount and on
    sign-out. **Sign-out no longer clears the rows** ([#106](https://github.com/tux1235/kairos/issues/106),
    owner's call 2026-09-13, merged and device-confirmed): the board stays as Settings promises, a device that has
-   held an account keeps reading SQLite signed out, and the next sign-in's replication replaces it.
+   held an account keeps reading SQLite signed out, and the same account's next sign-in picks it up.
+   **A different account's sign-in never replaced it** ([#111](https://github.com/tux1235/kairos/issues/111),
+   fix device-confirmed 2026-09-13, in review): PowerSync refused the new account's checkpoint ("due to local data")
+   because the device's write target was in the previous account's sequence. Such a sign-in now
+   `disconnectAndClear()`s before connecting; queued writes it drops raise the `sync` notice.
    A build with no
    `EXPO_PUBLIC_POWERSYNC_URL` stays local rather than failing, the same supported state
    `supabaseClient()` answering null is. A write the server refuses outright is now **stated**:

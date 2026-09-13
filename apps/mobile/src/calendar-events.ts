@@ -62,7 +62,7 @@ export function useCalendarEvents(): CalendarStore {
    *
    * **Signing out leaves the board exactly as it is** — the owner's call, and what Settings says.
    * So a device that has been signed in keeps reading SQLite after signing out, and a later
-   * sign-in, by the same person or somebody else, is left to replication to reconcile. A device
+   * sign-in by the same person picks it back up; somebody else's clears it first (#111). A device
    * that has never held an account has no calendar row, and stays on the local store.
    *
    * Only asked where syncing is possible at all: a build with no project or no PowerSync instance
@@ -100,30 +100,49 @@ export function useCalendarEvents(): CalendarStore {
    *
    * **Signing out only closes the connection** (#106): the cleanup below runs, and the rows stay
    * where they are — see `heldAccount`. Writes made while signed out wait in the upload queue
-   * for the next session; if that session is somebody else's, RLS refuses them and the connector
-   * says so rather than losing them silently.
+   * for the next session by the same account.
+   *
+   * **A different account's sign-in clears the device first** (#111). Replication alone does not
+   * replace the board: PowerSync will not apply a checkpoint until the device's write target is
+   * reached, and that target is a checkpoint in the previous account's sequence, which the new
+   * account's stream never reports — on the device it downloaded the new rows and logged "Could not
+   * apply checkpoint due to local data" for as long as it was watched. Writes still queued from
+   * the previous account would be refused by RLS under the new session anyway, so they go with it,
+   * and the `sync` notice says so rather than losing them silently.
    */
   useEffect(() => {
     const endpoint = syncEndpoint();
-    if (!syncing || client === null || endpoint === undefined) return;
+    if (!syncing || userId === null || client === null || endpoint === undefined) return;
     const db = powerSync();
-    void db.connect(
-      createConnector({
-        supabase: client,
-        // A discarded write is a permanent loss, so it is stated rather than retried — the row
-        // was refused by a constraint or by RLS and would be refused again (`connector.ts`).
-        // ADR-002: a silent loss is a bug, a shown-and-explained loss is a design decision.
-        onWriteDiscarded: () => report('sync'),
-      }),
-      // Over a WebSocket, not the SDK's default HTTP stream (#98). On Android `expo/fetch` sent
-      // `POST /sync/stream` and never resolved it: no headers, no error, `connecting` until the
-      // request was cancelled. The same session over a WebSocket connected in half a second.
-      { connectionMethod: SyncStreamConnectionMethod.WEB_SOCKET },
-    );
+    let cancelled = false;
+    void (async () => {
+      const previous = await db.getOptional('SELECT 1 FROM calendar WHERE owner_id != ? LIMIT 1', [
+        userId,
+      ]);
+      if (previous !== null) {
+        if ((await db.getOptional('SELECT 1 FROM ps_crud LIMIT 1')) !== null) report('sync');
+        await db.disconnectAndClear();
+      }
+      if (cancelled) return;
+      await db.connect(
+        createConnector({
+          supabase: client,
+          // A discarded write is a permanent loss, so it is stated rather than retried — the row
+          // was refused by a constraint or by RLS and would be refused again (`connector.ts`).
+          // ADR-002: a silent loss is a bug, a shown-and-explained loss is a design decision.
+          onWriteDiscarded: () => report('sync'),
+        }),
+        // Over a WebSocket, not the SDK's default HTTP stream (#98). On Android `expo/fetch` sent
+        // `POST /sync/stream` and never resolved it: no headers, no error, `connecting` until the
+        // request was cancelled. The same session over a WebSocket connected in half a second.
+        { connectionMethod: SyncStreamConnectionMethod.WEB_SOCKET },
+      );
+    })();
     return () => {
+      cancelled = true;
       void db.disconnect();
     };
-  }, [syncing, client, report]);
+  }, [syncing, userId, client, report]);
 
   /**
    * Read the device's calendar, and read it again whenever anything changes it.
