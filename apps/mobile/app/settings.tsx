@@ -23,6 +23,8 @@ import { useReminders } from '../src/reminder-scheduler';
 import { deviceTimeZone } from '../src/device-time-zone';
 import { useHomeTimeZone } from '../src/home-time-zone';
 import { useAuth } from '../src/auth/session';
+import { useCalendarStore } from '../src/calendar-store';
+import { dataSourceReading } from '../src/data-source';
 
 /**
  * The second destination of the shell, and where FR-15 lives.
@@ -75,6 +77,7 @@ export default function SettingsScreen() {
   const reminders = useReminders();
   const homeTimeZone = useHomeTimeZone();
   const auth = useAuth();
+  const dataSource = dataSourceReading(useCalendarStore().source, Platform.OS);
   const [signingIn, setSigningIn] = useState(false);
   // The address lives here rather than in the sheet, so a dismissed sheet does not throw away
   // what was typed into it — the one way to fix a mistyped address is to open it again.
@@ -230,9 +233,19 @@ export default function SettingsScreen() {
           <Field label="Device time zone">
             <Text variant="body">{deviceTimeZone()}</Text>
           </Field>
+          {/* Where the board's calendar is coming from, read from the store rather than stated
+              once: it is the one row in this group that changes while the screen is open. The
+              caption is there only when the state has a consequence worth knowing. */}
           <Field label="Data source" last>
-            <Text variant="body">This device — nothing is synced yet</Text>
+            <Text variant="body" tone={dataSource.muted ? 'muted' : 'default'}>
+              {dataSource.value}
+            </Text>
           </Field>
+          {dataSource.note !== '' && (
+            <Text variant="caption" tone="muted" style={styles.note}>
+              {dataSource.note}
+            </Text>
+          )}
         </View>
 
         {/* **The account closes the screen, beside the two zones and the data source.** It is

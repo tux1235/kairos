@@ -122,7 +122,7 @@ export function useLocalCalendarEvents(): CalendarStore {
 
   const find = useCallback((id: string) => events?.find((event) => event.id === id), [events]);
 
-  return { ready: events !== null, events: events ?? EMPTY, save, remove, find };
+  return { ready: events !== null, source: 'device', events: events ?? EMPTY, save, remove, find };
 }
 
 /** One array rather than a fresh `[]` per render, so a `useMemo` over it is not defeated. */

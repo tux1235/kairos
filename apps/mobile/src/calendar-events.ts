@@ -121,6 +121,23 @@ export function useCalendarEvents(): CalendarStore {
   }, [syncing, client, report]);
 
   /**
+   * Whether the sync connection is up, for Settings' Data source row (`data-source.ts`).
+   *
+   * Read from PowerSync's own status rather than inferred from `connect` having been called: the
+   * two came apart for the whole of #98, when `connect` had run and nothing ever connected.
+   */
+  const [connected, setConnected] = useState(false);
+  useEffect(() => {
+    if (!syncing || !canSync) {
+      setConnected(false);
+      return;
+    }
+    const db = powerSync();
+    setConnected(db.currentStatus.connected);
+    return db.registerListener({ statusChanged: (status) => setConnected(status.connected) });
+  }, [syncing, canSync]);
+
+  /**
    * Read the device's calendar, and read it again whenever anything changes it.
    *
    * **The subscription is what makes a replicated edit appear without a refresh**, which is the
@@ -245,7 +262,8 @@ export function useCalendarEvents(): CalendarStore {
 
   // Until it is known whether a signed-out device holds an account's calendar, nothing is drawn:
   // drawing the local store first would flash a different calendar before the real one arrives.
-  if (deciding) return { ready: false, events: EMPTY, save, remove, find };
+  if (deciding) return { ready: false, source: 'device', events: EMPTY, save, remove, find };
   if (!synced) return local;
-  return { ready: events !== null, events: events ?? EMPTY, save, remove, find };
+  const source = !syncing ? 'held' : connected ? 'synced' : 'waiting';
+  return { ready: events !== null, source, events: events ?? EMPTY, save, remove, find };
 }

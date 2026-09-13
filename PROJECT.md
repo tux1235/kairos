@@ -275,6 +275,13 @@ now wired to the editor and sign-in). jsdom-tested; the device pass must still w
 when notifications are denied, and the owner's own reading is that an alarm which now only
 vibrates may not be a distinct choice worth offering.
 
+**`[P2][FR-1]` [#113](https://github.com/tux1235/kairos/issues/113) — Settings' Data source row
+always said "nothing is synced yet". Fix in review (2026-09-13), through Impeccable:** the row now
+reads the store's live `source`: `This device only`, `Synced with your account`, `Waiting to sync`
+(muted, with a caption saying changes are kept), or `This device` with a caption for a signed-out
+phone still holding an account's calendar. The owner approved the states. PowerSync's own status
+drives it. Device pass: watch it flip with airplane mode.
+
 **`[P2][FR-1]` [#104](https://github.com/tux1235/kairos/issues/104) — Google never offered a
 different account after the first sign-in. Fix in review (2026-09-13):** `signInWithOAuth` now
 passes `prompt: select_account`. Device pass: the chooser appears after a sign-out.

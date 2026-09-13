@@ -463,6 +463,50 @@ describe('replicating, while somebody is signed in (NFR-2)', () => {
     expect(store.events.map((event) => event.title)).toEqual(['Lunch']);
   });
 
+  describe('the data source it reports to Settings', () => {
+    /** A status change, the way PowerSync announces one to its listeners. */
+    async function announce(connected: boolean): Promise<void> {
+      type Listener = { statusChanged?: (status: { connected: boolean }) => void };
+      const observer = database as unknown as {
+        iterateListeners(each: (listener: Listener) => void): void;
+      };
+      await act(async () => {
+        observer.iterateListeners((listener) => listener.statusChanged?.({ connected }));
+      });
+    }
+
+    it('is waiting until the connection is up, then synced, then waiting again when it drops', async () => {
+      await seedCalendar();
+      await mount();
+      expect(store.source).toBe('waiting');
+
+      await announce(true);
+      expect(store.source).toBe('synced');
+
+      await announce(false);
+      expect(store.source).toBe('waiting');
+    });
+
+    it('is the held calendar once the person signs out (#106)', async () => {
+      await seedCalendar();
+      await mount();
+      await act(async () => {
+        signOut();
+      });
+      await settle();
+
+      expect(store.source).toBe('held');
+    });
+
+    it('is this device on a phone that has never signed in', async () => {
+      signOut();
+
+      await mount();
+
+      expect(store.source).toBe('device');
+    });
+  });
+
   it('states a write the server threw away rather than losing it in silence', async () => {
     // ADR-002: a silent loss is a bug, a shown-and-explained loss is a design decision. The
     // connector discards a row no retry can fix — here RLS refusing it, `42501` — so the queue

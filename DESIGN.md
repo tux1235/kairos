@@ -917,6 +917,17 @@ hand, so the row states it and puts a quiet `Sign in` alongside, the shape the N
 Alarm rows already use. It comes **last** for the reason the shape group comes first, read
 backwards: nobody opens Settings twice to sign in.
 
+**The Data source row is a live reading** (owner-approved states, 2026-09-13), and the one row in
+the zones group that changes while the screen is open. It follows the Notifications row's shape: a
+short reading on the row, and a caption under it only when the state has a consequence.
+`This device only` (`This browser only` on the web) and `Synced with your account` stand alone.
+`Waiting to sync` is **muted, not a failure**. Offline is an ordinary state for a calendar that
+works offline, so the caption says changes are saved on this device and sync when the connection
+returns. A signed-out phone still showing an account's calendar (#106) reads `This device`, and its
+caption says whose calendar it is and that a different account's sign-in replaces it (#111). The
+connection state is PowerSync's own status, not inferred from `connect` having been called: #98 was
+exactly the case where those two disagreed.
+
 Three readings, because there are three real states and one of them is easy to forget: signed out,
 the account's own address with a quiet `Sign out`, and `Not in this build` — a build made with no
 Supabase project configured, which is what a test harness and an unconfigured checkout both are.
