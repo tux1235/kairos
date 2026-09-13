@@ -1068,10 +1068,14 @@ are not reusable: there are no channels there, and by design **no alarm control 
 > still routes the channel to the alarm volume stream rather than the notification one, which is
 > worth one check on the dogfood build before deleting anything.
 >
-> **Run 5 folds this into [#97](https://github.com/tux1235/kairos/issues/97)**, along with a
-> second finding: **denying notifications makes the alarm setting unreachable altogether**, which
-> hides a preference behind a permission that only governs delivery. If the alarm is retired the
-> whole directory goes with it, so the product question comes first.
+> **Run 5 folded this into [#97](https://github.com/tux1235/kairos/issues/97), and the owner
+> decided it on 2026-09-13: the alarm stays, as the editor's switch alone.** On means the phone
+> vibrates; off means an alert makes only its sound, because the alert channel is now
+> `event-alerts-v2` with vibration off (`event-alerts` is deleted). The Settings `Alarm` row is
+> gone, which also removes the part a denied permission made unreachable. **UI only, by the owner's
+> instruction:** `modules/alarm-channel`, `openAlarmSettings` and the `alarm` flag all stay.
+> **Device pass:** an alert with Alarm off sounds and does not vibrate, with Alarm on it vibrates,
+> and Settings → Notifications shows one `Event alerts` row.
 
 ### 2. NFR-9 and the FR-12 undo — **run 2 saw it; one line is still unwitnessed**
 

@@ -23,8 +23,16 @@ import type { NotificationsApi, PlannedReminder, ReminderPermission } from './re
  * the app; an app that declares none gets a "Miscellaneous" bucket it does not control. One
  * channel, named for what it carries, is what makes "turn off event alerts but keep everything
  * else" a thing the OS can offer.
+ *
+ * **An alert makes its sound and does not vibrate** (#97). Vibration is the alarm's alone: the
+ * owner's split is that the editor's Alarm switch on means the phone vibrates, and off means only
+ * the sound of the alerts that are set. A channel's vibration is fixed at creation, so this is a
+ * new id with vibration off, and `event-alerts`, which left it to the phone's default, is deleted.
  */
-const CHANNEL_ID = 'event-alerts';
+const CHANNEL_ID = 'event-alerts-v2';
+
+/** The alert channel before #97, named only so it can be taken away — see the alarm list below. */
+const RETIRED_CHANNEL_IDS = ['event-alerts'];
 
 /**
  * The channel an **alarm** is posted to (#49) — a second bucket, not a louder setting.
@@ -121,9 +129,13 @@ export const notifications: NotificationsApi = {
 
   async replaceScheduled(reminders: readonly PlannedReminder[]) {
     if (Platform.OS === 'android') {
+      for (const retired of RETIRED_CHANNEL_IDS) {
+        await Notifications.deleteNotificationChannelAsync(retired);
+      }
       await Notifications.setNotificationChannelAsync(CHANNEL_ID, {
         name: 'Event alerts',
         importance: Notifications.AndroidImportance.HIGH,
+        enableVibrate: false,
       });
 
       // Created only when the calendar actually contains one. A channel is a permanent row in
