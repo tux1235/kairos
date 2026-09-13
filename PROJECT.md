@@ -77,10 +77,8 @@ Kairos as their only calendar for a week, NFR-1/NFR-2 met on a mid-range Android
 closure. NFR-1 passed on run 3. **What stands between here and the dogfood (2026-09-13):**
 [#117](https://github.com/tux1235/kairos/issues/117) (NFR-2's device witness on a `main` build,
 token refresh, a concurrent edit, and a connection that gives up being stated);
-[#115](https://github.com/tux1235/kairos/issues/115) repeating events (**built, in review
-2026-09-13** — see below), then
-[#116](https://github.com/tux1235/kairos/issues/116) single-occurrence edits (FR-5 — a week of
-real use needs both); [#72](https://github.com/tux1235/kairos/issues/72) import/export, blocked;
+[#116](https://github.com/tux1235/kairos/issues/116) single-occurrence edits (FR-5, **built, in
+review 2026-09-13** — see below; #115's Repeat option merged); [#72](https://github.com/tux1235/kairos/issues/72) import/export, blocked;
 iOS, which has never compiled, for anyone dogfooding on an iPhone. **Unconfirmed against the
 SSD:** §5.1 calls FR-1–FR-15 the P2 milestone while §10 places some later (FR-2 and FR-8 in P3),
 and FR-11, FR-13 and FR-14 have no issue or state here — a team word on whether the dogfood
@@ -319,8 +317,19 @@ Android (Hermes has no WebCrypto), and the verifier to `Math.random`. Fixed and 
 `src/auth/web-crypto.ts` supplies `getRandomValues` and a SHA-256 `subtle.digest` from
 `expo-crypto` before the client is made. Device pass: no WebCrypto warning during sign-in.
 
-**`[P2][FR-5]` [#115](https://github.com/tux1235/kairos/issues/115) — the Repeat option. Built and
-in review 2026-09-13, through Impeccable.** The editor has a Repeat row (Never / Daily / `Weekly on
+**`[P2][FR-5]` [#116](https://github.com/tux1235/kairos/issues/116) — one occurrence, or this and
+following. Built and in review 2026-09-13, through Impeccable.** Save or Delete on an occurrence
+asks `This event` / `This and following` / `All events` on the editor's docked plane (DESIGN.md
+`ScopeList`). **Owner's calls:** a moved occurrence is a cancelled `event_exception` row plus a
+detached one-off event, so **`override_payload` still has no shape** and nothing frozen changed —
+the cost is that deleting the series leaves a moved week behind; signed-out and web stores get the
+same behaviour through `StoredEvent.exdates`. "This and following" ends the series with `UNTIL`
+and starts a new one (a `COUNT` is shared between them). A server row with `cancelled = true` (an
+imported EXDATE) hides its occurrence; a row with a payload and `cancelled = false` is ignored.
+Device pass: the issue's weekly-event script, and the cancelled week gone on a second phone.
+
+**`[P2][FR-5]` [#115](https://github.com/tux1235/kairos/issues/115) — the Repeat option. Merged
+2026-09-13, through Impeccable.** The editor has a Repeat row (Never / Daily / `Weekly on
 Thursday` / `Monthly on day 10`) after Ends; a rule it cannot say reads `Custom` and is kept
 verbatim. `rrule` now travels through `StoredEvent`, `mapping.ts`, both stores and AsyncStorage
 (an older blob reads as no rule). Every view, search (next occurrence) and the reminder plan
@@ -841,8 +850,11 @@ entry, or confirmation it's the identical root cause.
 - **A repeating event's alerts are laid down five weeks ahead** (`reminders.ts`), re-planned
   whenever the app opens or the calendar changes. A phone not opened for over a month misses
   monthly alerts past the horizon.
-- **Editing or deleting one occurrence is not possible yet** — every edit is to the series, and the
-  sheet says so. That is [#116](https://github.com/tux1235/kairos/issues/116).
+- **A single moved occurrence is not linked to its series** (#116): it is a cancelled
+  `event_exception` plus a one-off event, so deleting the series leaves it, and FR-10 export cannot
+  write it as a `RECURRENCE-ID`. Closing it means agreeing `override_payload`'s shape — a frozen
+  surface, all three developers. Detached overrides arriving from the server are drawn as the
+  generated occurrence until then.
 - **The solver stub enforces 3 of 5 hard constraints.** `resource_capacity` and `opening_hours`
   are refused at `/validate` with `unknown_constraint` rather than ignored — correct, but the stub
   will happily schedule an exam at midnight. P4 replaces the greedy placer with CP-SAT.

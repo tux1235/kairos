@@ -118,6 +118,29 @@ export function toStoredEvent(
   };
 }
 
+/** A cancelled `event_exception` row: which series, and which of its occurrences. */
+export interface CancelledRow {
+  event_id: string | null;
+  recurrence_id: string | null;
+}
+
+/**
+ * The cancelled occurrences of each series, by event id (#116), in order.
+ *
+ * A row whose instant cannot be read is skipped rather than failing the calendar: the occurrence
+ * it meant to hide is drawn, which is the recoverable one of the two mistakes.
+ */
+export function exdatesByEvent(rows: readonly CancelledRow[]): Map<string, number[]> {
+  const byEvent = new Map<string, number[]>();
+  for (const row of rows) {
+    const startMs = parseInstant(row.recurrence_id);
+    if (row.event_id === null || startMs === null) continue;
+    byEvent.set(row.event_id, [...(byEvent.get(row.event_id) ?? []), startMs]);
+  }
+  for (const starts of byEvent.values()) starts.sort((a, b) => a - b);
+  return byEvent;
+}
+
 /** The columns of an `event` row this client writes. Server-owned ones are absent, not blank. */
 export interface EventWrite {
   id: string;

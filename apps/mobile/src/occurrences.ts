@@ -15,8 +15,8 @@
  */
 import { expandRecurrence, instantToZoned, parseRRule, zonedToInstant } from '@kairos/core';
 import { draftFromEvent } from '@kairos/ui';
-import type { EventDraft, GridEvent } from '@kairos/ui';
-import type { StoredEvent } from './calendar-store';
+import type { EventDraft, GridEvent, OccurrenceScope } from '@kairos/ui';
+import type { CalendarStore, StoredEvent } from './calendar-store';
 
 const DAY_MS = 86_400_000;
 
@@ -115,24 +115,153 @@ export function openEvent(
   };
 }
 
-/** What Save stores for a draft `openEvent` opened: the series, moved per `seriesDraft`. */
-export function draftToSave(
-  opened: OpenedEvent,
-  find: (id: string) => StoredEvent | undefined,
-): EventDraft {
-  const { draft, occurrenceStartMs } = opened;
-  const series = draft.id === null ? undefined : find(draft.id);
-  if (occurrenceStartMs === null || series === undefined) return draft;
-  return seriesDraft(draft, occurrenceStartMs, series);
+type Find = (id: string) => StoredEvent | undefined;
+
+/**
+ * What a save or a delete does to the store: events to save, each with the cancelled occurrences
+ * it should carry (`undefined` keeps what is stored), and ids to remove. Applied in that order.
+ */
+export interface OccurrencePlan {
+  saves: { draft: EventDraft; exdates?: number[] }[];
+  removes: string[];
 }
 
 /**
- * The draft to save, for an edit made on the occurrence that started at `occurrenceStartMs`.
+ * Which occurrences Save and Delete may apply to, for the editor to ask about (#116).
  *
- * Every edit is to the whole series in this version (#116 is the per-occurrence half). **The
- * series moves by what the occurrence was moved by** — the owner's call on #115 — so a tap on the
- * third week, a change of time, and Save shift every week rather than dragging the series' start
- * forward to the week that happened to be open.
+ * One answer means there is nothing to ask. **`This and following` is not offered on the first
+ * occurrence**, where it is the same thing as `All events`; and **`This event` is not offered for a
+ * change to the Repeat row**, because one occurrence cannot repeat on a rule of its own.
+ */
+export function occurrenceScopes(
+  opened: OpenedEvent,
+  edited: EventDraft,
+  find: Find,
+): { save: OccurrenceScope[]; remove: OccurrenceScope[] } {
+  const series = seriesOf(opened, find);
+  if (series === null) return { save: ['all'], remove: ['all'] };
+  const first = opened.occurrenceStartMs === series.startMs;
+  const scopes: OccurrenceScope[] = first ? ['this', 'all'] : ['this', 'following', 'all'];
+  return {
+    save: edited.rrule === series.rrule ? scopes : scopes.filter((scope) => scope !== 'this'),
+    remove: scopes,
+  };
+}
+
+/**
+ * What Save stores, for an edit made on the occurrence `opened` was opened on (#116).
+ *
+ * - **This event** cancels the occurrence and saves the edit as an event of its own. It is not
+ *   linked back to its series — the owner's call, so no `override_payload` shape has to be agreed
+ *   first — so deleting the series later leaves it standing.
+ * - **This and following** ends the series just before the occurrence and starts a new one from
+ *   the edit, which takes the cancellations after the split with it.
+ * - **All events** moves the series by what the occurrence was moved by (`seriesDraft`).
+ */
+export function planSave(
+  opened: OpenedEvent,
+  scope: OccurrenceScope,
+  find: Find,
+  timeZone: string,
+): OccurrencePlan {
+  const { draft, occurrenceStartMs: at } = opened;
+  const series = seriesOf(opened, find);
+  if (series === null || at === null) return { saves: [{ draft }], removes: [] };
+  const exdates = series.exdates ?? [];
+  const moved = draft.startMs - at;
+
+  if (scope === 'this') {
+    return {
+      saves: [
+        { draft: storedDraft(series), exdates: [...exdates, at] },
+        { draft: { ...draft, id: null, rrule: null }, exdates: [] },
+      ],
+      removes: [],
+    };
+  }
+
+  if (scope === 'following' && at !== series.startMs) {
+    const sameRule = draft.rrule === series.rrule;
+    return {
+      saves: [
+        {
+          draft: { ...storedDraft(series), rrule: endedBefore(series.rrule, at) },
+          exdates: exdates.filter((start) => start < at),
+        },
+        {
+          draft: {
+            ...draft,
+            id: null,
+            rrule:
+              sameRule && draft.rrule !== null
+                ? countFrom(series, at, draft.rrule, timeZone)
+                : draft.rrule,
+          },
+          // A different rule makes different dates, and a cancellation on one of the old ones would
+          // hide nothing — or the wrong thing.
+          exdates: sameRule
+            ? exdates.filter((start) => start >= at).map((start) => start + moved)
+            : [],
+        },
+      ],
+      removes: [],
+    };
+  }
+
+  const saved = seriesDraft(draft, at, series);
+  // The series moved, so its cancellations move with it — left where they were, they would stop
+  // matching and every cancelled occurrence would come back.
+  if (moved === 0 || exdates.length === 0 || saved.rrule === null)
+    return { saves: [{ draft: saved }], removes: [] };
+  return { saves: [{ draft: saved, exdates: exdates.map((start) => start + moved) }], removes: [] };
+}
+
+/** Carry a plan out against the store: its saves, then its removals. */
+export function applyPlan(
+  store: { save: CalendarStore['save']; remove: CalendarStore['remove'] },
+  plan: OccurrencePlan,
+): void {
+  for (const { draft, exdates } of plan.saves) store.save(draft, exdates);
+  for (const id of plan.removes) store.remove(id);
+}
+
+/** What Delete does, pressed on the occurrence `opened` was opened on (#116). */
+export function planDelete(
+  opened: OpenedEvent,
+  scope: OccurrenceScope,
+  find: Find,
+): OccurrencePlan {
+  const { draft, occurrenceStartMs: at } = opened;
+  const series = seriesOf(opened, find);
+  if (series === null || at === null) {
+    return { saves: [], removes: draft.id === null ? [] : [draft.id] };
+  }
+  const exdates = series.exdates ?? [];
+
+  if (scope === 'this') {
+    return { saves: [{ draft: storedDraft(series), exdates: [...exdates, at] }], removes: [] };
+  }
+  if (scope === 'following' && at !== series.startMs) {
+    return {
+      saves: [
+        {
+          draft: { ...storedDraft(series), rrule: endedBefore(series.rrule, at) },
+          exdates: exdates.filter((start) => start < at),
+        },
+      ],
+      removes: [],
+    };
+  }
+  return { saves: [], removes: [series.id] };
+}
+
+/**
+ * The draft to save, for an edit made on the occurrence that started at `occurrenceStartMs` and
+ * applied to the whole series.
+ *
+ * **The series moves by what the occurrence was moved by** — the owner's call on #115 — so a tap
+ * on the third week, a change of time, and Save shift every week rather than dragging the series'
+ * start forward to the week that happened to be open.
  *
  * An event that stops repeating is saved where it was shown: the person was looking at that date
  * when they said it happens once.
@@ -147,7 +276,70 @@ export function seriesDraft(
   return { ...draft, startMs, endMs: startMs + (draft.endMs - draft.startMs) };
 }
 
-/** The starts of `event`'s occurrences overlapping the window; `null` when it is not a series. */
+/** The stored series `opened` is an occurrence of, or `null` for anything that does not repeat. */
+function seriesOf(opened: OpenedEvent, find: Find): StoredEvent | null {
+  if (opened.occurrenceStartMs === null || opened.draft.id === null) return null;
+  const series = find(opened.draft.id);
+  return series === undefined || series.rrule === null ? null : series;
+}
+
+/** A stored event as the draft that would save it unchanged. */
+function storedDraft(event: StoredEvent): EventDraft {
+  return draftFromEvent(event, event.location, event.notes, event.alerts, event.alarm, event.rrule);
+}
+
+/**
+ * `rule`, ended just before the occurrence starting at `atMs`.
+ *
+ * `UNTIL` is inclusive (RFC 5545 §3.3.10), so it is set a second earlier, and written in UTC — the
+ * form the engine requires of an `UNTIL` with a time. It replaces any `COUNT` or `UNTIL` the rule
+ * had, since the two cannot be combined and the earlier end is the one that now holds.
+ */
+function endedBefore(rule: string | null, atMs: number): string | null {
+  if (rule === null) return null;
+  const until = new Date(atMs - 1000)
+    .toISOString()
+    .replace(/[-:]/g, '')
+    .replace(/\.\d{3}/, '');
+  return [...withoutParts(rule, ['COUNT', 'UNTIL']), 'UNTIL=' + until].join(';');
+}
+
+/**
+ * `rule` for a series continuing `series` from `atMs`: a `COUNT` gives up the occurrences already
+ * had before the split, so the two halves still add up to the count that was set.
+ *
+ * Counted on the raw pattern, without cancellations — an excluded date still uses up a `COUNT`
+ * slot (RFC 5545 §3.8.5.1), which is what `expandRecurrence` does too.
+ */
+function countFrom(series: StoredEvent, atMs: number, rule: string, timeZone: string): string {
+  const count = /(?:^|;)COUNT=(\d+)/.exec(rule);
+  if (count === null) return rule;
+  let before: number;
+  try {
+    before = expandRecurrence(
+      instantToZoned(series.startMs, timeZone),
+      timeZone,
+      parseRRule(rule),
+      {
+        rangeEnd: atMs,
+      },
+    ).length;
+  } catch {
+    return rule;
+  }
+  return [...withoutParts(rule, ['COUNT']), 'COUNT=' + Math.max(1, Number(count[1]) - before)].join(
+    ';',
+  );
+}
+
+function withoutParts(rule: string, names: readonly string[]): string[] {
+  return rule.split(';').filter((part) => !names.includes(part.split('=')[0] ?? ''));
+}
+
+/**
+ * The starts of `event`'s occurrences overlapping the window; `null` when it is not a series.
+ * A cancelled occurrence (#116) is not one of them.
+ */
 function startsOf(
   event: StoredEvent,
   fromMs: number,
@@ -158,12 +350,14 @@ function startsOf(
   try {
     const rule = parseRRule(event.rrule);
     const duration = event.endMs - event.startMs;
-    return expandRecurrence(instantToZoned(event.startMs, timeZone), timeZone, rule, {
+    const starts = expandRecurrence(instantToZoned(event.startMs, timeZone), timeZone, rule, {
       // An occurrence overlaps the window when it starts before the window ends and ends after
       // it begins — so the lower bound is on the start, one duration earlier.
       rangeStart: fromMs - duration + 1,
       rangeEnd: toMs,
     });
+    const cancelled = event.exdates ?? [];
+    return cancelled.length === 0 ? starts : starts.filter((start) => !cancelled.includes(start));
   } catch {
     return null;
   }

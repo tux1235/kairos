@@ -257,6 +257,27 @@ describe('alerts across a relaunch (FR-6)', () => {
     expect(read?.map((event) => event.rrule)).toEqual([null, 'FREQ=WEEKLY']);
   });
 
+  it('keeps the occurrences cancelled one at a time, and reads none where there are none (#116)', () => {
+    const base = {
+      title: 'Weekly',
+      startMs: NOW,
+      endMs: NOW + 1_800_000,
+      allDay: false,
+      colour: '#3B82F6',
+      location: '',
+      notes: '',
+      rrule: 'FREQ=WEEKLY',
+    };
+    const read = parseStoredEvents(
+      JSON.stringify([
+        { ...base, id: 'a', exdates: [NOW + 7 * 86_400_000, 'not a time'] },
+        { ...base, id: 'b' },
+      ]),
+    );
+
+    expect(read?.map((event) => event.exdates)).toEqual([[NOW + 7 * 86_400_000], undefined]);
+  });
+
   it('keeps an alarm across a relaunch, and not merely for the session', async () => {
     // Rendered as a platform that delivers alarms, because that is the only one whose editor
     // draws the switch (#49) — the harness is a browser and answers `false` left to itself.

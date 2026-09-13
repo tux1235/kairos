@@ -122,7 +122,18 @@ function withAlertFields(event: StoredEvent): StoredEvent {
     : [];
   // `rrule` (#115) is the third field to arrive after the key was minted; absent is a one-off.
   const rrule = typeof (event as { rrule?: unknown }).rrule === 'string' ? event.rrule : null;
-  return { ...event, alerts, alarm: raw.alarm === true, rrule };
+  // `exdates` (#116) is the fourth, and stays absent where it was absent — absent means none.
+  const { exdates, ...rest } = event as StoredEvent & { exdates?: unknown };
+  const cancelled = Array.isArray(exdates)
+    ? exdates.filter((start): start is number => Number.isFinite(start))
+    : undefined;
+  return {
+    ...rest,
+    alerts,
+    alarm: raw.alarm === true,
+    rrule,
+    ...(cancelled === undefined ? {} : { exdates: cancelled }),
+  };
 }
 
 /** The prefix on an id this client minted, as opposed to one that came from the seed. */

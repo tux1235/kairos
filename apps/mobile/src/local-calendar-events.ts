@@ -94,7 +94,7 @@ export function useLocalCalendarEvents(): CalendarStore {
   );
 
   const save = useCallback(
-    (draft: EventDraft): StoredEvent => {
+    (draft: EventDraft, exdates?: readonly number[]): StoredEvent => {
       const id = draft.id ?? localId(nextCounter.current++);
       const saved: StoredEvent = {
         ...toEvent(draft, id),
@@ -106,8 +106,11 @@ export function useLocalCalendarEvents(): CalendarStore {
       };
       commit((current) => {
         const index = current.findIndex((event) => event.id === saved.id);
-        if (index === -1) return [...current, saved];
-        return current.map((event, at) => (at === index ? saved : event));
+        // An edit keeps the occurrences cancelled on the series unless it says otherwise (#116).
+        const kept = exdates ?? current[index]?.exdates;
+        const next = kept === undefined ? saved : { ...saved, exdates: [...kept] };
+        if (index === -1) return [...current, next];
+        return current.map((event, at) => (at === index ? next : event));
       });
       return saved;
     },

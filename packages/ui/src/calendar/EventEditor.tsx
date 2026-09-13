@@ -13,6 +13,8 @@ import { useColour } from '../theme';
 import { spacing } from '../tokens';
 import { AlertList } from './AlertList';
 import { RepeatList } from './RepeatList';
+import { ScopeList } from './ScopeList';
+import type { OccurrenceScope } from './ScopeList';
 import { describeRepeat, repeatOf } from './repeat';
 import { DateWheel, TimeWheel } from './DateTimeWheels';
 import { alertOffsets, describeAlerts, realignAlerts, summariseAlerts } from './alerts';
@@ -31,8 +33,14 @@ import {
 } from './event-draft';
 import type { EventDraft } from './event-draft';
 
-/** Which row has its picker open. One at a time: three open wheels are not a form. */
-type OpenRow = 'day' | 'start' | 'end' | 'repeat' | 'alerts' | null;
+/**
+ * What the docked plane is showing. One thing at a time: three open wheels are not a form.
+ * `save` and `delete` are the question of which occurrences (#116), not a row's picker.
+ */
+type OpenRow = 'day' | 'start' | 'end' | 'repeat' | 'alerts' | 'save' | 'delete' | null;
+
+/** What the plane asks when Save or Delete applies to a repeating event (#116). */
+const SCOPE_QUESTION = { save: 'Save changes to', delete: 'Delete' } as const;
 
 /**
  * What each picker sets, named once.
@@ -53,10 +61,19 @@ export interface EventEditorProps {
   /** `null` closes the sheet. A draft opens it, new or existing. */
   draft: EventDraft | null;
   onChange: (draft: EventDraft) => void;
-  onSave: () => void;
+  /** Told which occurrences the save applies to, when `saveScopes` offered any. */
+  onSave: (scope?: OccurrenceScope) => void;
   onDismiss: () => void;
   /** Absent for a draft that has never been saved — there is nothing to delete. */
-  onDelete?: () => void;
+  onDelete?: (scope?: OccurrenceScope) => void;
+  /**
+   * Which occurrences of a repeating event Save may apply to (FR-5, #116), in the order offered.
+   * More than one and Save asks on the docked plane first; one is passed straight to `onSave`.
+   * The caller decides what is on offer — the sheet does not know which occurrence it holds.
+   */
+  saveScopes?: readonly OccurrenceScope[];
+  /** The same, for Delete. */
+  deleteScopes?: readonly OccurrenceScope[];
   /** The viewer's IANA zone. Every reading on this sheet is rendered in it. */
   timeZone: string;
   locale?: string;
@@ -137,6 +154,8 @@ export function EventEditor({
   onSave,
   onDismiss,
   onDelete,
+  saveScopes,
+  deleteScopes,
   timeZone,
   locale,
   bottomInset,
@@ -218,9 +237,21 @@ export function EventEditor({
   const close = () => setOpen(null);
   const repeatReading = { timeZone, locale };
   const repeatValue = describeRepeat(repeatOf(draft.rrule), draft.startMs, repeatReading);
-  // An existing event that repeats is a series, and every edit here is to all of it (#115; the
-  // per-occurrence half is #116). A new one has nothing yet to be ambiguous about.
+  // An existing event that repeats is a series. A new one has nothing yet to be ambiguous about.
   const editingSeries = draft.id !== null && draft.rrule !== null;
+
+  /**
+   * Save or Delete: at once when there is one answer, and by asking on the plane when there are
+   * more (#116). The question takes the plane a picker would, so an open wheel gives way to it.
+   */
+  const commit = (
+    kind: 'save' | 'delete',
+    scopes: readonly OccurrenceScope[] | undefined,
+    act: (scope?: OccurrenceScope) => void,
+  ) => {
+    if (scopes !== undefined && scopes.length > 1) setOpen(kind);
+    else act(scopes?.[0]);
+  };
 
   /**
    * Read the Title as a sentence (FR-12), on commit rather than per keystroke.
@@ -281,7 +312,20 @@ export function EventEditor({
       topInset={topInset}
       onPlaneClose={close}
       plane={
-        showing === null ? undefined : (
+        showing === null ? undefined : showing === 'save' || showing === 'delete' ? (
+          <PickerPlane title={SCOPE_QUESTION[showing]} doneLabel="Keep editing" onDone={close}>
+            <ScopeList
+              label={SCOPE_QUESTION[showing]}
+              scopes={(showing === 'save' ? saveScopes : deleteScopes) ?? []}
+              destructive={showing === 'delete'}
+              onChoose={(scope) => {
+                close();
+                if (showing === 'save') onSave(scope);
+                else onDelete?.(scope);
+              }}
+            />
+          </PickerPlane>
+        ) : (
           <PickerPlane title={PICKER_NAME[showing]} onDone={close}>
             {showing === 'day' ? (
               <DateWheel
@@ -365,11 +409,15 @@ export function EventEditor({
         <>
           {onDelete === undefined ? null : (
             <View style={styles.deleteSlot}>
-              <Button label="Delete" variant="danger" onPress={onDelete} />
+              <Button
+                label="Delete"
+                variant="danger"
+                onPress={() => commit('delete', deleteScopes, onDelete)}
+              />
             </View>
           )}
           <Button label="Cancel" variant="quiet" onPress={onDismiss} />
-          <Button label="Save" onPress={onSave} />
+          <Button label="Save" onPress={() => commit('save', saveScopes, onSave)} />
         </>
       }
     >
@@ -479,14 +527,6 @@ export function EventEditor({
         </Field>
       </View>
 
-      {/* Said beside the actions it is about, in the sheet's one voice for a consequence: the
-          caption the all-day note already uses. The title says it too, where the sheet opens. */}
-      {editingSeries ? (
-        <Text variant="caption" tone="muted" style={styles.note}>
-          Saving or deleting changes every occurrence, not only the one you opened.
-        </Text>
-      ) : null}
-
       {draft.allDay ? (
         <Text variant="caption" tone="muted" style={styles.note}>
           All-day events sit in the band above the grid for the whole of {'\u00A0'}
@@ -501,6 +541,11 @@ interface PickerPlaneProps {
   /** What the picker sets: `Start time`. The same name its reading and its rows carry. */
   title: string;
   onDone: () => void;
+  /**
+   * `Done` for a picker. The occurrence question says `Keep editing` (#116): nothing was chosen
+   * there, and the footer's `Cancel` already means throwing the edit away.
+   */
+  doneLabel?: string;
   children: ReactNode;
 }
 
@@ -519,14 +564,14 @@ interface PickerPlaneProps {
  * three: the reading that opened it closes it again, the system Back button closes it, and this
  * is here for anyone who reaches neither.
  */
-function PickerPlane({ title, onDone, children }: PickerPlaneProps) {
+function PickerPlane({ title, onDone, doneLabel = 'Done', children }: PickerPlaneProps) {
   return (
     <>
       <View style={styles.planeHead}>
         <Text variant="label" tone="muted" caps numberOfLines={1} style={styles.planeTitle}>
           {title}
         </Text>
-        <Button label="Done" variant="quiet" onPress={onDone} />
+        <Button label={doneLabel} variant="quiet" onPress={onDone} />
       </View>
       {children}
     </>
