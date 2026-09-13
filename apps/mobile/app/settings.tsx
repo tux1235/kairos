@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Button,
@@ -85,6 +86,33 @@ export default function SettingsScreen() {
   // Whether a link has gone out on this attempt. Cleared when the sheet closes, because the
   // strip is about what just happened and not about the account.
   const [linkSent, setLinkSent] = useState(false);
+
+  /**
+   * A session closes the sheet, whichever route produced it (#95).
+   *
+   * Closing on each route's own answer left the magic link out, because it comes back through a
+   * deep link rather than through anything this screen called. The session is the one thing
+   * every route ends in. The sheet closes onto the Account row, which now reads the address, and
+   * that row is the confirmation: nothing else is added to say it.
+   */
+  useEffect(() => {
+    if (auth.status !== 'signed-in') return;
+    setSigningIn(false);
+    setLinkSent(false);
+    setSignInCode('');
+  }, [auth.status]);
+
+  /**
+   * A refused link lands here with the sheet open (#95), because the sentence saying why and both
+   * ways to try again (another link, or the code from the mail) are on that sheet. The param is
+   * cleared once read, so the next refusal opens it again.
+   */
+  const { signIn } = useLocalSearchParams<{ signIn?: string }>();
+  useEffect(() => {
+    if (signIn !== 'refused') return;
+    setSigningIn(true);
+    router.setParams({ signIn: undefined });
+  }, [signIn]);
 
   return (
     <View style={[styles.screen, { backgroundColor: colour.background }]}>
@@ -301,25 +329,11 @@ export default function SettingsScreen() {
         }}
         code={signInCode}
         onCodeChange={setSignInCode}
-        onVerifyCode={() => {
-          // A code that works is a session, so the sheet's work is done — the same reason Google
-          // closes it. The link route cannot do this: it comes back through a deep link that this
-          // screen is not on top of by then.
-          void auth.verifyEmailCode(signInEmail.trim(), signInCode).then((attempt) => {
-            if (!attempt.ok) return;
-            setSignInCode('');
-            setLinkSent(false);
-            setSigningIn(false);
-          });
-        }}
+        // Neither route closes the sheet itself: a session arriving does, above, whichever way in.
+        onVerifyCode={() => void auth.verifyEmailCode(signInEmail.trim(), signInCode)}
         onGoogle={() => {
           setLinkSent(false);
-          // Google comes back with a session rather than with a link, so the sheet's work is
-          // done the moment it succeeds and staying open would leave a sign-in form over an
-          // account that is already signed in.
-          void auth.signInWithGoogle().then((attempt) => {
-            if (attempt.ok) setSigningIn(false);
-          });
+          void auth.signInWithGoogle();
         }}
         sent={linkSent}
         busy={auth.busy}

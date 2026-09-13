@@ -11,20 +11,32 @@
  * The sheet is exercised through the screen rather than on its own, because the interesting part
  * is the wiring: which of the two routes a press reaches, and what the strip says afterwards.
  */
-import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import SettingsScreen from '../app/settings';
 import { renderScreen } from './screen';
 import { webBrowserState } from './expo-web-browser';
+import { linkingState } from './expo-linking';
+import { navigation, resetNavigation } from './expo-router';
 
 const USER = { id: '2b2f0c9e-6a0e-4c1f-9f2e-6e0a3d5b7c11', email: 'dev@kairos.app' };
 
 /** A project that answers everything, and says what it was asked. */
 function fakeSupabase(signedIn = false) {
-  const session = signedIn
-    ? { access_token: 'stored-token', refresh_token: 'r', expires_at: 1, user: USER }
-    : null;
+  const signedInSession = {
+    access_token: 'stored-token',
+    refresh_token: 'r',
+    expires_at: 1,
+    user: USER,
+  };
+  let session: typeof signedInSession | null = signedIn ? signedInSession : null;
+  const listeners = new Set<(event: string, next: typeof session) => void>();
+  /** A session arriving the way supabase-js reports one, from whichever route produced it. */
+  function arrive() {
+    session = signedInSession;
+    for (const listener of listeners) listener('SIGNED_IN', session);
+  }
   const calls = {
     otp: [] as string[],
     verified: [] as { email: string; token: string; type: string }[],
@@ -37,8 +49,9 @@ function fakeSupabase(signedIn = false) {
   const client = {
     auth: {
       onAuthStateChange(callback: (event: string, next: typeof session) => void) {
+        listeners.add(callback);
         callback('INITIAL_SESSION', session);
-        return { data: { subscription: { unsubscribe: () => {} } } };
+        return { data: { subscription: { unsubscribe: () => listeners.delete(callback) } } };
       },
       startAutoRefresh: async () => {},
       stopAutoRefresh: async () => {},
@@ -49,6 +62,7 @@ function fakeSupabase(signedIn = false) {
       async verifyOtp(args: { email: string; token: string; type: string }) {
         calls.verified.push(args);
         if (failures.verify !== null) return { data: {}, error: { message: failures.verify } };
+        arrive();
         return { data: {}, error: null };
       },
       async signInWithOAuth() {
@@ -56,6 +70,7 @@ function fakeSupabase(signedIn = false) {
         return { data: { url: 'https://accounts.google.test/o/oauth2/auth' }, error: null };
       },
       async exchangeCodeForSession() {
+        arrive();
         return { data: {}, error: null };
       },
       async signOut() {
@@ -72,7 +87,7 @@ function fakeSupabase(signedIn = false) {
     },
   };
 
-  return { client: client as unknown as SupabaseClient, calls, failures };
+  return { client: client as unknown as SupabaseClient, calls, failures, arrive };
 }
 
 /** The Settings screen at phone width, against a given project — or against none. */
@@ -272,5 +287,68 @@ describe('signing in with the code instead of the link', () => {
 
     await waitFor(() => expect(project.calls.otp).toHaveLength(2));
     expect((screen.getByLabelText('Sign-in code') as HTMLInputElement).value).toBe('');
+  });
+});
+
+/**
+ * What the person sees when a sign-in lands (#95).
+ *
+ * The session closes the sheet, whichever route produced it — including the magic link, which
+ * reaches the app through a deep link rather than through anything this screen called — and the
+ * Account row it closes onto is the confirmation. A refused link reopens the sheet with the reason.
+ */
+describe('when a sign-in lands', () => {
+  afterEach(() => {
+    linkingState.reset();
+    resetNavigation();
+    webBrowserState.reset();
+  });
+
+  it('closes the sheet onto the account when a session arrives from a link', async () => {
+    const project = fakeSupabase();
+    renderSettings(project.client);
+    fireEvent.click(button('Sign in'));
+    expect(screen.getByLabelText('Email address')).toBeTruthy();
+
+    // Nothing on this screen was pressed: the session came from a link opened in the mail app.
+    act(() => project.arrive());
+
+    await waitFor(() => expect(screen.queryByLabelText('Email address')).toBeNull());
+    expect(screen.getByText(USER.email)).toBeTruthy();
+    expect(button('Sign out')).toBeTruthy();
+  });
+
+  it('closes the sheet once Google has come back with a session', async () => {
+    webBrowserState.answer = {
+      type: 'success',
+      url: 'kairos://auth/callback?code=google-code',
+    };
+    const project = fakeSupabase();
+    renderSettings(project.client);
+    fireEvent.click(button('Sign in'));
+
+    fireEvent.click(button('Continue with Google'));
+
+    await waitFor(() => expect(screen.queryByLabelText('Email address')).toBeNull());
+    expect(screen.getByText(USER.email)).toBeTruthy();
+  });
+
+  it('reopens the sheet with the reason when a link is refused', async () => {
+    const project = fakeSupabase();
+    renderSettings(project.client);
+    expect(screen.queryByLabelText('Email address')).toBeNull();
+
+    act(() =>
+      linkingState.open(
+        'kairos://auth/callback?error=access_denied&error_description=Email+link+is+invalid+or+has+expired',
+      ),
+    );
+
+    expect(await screen.findByText('Email link is invalid or has expired')).toBeTruthy();
+    // Both ways to try again are on the sheet it reopened.
+    expect(button('Send a sign-in link')).toBeTruthy();
+    expect(button('Continue with Google')).toBeTruthy();
+    // And the request is spent, so the next refusal can open it again.
+    expect(navigation().setParams).toHaveBeenCalledWith({ signIn: undefined });
   });
 });

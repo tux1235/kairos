@@ -560,6 +560,20 @@ run Kairos, not a consolation for people who could not get in. The address is he
 rather than by the sheet, so a stray dismissal does not throw away what was typed: correcting a
 mistyped address means opening the sheet again, and it has to still be there.
 
+**A session closes the sheet, and the Account row is the confirmation** (#95). Each route used to
+close the sheet on its own answer, which left the magic link out, because a link reaches the app
+through a deep link rather than through anything the sheet called. On the device, a sign-in that
+worked left the form sitting over an account that was already signed in. Now the session itself
+closes the sheet, whichever route produced it. **Nothing is added to say it worked.** The sheet
+closes onto the row that now reads the address with a quiet `Sign out` beside it, and that change
+is the answer. A strip saying the same thing would need a lifetime, and `Notice` deliberately has no
+clock to give it one. For that row to be what the reader sees, **a link now lands on Settings rather
+than the board.** Settings is where signing in started, and landing on the calendar made a link
+that worked and a link that failed look identical. **A refused link reopens the sheet** with the
+reason in its failure strip, because both ways to try again (another link, or the code from the
+same mail) are on that sheet, and a shell-level strip would only have sent the reader looking for
+them.
+
 ### Notice
 
 A strip that says what just happened and offers the one action that answers it: a sentence, a

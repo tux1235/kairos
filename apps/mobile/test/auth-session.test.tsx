@@ -472,7 +472,7 @@ describe('the callback the redirect lands on', () => {
     Object.defineProperty(window, 'opener', { value: {}, configurable: true, writable: true });
   }
 
-  it('puts the reader back on the calendar once the link has been spent', async () => {
+  it('lands on Settings once the link has been spent, where the Account row confirms it', async () => {
     const project = fakeSupabase();
     await mountCallback(project.client);
 
@@ -481,11 +481,11 @@ describe('the callback the redirect lands on', () => {
 
     expect(project.calls.exchanged).toEqual(['magic-code']);
     expect(store.status).toBe('signed-in');
-    // Nobody is meant to read this screen: it exists so the redirect has somewhere to land.
-    expect(navigation().replace).toHaveBeenCalledWith('/');
+    // Nobody is meant to read this screen: it exists so the redirect has somewhere to land (#95).
+    expect(navigation().replace).toHaveBeenCalledWith('/settings');
   });
 
-  it('goes home after a refused link too, rather than leaving a blank screen up', async () => {
+  it('lands on Settings asking for the sheet after a refused link', async () => {
     const project = fakeSupabase();
     await mountCallback(project.client);
 
@@ -497,7 +497,22 @@ describe('the callback the redirect lands on', () => {
     await act(async () => {});
 
     expect(store.error).toBe('Link expired');
-    expect(navigation().replace).toHaveBeenCalledWith('/');
+    expect(navigation().replace).toHaveBeenCalledWith('/settings?signIn=refused');
+  });
+
+  it('treats a code that will not exchange as a refusal too', async () => {
+    // The link reached the app but the exchange failed — a verifier from another browser, say.
+    // To the person holding the phone that is the same thing as a refused link.
+    const project = fakeSupabase();
+    project.failures.exchange = 'invalid flow state, no valid flow state found';
+    await mountCallback(project.client);
+
+    await act(async () => linkingState.open('kairos://auth/callback?code=stale-code'));
+    await act(async () => {});
+
+    expect(store.status).toBe('signed-out');
+    expect(store.error).toBe('invalid flow state, no valid flow state found');
+    expect(navigation().replace).toHaveBeenCalledWith('/settings?signIn=refused');
   });
 
   it('leaves the code to the window that opened the popup, and hands the redirect back', async () => {
