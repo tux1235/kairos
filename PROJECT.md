@@ -279,6 +279,11 @@ accepted Android's default on 2026-09-10.** A flat white silhouette on transpare
 wants and this geometry could produce one, but the default reads fine and is not worth a build;
 revisit only if a dogfooder mistakes an alert for another app's.
 
+**`[P2][FR-1]` [#105](https://github.com/tux1235/kairos/issues/105) — PKCE fell back to `plain` on
+Android (Hermes has no WebCrypto), and the verifier to `Math.random`. Fix in review (2026-09-13):**
+`src/auth/web-crypto.ts` supplies `getRandomValues` and a SHA-256 `subtle.digest` from
+`expo-crypto` before the client is made. Device pass: no WebCrypto warning during sign-in.
+
 **`[P2][FR-10]` FR-10's client half is blocked, not next — [#72](https://github.com/tux1235/kairos/issues/72).**
 The codecs and both endpoints are merged (#61, #70) and nothing in `apps/mobile` calls them, so
 there is still nothing a dogfooder can touch — but it cannot be built as it stands. **Import would
