@@ -39,6 +39,29 @@ The client's PowerSync connection secret was handed to Dev A on 2026-09-10 and b
 is still missing is the session token the connector authenticates with
 ([#73](https://github.com/tux1235/kairos/issues/73)).
 
+## Client authentication (dashboard step, added after #94)
+
+**This step was missing from the runbook below, which is why the instance rejected every device
+session until it was found and fixed by hand on 2026-09-12.** Standing up a second environment
+(staging) would hit the same two errors in the same order if this section is skipped.
+
+PowerSync → the project's dashboard → **Client Auth** needs two settings, not the one a first read
+of PowerSync's Supabase guide suggests:
+
+1. **JWKS URI**: `<SUPABASE_URL>/auth/v1/.well-known/jwks.json`. Without it, every connection
+   attempt fails with `PSYNC_S2101` (no key matches the token's `kid`).
+2. **Audience**: `authenticated`. Custom-JWKS mode (what setting a JWKS URI puts the project into)
+   requires the accepted audiences to be listed explicitly — the older Supabase-secret mode this
+   project started in had `authenticated` built in, so this only becomes a visible gate once the
+   JWKS URI above is set. Its error is `PSYNC_S2105`, and it only appears after `PSYNC_S2101` is
+   already cleared.
+
+With both set: a device's session token is accepted, a checkpoint applies, and replication is
+confirmed working end to end (#98, 2026-09-13) — see `PROJECT.md`'s Contract/Next-issues history
+for the device trace. **Do this in the same dashboard pass as step 3 below**, before step 5's
+sync-streams validation, since a project with client auth misconfigured will validate the sync
+rules themselves fine and only fail once a real device tries to connect.
+
 ## Known duplication, accepted for now
 
 PowerSync's replication connection bypasses PostgREST and therefore Row Level Security — the
