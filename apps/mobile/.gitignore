@@ -6,3 +6,11 @@ expo-env.d.ts
 # @end expo-cli
 # Web export output (pnpm --filter @kairos/mobile build:web)
 dist/
+
+# iOS distribution signing material — private keys/certs, never committed
+credentials.json
+*.mobileprovision
+*.cer
+*.p12
+*.pem
+*.key

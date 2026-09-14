@@ -11,7 +11,8 @@
     "newArchEnabled": true,
     "ios": {
       "bundleIdentifier": "app.kairos.client",
-      "supportsTablet": true
+      "supportsTablet": true,
+      "usesAppleSignIn": true
     },
     "android": {
       "package": "app.kairos.client",
@@ -35,7 +36,8 @@
       "expo-font",
       "./plugins/with-exact-alarm-max-sdk",
       "expo-secure-store",
-      "expo-web-browser"
+      "expo-web-browser",
+      "expo-apple-authentication"
     ],
     "experiments": {
       "typedRoutes": true
