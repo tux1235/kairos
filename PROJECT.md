@@ -253,18 +253,23 @@ outside a test harness.
    unavailable this session, so the new group and sheet have never been looked at** — they are
    proven in jsdom and unseen on a screen. That belongs to the next device pass.
 
-3. `[P2]` **The first iOS build this repo has ever produced**, now the Apple enrolment is active.
-   Expect a build, not a pass — nothing here has compiled for iOS once. **2026-09-14: the build
-   was failing Apple's Sign In with Apple capability check even with a distribution cert and
-   provisioning profile in place** — managed EAS builds derive entitlements from `app.json`, not
-   from what is enabled on the portal, and nothing declared the capability there. Fixed:
-   `expo-apple-authentication` added and `ios.usesAppleSignIn: true` + the plugin entry in
-   `apps/mobile/app.json`. **Still needed: `eas credentials` to regenerate the provisioning
-   profile against the new entitlement, and the actual native Sign In with Apple button/flow —
-   neither exists yet, this only unblocks the build-time capability check.** The local signing
-   material (`credentials.json`, `.p12`/`.cer`/`.pem`/`.key`/`.mobileprovision`) is now
-   gitignored — it was untracked but not ignored before, so it could have been committed.
-   Then device UDIDs or TestFlight before anyone can dogfood on a phone.
+3. `[P2]` ~~**The first iOS build this repo has ever produced**~~ **Built and submitted to
+   TestFlight 2026-09-14** — build `b774fb3e-60bc-4fe6-b444-a82124cd0fe2` (production, build
+   number 11, commit `fc3b660`), submission `15c00ff5-c0ef-4faa-97ac-a511b8b34ca6`, uploaded to
+   App Store Connect and awaiting Apple's processing
+   (https://appstoreconnect.apple.com/apps/6811053790/testflight/ios). **What got it there:** the
+   build had been failing Apple's Sign In with Apple capability check even with a distribution
+   cert and provisioning profile in place — managed EAS builds derive entitlements from
+   `app.json`, not from what's enabled on the portal — fixed by adding
+   `expo-apple-authentication` and `ios.usesAppleSignIn: true` + the plugin entry. EAS's *remote*
+   credentials (Apple Team `4Y5YF3W9WM`) were already current and are what the build actually
+   used; the local `credentials.json`/cert/profile files the owner had placed in
+   `apps/mobile/` went unused (`eas.json` never set `credentialsSource: local`) — now gitignored
+   regardless, since they weren't before. `eas.json`'s `submit.production.ios.ascAppId` is now
+   set (`6811053790`) so submit runs non-interactively.
+   **Still open: the actual native Sign In with Apple button/flow does not exist in the app yet —
+   the config change only satisfies the build-time capability check, not the feature** — and
+   device UDIDs/broader TestFlight testers before anyone can dogfood on a phone.
 4. `[P1][FR-4]` ~~**Wire `home_tz` to the account**
    ([#88](https://github.com/tux1235/kairos/issues/88)).~~ **Merged 2026-09-12, and no consumer
    moved** — exactly as the comment in `home-time-zone.tsx` had predicted since P1.
