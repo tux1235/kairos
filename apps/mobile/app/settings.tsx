@@ -24,6 +24,7 @@ import { deviceTimeZone } from '../src/device-time-zone';
 import { useHomeTimeZone } from '../src/home-time-zone';
 import { useAuth } from '../src/auth/session';
 import { useCalendarStore } from '../src/calendar-store';
+import { useNotices } from '../src/notices';
 import { dataSourceReading } from '../src/data-source';
 
 /**
@@ -91,19 +92,36 @@ export default function SettingsScreen() {
   const [linkSent, setLinkSent] = useState(false);
 
   /**
-   * A session closes the sheet, whichever route produced it (#95).
+   * A session closes the sheet and is stated, whichever route produced it (#95).
    *
    * Closing on each route's own answer left the magic link out, because it comes back through a
    * deep link rather than through anything this screen called. The session is the one thing
-   * every route ends in. The sheet closes onto the Account row, which now reads the address, and
-   * that row is the confirmation: nothing else is added to say it.
+   * every route ends in.
+   *
+   * **The closed sheet was not enough on its own.** It leaves the Account row reading the
+   * address, which is a change to a row nobody was looking at — on the device the sign-in and
+   * the sheet simply vanishing looked the same as a sheet dismissed by a stray press. So the
+   * shell's strip says it, in the quiet configuration, naming the address because that is the
+   * one part of a sign-in only the reader can check. It is dismissed by being read, and taken
+   * away by a sign-out, which is what makes it a state and not a toast.
    */
+  const { say, hush } = useNotices();
   useEffect(() => {
-    if (auth.status !== 'signed-in') return;
+    if (auth.status !== 'signed-in') {
+      // Not every non-`signed-in` status is a sign-out — `loading` is the first of them on every
+      // launch — but none of them is a state the sentence is true in, and `hush` on nothing said
+      // is a no-op.
+      hush();
+      return;
+    }
     setSigningIn(false);
     setLinkSent(false);
     setSignInCode('');
-  }, [auth.status]);
+    // An account with no address on it is not a state this project can produce today — every
+    // route in is an email one — but the type says it can, and `Signed in as null.` is the
+    // reading that would ship if it ever did.
+    say(auth.email === null ? 'Signed in.' : `Signed in as ${auth.email}.`);
+  }, [auth.status, auth.email]);
 
   /**
    * A refused link lands here with the sheet open (#95), because the sentence saying why and both

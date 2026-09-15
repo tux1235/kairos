@@ -560,15 +560,26 @@ run Kairos, not a consolation for people who could not get in. The address is he
 rather than by the sheet, so a stray dismissal does not throw away what was typed: correcting a
 mistyped address means opening the sheet again, and it has to still be there.
 
-**A session closes the sheet, and the Account row is the confirmation** (#95). Each route used to
-close the sheet on its own answer, which left the magic link out, because a link reaches the app
-through a deep link rather than through anything the sheet called. On the device, a sign-in that
-worked left the form sitting over an account that was already signed in. Now the session itself
-closes the sheet, whichever route produced it. **Nothing is added to say it worked.** The sheet
-closes onto the row that now reads the address with a quiet `Sign out` beside it, and that change
-is the answer. A strip saying the same thing would need a lifetime, and `Notice` deliberately has no
-clock to give it one. For that row to be what the reader sees, **a link now lands on Settings rather
-than the board.** Settings is where signing in started, and landing on the calendar made a link
+**A session closes the sheet, and the shell says so** (#95). Each route used to close the sheet on
+its own answer, which left the magic link out, because a link reaches the app through a deep link
+rather than through anything the sheet called. On the device, a sign-in that worked left the form
+sitting over an account that was already signed in. Now the session itself closes the sheet,
+whichever route produced it.
+
+**The closed sheet was not enough on its own, and the first design said it would be.** The
+argument was that the sheet closes onto a row now reading the address, and that the change is the
+answer — but it is a change to a row nobody was looking at, and on the device a sign-in that
+worked and a sheet dismissed by a stray press looked identical. So the shell's strip states it,
+in the **quiet** configuration: `Signed in as you@example.com.` It names the address because that
+is the one part of a sign-in only the reader can check — the commonest way a magic link goes wrong
+is that it went somewhere they did not mean. Its action is `Dismiss`, because a sentence about
+something that already worked has nothing else to offer.
+
+**It has a lifetime without having a clock**, which is what kept it inside `Notice`'s rule: it is
+taken away by being read, and by the account leaving, and neither is a timer. A failure always
+wins the slot ahead of it — a calendar that did not reach the disk cannot wait and a sentence
+about something that worked can — and it is still there when the failure clears. For the Account
+row to be where the reader lands, **a link now lands on Settings rather than the board.** Settings is where signing in started, and landing on the calendar made a link
 that worked and a link that failed look identical. **A refused link reopens the sheet** with the
 reason in its failure strip, because both ways to try again (another link, or the code from the
 same mail) are on that sheet, and a shell-level strip would only have sent the reader looking for
@@ -587,13 +598,19 @@ write failure and FR-12's parse undo are the same shape — something happened, 
 back — and building them separately would have produced two strips that drifted apart. What
 differs is ink and lifetime, and nothing else:
 
-|           | **Failure** (NFR-9)                             | **Quiet** (FR-12)                  |
-| --------- | ----------------------------------------------- | ---------------------------------- |
-| Says      | a write did not land                            | a sentence was read                |
-| Ink       | `danger` — **stated, never a filled red plate** | ordinary `text`                    |
-| Lives on  | the shell, above the tab bar                    | the editor sheet, above the footer |
-| Ends when | a retry succeeds                                | the draft moves on                 |
-| Announced | assertively, `role="alert"`                     | politely                           |
+|           | **Failure** (NFR-9)                             | **Quiet** (FR-12, #95)                              |
+| --------- | ----------------------------------------------- | --------------------------------------------------- |
+| Says      | a write did not land                            | a sentence was read; an account was signed in       |
+| Ink       | `danger` — **stated, never a filled red plate** | ordinary `text`                                     |
+| Lives on  | the shell, above the tab bar                    | the editor sheet, or the shell's own slot           |
+| Ends when | a retry succeeds                                | the draft moves on; it is read, or stops being true |
+| Announced | assertively, `role="alert"`                     | politely                                            |
+
+**One slot at the shell, and a failure always has it** (#95). The quiet sentence a sign-in puts
+there is drawn only when nothing has failed; it is not lost meanwhile, and it is still there when
+the failure clears. It is a field beside the failures rather than a sixth `NoticeSource`, because
+the sources are an ordered list of things that cost the user something, drawn in one red tone —
+putting "you are signed in" in that list would have given it both.
 
 **Lifetime is deliberately not a prop.** Neither configuration measures a clock, so there is no
 `dismissAfterMs` to get wrong: the failure waits for a write to succeed, and the undo waits for
