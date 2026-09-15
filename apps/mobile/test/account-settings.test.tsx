@@ -12,7 +12,7 @@
  * is the wiring: which of the two routes a press reaches, and what the strip says afterwards.
  */
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import SettingsScreen from '../app/settings';
 import { renderScreen } from './screen';
@@ -116,7 +116,21 @@ function renderSettings(client: SupabaseClient | null) {
 const button = (name: string) => screen.getByRole('button', { name });
 const emailInput = () => screen.getByLabelText('Email address') as HTMLInputElement;
 
-afterEach(cleanup);
+// Every domain these tests type has a mail server. The check before a link goes out asks DNS
+// over HTTPS, and a test has no business reaching the real resolver.
+beforeEach(() => {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async () =>
+      Response.json({ Status: 0, Answer: [{ type: 15, data: '10 mx.kairos.app.' }] }),
+    ),
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
 
 describe('the account row', () => {
   it('says there is nowhere to sign in when the build has no project', () => {
@@ -202,6 +216,25 @@ describe('the sign-in sheet', () => {
     // The strip names the address: the commonest failure of a magic link is that it went
     // somewhere the reader did not mean, and only they can see that.
     expect(await screen.findByText(/on its way to dev@kairos\.app/)).toBeTruthy();
+  });
+
+  it('sends nothing to an address whose domain cannot take mail, and says why', async () => {
+    // Dogfooding (2026-09-15): a typo'd domain used to be reported as a link on its way.
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ Status: 3 })),
+    );
+    const project = fakeSupabase();
+    renderSettings(project.client);
+
+    fireEvent.click(button('Sign in'));
+    fireEvent.change(emailInput(), { target: { value: 'dev@gmial.con' } });
+    fireEvent.click(button('Send a sign-in link'));
+
+    expect(await screen.findByText(/Nothing at gmial\.con can receive mail/)).toBeTruthy();
+    expect(project.calls.otp).toEqual([]);
+    expect(screen.queryByText(/on its way to/)).toBeNull();
+    expect(screen.queryByLabelText('Sign-in code')).toBeNull();
   });
 
   it('takes the Google route to the provider, and says nothing when it is backed out of', async () => {

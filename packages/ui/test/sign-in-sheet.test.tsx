@@ -190,7 +190,13 @@ describe('SignInSheet, the code', () => {
   });
 
   it('will not redeem an empty one', () => {
-    renderSheet({ email: 'dev@kairos.app', sent: true, code: '  ' });
+    renderSheet({ email: 'dev@kairos.app', sent: true, code: '' });
+
+    expect(button('Continue with this code').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('will not redeem a code with slots still open', () => {
+    renderSheet({ email: 'dev@kairos.app', sent: true, code: '1234567' });
 
     expect(button('Continue with this code').getAttribute('aria-disabled')).toBe('true');
   });
@@ -201,15 +207,51 @@ describe('SignInSheet, the code', () => {
     expect(button('Continue with this code').getAttribute('aria-disabled')).toBe('true');
   });
 
-  it('asks for digits, and takes however many the project sends', () => {
-    // **The length is a project setting, not a constant** — this one currently mails eight, not
-    // the six every OTP component on the internet draws. A row of fixed boxes would be unfillable
-    // the day somebody changes it, so it is one field with no placeholder promising a shape.
+  it('asks for digits, as one field the phone can fill from the mail', () => {
     renderSheet({ email: 'dev@kairos.app', sent: true });
 
     const input = screen.getByLabelText('Sign-in code');
     expect(input.getAttribute('inputmode')).toBe('numeric');
     expect(input.getAttribute('autocomplete')).toBe('one-time-code');
-    expect(input.getAttribute('placeholder')).toBeNull();
+  });
+
+  it('marks out eight slots, so it is plain where the code goes and how long it is', () => {
+    // Dogfooding (2026-09-15): a bare row with no placeholder did not read as somewhere to type.
+    // The owner's call is eight drawn slots, the length this project mails.
+    renderSheet({ email: 'dev@kairos.app', sent: true });
+
+    expect(screen.getByTestId('sign-in-code-slots').textContent).toBe('________');
+  });
+
+  it('fills the slots left to right as the code is typed', () => {
+    renderSheet({ email: 'dev@kairos.app', sent: true, code: '4810' });
+
+    expect(screen.getByTestId('sign-in-code-slots').textContent).toBe('4810____');
+  });
+
+  it('keeps only the digits, and no more than eight of them', () => {
+    // `1234 5678` and `1234-5678` are what a paste out of a mail brings with it.
+    const onCodeChange = vi.fn();
+    renderBoard(
+      <SignInSheet
+        visible
+        onDismiss={() => {}}
+        email="dev@kairos.app"
+        onEmailChange={() => {}}
+        onSendLink={() => {}}
+        onGoogle={() => {}}
+        code=""
+        onCodeChange={onCodeChange}
+        onVerifyCode={() => {}}
+        sent
+        busy={false}
+      />,
+    );
+
+    fireEvent.change(screen.getByLabelText('Sign-in code'), {
+      target: { value: '1234-5678 90' },
+    });
+
+    expect(onCodeChange).toHaveBeenLastCalledWith('12345678');
   });
 });

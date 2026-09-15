@@ -1,0 +1,91 @@
+import { useState } from 'react';
+import { Platform, StyleSheet, Text as NativeText, TextInput, View } from 'react-native';
+import type { TextStyle } from 'react-native';
+import { useColour } from '../theme';
+import { spacing, typography } from '../tokens';
+
+/**
+ * Tabular figures, on every target — `Text`'s own fork, for the one input that holds digits.
+ *
+ * The Tabular Rule is written about times, and a one-time code is not one. The reason behind it
+ * is the same though: the reader is copying a run of digits off a mail and checking it against
+ * what they have typed.
+ */
+const TABULAR: TextStyle = Platform.select({
+  web: { fontVariantNumeric: 'tabular-nums' } as TextStyle,
+  default: { fontVariant: ['tabular-nums'] },
+});
+
+export interface CodeFieldProps {
+  /** The accessible name. The visible label is the `Field` row this sits in. */
+  label: string;
+  value: string;
+  /** Called with digits only, never more than `length` of them. */
+  onChange: (value: string) => void;
+  length: number;
+  testID?: string;
+}
+
+/**
+ * A one-time code, drawn as a row of slots.
+ *
+ * **One real field under drawn slots, not one field per digit.** The number pad, the phone's
+ * `one-time-code` offer of the digits it just saw arrive, a paste of the whole code, and a screen
+ * reader hearing one field all belong to a single input — split across eight they each break. So
+ * the input lies over the row with its own ink cleared, and the slots underneath say what it holds.
+ *
+ * An empty slot is an underscore in muted ink, which is what marks the row out as somewhere to
+ * type and how much of it there is. The next slot to fill takes the cord while the field has
+ * focus: the input's own caret is hidden, and that underscore is the one place it could be.
+ */
+export function CodeField({ label, value, onChange, length, testID }: CodeFieldProps) {
+  const colour = useColour();
+  const [focused, setFocused] = useState(false);
+
+  return (
+    <View style={styles.row}>
+      <View testID={testID} aria-hidden style={styles.slots}>
+        {Array.from({ length }, (_, index) => {
+          const digit = value[index];
+          const next = focused && index === value.length;
+          return (
+            <NativeText
+              key={index}
+              style={[
+                styles.slot,
+                TABULAR,
+                {
+                  color:
+                    digit !== undefined ? colour.text : next ? colour.accent : colour.textMuted,
+                },
+              ]}
+            >
+              {digit ?? '_'}
+            </NativeText>
+          );
+        })}
+      </View>
+      <TextInput
+        accessibilityLabel={label}
+        value={value}
+        onChangeText={(typed) => onChange(typed.replace(/\D/g, '').slice(0, length))}
+        onFocus={() => setFocused(true)}
+        onBlur={() => setFocused(false)}
+        keyboardType="number-pad"
+        autoCapitalize="none"
+        autoCorrect={false}
+        autoComplete="one-time-code"
+        caretHidden
+        selectionColor="transparent"
+        style={[StyleSheet.absoluteFill, styles.input]}
+      />
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  row: { flex: 1, minHeight: 44, justifyContent: 'center' },
+  slots: { flexDirection: 'row', gap: spacing.sm },
+  slot: { ...typography.title, flex: 1, maxWidth: 40, textAlign: 'center' },
+  input: { color: 'transparent', ...typography.title },
+});

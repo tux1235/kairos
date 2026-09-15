@@ -398,6 +398,19 @@ arithmetic and `wheel-options.test.ts` asserts it; `packages/ui` 489 green, mobi
 pass: section 5 gained a line** — a looping minute column renders 180 rows where it rendered 60,
 and NFR-1 is the thing that would notice.
 
+**`[P2][FR-1]` First two changes from the dogfood build (2026-09-15, owner, through Impeccable).**
+**The sign-in code is now eight drawn slots** (`packages/ui` `CodeField`): underscores over one
+real field, digits only, and `Continue with this code` waits for all eight. This reverses the
+"one field, never boxes" design. Its cost: `CODE_LENGTH` in `SignInSheet.tsx` must follow
+Supabase's OTP length if that setting changes. **A link is no longer sent to an address that
+cannot take mail** (`apps/mobile/src/auth/email-address.ts`): the shape is checked, then the
+domain's MX (falling back to A/AAAA) through Cloudflare DNS-over-HTTPS, which receives the
+domain only. A lookup that cannot run lets the link go. It does not ask whether the mailbox
+exists (owner's call: not reliably knowable). 19 new tests; `packages/ui` 502, mobile 373.
+**Device pass:** the slots on both benches, the one-time-code autofill filling them, and a
+`gmial.con` address refused. Neither is in APK `a8dcaf1e`, which is one more reason for the next
+`preview` build.
+
 **The app icon landed 2026-09-10** — a K drawn as a tensegrity joint, rendered from
 `apps/mobile/scripts/build-icons.mjs` (`pnpm icons`) rather than stored as an uneditable asset,
 and wired into `app.json` for all three targets. **The notification icon is closed — the owner

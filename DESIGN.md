@@ -450,10 +450,10 @@ rather than inside a box, and **knows what kind of thing it holds** — one `kin
 three passthroughs, because the keyboard, the autocapitalisation and the autocorrection always
 move together and a caller choosing them separately is a caller who gets two of them right. An
 `email` field turns all three off: an address is not a sentence, and a phone capitalising the
-first letter of one produces a sign-in that fails with nothing on screen to say why. A `code` field
-is the third kind: a number pad, nothing corrected, `one-time-code` autofill, and tabular figures —
-the one input in the product that borrows The Tabular Rule, because its reader is checking digits
-against digits rather than reading a time. It also
+first letter of one produces a sign-in that fails with nothing on screen to say why. A one-time
+code is not a kind of `TextField` but its own `CodeField` (see SignInSheet) — the one input in the
+product that borrows The Tabular Rule, because its reader is checking digits against digits rather
+than reading a time. `TextField` also
 themes the two browser surfaces a form cannot leave at their defaults: **the caret and selection take the cord** — the closest thing this world has to a live
 cursor, and the one place the accent is not about _now_ — and the placeholder takes `textMuted`,
 an asserted token, rather than the platform grey that is chosen against a white page and fails on
@@ -529,14 +529,25 @@ is that the routes are peers, and put a mistyped address behind a Back. The hair
 the two routes, so the code row reads as the tail of the email one rather than as a third peer —
 which is what it is.
 
-**The code field is one field, never a row of digit boxes.** The length is a project setting rather
-than a constant, and this project currently mails **eight** digits, not the six every OTP component
-on the internet draws. Boxes sized to a guess become unfillable the day somebody changes the
-setting, so `TextField` grew a `code` kind instead — number pad, nothing corrected,
-`one-time-code` so the phone offers the digits it just saw arrive, and tabular figures because the
-reader is checking a run of digits against a mail and proportional ones make `11111111` and
-`1111111` the same length by eye. It carries **no placeholder**: a greyed `123456` would be a
-promise about the shape of the thing in the mail that the mail does not keep.
+**The code is eight drawn slots over one real field** (owner, 2026-09-15, from the dogfood build).
+The first design was one bare field with no placeholder, on the argument that the length is a
+project setting and slots sized to it would break the day it changed. On the phone that row did not
+read as somewhere to type at all. So `CodeField` draws **eight evenly spaced underscores** in
+`title`-size tabular figures — muted ink when empty, `text` once a digit fills one, and the cord on
+the next slot to fill while the field has focus, standing in for the caret it hides. The slots are
+`aria-hidden`; underneath lies **one** `TextInput` with its ink cleared, so the number pad,
+`one-time-code` autofill, a paste of the whole code and a screen reader hearing a single field all
+still work — the things a field per digit breaks. It keeps digits only, stops at eight, and
+`Continue with this code` waits for all eight. **The cost is the one the first design named:** the
+length lives in `CODE_LENGTH` in `SignInSheet.tsx`, and changing Supabase's OTP length means
+changing it there too. No slot grouping (`4 · 4` was offered and declined).
+
+**An address is checked before a link goes to it.** A malformed one says
+`“you@gmial” isn’t a complete email address.`; a domain that does not exist, or declares it takes
+no mail, says `Nothing at gmial.con can receive mail. Check the address for a typo.` Both are the
+failure configuration of the strip — the recovery is the address field directly above. A lookup
+that cannot run (offline) says nothing and the link goes as before: a phone without DNS is not a
+mistyped address.
 
 **The strip lost its `Send again`.** It was always a second copy of the button above it, and once
 that button reads `Send another link` in as many words, two controls for one action twenty pixels

@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { Button } from './Button';
+import { CodeField } from './CodeField';
 import { Field } from './Field';
 import { Notice } from './Notice';
 import { Sheet } from './Sheet';
@@ -7,6 +8,9 @@ import { Text } from './Text';
 import { TextField } from './TextField';
 import { useColour } from '../theme';
 import { spacing } from '../tokens';
+
+/** Digits in the code this project's Supabase mails. A project setting, mirrored here. */
+const CODE_LENGTH = 8;
 
 export interface SignInSheetProps {
   visible: boolean;
@@ -130,21 +134,19 @@ export function SignInSheet({
         />
       </Field>
 
-      {/* No placeholder, deliberately: the length is a project setting rather than a constant —
-          this one sends eight digits — and a greyed `123456` would be a promise about the shape
-          of the thing in the mail that the mail does not keep. */}
+      {/* Eight slots, the length this project mails (owner, 2026-09-15): a bare row did not read
+          as somewhere to type. The length is a Supabase project setting, so changing it there
+          means changing `CODE_LENGTH` here. Nothing submits on the last digit — the button below
+          is the one thing that spends a code. */}
       {sent ? (
         <>
           <Field label="Code from the mail" last>
-            <TextField
+            <CodeField
               label="Sign-in code"
-              kind="code"
               value={code}
               onChange={onCodeChange}
-              // No `onCommit`: it fires on blur as well as on return, so tapping anywhere else
-              // would spend a half-typed code and answer with an error about a sign-in nobody
-              // asked for yet. The length varies, so there is nothing to submit on either — the
-              // button below is the only thing that says "this is the whole code".
+              length={CODE_LENGTH}
+              testID="sign-in-code-slots"
             />
           </Field>
 
@@ -157,7 +159,7 @@ export function SignInSheet({
             <Button
               label="Continue with this code"
               variant="quiet"
-              disabled={busy || code.trim() === ''}
+              disabled={busy || code.length < CODE_LENGTH}
               onPress={onVerifyCode}
             />
           </View>
