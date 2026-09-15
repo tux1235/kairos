@@ -19,18 +19,18 @@
 recurrence green in CI. The P1 notes below are kept until the next prune for how it got there.
 **What P2 still needs is under "P2 exit" below.**
 
-**The build to test today's features on (2026-09-15): Android `development` build
-`49d11fd3-91d9-4758-ac70-0aedc7bf531f`** at `main` `7fd3bc7`, finished. It carries the 8-slot code
-field and email check (#132), email + password sign-in (#133), the back-up button (#134), and
-the looping wheels (#127). It replaces `f26e6d2d` because native dependencies changed since that
-build. A dev client loads its JS from Metro on this PC (`apps/mobile/.env`), so run
-`pnpm --filter ./apps/mobile dev` with the phone on the same network. Device pass found the code
-field drawing each digit twice on Android (keyboard ink behind the slots); fixed JS-only, so a Metro
-reload picks it up. The owner also found the sign-in sheet crowded; it is now `Sign in | Create
-account` with one loaded action per side (DESIGN.md SignInSheet), also JS-only. **Next (owner, 2026-09-16):**
-an iOS build and the rest of the device pass, then P3. `eas.json`'s `production` profile now
-reads the EAS `production` environment (#135); until then that commit sat unmerged on a branch
-while this file already called it done.
+**The build to test on: Android `development` build `49d11fd3-91d9-4758-ac70-0aedc7bf531f`**
+(at `7fd3bc7`). A dev client loads its JS from Metro on this PC (`apps/mobile/.env`): run
+`pnpm --filter ./apps/mobile dev` with the phone on the same network, and reload to pick up
+anything merged since — everything after it (#137, #138) is JS-only.
+
+**Android device pass, 2026-09-16 — all green:** the 8-slot code (#132, doubled digits fixed in
+#137), the email domain check (#132), email + password sign-in, sign-up and reset (#133), the
+back-up button (#134), the looping wheels (#127). The owner found the sign-in sheet crowded, so
+#138 made it `Sign in | Create account` with one loaded action per side and `plain` buttons for
+the ways round (DESIGN.md SignInSheet); the owner confirmed it on device. **Next (owner):** an iOS
+build, the same pass on iOS plus the rest of the device-pass checklist (item 4, alert delivery),
+then P3. `eas.json`'s `production` profile reads the EAS `production` environment (#135).
 
 **P1 exit (met):** sign up on device and see an empty, correctly-labelled calendar in your own zone;
 recurrence green in CI. → Recurrence is **done**. The calendar labels correctly but renders the
