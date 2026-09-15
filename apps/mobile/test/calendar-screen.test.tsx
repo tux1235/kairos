@@ -301,6 +301,107 @@ describe('tapping a date in the month view (FR-4)', () => {
   });
 });
 
+/**
+ * Backing up a level (dogfooding, 2026-09-15; the owner chose Apple Calendar's shape).
+ *
+ * The board drilled down — a month in the year, a date in the month, a header in the week — and
+ * the only way back up was the switcher's plane, two presses away. The ladder is fixed rather
+ * than a history, so the button says the same thing however the board got where it is.
+ */
+describe('backing up a level (FR-4)', () => {
+  /** The back-up button is the only one whose name starts `Back to`. */
+  function backUp() {
+    fireEvent.click(screen.getByRole('button', { name: /^Back to / }));
+  }
+
+  function backUpName(): string | null {
+    return screen.queryByRole('button', { name: /^Back to / })?.getAttribute('aria-label') ?? null;
+  }
+
+  /** A month's name in the machine's own language, which is the one the header writes in. */
+  function monthName(month: number): string {
+    return new Intl.DateTimeFormat(undefined, { month: 'long', timeZone: 'UTC' }).format(
+      Date.UTC(2026, month - 1, 1),
+    );
+  }
+
+  it('climbs from a day to its week, then its month, then its year', async () => {
+    await renderScreenReady(<CalendarScreen />, PHONE);
+    switchTo('Day');
+    page('Next');
+    page('Next');
+    expect(shownDayKeys()).toEqual(['2026-09-09']);
+
+    backUp();
+    expect(screen.getByRole('button', { name: 'View, Week' })).toBeTruthy();
+    expect(shownDayKeys()).toContain('2026-09-09');
+
+    backUp();
+    expect(screen.getByRole('button', { name: 'View, Month' })).toBeTruthy();
+    expect(shownDayKeys()).toContain('2026-09-15');
+
+    backUp();
+    expect(screen.getByRole('button', { name: 'View, Year' })).toBeTruthy();
+    // The top of the ladder: nothing above a year.
+    expect(backUpName()).toBeNull();
+  });
+
+  it('names where it goes', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    expect(backUpName()).toBe(`Back to ${monthName(9)}`);
+
+    switchTo('Day');
+    expect(backUpName()).toMatch(/^Back to week of /);
+
+    switchTo('Month');
+    expect(backUpName()).toBe('Back to 2026');
+  });
+
+  it('takes a week that straddles two months to the month most of it is in', async () => {
+    // 28 September – 4 October 2026 is four days of October. A month taken from the week's first
+    // day would land on September and lose the dates the reader was looking at.
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    page('Next');
+    page('Next');
+    page('Next');
+    expect(shownDayKeys()[0]).toBe('2026-09-28');
+
+    expect(backUpName()).toBe(`Back to ${monthName(10)}`);
+    backUp();
+    expect(shownDayKeys()).toContain('2026-10-15');
+  });
+
+  it('takes 3 days up to the week they start in', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    switchTo('3-day');
+
+    backUp();
+
+    expect(screen.getByRole('button', { name: 'View, Week' })).toBeTruthy();
+    expect(shownDayKeys()[0]).toBe(WEEK_START);
+  });
+
+  it('takes the agenda, which is already a month, up to the year', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    switchTo('Agenda');
+    expect(backUpName()).toBe('Back to 2026');
+
+    backUp();
+
+    expect(screen.getByRole('button', { name: 'View, Year' })).toBeTruthy();
+  });
+
+  it('comes back down to where it went up from', async () => {
+    // Up and then down by the drill-down gestures lands on the same day, not on the first.
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    switchTo('Day');
+    backUp();
+
+    fireEvent.click(screen.getByRole('button', { name: /^2026-09-07/ }));
+    expect(shownDayKeys()).toEqual([WEEK_START]);
+  });
+});
+
 describe('the switcher (FR-4)', () => {
   it('reads as a state rather than an action: the name, then the live view', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);

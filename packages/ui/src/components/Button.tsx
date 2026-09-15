@@ -24,6 +24,12 @@ export interface ButtonProps extends Omit<PressableProps, 'children' | 'style'> 
   variant?: ButtonVariant;
   /** Draws a chevron in place of the label. The label still names the control to a reader. */
   icon?: ButtonIcon;
+  /**
+   * Draws a chevron **before** the label rather than in place of it: the board's back-up control,
+   * where the arm says which way (up a level, the way `‹` reads everywhere) and the word says to
+   * what. Ignored when `icon` is set.
+   */
+  leading?: ButtonIcon;
 }
 
 /**
@@ -51,7 +57,14 @@ const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
  * State is carried by the label and the pressed/disabled affordances, not by colour alone
  * (NFR-6), and the hit area is 44pt tall so it clears the minimum touch target.
  */
-export function Button({ label, variant = 'primary', icon, disabled, ...rest }: ButtonProps) {
+export function Button({
+  label,
+  variant = 'primary',
+  icon,
+  leading,
+  disabled,
+  ...rest
+}: ButtonProps) {
   const colour = useColour();
   const reducedMotion = useReducedMotion();
   const load = useRef(new Animated.Value(0)).current;
@@ -122,7 +135,18 @@ export function Button({ label, variant = 'primary', icon, disabled, ...rest }: 
           and slack ink. It is not the plate dimmed — and it is deliberately the *lightest* thing
           in a row of controls, because a filled grey pill among two hairline ones reads as the
           heaviest control on the row, which is a strange thing for the unavailable one to be. */}
-      {icon === undefined ? (
+      {icon === undefined && leading !== undefined ? (
+        <View style={styles.leading}>
+          <Chevron direction={leading} ink={ink} />
+          <Text
+            variant="label"
+            tone={disabled ? 'muted' : primary ? 'onField' : danger ? 'danger' : 'default'}
+            caps
+          >
+            {label}
+          </Text>
+        </View>
+      ) : icon === undefined ? (
         <Text
           variant="label"
           tone={disabled ? 'muted' : primary ? 'onField' : danger ? 'danger' : 'default'}
@@ -194,6 +218,9 @@ const styles = StyleSheet.create({
   },
   // A square target for a square mark, still clearing the 44dp floor on its own.
   iconOnly: { minWidth: 44, paddingHorizontal: spacing.sm },
+  // `CHEVRON_NUDGE` slides the arm's ink 3.5dp toward the word, so the smaller step left the two
+  // touching on the web target. The full step reads as one mark beside one word.
+  leading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   chevron: {
     width: CHEVRON,
     height: CHEVRON,

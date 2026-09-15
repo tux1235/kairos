@@ -820,6 +820,26 @@ Changing it closes the plane, because the point of the press is to see the month
 Replacing the segmented control gave the pager its whole row back: at 320dp the control row now
 holds `VIEW`, the switcher and all three pager members on one line for the shorter view names.
 
+### Back up a level (the board header)
+
+**Owner, 2026-09-15, from dogfooding, on Apple Calendar's model.** The board already drilled down
+(a month in the year, a date in the month, a column header in the week), and the only way up
+was the switcher's plane, two presses away. A quiet member now sits on **its own line above the
+title**, left-aligned, reading the level it goes to: `‹ WEEK OF 14 SEP` from a day or 3 days,
+`‹ SEPTEMBER` from a week, `‹ 2026` from a month or the agenda. The year has nothing above it, so
+the line is not drawn and the header is one control shorter there. Its accessible name is
+`Back to …`.
+
+- **A fixed ladder, not a history.** The button says the same thing however the board got there,
+  and the cold-start week can still climb.
+- **The arm comes before the word** (`Button`'s `leading`). The arm is the pager's own drawn
+  chevron, allowed for the same reason: it says direction, not destination. The gap is the full
+  8dp step, because the arm's centring nudge had it touching the word at 4dp.
+- **A week goes up to the month holding its fourth day**, so 28 Sep – 4 Oct climbs to October.
+- **Not on the title row**, which already wraps at 390dp with Search and New; **not on the control
+  row**, where it would be a second left chevron beside `Previous`.
+- Android's system back is deliberately left alone.
+
 ### WorkingHoursPicker
 
 The sheet that sets the working day (FR-15): **two wheel groups, not one**. A group draws a single

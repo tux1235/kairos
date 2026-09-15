@@ -411,6 +411,14 @@ exists (owner's call: not reliably knowable). 19 new tests; `packages/ui` 502, m
 `gmial.con` address refused. Neither is in APK `a8dcaf1e`, which is one more reason for the next
 `preview` build.
 
+**`[P2][FR-4]` Back up a level (2026-09-15, owner, from dogfooding, through Impeccable).** A quiet
+`‹ WEEK OF 14 SEP` / `‹ SEPTEMBER` / `‹ 2026` member on its own line above the board title climbs
+day/3-day → week → month → year; agenda → year; nothing on the year. It is a fixed ladder, not a
+history, and a week climbs to the month holding its fourth day. `Button` gained `leading` (a
+chevron before a visible label). 6 new tests; `packages/ui` 513, mobile 397. Seen on the web
+target. **Device pass:** the extra header line costs about one control's height of grid on Day,
+Week and Month, so check NFR-1's first screen still shows the working morning.
+
 **`[P2][FR-1]` Email + password sign-in (2026-09-15, owner, [ADR-007](docs/adr/ADR-007-email-password-sign-in.md),
 through Impeccable).** The email is the username (Supabase has no username login; a real one needed
 a migration and a probe-able lookup endpoint, and was declined). The sheet switches
