@@ -24,7 +24,9 @@ recurrence green in CI. The P1 notes below are kept until the next prune for how
 field and email check (#132), email + password sign-in (#133), the back-up button (#134), and
 the looping wheels (#127). It replaces `f26e6d2d` because native dependencies changed since that
 build. A dev client loads its JS from Metro on this PC (`apps/mobile/.env`), so run
-`pnpm --filter ./apps/mobile dev` with the phone on the same network. **Next (owner, 2026-09-16):**
+`pnpm --filter ./apps/mobile dev` with the phone on the same network. Device pass found the code
+field drawing each digit twice on Android (keyboard ink behind the slots); fixed JS-only, so a Metro
+reload picks it up. **Next (owner, 2026-09-16):**
 an iOS build and the rest of the device pass, then P3. `eas.json`'s `production` profile now
 reads the EAS `production` environment (#135); until then that commit sat unmerged on a branch
 while this file already called it done.

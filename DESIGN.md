@@ -557,7 +557,9 @@ project setting and slots sized to it would break the day it changed. On the pho
 read as somewhere to type at all. So `CodeField` draws **eight evenly spaced underscores** in
 `title`-size tabular figures — muted ink when empty, `text` once a digit fills one, and the cord on
 the next slot to fill while the field has focus, standing in for the caret it hides. The slots are
-`aria-hidden`; underneath lies **one** `TextInput` with its ink cleared, so the number pad,
+`aria-hidden`; over them lies **one** `TextInput` at zero opacity (not transparent text: Android
+draws composing digits in the keyboard's own ink, so the dogfood phone showed each digit twice), so
+the number pad,
 `one-time-code` autofill, a paste of the whole code and a screen reader hearing a single field all
 still work — the things a field per digit breaks. It keeps digits only, stops at eight, and
 `Continue with this code` waits for all eight. **The cost is the one the first design named:** the
