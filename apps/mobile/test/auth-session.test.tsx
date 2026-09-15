@@ -56,9 +56,25 @@ function fakeSupabase(stored: ReturnType<typeof sessionFor> | null = null) {
     verified: [] as { email: string; token: string; type: string }[],
     upserts: [] as { table: string; values: Record<string, unknown>; options?: unknown }[],
     signOuts: 0,
+    passwordSignIns: [] as { email: string; password: string }[],
+    signUps: [] as { email: string; password: string; options?: { emailRedirectTo?: string } }[],
+    resets: [] as { email: string; options?: { redirectTo?: string } }[],
+    passwordUpdates: [] as string[],
   };
   /** Set by a test to make the next call fail the way the real one would. */
-  const failures: { otp?: string; exchange?: string; upsert?: string; verify?: string } = {};
+  const failures: {
+    otp?: string;
+    exchange?: string;
+    upsert?: string;
+    verify?: string;
+    password?: { message: string; code: string };
+    update?: string;
+  } = {};
+  /**
+   * An address that already has an account. Supabase does not refuse a sign-up for one: it
+   * answers with a user carrying no identities and sends nothing, which is what this imitates.
+   */
+  const registered = new Set<string>();
 
   function emit() {
     for (const listener of listeners) listener('CHANGE', session);
@@ -110,6 +126,33 @@ function fakeSupabase(stored: ReturnType<typeof sessionFor> | null = null) {
         emit();
         return { error: null };
       },
+      async signInWithPassword(args: { email: string; password: string }) {
+        calls.passwordSignIns.push(args);
+        if (failures.password !== undefined) return { data: {}, error: failures.password };
+        session = sessionFor('password-token');
+        emit();
+        return { data: { session }, error: null };
+      },
+      async signUp(args: {
+        email: string;
+        password: string;
+        options?: { emailRedirectTo?: string };
+      }) {
+        calls.signUps.push(args);
+        const identities = registered.has(args.email) ? [] : [{ provider: 'email' }];
+        return { data: { user: { ...USER, identities }, session: null }, error: null };
+      },
+      async resetPasswordForEmail(email: string, options?: { redirectTo?: string }) {
+        calls.resets.push({ email, options });
+        return { data: {}, error: null };
+      },
+      async updateUser(attributes: { password: string }) {
+        calls.passwordUpdates.push(attributes.password);
+        return {
+          data: {},
+          error: failures.update === undefined ? null : { message: failures.update },
+        };
+      },
     },
     from(table: string) {
       return {
@@ -121,7 +164,7 @@ function fakeSupabase(stored: ReturnType<typeof sessionFor> | null = null) {
     },
   };
 
-  return { client: client as unknown as SupabaseClient, calls, failures };
+  return { client: client as unknown as SupabaseClient, calls, failures, registered };
 }
 
 /** The store as it stands right now — reassigned on every render, so it is never stale. */
@@ -354,6 +397,179 @@ describe('the code in the magic-link mail', () => {
 
     expect(attempt.ok).toBe(false);
     expect(attempt).toHaveProperty('error', expect.stringContaining('no Supabase project'));
+  });
+});
+
+/**
+ * Email and password (FR-1 as amended by ADR-007, 2026-09-15).
+ *
+ * Supabase does the hashing, the rate limiting and the mail; what is ours is which call each
+ * press makes, what a refusal is turned into, and two behaviours of the project that are easy to
+ * get wrong: a sign-up for an address that already has an account sends nothing and says nothing,
+ * and an account made by link or Google has no password until the reset mail gives it one.
+ */
+describe('signing in with a password', () => {
+  it('signs in', async () => {
+    const project = fakeSupabase();
+    await mount(project.client);
+
+    const attempt = await act(async () => store.signInWithPassword(' dev@kairos.app ', 'hunter22'));
+
+    expect(attempt).toEqual({ ok: true });
+    expect(project.calls.passwordSignIns).toEqual([
+      { email: 'dev@kairos.app', password: 'hunter22' },
+    ]);
+    expect(store.status).toBe('signed-in');
+  });
+
+  it('points a refused password at the reset, which is also how a link account gets one', async () => {
+    const project = fakeSupabase();
+    project.failures.password = {
+      message: 'Invalid login credentials',
+      code: 'invalid_credentials',
+    };
+    await mount(project.client);
+
+    const attempt = await act(async () => store.signInWithPassword('dev@kairos.app', 'wrong'));
+
+    expect(attempt.ok).toBe(false);
+    expect(store.error).toBe(
+      'That email and password don’t match. If this account has never had a password, use “Forgot or never set a password?”.',
+    );
+  });
+
+  it('says what to do about an account whose mail was never confirmed', async () => {
+    const project = fakeSupabase();
+    project.failures.password = { message: 'Email not confirmed', code: 'email_not_confirmed' };
+    await mount(project.client);
+
+    await act(async () => store.signInWithPassword('dev@kairos.app', 'hunter22'));
+
+    expect(store.error).toMatch(/^This account isn’t confirmed yet/);
+  });
+});
+
+describe('creating an account with a password', () => {
+  it('sends the confirmation mail back to this app', async () => {
+    const project = fakeSupabase();
+    await mount(project.client);
+
+    const attempt = await act(async () => store.createAccount('new@kairos.app', 'hunter22'));
+
+    expect(attempt).toEqual({ ok: true });
+    expect(project.calls.signUps).toEqual([
+      {
+        email: 'new@kairos.app',
+        password: 'hunter22',
+        options: { emailRedirectTo: 'kairos://auth/callback' },
+      },
+    ]);
+    // Not signed in until the mail's code or link is used: this project confirms addresses.
+    expect(store.status).toBe('signed-out');
+  });
+
+  it('says an address already has an account, rather than waiting for a mail that never comes', async () => {
+    const project = fakeSupabase();
+    project.registered.add('dev@kairos.app');
+    await mount(project.client);
+
+    const attempt = await act(async () => store.createAccount('dev@kairos.app', 'hunter22'));
+
+    expect(attempt.ok).toBe(false);
+    expect(store.error).toBe(
+      'There’s already an account for dev@kairos.app. Sign in, or use “Forgot or never set a password?” to give it one.',
+    );
+  });
+
+  it('refuses a password shorter than eight characters before asking the project', async () => {
+    const project = fakeSupabase();
+    await mount(project.client);
+
+    await act(async () => store.createAccount('new@kairos.app', 'short'));
+
+    expect(store.error).toBe('Use at least 8 characters for the password.');
+    expect(project.calls.signUps).toEqual([]);
+  });
+
+  it('checks the address the way a link does', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => Response.json({ Status: 3 })),
+    );
+    const project = fakeSupabase();
+    await mount(project.client);
+
+    await act(async () => store.createAccount('new@gmial.con', 'hunter22'));
+
+    expect(store.error).toMatch(/^Nothing at gmial\.con/);
+    expect(project.calls.signUps).toEqual([]);
+  });
+});
+
+describe('setting a password from the reset mail', () => {
+  it('sends the mail back to this app', async () => {
+    const project = fakeSupabase();
+    await mount(project.client);
+
+    const attempt = await act(async () => store.sendPasswordReset('dev@kairos.app'));
+
+    expect(attempt).toEqual({ ok: true });
+    expect(project.calls.resets).toEqual([
+      { email: 'dev@kairos.app', options: { redirectTo: 'kairos://auth/callback' } },
+    ]);
+  });
+
+  it('redeems the code, then sets the password on the session it made', async () => {
+    const project = fakeSupabase();
+    await mount(project.client);
+
+    const attempt = await act(async () =>
+      store.resetPassword('dev@kairos.app', '1234 5678', 'hunter22'),
+    );
+
+    expect(attempt).toEqual({ ok: true });
+    expect(project.calls.verified).toEqual([
+      { email: 'dev@kairos.app', token: '12345678', type: 'recovery' },
+    ]);
+    expect(project.calls.passwordUpdates).toEqual(['hunter22']);
+    expect(store.status).toBe('signed-in');
+  });
+
+  it('spends no code on a password that would be refused anyway', async () => {
+    // Checked first: after the code the reader is signed in, and a sheet that closes on a session
+    // would take the refusal away with it.
+    const project = fakeSupabase();
+    await mount(project.client);
+
+    await act(async () => store.resetPassword('dev@kairos.app', '12345678', 'short'));
+
+    expect(store.error).toBe('Use at least 8 characters for the password.');
+    expect(project.calls.verified).toEqual([]);
+  });
+});
+
+describe('changing the password while signed in', () => {
+  it('sets it', async () => {
+    const project = fakeSupabase(sessionFor('stored-token'));
+    await mount(project.client);
+
+    const attempt = await act(async () => store.setPassword('hunter22'));
+
+    expect(attempt).toEqual({ ok: true });
+    expect(project.calls.passwordUpdates).toEqual(['hunter22']);
+  });
+
+  it('says why the project refused it', async () => {
+    const project = fakeSupabase(sessionFor('stored-token'));
+    project.failures.update = 'New password should be different from the old password.';
+    await mount(project.client);
+
+    const attempt = await act(async () => store.setPassword('hunter22'));
+
+    expect(attempt).toEqual({
+      ok: false,
+      error: 'New password should be different from the old password.',
+    });
   });
 });
 

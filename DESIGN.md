@@ -505,6 +505,28 @@ sheet with a field in it (the editor already has three) inherits it.
 
 The sheet that signs somebody in (FR-1), reached from the Settings account row.
 
+**Password joined as a third route (ADR-007, 2026-09-15), and a switch chooses between the two
+that start from an address.** `Password | Email link` is a `Segmented` under the title, with
+Password first because it is what a returning reader on a second device reaches for. Google sits
+below the hairline on both sides of the switch, so switching never hides a way in. The password
+side is one column of quiet members ordered by how often each is wanted: `Sign in with password`,
+`Create an account`, `Forgot or never set a password?`. None is a plate, for the reason the
+paragraph below gives. The password row ends in a quiet `Show`/`Hide` (`PasswordField`), a
+word rather than an eye because this world has no icon set. The reveal resets every time the
+sheet is opened.
+
+**A reset is the one state that changes a row's meaning.** While its code is out, the password row
+becomes `NEW PASSWORD` and moves below the code (which arrives first), and `Sign in with password`
+and `Create an account` step aside for `Set password and sign in`, `Send another code` and
+`Back to sign in`, because both would read that row as the old password. A new account's
+confirmation just grows the code row under the password, like a link does. The same
+reset mail is how an account made by link or Google gets its first password; Settings' `PASSWORD`
+row (`PasswordSheet`: one field with `Show`, no confirm field, since `Show` does that job better)
+sets or changes it while signed in.
+
+The paragraphs below were written when email and Google were the only two routes. They still hold
+for the link side of the switch.
+
 **Two routes, and neither is the recommended one.** Email is first because it works for a person
 with no Google account, not because it is preferred — so both are **quiet members** separated by
 an ordinary hairline, and the loaded plate this world reserves for the primary action appears

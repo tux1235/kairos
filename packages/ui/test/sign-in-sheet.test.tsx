@@ -14,51 +14,42 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderBoard } from './board';
-import { SignInSheet } from '../src/components/SignInSheet';
+import { SignInSheet, type SignInSheetProps } from '../src/components/SignInSheet';
+import { PasswordSheet } from '../src/components/PasswordSheet';
 
 afterEach(cleanup);
 
-interface Overrides {
-  email?: string;
-  code?: string;
-  sent?: boolean;
-  busy?: boolean;
-  error?: string | null;
-  onSendLink?: () => void;
-  onGoogle?: () => void;
-  onVerifyCode?: () => void;
-  onDismiss?: () => void;
-}
-
-function renderSheet(overrides: Overrides = {}) {
-  const props = {
+/**
+ * The sheet with every callback a spy. **The route defaults to the link** so the tests written
+ * before the password route existed still read as they did; the password route's own describe
+ * passes `route: 'password'`.
+ */
+function renderSheet(overrides: Partial<SignInSheetProps> = {}) {
+  const props: SignInSheetProps = {
+    visible: true,
+    route: 'link',
+    onRouteChange: vi.fn(),
     email: '',
+    onEmailChange: vi.fn(),
+    password: '',
+    onPasswordChange: vi.fn(),
     code: '',
-    sent: false,
+    onCodeChange: vi.fn(),
+    sent: null,
     busy: false,
     error: null,
+    onSignIn: vi.fn(),
+    onCreateAccount: vi.fn(),
+    onForgotPassword: vi.fn(),
+    onResetPassword: vi.fn(),
+    onBackToSignIn: vi.fn(),
     onSendLink: vi.fn(),
     onGoogle: vi.fn(),
     onVerifyCode: vi.fn(),
     onDismiss: vi.fn(),
     ...overrides,
   };
-  renderBoard(
-    <SignInSheet
-      visible
-      onDismiss={props.onDismiss}
-      email={props.email}
-      onEmailChange={() => {}}
-      onSendLink={props.onSendLink}
-      onGoogle={props.onGoogle}
-      code={props.code}
-      onCodeChange={() => {}}
-      onVerifyCode={props.onVerifyCode}
-      sent={props.sent}
-      busy={props.busy}
-      error={props.error}
-    />,
-  );
+  renderBoard(<SignInSheet {...props} />);
   return props;
 }
 
@@ -101,7 +92,7 @@ describe('SignInSheet', () => {
     // The address, because the commonest failure of a magic link is that it went somewhere the
     // reader did not mean and only they can see that. The code, because a reader who never learns
     // the mail has one will sit waiting for a link that a scanner may already have spent.
-    renderSheet({ email: 'dev@kairos.app', sent: true });
+    renderSheet({ email: 'dev@kairos.app', sent: 'link' });
 
     expect(screen.getByText(/on its way to dev@kairos\.app/)).toBeTruthy();
     expect(screen.getByText(/code in the same mail/)).toBeTruthy();
@@ -110,7 +101,7 @@ describe('SignInSheet', () => {
   it('leaves resending to the button above the strip, rather than a second copy on it', () => {
     // The same rule the failure strip has always followed. Two controls for one action, twenty
     // pixels apart and differently worded, is a reader working out whether they do the same thing.
-    const props = renderSheet({ email: 'dev@kairos.app', sent: true });
+    const props = renderSheet({ email: 'dev@kairos.app', sent: 'link' });
 
     expect(screen.queryByRole('button', { name: 'Send again' })).toBeNull();
     fireEvent.click(button('Send another link'));
@@ -128,7 +119,7 @@ describe('SignInSheet', () => {
   });
 
   it('shows the failure instead of a stale sent line, never both', () => {
-    renderSheet({ email: 'dev@kairos.app', sent: true, error: 'Email rate limit exceeded' });
+    renderSheet({ email: 'dev@kairos.app', sent: 'link', error: 'Email rate limit exceeded' });
 
     expect(screen.getByText('Email rate limit exceeded')).toBeTruthy();
     expect(screen.queryByText(/on its way to/)).toBeNull();
@@ -174,7 +165,7 @@ describe('SignInSheet, the code', () => {
   it('appears the moment one goes out, without taking the routes away', () => {
     // Not a second step: hiding Google mid-task would undo the sheet's whole argument that the
     // two routes are peers, and it would put a mistyped address behind a Back.
-    renderSheet({ email: 'dev@kairos.app', sent: true });
+    renderSheet({ email: 'dev@kairos.app', sent: 'link' });
 
     expect(screen.getByLabelText('Sign-in code')).toBeTruthy();
     expect(button('Continue with Google')).toBeTruthy();
@@ -182,7 +173,7 @@ describe('SignInSheet, the code', () => {
   });
 
   it('redeems what was typed', () => {
-    const props = renderSheet({ email: 'dev@kairos.app', sent: true, code: '12345678' });
+    const props = renderSheet({ email: 'dev@kairos.app', sent: 'link', code: '12345678' });
 
     fireEvent.click(button('Continue with this code'));
 
@@ -190,25 +181,25 @@ describe('SignInSheet, the code', () => {
   });
 
   it('will not redeem an empty one', () => {
-    renderSheet({ email: 'dev@kairos.app', sent: true, code: '' });
+    renderSheet({ email: 'dev@kairos.app', sent: 'link', code: '' });
 
     expect(button('Continue with this code').getAttribute('aria-disabled')).toBe('true');
   });
 
   it('will not redeem a code with slots still open', () => {
-    renderSheet({ email: 'dev@kairos.app', sent: true, code: '1234567' });
+    renderSheet({ email: 'dev@kairos.app', sent: 'link', code: '1234567' });
 
     expect(button('Continue with this code').getAttribute('aria-disabled')).toBe('true');
   });
 
   it('stands down while something else is in flight', () => {
-    renderSheet({ email: 'dev@kairos.app', sent: true, code: '12345678', busy: true });
+    renderSheet({ email: 'dev@kairos.app', sent: 'link', code: '12345678', busy: true });
 
     expect(button('Continue with this code').getAttribute('aria-disabled')).toBe('true');
   });
 
   it('asks for digits, as one field the phone can fill from the mail', () => {
-    renderSheet({ email: 'dev@kairos.app', sent: true });
+    renderSheet({ email: 'dev@kairos.app', sent: 'link' });
 
     const input = screen.getByLabelText('Sign-in code');
     expect(input.getAttribute('inputmode')).toBe('numeric');
@@ -218,40 +209,170 @@ describe('SignInSheet, the code', () => {
   it('marks out eight slots, so it is plain where the code goes and how long it is', () => {
     // Dogfooding (2026-09-15): a bare row with no placeholder did not read as somewhere to type.
     // The owner's call is eight drawn slots, the length this project mails.
-    renderSheet({ email: 'dev@kairos.app', sent: true });
+    renderSheet({ email: 'dev@kairos.app', sent: 'link' });
 
     expect(screen.getByTestId('sign-in-code-slots').textContent).toBe('________');
   });
 
   it('fills the slots left to right as the code is typed', () => {
-    renderSheet({ email: 'dev@kairos.app', sent: true, code: '4810' });
+    renderSheet({ email: 'dev@kairos.app', sent: 'link', code: '4810' });
 
     expect(screen.getByTestId('sign-in-code-slots').textContent).toBe('4810____');
   });
 
   it('keeps only the digits, and no more than eight of them', () => {
     // `1234 5678` and `1234-5678` are what a paste out of a mail brings with it.
-    const onCodeChange = vi.fn();
-    renderBoard(
-      <SignInSheet
-        visible
-        onDismiss={() => {}}
-        email="dev@kairos.app"
-        onEmailChange={() => {}}
-        onSendLink={() => {}}
-        onGoogle={() => {}}
-        code=""
-        onCodeChange={onCodeChange}
-        onVerifyCode={() => {}}
-        sent
-        busy={false}
-      />,
-    );
+    const props = renderSheet({ email: 'dev@kairos.app', sent: 'link' });
 
     fireEvent.change(screen.getByLabelText('Sign-in code'), {
       target: { value: '1234-5678 90' },
     });
 
-    expect(onCodeChange).toHaveBeenLastCalledWith('12345678');
+    expect(props.onCodeChange).toHaveBeenLastCalledWith('12345678');
+  });
+});
+
+/**
+ * The password route (ADR-007, 2026-09-15).
+ *
+ * What is pinned is what each state lets the reader do: sign in, make an account, or reach the
+ * reset mail from the one row — and that the reset, which changes what the password row means,
+ * takes away the two actions that would read it the old way.
+ */
+describe('SignInSheet, the password route', () => {
+  const password = { route: 'password', email: 'dev@kairos.app' } as const;
+
+  it('switches between the two email routes, and keeps Google on both', () => {
+    const props = renderSheet(password);
+
+    expect(button('Sign in with password')).toBeTruthy();
+    expect(button('Continue with Google')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Send a sign-in link' })).toBeNull();
+
+    fireEvent.click(screen.getByText('Email link'));
+    expect(props.onRouteChange).toHaveBeenCalledWith('link');
+  });
+
+  it('hides the password until Show, and names what the next press will do', () => {
+    renderSheet({ ...password, password: 'hunter22' });
+
+    const input = screen.getByLabelText('Password');
+    expect(input.getAttribute('type')).toBe('password');
+    expect(input.getAttribute('autocomplete')).toBe('current-password');
+
+    fireEvent.click(button('Show'));
+    expect(screen.getByLabelText('Password').getAttribute('type')).not.toBe('password');
+    expect(button('Hide')).toBeTruthy();
+  });
+
+  it('signs in and makes accounts only with both an address and a password', () => {
+    renderSheet({ ...password, password: '' });
+
+    expect(button('Sign in with password').getAttribute('aria-disabled')).toBe('true');
+    expect(button('Create an account').getAttribute('aria-disabled')).toBe('true');
+    // The reset needs only the address: it is the way in for somebody who has no password.
+    expect(button('Forgot or never set a password?').getAttribute('aria-disabled')).not.toBe(
+      'true',
+    );
+  });
+
+  it('reaches each of its three actions', () => {
+    const props = renderSheet({ ...password, password: 'hunter22' });
+
+    fireEvent.click(button('Sign in with password'));
+    fireEvent.click(button('Create an account'));
+    fireEvent.click(button('Forgot or never set a password?'));
+
+    expect(props.onSignIn).toHaveBeenCalledTimes(1);
+    expect(props.onCreateAccount).toHaveBeenCalledTimes(1);
+    expect(props.onForgotPassword).toHaveBeenCalledTimes(1);
+  });
+
+  it('grows the code row once a confirmation mail is out, and redeems it', () => {
+    const props = renderSheet({
+      ...password,
+      password: 'hunter22',
+      sent: 'signup',
+      code: '12345678',
+    });
+
+    expect(
+      screen.getByText(/code to confirm your account is on its way to dev@kairos\.app/),
+    ).toBeTruthy();
+    expect(button('Send another code')).toBeTruthy();
+    fireEvent.click(button('Continue with this code'));
+    expect(props.onVerifyCode).toHaveBeenCalledTimes(1);
+  });
+
+  it('turns the password row into the new password while a reset code is out', () => {
+    const props = renderSheet({
+      ...password,
+      password: 'hunter22',
+      sent: 'recovery',
+      code: '12345678',
+    });
+
+    const input = screen.getByLabelText('New password');
+    expect(input.getAttribute('autocomplete')).toBe('new-password');
+    // Both would read the row as the old password, which it no longer is.
+    expect(screen.queryByRole('button', { name: 'Sign in with password' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Create an account' })).toBeNull();
+
+    fireEvent.click(button('Set password and sign in'));
+    fireEvent.click(button('Back to sign in'));
+    expect(props.onResetPassword).toHaveBeenCalledTimes(1);
+    expect(props.onBackToSignIn).toHaveBeenCalledTimes(1);
+  });
+
+  it('will not set a password before the code is whole', () => {
+    renderSheet({ ...password, password: 'hunter22', sent: 'recovery', code: '1234' });
+
+    expect(button('Set password and sign in').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('does not say a link is on its way on the route that did not send one', () => {
+    renderSheet({ ...password, sent: 'link' });
+
+    expect(screen.queryByText(/on its way to/)).toBeNull();
+    expect(screen.queryByLabelText('Sign-in code')).toBeNull();
+  });
+});
+
+describe('PasswordSheet', () => {
+  function renderPasswordSheet(value: string, error: string | null = null) {
+    const onSave = vi.fn();
+    renderBoard(
+      <PasswordSheet
+        visible
+        onDismiss={() => {}}
+        email="dev@kairos.app"
+        password={value}
+        onPasswordChange={() => {}}
+        onSave={onSave}
+        busy={false}
+        error={error}
+      />,
+    );
+    return onSave;
+  }
+
+  it('saves a password for the account it names', () => {
+    const onSave = renderPasswordSheet('hunter22');
+
+    expect(screen.getByText(/For dev@kairos\.app/)).toBeTruthy();
+    fireEvent.click(button('Save password'));
+    expect(onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('will not save nothing', () => {
+    renderPasswordSheet('');
+
+    expect(button('Save password').getAttribute('aria-disabled')).toBe('true');
+  });
+
+  it('states a refusal as a failure', () => {
+    renderPasswordSheet('hunter22', 'Use at least 8 characters for the password.');
+
+    expect(screen.getByRole('alert').textContent).toContain('at least 8 characters');
   });
 });

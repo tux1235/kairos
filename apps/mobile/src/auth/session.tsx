@@ -89,11 +89,49 @@ export interface AuthStore {
   verifyEmailCode: (email: string, code: string) => Promise<AuthAttempt>;
   /** Opens Google in a browser and comes back. `ok` means there is a session now. */
   signInWithGoogle: () => Promise<AuthAttempt>;
+  /** Email and password (ADR-007). `ok` means there is a session now. */
+  signInWithPassword: (email: string, password: string) => Promise<AuthAttempt>;
+  /**
+   * Makes an account with a password. `ok` means the confirmation mail went out — this project
+   * confirms addresses, so there is no session until its code (`verifyEmailCode`) or link is used.
+   */
+  createAccount: (email: string, password: string) => Promise<AuthAttempt>;
+  /**
+   * Mails a code for setting a password. The same mail serves a forgotten password and an
+   * account made by link or Google that never had one.
+   */
+  sendPasswordReset: (email: string) => Promise<AuthAttempt>;
+  /** Redeems that code and sets `password` on the session it makes. `ok` means both happened. */
+  resetPassword: (email: string, code: string, password: string) => Promise<AuthAttempt>;
+  /** Sets or changes the signed-in account's password. */
+  setPassword: (password: string) => Promise<AuthAttempt>;
   signOut: () => Promise<void>;
 }
 
 const UNAVAILABLE =
   'This build has no Supabase project configured, so there is nowhere to sign in.';
+
+/**
+ * The shortest password the client will send. **Mirrors the project's own minimum**, which must
+ * be set to this in the Supabase dashboard (Auth → Providers → Email): checked here as well so a
+ * reset never spends its code on a password the server is about to refuse, since after the code
+ * the reader is already signed in and the sheet saying why has closed.
+ */
+const MIN_PASSWORD_LENGTH = 8;
+const TOO_SHORT = `Use at least ${MIN_PASSWORD_LENGTH} characters for the password.`;
+
+const FORGOT = '“Forgot or never set a password?”';
+
+/** The two refusals worth rewording: both have a next step the server's sentence does not say. */
+function passwordRefusal(failure: { message: string; code?: string }): string {
+  if (failure.code === 'invalid_credentials') {
+    return `That email and password don’t match. If this account has never had a password, use ${FORGOT}.`;
+  }
+  if (failure.code === 'email_not_confirmed') {
+    return 'This account isn’t confirmed yet. Type the code from the confirmation mail, or create the account again to get a new one.';
+  }
+  return failure.message;
+}
 
 const AuthContext = createContext<AuthStore | null>(null);
 
@@ -406,6 +444,104 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
     }
   }, [client]);
 
+  /**
+   * One password attempt: clear the last failure, stand the sheet down, and state whatever
+   * `work` refuses with. The five password routes differ only in `work`.
+   */
+  const attempt = useCallback(
+    async (work: (client: SupabaseClient) => Promise<string | null>): Promise<AuthAttempt> => {
+      if (client === null) return { ok: false, error: UNAVAILABLE };
+      setError(null);
+      setBusy(true);
+      try {
+        const refused = await work(client);
+        if (refused === null) return { ok: true };
+        setError(refused);
+        return { ok: false, error: refused };
+      } finally {
+        setBusy(false);
+      }
+    },
+    [client],
+  );
+
+  const signInWithPassword = useCallback(
+    (address: string, password: string) =>
+      attempt(async (auth) => {
+        const { error: failure } = await auth.auth.signInWithPassword({
+          email: address.trim(),
+          password,
+        });
+        return failure === null ? null : passwordRefusal(failure);
+      }),
+    [attempt],
+  );
+
+  const createAccount = useCallback(
+    (address: string, password: string) =>
+      attempt(async (auth) => {
+        const email = address.trim();
+        if (password.length < MIN_PASSWORD_LENGTH) return TOO_SHORT;
+        const refused = await checkEmailAddress(email);
+        if (refused !== null) return refused;
+        const { data, error: failure } = await auth.auth.signUp({
+          email,
+          password,
+          options: { emailRedirectTo: redirectUrl() },
+        });
+        if (failure !== null) return failure.message;
+        // Supabase answers a sign-up for an address it already has with a user carrying no
+        // identities, and sends nothing. Without this the sheet would say a mail is on its way.
+        if (data.user?.identities?.length === 0) {
+          return `There’s already an account for ${email}. Sign in, or use ${FORGOT} to give it one.`;
+        }
+        return null;
+      }),
+    [attempt],
+  );
+
+  const sendPasswordReset = useCallback(
+    (address: string) =>
+      attempt(async (auth) => {
+        const email = address.trim();
+        const refused = await checkEmailAddress(email);
+        if (refused !== null) return refused;
+        // The mail carries a link as well as the code. The link lands on the callback and signs
+        // in without setting anything, which leaves the Settings Password row as the way on.
+        const { error: failure } = await auth.auth.resetPasswordForEmail(email, {
+          redirectTo: redirectUrl(),
+        });
+        return failure === null ? null : failure.message;
+      }),
+    [attempt],
+  );
+
+  const resetPassword = useCallback(
+    (address: string, code: string, password: string) =>
+      attempt(async (auth) => {
+        if (password.length < MIN_PASSWORD_LENGTH) return TOO_SHORT;
+        const { error: failure } = await auth.auth.verifyOtp({
+          email: address.trim(),
+          token: code.replace(/\s+/g, ''),
+          type: 'recovery',
+        });
+        if (failure !== null) return failure.message;
+        const { error: update } = await auth.auth.updateUser({ password });
+        return update === null ? null : update.message;
+      }),
+    [attempt],
+  );
+
+  const setPassword = useCallback(
+    (password: string) =>
+      attempt(async (auth) => {
+        if (password.length < MIN_PASSWORD_LENGTH) return TOO_SHORT;
+        const { error: failure } = await auth.auth.updateUser({ password });
+        return failure === null ? null : failure.message;
+      }),
+    [attempt],
+  );
+
   const signOut = useCallback(async () => {
     if (client === null) return;
     setError(null);
@@ -424,6 +560,11 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
       signInWithEmail,
       verifyEmailCode,
       signInWithGoogle,
+      signInWithPassword,
+      createAccount,
+      sendPasswordReset,
+      resetPassword,
+      setPassword,
       signOut,
     }),
     [
@@ -436,6 +577,11 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
       signInWithEmail,
       verifyEmailCode,
       signInWithGoogle,
+      signInWithPassword,
+      createAccount,
+      sendPasswordReset,
+      resetPassword,
+      setPassword,
       signOut,
     ],
   );

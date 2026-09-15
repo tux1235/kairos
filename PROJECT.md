@@ -411,6 +411,20 @@ exists (owner's call: not reliably knowable). 19 new tests; `packages/ui` 502, m
 `gmial.con` address refused. Neither is in APK `a8dcaf1e`, which is one more reason for the next
 `preview` build.
 
+**`[P2][FR-1]` Email + password sign-in (2026-09-15, owner, [ADR-007](docs/adr/ADR-007-email-password-sign-in.md),
+through Impeccable).** The email is the username (Supabase has no username login; a real one needed
+a migration and a probe-able lookup endpoint, and was declined). The sheet switches
+`Password | Email link`, with Password as the default. Password gives sign-in, create account
+(a confirmation code goes in the slots), and `Forgot or never set a password?` (a recovery code
+plus a new password; this is also how a link/Google account gets its first password). Settings
+has a new **Password** row (`PasswordSheet`). `session.tsx` gained `signInWithPassword`,
+`createAccount`, `sendPasswordReset`, `resetPassword` and `setPassword`; the client refuses
+passwords under 8 characters. 29 new tests; `packages/ui` 513, mobile 391. Seen once on the web
+target (sheet layout). **Needs, before it works live (dashboard, not code):** minimum password
+length 8, `{{ .Token }}` in the **Confirm signup** and **Reset password** templates, and
+"Secure password change" left off. **Device pass:** create an account, confirm with the code,
+sign in on a second phone, reset, and set a password from Settings on a link account.
+
 **The app icon landed 2026-09-10** — a K drawn as a tensegrity joint, rendered from
 `apps/mobile/scripts/build-icons.mjs` (`pnpm icons`) rather than stored as an uneditable asset,
 and wired into `app.json` for all three targets. **The notification icon is closed — the owner

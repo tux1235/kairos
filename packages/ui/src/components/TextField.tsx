@@ -18,8 +18,14 @@ export interface TextFieldProps {
    * autocapitalisation and autocorrection a phone otherwise applies — an address is not a
    * sentence, and iOS capitalising the first letter of one produces a sign-in that fails with no
    * visible reason. A one-time code is `CodeField`, not a kind of this.
+   *
+   * `password` and `new-password` are the same field to the reader and different ones to the
+   * phone's password manager, which offers a saved password for the first and a generated one for
+   * the second. Both are hidden unless `revealed`.
    */
-  kind?: 'text' | 'email';
+  kind?: 'text' | 'email' | 'password' | 'new-password';
+  /** Shows a password field's characters. Ignored by every other kind. */
+  revealed?: boolean;
   /**
    * The value was committed: focus left the field, or the return key was pressed.
    *
@@ -50,6 +56,7 @@ export function TextField({
   placeholder,
   multiline = false,
   kind = 'text',
+  revealed = false,
   onCommit,
 }: TextFieldProps) {
   const colour = useColour();
@@ -67,6 +74,7 @@ export function TextField({
       autoCapitalize={kind === 'text' ? 'sentences' : 'none'}
       autoCorrect={kind === 'text'}
       autoComplete={AUTOCOMPLETE[kind]}
+      secureTextEntry={(kind === 'password' || kind === 'new-password') && !revealed}
       multiline={multiline}
       onBlur={onCommit}
       onSubmitEditing={onCommit}
@@ -78,11 +86,15 @@ export function TextField({
 const KEYBOARD = {
   text: 'default',
   email: 'email-address',
+  password: 'default',
+  'new-password': 'default',
 } as const;
 
 const AUTOCOMPLETE = {
   text: 'off',
   email: 'email',
+  password: 'current-password',
+  'new-password': 'new-password',
 } as const;
 
 const styles = StyleSheet.create({

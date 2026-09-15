@@ -151,7 +151,7 @@ None of this is differentiating, and all of it is mandatory. A calendar that sol
 
 | ID | Feature | Notes |
 |---|---|---|
-| **FR-1** | Accounts & auth | Email/passwordless magic link, Sign in with Apple (mandatory for App Store if any social login exists), Google. Anonymous local-only mode for users who refuse accounts. |
+| **FR-1** | Accounts & auth | Email/passwordless magic link, Sign in with Apple (mandatory for App Store if any social login exists), Google. Anonymous local-only mode for users who refuse accounts. *(Amended 2026-09-15, ADR-007: email + password as well — the email is the username; reset mail doubles as "set a password" for link/Google accounts.)* |
 | **FR-2** | Multi-calendar management | Multiple accounts, per-calendar visibility toggles, colours, and read/write designation. |
 | **FR-3** | Event CRUD | Title, time, all-day, location, notes, URL, attachments, attendees, availability status, alerts. |
 | **FR-4** | Views | Day, 3-day, week, month, agenda/list, and year. Month view must have a "full density" mode that scrolls rather than truncating — a specific and frequent complaint about competitors. |
