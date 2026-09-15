@@ -1374,6 +1374,16 @@ concurrent edit, the shared-phone sequence, and the refused-connection notice on
 - [x] **Google** — run 5: works, the first thing to go through the provider since it was turned
       on 2026-09-11. It comes back through `kairos://auth/callback`, which #80 allowlisted. The
       401s follow it too (#94).
+- [ ] **A sign-in that worked says so** (#95, 2026-09-15): the strip above the tab bar reads
+      `Signed in as <address>` after each of the three routes, `Dismiss` takes it away, and a
+      sign-out takes it away if it is still showing. jsdom-tested; never seen on a phone. Needs a
+      build newer than `a8dcaf1e`.
+- [ ] **Turning an alert or the alarm on is what asks for notifications** (#97, 2026-09-15). On a
+      phone that has **never been asked**: the first alert raises the OS prompt and a second one
+      does not. With notifications **denied**: the alert rows and the Alarm switch are all still
+      there, the editor's strip reads `This phone won't deliver alerts for Kairos…` with
+      `Open settings`, and — the part only a device can show — granting it on that screen and
+      coming back clears the strip **without a restart** (the permission is re-read on resume).
 - [x] **Replication, both ways, live** (#69, NFR-2). **Up**: an event made on the phone is in
       Postgres with the right columns — `start_utc` `2026-09-12 12:00:00+00` for a 14:00 Europe/Zagreb
       event, `tz` beside it, SSD §6.4 holding on hardware. **Down**: a row inserted server-side arrived
