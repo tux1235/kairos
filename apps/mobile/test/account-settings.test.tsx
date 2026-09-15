@@ -37,6 +37,14 @@ function fakeSupabase(signedIn = false) {
     session = signedInSession;
     for (const listener of listeners) listener('SIGNED_IN', session);
   }
+  /**
+   * And going again the same way. `signOut` reports `SIGNED_OUT` to every listener rather than
+   * only answering its caller, so anything reading `status` sees the account leave.
+   */
+  function leave() {
+    session = null;
+    for (const listener of listeners) listener('SIGNED_OUT', session);
+  }
   const calls = {
     otp: [] as string[],
     verified: [] as { email: string; token: string; type: string }[],
@@ -75,6 +83,7 @@ function fakeSupabase(signedIn = false) {
       },
       async signOut() {
         calls.signOuts += 1;
+        leave();
         return { error: null };
       },
     },
@@ -326,6 +335,41 @@ describe('when a sign-in lands', () => {
     await waitFor(() => expect(screen.queryByLabelText('Email address')).toBeNull());
     expect(screen.getByText(USER.email)).toBeTruthy();
     expect(button('Sign out')).toBeTruthy();
+  });
+
+  it('says that it worked, naming the address, because a vanished sheet says nothing', async () => {
+    // The finding (#95): on the device a sign-in that worked and a sheet dismissed by a stray
+    // press looked the same. The Account row behind it reads the address, but it is a row
+    // nobody was looking at.
+    const project = fakeSupabase();
+    renderSettings(project.client);
+    fireEvent.click(button('Sign in'));
+
+    act(() => project.arrive());
+
+    expect(await screen.findByText(`Signed in as ${USER.email}.`)).toBeTruthy();
+  });
+
+  it('takes the sentence away again on the way out, so it cannot outlive being true', async () => {
+    const project = fakeSupabase(true);
+    renderSettings(project.client);
+    expect(await screen.findByText(`Signed in as ${USER.email}.`)).toBeTruthy();
+
+    fireEvent.click(button('Sign out'));
+
+    await waitFor(() => expect(screen.queryByText(`Signed in as ${USER.email}.`)).toBeNull());
+  });
+
+  it('is dismissed by being read, having nothing else to offer', async () => {
+    const project = fakeSupabase(true);
+    renderSettings(project.client);
+    expect(await screen.findByText(`Signed in as ${USER.email}.`)).toBeTruthy();
+
+    fireEvent.click(button('Dismiss'));
+
+    expect(screen.queryByText(`Signed in as ${USER.email}.`)).toBeNull();
+    // The account is still there; the strip was about the moment, not about the account.
+    expect(screen.getByText(USER.email)).toBeTruthy();
   });
 
   it('closes the sheet once Google has come back with a session', async () => {

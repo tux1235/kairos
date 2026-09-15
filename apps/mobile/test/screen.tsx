@@ -6,7 +6,7 @@ import { SettingsProvider } from '../src/calendar-settings';
 import { DEFAULT_SETTINGS } from '../src/settings-storage';
 import { CalendarStoreProvider } from '../src/calendar-store';
 import { RemindersProvider } from '../src/reminder-scheduler';
-import { NoticeProvider } from '../src/notices';
+import { NoticeHost, NoticeProvider } from '../src/notices';
 import { HomeTimeZoneProvider } from '../src/home-time-zone';
 import { AuthProvider } from '../src/auth/session';
 import type { CalendarSettings } from '../src/settings-storage';
@@ -53,6 +53,10 @@ const FIXTURE_TIME_ZONE = 'Europe/Zagreb';
  * capabilities move together: today a platform that has an alarm channel screen is exactly one
  * that delivers alarms, and no test needs to separate them.
  *
+ * `NoticeHost` is drawn below the screen, as `app/_layout.tsx` draws it below every route. It
+ * renders nothing while nothing has failed and nothing has been said, so it costs the suite
+ * nothing and makes the strip reachable from the tests that are about it.
+ *
  * `AuthProvider` defaults to **no project**, which is what a harness has and what a build with no
  * environment configured has — the Settings account row says so and nothing else on any screen
  * moves. A test about signing in hands over a fake project instead.
@@ -84,6 +88,10 @@ export function renderScreen(
                     deliversAlarms={deliversAlarms}
                   >
                     {ui}
+                    {/* The shell draws it below every route, and it draws nothing until
+                        something is reported or said — so every screen gets it, the way every
+                        screen has it, and no test that is not about the strip sees a change. */}
+                    <NoticeHost />
                   </RemindersProvider>
                 </CalendarStoreProvider>
               </SettingsProvider>

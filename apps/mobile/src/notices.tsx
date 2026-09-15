@@ -12,6 +12,13 @@
  * strip and sits inside the shell, where a theme exists — a provider mounted above the
  * appearance choice has no palette to render with, so the part that reports and the part that
  * draws cannot be the same component.
+ *
+ * **It also holds the one thing here that is not a failure** (#95). `say` states something that
+ * *worked* — today, that a sign-in did — in the quiet configuration, and it lives here rather
+ * than on a screen because it owns the slot above the tab bar: two hosts drawing into one slot
+ * would stack a green sentence on a red one. A failure always wins that slot, which is why it is
+ * a field beside `pending` and not a sixth `NoticeSource`: making it a source would have put "a
+ * write did not land" and "you are signed in" in one ordered list and one red tone.
  */
 import { createContext, useCallback, useContext, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -81,12 +88,32 @@ export interface NoticeStore {
   clear: (source: NoticeSource) => void;
   /** Try every outstanding write again. The strip's one action. */
   retryAll: () => void;
+  /**
+   * Something that worked, said once in the quiet configuration (#95). `null` when there is
+   * nothing to say.
+   *
+   * Not a `NoticeSource`: those are all "a write did not land", they are ordered against each
+   * other by what they cost, and they are drawn in `danger`. This is none of those things.
+   */
+  said: string | null;
+  /**
+   * State it. A second `say` replaces the first — the slot holds one sentence, and the newer one
+   * is the one the reader just caused.
+   */
+  say: (message: string) => void;
+  /**
+   * Take it away: the reader dismissed it, or the thing it stated stopped being true (a sign-out
+   * after a sign-in). **The caller measures the lifetime, because there is no clock here** — the
+   * same reason `Notice` has no `dismissAfterMs`.
+   */
+  hush: () => void;
 }
 
 const NoticeContext = createContext<NoticeStore | null>(null);
 
 export function NoticeProvider({ children }: { children: ReactNode }) {
   const [pending, setPending] = useState<NoticeSource[]>([]);
+  const [said, setSaid] = useState<string | null>(null);
   // The retries are a ref, not state: replacing one must not redraw anything, and the sentence
   // on screen does not depend on which closure will run when it is pressed.
   const retries = useRef(new Map<NoticeSource, Retry>());
@@ -122,9 +149,12 @@ export function NoticeProvider({ children }: { children: ReactNode }) {
     }
   }, [clear]);
 
+  const say = useCallback((message: string) => setSaid(message), []);
+  const hush = useCallback(() => setSaid(null), []);
+
   const store = useMemo<NoticeStore>(
-    () => ({ pending, report, clear, retryAll }),
-    [pending, report, clear, retryAll],
+    () => ({ pending, report, clear, retryAll, said, say, hush }),
+    [pending, report, clear, retryAll, said, say, hush],
   );
 
   return <NoticeContext.Provider value={store}>{children}</NoticeContext.Provider>;
@@ -142,11 +172,23 @@ export function useNotices(): NoticeStore {
  * It does not dismiss on a tap elsewhere and it has no timer: unsaved data does not stop being
  * unsaved because the user looked at something else, which is exactly the toast behaviour NFR-9
  * rules out. It goes away when a retry succeeds, and not before.
+ *
+ * One slot, and a failure always has it. The quiet sentence `say` puts there (#95) is drawn only
+ * when nothing has failed — it is not lost meanwhile, and it is still there when the failure
+ * clears.
  */
 export function NoticeHost() {
-  const { pending, clear, retryAll } = useNotices();
+  const { pending, clear, retryAll, said, hush } = useNotices();
   const showing = ORDER.find((source) => pending.includes(source));
-  if (showing === undefined) return null;
+
+  // A failure always wins the slot. Something that worked can wait — a calendar that did not
+  // reach the disk cannot — and the quiet sentence is still there when the failure clears.
+  if (showing === undefined) {
+    if (said === null) return null;
+    // `Dismiss`, because a sentence about something that already worked has nothing else to
+    // offer, and because the reader is the only one who knows when they have read it.
+    return <Notice message={said} action={{ label: 'Dismiss', onPress: hush }} />;
+  }
 
   // A discarded upload cannot be retried — the server refused the row, and it will refuse it
   // again — so the one action it can offer is the reader saying they have read it. A refused

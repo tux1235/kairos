@@ -339,9 +339,16 @@ mobile 271 green. The warning's absence on launch is for the next device pass to
 
 **`[P2][FR-1]` What run 5 found in front of the account, all Dev A's:**
 [#95](https://github.com/tux1235/kairos/issues/95) — the sign-in sheet stays open and nothing says
-the sign-in worked, on every route; the mechanical half is dismissing on `status`, the other half
-is what confirms it, which is Impeccable's and belongs with the refused-link gap in the debt
-register. [#96](https://github.com/tux1235/kairos/issues/96) — the keyboard covered the sign-in sheet.
+the sign-in worked, on every route. **Both halves are now done (2026-09-15, through Impeccable).**
+The mechanical half — the session closing the sheet — landed earlier; the confirming half landed
+now, on the owner's word that the Account row alone was not enough: the shell's strip says
+`Signed in as you@example.com.` in the **quiet** configuration, dismissed by being read and taken
+away by a sign-out. `notices.tsx` gained a `said`/`say`/`hush` field beside `pending` rather than
+a sixth `NoticeSource` — the sources are an ordered list of things that cost the user something,
+drawn in one red tone — and **a failure always wins the slot**, so the sentence waits rather than
+stacking. The test harness now mounts `NoticeHost` below every screen, the way the shell does.
+The fake project's `signOut` now reports `SIGNED_OUT` to its listeners, which it never did: the
+old fake could not have shown the strip outliving the account. Mobile 357 green. [#96](https://github.com/tux1235/kairos/issues/96) — the keyboard covered the sign-in sheet.
 **Fixed and merged (2026-09-13), through Impeccable, device-confirmed:** `Sheet` rides the keyboard, only the form
 yields, the notice and footer stay pinned, and the 85% cap gives way above the keys (`topInset`
 now wired to the editor and sign-in). jsdom-tested; the device pass must still witness it. [#97](https://github.com/tux1235/kairos/issues/97) — the alarm control is unreachable
