@@ -184,6 +184,8 @@ export default function CalendarScreen() {
     return occurrencesIn(store.events, from, to, homeTimeZone);
   }
 
+  const up = levelUp(view, anchorKey, settings.weekStartsOn);
+
   const todayColumn = timeGrid.columns.find((column) => column.key === todayKey);
   const nowMinute = todayColumn ? (minute - todayColumn.startMs) / 60_000 : undefined;
 
@@ -202,6 +204,24 @@ export default function CalendarScreen() {
           { borderBottomColor: colour.borderStrong, paddingTop: insets.top + spacing.sm },
         ]}
       >
+        {/* Up a level, where Apple Calendar puts it: above the reading it climbs out of. Its own
+            line rather than a member of the title row, which already wraps at 390dp with Search
+            and New in it. The year has nothing above it, so the line is simply not there. */}
+        {up !== null ? (
+          <View style={styles.upRow}>
+            <Button
+              label={up.label}
+              leading="previous"
+              variant="quiet"
+              accessibilityLabel={`Back to ${up.label}`}
+              onPress={() => {
+                setAnchorKey(up.anchorKey);
+                setView(up.view);
+              }}
+            />
+          </View>
+        ) : null}
+
         <View style={styles.titleRow}>
           <View style={styles.titleText}>
             <Text variant="title" numeric numberOfLines={1}>
@@ -511,6 +531,42 @@ const PAGER_UNITS: Record<CalendarView, string> = {
   year: 'year',
 };
 
+/**
+ * The level above the one showing, where the header's back-up control goes: a day or three days
+ * to their week, a week to its month, a month or the agenda to its year. `null` at the year.
+ *
+ * **A fixed ladder, not a history.** The control says the same thing however the board got here,
+ * and a cold start on the week can still climb, which a history would have nothing to go back
+ * through. It is also the drill-down read backwards: year → month → day is what the taps already
+ * do, and the week sits between because it is the size between.
+ *
+ * **A week goes to the month most of it is in**, its fourth day — the rule ISO uses to give a week
+ * to a month. The first day would send 28 September – 4 October to September and lose the four
+ * October dates the reader was looking at.
+ */
+function levelUp(
+  view: CalendarView,
+  anchorKey: string,
+  weekStartsOn: WeekStart,
+): { view: CalendarView; anchorKey: string; label: string } | null {
+  if (view === 'day' || view === 'three-day') {
+    const weekStart = startOfWeekKey(anchorKey, weekStartsOn);
+    return {
+      view: 'week',
+      anchorKey: weekStart,
+      label: `week of ${format(weekStart, { day: 'numeric', month: 'short' })}`,
+    };
+  }
+  if (view === 'week') {
+    const middle = addDays(anchorKey, 3);
+    return { view: 'month', anchorKey: middle, label: format(middle, { month: 'long' }) };
+  }
+  if (view === 'month' || view === 'agenda') {
+    return { view: 'year', anchorKey, label: anchorKey.slice(0, 4) };
+  }
+  return null;
+}
+
 /** The name the switcher shows, taken from the one list of views the design system owns. */
 function viewLabel(view: CalendarView): string {
   return CALENDAR_VIEWS.find((option) => option.value === view)?.label ?? view;
@@ -649,6 +705,8 @@ const styles = StyleSheet.create({
     borderBottomWidth: 2,
     gap: spacing.sm,
   },
+  // Left-aligned and sized to its words, the way the title under it is.
+  upRow: { flexDirection: 'row' },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
