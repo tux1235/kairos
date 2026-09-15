@@ -114,6 +114,39 @@ export interface EventEditorProps {
    * for it; `apps/mobile` passes the platform's real answer.
    */
   canAlarm?: boolean;
+  /**
+   * What the phone will do with an alert today (#97). Only the last of the three draws anything.
+   *
+   * **It never hides a control**, which is the whole finding: a person who denies the permission,
+   * sets nothing because there was nothing to set, and grants it later ends up with no alerts and
+   * no way to have known. Denying degrades the *delivery*; the preference stays legible and
+   * stays stored — the same argument `canAlarm` already makes for a platform that cannot sound
+   * an alarm.
+   *
+   * `unsupported` — the web target, which has no notification system Kairos uses at all — draws
+   * nothing here. Settings already says plainly that alerts are kept with the event and delivered
+   * on the phone, and it is a standing fact about the target rather than something about this
+   * event; a strip on every editor session would say it on the one screen it changes nothing on.
+   *
+   * Defaults to `granted` so the browser bench and every test that is not about the permission
+   * get the plain sheet.
+   */
+  notifying?: 'granted' | 'undetermined' | 'denied' | 'unsupported';
+  /**
+   * Called the moment this event starts asking to be told — the first alert on an empty set, or
+   * the alarm going on. The caller asks the OS; the sheet does not know how.
+   *
+   * It fires on the crossing rather than on every change, because the reader is answering a
+   * system prompt and a second alert is not a second question. It fires whatever `notifying`
+   * says, because a request on a phone that has already answered is a no-op and the sheet is a
+   * worse place to hold that rule than the caller is.
+   */
+  onAskedToBeTold?: () => void;
+  /**
+   * Open the phone's own notification settings for Kairos. The one way out of `denied`, since
+   * the OS will not ask again on the app's behalf.
+   */
+  onOpenNotificationSettings?: () => void;
 }
 
 /**
@@ -163,6 +196,9 @@ export function EventEditor({
   now = Date.now,
   workingStartHour = DEFAULT_WORKING_HOURS.startHour,
   canAlarm = true,
+  notifying = 'granted',
+  onAskedToBeTold,
+  onOpenNotificationSettings,
 }: EventEditorProps) {
   const colour = useColour();
   // Which picker is showing is the sheet's own business, not the draft's: it is undone by
@@ -301,6 +337,36 @@ export function EventEditor({
   };
   const showUndo = parsed !== null && draft === parsed.after;
 
+  /** Whether this event is asking to be told anything at all: an alert, or the alarm. */
+  const asksToBeTold = draft.alerts.length > 0 || (canAlarm && draft.alarm);
+
+  /**
+   * Change the draft, and tell the caller the moment this event starts asking to be told (#97).
+   *
+   * **On the crossing, not on every change.** The reader is about to be handed a system prompt,
+   * and a second alert is not a second question — asking again on each row they add would be the
+   * dialogue nobody reads. It goes through one function rather than being wired to the two
+   * controls separately because the two compose into one fact: an event that asks for an alarm
+   * and an event that asks for an alert are both an event asking to be told.
+   */
+  const changeTelling = (next: EventDraft) => {
+    const willAsk = next.alerts.length > 0 || (canAlarm && next.alarm);
+    onChange(next);
+    if (willAsk && !asksToBeTold) onAskedToBeTold?.();
+  };
+
+  /**
+   * The phone will not deliver what this event is asking for, and will not be asked again (#97).
+   *
+   * Stated only while the event is actually asking for something: a draft with no alerts on a
+   * phone with notifications off is not a problem, and a sheet that said so every time it opened
+   * would be a sheet nobody reads the strip of.
+   *
+   * **`undetermined` says nothing**, because the prompt is what answers it and the prompt is
+   * already on its way.
+   */
+  const undeliverable = notifying === 'denied' && asksToBeTold;
+
   return (
     <Sheet
       visible
@@ -362,7 +428,7 @@ export function EventEditor({
                   label={PICKER_NAME.alerts}
                   offsets={offsets}
                   value={draft.alerts}
-                  onChange={(alerts) => onChange({ ...draft, alerts })}
+                  onChange={(alerts) => changeTelling({ ...draft, alerts })}
                   allDay={draft.allDay}
                   locale={locale}
                 />
@@ -388,7 +454,7 @@ export function EventEditor({
                     <Switch
                       label="Alarm"
                       value={draft.alarm}
-                      onChange={(alarm) => onChange({ ...draft, alarm })}
+                      onChange={(alarm) => changeTelling({ ...draft, alarm })}
                     />
                   </Field>
                 ) : null}
@@ -398,10 +464,27 @@ export function EventEditor({
         )
       }
       notice={
+        // The undo goes first while it lives. It is the one of the two with a deadline — it
+        // lasts exactly as long as the parse is the last thing that happened — and the
+        // permission strip is a standing state that is still there on the next render.
         showUndo ? (
           <Notice
             message="Title read as a sentence."
             action={{ label: 'Undo', onPress: undoParse }}
+          />
+        ) : undeliverable ? (
+          // Quiet, not `danger`: nothing has failed and nothing is lost. The alerts are set, they
+          // are stored on the event, and they will be delivered the day the phone is willing —
+          // which is what the second sentence is for, the same way the refused-connection strip
+          // says its changes are kept. Red here would teach the reader to read the ink as alarm
+          // and then be wrong about their own setting.
+          <Notice
+            message="This phone won't deliver alerts for Kairos. The ones you set here are kept."
+            action={
+              onOpenNotificationSettings === undefined
+                ? undefined
+                : { label: 'Open settings', onPress: onOpenNotificationSettings }
+            }
           />
         ) : undefined
       }

@@ -86,6 +86,12 @@ export default function SearchScreen() {
         timeZone={homeTimeZone}
         workingStartHour={settings.workingHours.startHour}
         canAlarm={reminders.deliversAlarms}
+        // The permission is the phone's, not the event's (#97): the controls are drawn whatever
+        // it says, turning one on is what asks, and the editor states it only where the OS has
+        // stopped asking on our behalf.
+        notifying={reminders.permission}
+        onAskedToBeTold={reminders.request}
+        onOpenNotificationSettings={reminders.openNotificationSettings}
         bottomInset={insets.bottom}
         topInset={insets.top}
       />
