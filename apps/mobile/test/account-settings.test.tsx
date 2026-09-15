@@ -50,9 +50,13 @@ function fakeSupabase(signedIn = false) {
     verified: [] as { email: string; token: string; type: string }[],
     oauth: 0,
     signOuts: 0,
+    passwordSignIns: [] as { email: string; password: string }[],
+    signUps: [] as string[],
+    resets: [] as string[],
+    passwordUpdates: [] as string[],
   };
-  /** Set by the one test about a code the project refuses. */
-  const failures = { verify: null as string | null };
+  /** Set by the tests about a code or a password the project refuses. */
+  const failures = { verify: null as string | null, update: null as string | null };
 
   const client = {
     auth: {
@@ -86,6 +90,23 @@ function fakeSupabase(signedIn = false) {
         leave();
         return { error: null };
       },
+      async signInWithPassword(args: { email: string; password: string }) {
+        calls.passwordSignIns.push(args);
+        arrive();
+        return { data: {}, error: null };
+      },
+      async signUp(args: { email: string }) {
+        calls.signUps.push(args.email);
+        return { data: { user: { ...USER, identities: [{}] } }, error: null };
+      },
+      async resetPasswordForEmail(email: string) {
+        calls.resets.push(email);
+        return { data: {}, error: null };
+      },
+      async updateUser(attributes: { password: string }) {
+        calls.passwordUpdates.push(attributes.password);
+        return { data: {}, error: failures.update === null ? null : { message: failures.update } };
+      },
     },
     from() {
       return {
@@ -115,6 +136,12 @@ function renderSettings(client: SupabaseClient | null) {
 
 const button = (name: string) => screen.getByRole('button', { name });
 const emailInput = () => screen.getByLabelText('Email address') as HTMLInputElement;
+
+/** Open the sheet and switch to the link route; it opens on the password one (ADR-007). */
+function openLinkRoute() {
+  fireEvent.click(button('Sign in'));
+  fireEvent.click(screen.getByText('Email link'));
+}
 
 // Every domain these tests type has a mail server. The check before a link goes out asks DNS
 // over HTTPS, and a test has no business reaching the real resolver.
@@ -184,20 +211,23 @@ describe('the account row', () => {
 });
 
 describe('the sign-in sheet', () => {
-  it('opens from the row, carrying both routes', () => {
+  it('opens from the row on the password route, with the link and Google one tap away', () => {
     renderSettings(fakeSupabase().client);
 
     fireEvent.click(button('Sign in'));
 
     expect(emailInput()).toBeTruthy();
-    expect(button('Send a sign-in link')).toBeTruthy();
+    expect(button('Sign in with password')).toBeTruthy();
     expect(button('Continue with Google')).toBeTruthy();
+
+    fireEvent.click(screen.getByText('Email link'));
+    expect(button('Send a sign-in link')).toBeTruthy();
   });
 
   it('will not send a link to nowhere', () => {
     renderSettings(fakeSupabase().client);
 
-    fireEvent.click(button('Sign in'));
+    openLinkRoute();
 
     // Nothing typed, nothing to send to. The Google route is unaffected — it needs no address.
     expect(button('Send a sign-in link').getAttribute('aria-disabled')).toBe('true');
@@ -208,7 +238,7 @@ describe('the sign-in sheet', () => {
     const project = fakeSupabase();
     renderSettings(project.client);
 
-    fireEvent.click(button('Sign in'));
+    openLinkRoute();
     fireEvent.change(emailInput(), { target: { value: 'dev@kairos.app' } });
     fireEvent.click(button('Send a sign-in link'));
 
@@ -227,7 +257,7 @@ describe('the sign-in sheet', () => {
     const project = fakeSupabase();
     renderSettings(project.client);
 
-    fireEvent.click(button('Sign in'));
+    openLinkRoute();
     fireEvent.change(emailInput(), { target: { value: 'dev@gmial.con' } });
     fireEvent.click(button('Send a sign-in link'));
 
@@ -275,7 +305,7 @@ describe('the sign-in sheet', () => {
 describe('signing in with the code instead of the link', () => {
   /** Open the sheet, type an address, and send — the state the code row appears in. */
   async function sendLink(project: ReturnType<typeof fakeSupabase>) {
-    fireEvent.click(button('Sign in'));
+    openLinkRoute();
     fireEvent.change(emailInput(), { target: { value: 'dev@kairos.app' } });
     fireEvent.click(button('Send a sign-in link'));
     await waitFor(() => expect(project.calls.otp).toEqual(['dev@kairos.app']));
@@ -339,6 +369,110 @@ describe('signing in with the code instead of the link', () => {
 
     await waitFor(() => expect(project.calls.otp).toHaveLength(2));
     expect((screen.getByLabelText('Sign-in code') as HTMLInputElement).value).toBe('');
+  });
+});
+
+/**
+ * Email and password (ADR-007). The session's own tests cover what each call sends; these pin
+ * which press reaches which call, what the sheet grows after each mail, and the Settings row that
+ * gives a signed-in account a password.
+ */
+describe('signing in with a password', () => {
+  const passwordInput = (name = 'Password') => screen.getByLabelText(name) as HTMLInputElement;
+
+  function fillIn(password: string) {
+    fireEvent.click(button('Sign in'));
+    fireEvent.change(emailInput(), { target: { value: 'dev@kairos.app' } });
+    fireEvent.change(passwordInput(), { target: { value: password } });
+  }
+
+  it('signs in, closes the sheet, and forgets the password it was given', async () => {
+    const project = fakeSupabase();
+    renderSettings(project.client);
+    fillIn('hunter22');
+
+    fireEvent.click(button('Sign in with password'));
+
+    await waitFor(() =>
+      expect(project.calls.passwordSignIns).toEqual([
+        { email: 'dev@kairos.app', password: 'hunter22' },
+      ]),
+    );
+    expect(await screen.findByText(`Signed in as ${USER.email}.`)).toBeTruthy();
+    expect(screen.queryByLabelText('Password')).toBeNull();
+  });
+
+  it('grows the code row after creating an account, and confirms with it', async () => {
+    const project = fakeSupabase();
+    renderSettings(project.client);
+    fillIn('hunter22');
+
+    fireEvent.click(button('Create an account'));
+
+    await waitFor(() => expect(project.calls.signUps).toEqual(['dev@kairos.app']));
+    expect(await screen.findByText(/code to confirm your account/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Sign-in code'), { target: { value: '12345678' } });
+    fireEvent.click(button('Continue with this code'));
+
+    await waitFor(() =>
+      expect(project.calls.verified).toEqual([
+        { email: 'dev@kairos.app', token: '12345678', type: 'email' },
+      ]),
+    );
+  });
+
+  it('sets a password from the reset mail, in place of the one that was typed', async () => {
+    const project = fakeSupabase();
+    renderSettings(project.client);
+    fillIn('forgotten');
+
+    fireEvent.click(button('Forgot or never set a password?'));
+
+    await waitFor(() => expect(project.calls.resets).toEqual(['dev@kairos.app']));
+    // Emptied, so the old guess is not what gets set as the new password.
+    expect(passwordInput('New password').value).toBe('');
+    fireEvent.change(screen.getByLabelText('Sign-in code'), { target: { value: '12345678' } });
+    fireEvent.change(passwordInput('New password'), { target: { value: 'hunter22' } });
+    fireEvent.click(button('Set password and sign in'));
+
+    await waitFor(() => expect(project.calls.passwordUpdates).toEqual(['hunter22']));
+    expect(project.calls.verified).toEqual([
+      { email: 'dev@kairos.app', token: '12345678', type: 'recovery' },
+    ]);
+  });
+});
+
+describe('the Password row', () => {
+  it('is not there while signed out: there is no account to give one to', () => {
+    renderSettings(fakeSupabase().client);
+
+    expect(screen.queryByRole('button', { name: 'Set password' })).toBeNull();
+  });
+
+  it('saves a password for the signed-in account and says so', async () => {
+    const project = fakeSupabase(true);
+    renderSettings(project.client);
+
+    fireEvent.click(button('Set password'));
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'hunter22' } });
+    fireEvent.click(button('Save password'));
+
+    await waitFor(() => expect(project.calls.passwordUpdates).toEqual(['hunter22']));
+    expect(await screen.findByText(/^Password saved\./)).toBeTruthy();
+    await waitFor(() => expect(screen.queryByLabelText('New password')).toBeNull());
+  });
+
+  it('stays open and says why when the password is refused', async () => {
+    const project = fakeSupabase(true);
+    renderSettings(project.client);
+
+    fireEvent.click(button('Set password'));
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'short' } });
+    fireEvent.click(button('Save password'));
+
+    expect(await screen.findByText('Use at least 8 characters for the password.')).toBeTruthy();
+    expect(project.calls.passwordUpdates).toEqual([]);
+    expect(screen.getByLabelText('New password')).toBeTruthy();
   });
 });
 

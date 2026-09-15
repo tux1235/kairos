@@ -3,6 +3,8 @@ import { Button } from './Button';
 import { CodeField } from './CodeField';
 import { Field } from './Field';
 import { Notice } from './Notice';
+import { PasswordField } from './PasswordField';
+import { Segmented } from './Segmented';
 import { Sheet } from './Sheet';
 import { Text } from './Text';
 import { TextField } from './TextField';
@@ -12,9 +14,21 @@ import { spacing } from '../tokens';
 /** Digits in the code this project's Supabase mails. A project setting, mirrored here. */
 const CODE_LENGTH = 8;
 
+/** Which of the two email routes the sheet is showing. Google is on both. */
+export type SignInRoute = 'password' | 'link';
+
+/**
+ * Which mail has gone out on this attempt, if any: a sign-in link, the confirmation for a new
+ * account, or the code for setting a password. Each grows the code row; only the last changes
+ * what the password row means.
+ */
+export type SignInMail = 'link' | 'signup' | 'recovery';
+
 export interface SignInSheetProps {
   visible: boolean;
   onDismiss: () => void;
+  route: SignInRoute;
+  onRouteChange: (route: SignInRoute) => void;
   /**
    * The address being signed in with, held by the caller.
    *
@@ -23,10 +37,11 @@ export interface SignInSheetProps {
    */
   email: string;
   onEmailChange: (email: string) => void;
-  onSendLink: () => void;
-  onGoogle: () => void;
+  /** The password, or the new one while a reset code is out. Held by the caller like the rest. */
+  password: string;
+  onPasswordChange: (password: string) => void;
   /**
-   * The code from that mail, held by the caller for the same reason the address is.
+   * The code from the mail, held by the caller for the same reason the address is.
    *
    * Kept across a dismissal on purpose: the commonest way to need it is to leave the app, read
    * the mail, and come back, and a sheet that emptied itself on the way out would be a sheet that
@@ -34,11 +49,19 @@ export interface SignInSheetProps {
    */
   code: string;
   onCodeChange: (code: string) => void;
-  /** Redeem `code` for a session. Only reachable once a mail has gone out. */
+  onSignIn: () => void;
+  onCreateAccount: () => void;
+  onForgotPassword: () => void;
+  /** Redeem the reset code and set `password`. Only reachable while `sent` is `recovery`. */
+  onResetPassword: () => void;
+  /** Leave a reset for the ordinary password route. */
+  onBackToSignIn: () => void;
+  onSendLink: () => void;
+  /** Redeem `code` for a session: a sign-in link's, or a new account's confirmation. */
   onVerifyCode: () => void;
-  /** A link has gone out to `email` and nothing has come back yet. */
-  sent: boolean;
-  /** A link is being sent, a browser is open, or a code is being exchanged. */
+  onGoogle: () => void;
+  sent: SignInMail | null;
+  /** A mail is being sent, a browser is open, or a code or password is being checked. */
   busy: boolean;
   /** What went wrong, in a sentence. Nothing to say is `null`. */
   error?: string | null;
@@ -47,30 +70,26 @@ export interface SignInSheetProps {
 }
 
 /**
- * Signing in (FR-1). Two routes, and neither is the recommended one.
+ * Signing in (FR-1, amended by ADR-007). Three routes, and none is the recommended one.
  *
- * **The mail carries a link and a code, and until the code had somewhere to go only one of them
- * worked.** A link hands off to the app through the browser, and on a phone that is several
- * things agreeing — the mail client opening the right browser, the browser holding the PKCE
- * verifier, the scheme reaching this app. Any of them can fail, and some mail providers spend the
- * link on a scanner before the reader ever sees it. The code is the route that needs none of
- * that, so the sheet grows a row for it the moment a mail goes out.
+ * **Two of them start from an email address, so they share its row and a switch chooses
+ * between them**: a password, or a mail carrying a link and a code. Password is first because it
+ * is what a returning reader on a second device reaches for, not because it is preferred. Google
+ * sits below the hairline in both, so switching never hides a way in.
  *
- * **The row appears; it does not replace anything.** Making the code a second step would hide the
- * Google route mid-task and put a mistyped address behind a Back — on a sheet whose whole argument
- * is that the routes are peers and that a stray dismissal must not cost what was typed.
+ * **Every action is a quiet member.** A loaded plate would claim one route is the answer, which
+ * Kairos has no grounds to claim. The password route's three are one column, ordered by how often
+ * they are wanted: signing in, then making an account, then the reset.
  *
- * **Both are quiet members, not one plate and one afterthought.** A loaded member here would
- * claim that one of the two is the answer, which Kairos has no grounds to claim: the routes cost
- * the same, they are separated by an ordinary hairline because they are peers, and Apple — whose
- * provider is already configured — joins the row without the composition having to change. Email
- * is first because it is the one that works for a person who has no Google account, not because
- * it is preferred.
+ * **A mail grows the code row; it does not replace anything.** A second step would put a
+ * mistyped address behind a Back. The one exception is the reset, where the password row stops
+ * meaning the old password and starts meaning the new one — so it is relabelled, moves below the
+ * code (which arrives first), and `Sign in with password` and `Create an account` step aside
+ * until `Back to sign in`, because both would read that row as something it no longer is.
  *
- * **It is a sheet because signing in is a self-contained task**, which is the one thing this
- * world's modality is for. It is also the only construction that keeps a text input, two actions
- * and a transient "check your mail" state off a Settings screen whose every other row is a
- * reading.
+ * **The code is eight drawn slots over one real field** (owner, 2026-09-15): a bare row did not
+ * read as somewhere to type. The length is a Supabase project setting, so changing it there means
+ * changing `CODE_LENGTH` here.
  *
  * **Nothing here gates the calendar.** The sheet dismisses to a working local calendar in every
  * state, including the ones where signing in failed — anonymous local-only use is a supported way
@@ -79,13 +98,22 @@ export interface SignInSheetProps {
 export function SignInSheet({
   visible,
   onDismiss,
+  route,
+  onRouteChange,
   email,
   onEmailChange,
-  onSendLink,
-  onGoogle,
+  password,
+  onPasswordChange,
   code,
   onCodeChange,
+  onSignIn,
+  onCreateAccount,
+  onForgotPassword,
+  onResetPassword,
+  onBackToSignIn,
+  onSendLink,
   onVerifyCode,
+  onGoogle,
   sent,
   busy,
   error = null,
@@ -93,6 +121,23 @@ export function SignInSheet({
   topInset,
 }: SignInSheetProps) {
   const colour = useColour();
+  const noAddress = email.trim() === '';
+  const incomplete = code.length < CODE_LENGTH;
+  const resetting = route === 'password' && sent === 'recovery';
+  const confirming = route === 'password' && sent === 'signup';
+  const linkSent = route === 'link' && sent === 'link';
+
+  const codeRow = (last: boolean) => (
+    <Field label="Code from the mail" last={last}>
+      <CodeField
+        label="Sign-in code"
+        value={code}
+        onChange={onCodeChange}
+        length={CODE_LENGTH}
+        testID="sign-in-code-slots"
+      />
+    </Field>
+  );
 
   return (
     <Sheet
@@ -104,27 +149,26 @@ export function SignInSheet({
       footer={<Button label="Cancel" variant="quiet" onPress={onDismiss} />}
       notice={
         error !== null ? (
-          // No action on the strip, deliberately: both ways to try again are the two buttons
-          // directly above it, and a Retry here would be a third copy of one of them without
-          // saying which. The sentence names the problem; the recovery is already on screen.
+          // No action on the strip, deliberately: every way to try again is a button directly
+          // above it, and a Retry here could not say which it meant.
           <Notice message={error} tone="failure" />
-        ) : sent ? (
-          // It names the address because the commonest failure of a magic link is that it went
-          // somewhere the reader did not mean, and only they can see that. It names the code
-          // **without** saying where the row is: the strip docks below the form, so "below" would
-          // point the wrong way, and the row's own label says what it holds.
-          //
-          // No action on it any more, for the reason the failure strip has never had one: the way
-          // to try again is a button directly above, and it now says `Send another link` in as
-          // many words. Two controls for one action, twenty pixels apart and differently worded,
-          // is a reader working out whether they do the same thing.
-          <Notice
-            message={`A sign-in link is on its way to ${email}. Open it on this phone, or type the code in the same mail.`}
-          />
+        ) : sent !== null && sentFor(route, sent) ? (
+          // It names the address because the commonest failure of a mail is that it went
+          // somewhere the reader did not mean, and only they can see that.
+          <Notice message={SENT[sent](email)} />
         ) : undefined
       }
     >
-      <Field label="Email" last={!sent}>
+      <View style={styles.switch}>
+        <Segmented
+          label="Sign in with"
+          options={ROUTE_OPTIONS}
+          value={route}
+          onChange={onRouteChange}
+        />
+      </View>
+
+      <Field label="Email" last={route === 'link' && !linkSent}>
         <TextField
           label="Email address"
           kind="email"
@@ -134,49 +178,85 @@ export function SignInSheet({
         />
       </Field>
 
-      {/* Eight slots, the length this project mails (owner, 2026-09-15): a bare row did not read
-          as somewhere to type. The length is a Supabase project setting, so changing it there
-          means changing `CODE_LENGTH` here. Nothing submits on the last digit — the button below
-          is the one thing that spends a code. */}
-      {sent ? (
+      {route === 'password' ? (
         <>
-          <Field label="Code from the mail" last>
-            <CodeField
-              label="Sign-in code"
-              value={code}
-              onChange={onCodeChange}
-              length={CODE_LENGTH}
-              testID="sign-in-code-slots"
+          {resetting ? codeRow(false) : null}
+          <Field label={resetting ? 'New password' : 'Password'} last={!confirming}>
+            <PasswordField
+              label={resetting ? 'New password' : 'Password'}
+              value={password}
+              onChange={onPasswordChange}
+              choosing={resetting}
             />
           </Field>
+          {confirming ? codeRow(true) : null}
 
-          {/* Not `Sign in`, which is what the Settings row that opened this sheet is called —
-              two controls with one accessible name, both on screen at once, and a reader hearing
-              the same words for the thing that opens a form and the thing that submits it. The
-              grammar is `Continue with Google`'s, because this is the third way in and the
-              hairline below is what separates it from the second. */}
-          <View style={styles.route}>
-            <Button
-              label="Continue with this code"
-              variant="quiet"
-              disabled={busy || code.length < CODE_LENGTH}
-              onPress={onVerifyCode}
-            />
-          </View>
+          {resetting ? (
+            <>
+              <Action
+                label="Set password and sign in"
+                disabled={busy || noAddress || incomplete || password === ''}
+                onPress={onResetPassword}
+              />
+              <Action
+                label="Send another code"
+                disabled={busy || noAddress}
+                onPress={onForgotPassword}
+              />
+              <Action label="Back to sign in" disabled={busy} onPress={onBackToSignIn} />
+            </>
+          ) : (
+            <>
+              {confirming ? (
+                <Action
+                  label="Continue with this code"
+                  disabled={busy || incomplete}
+                  onPress={onVerifyCode}
+                />
+              ) : null}
+              {/* Not `Sign in`, which is what the Settings row that opened this sheet is called:
+                  one accessible name for the thing that opens a form and the thing that submits
+                  it is the collision NFR-6 exists to catch. */}
+              <Action
+                label="Sign in with password"
+                disabled={busy || noAddress || password === ''}
+                onPress={onSignIn}
+              />
+              <Action
+                label={confirming ? 'Send another code' : 'Create an account'}
+                disabled={busy || noAddress || password === ''}
+                onPress={onCreateAccount}
+              />
+              <Action
+                label="Forgot or never set a password?"
+                disabled={busy || noAddress}
+                onPress={onForgotPassword}
+              />
+            </>
+          )}
         </>
-      ) : null}
+      ) : (
+        <>
+          {linkSent ? (
+            <>
+              {codeRow(true)}
+              <Action
+                label="Continue with this code"
+                disabled={busy || incomplete}
+                onPress={onVerifyCode}
+              />
+            </>
+          ) : null}
+          <Action
+            label={linkSent ? 'Send another link' : 'Send a sign-in link'}
+            disabled={busy || noAddress}
+            onPress={onSendLink}
+          />
+        </>
+      )}
 
-      <View style={styles.route}>
-        <Button
-          label={sent ? 'Send another link' : 'Send a sign-in link'}
-          variant="quiet"
-          disabled={busy || email.trim() === ''}
-          onPress={onSendLink}
-        />
-      </View>
-
-      {/* A hairline, because the two routes are peers. The 2dp rod this world closes a plane
-          with would say the thing below it is a different kind of answer, and it is not. */}
+      {/* A hairline, because the routes are peers. The 2dp rod this world closes a plane with
+          would say the thing below it is a different kind of answer, and it is not. */}
       <View style={[styles.route, styles.divided, { borderTopColor: colour.border }]}>
         <Button label="Continue with Google" variant="quiet" disabled={busy} onPress={onGoogle} />
       </View>
@@ -189,7 +269,43 @@ export function SignInSheet({
   );
 }
 
+function Action({
+  label,
+  disabled,
+  onPress,
+}: {
+  label: string;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <View style={styles.route}>
+      <Button label={label} variant="quiet" disabled={disabled} onPress={onPress} />
+    </View>
+  );
+}
+
+/** A mail's sentence belongs to the route that sent it; switching away is not "on its way". */
+function sentFor(route: SignInRoute, sent: SignInMail): boolean {
+  return route === 'link' ? sent === 'link' : sent !== 'link';
+}
+
+const SENT: Record<SignInMail, (email: string) => string> = {
+  link: (email) =>
+    `A sign-in link is on its way to ${email}. Open it on this phone, or type the code in the same mail.`,
+  signup: (email) =>
+    `A code to confirm your account is on its way to ${email}. Type it here, or open the link in the same mail on this phone.`,
+  recovery: (email) =>
+    `A code for setting your password is on its way to ${email}. Type it here with the password you want.`,
+};
+
+const ROUTE_OPTIONS = [
+  { value: 'password', label: 'Password' },
+  { value: 'link', label: 'Email link' },
+] as const satisfies readonly { value: SignInRoute; label: string }[];
+
 const styles = StyleSheet.create({
+  switch: { paddingBottom: spacing.sm },
   route: { paddingTop: spacing.md },
   divided: { borderTopWidth: 1, marginTop: spacing.md },
   note: { paddingTop: spacing.md },

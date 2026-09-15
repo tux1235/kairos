@@ -6,6 +6,7 @@ import {
   Button,
   DefaultAlertsPicker,
   Field,
+  PasswordSheet,
   Segmented,
   SignInSheet,
   Switch,
@@ -17,7 +18,7 @@ import {
   useColour,
   useTheme,
 } from '@kairos/ui';
-import type { WeekStart } from '@kairos/ui';
+import type { SignInMail, SignInRoute, WeekStart } from '@kairos/ui';
 import { useSettings } from '../src/calendar-settings';
 import { useReminders } from '../src/reminder-scheduler';
 import { deviceTimeZone } from '../src/device-time-zone';
@@ -87,9 +88,19 @@ export default function SettingsScreen() {
   // leaving the app for the mail client and coming back, and a sheet that owned it would empty
   // itself on the way out — exactly when it had just been fetched.
   const [signInCode, setSignInCode] = useState('');
-  // Whether a link has gone out on this attempt. Cleared when the sheet closes, because the
-  // strip is about what just happened and not about the account.
-  const [linkSent, setLinkSent] = useState(false);
+  // Which mail has gone out on this attempt, if any. Cleared when the sheet opens again, because
+  // the strip is about what just happened and not about the account.
+  const [mailSent, setMailSent] = useState<SignInMail | null>(null);
+  // Password first (ADR-007): it is what a returning reader on a second device reaches for.
+  const [signInRoute, setSignInRoute] = useState<SignInRoute>('password');
+  // Held here for the address's reason, and dropped the moment a session arrives: a password has
+  // no business outliving the sign-in it was typed for.
+  const [signInPassword, setSignInPassword] = useState('');
+  const [settingPassword, setSettingPassword] = useState(false);
+  const [newPassword, setNewPassword] = useState('');
+  // The Password sheet's own refusal, from its own attempt, so a failure left over from signing
+  // in is never shown on a sheet that did not cause it.
+  const [passwordError, setPasswordError] = useState<string | null>(null);
 
   /**
    * A session closes the sheet and is stated, whichever route produced it (#95).
@@ -115,8 +126,9 @@ export default function SettingsScreen() {
       return;
     }
     setSigningIn(false);
-    setLinkSent(false);
+    setMailSent(null);
     setSignInCode('');
+    setSignInPassword('');
     // An account with no address on it is not a state this project can produce today — every
     // route in is an email one — but the type says it can, and `Signed in as null.` is the
     // reading that would ship if it ever did.
@@ -129,8 +141,21 @@ export default function SettingsScreen() {
    * cleared once read, so the next refusal opens it again.
    */
   const { signIn } = useLocalSearchParams<{ signIn?: string }>();
+
+  /**
+   * Send one of the three mails. The old code belongs to the old mail: leaving it in the row would
+   * invite somebody to redeem a code that has just been superseded and read the refusal as the
+   * new mail not having worked.
+   */
+  function sendMail(mail: SignInMail, send: () => Promise<{ ok: boolean }>) {
+    setMailSent(null);
+    setSignInCode('');
+    void send().then((attempt) => setMailSent(attempt.ok ? mail : null));
+  }
   useEffect(() => {
     if (signIn !== 'refused') return;
+    // A refused link was the link route, and that is where both ways to try again are.
+    setSignInRoute('link');
     setSigningIn(true);
     router.setParams({ signIn: undefined });
   }, [signIn]);
@@ -277,7 +302,7 @@ export default function SettingsScreen() {
             value they already show, and "Signed out" is not a value anybody is pressing to
             change by hand. */}
         <View style={[styles.group, { borderTopColor: colour.border }]}>
-          <Field label="Account" last>
+          <Field label="Account" last={auth.status !== 'signed-in'}>
             {auth.status === 'signed-in' ? (
               <>
                 <Text variant="body" numberOfLines={1} style={styles.account}>
@@ -301,13 +326,32 @@ export default function SettingsScreen() {
                   variant="quiet"
                   disabled={auth.status === 'loading'}
                   onPress={() => {
-                    setLinkSent(false);
+                    setMailSent(null);
                     setSigningIn(true);
                   }}
                 />
               </>
             )}
           </Field>
+          {/* Its own row rather than a third control on the Account row, which already holds an
+              address and Sign out on a 390dp phone. The session cannot say whether the account
+              has a password, so the control says `Set` for both a first one and a change. */}
+          {auth.status === 'signed-in' ? (
+            <Field label="Password" last>
+              <Text variant="body" tone="muted">
+                Sign in on any device
+              </Text>
+              <Button
+                label="Set password"
+                variant="quiet"
+                onPress={() => {
+                  setNewPassword('');
+                  setPasswordError(null);
+                  setSettingPassword(true);
+                }}
+              />
+            </Field>
+          ) : null}
           <Text variant="caption" tone="muted" style={styles.note}>
             {accountNote(auth.status)}
           </Text>
@@ -325,27 +369,63 @@ export default function SettingsScreen() {
       <SignInSheet
         visible={signingIn}
         onDismiss={() => setSigningIn(false)}
+        route={signInRoute}
+        onRouteChange={setSignInRoute}
         email={signInEmail}
         onEmailChange={setSignInEmail}
-        onSendLink={() => {
-          setLinkSent(false);
-          // The old code belongs to the old mail. Leaving it in the row would invite somebody to
-          // press Sign in on a code that has just been superseded and read the refusal as the new
-          // mail not having worked.
+        password={signInPassword}
+        onPasswordChange={setSignInPassword}
+        onSendLink={() => sendMail('link', () => auth.signInWithEmail(signInEmail.trim()))}
+        onCreateAccount={() =>
+          sendMail('signup', () => auth.createAccount(signInEmail, signInPassword))
+        }
+        onForgotPassword={() => {
+          // The password row becomes the new password, and the old one must not be what is in it.
+          setSignInPassword('');
+          sendMail('recovery', () => auth.sendPasswordReset(signInEmail));
+        }}
+        onBackToSignIn={() => {
+          setMailSent(null);
           setSignInCode('');
-          void auth.signInWithEmail(signInEmail.trim()).then((attempt) => setLinkSent(attempt.ok));
         }}
         code={signInCode}
         onCodeChange={setSignInCode}
-        // Neither route closes the sheet itself: a session arriving does, above, whichever way in.
+        // No route closes the sheet itself: a session arriving does, above, whichever way in.
+        onSignIn={() => void auth.signInWithPassword(signInEmail, signInPassword)}
         onVerifyCode={() => void auth.verifyEmailCode(signInEmail.trim(), signInCode)}
+        onResetPassword={() => void auth.resetPassword(signInEmail, signInCode, signInPassword)}
         onGoogle={() => {
-          setLinkSent(false);
+          setMailSent(null);
           void auth.signInWithGoogle();
         }}
-        sent={linkSent}
+        sent={mailSent}
         busy={auth.busy}
         error={auth.error}
+        bottomInset={insets.bottom}
+        topInset={insets.top}
+      />
+
+      <PasswordSheet
+        visible={settingPassword}
+        onDismiss={() => setSettingPassword(false)}
+        email={auth.email ?? ''}
+        password={newPassword}
+        onPasswordChange={setNewPassword}
+        onSave={() =>
+          void auth.setPassword(newPassword).then((attempt) => {
+            if (!attempt.ok) {
+              setPasswordError(attempt.error);
+              return;
+            }
+            setSettingPassword(false);
+            setNewPassword('');
+            say(
+              `Password saved. Sign in with it on any device as ${auth.email ?? 'this account'}.`,
+            );
+          })
+        }
+        busy={auth.busy}
+        error={passwordError}
         bottomInset={insets.bottom}
         topInset={insets.top}
       />

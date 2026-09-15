@@ -92,14 +92,23 @@ describe('a sheet with the keyboard up', () => {
       <SignInSheet
         visible
         onDismiss={() => {}}
+        route="link"
+        onRouteChange={() => {}}
         email="dev@kairos.app"
         onEmailChange={() => {}}
+        password=""
+        onPasswordChange={() => {}}
+        onSignIn={() => {}}
+        onCreateAccount={() => {}}
+        onForgotPassword={() => {}}
+        onResetPassword={() => {}}
+        onBackToSignIn={() => {}}
         onSendLink={() => {}}
         onGoogle={() => {}}
         code=""
         onCodeChange={() => {}}
         onVerifyCode={() => {}}
-        sent
+        sent="link"
         busy={false}
         bottomInset={34}
       />,
