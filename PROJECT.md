@@ -91,7 +91,15 @@ the dogfood build itself — a `preview` APK, not a dev client (which needs Metr
 `eas.json`'s `preview` profile reads the EAS `preview` environment, which **holds
 `EXPO_PUBLIC_SUPABASE_URL`, `_ANON_KEY` (sensitive) and `_POWERSYNC_URL` as of 2026-09-13**, and
 deliberately no `EXPO_PUBLIC_API_URL` since `services/api` is not deployed and nothing the dogfood
-needs reads it. **Next: `eas build -p android --profile preview`, not yet run.** An iOS `preview`
+needs reads it. **The Android dogfood build exists** (owner, 2026-09-15; confirmed against
+`eas build:list`): **`a8dcaf1e-f2b8-4e40-aa32-e545603bb603`**, `preview`, finished 2026-09-13 at
+commit `7e21956`. The earlier note here said the build had not been run; it had. **What it
+carries is nearly everything**: the only code on `main` after `7e21956` is `fc3b660` (the iOS
+Sign In with Apple capability, which changes nothing on Android) and `b27c2b5` (the looping clock
+wheels, 2026-09-15) — every other commit since is documentation. So the week of daily use can
+start on this APK, and what it does **not** have is the wheel loop and the two fixes opened
+2026-09-15 (#95's strip, #97's permission), which are the reason to cut one more `preview` build
+before the week rather than during it. An iOS `preview`
 build needs no `.env` — Dev B needs `kairos_dev` Expo membership, Apple team access, and every
 iPhone registered (`eas device:create`) before the build; [#117](https://github.com/tux1235/kairos/issues/117)'s remaining device
 witnesses (NFR-2 on a `main` build, a concurrent edit, the shared-phone sign-out), which the
