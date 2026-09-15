@@ -36,6 +36,7 @@ import type { Session, SupabaseClient, User } from '@supabase/supabase-js';
 import { deviceTimeZone } from '../device-time-zone';
 import { authCodeFromUrl, authErrorFromUrl, isAuthPopup, redirectUrl } from './callback';
 import { fetchProfile, type UserProfile } from './api';
+import { checkEmailAddress } from './email-address';
 import { supabaseClient } from './supabase';
 
 export type AuthStatus = 'unavailable' | 'loading' | 'signed-out' | 'signed-in';
@@ -295,6 +296,13 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
       setError(null);
       setBusy(true);
       try {
+        // Before the mail, not after: a link sent to `gmial.com` would otherwise be reported as
+        // on its way, and the reader would wait for a mail that has nowhere to arrive.
+        const refused = await checkEmailAddress(address);
+        if (refused !== null) {
+          setError(refused);
+          return { ok: false, error: refused };
+        }
         const { error: failure } = await client.auth.signInWithOtp({
           email: address,
           options: { emailRedirectTo: redirectUrl() },
