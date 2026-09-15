@@ -630,6 +630,11 @@ per row, 220dp tall, with blank padding rows so the first and last values can re
 - **Two columns that make one value face each other** — an hour and its minute, `align: 'end'` and
   `align: 'start'` — so they read as a clock rather than as two lists. A date's three columns are
   each their own field and stay centred.
+- **A column whose values are a cycle has no ends** (`loop`): `00` is the row after `59` and after
+  `23`, because a clock face has no seam and the control that sets one should not either — 23:50
+  from 00:10 is otherwise a reversal and a spin the whole column back. Only the hour and minute
+  columns loop. The date's three and the working day's two have real ends, and a wheel that
+  pretends otherwise is a wheel that can be left resting on a day that does not exist.
 - **Why a wheel and not the stepper it replaced:** stepping was set to the quarter-hour because a
   step has to be worth a press, which made every other minute unreachable and a date three weeks
   out thirty presses away.

@@ -38,6 +38,38 @@ export const WHEEL_PADDING = ((WHEEL_VISIBLE_ITEMS - 1) / 2) * WHEEL_ITEM_HEIGHT
  */
 export const WHEEL_EDGE_OPACITY = 0.5;
 
+/**
+ * Rows of run-up a looping wheel keeps beyond the copy it rests in, at either end.
+ *
+ * A loop is the options over and over, and the illusion holds only while a flick runs out of
+ * momentum before it runs out of rows. 48 rows is 2112dp — nine wheel-heights, more than a hard
+ * throw carries at `decelerationRate="normal"` — and it is bought with rows rendered, so it is
+ * the smallest number that buys the illusion rather than the largest that fits.
+ */
+const LOOP_RUN_UP = 48;
+
+/**
+ * How many copies of the options a looping wheel is made of. Odd, so one of them is the middle.
+ *
+ * Three at least, because the copy it rests in needs one above and one below; more when the
+ * options are too few for a copy to be a spin's worth on its own — an hour wheel of 24 rows is
+ * half the run-up a minute wheel gets from a single copy.
+ */
+export function loopRepeats(count: number): number {
+  if (count === 0) return 1;
+  return 1 + 2 * Math.ceil(LOOP_RUN_UP / count);
+}
+
+/**
+ * The first row of the copy a looping wheel rests in, which is the middle one.
+ *
+ * Every copy reads the same, so the wheel is put back here after each spin and the run-up is
+ * whole again before the next one. `0` for a wheel that does not loop, which has one copy.
+ */
+export function loopHome(count: number, repeats: number): number {
+  return count * ((repeats - 1) / 2);
+}
+
 /** One value on a wheel: what it means, and how it reads. */
 export interface WheelOption {
   value: number;

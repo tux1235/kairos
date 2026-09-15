@@ -12,6 +12,8 @@ import {
   WHEEL_PADDING,
   indexAtOffset,
   indexOfValue,
+  loopHome,
+  loopRepeats,
   offsetForIndex,
 } from './wheel-geometry';
 import type { WheelOption } from './wheel-geometry';
@@ -44,6 +46,15 @@ export interface WheelProps {
    * columns are each their own field and stay centred.
    */
   align?: 'start' | 'center' | 'end';
+  /**
+   * Whether the two ends join, so `00` is the row after `59` and a spin never runs out.
+   *
+   * For a wheel whose values are a **cycle** — the hours of a day, the minutes of an hour — where
+   * stopping dead at one end is an edge the thing being set does not have: crossing midnight
+   * meant reversing and spinning the whole column back. Not for a wheel whose ends are ends: a
+   * bounded range of years, or a working day that has to start before it finishes.
+   */
+  loop?: boolean;
 }
 
 /**
@@ -68,12 +79,27 @@ export interface WheelProps {
  * are the only path for a screen reader, a keyboard, or a switch — and they are what the
  * component's tests press, since jsdom scrolls nothing.
  */
-export function Wheel({ label, options, value, onChange, align = 'center' }: WheelProps) {
+export function Wheel({
+  label,
+  options,
+  value,
+  onChange,
+  align = 'center',
+  loop = false,
+}: WheelProps) {
   const colour = useColour();
   const scroller = useRef<ScrollView>(null);
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
   const offset = useRef(new Animated.Value(0)).current;
-  const index = indexOfValue(options, value);
+
+  // A looping wheel is the same options laid end to end: the middle copy is the one it rests in
+  // and the rest are run-up, so a flick off either end meets more rows rather than the rubber
+  // band. One copy and no run-up is the wheel exactly as it was before.
+  const count = options.length;
+  const repeats = loop ? loopRepeats(count) : 1;
+  const home = loopHome(count, repeats);
+  const rows = repeats === 1 ? options : Array.from({ length: repeats }, () => options).flat();
+  const index = home + indexOfValue(options, value);
 
   // The wheel follows the value it is given, not only the value it was spun to: choosing
   // February moves a day wheel resting on the 31st, and it has to be seen to move.
@@ -115,7 +141,7 @@ export function Wheel({ label, options, value, onChange, align = 'center' }: Whe
           },
         })}
       >
-        {options.map((option, position) => {
+        {rows.map((option, position) => {
           // Distance from the band, in scroll offsets: the row is centred when the wheel rests
           // on its own index, and falls away either side of that.
           const rest = offsetForIndex(position);
@@ -123,10 +149,13 @@ export function Wheel({ label, options, value, onChange, align = 'center' }: Whe
             inputRange: [rest - FADE_DISTANCE, rest, rest + FADE_DISTANCE],
             extrapolate: 'clamp' as const,
           };
+          // Run-up rows are for the finger alone. They are the same values the resting copy
+          // carries, so naming them would give a screen reader thirty-three ways to say `09`.
+          const runUp = position < home || position >= home + count;
 
           return (
             <Animated.View
-              key={option.value}
+              key={position}
               style={{
                 opacity: offset.interpolate({
                   ...range,
@@ -143,15 +172,12 @@ export function Wheel({ label, options, value, onChange, align = 'center' }: Whe
               }}
             >
               <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${label}, ${option.label}`}
-                accessibilityState={{ selected: option.value === value }}
-                aria-selected={option.value === value}
+                {...(runUp ? HIDDEN_ROW : namedRow(label, option, value))}
                 onPress={() => onChange(option.value)}
                 style={[styles.item, ALIGNMENT[align]]}
               >
                 <Text
-                  variant={option.value === value ? 'heading' : 'body'}
+                  variant={!runUp && option.value === value ? 'heading' : 'body'}
                   numeric
                   numberOfLines={1}
                 >
@@ -184,15 +210,35 @@ export function Wheel({ label, options, value, onChange, align = 'center' }: Whe
   );
 
   function commit(y: number) {
-    const next = options[indexAtOffset(y, options.length)];
+    const at = indexAtOffset(y, rows.length);
+    const next = rows[at];
     if (next === undefined) return;
-    scroller.current?.scrollTo({
-      y: offsetForIndex(indexOfValue(options, next.value)),
-      animated: true,
-    });
+    // Back to the resting copy, so the next spin has its run-up again. Within that copy the snap
+    // is the short animated one it always was; a spin that crossed into the run-up is put back
+    // with no animation, because the rows there are these rows and the jump cannot be seen —
+    // where animating it would be a two-thousand-dp flight past everything.
+    const rest = home + (at % count);
+    scroller.current?.scrollTo({ y: offsetForIndex(rest), animated: rest === at });
     if (next.value !== value) onChange(next.value);
   }
 }
+
+/** A row the wheel can be asked for by name. */
+function namedRow(label: string, option: WheelOption, value: number) {
+  return {
+    accessibilityRole: 'button' as const,
+    accessibilityLabel: `${label}, ${option.label}`,
+    accessibilityState: { selected: option.value === value },
+    'aria-selected': option.value === value,
+  };
+}
+
+/** A run-up row: still under the finger, reachable by nothing else. */
+const HIDDEN_ROW = {
+  'aria-hidden': true,
+  accessibilityElementsHidden: true,
+  importantForAccessibility: 'no-hide-descendants' as const,
+};
 
 /** `#RRGGBB` at zero alpha — the far end of a mask, in the same colour so it cannot tint. */
 function transparent(hex: string): string {

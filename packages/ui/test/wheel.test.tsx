@@ -31,6 +31,20 @@ describe('Wheel', () => {
     expect(onChange).toHaveBeenCalledWith(3);
   });
 
+  it('names one row per value however many copies a looping wheel spins through', () => {
+    // A looping wheel is the same options over and over, so that a flick off either end lands
+    // back on the list rather than on the rubber band. Only the copy it rests in is a button:
+    // thirty-three `Three`s would be thirty-three rows for a screen reader to walk, for one value.
+    const onChange = vi.fn();
+    renderBoard(
+      <Wheel label="Start time hour" options={OPTIONS} value={2} onChange={onChange} loop />,
+    );
+
+    expect(screen.getAllByRole('button')).toHaveLength(OPTIONS.length);
+    fireEvent.click(screen.getByRole('button', { name: 'Start time hour, Three' }));
+    expect(onChange).toHaveBeenCalledWith(3);
+  });
+
   it('marks the row it is resting on', () => {
     renderBoard(<Wheel label="Start time hour" options={OPTIONS} value={2} onChange={vi.fn()} />);
 

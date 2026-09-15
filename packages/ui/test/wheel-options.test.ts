@@ -10,6 +10,8 @@ import {
   WHEEL_ITEM_HEIGHT,
   indexAtOffset,
   indexOfValue,
+  loopHome,
+  loopRepeats,
   offsetForIndex,
 } from '../src/components/wheel-geometry';
 import {
@@ -116,5 +118,34 @@ describe('the date wheels', () => {
     // of error as a naive local time: legible, and about a different date.
     expect(dateFieldOrder('en-GB')).toEqual(['day', 'month', 'year']);
     expect(dateFieldOrder('en-US')).toEqual(['month', 'day', 'year']);
+  });
+});
+
+describe('a wheel whose ends join', () => {
+  it('repeats an odd number of times, so one copy has as much run-up above as below', () => {
+    const repeats = loopRepeats(24);
+    const home = loopHome(24, repeats);
+    expect(repeats % 2).toBe(1);
+    expect(24 * repeats - (home + 24)).toBe(home);
+  });
+
+  it('keeps a spin worth of rows either side of the copy it rests in', () => {
+    // A flick has to run out of momentum before it runs out of rows, or the ends stop being
+    // adjacent at exactly the moment a spin was worth doing.
+    expect(loopHome(24, loopRepeats(24))).toBeGreaterThanOrEqual(48);
+    expect(loopHome(60, loopRepeats(60))).toBeGreaterThanOrEqual(48);
+  });
+
+  it('puts 00 in the row after 59, which is the whole point', () => {
+    const repeats = loopRepeats(60);
+    const rows = 60 * repeats;
+    const last = loopHome(60, repeats) + 59;
+    expect(indexAtOffset(offsetForIndex(last), rows) % 60).toBe(59);
+    expect(indexAtOffset(offsetForIndex(last + 1), rows) % 60).toBe(0);
+  });
+
+  it('is one copy and no run-up when a wheel does not loop', () => {
+    expect(loopRepeats(0)).toBe(1);
+    expect(loopHome(24, 1)).toBe(0);
   });
 });

@@ -30,6 +30,11 @@ export interface TimeWheelProps {
  * The colon is the reason they read as one. It is the still point: the digits spin past it and it
  * does not move, which is what a clock looks like. Two centred columns on a 390dp phone put an
  * hour and its own minute 300dp apart with nothing between them — two readings, not one time.
+ *
+ * **Both columns loop**, because both are cycles and neither has an end: `00` follows `59` and
+ * `00` follows `23`, so setting 23:50 from 00:10 is a nudge in the direction it is going rather
+ * than a reversal and a spin the whole length of the column back. A clock face has no seam and
+ * neither should the control that sets one.
  */
 export function TimeWheel({ label, value, onChange, locale }: TimeWheelProps) {
   return (
@@ -40,6 +45,7 @@ export function TimeWheel({ label, value, onChange, locale }: TimeWheelProps) {
         value={value.hour}
         onChange={(hour) => onChange({ ...value, hour })}
         align="end"
+        loop
       />
       <WheelSeparator label=":" />
       <Wheel
@@ -48,6 +54,7 @@ export function TimeWheel({ label, value, onChange, locale }: TimeWheelProps) {
         value={value.minute}
         onChange={(minute) => onChange({ ...value, minute })}
         align="start"
+        loop
       />
     </WheelGroup>
   );
