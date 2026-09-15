@@ -358,6 +358,18 @@ drives it. Device pass: watch it flip with airplane mode.
 different account after the first sign-in. Fixed and merged (2026-09-13), device-confirmed:** `signInWithOAuth` now
 passes `prompt: select_account`. Device pass: the chooser appears after a sign-out.
 
+**`[P2][FR-4]` The clock wheels' ends now join (2026-09-15, owner's request on the first iOS
+build).** `00` is the row after `59` and after `23`, so setting 23:50 from 00:10 is a nudge rather
+than a reversal and a spin the whole column back. `Wheel` gained a `loop` prop: the options are
+laid end to end an odd number of times, the middle copy is the one it rests in, and every settle
+puts it back there un-animated — the rows are the same rows, so the jump cannot be seen. Only the
+resting copy is named, or a screen reader would have five ways to say `09`. **Set on the hour and
+minute columns only** — the date's three and `WorkingHoursPicker`'s two have real ends (a bounded
+year window; a working day that must start before it finishes). `wheel-geometry.ts` holds the
+arithmetic and `wheel-options.test.ts` asserts it; `packages/ui` 489 green, mobile 354. **Device
+pass: section 5 gained a line** — a looping minute column renders 180 rows where it rendered 60,
+and NFR-1 is the thing that would notice.
+
 **The app icon landed 2026-09-10** — a K drawn as a tensegrity joint, rendered from
 `apps/mobile/scripts/build-icons.mjs` (`pnpm icons`) rather than stored as an uneditable asset,
 and wired into `app.json` for all three targets. **The notification icon is closed — the owner
@@ -1299,6 +1311,11 @@ defaulting to 6 MB, no override in this repo). Not worth a device pass to settle
       `#54` and `#55` into the bargain.
 - [x] **60fps** view switching and scrolling — run 3, on the 40-appointment day rather than the
       seed.
+- [ ] **The clock wheels still spin at 60fps now their ends join** (2026-09-15): a looping column
+      is its options over and over, so the minute wheel mounts 180 rows where it mounted 60 and
+      the hour wheel 120 where it mounted 24. Open the editor's start and end pickers, flick each
+      column hard, and watch that `59` runs into `00` with no seam and no stutter. Run 3's numbers
+      predate this.
 
 ### ~~6. Never covered by anything, here or in CI~~ — clear on run 1 (2026-09-09)
 
