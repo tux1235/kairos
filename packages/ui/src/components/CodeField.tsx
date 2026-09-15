@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Platform, StyleSheet, Text as NativeText, TextInput, View } from 'react-native';
+import { useRef, useState } from 'react';
+import { Platform, Pressable, StyleSheet, Text as NativeText, TextInput, View } from 'react-native';
 import type { TextStyle } from 'react-native';
 import { useColour } from '../theme';
 import { spacing, typography } from '../tokens';
@@ -32,7 +32,12 @@ export interface CodeFieldProps {
  * **One real field under drawn slots, not one field per digit.** The number pad, the phone's
  * `one-time-code` offer of the digits it just saw arrive, a paste of the whole code, and a screen
  * reader hearing one field all belong to a single input — split across eight they each break. So
- * the input lies over the row with its own ink cleared, and the slots underneath say what it holds.
+ * the input lies over the row, invisible, and the slots underneath say what it holds.
+ *
+ * **Invisible is opacity, not a transparent text colour.** Android's keyboard draws the text it is
+ * still composing in its own ink, so on the dogfood phone every digit showed twice — the slot's and
+ * a black one behind it. An input at zero opacity draws nothing at all. iOS does not hit-test a view
+ * that clear, so the row itself focuses the input on a tap.
  *
  * An empty slot is an underscore in muted ink, which is what marks the row out as somewhere to
  * type and how much of it there is. The next slot to fill takes the cord while the field has
@@ -41,9 +46,10 @@ export interface CodeFieldProps {
 export function CodeField({ label, value, onChange, length, testID }: CodeFieldProps) {
   const colour = useColour();
   const [focused, setFocused] = useState(false);
+  const input = useRef<TextInput>(null);
 
   return (
-    <View style={styles.row}>
+    <Pressable accessible={false} onPress={() => input.current?.focus()} style={styles.row}>
       <View testID={testID} aria-hidden style={styles.slots}>
         {Array.from({ length }, (_, index) => {
           const digit = value[index];
@@ -66,6 +72,7 @@ export function CodeField({ label, value, onChange, length, testID }: CodeFieldP
         })}
       </View>
       <TextInput
+        ref={input}
         accessibilityLabel={label}
         value={value}
         onChangeText={(typed) => onChange(typed.replace(/\D/g, '').slice(0, length))}
@@ -79,7 +86,7 @@ export function CodeField({ label, value, onChange, length, testID }: CodeFieldP
         selectionColor="transparent"
         style={[StyleSheet.absoluteFill, styles.input]}
       />
-    </View>
+    </Pressable>
   );
 }
 
@@ -87,5 +94,5 @@ const styles = StyleSheet.create({
   row: { flex: 1, minHeight: 44, justifyContent: 'center' },
   slots: { flexDirection: 'row', gap: spacing.sm },
   slot: { ...typography.title, flex: 1, maxWidth: 40, textAlign: 'center' },
-  input: { color: 'transparent', ...typography.title },
+  input: { opacity: 0, ...typography.title },
 });
