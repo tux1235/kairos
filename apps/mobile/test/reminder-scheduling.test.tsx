@@ -119,6 +119,26 @@ describe('without permission', () => {
     await waitFor(() => expect(notificationState.cancels).toBeGreaterThan(0));
     expect(notificationState.asked).toBe(false);
   });
+
+  it('reads the answer again on every resume, because the OS can change it (#97)', async () => {
+    // The editor can now send somebody to the phone's own notification settings — the one way
+    // out of a permission the OS will not ask about again. Read once on mount, a reader who
+    // granted it there and came back would find the app still saying their alerts will not be
+    // delivered, with nothing short of a restart to correct it.
+    notificationState.permission = { granted: false, canAskAgain: false };
+    launch([soon()]);
+    await waitFor(() => expect(notificationState.cancels).toBeGreaterThan(0));
+    expect(pending()).toEqual([]);
+
+    notificationState.permission = { granted: true, canAskAgain: false };
+    // What `AppState` is on this target: `react-native-web` reports `active` from the document's
+    // own visibility, and this is the event it listens to.
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    await waitFor(() => expect(pending().length).toBeGreaterThan(0));
+    // Still never asked: a resume reads, it does not prompt.
+    expect(notificationState.asked).toBe(false);
+  });
 });
 
 describe('with permission', () => {

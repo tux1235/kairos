@@ -162,6 +162,14 @@ export interface NotificationsApi {
   readPermission: () => Promise<ReminderPermission>;
   /** Ask. Returns what the OS decided, which may still be `denied`. */
   requestPermission: () => Promise<ReminderPermission>;
+  /**
+   * Open the phone's own notification settings for this app (#97).
+   *
+   * The one way out of `denied`: once `canAskAgain` is false the OS will not show its prompt
+   * again on the app's behalf, so a control offering to ask would be a control that does
+   * nothing. This one hands the reader to the screen that can still change the answer.
+   */
+  openNotificationSettings: () => Promise<void>;
   /** Cancel everything pending and lay this plan down in its place. */
   replaceScheduled: (reminders: readonly PlannedReminder[]) => Promise<void>;
   /**

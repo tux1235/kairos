@@ -749,6 +749,98 @@ describe('an alarm rather than a notification (#49)', () => {
   });
 });
 
+describe('being told, and the permission the phone holds (#97)', () => {
+  const SENTENCE = "This phone won't deliver alerts for Kairos. The ones you set here are kept.";
+
+  it('draws the controls whatever the phone says, because denying degrades delivery', () => {
+    // The finding: with notifications denied the alarm setting could not be reached at all, so
+    // somebody who denied, set nothing, and granted it later ended with no alarm and no way to
+    // have known.
+    open(newDraft(), { notifying: 'denied' });
+
+    fireEvent.click(reading('Alerts', 'None'));
+    expect(screen.getByRole('checkbox', { name: 'Alerts, 10 minutes before' })).toBeTruthy();
+    expect(screen.getByRole('switch', { name: 'Alarm' })).toBeTruthy();
+  });
+
+  it('asks the phone the moment the event starts asking to be told', () => {
+    const onAskedToBeTold = vi.fn();
+    open(newDraft(), { notifying: 'undetermined', onAskedToBeTold });
+
+    fireEvent.click(reading('Alerts', 'None'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Alerts, 30 minutes before' }));
+
+    expect(onAskedToBeTold).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks on the alarm too, which is the same event asking to be told', () => {
+    const onAskedToBeTold = vi.fn();
+    open(newDraft(), { notifying: 'undetermined', onAskedToBeTold });
+
+    fireEvent.click(reading('Alerts', 'None'));
+    fireEvent.click(screen.getByRole('switch', { name: 'Alarm' }));
+
+    expect(onAskedToBeTold).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not ask again for a second alert, which is not a second question', () => {
+    const onAskedToBeTold = vi.fn();
+    open({ ...newDraft(), alerts: [10] }, { notifying: 'undetermined', onAskedToBeTold });
+
+    fireEvent.click(reading('Alerts', '10 minutes before'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Alerts, 30 minutes before' }));
+
+    expect(onAskedToBeTold).not.toHaveBeenCalled();
+  });
+
+  it('says so where the phone will not be asked again, and offers the one way out', () => {
+    const onOpenNotificationSettings = vi.fn();
+    open({ ...newDraft(), alerts: [10] }, { notifying: 'denied', onOpenNotificationSettings });
+
+    expect(screen.getByText(SENTENCE)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Open settings' }));
+    expect(onOpenNotificationSettings).toHaveBeenCalledTimes(1);
+  });
+
+  it('says nothing while the event is asking for nothing', () => {
+    // A draft with no alerts on a phone with notifications off is not a problem, and a sheet
+    // that said so every time it opened is a sheet nobody reads the strip of.
+    open(newDraft(), { notifying: 'denied' });
+
+    expect(screen.queryByText(SENTENCE)).toBeNull();
+  });
+
+  it('says nothing while the prompt is still to come', () => {
+    open({ ...newDraft(), alerts: [10] }, { notifying: 'undetermined' });
+
+    expect(screen.queryByText(SENTENCE)).toBeNull();
+  });
+
+  it('says nothing on a target that has no notifications to permit', () => {
+    // The web one. Settings already says alerts are kept with the event and delivered on the
+    // phone, and that is a fact about the target rather than about this event.
+    open({ ...newDraft(), alerts: [10] }, { notifying: 'unsupported' });
+
+    expect(screen.queryByText(SENTENCE)).toBeNull();
+  });
+
+  it('lets the undo have the slot first, because it is the one with a deadline', () => {
+    // The parse has to be handed back the way a caller would, or the sheet is still showing the
+    // draft it was given and the offer has already retired itself.
+    const props = openFor(
+      { ...newDraft(), alerts: [10], title: 'standup tomorrow 3pm' },
+      { notifying: 'denied', now: () => SEP_10 + 9 * 60 * MINUTE },
+    );
+    expect(screen.getByText(SENTENCE)).toBeTruthy();
+
+    fireEvent.blur(screen.getByLabelText('Title'));
+    props.rerender(props.onChange.mock.calls[0]![0] as EventDraft);
+
+    expect(screen.getByText('Title read as a sentence.')).toBeTruthy();
+    expect(screen.queryByText(SENTENCE)).toBeNull();
+  });
+});
+
 describe('repeating (FR-5)', () => {
   /** Rows of the repeat plane, by what they read. */
   function choice(name: string): HTMLElement {

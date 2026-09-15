@@ -99,6 +99,17 @@ export const notifications: NotificationsApi = {
     return statusOf(await Notifications.requestPermissionsAsync());
   },
 
+  /**
+   * The app's own row in the phone's notification settings (#97).
+   *
+   * `Linking.openSettings()` rather than an Android-only intent: both platforms have this screen
+   * and both reach it the same way, and the one case it does not cover — the browser — has its
+   * own file. It is the only route left once `canAskAgain` is false.
+   */
+  async openNotificationSettings() {
+    await Linking.openSettings();
+  },
+
   // Android alone. iOS files notifications by category rather than channel and has no screen
   // like this one; the browser has neither. Read by the Settings screen, which does not offer a
   // row it cannot deliver.

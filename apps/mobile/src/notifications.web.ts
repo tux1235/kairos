@@ -16,6 +16,9 @@ import type { NotificationsApi } from './reminders';
 export const notifications: NotificationsApi = {
   readPermission: async () => 'unsupported',
   requestPermission: async () => 'unsupported',
+  // Nothing to open: the browser has no per-app notification screen this app could send anyone
+  // to, and nothing here would be delivered if it had.
+  openNotificationSettings: async () => {},
   // Not a throw and not a warning: this is the ordinary state of the web target, and the alerts
   // themselves are still saved on the event. Nothing has gone wrong.
   replaceScheduled: async () => {},

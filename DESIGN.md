@@ -865,6 +865,32 @@ cancel-and-replace scheduler requires. The other route to an alarm-app _experien
 full-screen intent, whose permission Google grants by default only to calling and alarm apps and
 revokes from calendars. Silence was chosen over both.
 
+**The permission never hides a control** (#97). With notifications denied, the alarm setting used
+to be unreachable altogether — so somebody who denied it, set nothing because there was nothing to
+set, and granted it later ended with no alarm and no way to have known. **Denying degrades the
+delivery, not the preference**: the controls are drawn whatever the phone says, and the flag is
+stored either way. It is the same argument `canAlarm` already makes for a platform that cannot
+sound an alarm, applied to the one thing that _can_ change while the app is open.
+
+**Turning one on is what asks.** The first alert on an empty set, or the alarm going on, is this
+event starting to ask to be told, and that is the moment the OS prompt is worth spending — not the
+app's launch, where nobody has asked for anything yet. It fires on the crossing and not on every
+change, because a second alert is not a second question. The alarm and the alerts go through one
+path, because an event asking for an alarm and an event asking for an alert are the same fact.
+
+**Where the OS will not ask again, the sheet says so and offers the one way out.** `denied` with
+`canAskAgain` false means an Allow button would be a control that does nothing, so the editor's
+notice slot carries `This phone won't deliver alerts for Kairos. The ones you set here are kept.`
+with `Open settings`. It is the **quiet** configuration, not `danger`: nothing failed and nothing
+is lost — the alerts are set, stored, and delivered the day the phone is willing, which is what
+the second sentence is for, the same way the refused-connection strip says its changes are kept.
+Red would teach the reader to see the ink as alarm and then be wrong about their own setting. It
+is stated only while the event is actually asking for something, and never on `undetermined`,
+where the prompt is already the answer. **The undo has the slot first while it lives** — it is the
+one of the two with a deadline, and this one is a standing state still there on the next render.
+The permission is re-read on every resume, so a reader who grants it on that screen and comes back
+finds the sentence gone rather than having to restart the app.
+
 **A silent alarm is a promise the word does not make, so the interface has to say so** — see the
 Settings screen below. This is the one place in Kairos where a control's own name works against
 it, and the answer is to state the behaviour rather than to rename the feature: what the switch

@@ -344,9 +344,21 @@ is what confirms it, which is Impeccable's and belongs with the refused-link gap
 register. [#96](https://github.com/tux1235/kairos/issues/96) — the keyboard covered the sign-in sheet.
 **Fixed and merged (2026-09-13), through Impeccable, device-confirmed:** `Sheet` rides the keyboard, only the form
 yields, the notice and footer stay pinned, and the 85% cap gives way above the keys (`topInset`
-now wired to the editor and sign-in). jsdom-tested; the device pass must still witness it. [#97](https://github.com/tux1235/kairos/issues/97) — the alarm control is unreachable
-when notifications are denied, and the owner's own reading is that an alarm which now only
-vibrates may not be a distinct choice worth offering.
+now wired to the editor and sign-in). jsdom-tested; the device pass must still witness it. [#97](https://github.com/tux1235/kairos/issues/97) — **both criteria are now met
+(2026-09-15, through Impeccable).** Criterion 2 closed 2026-09-13 (the alarm stays; on vibrates,
+off leaves the alerts' sound). Criterion 1 closed now, on the owner's instruction that the control
+be present and that ticking it be what asks: **the permission never hides a control** — denying
+degrades the delivery, not the preference, and the flag is stored either way. The first alert on
+an empty set or the alarm going on fires `onAskedToBeTold`, which the screens wire to
+`reminders.request`; it fires on the **crossing**, not on every change, because a second alert is
+not a second question. Where the OS will not ask again (`denied`), the editor's notice slot
+carries `This phone won't deliver alerts for Kairos. The ones you set here are kept.` with
+`Open settings` — **quiet ink, not `danger`**, because nothing failed and nothing is lost. The
+undo keeps the slot ahead of it while it lives, being the one with a deadline. **The permission is
+now re-read on every resume** (`AppState`), which the feature needs: read once on mount, a reader
+who granted it on that settings screen and came back would find the app still refusing, with
+nothing short of a restart to correct it. New: `notifications.openNotificationSettings`
+(`Linking.openSettings`, a no-op on web). 10 new tests; `packages/ui` 498, mobile 355.
 
 **`[P2][FR-1]` [#113](https://github.com/tux1235/kairos/issues/113) — Settings' Data source row
 always said "nothing is synced yet". Fixed and merged (#114, 2026-09-13), through Impeccable:** the row now
