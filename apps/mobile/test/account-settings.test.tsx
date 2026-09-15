@@ -137,10 +137,11 @@ function renderSettings(client: SupabaseClient | null) {
 const button = (name: string) => screen.getByRole('button', { name });
 const emailInput = () => screen.getByLabelText('Email address') as HTMLInputElement;
 
-/** Open the sheet and switch to the link route; it opens on the password one (ADR-007). */
-function openLinkRoute() {
+/** Open the sheet and ask for a sign-in code for `address` instead of a password. */
+function emailMeACode(address: string) {
   fireEvent.click(button('Sign in'));
-  fireEvent.click(screen.getByText('Email link'));
+  fireEvent.change(emailInput(), { target: { value: address } });
+  fireEvent.click(button('Email me a code'));
 }
 
 // Every domain these tests type has a mail server. The check before a link goes out asks DNS
@@ -211,36 +212,32 @@ describe('the account row', () => {
 });
 
 describe('the sign-in sheet', () => {
-  it('opens from the row on the password route, with the link and Google one tap away', () => {
+  it('opens from the row on signing in, with a code and Google one tap away', () => {
     renderSettings(fakeSupabase().client);
 
     fireEvent.click(button('Sign in'));
 
     expect(emailInput()).toBeTruthy();
     expect(button('Sign in with password')).toBeTruthy();
+    expect(button('Email me a code')).toBeTruthy();
     expect(button('Continue with Google')).toBeTruthy();
-
-    fireEvent.click(screen.getByText('Email link'));
-    expect(button('Send a sign-in link')).toBeTruthy();
   });
 
-  it('will not send a link to nowhere', () => {
+  it('will not send a code to nowhere', () => {
     renderSettings(fakeSupabase().client);
 
-    openLinkRoute();
+    fireEvent.click(button('Sign in'));
 
     // Nothing typed, nothing to send to. The Google route is unaffected — it needs no address.
-    expect(button('Send a sign-in link').getAttribute('aria-disabled')).toBe('true');
+    expect(button('Email me a code').getAttribute('aria-disabled')).toBe('true');
     expect(button('Continue with Google').getAttribute('aria-disabled')).not.toBe('true');
   });
 
-  it('sends the link to the address that was typed, and says where it went', async () => {
+  it('sends the mail to the address that was typed, and says where it went', async () => {
     const project = fakeSupabase();
     renderSettings(project.client);
 
-    openLinkRoute();
-    fireEvent.change(emailInput(), { target: { value: 'dev@kairos.app' } });
-    fireEvent.click(button('Send a sign-in link'));
+    emailMeACode('dev@kairos.app');
 
     await waitFor(() => expect(project.calls.otp).toEqual(['dev@kairos.app']));
     // The strip names the address: the commonest failure of a magic link is that it went
@@ -257,9 +254,7 @@ describe('the sign-in sheet', () => {
     const project = fakeSupabase();
     renderSettings(project.client);
 
-    openLinkRoute();
-    fireEvent.change(emailInput(), { target: { value: 'dev@gmial.con' } });
-    fireEvent.click(button('Send a sign-in link'));
+    emailMeACode('dev@gmial.con');
 
     expect(await screen.findByText(/Nothing at gmial\.con can receive mail/)).toBeTruthy();
     expect(project.calls.otp).toEqual([]);
@@ -305,9 +300,7 @@ describe('the sign-in sheet', () => {
 describe('signing in with the code instead of the link', () => {
   /** Open the sheet, type an address, and send — the state the code row appears in. */
   async function sendLink(project: ReturnType<typeof fakeSupabase>) {
-    openLinkRoute();
-    fireEvent.change(emailInput(), { target: { value: 'dev@kairos.app' } });
-    fireEvent.click(button('Send a sign-in link'));
+    emailMeACode('dev@kairos.app');
     await waitFor(() => expect(project.calls.otp).toEqual(['dev@kairos.app']));
     return screen.getByLabelText('Sign-in code') as HTMLInputElement;
   }
@@ -357,7 +350,7 @@ describe('signing in with the code instead of the link', () => {
     expect(screen.getByLabelText('Sign-in code')).toBeTruthy();
   });
 
-  it('clears a spent code when another link is sent', async () => {
+  it('clears a spent code when another one is sent', async () => {
     // The old code belongs to the old mail. Left in the row, it invites a press that answers with
     // a refusal the reader will read as the *new* mail not having worked.
     const project = fakeSupabase();
@@ -365,7 +358,7 @@ describe('signing in with the code instead of the link', () => {
     const code = await sendLink(project);
     fireEvent.change(code, { target: { value: '12345678' } });
 
-    fireEvent.click(button('Send another link'));
+    fireEvent.click(button('Send another code'));
 
     await waitFor(() => expect(project.calls.otp).toHaveLength(2));
     expect((screen.getByLabelText('Sign-in code') as HTMLInputElement).value).toBe('');
@@ -380,8 +373,11 @@ describe('signing in with the code instead of the link', () => {
 describe('signing in with a password', () => {
   const passwordInput = (name = 'Password') => screen.getByLabelText(name) as HTMLInputElement;
 
-  function fillIn(password: string) {
+  function fillIn(password: string, side: 'Sign in' | 'Create account' = 'Sign in') {
     fireEvent.click(button('Sign in'));
+    if (side === 'Create account') {
+      fireEvent.click(screen.getByRole('tab', { name: 'Create account' }));
+    }
     fireEvent.change(emailInput(), { target: { value: 'dev@kairos.app' } });
     fireEvent.change(passwordInput(), { target: { value: password } });
   }
@@ -405,9 +401,9 @@ describe('signing in with a password', () => {
   it('grows the code row after creating an account, and confirms with it', async () => {
     const project = fakeSupabase();
     renderSettings(project.client);
-    fillIn('hunter22');
+    fillIn('hunter22', 'Create account');
 
-    fireEvent.click(button('Create an account'));
+    fireEvent.click(button('Create account'));
 
     await waitFor(() => expect(project.calls.signUps).toEqual(['dev@kairos.app']));
     expect(await screen.findByText(/code to confirm your account/)).toBeTruthy();
@@ -426,7 +422,7 @@ describe('signing in with a password', () => {
     renderSettings(project.client);
     fillIn('forgotten');
 
-    fireEvent.click(button('Forgot or never set a password?'));
+    fireEvent.click(button('Forgot password?'));
 
     await waitFor(() => expect(project.calls.resets).toEqual(['dev@kairos.app']));
     // Emptied, so the old guess is not what gets set as the new password.
@@ -566,8 +562,9 @@ describe('when a sign-in lands', () => {
     );
 
     expect(await screen.findByText('Email link is invalid or has expired')).toBeTruthy();
-    // Both ways to try again are on the sheet it reopened.
-    expect(button('Send a sign-in link')).toBeTruthy();
+    // Both ways to try again are on the sheet it reopened: the code from the same mail, or another.
+    expect(screen.getByLabelText('Sign-in code')).toBeTruthy();
+    expect(button('Send another code')).toBeTruthy();
     expect(button('Continue with Google')).toBeTruthy();
     // And the request is spent, so the next refusal can open it again.
     expect(navigation().setParams).toHaveBeenCalledWith({ signIn: undefined });

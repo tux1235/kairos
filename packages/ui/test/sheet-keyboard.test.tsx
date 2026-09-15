@@ -92,7 +92,7 @@ describe('a sheet with the keyboard up', () => {
       <SignInSheet
         visible
         onDismiss={() => {}}
-        route="link"
+        route="signin"
         onRouteChange={() => {}}
         email="dev@kairos.app"
         onEmailChange={() => {}}
@@ -133,7 +133,7 @@ describe('a sheet with the keyboard up', () => {
 
     // The code row is typed into with the mail open in another app, so it must survive the lift.
     expect(screen.getByLabelText('Sign-in code')).toBeTruthy();
-    expect(screen.getByText(/A sign-in link is on its way/)).toBeTruthy();
+    expect(screen.getByText(/A sign-in code is on its way/)).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeTruthy();
   });
 
