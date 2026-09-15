@@ -6,7 +6,12 @@ import { useColour } from '../theme';
 import { useReducedMotion } from '../motion';
 import { PRESS_SCALE, pressSpring, radius, spacing, wash } from '../tokens';
 
-export type ButtonVariant = 'primary' | 'quiet' | 'danger';
+/**
+ * `plain` is the way round rather than a member: `Forgot password?` under a sign-in plate. It has
+ * the same 44dp target and press, and no outline, so a row of them does not read as more choices
+ * of the same weight as the action above.
+ */
+export type ButtonVariant = 'primary' | 'quiet' | 'danger' | 'plain';
 
 /**
  * A button that carries a drawn arm instead of a word: the two pager controls, and nothing else.
@@ -73,6 +78,7 @@ export function Button({
   const [pressed, setPressed] = useState(false);
   const primary = variant === 'primary';
   const danger = variant === 'danger';
+  const plain = variant === 'plain';
   const ink = disabled
     ? colour.textMuted
     : primary
@@ -117,13 +123,15 @@ export function Button({
               : pressed
                 ? colour.surfaceMuted
                 : 'transparent',
-          borderColor: disabled
-            ? colour.border
-            : primary
-              ? 'transparent'
-              : danger
-                ? colour.danger
-                : colour.border,
+          borderColor: plain
+            ? 'transparent'
+            : disabled
+              ? colour.border
+              : primary
+                ? 'transparent'
+                : danger
+                  ? colour.danger
+                  : colour.border,
           transform: [
             { scale: load.interpolate({ inputRange: [0, 1], outputRange: [1, PRESS_SCALE] }) },
           ],

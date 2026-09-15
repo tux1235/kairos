@@ -412,6 +412,9 @@ than two that happen to look alike.
 - **Quiet:** an unloaded member — the same shape drawn as a hairline outline, because a member
   carrying nothing is still a member.
 - **Danger:** that outline in `danger` ink. Never a filled red plate.
+- **Plain:** the way round, not a member — no outline, the same 44dp target and press. Only under a
+  loaded plate, for the lesser actions beside it (`Forgot password?`), so a row of them does not read
+  as more choices of the plate's weight.
 - **Pressed:** ground moves to `fieldPressed`, and the whole control scales to `PRESS_SCALE`
   (0.96) on a **spring** (`stiffness: 420, damping: 18, mass: 0.7`) that overshoots its rest
   length before settling, inside 200ms. **This is the world's signature and the only spring in
@@ -505,51 +508,33 @@ sheet with a field in it (the editor already has three) inherits it.
 
 The sheet that signs somebody in (FR-1), reached from the Settings account row.
 
-**Password joined as a third route (ADR-007, 2026-09-15), and a switch chooses between the two
-that start from an address.** `Password | Email link` is a `Segmented` under the title, with
-Password first because it is what a returning reader on a second device reaches for. Google sits
-below the hairline on both sides of the switch, so switching never hides a way in. The password
-side is one column of quiet members ordered by how often each is wanted: `Sign in with password`,
-`Create an account`, `Forgot or never set a password?`. None is a plate, for the reason the
-paragraph below gives. The password row ends in a quiet `Show`/`Hide` (`PasswordField`), a
-word rather than an eye because this world has no icon set. The reveal resets every time the
-sheet is opened.
+**The switch says what the reader is doing, not how** (owner, 2026-09-16, from the dogfood build).
+The first password design switched `Password | Email link` and put `Sign in with password`,
+`Create an account` and `Forgot or never set a password?` under one form as three equal quiet
+outlines, with Google a fourth below them. On the phone it read as crowded, and signing in and
+signing up sharing one form was the confusing part. Now `Sign in | Create account` is the
+`Segmented` under the title `ACCOUNT`, and **each side loads exactly one plate**: the action its
+form exists for — `Sign in with password`, `Create account`, `Continue with this code`, or
+`Set password and sign in`. The ways round sit beneath it as `plain` buttons, side by side and
+wrapping on a narrow phone: `Forgot password?` and `Email me a code` on the sign-in side.
+Google stays a quiet outline below a hairline on both sides, so switching never hides a way in and
+the plate never lands on a provider. The caption shrank to one sentence:
+`Without an account, the calendar stays on this device.` The password row ends in a quiet
+`Show`/`Hide` (`PasswordField`), a word rather than an eye because this world has no icon set.
 
-**A reset is the one state that changes a row's meaning.** While its code is out, the password row
-becomes `NEW PASSWORD` and moves below the code (which arrives first), and `Sign in with password`
-and `Create an account` step aside for `Set password and sign in`, `Send another code` and
-`Back to sign in`, because both would read that row as the old password. A new account's
-confirmation just grows the code row under the password, like a link does. The same
-reset mail is how an account made by link or Google gets its first password; Settings' `PASSWORD`
-row (`PasswordSheet`: one field with `Show`, no confirm field, since `Show` does that job better)
-sets or changes it while signed in.
-
-The paragraphs below were written when email and Google were the only two routes. They still hold
-for the link side of the switch.
-
-**Two routes, and neither is the recommended one.** Email is first because it works for a person
-with no Google account, not because it is preferred — so both are **quiet members** separated by
-an ordinary hairline, and the loaded plate this world reserves for the primary action appears
-nowhere on it. A plate under one of them would claim Kairos knows which way in is right, which it
-does not: the routes cost the same, and Apple — whose provider is already configured — joins the
-row without the composition changing. The hairline is the point as much as the absent plate is: a
-2dp rod would say the thing below it is a different kind of answer, the way `AlertList` closes
-`None` off from the offsets, and these two are peers.
+**A mail swaps rows rather than growing a column of buttons.** `Email me a code` sends at once
+(the address is the only thing it needs) and the sign-in side becomes `CODE FROM THE MAIL` with
+`Continue with this code`, `Send another code` and `Use a password`. A reset shows the code, then
+`NEW PASSWORD` (the code arrives first), with `Send another code` and `Back to sign in`. On the
+create side, the confirmation grows the code row under the password the account was made with.
+A refused link reopens the sheet on the code row, because the code from that same mail is the
+likeliest way through. An account made by code or Google gets its first password from
+`Forgot password?`, or from Settings' `PASSWORD` row (`PasswordSheet`: one field with `Show`, no
+confirm field, since `Show` does that job better).
 
 **It is a sheet because signing in is a self-contained task**, which is what this world's
 modality is for. It is also the only construction that keeps a text input, two actions and a
 transient "check your mail" state off a Settings screen whose every other row is a reading.
-
-**The mail carries a link and a code, and the sheet grew a row for the code once the link proved
-not to be enough.** A link is several things agreeing — the mail client opening the right browser,
-the browser still holding the PKCE verifier, the scheme reaching this app — and some providers
-spend it on a scanner before the reader ever sees it. So `CODE FROM THE MAIL` appears under
-`EMAIL` the moment a mail goes out, with `Continue with this code` beneath it, and everything that
-was already on the sheet stays exactly where it was. **A second step was the obvious shape and the
-wrong one:** it would hide the Google route in the middle of a task on a sheet whose whole argument
-is that the routes are peers, and put a mistyped address behind a Back. The hairline still divides
-the two routes, so the code row reads as the tail of the email one rather than as a third peer —
-which is what it is.
 
 **The code is eight drawn slots over one real field** (owner, 2026-09-15, from the dogfood build).
 The first design was one bare field with no placeholder, on the argument that the length is a

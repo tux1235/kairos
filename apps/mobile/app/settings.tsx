@@ -91,8 +91,8 @@ export default function SettingsScreen() {
   // Which mail has gone out on this attempt, if any. Cleared when the sheet opens again, because
   // the strip is about what just happened and not about the account.
   const [mailSent, setMailSent] = useState<SignInMail | null>(null);
-  // Password first (ADR-007): it is what a returning reader on a second device reaches for.
-  const [signInRoute, setSignInRoute] = useState<SignInRoute>('password');
+  // Sign in first: it is what a returning reader on a second device reaches for.
+  const [signInRoute, setSignInRoute] = useState<SignInRoute>('signin');
   // Held here for the address's reason, and dropped the moment a session arrives: a password has
   // no business outliving the sign-in it was typed for.
   const [signInPassword, setSignInPassword] = useState('');
@@ -154,8 +154,10 @@ export default function SettingsScreen() {
   }
   useEffect(() => {
     if (signIn !== 'refused') return;
-    // A refused link was the link route, and that is where both ways to try again are.
-    setSignInRoute('link');
+    // A refused link came from a sign-in mail, and its code row is where both ways to try again
+    // are: the code from the same mail, or another one.
+    setSignInRoute('signin');
+    setMailSent('link');
     setSigningIn(true);
     router.setParams({ signIn: undefined });
   }, [signIn]);
