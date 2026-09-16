@@ -9,9 +9,13 @@ developers.
 
 A second entry point exporting only `seed.ts` (`seedUser`/`seedCalendars`/`seedEvents`) — no
 `node:fs`, unlike the root export, which pulls in `migration-runner.ts`/`migrations-dir.ts` and
-so cannot be bundled by Metro. Use it wherever the seed data is wanted outside a Node process
-(`apps/mobile/src/fixtures/calendar.ts` currently hand-copies these values instead, which is the
-drift risk this subpath exists to close).
+so cannot be bundled by Metro. Use it wherever the seed data is wanted outside a Node process.
+
+**It is development data only.** `services/api` serves it in-process when no Supabase project is
+configured, and the `packages/db`/`services/api` suites build against it; nothing writes it to a
+real database. The phone app shipped a hand copy of these values as a demo calendar until
+2026-09-16, when it was removed from the app (#143) because signing in copied it into accounts.
+That copy now lives only in `apps/mobile/test/fixtures/calendar.ts`, for the app's tests.
 
 ## Migrations
 
