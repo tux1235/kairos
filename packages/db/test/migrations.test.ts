@@ -160,3 +160,32 @@ describe('development seed', () => {
     }
   });
 });
+
+describe('whether the signed-in account has a password (0004)', () => {
+  // Settings says `Change password` rather than `Set password` when there already is one, and the
+  // only place that fact lives is `auth.users.encrypted_password`, which no client may read. The
+  // function answers one boolean about the caller alone. Asserted on the text, like 0002 and 0003.
+  const fn = read('0004_has_password.sql').toLowerCase();
+
+  it('answers a boolean, and nothing else', () => {
+    expect(fn).toMatch(/create function public\.has_password\(\)\s+returns boolean/);
+    expect(fn).toMatch(/coalesce\(encrypted_password, ''\) <> ''/);
+  });
+
+  it('answers only about the caller', () => {
+    expect(fn).toMatch(/where id = auth\.uid\(\)/);
+  });
+
+  it('reads auth.users as its owner, with the search path pinned', () => {
+    // `security definer` is what lets it see `auth.users`; an unpinned search path would let a
+    // caller's own schema shadow what the function resolves.
+    expect(fn).toMatch(/security definer/);
+    expect(fn).toMatch(/set search_path = ''/);
+    expect(fn).toMatch(/from auth\.users/);
+  });
+
+  it('is callable by a signed-in user and by nobody else', () => {
+    expect(fn).toMatch(/revoke execute on function public\.has_password\(\) from public, anon/);
+    expect(fn).toMatch(/grant execute on function public\.has_password\(\) to authenticated/);
+  });
+});

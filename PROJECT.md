@@ -605,6 +605,12 @@ is not in FR-6** (SSD §5.1).
    against it, then confirm `migrate:status` reports no drift. See `packages/db/README.md`.
    **Checked again 2026-09-11 (second session): still no `DATABASE_URL` in this environment —
    this needs whoever holds the live project's connection string, not another repo checkout.**
+10. `[P2][FR-1]` **`0004_has_password.sql` — merged, not applied live (2026-09-16).** A
+    `security definer` function answering whether the signed-in account has a password, so
+    Settings can say `Change password` rather than `Set password` (owner's request; signed off by
+    the owner as all three). **Until it is applied, the app falls back to `Set password`.** Apply it
+    in the Supabase SQL editor (paste the file), then include it in the item 9 backfill:
+    `migrate:backfill … 0004_has_password.sql`.
 
 **2026-09-14 (Dev B): swept this whole list plus the debt register for anything left that does not
 need a person this checkout lacks.** Re-checked `gh api repos/.../branches/main/protection` (still
