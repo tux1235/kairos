@@ -45,8 +45,10 @@ and the looping wheels — none of which the first TestFlight build (`b774fb3e`,
 green**, on both platforms (checklist below). **Left:** the two-phone checks (a concurrent edit,
 a repeating event and its cancelled week on a second phone, a password account on a second phone)
 and the refused-connection notice, which needs an instance that refuses the token. **One design
-change came out of it:** the email and password fields do not show where they start — they are
-bare text on a row (`TextField`), with nothing marking the field.
+change came out of it, now built (through Impeccable, owner chose the outlined box):** every
+`TextField` — sign-in, password, the editor's Title/Location/Notes, search — is a 1dp `textMuted`
+box that turns 2dp cord while typed into (DESIGN.md Fields and text entry). Seen on the web target
+on both benches. **Device pass:** reload, and check the sign-in sheet and the editor on both phones.
 
 **P1 exit (met):** sign up on device and see an empty, correctly-labelled calendar in your own zone;
 recurrence green in CI. → Recurrence is **done**. The calendar labels correctly but renders the

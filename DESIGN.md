@@ -112,6 +112,12 @@ components:
     textColor: '{colors.text}'
     typography: '{typography.body}'
     padding: '16px'
+  text-field:
+    textColor: '{colors.text}'
+    typography: '{typography.body}'
+    rounded: '{rounded.md}'
+    padding: '0 16px'
+    height: '44px'
 ---
 
 # Design System: Kairos
@@ -284,9 +290,9 @@ product decision, not a locale one — the locale still chooses the digits and t
   — the date header, the all-day band and the grid body — ask it. A column is a hairline in
   `border`; today is 2dp of `accent`. When the three bands answered separately, the line down a day
   broke in two places at once.
-- **Forms are rows divided by hairline rules, never boxed fields.** Boxing each input would put a
-  border around every value and turn a short form into a grid of cells competing with the grid
-  behind it. **Rows have no fixed height**, because Dynamic Type is a commitment and a pinned row
+- **Forms are rows divided by hairline rules, and only text entry is boxed.** Boxing every value
+  would turn a short form into a grid of cells competing with the grid behind it; a text field is
+  the exception because an unboxed one gave no sign of where to type (see Fields and text entry). **Rows have no fixed height**, because Dynamic Type is a commitment and a pinned row
   is the first thing to break under it. A row discloses its picker but does not **hold** it — see
   the docked plane under Sheet.
 - **A wrapping row inside a wrapping row needs `flexShrink: 1`.** React Native defaults a flex
@@ -448,8 +454,18 @@ because an unlit switch and an unavailable control are both "nothing is happenin
 ### Fields and text entry
 
 A `Field` is a form row: a tracked-caps name, a value, and a hairline rule closing it — the last
-row in a group closes on its own edge instead. `TextField` sets its value as text on that row
-rather than inside a box, and **knows what kind of thing it holds** — one `kind` prop rather than
+row in a group closes on its own edge instead. **A `TextField` is the one value drawn in a box**
+(owner, device pass run 6, 2026-09-16). It used to set its value as bare text on the row, and on
+both phones nobody could tell where a field started: an empty password, with no placeholder, was
+nothing at all to aim at. The box is 1dp in `textMuted` at `radius.md` with `spacing.md` inside.
+`textMuted` rather than `border`, because a hairline that divides sits near 1.6:1, where a
+boundary that says "type here" needs 3:1 (WCAG 1.4.11, asserted in `tokens.test.ts`). `md` rather
+than the pill, because the pill is a member's end cap and a field is not something you press; it
+is the radius the wheels' box already has. **While it is typed into, the box is the cord**: 2dp
+`accent`, the padding giving up the extra dp so the text does not move, and the browser's own
+focus ring suppressed so there are not two. Disclosures, switches and readings stay unboxed,
+which is what keeps a form from becoming a grid of cells. A `TextField` also **knows what kind of
+thing it holds** — one `kind` prop rather than
 three passthroughs, because the keyboard, the autocapitalisation and the autocorrection always
 move together and a caller choosing them separately is a caller who gets two of them right. An
 `email` field turns all three off: an address is not a sentence, and a phone capitalising the
