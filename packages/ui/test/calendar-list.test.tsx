@@ -34,9 +34,10 @@ describe('CalendarList', () => {
   it('reads each calendar by its name and its colour’s name', () => {
     list();
 
-    expect(screen.getByRole('button', { name: 'Personal, colour Blue' }).textContent).toBe(
-      'PersonalBlue',
-    );
+    // The colour is its own button, drawn as one (owner, 2026-09-16): a name in the cord beside a
+    // switch did not read as something to press.
+    expect(screen.getByRole('button', { name: 'Personal, colour Blue' }).textContent).toBe('Blue');
+    expect(screen.getByText('Personal')).toBeTruthy();
     // A colour a provider chose that the palette does not have is still stated, not left blank.
     expect(screen.getByRole('button', { name: 'Kids’ school, colour Custom' })).toBeTruthy();
   });

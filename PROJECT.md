@@ -226,10 +226,10 @@ entry, or confirmation it's the identical root cause.
 
 **Correctness and product gaps**
 
-- **Settings' section stack and the calendar controls are unwitnessed on a phone.** The screens are tested and were seen at
-  390dp in the web export, but the native stack (push, system Back, the tab pressed while a
-  section is open, a sign-in link landing on Account with Settings under it) has not been
-  touched by a finger. Belongs to the next device pass.
+- **Settings' sections and the calendar controls: Android dev build looked at, iOS not.** The
+  owner went through them on the Android dev build (2026-09-16) and found them fine, bar the
+  colour name not looking pressable, which is now a button. Still unchecked: iOS (#163), and
+  #164's first criterion across two devices (a colour changed on one appears on the other).
 
 - **⚠️ Editing a synced event writes it into the default calendar.** `calendar-events.ts`'s `save`
   passes `defaultCalendarId` to `saveSyncedEvent`, whose `UPDATE` sets `calendar_id`, and an
