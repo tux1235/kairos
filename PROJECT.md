@@ -48,10 +48,12 @@ build waits until more P3 features have landed** (owner, 2026-09-16; #163).
 | ---------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Client     | Dev A | **P2 done.** Six views, editor, search, reminders and alarm, settings (incl. Clear calendar), offline and sync, auth (link, code, Google, password), through Impeccable (DESIGN.md). **P3: #164 started** — per-calendar colour and visibility in the store, sync and views; Settings split into four section screens; the calendar list and colour sheet in Settings' Calendar screen. Per-calendar half done. | #153 waits on #151 and #152; the per-event half of #164 waits on the schema proposal's sign-off (on #164). Apple Sign-In has a declared capability and no handler.               |
 | Platform   | Dev B | **P2 done.** Schema `0001`–`0004` live with RLS; PowerSync live over WebSocket; `/v1/me`; ICS codecs and endpoints (#61, #70); `has_password()` (`0004`, live 2026-09-16). **P3 lead, not started.**                                                                                                                                                                                                            | Migration backfill needs `DATABASE_URL` (#162); branch protection needs a paid GitHub plan; the Google Cloud project may move to a company account (a migration, not a blocker). |
-| Scheduling | Dev C | **P2 done**, test-first and fully covered: conflict detection, free/busy, the FR-12 parser. `detectConflicts` surfaces in P3 (conflict banners), `computeBusyIntervals` feeds the solver in P4 (#31). **P3 not started.**                                                                                                                                                                                       | Nothing.                                                                                                                                                                         |
+| Scheduling | Dev C | **P2 done**, test-first and fully covered: conflict detection, free/busy, the FR-12 parser. **P3 done pending review.** #151 (ADR-008 in `openapi.yaml`, PR #172), #154 (all-day follows `busy_status`, PR #173), #155 (ADR-009 — `groupByUid`, the identity key `#157` stores, PR #174) and #156 (`series-conflicts.ts` — RRULE-aware glue for the `#165` conflict banner, PR #175) are all open PRs, none merged. | #151 (PR #172) still needs all three signatures before merge (frozen surface). None of the four has run against `pnpm verify` — no Node/pnpm toolchain existed in the authoring environment; needs a real pass in CI or on another machine before merge. |
 
-**Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C has no GitHub account** — the owner
-signs frozen-surface changes in person and the PR records it (as #57 and #146 do).
+**Dev A = `matija-tusek`, Dev B = `marko-majstorovic`, Dev C = `ercegbojega`** — added as a
+collaborator on `tux1235/kairos` 2026-09-16 (PR #171). Before this Dev C had no GitHub account and
+the owner signed frozen-surface changes in person, recorded by hand on the PR (as #57 and #146
+do) — that history stands; #151 onward carries Dev C's own signature on the PR instead.
 
 ---
 
@@ -87,9 +89,9 @@ _All on GitHub (`phase:P3`, one `stream:` label each), created 2026-09-16._
 
 **Scheduling (Dev C)**
 
-1. **#151** — ADR-008 in the contract. Blocks #152 and #153 — start here.
-2. **#155** — cross-provider deduplication and event identity (decides what #157 stores).
-3. **#154** — all-day follows `busy_status`. Then **#156** (`detectConflicts` for the banners).
+**Nothing left to start** — #151, #154, #155 and #156 are all open PRs (#172–#175) awaiting
+review/signatures. Next up once one of those merges: pick up whatever P4 prep or #157/#165
+follow-on work the merge unblocks.
 
 **Branch protection is unavailable:** GitHub offers it for private repos only on a paid plan, so
 the frozen-surface rule stays a manual check until the plan changes (Open decisions).
