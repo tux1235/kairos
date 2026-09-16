@@ -15,6 +15,7 @@ part of the record.
 | [005](ADR-005-fr10-moves-to-p3.md)              | FR-10 import/export moves from P2 to P3              | Accepted |
 | [006](ADR-006-fr11-13-14-phases.md)             | FR-13 in P3, FR-14 in P5, FR-11 in P6                | Accepted |
 | [007](ADR-007-email-password-sign-in.md)        | FR-1 gains email + password sign-in                  | Accepted |
+| [008](ADR-008-event-wire-semantics.md)          | All-day, overrides and reminders on the event row    | Accepted |
 
 ## Writing one
 

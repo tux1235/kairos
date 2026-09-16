@@ -282,8 +282,8 @@ Simplified; the authoritative schema lives in `packages/db/migrations`. **Times 
 | `user` | `id, email, display_name, home_tz, working_hours, tier` | `tier` drives entitlement checks. |
 | `account_connection` | `id, user_id, provider, tokens (encrypted), sync_token, status` | Google, Microsoft, CalDAV. |
 | `calendar` | `id, owner_id, source, name, colour, visibility, writable` | Local or mirrored from a provider. |
-| `event` | `id, calendar_id, title, start_utc, end_utc, tz, all_day, rrule, location, geo, busy_status, etag` | One row per series master. |
-| `event_exception` | `id, event_id, recurrence_id, override_payload, cancelled` | Detached instances and EXDATEs. |
+| `event` | `id, calendar_id, title, start_utc, end_utc, tz, all_day, rrule, location, geo, busy_status, alerts, alarm, etag` | One row per series master. *(Amended 2026-09-16, ADR-008: an all-day event runs local midnight to local midnight in its `tz` and follows `busy_status`; `alerts`/`alarm` are columns here.)* |
+| `event_exception` | `id, event_id, recurrence_id, override_payload, cancelled` | Detached instances and EXDATEs. *(Amended 2026-09-16, ADR-008: `override_payload` is a partial patch of the occurrence; a row is cancelled or carries one, never both.)* |
 | `participant` | `id, event_id, user_id?, email, role, rsvp_status` | `user_id` null for external invitees. |
 | `group` | `id, name, org_id, join_policy` | A school, club or team. |
 | `membership` | `group_id, user_id, role, attributes (jsonb)` | `attributes` hold subject choices, qualifications, cohort. |
