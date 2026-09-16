@@ -189,13 +189,16 @@ const CHEVRON_STROKE = 2;
  */
 const CHEVRON_NUDGE = 3.5;
 
-interface ChevronProps {
+export interface ChevronProps {
   direction: ButtonIcon;
   ink: string;
 }
 
-/** The arm itself. Decorative — the button it sits in carries the name. */
-function Chevron({ direction, ink }: ChevronProps) {
+/**
+ * The arm itself. Decorative — the control it sits in carries the name. Exported for `LinkList`,
+ * whose rows go somewhere, which is direction too.
+ */
+export function Chevron({ direction, ink }: ChevronProps) {
   const next = direction === 'next';
   return (
     <View

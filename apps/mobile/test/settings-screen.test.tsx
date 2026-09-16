@@ -1,16 +1,21 @@
 // @vitest-environment jsdom
 /**
- * The settings screen (FR-15).
+ * The Settings screens (FR-15): the index and its four sections.
  *
- * It is now the only place appearance lives, and the only place the week's shape and the working
+ * Settings is the only place appearance lives, and the only place the week's shape and the working
  * day are set at all. What is asserted here is the screen's own behaviour: that each control
  * reads the value it is about to change and reports the change once. What the board then *does*
  * with those values is `calendar-screen.test.tsx`, and what survives a relaunch is
  * `appearance-persistence.test.tsx` and `settings-persistence.test.tsx`.
  */
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
-import SettingsScreen from '../app/settings';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import SettingsIndex from '../app/settings/index';
+import CalendarSettings from '../app/settings/calendar';
+import NotificationSettings from '../app/settings/notifications';
+import SystemSettings from '../app/settings/system';
+import AccountSettings from '../app/settings/account';
+import { navigation, resetNavigation } from './expo-router';
 import { DEFAULT_SETTINGS } from '../src/settings-storage';
 import { notificationState } from './expo-notifications';
 import { renderScreen } from './screen';
@@ -36,9 +41,78 @@ function liveCell(group: string): string {
   return live.textContent ?? '';
 }
 
+describe('the index', () => {
+  beforeEach(resetNavigation);
+
+  /** A section row: its name, then the reading it opens on. */
+  function section(name: string): HTMLElement {
+    return screen.getByRole('button', { name: new RegExp('^' + name + ', ') });
+  }
+
+  it('lists the four sections in the order a person comes looking, and nothing else', () => {
+    renderScreen(<SettingsIndex />);
+
+    expect(screen.getAllByRole('button').map((row) => row.getAttribute('aria-label'))).toEqual([
+      'Calendar, Monday · 09:00 – 17:00',
+      'Notifications, Not allowed yet',
+      'System, Light · Europe/Zagreb',
+      'Account, Not in this build',
+    ]);
+  });
+
+  it('reads each section’s state rather than describing it', () => {
+    renderScreen(
+      <SettingsIndex />,
+      1280,
+      { ...DEFAULT_SETTINGS, weekStartsOn: 0, workingHours: { startHour: 7, endHour: 15 } },
+      'denied',
+    );
+
+    expect(section('Calendar').textContent).toBe('CalendarSunday · 07:00 – 15:00');
+    expect(section('Notifications').textContent).toBe('NotificationsBlocked');
+  });
+
+  it('opens the section a row names', () => {
+    renderScreen(<SettingsIndex />);
+
+    fireEvent.click(section('Calendar'));
+    fireEvent.click(section('Notifications'));
+    fireEvent.click(section('System'));
+    fireEvent.click(section('Account'));
+
+    expect(navigation().push.mock.calls.map(([href]) => href)).toEqual([
+      '/settings/calendar',
+      '/settings/notifications',
+      '/settings/system',
+      '/settings/account',
+    ]);
+  });
+});
+
+describe('a section', () => {
+  beforeEach(resetNavigation);
+
+  it('names itself and goes back to Settings', () => {
+    renderScreen(<CalendarSettings />);
+
+    expect(screen.getByRole('heading', { name: 'Calendar' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Settings' }));
+    expect(navigation().back).toHaveBeenCalledTimes(1);
+  });
+
+  it('holds only its own rows', () => {
+    renderScreen(<SystemSettings />);
+
+    expect(switchNamed('Dark mode')).toBeTruthy();
+    expect(screen.queryByRole('tablist', { name: 'First day of week' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Timed event alerts,/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Clear calendar' })).toBeNull();
+  });
+});
+
 describe('appearance', () => {
   it('is one switch, named the way a phone names it', () => {
-    renderScreen(<SettingsScreen />);
+    renderScreen(<SystemSettings />);
 
     // Not "Day" and "Night". Those name this design world's two palettes, and Settings is where
     // someone goes to recognise a thing rather than to admire it. And not a third "System"
@@ -51,7 +125,7 @@ describe('appearance', () => {
     // The harness pins the light board. Were the switch reading the stored *preference* rather
     // than the resolved scheme, a cold install under a dark phone would show an off switch on a
     // dark screen, and the first press would appear to do nothing.
-    renderScreen(<SettingsScreen />);
+    renderScreen(<SystemSettings />);
     expect(isOn('Dark mode')).toBe(false);
 
     fireEvent.click(switchNamed('Dark mode'));
@@ -64,7 +138,7 @@ describe('appearance', () => {
 
 describe('first day of week (FR-15)', () => {
   it('offers the two days a week is actually started on, and no others', () => {
-    renderScreen(<SettingsScreen />);
+    renderScreen(<CalendarSettings />);
 
     const cells = within(screen.getByRole('tablist', { name: 'First day of week' })).getAllByRole(
       'tab',
@@ -73,7 +147,7 @@ describe('first day of week (FR-15)', () => {
   });
 
   it('shows the day the calendar is on, and moves when the other is pressed', () => {
-    renderScreen(<SettingsScreen />);
+    renderScreen(<CalendarSettings />);
     expect(liveCell('First day of week')).toBe('Monday');
 
     fireEvent.click(screen.getByRole('tab', { name: 'Sunday' }));
@@ -83,7 +157,7 @@ describe('first day of week (FR-15)', () => {
 
 describe('week numbers (FR-15)', () => {
   it('is off until it is asked for, and says which view carries it', () => {
-    renderScreen(<SettingsScreen />);
+    renderScreen(<CalendarSettings />);
 
     expect(isOn('Week numbers')).toBe(false);
     fireEvent.click(switchNamed('Week numbers'));
@@ -99,7 +173,7 @@ describe('working hours (FR-15)', () => {
   }
 
   it('reads in the one clock, and opens the wheels that set it', () => {
-    renderScreen(<SettingsScreen />);
+    renderScreen(<CalendarSettings />);
     expect(row().textContent).toBe('09:00 – 17:00');
     expect(screen.queryByRole('button', { name: /Working day start/ })).toBeNull();
 
@@ -108,7 +182,7 @@ describe('working hours (FR-15)', () => {
   });
 
   it('changes the reading behind the sheet as the wheel comes to rest', () => {
-    renderScreen(<SettingsScreen />);
+    renderScreen(<CalendarSettings />);
     fireEvent.click(row());
     fireEvent.click(screen.getByRole('button', { name: 'Working day start, 07' }));
 
@@ -116,7 +190,7 @@ describe('working hours (FR-15)', () => {
   });
 
   it('starts from whatever the device already had', () => {
-    renderScreen(<SettingsScreen />, 1280, {
+    renderScreen(<CalendarSettings />, 1280, {
       ...DEFAULT_SETTINGS,
       workingHours: { startHour: 6, endHour: 14 },
     });
@@ -133,14 +207,14 @@ describe('default alerts (FR-15, FR-6)', () => {
   it('ships a warning before a meeting and silence for an all-day event', () => {
     // A meeting is a thing you have to arrive at. An all-day event is a fact about the day, and
     // a push about every one of them is what makes people turn a calendar's alerts off.
-    renderScreen(<SettingsScreen />);
+    renderScreen(<NotificationSettings />);
 
     expect(row('Timed').textContent).toBe('10 minutes before');
     expect(row('All-day').textContent).toBe('None');
   });
 
   it('opens one list at a time, and it is the list the row that was pressed names', () => {
-    renderScreen(<SettingsScreen />);
+    renderScreen(<NotificationSettings />);
 
     fireEvent.click(row('All-day'));
     // The four all-day offsets, plus the list's own `None`.
@@ -151,7 +225,7 @@ describe('default alerts (FR-15, FR-6)', () => {
   });
 
   it('changes the reading behind the sheet as an alert is ticked', () => {
-    renderScreen(<SettingsScreen />);
+    renderScreen(<NotificationSettings />);
 
     fireEvent.click(row('Timed'));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Timed event alerts, 1 day before' }));
@@ -160,7 +234,7 @@ describe('default alerts (FR-15, FR-6)', () => {
   });
 
   it('draws the all-day list against the working day the settings actually hold', () => {
-    renderScreen(<SettingsScreen />, 1280, {
+    renderScreen(<NotificationSettings />, 1280, {
       ...DEFAULT_SETTINGS,
       workingHours: { startHour: 6, endHour: 14 },
     });
@@ -174,14 +248,14 @@ describe('default alerts (FR-15, FR-6)', () => {
 
 describe('whether an alert will arrive at all (FR-6)', () => {
   it('offers a way to allow them on a phone that has not been asked', () => {
-    renderScreen(<SettingsScreen />);
+    renderScreen(<NotificationSettings />);
 
     expect(screen.getByRole('button', { name: 'Allow' })).toBeTruthy();
     expect(screen.getByText(/cannot raise an alert until the phone allows it/i)).toBeTruthy();
   });
 
   it('asks the OS when it is pressed, and says so once the answer is yes', async () => {
-    renderScreen(<SettingsScreen />);
+    renderScreen(<NotificationSettings />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Allow' }));
 
@@ -191,7 +265,7 @@ describe('whether an alert will arrive at all (FR-6)', () => {
   });
 
   it('sends someone who has already refused to the phone, not to a button that cannot help', () => {
-    renderScreen(<SettingsScreen />, 1280, DEFAULT_SETTINGS, 'denied');
+    renderScreen(<NotificationSettings />, 1280, DEFAULT_SETTINGS, 'denied');
 
     expect(screen.queryByRole('button', { name: 'Allow' })).toBeNull();
     expect(screen.getByText('Blocked')).toBeTruthy();
@@ -199,7 +273,7 @@ describe('whether an alert will arrive at all (FR-6)', () => {
   });
 
   it('says plainly that a browser will not deliver one, and keeps the controls usable', () => {
-    renderScreen(<SettingsScreen />, 1280, DEFAULT_SETTINGS, 'unsupported');
+    renderScreen(<NotificationSettings />, 1280, DEFAULT_SETTINGS, 'unsupported');
 
     expect(screen.getByText('Not in a browser')).toBeTruthy();
     expect(screen.getByText(/arrive on the phone/i)).toBeTruthy();
@@ -208,7 +282,7 @@ describe('whether an alert will arrive at all (FR-6)', () => {
   });
 
   it('counts what is waiting once alerts can be delivered', () => {
-    renderScreen(<SettingsScreen />, 1280, DEFAULT_SETTINGS, 'granted');
+    renderScreen(<NotificationSettings />, 1280, DEFAULT_SETTINGS, 'granted');
 
     // Reminders are the one feature whose working state is invisible until it is too late to
     // check, so the screen says how many are laid down. Nothing is, on an empty test calendar.
@@ -222,7 +296,7 @@ describe('the alarm (#97)', () => {
     // vibrates, off leaves only the alerts' sound — so there is no setting to state or open here.
     // It also ends #97's first half: a row that led into channel settings Android hides while
     // notifications are denied was the thing that could not be reached.
-    renderScreen(<SettingsScreen />, 1280, DEFAULT_SETTINGS, 'granted', true);
+    renderScreen(<NotificationSettings />, 1280, DEFAULT_SETTINGS, 'granted', true);
 
     expect(screen.queryByText('Alarm')).toBeNull();
     expect(screen.queryByText('Vibration, no sound')).toBeNull();
@@ -236,7 +310,7 @@ describe('what is deliberately not here', () => {
     // an answer to what an alert inside the window does, arrival alerts need a geocoder and a
     // background-location permission, and a daily agenda push needs its text worked out at the
     // moment it fires, which a local notification cannot do.
-    renderScreen(<SettingsScreen />);
+    renderScreen(<NotificationSettings />);
     expect(screen.queryByText(/quiet hours/i)).toBeNull();
     expect(screen.queryByText(/arriv/i)).toBeNull();
     expect(screen.queryByText(/daily agenda/i)).toBeNull();
@@ -245,7 +319,7 @@ describe('what is deliberately not here', () => {
   it('has no second density control: the view plane owns that one', () => {
     // One stored value with two disclosures is the mistake the appearance setting already made
     // once. Density lives beside the control that chooses the month.
-    renderScreen(<SettingsScreen />);
+    renderScreen(<CalendarSettings />);
     expect(screen.queryByText(/density/i)).toBeNull();
   });
 });
@@ -261,14 +335,14 @@ describe('clearing the calendar', () => {
 
   it('counts the events it would clear', async () => {
     seedDemoCalendar();
-    renderScreen(<SettingsScreen />);
+    renderScreen(<AccountSettings />);
 
     expect(await screen.findByText('46 events', {}, READ)).toBeTruthy();
   });
 
   it('asks before deleting anything, and Cancel keeps every event', async () => {
     seedDemoCalendar();
-    renderScreen(<SettingsScreen />);
+    renderScreen(<AccountSettings />);
     await screen.findByText('46 events', {}, READ);
 
     fireEvent.click(button('Clear calendar'));
@@ -282,7 +356,7 @@ describe('clearing the calendar', () => {
 
   it('deletes every event once confirmed, and says how many went', async () => {
     seedDemoCalendar();
-    renderScreen(<SettingsScreen />);
+    renderScreen(<AccountSettings />);
     await screen.findByText('46 events', {}, READ);
 
     fireEvent.click(button('Clear calendar'));
@@ -294,7 +368,7 @@ describe('clearing the calendar', () => {
   });
 
   it('has nothing to clear on an empty calendar', async () => {
-    renderScreen(<SettingsScreen />);
+    renderScreen(<AccountSettings />);
 
     expect(await screen.findByText('No events', {}, READ)).toBeTruthy();
     expect(button('Clear calendar').getAttribute('aria-disabled')).toBe('true');

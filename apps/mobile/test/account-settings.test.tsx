@@ -14,7 +14,7 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import SettingsScreen from '../app/settings';
+import AccountSettings from '../app/settings/account';
 import { renderScreen } from './screen';
 import { webBrowserState } from './expo-web-browser';
 import { linkingState } from './expo-linking';
@@ -131,10 +131,10 @@ function fakeSupabase(signedIn = false, hasPassword: boolean | 'missing' = false
   return { client: client as unknown as SupabaseClient, calls, failures, arrive };
 }
 
-/** The Settings screen at phone width, against a given project — or against none. */
+/** Settings' Account screen at phone width, against a given project — or against none. */
 function renderSettings(client: SupabaseClient | null) {
   return renderScreen(
-    <SettingsScreen />,
+    <AccountSettings />,
     390,
     undefined,
     undefined,
@@ -178,7 +178,7 @@ describe('the account row', () => {
     expect(screen.getByText('Not in this build')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
     // And the rest of the screen is untouched — the row is a reading, not a gate.
-    expect(screen.getByText('Device time zone')).toBeTruthy();
+    expect(screen.getByText('Data source')).toBeTruthy();
   });
 
   it('reads the data source from the calendar store rather than a fixed sentence', () => {

@@ -295,6 +295,14 @@ product decision, not a locale one — the locale still chooses the digits and t
   the exception because an unboxed one gave no sign of where to type (see Fields and text entry). **Rows have no fixed height**, because Dynamic Type is a commitment and a pinned row
   is the first thing to break under it. A row discloses its picker but does not **hold** it — see
   the docked plane under Sheet.
+- **Settings is an index of four sections, each a screen of its own** (owner, 2026-09-16):
+  Calendar, Notifications, System, Account, in the order a person comes looking. The index is a
+  `LinkList`, not `Field` rows: a caps name over a reading in the cord is how a _value you change_
+  reads here, and the first index built that way did not look like somewhere to press into (owner,
+  same day). A link row is the whole-row target, the place in `heading` with its state in muted
+  body beneath, and the pager's chevron pointing on, on one `surface` plate inside a hairline. A
+  section's header is the board header one level down: a quiet `Settings` with the chevron
+  leading, the title, and the 2dp `borderStrong` rule closing it.
 - **A wrapping row inside a wrapping row needs `flexShrink: 1`.** React Native defaults a flex
   item to `flexShrink: 0`, so the inner row sizes to its contents and overflows rather than
   wrapping — its own `flexWrap` is never asked to do anything. The board header's pager is that
@@ -406,7 +414,7 @@ than two that happen to look alike.
 
 ## Components
 
-`Text` · `Button` · `Segmented` · `Switch` · `TextField` · `Field` · `Sheet` · `Notice` ·
+`Text` · `Button` · `Segmented` · `Switch` · `TextField` · `Field` · `LinkList` · `Sheet` · `Notice` ·
 `SignInSheet` · `ClearCalendarSheet` ·
 `Wheel` · `DateTimeWheels` · `MonthView` · `TimeGridView` · `EventEditor` · `EventPicker` ·
 `WorkingHoursPicker` · `AlertList` · `RepeatList` · `ScopeList` · `DefaultAlertsPicker`.
@@ -627,7 +635,7 @@ them.
 ### ClearCalendarSheet
 
 The one control in Kairos that deletes everything at once (owner, 2026-09-16), and so the one that
-asks. It is reached from the **last** group in Settings — an `EVENTS` row reading the count
+asks. It is reached from the **last** group of Settings' Account screen — an `EVENTS` row reading the count
 (`46 events`, muted `No events`) beside a `danger` `Clear calendar`, disabled when there is
 nothing to clear — because the bottom of a settings screen is where a phone keeps the control that
 throws something away. The row deletes nothing itself; it opens the sheet.
