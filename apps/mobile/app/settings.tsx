@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Button,
+  ClearCalendarSheet,
   DefaultAlertsPicker,
   Field,
   PasswordSheet,
@@ -18,13 +19,14 @@ import {
   useColour,
   useTheme,
 } from '@kairos/ui';
-import type { SignInMail, SignInRoute, WeekStart } from '@kairos/ui';
+import type { ClearReach, SignInMail, SignInRoute, WeekStart } from '@kairos/ui';
 import { useSettings } from '../src/calendar-settings';
 import { useReminders } from '../src/reminder-scheduler';
 import { deviceTimeZone } from '../src/device-time-zone';
 import { useHomeTimeZone } from '../src/home-time-zone';
 import { useAuth } from '../src/auth/session';
 import { useCalendarStore } from '../src/calendar-store';
+import type { DataSource } from '../src/calendar-store';
 import { useNotices } from '../src/notices';
 import { dataSourceReading } from '../src/data-source';
 
@@ -79,7 +81,9 @@ export default function SettingsScreen() {
   const reminders = useReminders();
   const homeTimeZone = useHomeTimeZone();
   const auth = useAuth();
-  const dataSource = dataSourceReading(useCalendarStore().source, Platform.OS);
+  const store = useCalendarStore();
+  const dataSource = dataSourceReading(store.source, Platform.OS);
+  const [clearingCalendar, setClearingCalendar] = useState(false);
   const [signingIn, setSigningIn] = useState(false);
   // The address lives here rather than in the sheet, so a dismissed sheet does not throw away
   // what was typed into it — the one way to fix a mistyped address is to open it again.
@@ -293,7 +297,7 @@ export default function SettingsScreen() {
           )}
         </View>
 
-        {/* **The account closes the screen, beside the two zones and the data source.** It is
+        {/* **The account follows the two zones and the data source.** It is
             the same kind of row as those three — what the client currently *is*, rather than
             something it is set to — and it is not what anybody opens Settings to reach: the
             shape group above is, which is why it keeps the top.
@@ -357,6 +361,23 @@ export default function SettingsScreen() {
           <Text variant="caption" tone="muted" style={styles.note}>
             {accountNote(auth.status)}
           </Text>
+        </View>
+
+        {/* **Clearing the calendar is last**, below the account, where a phone puts the one
+            control on a settings screen that throws something away. The row counts what it would
+            delete, and the button only opens the sheet that asks — it deletes nothing itself. */}
+        <View style={[styles.group, { borderTopColor: colour.border }]}>
+          <Field label="Events" last>
+            <Text variant="body" tone={store.events.length === 0 ? 'muted' : 'default'}>
+              {store.ready ? eventCount(store.events.length) : ''}
+            </Text>
+            <Button
+              label="Clear calendar"
+              variant="danger"
+              disabled={!store.ready || store.events.length === 0}
+              onPress={() => setClearingCalendar(true)}
+            />
+          </Field>
         </View>
       </ScrollView>
 
@@ -428,6 +449,21 @@ export default function SettingsScreen() {
         }
         busy={auth.busy}
         error={passwordError}
+        bottomInset={insets.bottom}
+        topInset={insets.top}
+      />
+
+      <ClearCalendarSheet
+        visible={clearingCalendar}
+        count={store.events.length}
+        reach={clearReach(store.source, Platform.OS)}
+        onDismiss={() => setClearingCalendar(false)}
+        onConfirm={() => {
+          const count = store.events.length;
+          store.clear();
+          setClearingCalendar(false);
+          say(count === 1 ? 'Deleted 1 event.' : `Deleted ${count} events.`);
+        }}
         bottomInset={insets.bottom}
         topInset={insets.top}
       />
@@ -523,6 +559,18 @@ function accountNote(status: keyof typeof ACCOUNT_NOTE): string {
     return 'This browser keeps its own calendar and does not sync with your account. Your phone does.';
   }
   return ACCOUNT_NOTE[status];
+}
+
+/** The Events row's reading. A repeating event is one event, the way the editor opens it. */
+function eventCount(count: number): string {
+  if (count === 0) return 'No events';
+  return count === 1 ? '1 event' : count + ' events';
+}
+
+/** What clearing reaches, for the sheet to say: this device alone, or the account behind it. */
+function clearReach(source: DataSource, platform: string): ClearReach {
+  if (source === 'device') return platform === 'web' ? 'browser' : 'device';
+  return source === 'held' ? 'held' : 'account';
 }
 
 const WEEK_START_OPTIONS = [

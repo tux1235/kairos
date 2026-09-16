@@ -18,6 +18,7 @@ export * from './components/Wheel';
 export * from './components/Switch';
 export * from './components/TextField';
 export * from './components/SignInSheet';
+export * from './components/ClearCalendarSheet';
 export * from './components/PasswordSheet';
 export * from './calendar/clock';
 export * from './calendar/month-grid';

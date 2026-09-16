@@ -32,6 +32,7 @@ import { powerSync } from './sync/system';
 import { createConnector, syncEndpoint } from './sync/connector';
 import { watchRefusals } from './sync/refusal';
 import {
+  clearSyncedEvents,
   defaultCalendarId,
   readSyncedEvents,
   removeSyncedEvent,
@@ -295,12 +296,32 @@ export function useCalendarEvents(): CalendarStore {
     [report, clear],
   );
 
+  const clearAll = useCallback(() => {
+    setEvents((current) => (current === null ? current : EMPTY));
+    const write = (): Promise<boolean> =>
+      clearSyncedEvents(powerSync()).then(
+        () => true,
+        () => false,
+      );
+    void write().then((ok) => (ok ? clear('events') : report('events', write)));
+  }, [report, clear]);
+
   const find = useCallback((id: string) => events?.find((event) => event.id === id), [events]);
 
   // Until it is known whether a signed-out device holds an account's calendar, nothing is drawn:
   // drawing the local store first would flash a different calendar before the real one arrives.
-  if (deciding) return { ready: false, source: 'device', events: EMPTY, save, remove, find };
+  if (deciding) {
+    return { ready: false, source: 'device', events: EMPTY, save, remove, clear: clearAll, find };
+  }
   if (!synced) return local;
   const source = !syncing ? 'held' : connected ? 'synced' : 'waiting';
-  return { ready: events !== null, source, events: events ?? EMPTY, save, remove, find };
+  return {
+    ready: events !== null,
+    source,
+    events: events ?? EMPTY,
+    save,
+    remove,
+    clear: clearAll,
+    find,
+  };
 }

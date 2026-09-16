@@ -14,6 +14,8 @@ import SettingsScreen from '../app/settings';
 import { DEFAULT_SETTINGS } from '../src/settings-storage';
 import { notificationState } from './expo-notifications';
 import { renderScreen } from './screen';
+import { seedDemoCalendar } from './fixtures/calendar';
+import { EVENTS_KEY, parseStoredEvents } from '../src/event-storage';
 
 afterEach(cleanup);
 
@@ -245,5 +247,50 @@ describe('what is deliberately not here', () => {
     // once. Density lives beside the control that chooses the month.
     renderScreen(<SettingsScreen />);
     expect(screen.queryByText(/density/i)).toBeNull();
+  });
+});
+
+describe('clearing the calendar', () => {
+  const button = (name: string) => screen.getByRole('button', { name });
+
+  it('counts the events it would clear', async () => {
+    seedDemoCalendar();
+    renderScreen(<SettingsScreen />);
+
+    expect(await screen.findByText('46 events')).toBeTruthy();
+  });
+
+  it('asks before deleting anything, and Cancel keeps every event', async () => {
+    seedDemoCalendar();
+    renderScreen(<SettingsScreen />);
+    await screen.findByText('46 events');
+
+    fireEvent.click(button('Clear calendar'));
+    expect(button('Delete 46 events')).toBeTruthy();
+    fireEvent.click(button('Cancel'));
+
+    expect(screen.queryByRole('button', { name: 'Delete 46 events' })).toBeNull();
+    expect(screen.getByText('46 events')).toBeTruthy();
+    expect(parseStoredEvents(localStorage.getItem(EVENTS_KEY))).toHaveLength(46);
+  });
+
+  it('deletes every event once confirmed, and says how many went', async () => {
+    seedDemoCalendar();
+    renderScreen(<SettingsScreen />);
+    await screen.findByText('46 events');
+
+    fireEvent.click(button('Clear calendar'));
+    fireEvent.click(button('Delete 46 events'));
+
+    expect(await screen.findByText('No events')).toBeTruthy();
+    expect(screen.getByText('Deleted 46 events.')).toBeTruthy();
+    await waitFor(() => expect(localStorage.getItem(EVENTS_KEY)).toBe('[]'));
+  });
+
+  it('has nothing to clear on an empty calendar', async () => {
+    renderScreen(<SettingsScreen />);
+
+    expect(await screen.findByText('No events')).toBeTruthy();
+    expect(button('Clear calendar').getAttribute('aria-disabled')).toBe('true');
   });
 });

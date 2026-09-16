@@ -49,9 +49,12 @@ is clean.** **It found one defect: an account had every demo event twice.** A fr
 device opened on the 46-event demo calendar, its first edit wrote all of it to storage, and the
 sign-in handover then copied it into the account as though it had been typed — once per phone
 signed in. **The demo calendar is gone from the app** (it lives in `apps/mobile/test/fixtures/`
-for the suites); a fresh device opens empty. The copies already in that account are still there,
-for the Settings clear-calendar option to remove. **One design
-change came out of it, now built (through Impeccable, owner chose the outlined box):** every
+for the suites); a fresh device opens empty. **Settings now has a last group, `EVENTS`,
+with a `Clear calendar` that asks first** (`ClearCalendarSheet`, through Impeccable, DESIGN.md):
+it names the count and says whether the deletion reaches only this device or the account and
+every device on it. **Owner:** use it to empty the doubled account, then re-add real events.
+Seen on the web target. **Device pass:** clear a signed-in phone and watch the second phone empty. **A design
+change came out of the pass too, now built (through Impeccable, owner chose the outlined box):** every
 `TextField` — sign-in, password, the editor's Title/Location/Notes, search — is a 1dp `textMuted`
 box that turns 2dp cord while typed into (DESIGN.md Fields and text entry). Seen on the web target
 on both benches. **Device pass:** reload, and check the sign-in sheet and the editor on both phones.
