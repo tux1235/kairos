@@ -41,8 +41,12 @@ Connect and awaiting Apple's processing
 (https://appstoreconnect.apple.com/apps/6811053790/testflight/ios). This is the first iOS build
 carrying everything above — the eight-slot code, email+password auth, the back-up header control
 and the looping wheels — none of which the first TestFlight build (`b774fb3e`, 2026-09-14) had.
-**Next (owner):** the iOS device pass (magic link/code, Google, and now password sign-in), plus
-the rest of the device-pass checklist, then P3.
+**Device pass run 6, 2026-09-16 — iOS and Android, owner: everything that needs one phone is
+green**, on both platforms (checklist below). **Left:** the two-phone checks (a concurrent edit,
+a repeating event and its cancelled week on a second phone, a password account on a second phone)
+and the refused-connection notice, which needs an instance that refuses the token. **One design
+change came out of it:** the email and password fields do not show where they start — they are
+bare text on a row (`TextField`), with nothing marking the field.
 
 **P1 exit (met):** sign up on device and see an empty, correctly-labelled calendar in your own zone;
 recurrence green in CI. → Recurrence is **done**. The calendar labels correctly but renders the
@@ -1240,6 +1244,15 @@ entry, or confirmation it's the identical root cause.
 > [#95](https://github.com/tux1235/kairos/issues/95) (the sheet stays open and says nothing) and
 > [#96](https://github.com/tux1235/kairos/issues/96) (the keyboard covers the sheet) — plus
 > [#97](https://github.com/tux1235/kairos/issues/97) on the alarm.
+>
+> **Run 6: 2026-09-16, owner, Android dev client at `main` and iOS TestFlight.** Everything that
+> needs one phone passed on **both platforms**: section 5's looping wheels and the year wheel,
+> the sign-in strip, the notification-permission flow, the alarm on/off vibration and the single
+> `Event alerts` row (Android), a password set from Settings on a link account, the back-up line
+> still leaving the working morning on screen, code autofill into the slots, the Google chooser
+> after sign-out, no WebCrypto or require-cycle warning, a weekly repeat; and on a `main` build,
+> live sync down, airplane mode, the second sign-in handover and the whole shared-phone sequence.
+> **What is left is two phones at once, and the refused-connection notice.**
 
 **This list exists because its absence has already cost a pass.** The appearance-persistence line
 was never written down before the 2026-09-03 run, so the one thing it needed — a force-quit —
@@ -1399,7 +1412,7 @@ defaulting to 6 MB, no override in this repo). Not worth a device pass to settle
       `#54` and `#55` into the bargain.
 - [x] **60fps** view switching and scrolling — run 3, on the 40-appointment day rather than the
       seed.
-- [ ] **The clock wheels still spin at 60fps now their ends join** (2026-09-15): a looping column
+- [x] **The clock wheels still spin at 60fps now their ends join** — run 6, both platforms (2026-09-15): a looping column
       is its options over and over, so the minute wheel mounts 180 rows where it mounted 60 and
       the hour wheel 120 where it mounted 24. Open the editor's start and end pickers, flick each
       column hard, and watch that `59` runs into `00` with no seam and no stutter. Run 3's numbers
@@ -1434,11 +1447,12 @@ concurrent edit, the shared-phone sequence, and the refused-connection notice on
 - [x] **Google** — run 5: works, the first thing to go through the provider since it was turned
       on 2026-09-11. It comes back through `kairos://auth/callback`, which #80 allowlisted. The
       401s follow it too (#94).
-- [ ] **A sign-in that worked says so** (#95, 2026-09-15): the strip above the tab bar reads
+- [x] **A sign-in that worked says so** — run 6, both platforms (#95, 2026-09-15): the strip above the tab bar reads
       `Signed in as <address>` after each of the three routes, `Dismiss` takes it away, and a
       sign-out takes it away if it is still showing. jsdom-tested; never seen on a phone. Needs a
       build newer than `a8dcaf1e`.
-- [ ] **Turning an alert or the alarm on is what asks for notifications** (#97, 2026-09-15). On a
+- [x] **Turning an alert or the alarm on is what asks for notifications** — run 6, both
+      platforms (#97, 2026-09-15). On a
       phone that has **never been asked**: the first alert raises the OS prompt and a second one
       does not. With notifications **denied**: the alert rows and the Alarm switch are all still
       there, the editor's strip reads `This phone won't deliver alerts for Kairos…` with
@@ -1448,12 +1462,12 @@ concurrent edit, the shared-phone sequence, and the refused-connection notice on
       Postgres with the right columns — `start_utc` `2026-09-12 12:00:00+00` for a 14:00 Europe/Zagreb
       event, `tz` beside it, SSD §6.4 holding on hardware. **Down**: a row inserted server-side arrived
       on the board **without a restart** once #98's WebSocket transport was in — witnessed by the owner
-      2026-09-13 on the integration build (`integration/p2-device-pass`), **not yet on a `main` build**
-      (#117 item 2).
+      2026-09-13 on the integration build (`integration/p2-device-pass`), and **on `main` builds,
+      Android and iOS, run 6** (#117 item 2).
 - [x] **Airplane mode** (criterion 3). Reading and writing offline is fine, and the queued writes
       **drained when the network came back**, and Settings' Data source row flipped between `Synced with
-your account` and `Waiting to sync` — the owner, 2026-09-13, integration build; `main` build
-      still to do.
+your account` and `Waiting to sync` — the owner, 2026-09-13, integration build; `main` builds,
+      Android and iOS, run 6.
 - [x] **Token refresh** (#117 item 3): a session left open past the hourly JWT expiry kept syncing
       — the owner, 2026-09-13, integration build.
 - [ ] **A refused connection is stated** (#117 item 1, NFR-9): the `connection` notice after a
@@ -1461,12 +1475,14 @@ your account` and `Waiting to sync` — the owner, 2026-09-13, integration build
       device — it needs the instance to refuse the token (e.g. a wrong audience on a staging instance).
 - [ ] **A conflicting concurrent edit** (criterion 4, #117 item 4): the same event edited on two
       phones; last write wins and both boards agree. Not reported yet.
-- [~] **The sign-in handover** — run 5: **passes on the way in.** Events typed before signing in
+- [x] **The sign-in handover** — **run 6: a second sign-in refills the board**, both platforms, so
+  the empty board below was #98. Run 5: **passes on the way in.** Events typed before signing in
   moved into the account and the 46-event fixture did not. **Signing in a second time left the
   board empty** — sign-out clears the replicated tables by design, and the re-download that
   refills them needs a live connection, so this is most likely #98. **Re-test once #98 is fixed;
   if it survives that, it is a defect in its own right.**
-- [ ] **Sign-out on a shared phone** (#117 item 5, rewritten for #106/#111): signing out **keeps**
+- [x] **Sign-out on a shared phone** — run 6, the whole sequence on `main` builds, both platforms
+      (#117 item 5, rewritten for #106/#111): signing out **keeps**
       the board and Settings reads `This device` with the last account's caption; signing back in
       as the same account picks it up unchanged; **a different account's sign-in replaces it** (and
       states any queued writes it drops). #106 and #111 were device-confirmed individually; this
