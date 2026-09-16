@@ -1,0 +1,58 @@
+// @vitest-environment jsdom
+/**
+ * A text field shows where it is (run 6, owner, both platforms).
+ *
+ * The field used to be bare text on its row, so an empty one — a password has no placeholder —
+ * was nothing at all to aim at. It is drawn as a box now, and the box is asserted here rather than
+ * left to a screenshot, because a boundary is only a boundary if it clears 3:1 on both benches.
+ */
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { day, night, renderBoard, renderOn, rgb } from './board';
+import { TextField } from '../src/components/TextField';
+import { radius } from '../src/tokens';
+
+afterEach(cleanup);
+
+function field() {
+  return screen.getByLabelText('Password');
+}
+
+describe('TextField', () => {
+  it('is outlined at rest, in an ink that marks where it starts', () => {
+    renderBoard(<TextField label="Password" kind="password" value="" onChange={vi.fn()} />);
+
+    const style = getComputedStyle(field());
+    expect(style.borderTopColor).toBe(rgb(day.textMuted));
+    expect(style.borderTopWidth).toBe('1px');
+    expect(style.borderTopLeftRadius).toBe(`${radius.md}px`);
+  });
+
+  it('takes the cord while it is being typed into', () => {
+    const onCommit = vi.fn();
+    renderBoard(
+      <TextField
+        label="Password"
+        kind="password"
+        value=""
+        onChange={vi.fn()}
+        onCommit={onCommit}
+      />,
+    );
+
+    fireEvent.focus(field());
+    expect(getComputedStyle(field()).borderTopColor).toBe(rgb(day.accent));
+    expect(getComputedStyle(field()).borderTopWidth).toBe('2px');
+
+    // Leaving it puts the rest outline back, and still commits the value.
+    fireEvent.blur(field());
+    expect(getComputedStyle(field()).borderTopColor).toBe(rgb(day.textMuted));
+    expect(onCommit).toHaveBeenCalledTimes(1);
+  });
+
+  it('draws the same outline on the night bench', () => {
+    renderOn('dark', <TextField label="Password" kind="password" value="" onChange={vi.fn()} />);
+
+    expect(getComputedStyle(field()).borderTopColor).toBe(rgb(night.textMuted));
+  });
+});

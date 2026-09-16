@@ -1,6 +1,8 @@
-import { StyleSheet, TextInput } from 'react-native';
+import { useState } from 'react';
+import { Platform, StyleSheet, TextInput } from 'react-native';
+import type { TextStyle } from 'react-native';
 import { useColour } from '../theme';
-import { typography } from '../tokens';
+import { radius, spacing, typography } from '../tokens';
 
 export interface TextFieldProps {
   /** The accessible name. The visible label is the `Field` row this sits in. */
@@ -39,12 +41,19 @@ export interface TextFieldProps {
 }
 
 /**
- * Text entry, set as a value on a form row rather than as a boxed input.
+ * Text entry, drawn as a box on its form row.
  *
- * The caret is the one browser surface this component cannot leave at its default: an unstyled
- * caret is the OS accent, which is a blue this world has its own opinion about. It takes the
- * cord, and it is the one place in the product where the accent is not
- * about *now* and the closest thing this world has to a live cursor.
+ * **Why a box, in a world that divides by rules** (owner, device pass run 6, both platforms). It
+ * was bare text on the row, and on a phone nobody could tell where a field started — a password,
+ * which has no placeholder, was nothing at all to aim at. So the input is outlined, 1dp in
+ * `textMuted`: `border` is a hairline that divides and sits near 1.6:1, where a boundary that
+ * identifies a control needs 3:1 (asserted in `tokens.test.ts`). The radius is `md`, the one the
+ * wheels' box already has, which also keeps it from reading as a button — a member's end cap is
+ * the pill.
+ *
+ * **Focus is the cord.** While it is typed into, the outline turns `accent` at 2dp, the padding
+ * giving up the extra dp so the text does not move. The caret takes the cord too: an unstyled
+ * caret is the OS accent, which is a blue this world has its own opinion about.
  *
  * The placeholder is `textMuted`, a token asserted at 4.5:1 in `tokens.test.ts`, rather than the
  * platform's own grey — which is chosen against a white page and fails on the night bench.
@@ -60,6 +69,7 @@ export function TextField({
   onCommit,
 }: TextFieldProps) {
   const colour = useColour();
+  const [focused, setFocused] = useState(false);
 
   return (
     <TextInput
@@ -76,12 +86,28 @@ export function TextField({
       autoComplete={AUTOCOMPLETE[kind]}
       secureTextEntry={(kind === 'password' || kind === 'new-password') && !revealed}
       multiline={multiline}
-      onBlur={onCommit}
+      onFocus={() => setFocused(true)}
+      onBlur={() => {
+        setFocused(false);
+        onCommit?.();
+      }}
       onSubmitEditing={onCommit}
-      style={[styles.input, multiline && styles.multiline, { color: colour.text }]}
+      style={[
+        styles.input,
+        multiline && styles.multiline,
+        NO_BROWSER_RING,
+        focused && (multiline ? styles.focusedMultiline : styles.focused),
+        { color: colour.text, borderColor: focused ? colour.accent : colour.textMuted },
+      ]}
     />
   );
 }
+
+/** The browser draws its own focus ring over the outline drawn here; the cord replaces it. */
+const NO_BROWSER_RING: TextStyle = Platform.select({
+  web: { outlineStyle: 'none' } as unknown as TextStyle,
+  default: {},
+});
 
 const KEYBOARD = {
   text: 'default',
@@ -103,6 +129,15 @@ const styles = StyleSheet.create({
     ...typography.body,
     // The row owns its vertical rhythm; the input clears the 44dp target inside it.
     minHeight: 44,
+    borderWidth: 1,
+    borderRadius: radius.md,
+    paddingHorizontal: spacing.md,
   },
-  multiline: { minHeight: 88, textAlignVertical: 'top' },
+  multiline: { minHeight: 88, textAlignVertical: 'top', paddingVertical: spacing.sm },
+  focused: { borderWidth: 2, paddingHorizontal: spacing.md - 1 },
+  focusedMultiline: {
+    borderWidth: 2,
+    paddingHorizontal: spacing.md - 1,
+    paddingVertical: spacing.sm - 1,
+  },
 });

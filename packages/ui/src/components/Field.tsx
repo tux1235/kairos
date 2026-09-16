@@ -16,9 +16,9 @@ export interface FieldProps {
  * One labelled row of a form.
  *
  * The world divides by rules, not by boxes, so a field is a label and a value separated by a
- * hairline from the row below — the same construction as a timetable's own rows. Boxing each
- * input would put a border around every value on the sheet and turn a short form into a grid of
- * cells competing with the grid behind it.
+ * hairline from the row below — the same construction as a timetable's own rows. Boxing every
+ * value would turn a short form into a grid of cells competing with the grid behind it; only a
+ * `TextField` draws a box, because an unboxed one gave no sign of where to type.
  *
  * The row has no fixed height: Dynamic Type and OS font scaling are a PRODUCT.md commitment,
  * and a form that pins its rows is the first thing to break under it.

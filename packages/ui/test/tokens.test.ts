@@ -89,6 +89,12 @@ describe.each(Object.entries(palettes))('the %s board', (_name, palette: Palette
     }
   });
 
+  it('outlines a text field in an ink that clears the 3:1 a boundary needs (WCAG 1.4.11)', () => {
+    // `border` is a hairline that divides; at ~1.6:1 it cannot say where a field starts, which is
+    // what the owner found on both phones. The field's outline is `textMuted` for that reason.
+    expect(contrast(palette.textMuted, palette.surface)).toBeGreaterThanOrEqual(3);
+  });
+
   it('rules read against the surface they divide', () => {
     expect(contrast(palette.border, palette.surface)).toBeGreaterThan(1.15);
     // The header rule outranks the hairlines, which is how rank is carried without colour.
