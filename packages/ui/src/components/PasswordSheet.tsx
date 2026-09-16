@@ -29,9 +29,10 @@ export interface PasswordSheetProps {
  * got through anyway, so a second field would cost every reader a keyboard's worth of typing to
  * protect against something already recoverable.
  *
- * **It cannot tell a first password from a change**, because the session does not say whether the
- * account has one — so the title and the action say `password` without `new` or `change`, and the
- * caption says both cases at once.
+ * **Its words hold for a first password and a change alike** — the title and the action say
+ * `password` without `new` or `change`, and the caption says both cases at once. The Settings row
+ * that opens it is what tells the two apart (`Set password` / `Change password`, from
+ * `has_password()`), and it cannot always know: before that answers, it says `Set`.
  */
 export function PasswordSheet({
   visible,

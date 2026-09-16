@@ -252,18 +252,24 @@ describe('what is deliberately not here', () => {
 
 describe('clearing the calendar', () => {
   const button = (name: string) => screen.getByRole('button', { name });
+  /**
+   * The store reads the device before the row can count anything, and under the whole suite's load
+   * that read has come in past `findByText`'s one-second default. Waiting longer is not hiding a
+   * hang: a calendar that never reads still fails, three seconds later.
+   */
+  const READ = { timeout: 3000 };
 
   it('counts the events it would clear', async () => {
     seedDemoCalendar();
     renderScreen(<SettingsScreen />);
 
-    expect(await screen.findByText('46 events')).toBeTruthy();
+    expect(await screen.findByText('46 events', {}, READ)).toBeTruthy();
   });
 
   it('asks before deleting anything, and Cancel keeps every event', async () => {
     seedDemoCalendar();
     renderScreen(<SettingsScreen />);
-    await screen.findByText('46 events');
+    await screen.findByText('46 events', {}, READ);
 
     fireEvent.click(button('Clear calendar'));
     expect(button('Delete 46 events')).toBeTruthy();
@@ -277,12 +283,12 @@ describe('clearing the calendar', () => {
   it('deletes every event once confirmed, and says how many went', async () => {
     seedDemoCalendar();
     renderScreen(<SettingsScreen />);
-    await screen.findByText('46 events');
+    await screen.findByText('46 events', {}, READ);
 
     fireEvent.click(button('Clear calendar'));
     fireEvent.click(button('Delete 46 events'));
 
-    expect(await screen.findByText('No events')).toBeTruthy();
+    expect(await screen.findByText('No events', {}, READ)).toBeTruthy();
     expect(screen.getByText('Deleted 46 events.')).toBeTruthy();
     await waitFor(() => expect(localStorage.getItem(EVENTS_KEY)).toBe('[]'));
   });
@@ -290,7 +296,7 @@ describe('clearing the calendar', () => {
   it('has nothing to clear on an empty calendar', async () => {
     renderScreen(<SettingsScreen />);
 
-    expect(await screen.findByText('No events')).toBeTruthy();
+    expect(await screen.findByText('No events', {}, READ)).toBeTruthy();
     expect(button('Clear calendar').getAttribute('aria-disabled')).toBe('true');
   });
 });

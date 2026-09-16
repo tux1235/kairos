@@ -546,7 +546,10 @@ create side, the confirmation grows the code row under the password the account 
 A refused link reopens the sheet on the code row, because the code from that same mail is the
 likeliest way through. An account made by code or Google gets its first password from
 `Forgot password?`, or from Settings' `PASSWORD` row (`PasswordSheet`: one field with `Show`, no
-confirm field, since `Show` does that job better).
+confirm field, since `Show` does that job better). The row's control is `Change password` on an
+account that has one and `Set password` on one that does not (owner, 2026-09-16), answered by
+`has_password()` (`0004`); until that answers, or on a database without it, it says `Set password`,
+which still works because a new password replaces any there was.
 
 **It is a sheet because signing in is a self-contained task**, which is what this world's
 modality is for. It is also the only construction that keeps a text input, two actions and a

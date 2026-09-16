@@ -70,6 +70,12 @@ export interface AuthStore {
   userId: string | null;
   /** `GET /v1/me`, once it answers. Null while signed out, and while the row is still being made. */
   profile: UserProfile | null;
+  /**
+   * Whether the signed-in account has a password, from `has_password()` (`0004_has_password.sql`).
+   * `null` while signed out, before it answers, and on a database that does not have the function
+   * yet — Settings reads anything but `true` as `Set password`.
+   */
+  hasPassword: boolean | null;
   /** Whether a sign-in is in flight — a link being sent, a browser open, a code being exchanged. */
   busy: boolean;
   /** The last failure, in words meant for a person. Cleared by the next attempt. */
@@ -195,6 +201,7 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
   const [status, setStatus] = useState<AuthStatus>(client === null ? 'unavailable' : 'loading');
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<UserProfile | null>(null);
+  const [hasPassword, setHasPassword] = useState<boolean | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -327,6 +334,26 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
       cancelled = true;
     };
   }, [client, session]);
+
+  /**
+   * Whether this account has a password, asked once per account rather than per token refresh.
+   *
+   * **Only ever raised to `true`, never lowered.** Nothing in Kairos removes a password, and a
+   * reset or a Settings save marks it `true` locally the moment it lands — so an answer that set
+   * off before that save and arrives after it must not put `Set password` back.
+   */
+  const userId = session?.user.id ?? null;
+  useEffect(() => {
+    setHasPassword(null);
+    if (client === null || userId === null) return;
+    let cancelled = false;
+    void readHasPassword(client).then((answer) => {
+      if (!cancelled && answer !== null) setHasPassword((known) => known === true || answer);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, userId]);
 
   const signInWithEmail = useCallback(
     async (address: string): Promise<AuthAttempt> => {
@@ -527,7 +554,9 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
         });
         if (failure !== null) return failure.message;
         const { error: update } = await auth.auth.updateUser({ password });
-        return update === null ? null : update.message;
+        if (update !== null) return update.message;
+        setHasPassword(true);
+        return null;
       }),
     [attempt],
   );
@@ -537,7 +566,9 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
       attempt(async (auth) => {
         if (password.length < MIN_PASSWORD_LENGTH) return TOO_SHORT;
         const { error: failure } = await auth.auth.updateUser({ password });
-        return failure === null ? null : failure.message;
+        if (failure !== null) return failure.message;
+        setHasPassword(true);
+        return null;
       }),
     [attempt],
   );
@@ -553,8 +584,9 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
       status,
       client,
       email: session?.user.email ?? null,
-      userId: session?.user.id ?? null,
+      userId,
       profile,
+      hasPassword,
       busy,
       error,
       signInWithEmail,
@@ -571,7 +603,9 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
       status,
       client,
       session,
+      userId,
       profile,
+      hasPassword,
       busy,
       error,
       signInWithEmail,
@@ -587,6 +621,22 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
   );
 
   return <AuthContext.Provider value={store}>{children}</AuthContext.Provider>;
+}
+
+/**
+ * Ask `has_password()`, or `null` if it cannot answer.
+ *
+ * A database without `0004_has_password.sql` refuses the call (PGRST202), and so does one that is
+ * unreachable. Neither is worth a sentence on screen: the row falls back to `Set password`, which
+ * is still a control that works, since setting a password replaces any there was.
+ */
+async function readHasPassword(client: SupabaseClient): Promise<boolean | null> {
+  try {
+    const { data, error: failure } = await client.rpc('has_password');
+    return failure === null && typeof data === 'boolean' ? data : null;
+  } catch {
+    return null;
+  }
 }
 
 /** The session. Throws outside the provider: there is no sensible signed-out default to invent. */

@@ -611,6 +611,11 @@ is not in FR-6** (SSD §5.1).
     the owner as all three). **Until it is applied, the app falls back to `Set password`.** Apply it
     in the Supabase SQL editor (paste the file), then include it in the item 9 backfill:
     `migrate:backfill … 0004_has_password.sql`.
+    **The client half is merged too** (Dev A): `useAuth().hasPassword` asks it once per account, is
+    raised to `true` locally when a password is saved or reset, and the Settings row reads
+    `Change password` only when it is `true`. **Device pass, after applying 0004:** a password
+    account reads `Change password`; a Google-only one reads `Set password`, then
+    `Change password` once one is saved.
 
 **2026-09-14 (Dev B): swept this whole list plus the debt register for anything left that does not
 need a person this checkout lacks.** Re-checked `gh api repos/.../branches/main/protection` (still
