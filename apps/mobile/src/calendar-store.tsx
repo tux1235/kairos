@@ -58,6 +58,8 @@ export interface CalendarStore {
    */
   save: (draft: EventDraft, exdates?: readonly number[]) => StoredEvent;
   remove: (id: string) => void;
+  /** Delete every event. Settings asks first (`ClearCalendarSheet`); this does not. */
+  clear: () => void;
   find: (id: string) => StoredEvent | undefined;
 }
 

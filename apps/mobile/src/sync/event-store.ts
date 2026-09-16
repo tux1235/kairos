@@ -200,6 +200,20 @@ export async function removeSyncedEvent(db: AbstractPowerSyncDatabase, id: strin
 }
 
 /**
+ * Delete every event on this device and the reminders that belong to them.
+ *
+ * Through PowerSync's own tables, so each deletion is queued like any other and reaches the
+ * account; `event_exception` rows go with their events upstream (`on delete cascade`), exactly as
+ * they do for `removeSyncedEvent`.
+ */
+export async function clearSyncedEvents(db: AbstractPowerSyncDatabase): Promise<void> {
+  await db.writeTransaction(async (tx) => {
+    await tx.execute('DELETE FROM event');
+    await tx.execute('DELETE FROM event_local');
+  });
+}
+
+/**
  * The calendar a newly created event belongs to, or `null` if none has replicated.
  *
  * `event.calendar_id` is `NOT NULL` in `0001_init.sql`, so this is the one thing a create needs

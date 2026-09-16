@@ -407,7 +407,7 @@ than two that happen to look alike.
 ## Components
 
 `Text` · `Button` · `Segmented` · `Switch` · `TextField` · `Field` · `Sheet` · `Notice` ·
-`SignInSheet` ·
+`SignInSheet` · `ClearCalendarSheet` ·
 `Wheel` · `DateTimeWheels` · `MonthView` · `TimeGridView` · `EventEditor` · `EventPicker` ·
 `WorkingHoursPicker` · `AlertList` · `RepeatList` · `ScopeList` · `DefaultAlertsPicker`.
 
@@ -620,6 +620,24 @@ that worked and a link that failed look identical. **A refused link reopens the 
 reason in its failure strip, because both ways to try again (another link, or the code from the
 same mail) are on that sheet, and a shell-level strip would only have sent the reader looking for
 them.
+
+### ClearCalendarSheet
+
+The one control in Kairos that deletes everything at once (owner, 2026-09-16), and so the one that
+asks. It is reached from the **last** group in Settings — an `EVENTS` row reading the count
+(`46 events`, muted `No events`) beside a `danger` `Clear calendar`, disabled when there is
+nothing to clear — because the bottom of a settings screen is where a phone keeps the control that
+throws something away. The row deletes nothing itself; it opens the sheet.
+
+**The action names the number:** `Delete 46 events`, `danger`, in the footer beside `Cancel` where
+the editor keeps its own Delete. A button that says what it does, with the count the reader can
+check against the calendar they think they have, is the only confirmation that is not a reflex
+press. **The one sentence says where they go from**, because that is the part nobody can see: this
+phone, this browser, the account and every device signed in to it, or — on a signed-out phone
+still holding an account (#106) — here now and from the account at its next sign-in here. Each
+ends `It cannot be undone.` There is no undo: the confirmation is the protection, and an undo
+strip would have to hold 46 deletions against a sync queue that has already sent them. Afterwards
+the shell strip says `Deleted 46 events.` in the quiet configuration.
 
 ### Notice
 

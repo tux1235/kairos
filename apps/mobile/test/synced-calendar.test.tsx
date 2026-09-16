@@ -291,6 +291,36 @@ describe('the calendar a signed-in device reads', () => {
   });
 });
 
+describe('clearing the calendar, signed in', () => {
+  it('deletes every event and its reminders, and queues each deletion for the account', async () => {
+    await seedCalendar();
+    for (const id of ['e1', 'e2']) {
+      await database.execute(
+        'INSERT INTO event (id, calendar_id, title, start_utc, end_utc, tz) VALUES (?,?,?,?,?,?)',
+        [id, USER.id, id, '2026-09-11T09:00:00Z', '2026-09-11T10:00:00Z', ZONE],
+      );
+      await database.execute('INSERT INTO event_local (id, alerts, alarm) VALUES (?,?,0)', [
+        id,
+        '[-10]',
+      ]);
+    }
+    await mount();
+    expect(store.events).toHaveLength(2);
+
+    await act(async () => {
+      store.clear();
+    });
+    await settle();
+
+    expect(store.events).toEqual([]);
+    expect(await database.getAll('SELECT id FROM event')).toEqual([]);
+    expect(await database.getAll('SELECT id FROM event_local')).toEqual([]);
+    // Deleted through PowerSync's queue rather than around it, so the account loses them too.
+    const queued = await database.getAll<{ data: string }>('SELECT data FROM ps_crud');
+    expect(queued.filter((row) => row.data.includes('"op":"DELETE"'))).toHaveLength(2);
+  });
+});
+
 describe('the events somebody typed before they had an account', () => {
   /** A local calendar, as `event-storage.ts` left it on a signed-out device. */
   function seedLocal(): void {
