@@ -15,7 +15,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { toEvent } from '@kairos/ui';
 import type { EventDraft } from '@kairos/ui';
-import { fixtureEvents, seedRules } from './fixtures/calendar';
 import { useNotices } from './notices';
 import { localId, nextLocalCounter, readEvents, writeEvents } from './event-storage';
 import type { CalendarStore, StoredEvent } from './calendar-store';
@@ -47,11 +46,10 @@ export function useLocalCalendarEvents(): CalendarStore {
     let cancelled = false;
     void readEvents().then((stored) => {
       if (cancelled) return;
-      // Nothing stored means a device that has never run this app, not an emptied calendar, so
-      // it opens on the fixtures. They are *not* written back: every mutation writes the whole
-      // list anyway, so the first edit — a deletion included — is what puts a calendar on this
-      // device, and seeding it a moment earlier would only be a write nothing reads.
-      const initial = stored ?? seedEvents();
+      // Nothing stored means a device that has never run this app: an empty calendar. It used to
+      // open on a demo calendar, which the first edit wrote to storage as though it were the
+      // person's — and signing in then handed all of it to their account, once per phone.
+      const initial = stored ?? [];
       nextCounter.current = nextLocalCounter(initial);
       setEvents(initial);
     });
@@ -131,15 +129,3 @@ export function useLocalCalendarEvents(): CalendarStore {
 
 /** One array rather than a fresh `[]` per render, so a `useMemo` over it is not defeated. */
 const EMPTY: StoredEvent[] = [];
-
-/** What a device that has never run Kairos opens on: the fixture calendar, made editable. */
-function seedEvents(): StoredEvent[] {
-  return fixtureEvents.map((event) => ({
-    ...event,
-    location: '',
-    notes: '',
-    alerts: [],
-    alarm: false,
-    rrule: seedRules[event.id] ?? null,
-  }));
-}

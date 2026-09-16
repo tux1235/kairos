@@ -11,6 +11,7 @@ import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CalendarScreen from '../app/index';
 import { renderScreenReady } from './screen';
+import { seedDemoCalendar } from './fixtures/calendar';
 
 /** 11:00 on Thursday 10 September 2026 in Europe/Zagreb, the fixture's home zone. */
 const NOW = Date.parse('2026-09-10T09:00:00.000Z');
@@ -19,6 +20,8 @@ const DESKTOP = 1280;
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
+  // The board these tests are about is a busy one; the app itself opens on an empty calendar.
+  seedDemoCalendar();
 });
 
 afterEach(() => {

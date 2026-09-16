@@ -35,10 +35,9 @@ import type {
   TimeGridColumn,
   WeekStart,
 } from '@kairos/ui';
-import { calendarColours } from '../src/fixtures/calendar';
 import { useHomeTimeZone } from '../src/home-time-zone';
 import { useSettings } from '../src/calendar-settings';
-import { useCalendarStore } from '../src/calendar-store';
+import { NEW_EVENT_COLOUR, useCalendarStore } from '../src/calendar-store';
 import { useReminders } from '../src/reminder-scheduler';
 import {
   applyPlan,
@@ -439,12 +438,7 @@ export default function CalendarScreen() {
   function openSlot(column: TimeGridColumn, startMinute: number) {
     setOccurrenceStart(null);
     setDraft(
-      draftAtSlot(
-        column.startMs,
-        startMinute,
-        calendarColours.personal,
-        settings.defaultAlerts.timed,
-      ),
+      draftAtSlot(column.startMs, startMinute, NEW_EVENT_COLOUR, settings.defaultAlerts.timed),
     );
   }
 
@@ -477,7 +471,7 @@ export default function CalendarScreen() {
       draftAtSlot(
         column.startMs,
         settings.workingHours.startHour * 60,
-        calendarColours.personal,
+        NEW_EVENT_COLOUR,
         settings.defaultAlerts.timed,
       ),
     );

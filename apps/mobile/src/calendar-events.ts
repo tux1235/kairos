@@ -214,12 +214,11 @@ export function useCalendarEvents(): CalendarStore {
   /**
    * Move the signed-out calendar into the account, once.
    *
-   * **It reads storage rather than the local store's list, and that distinction is the whole
-   * correctness of it.** `useLocalCalendarEvents` shows the fixture calendar on a device that has
-   * never been written to — 46 events nobody typed — and handing *those* over would fill a real
-   * account with demo data on its first sign-in. `readEvents` answers `null` for exactly that
-   * state, which is the difference between "this person has no events" and "this person has not
-   * used the app yet".
+   * **Everything in storage is somebody's.** The app used to open a fresh device on a demo
+   * calendar, and the reasoning here was that storage stayed empty until the person wrote to it.
+   * It did not survive their first edit, which wrote the whole list — demo events included — so
+   * this handed 46 demo events to the account, once per phone signed in. The demo calendar is gone
+   * from the app for that reason.
    *
    * Each event crosses under a fresh id: `local-3` is not a uuid and `0001_init.sql`'s `event.id`
    * is, so carrying the old one over would be a row the server refuses. The local copy is emptied

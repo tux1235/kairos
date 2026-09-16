@@ -355,11 +355,7 @@ describe('the events somebody typed before they had an account', () => {
     expect(rows).toHaveLength(1);
   });
 
-  it('never include the fixture calendar, which nobody typed', async () => {
-    // The demo calendar is what `useLocalCalendarEvents` shows on a device that has never been
-    // written to — 46 events, none of them anybody's. Handing the hook's list over rather than
-    // what is actually in storage would fill a real account with demo data on its first sign-in,
-    // and `readEvents` answering null is the only thing that tells the two states apart.
+  it('are nothing at all on a device that was never written to', async () => {
     await seedCalendar();
     expect(localStorage.getItem(EVENTS_KEY)).toBeNull();
 
@@ -371,8 +367,7 @@ describe('the events somebody typed before they had an account', () => {
   });
 
   it('are left alone when the account already has its own calendar of them', async () => {
-    // Nothing to move: the local store was never written on this device, so the seeded fixtures
-    // are what `useLocalCalendarEvents` holds — and those are not the person's events.
+    // Nothing to move: the local store was never written on this device.
     await seedCalendar();
     await database.execute(
       'INSERT INTO event (id, calendar_id, title, start_utc, end_utc, tz) VALUES (?,?,?,?,?,?)',
@@ -475,13 +470,17 @@ describe('replicating, while somebody is signed in (NFR-2)', () => {
     // Keeping an account's board is only for a device that has held one. With no account
     // calendar in SQLite, signed out is FR-1's anonymous local mode, exactly as before.
     signOut();
+    localStorage.setItem(
+      EVENTS_KEY,
+      JSON.stringify([{ ...draft(), id: 'local-1', title: 'Typed on this phone' }]),
+    );
 
     await mount();
 
     expect(connect).not.toHaveBeenCalled();
     expect(store.ready).toBe(true);
-    // The local store's first-run calendar, which nothing in SQLite could have produced.
-    expect(store.events.length).toBeGreaterThan(0);
+    // The local store's own event, which nothing in SQLite could have produced.
+    expect(store.events.map((event) => event.title)).toEqual(['Typed on this phone']);
     expect(await database.getAll('SELECT id FROM event')).toEqual([]);
   });
 
