@@ -48,7 +48,7 @@ build waits until more P3 features have landed** (owner, 2026-09-16; #163).
 | ---------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Client     | Dev A | **P2 done.** Six views, editor, search, reminders and alarm, settings (incl. Clear calendar), offline and sync, auth (link, code, Google, password), through Impeccable (DESIGN.md). **P3: #164 started** — per-calendar colour and visibility in the store, sync and views; Settings split into four section screens; the calendar list and colour sheet in Settings' Calendar screen. Per-calendar half done. | #153 waits on #151 and #152; the per-event half of #164 waits on the schema proposal's sign-off (on #164). Apple Sign-In has a declared capability and no handler.               |
 | Platform   | Dev B | **P2 done.** Schema `0001`–`0004` live with RLS; PowerSync live over WebSocket; `/v1/me`; ICS codecs and endpoints (#61, #70); `has_password()` (`0004`, live 2026-09-16). **P3 lead, not started.**                                                                                                                                                                                                            | Migration backfill needs `DATABASE_URL` (#162); branch protection needs a paid GitHub plan; the Google Cloud project may move to a company account (a migration, not a blocker). |
-| Scheduling | Dev C | **P2 done**, test-first and fully covered: conflict detection, free/busy, the FR-12 parser. `detectConflicts` surfaces in P3 (conflict banners), `computeBusyIntervals` feeds the solver in P4 (#31). **P3 not started.**                                                                                                                                                                                       | Nothing.                                                                                                                                                                         |
+| Scheduling | Dev C | **P2 done**, test-first and fully covered: conflict detection, free/busy, the FR-12 parser. **P3 started 2026-09-16, backlog (#151/#154/#155/#156) committed test-first and pushed, none merged yet.** #151: ADR-008 in `openapi.yaml`. #154: all-day follows `busy_status`. #155: ADR-009, `groupByUid` — the cross-provider identity key `#157` stores. #156: `series-conflicts.ts` — `expandSeriesToBusyEvents`/`detectSeriesConflicts`, the RRULE-aware glue `#165`'s conflict banner needs; deliberately blind to `EventOverride` until #152/#153 land. | Nothing blocking further Dev C work. `pnpm verify` hasn't run on any of the four — no Node/pnpm toolchain on this machine; needs CI or another machine before merge. Five branches (`pe/p3-docs-dev-c-github-account`, `pe/p3-151-event-wire-semantics`, `pe/p3-154-all-day-follows-busy-status`, `pe/p3-155-cross-provider-event-identity`, `pe/p3-156-conflict-banners-note`) are pushed but none has an open PR yet. |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C has no GitHub account** — the owner
 signs frozen-surface changes in person and the PR records it (as #57 and #146 do).
@@ -87,9 +87,10 @@ _All on GitHub (`phase:P3`, one `stream:` label each), created 2026-09-16._
 
 **Scheduling (Dev C)**
 
-1. **#151** — ADR-008 in the contract. Blocks #152 and #153 — start here.
-2. **#155** — cross-provider deduplication and event identity (decides what #157 stores).
-3. **#154** — all-day follows `busy_status`. Then **#156** (`detectConflicts` for the banners).
+**All four — #151, #154, #155, #156 — are committed and pushed.** Opening the PRs is what's
+left; #151 still needs all three signatures before merge (frozen surface), the other three
+don't. Dev C's explicit P3 backlog (SSD §7's one line: "cross-provider deduplication and the
+event-identity rules") is otherwise done pending review.
 
 **Branch protection is unavailable:** GitHub offers it for private repos only on a paid plan, so
 the frozen-surface rule stays a manual check until the plan changes (Open decisions).
