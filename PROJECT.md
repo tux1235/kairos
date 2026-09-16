@@ -48,7 +48,7 @@ build is P3's first client task** (owner's plan).
 | ---------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Client     | Dev A | **P2 done.** Six views, editor, search, reminders and alarm, settings (incl. Clear calendar), offline and sync, auth (link, code, Google, password), through Impeccable (DESIGN.md). **P3 not started.**                  | The FR-10 client half (#72) waits on ADR-008's contract (Dev C) and `0005` (Dev B). Apple Sign-In has a declared capability and no handler.                                      |
 | Platform   | Dev B | **P2 done.** Schema `0001`–`0004` live with RLS; PowerSync live over WebSocket; `/v1/me`; ICS codecs and endpoints (#61, #70); `has_password()` (`0004`, live 2026-09-16). **P3 lead, not started.**                      | Migration backfill needs `DATABASE_URL` (#162); branch protection needs a paid GitHub plan; the Google Cloud project may move to a company account (a migration, not a blocker). |
-| Scheduling | Dev C | **P2 done**, test-first and fully covered: conflict detection, free/busy, the FR-12 parser. `detectConflicts` surfaces in P3 (conflict banners), `computeBusyIntervals` feeds the solver in P4 (#31). **P3 not started.** | Nothing.                                                                                                                                                                         |
+| Scheduling | Dev C | **P2 done**, test-first and fully covered: conflict detection, free/busy, the FR-12 parser. `detectConflicts` surfaces in P3 (conflict banners), `computeBusyIntervals` feeds the solver in P4 (#31). **P3 started 2026-09-16:** #154 (all-day follows `busy_status`) is committed test-first on `pe/p3-154-all-day-follows-busy-status`, pushed, PR not yet opened. #151 (ADR-008 in `openapi.yaml`) is drafted test-first on `pe/p3-151-event-wire-semantics` but **not committed** — see Blocked by. | #151 is staged, uncommitted: this machine's Claude Code auto-mode classifier refuses `git commit` on `packages/contracts` outright ("Modify Shared Resources"), separately from the frozen-surface sign-off it still needs anyway. Needs a Bash permission rule change, then the usual three signatures on the PR. Neither #151 nor #154 has run against `pnpm verify` — no Node/pnpm toolchain exists on this machine; needs CI or another machine before merge. |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C has no GitHub account** — the owner
 signs frozen-surface changes in person and the PR records it (as #57 and #146 do).
@@ -80,9 +80,13 @@ _All on GitHub (`phase:P3`, one `stream:` label each), created 2026-09-16._
 
 **Scheduling (Dev C)**
 
-1. **#151** — ADR-008 in the contract. Blocks #152 and #153 — start here.
-2. **#155** — cross-provider deduplication and event identity (decides what #157 stores).
-3. **#154** — all-day follows `busy_status`. Then **#156** (`detectConflicts` for the banners).
+1. **#151** — ADR-008 in the contract. Blocks #152 and #153. Drafted test-first, **blocked
+   uncommitted** on a local permission rule (see stream table) — unblock this before anything
+   else in the ADR-008 chain can move.
+2. **#154** — all-day follows `busy_status`. **Committed and pushed**
+   (`pe/p3-154-all-day-follows-busy-status`); open the PR next. Then **#156** (`detectConflicts`
+   for the banners).
+3. **#155** — cross-provider deduplication and event identity (decides what #157 stores).
 
 **Branch protection is unavailable:** GitHub offers it for private repos only on a paid plan, so
 the frozen-surface rule stays a manual check until the plan changes (Open decisions).
@@ -135,7 +139,9 @@ the frozen-surface rule stays a manual check until the plan changes (Open decisi
 
 ## Contract changes since last phase boundary
 
-_None yet in P3._ P2's, pruned at the boundary (details in each PR): `0002`/`0003` RLS and the
+**#151 (`openapi.yaml`, ADR-008) is drafted, not yet committed or opened as a PR** — see the
+Scheduling row above. No contract change has actually merged in P3 yet. P2's, pruned at the
+boundary (details in each PR): `0002`/`0003` RLS and the
 participant trigger (#39, live), `openapi.yaml`'s event writes (#17, #38, #63), `GET /v1/me`
 (#57), the ICS endpoints (#70, merged unreviewed — see Open decisions), and
 `0004_has_password.sql` (#146, signed off by all three, applied live 2026-09-16).
