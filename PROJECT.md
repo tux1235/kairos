@@ -29,7 +29,11 @@ anything merged since — everything after it (#137, #138) is JS-only.
 back-up button (#134), the looping wheels (#127). The owner found the sign-in sheet crowded, so
 #138 made it `Sign in | Create account` with one loaded action per side and `plain` buttons for
 the ways round (DESIGN.md SignInSheet); the owner confirmed it on device. `eas.json`'s
-`production` profile reads the EAS `production` environment (#135).
+`production` profile reads the EAS `production` environment (#135). **The year wheel no longer
+recentres as it is spun** (owner, from the device pass): it offered 2 years back and 5 forward
+around the year set and rebuilt that window on every pick, so the rows moved under the finger.
+The window is now 10 back / 50 forward, fixed from when the picker opens. JS-only; reload and
+spin the Day picker's year column.
 
 **A second iOS build is on TestFlight (Dev B, 2026-09-16):** build `0848f658-0033-4326-9904-9240b2292b21`
 (production, build number 13, `main` at `82d7f66`, `app.kairos.client`), uploaded to App Store

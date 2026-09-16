@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { Wheel, WheelGroup, WheelSeparator } from '../components/Wheel';
 import {
   dateFieldOrder,
@@ -77,6 +78,9 @@ export interface DateWheelProps {
  * exist, which is the calendar bug this whole layer is built to make unreachable.
  */
 export function DateWheel({ label, value, onChange, locale }: DateWheelProps) {
+  // Anchored on the year it opened on and never moved, so the rows stay put while they are spun.
+  const [years] = useState(() => yearOptions(value.year, locale));
+
   const columns = {
     day: (
       <Wheel
@@ -100,7 +104,7 @@ export function DateWheel({ label, value, onChange, locale }: DateWheelProps) {
       <Wheel
         key="year"
         label={`${label} year`}
-        options={yearOptions(value.year, locale)}
+        options={years}
         value={value.year}
         onChange={(year) => onChange(clampDay({ ...value, year }))}
       />

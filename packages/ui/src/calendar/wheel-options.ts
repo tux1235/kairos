@@ -14,9 +14,9 @@ import type { WheelOption } from '../components/wheel-geometry';
 /** The three fields of a date, in the order the locale writes them. */
 export type DateField = 'day' | 'month' | 'year';
 
-/** Years the wheel offers around the one it is showing. */
-const YEARS_BACK = 2;
-const YEARS_FORWARD = 5;
+/** Years the wheel offers around the one it opened on. */
+const YEARS_BACK = 10;
+const YEARS_FORWARD = 50;
 
 /**
  * A day with no zone and no DST, used only to make `Intl` produce a word for a number.
@@ -76,11 +76,12 @@ export function monthOptions(locale?: string): WheelOption[] {
 }
 
 /**
- * A window of years around the one showing, which moves with it.
+ * A window of years around the one the picker opened on.
  *
- * Bounded because a wheel is a list and a list of every year is unusable; it recentres on
- * whatever year the draft holds, so the far end is always reachable by walking — set 2031, and
- * 2036 is on the wheel next time it opens.
+ * Bounded because a wheel is a list and a list of every year is unusable. The caller holds it
+ * still while the picker is open: a window that recentred on every year set rebuilt the rows
+ * under the finger, and the wheel jumped to find its value again after each spin. Reopening on a
+ * far year centres the next window there, so nothing is out of reach.
  */
 export function yearOptions(year: number, locale?: string): WheelOption[] {
   const digits = new Intl.NumberFormat(locale, { useGrouping: false });
