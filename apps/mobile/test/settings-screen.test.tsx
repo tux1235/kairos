@@ -68,8 +68,8 @@ describe('the index', () => {
       'denied',
     );
 
-    expect(section('Calendar').textContent).toBe('Sunday · 07:00 – 15:00');
-    expect(section('Notifications').textContent).toBe('Blocked');
+    expect(section('Calendar').textContent).toBe('CalendarSunday · 07:00 – 15:00');
+    expect(section('Notifications').textContent).toBe('NotificationsBlocked');
   });
 
   it('opens the section a row names', () => {
