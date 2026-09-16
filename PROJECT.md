@@ -8,215 +8,49 @@
 > **It records _state_, not history.** Git holds the history. **Do not add a session block on
 > top — edit the sections below to say what is true now**, and delete a section the moment it
 > stops being true. Everything above `# Reference` stays under ~150 lines (CLAUDE.md §0).
-> Last pruned: 2026-09-10.
+> Last pruned: 2026-09-16 (the P2 → P3 boundary).
 
 ---
 
 ## Current phase
 
-**P2 — The calendar works.** P1 (started 2026-09-01) had its exit met on device run 5
-(2026-09-12): all three sign-in routes end on the board on hardware, in the account's zone, with
-recurrence green in CI. The P1 notes below are kept until the next prune for how it got there.
-**What P2 still needs is under "P2 exit" below.**
+**P3 — External calendars** (SSD §10), **started 2026-09-16**, signed off by all three developers.
 
-**The build to test on: Android `development` build `49d11fd3-91d9-4758-ac70-0aedc7bf531f`**
-(at `7fd3bc7`). A dev client loads its JS from Metro on this PC (`apps/mobile/.env`): run
-`pnpm --filter ./apps/mobile dev` with the phone on the same network, and reload to pick up
-anything merged since — everything after it (#137, #138) is JS-only.
+**P2 exit is met** (owner, 2026-09-16): the dogfood week ran on both builds (Android and iOS), and
+every feature merged since was tested on an Android dev build. The device pass is clean — run 6 closed
+the last boxes, including the two-phone checks and the refused-connection notice (checklist in
+Reference). The P2 story is in git history and in the per-PR descriptions; it is pruned from here.
 
-**Android device pass, 2026-09-16 — all green:** the 8-slot code (#132, doubled digits fixed in
-#137), the email domain check (#132), email + password sign-in, sign-up and reset (#133), the
-back-up button (#134), the looping wheels (#127). The owner found the sign-in sheet crowded, so
-#138 made it `Sign in | Create account` with one loaded action per side and `plain` buttons for
-the ways round (DESIGN.md SignInSheet); the owner confirmed it on device. `eas.json`'s
-`production` profile reads the EAS `production` environment (#135). **The year wheel no longer
-recentres as it is spun** (owner, from the device pass): it offered 2 years back and 5 forward
-around the year set and rebuilt that window on every pick, so the rows moved under the finger.
-The window is now 10 back / 50 forward, fixed from when the picker opens. JS-only; reload and
-spin the Day picker's year column.
+**P3 exit** (SSD §10): a user with Google, Outlook and iCloud accounts sees one coherent merged
+calendar, edits propagate both ways within 60 seconds, and a two-week soak test shows no duplicate
+or lost events. Per SSD §10 P3 and ADR-005/006, the phase also carries FR-10 (ICS import/export
+and feed subscription), FR-8 (iTIP invitations) and FR-13 (calendar/event colour and tags).
 
-**A second iOS build is on TestFlight (Dev B, 2026-09-16):** build `0848f658-0033-4326-9904-9240b2292b21`
-(production, build number 13, `main` at `82d7f66`, `app.kairos.client`), uploaded to App Store
-Connect and awaiting Apple's processing
-(https://appstoreconnect.apple.com/apps/6811053790/testflight/ios). This is the first iOS build
-carrying everything above — the eight-slot code, email+password auth, the back-up header control
-and the looping wheels — none of which the first TestFlight build (`b774fb3e`, 2026-09-14) had.
-**Device pass run 6, 2026-09-16 — iOS and Android, owner: everything that needs one phone is
-green**, on both platforms (checklist below), and **so are the rest (owner, later the same day):**
-the two-phone checks (a concurrent edit, a repeating event and its cancelled week on a second
-phone, a password account on a second phone) and the refused-connection notice. **The device pass
-is clean.** **It found one defect: an account had every demo event twice.** A fresh signed-out
-device opened on the 46-event demo calendar, its first edit wrote all of it to storage, and the
-sign-in handover then copied it into the account as though it had been typed — once per phone
-signed in. **The demo calendar is gone from the app** (it lives in `apps/mobile/test/fixtures/`
-for the suites); a fresh device opens empty. **Settings now has a last group, `EVENTS`,
-with a `Clear calendar` that asks first** (`ClearCalendarSheet`, through Impeccable, DESIGN.md):
-it names the count and says whether the deletion reaches only this device or the account and
-every device on it. **Owner:** use it to empty the doubled account, then re-add real events.
-Seen on the web target. **Device pass:** clear a signed-in phone and watch the second phone empty. **A design
-change came out of the pass too, now built (through Impeccable, owner chose the outlined box):** every
-`TextField` — sign-in, password, the editor's Title/Location/Notes, search — is a 1dp `textMuted`
-box that turns 2dp cord while typed into (DESIGN.md Fields and text entry). Seen on the web target
-on both benches. **Device pass:** reload, and check the sign-in sheet and the editor on both phones.
+**Builds.** Android: `development` build `49d11fd3` (dev client, JS from Metro on this PC; reload
+to pick up `main`). iOS: TestFlight build 13 (`0848f658`, at `82d7f66`) predates the demo-calendar
+removal, the boxed text fields, Clear calendar, the year wheel and Change password — **a new iOS
+build is P3's first client task** (owner's plan).
 
-**P1 exit (met):** sign up on device and see an empty, correctly-labelled calendar in your own zone;
-recurrence green in CI. → Recurrence is **done**. The calendar labels correctly but renders the
-_seeded_ user's zone on _fixture_ data. **The auth session landed 2026-09-10**
-([#73](https://github.com/tux1235/kairos/issues/73)) — sign-up on device is now built rather than
-missing, so the exit no longer waits on another stream. It was then **run against the live project
-the same day, and the client code is not what is failing**. **That run is now finished
-(2026-09-11) and every server-side step passes** — custom SMTP to a non-team Gmail address, the
-emailed code redeeming into a real session, `app_user` and `calendar` written and read back under
-live RLS, `GET /v1/me` `200` with a bearer and `401` without, and `/health` reporting
-`database: ok`. **#80, #81 and #82 are all closed.** See the debt register for exactly what was
-and was not covered — everything above was `curl`, so **the client itself is still unwitnessed on
-a phone**. What is left of the exit: that device pass — **`home_tz` is now wired**
-([#88](https://github.com/tux1235/kairos/issues/88), 2026-09-11), the board reading the account's
-zone and falling back to the phone's, so the exit no longer waits on that either.
+**Carried over from P2 (none gated the exit):**
 
-**#80 closed once its redirect allowlist and `{{ .Token }}` template step landed** (2026-09-11) —
-together those are what made the live run above possible — and the **sheet now has a row to type
-the emailed code into**, which is what makes that half of the route reachable from the interface
-rather than only from `verifyEmailCode`. **Google was turned on in Supabase on 2026-09-11**, so it
-is a configured provider for the first time; nothing in the app has been through it yet. The Cloud
-project behind it can still move to a company account later — a project's OAuth credentials belong
-to the project rather than to whoever created it — so that is a migration, not a blocker.
-
-**2026-09-14: iOS compiled for the first time** (build `b774fb3e`, see item 3 below), which
-resolves the "iOS has never compiled" half of why Apple was deferred. **Magic link/code and
-Google needed no iOS-specific code at all** — `apps/mobile/src/auth/` and `SignInSheet` only ever
-branch on `Platform.OS === 'web'` (never `'ios'`/`'android'`), the deep-link scheme
-(`kairos://auth/callback`) is registered from the single app-level `scheme` in `app.json` for
-both native platforms, and the redirect is already in Supabase's allow-list from #80 — so the
-same code that works on Android now runs on iOS unchanged (Dev B confirmed this by reading, not
-by writing new code; a device/TestFlight pass is still needed to see it, per the checklist item
-below). **Apple Sign-In is deferred by choice now, not by a build blocker** — the capability is
-declared (`ios.usesAppleSignIn`, prior session) but no `onApple` handler or native button exists
-yet; `SignInSheet`'s own comment already anticipated it joining the row later without the
-composition changing. Dogfood is still magic-link on Android; a store submission needs Apple
-Sign-In before Apple will accept it.
-
-**Confirmed this session (2026-09-11, Dev B, via `gh issue view`): #80 carries no reopen and no
-open dashboard step.** Three of Dev A's PRs were open against this, conflicts resolved by Dev B
-against `main` each time: **[#87](https://github.com/tux1235/kairos/pull/87)** (`connect()` wired
-to the session) **merged**; **[#86](https://github.com/tux1235/kairos/pull/86)** (OTP-code
-sign-in) **merged**; **[#89](https://github.com/tux1235/kairos/pull/89)** (this `home_tz` work)
-**merged 2026-09-12** — all three are on `main`.
-
-**⚠️ #94 is fixed and the critical path is now
-[#98](https://github.com/tux1235/kairos/issues/98), which is Dev A's.** The instance's client
-auth was the first gate and it took two settings, not one: the JWKS URI (`PSYNC_S2101` — no key
-matched the token KID) and then the audience (`PSYNC_S2105` — custom-JWKS mode lists audiences
-explicitly where the Supabase-secret mode had `authenticated` built in). With both in, **the
-device syncs: three buckets, the account's rows, and a row inserted with SQL among them, with the
-board rendering all 55 and dropping none.** What is left is that the connection does not
-_persist_ — one sync at `connect()` and then `connected: false`, no errors, no flow — so nothing
-arrives live, offline writes wait for a restart, and a second sign-in looks empty. One defect,
-three symptoms. **2026-09-13: #98 is fixed and merged** (#110) — on Android the
-SDK's default HTTP stream never answers (`expo/fetch` sends `POST /sync/stream` and never
-resolves it), while the same session over a WebSocket connected and applied a checkpoint in half a
-second. What it left open is [#117](https://github.com/tux1235/kairos/issues/117). The original reading of #94 below is kept because the two-gate shape is the part
-worth remembering.
-
-**Superseded — what #94 looked like before it was fixed:** Run 5 (2026-09-12) put all three sign-in routes through on hardware and found replication
-only goes one way: PowerSync will not accept the session token, so a phone uploads through
-PostgREST and never receives anything. NFR-2 cannot be demonstrated — and NFR-2 is half the exit —
-until that instance setting is changed. Everything else run 5 found is smaller and Dev A's
-(#95, #96, #97).
-
-**P2 exit** (SSD §10, and it gates everything downstream) is **dogfooding** — the whole team on
-Kairos as their only calendar for a week, NFR-1/NFR-2 met on a mid-range Android — **not** issue
-closure. NFR-1 passed on run 3. **What stands between here and the dogfood (2026-09-13):**
-the dogfood build itself — a `preview` APK, not a dev client (which needs Metro on this machine);
-`eas.json`'s `preview` profile reads the EAS `preview` environment, which **holds
-`EXPO_PUBLIC_SUPABASE_URL`, `_ANON_KEY` (sensitive) and `_POWERSYNC_URL` as of 2026-09-13**, and
-deliberately no `EXPO_PUBLIC_API_URL` since `services/api` is not deployed and nothing the dogfood
-needs reads it. **The Android dogfood build exists** (owner, 2026-09-15; confirmed against
-`eas build:list`): **`a8dcaf1e-f2b8-4e40-aa32-e545603bb603`**, `preview`, finished 2026-09-13 at
-commit `7e21956`. The earlier note here said the build had not been run; it had. **What it
-carries is nearly everything**: the only code on `main` after `7e21956` is `fc3b660` (the iOS
-Sign In with Apple capability, which changes nothing on Android) and `b27c2b5` (the looping clock
-wheels, 2026-09-15) — every other commit since is documentation. So the week of daily use can
-start on this APK, and what it does **not** have is the wheel loop and the two fixes opened
-2026-09-15 (#95's strip, #97's permission), which are the reason to cut one more `preview` build
-before the week rather than during it. An iOS `preview`
-build needs no `.env` — Dev B needs `kairos_dev` Expo membership, Apple team access, and every
-iPhone registered (`eas device:create`) before the build; [#117](https://github.com/tux1235/kairos/issues/117)'s remaining device
-witnesses (NFR-2 on a `main` build, a concurrent edit, the shared-phone sign-out), which the
-**owner decided 2026-09-13 to run on the iOS or dogfood build** rather than a separate pass — at
-least one of them on a mid-range Android, since that is what the exit measures; iOS, which has
-never compiled, for anyone dogfooding on an iPhone. FR-5's repeating events (#115) and
-single-occurrence edits ([#116](https://github.com/tux1235/kairos/issues/116)) and #117's
-refused-connection notice are **merged 2026-09-13**. **FR-10 import/export
-([#72](https://github.com/tux1235/kairos/issues/72)) moved to P3** (owner 2026-09-13,
-[ADR-005](docs/adr/ADR-005-fr10-moves-to-p3.md), accepted). **FR-11, FR-13 and FR-14 are not P2's** (team
-2026-09-13, [ADR-006](docs/adr/ADR-006-fr11-13-14-phases.md)): FR-13 colour and tags in P3,
-FR-14 tasks first in P5 (else `phase:P8+`), FR-11 widgets and platform surfaces in P6. FR-2 and
-FR-8 were already P3's in SSD §10.
-
-**✅ Decided 2026-09-10 by the owner: the dogfood waits until sync exists.** The gates are _not_
-being split. NFR-2 cannot be measured on a single-device AsyncStorage blob — a week of daily use
-would prove usability while leaving the half of the criterion that gates P3 untested. **The
-critical path to P2 is therefore the sync line, not the checklist.**
-
-**Its server half was done 2026-09-10** (schema applied, PowerSync live and replicating, by the
-owner at the dashboards). **Its client half — [#69](https://github.com/tux1235/kairos/issues/69) —
-is now code-complete and green 2026-09-11**: the device store, the store/AsyncStorage split, the
-sign-in handover, the default calendar, and — as of the second pass that day — the connection
-itself, which the first pass had left out. 35 new tests. **What it has never done is run against
-the live instance.** **The build to do it on is `f26e6d2d-6362-46a5-b6cf-9c217f679ef8`** (Android,
-`development` profile, `main` at `2d951c3`), building 2026-09-12 — it supersedes `44e6412b`, which
-was cut at `331cbff` and so carries neither the account's own zone (#89) nor the callback route
-(#92). **Not yet installed on a device**, so the live replication test itself has not run.
-
-**The `.env` question is answered, and it was never the blocker it reads as here.** A
-_development_ build is a shell: the JS comes from Metro on the dev machine at run time, and
-`EXPO_PUBLIC_*` are inlined by Metro as it bundles — so the values in `apps/mobile/.env`, which
-are real as of 2026-09-11, reach the phone without ever being uploaded to EAS. **A `preview` or
-release build is the opposite** — EAS bundles it, and this project has no environment variables
-set there (the build log says so in as many words), so the NFR-1 numbers were taken on a build
-that had no project configured and the next `preview` build needs `eas env:create` first.
-**The critical path is therefore the device pass itself, not the build.** All three config
-items (#80/#81/#82) are closed now; Google and Apple's providers are deferred, not blocking (see
-above).
-
-**Still open from P0:** GitHub labels/milestones and branch protection unapplied; competitor
-research (3 apps each, human task); ADR-001/002/004 written but **not ratified**.
+- **`0004_has_password.sql` must be applied live** (paste it into the Supabase SQL editor) —
+  until then Settings says `Set password` for every account. Then backfill it (Dev B item below).
+- The owner's doubled account was emptied with Clear calendar (#144); the cause, the demo calendar
+  being handed over on sign-in, is fixed (#143).
+- ADR-002's amendment (the store/AsyncStorage split, #69) is proposed, not signed.
 
 ---
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Blocked by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| ---------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 — the sync client is built (2026-09-11).** #69's code half is done and green: `src/sync/event-store.ts` over real SQLite, `calendar-events.ts` / `.web.ts` splitting native from web, the sign-in handover, and the default `calendar` row nothing else created. **The device pass is clean.** Run 4 closed the alarm; NFR-1 passed on run 3; the notification icon and the failure strip both closed 2026-09-10. **[#73](https://github.com/tux1235/kairos/issues/73) auth session is built and green** (2026-09-10) — magic link, Google, secure session storage, first-sign-in `app_user` row, bearer on `/v1/me`, and the Settings account group through Impeccable. **FR-10's client half** ([#72](https://github.com/tux1235/kairos/issues/72)) **moved to P3** (ADR-005, accepted 2026-09-13). **2026-09-11: three more PRs landed on this line** — [#87](https://github.com/tux1235/kairos/pull/87) (`connect()` wired to the session) **merged**; [#86](https://github.com/tux1235/kairos/pull/86) (OTP-code sign-in) **merged**; [#89](https://github.com/tux1235/kairos/pull/89) (`home_tz` on the board) **merged 2026-09-12** — conflicts resolved against `main` each time. **2026-09-12: sign-in was tried on the web target for the first time and both routes were broken** ([#92](https://github.com/tux1235/kairos/issues/92)) — nothing was mounted at `auth/callback`, which the magic link and Google both redirect to, so the redirect met expo-router's Unmatched Route with the exchange running invisibly behind it, and on web the OAuth popup had nothing to hand its redirect back with. **The route landed the same day**; what it still needs is the web origin in the redirect allowlist, which is a dashboard step. | **A device pass, not a build.** The build to run it on is `f26e6d2d` (Android, `development`, `main` at `2d951c3`), building 2026-09-12 and superseding `44e6412b`, which predates #89 and #92. What's left is installing it and the pass itself — `apps/mobile/.env` holds real values and a dev client reads them through Metro, so that half is done. **iOS compiled for the first time 2026-09-14** (build `b774fb3e`, on TestFlight) — the device pass on it, including magic link/code and Google, is still outstanding                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| Platform   | Dev B | **P1 — `/v1/me` merged (#57); #39 re-reviewed by Dev C and merged.** **P2**: ICS export/import + endpoints **merged** ([#70](https://github.com/tux1235/kairos/pull/70)). **2026-09-10: the live infrastructure exists at last** — migrations `0001`–`0003` applied and verified, PowerSync deployed and confirmed replicating. Both had been recorded as done while neither was true; see below. **2026-09-11: #81 and #75 merged** ([#83](https://github.com/tux1235/kairos/pull/83), [#84](https://github.com/tux1235/kairos/pull/84)) — `/health`'s database probe fixed, and a migration tracking runner exists (`packages/db` `migrate:status`/`migrate:apply`/`migrate:backfill`; see debt register). **`0001`–`0003` are not yet backfilled into it live** — needs the live project's `DATABASE_URL`, which this session did not have. **2026-09-11 (second session): `@kairos/db/seed` shipped** ([#90](https://github.com/tux1235/kairos/issues/90)) — a second package entry point re-exporting only the fs-free `seed.ts`, closing the "hand-copied fixture" debt item. **The seed stays as development data** (owner, 2026-09-16): the app no longer ships its copy (#143), which now lives only in `apps/mobile/test/fixtures/`. Build/typecheck/lint/test re-run green (`packages/db` 57, `services/api` 40, `services/integrations` 28 — all unchanged, confirming no regression). Also confirmed via `gh issue view` that #80/#81/#82 are genuinely closed, not just recorded as such.                                                                                                                                                                                                                                                   | **Down to the two items that need a person with access this checkout doesn't have.** Migration backfill (#75's remaining half) needs the live project's `DATABASE_URL` — still absent this session too. Branch protection needs `admin: true` on the repo; `gh api repos/.../branches/main/protection` still 404s. **#94 is fixed (2026-09-12): PowerSync client auth took two settings, not one** — the JWKS URI (`<SUPABASE_URL>/auth/v1/.well-known/jwks.json`, which cleared `PSYNC_S2101`) and then the audience `authenticated` (which cleared `PSYNC_S2105`, a check that only appears once the first is fixed, because the Supabase-secret mode it replaced had that audience built in). **`infra/powersync/README.md` now carries the step** (2026-09-14) — a "Client authentication" section with the exact JWKS URI/audience settings, so standing up staging won't repeat the two-error hunt. The remaining sync defect (#98) is Dev A's. Also: the redirect allowlist holds `kairos://auth/callback` and no web origin, so no browser sign-in can come back (#92) — `http://localhost:8081/auth/callback` and `:8082` for the two ways this repo starts the web target. #80/#82, previously listed here, are done — see Status. |
-| Scheduling | Dev C | **P1 done; P2 has a first pass on `main`**, test-first and fully covered                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | Nothing — the queue is thin, which is a staffing question                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| Stream     | Owner | Status                                                                                                                                                                                                                    | Blocked by                                                                                                                                                        |
+| ---------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | Dev A | **P2 done.** Six views, editor, search, reminders and alarm, settings (incl. Clear calendar), offline and sync, auth (link, code, Google, password), through Impeccable (DESIGN.md). **P3 not started.**                  | The FR-10 client half (#72) waits on `all_day` semantics, `VALARM` and `override_payload` (below). Apple Sign-In has a declared capability and no handler.        |
+| Platform   | Dev B | **P2 done.** Schema `0001`–`0003` live with RLS; PowerSync live over WebSocket; `/v1/me`; ICS codecs and endpoints (#61, #70); `has_password()` (`0004`, merged, not live). **P3 lead, not started.**                     | Migration backfill needs `DATABASE_URL`; branch protection needs repo admin; the Google Cloud project may move to a company account (a migration, not a blocker). |
+| Scheduling | Dev C | **P2 done**, test-first and fully covered: conflict detection, free/busy, the FR-12 parser. `detectConflicts` surfaces in P3 (conflict banners), `computeBusyIntervals` feeds the solver in P4 (#31). **P3 not started.** | Nothing.                                                                                                                                                          |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C has no GitHub account** — the owner
-signs frozen-surface changes in person (as on #57 and #39). `.github/CODEOWNERS` carries real
-handles (#63) but branch protection is off, so review is requested, not required — see Open
-decisions on the frozen-surface rule getting skipped four times regardless.
-
-**2026-09-10 — auth was misfiled, not missing.** "No auth middleware" read as a Dev B gap; it
-isn't one. `storeFor`/`userStoreFor` (`services/api/src/app.ts`) already pass the caller's bearer
-token straight to Supabase and let RLS be the authorisation boundary, same as every store in
-`packages/db` — nothing here re-implements a check Postgres already makes. The actual gap is that
-nothing _creates_ a token (`signInWithOtp`/`signInWithOAuth`), which is `apps/mobile` — opened
-[#73](https://github.com/tux1235/kairos/issues/73) for Dev A rather than cross the seam, same
-split as #69. **Also found and reopened [#69](https://github.com/tux1235/kairos/issues/69):**
-closed as `COMPLETED` with no matching code anywhere in `apps/mobile` — a mistaken closure,
-commented rather than re-edited (Dev A's call).
-
-**⚠️ 2026-09-10 — the live infrastructure did not match what this file said about it, twice.**
-The owner ran the two dashboard steps and both were built on false premises. `0002`+`0003` could
-not be applied because **`0001` had never been applied either — the database was empty.** All
-three were recorded here as done on the strength of their PRs merging. Then the drafted PowerSync
-rules turned out to be **unusable in two independent ways** (wrong format for the instance's
-edition; joins the old format cannot express) — drafted, reviewed, merged, never once loaded.
-Both are fixed and verified now. **The pattern is the thing to keep:** this file cannot tell
-"merged" from "deployed", and said "RLS written but not enforcing" when there was no schema for
-it to enforce on. New debt entry on migration tracking; the same gap covers sync config.
+signs frozen-surface changes in person and the PR records it (as #57 and #146 do).
 
 ---
 
@@ -224,429 +58,46 @@ it to enforce on. New debt entry on migration tracking; the same gap covers sync
 
 _Not created on GitHub yet. These are the agreed next units of work._
 
-**Client (Dev A) — everything Dev A's SSD §10 P2 line names is built** (the shell, tokens, six
-FR-4 views, editor and picker plane, the **Tension** world, persistence, the FR-12 parse and its
-undo, FR-7, all of FR-15, FR-6's first clause, NFR-9, the alarm). `DESIGN.md` holds the reasoning
-for every surface. **The device pass is now clean** — the last two boxes, the notification icon
-and the failure strip, both closed on 2026-09-10.
+**Decisions P3 needs before its sync code** (all frozen surfaces, all three signatures):
 
-**The code half of the phase's critical path closed 2026-09-11.** What P2 now turns on is a
-build on a phone, not another file: everything below has been written and none of it has run
-outside a test harness.
+1. **What `all_day` means on the wire** (Open decisions) — two-way provider sync and FR-10 export
+   both have to pick an answer, and Dev C's `availability.ts` already assumes one.
+2. **`override_payload`'s shape** — a moved occurrence is a cancelled `event_exception` plus a
+   detached event (#116); providers and ICS speak `RECURRENCE-ID`, which that cannot round-trip.
+3. **Reminders on `event`** — `alerts`/`alarm` live in a local-only table, so they neither sync
+   to a second device nor export as `VALARM`. A migration (debt register).
 
-1. `[P2][NFR-2]` ~~**[#69](https://github.com/tux1235/kairos/issues/69) — device sync schema,
-   PowerSync client SDK, and `event-storage.ts`'s AsyncStorage blob swapped for local CRUD through
-   the synced store.**~~ **Code-complete and green 2026-09-11; never run live.**
+**Client (Dev A)**
 
-   **The harness question that blocked it had a third answer nobody had costed.** The note here
-   said jsdom runs neither `op-sqlite` (native) nor `@powersync/web` (WASM), so the swap would
-   trade 180 green tests for none. **`@powersync/node` resolves it**: it is a thin driver over the
-   _same_ `@powersync/common@2.2.1` and `@powersync/shared-internals@1.2.0` the RN SDK uses, with
-   the same constructor — so one more alias in `vitest.config.ts` runs the suite's SQL against a
-   **real SQLite** rather than a hand-written fake. `better-sqlite3` had to be added to the root
-   `pnpm.onlyBuiltDependencies` (pnpm 10 blocks postinstall scripts); without it the native
-   binding is never built and CI fails the same way.
-
-   On `main`: `src/sync/event-store.ts` (CRUD, left-joining `calendar` so an event whose calendar
-   has not replicated yet is still drawn, and updating rather than upserting so a replicated
-   `rrule`/`etag` survives an edit made on the phone); `calendar-events.ts` + `calendar-events.web.ts`
-   splitting the native store from the web one; `local-calendar-events.ts` holding the original
-   AsyncStorage hook unchanged. **24 new tests, `apps/mobile` 245 green.**
-
-   **Two decisions were taken that the acceptance criteria left open, both by the owner:**
-   the web target **does not sync** (its store stays AsyncStorage, and the Settings account note
-   says so on screen), and a signed-out device **keeps** `event-storage.ts` — so criterion 5,
-   "retire `event-storage.ts`", is deliberately **not met**. Signing in **hands the local
-   calendar over** to the account once and then empties it, so nothing typed before making an
-   account is stranded. That handover reads storage directly rather than the store's list,
-   because the list is the 46-event **fixture calendar** on a device that has never been written
-   to — handing _those_ over would fill a real account with demo data on its first sign-in. A
-   test pins it.
-
-   **It also found a gap nothing else covered: nothing created a `calendar` row.** Not `0001`,
-   which has no default and no trigger, and not the first-sign-in code — while `event.calendar_id`
-   is `NOT NULL` referencing it, so a new account had nowhere to put its first event.
-   `ensureDefaultCalendar` (`src/auth/session.tsx`) now makes one beside the `app_user` row, keyed
-   by the owner's own id so signing in again cannot mint a second.
-
-   **ADR-002's amendment is still proposed, not signed** — it needs Dev B and Dev C, and it is
-   what makes this shape legitimate.
-
-   **The connection was missing, and landed on 2026-09-11.** The first pass shipped the store and
-   never called `connect()` — reads and writes were local and nothing replicated in either
-   direction, which is half of NFR-2 unimplemented while looking finished. It is now tied to the
-   session in `calendar-events.ts`: connect while signed in, and `disconnect()` on unmount and on
-   sign-out. **Sign-out no longer clears the rows** ([#106](https://github.com/tux1235/kairos/issues/106),
-   owner's call 2026-09-13, merged and device-confirmed): the board stays as Settings promises, a device that has
-   held an account keeps reading SQLite signed out, and the same account's next sign-in picks it up.
-   **A different account's sign-in never replaced it** ([#111](https://github.com/tux1235/kairos/issues/111),
-   merged and device-confirmed 2026-09-13): PowerSync refused the new account's checkpoint ("due to local data")
-   because the device's write target was in the previous account's sequence. Such a sign-in now
-   `disconnectAndClear()`s before connecting; queued writes it drops raise the `sync` notice.
-   A build with no
-   `EXPO_PUBLIC_POWERSYNC_URL` stays local rather than failing, the same supported state
-   `supabaseClient()` answering null is. A write the server refuses outright is now **stated**:
-   `NoticeSource` gained a fourth member, `sync`, which is the one with no Retry — the row would
-   be refused again — and is dismissed by being read. 11 new tests.
-
-   **What is left is not code.** None of it has run against the live instance. **The build that
-   carries `op-sqlite`/`expo-crypto` and everything merged since is
-   `f26e6d2d-6362-46a5-b6cf-9c217f679ef8`** (Android, `development`, `main` at `2d951c3`, building
-   2026-09-12), which replaces `44e6412b` — that one was cut at `331cbff`, before #89 and #92.
-   Not yet installed on a device, so the live replication test is still outstanding. The dev
-   client takes its `EXPO_PUBLIC_*` from Metro on this machine, so `apps/mobile/.env` is what
-   configures it — see the phase note.
-
-2. `[P1][FR-1]` ~~**[#73](https://github.com/tux1235/kairos/issues/73) — the auth session itself.**~~
-   **Built 2026-09-10 and green in CI; not yet exercised against the live project.** On `main`:
-   `apps/mobile/src/auth/` — the Supabase client (PKCE), magic link and Google, the deep-link
-   callback, a **chunked SecureStore** session, foreground-tied token refresh, the first-sign-in
-   `app_user` row, and one `apiFetch` that is the single place `Authorization` is set. The surface
-   is a Settings **Account** group disclosing a `SignInSheet`, shaped through Impeccable and
-   recorded in `DESIGN.md`. 34 new tests; mobile 221 green, `packages/ui` 440 green.
-
-   **Two things are open and both need a person, not code.** The build machine has no
-   `apps/mobile/.env` — see the new `.env.example` — so **nothing here has ever talked to Supabase**:
-   the acceptance criterion that `/v1/me` be exercised for real, and the 404 a brand-new account
-   gets, are handled in code and unproven in life. And the dashboard needs `kairos://auth/callback`
-   in its allowed redirect URLs before either route can come back to the app. **Browser tooling was
-   unavailable this session, so the new group and sheet have never been looked at** — they are
-   proven in jsdom and unseen on a screen. That belongs to the next device pass.
-
-3. `[P2]` ~~**The first iOS build this repo has ever produced**~~ **Built and submitted to
-   TestFlight 2026-09-14** — build `b774fb3e-60bc-4fe6-b444-a82124cd0fe2` (production, build
-   number 11, commit `fc3b660`), submission `15c00ff5-c0ef-4faa-97ac-a511b8b34ca6`, uploaded to
-   App Store Connect and awaiting Apple's processing
-   (https://appstoreconnect.apple.com/apps/6811053790/testflight/ios). **What got it there:** the
-   build had been failing Apple's Sign In with Apple capability check even with a distribution
-   cert and provisioning profile in place — managed EAS builds derive entitlements from
-   `app.json`, not from what's enabled on the portal — fixed by adding
-   `expo-apple-authentication` and `ios.usesAppleSignIn: true` + the plugin entry. EAS's _remote_
-   credentials (Apple Team `4Y5YF3W9WM`) were already current and are what the build actually
-   used; the local `credentials.json`/cert/profile files the owner had placed in
-   `apps/mobile/` went unused (`eas.json` never set `credentialsSource: local`) — now gitignored
-   regardless, since they weren't before. `eas.json`'s `submit.production.ios.ascAppId` is now
-   set (`6811053790`) so submit runs non-interactively.
-   **Still open: the actual native Sign In with Apple button/flow does not exist in the app yet —
-   the config change only satisfies the build-time capability check, not the feature** — and
-   device UDIDs/broader TestFlight testers before anyone can dogfood on a phone.
-
-   **2026-09-14, Dev B, in-stream by request: read `apps/mobile/src/auth/` and
-   `packages/ui`'s `SignInSheet` end to end to see what iOS still needed for magic link/code
-   and Google.** Nothing — no code was written. Every branch in that code is `Platform.OS ===
-'web'` vs. native; none is `'ios'` vs. `'android'`. The deep-link scheme comes from
-   `app.json`'s single top-level `scheme`, not a per-platform one, so `kairos://auth/callback`
-   is the same redirect on both and is already in Supabase's allow-list (#80). `SignInSheet`
-   renders the email/code fields and the Google button unconditionally on every platform; Apple
-   is the one deliberately left out, per its own comment, until there is a handler to give it.
-   So the code that has run on Android since #73/#86/#87 is the code iOS's first build just
-   shipped, untouched. **What is still missing is not code, it's a witness**: nobody has run
-   the sheet on an iOS device — that is the same device/TestFlight pass named above, not a
-   second piece of work.
-
-4. `[P1][FR-4]` ~~**Wire `home_tz` to the account**
-   ([#88](https://github.com/tux1235/kairos/issues/88)).~~ **Merged 2026-09-12, and no consumer
-   moved** — exactly as the comment in `home-time-zone.tsx` had predicted since P1.
-   `HomeTimeZoneProvider` reads `useAuth().profile?.home_tz` and falls back to the phone's zone
-   when there is no account, no API configured, or a `home_tz` `Intl` cannot read — the last of
-   those because every grid the board builds hands the zone to `Intl`, so one bad string would
-   stop the calendar rendering rather than misdraw it. It gates nothing: the board draws in the
-   phone's zone and corrects itself a moment later on the rare device where the two differ.
-   **The Settings screen's two zone rows can finally say different things.** 3 new tests.
-   Still wants the generated contract types rather than `api.ts`'s by-hand `UserProfile` copy.
-
-**`[P2][FR-1]` The web target's sign-in — [#92](https://github.com/tux1235/kairos/issues/92), route landed 2026-09-12.**
-Testing sign-in in a browser found that nothing was mounted at `auth/callback`, which is where
-**both** routes redirect — so the magic link met expo-router's Unmatched Route with the exchange
-running behind it, and Google's popup had no page to hand its redirect back through, which is the
-only way `openAuthSessionAsync` resolves anything but `dismiss` on the web. **The same hole is in
-front of the device pass**: a magic link tapped on a phone lands on that same missing route.
-`app/auth/callback.tsx` now holds it. **What is left is not code**: the redirect allowlist carries
-`kairos://auth/callback` and no web origin, so a browser sign-in still cannot come back — a
-dashboard step, like #80's was.
-
-**`[P2][NFR-2]` [#98](https://github.com/tux1235/kairos/issues/98) — cause found, transport fix
-merged (#110, 2026-09-13); the rest moved to [#117](https://github.com/tux1235/kairos/issues/117).** Traced on the device: credentials answer in ~50 ms with a valid session,
-then `POST /sync/stream` goes out and `expo/fetch` never resolves it — no headers, no error,
-`connecting` until cancelled. **Not** the credentials hypothesis, and **not** compression
-(`Accept-Encoding: identity` changed nothing); the instance answers the same request from a PC in
-0.4 s. Over `SyncStreamConnectionMethod.WEB_SOCKET` the same session was `connected` and had
-applied a checkpoint in half a second, and reconnected cleanly across a sign-out and sign-in.
-`calendar-events.ts` now connects that way. **On the integration build** a server-side row
-arrived live, offline writes drained on reconnect, and a session outlived the hourly token
-refresh. **#117's notice is merged (2026-09-13), through Impeccable:** a fifth
-`NoticeSource`, `connection`, in failure ink with `Dismiss` — raised by `sync/refusal.ts` when a
-`PSYNC_S21…` refusal survives PowerSync's retry with fresh credentials (an expired token recovers on
-that retry; a wrong key or audience does not), never for ordinary offline, once per run of
-refusals, cleared by a successful connection. **Still open on #117:** the witnesses on a `main`
-build, a concurrent edit, the shared-phone sequence (device pass §7).
-**[#99](https://github.com/tux1235/kairos/issues/99)'s fix is merged (2026-09-13)**: the require cycle #89 left between
-`session.tsx` and `home-time-zone.tsx` is broken by moving `deviceTimeZone` into
-`src/device-time-zone.ts`, which imports nothing; all three callers use it. No behaviour change,
-mobile 271 green. The warning's absence on launch is for the next device pass to confirm.
-
-**`[P2][FR-1]` What run 5 found in front of the account, all Dev A's:**
-[#95](https://github.com/tux1235/kairos/issues/95) — the sign-in sheet stays open and nothing says
-the sign-in worked, on every route. **Both halves are now done (2026-09-15, through Impeccable).**
-The mechanical half — the session closing the sheet — landed earlier; the confirming half landed
-now, on the owner's word that the Account row alone was not enough: the shell's strip says
-`Signed in as you@example.com.` in the **quiet** configuration, dismissed by being read and taken
-away by a sign-out. `notices.tsx` gained a `said`/`say`/`hush` field beside `pending` rather than
-a sixth `NoticeSource` — the sources are an ordered list of things that cost the user something,
-drawn in one red tone — and **a failure always wins the slot**, so the sentence waits rather than
-stacking. The test harness now mounts `NoticeHost` below every screen, the way the shell does.
-The fake project's `signOut` now reports `SIGNED_OUT` to its listeners, which it never did: the
-old fake could not have shown the strip outliving the account. Mobile 357 green. [#96](https://github.com/tux1235/kairos/issues/96) — the keyboard covered the sign-in sheet.
-**Fixed and merged (2026-09-13), through Impeccable, device-confirmed:** `Sheet` rides the keyboard, only the form
-yields, the notice and footer stay pinned, and the 85% cap gives way above the keys (`topInset`
-now wired to the editor and sign-in). jsdom-tested; the device pass must still witness it. [#97](https://github.com/tux1235/kairos/issues/97) — **both criteria are now met
-(2026-09-15, through Impeccable).** Criterion 2 closed 2026-09-13 (the alarm stays; on vibrates,
-off leaves the alerts' sound). Criterion 1 closed now, on the owner's instruction that the control
-be present and that ticking it be what asks: **the permission never hides a control** — denying
-degrades the delivery, not the preference, and the flag is stored either way. The first alert on
-an empty set or the alarm going on fires `onAskedToBeTold`, which the screens wire to
-`reminders.request`; it fires on the **crossing**, not on every change, because a second alert is
-not a second question. Where the OS will not ask again (`denied`), the editor's notice slot
-carries `This phone won't deliver alerts for Kairos. The ones you set here are kept.` with
-`Open settings` — **quiet ink, not `danger`**, because nothing failed and nothing is lost. The
-undo keeps the slot ahead of it while it lives, being the one with a deadline. **The permission is
-now re-read on every resume** (`AppState`), which the feature needs: read once on mount, a reader
-who granted it on that settings screen and came back would find the app still refusing, with
-nothing short of a restart to correct it. New: `notifications.openNotificationSettings`
-(`Linking.openSettings`, a no-op on web). 10 new tests; `packages/ui` 498, mobile 355.
-
-**`[P2][FR-1]` [#113](https://github.com/tux1235/kairos/issues/113) — Settings' Data source row
-always said "nothing is synced yet". Fixed and merged (#114, 2026-09-13), through Impeccable:** the row now
-reads the store's live `source`: `This device only`, `Synced with your account`, `Waiting to sync`
-(muted, with a caption saying changes are kept), or `This device` with a caption for a signed-out
-phone still holding an account's calendar. The owner approved the states. PowerSync's own status
-drives it. Device pass: watch it flip with airplane mode.
-
-**`[P2][FR-1]` [#104](https://github.com/tux1235/kairos/issues/104) — Google never offered a
-different account after the first sign-in. Fixed and merged (2026-09-13), device-confirmed:** `signInWithOAuth` now
-passes `prompt: select_account`. Device pass: the chooser appears after a sign-out.
-
-**`[P2][FR-4]` The clock wheels' ends now join (2026-09-15, owner's request on the first iOS
-build).** `00` is the row after `59` and after `23`, so setting 23:50 from 00:10 is a nudge rather
-than a reversal and a spin the whole column back. `Wheel` gained a `loop` prop: the options are
-laid end to end an odd number of times, the middle copy is the one it rests in, and every settle
-puts it back there un-animated — the rows are the same rows, so the jump cannot be seen. Only the
-resting copy is named, or a screen reader would have five ways to say `09`. **Set on the hour and
-minute columns only** — the date's three and `WorkingHoursPicker`'s two have real ends (a bounded
-year window; a working day that must start before it finishes). `wheel-geometry.ts` holds the
-arithmetic and `wheel-options.test.ts` asserts it; `packages/ui` 489 green, mobile 354. **Device
-pass: section 5 gained a line** — a looping minute column renders 180 rows where it rendered 60,
-and NFR-1 is the thing that would notice.
-
-**`[P2][FR-1]` First two changes from the dogfood build (2026-09-15, owner, through Impeccable).**
-**The sign-in code is now eight drawn slots** (`packages/ui` `CodeField`): underscores over one
-real field, digits only, and `Continue with this code` waits for all eight. This reverses the
-"one field, never boxes" design. Its cost: `CODE_LENGTH` in `SignInSheet.tsx` must follow
-Supabase's OTP length if that setting changes. **A link is no longer sent to an address that
-cannot take mail** (`apps/mobile/src/auth/email-address.ts`): the shape is checked, then the
-domain's MX (falling back to A/AAAA) through Cloudflare DNS-over-HTTPS, which receives the
-domain only. A lookup that cannot run lets the link go. It does not ask whether the mailbox
-exists (owner's call: not reliably knowable). 19 new tests; `packages/ui` 502, mobile 373.
-**Device pass:** the slots on both benches, the one-time-code autofill filling them, and a
-`gmial.con` address refused. Neither is in APK `a8dcaf1e`, which is one more reason for the next
-`preview` build.
-
-**`[P2][FR-4]` Back up a level (2026-09-15, owner, from dogfooding, through Impeccable).** A quiet
-`‹ WEEK OF 14 SEP` / `‹ SEPTEMBER` / `‹ 2026` member on its own line above the board title climbs
-day/3-day → week → month → year; agenda → year; nothing on the year. It is a fixed ladder, not a
-history, and a week climbs to the month holding its fourth day. `Button` gained `leading` (a
-chevron before a visible label). 6 new tests; `packages/ui` 513, mobile 397. Seen on the web
-target. **Device pass:** the extra header line costs about one control's height of grid on Day,
-Week and Month, so check NFR-1's first screen still shows the working morning.
-
-**`[P2][FR-1]` Email + password sign-in (2026-09-15, owner, [ADR-007](docs/adr/ADR-007-email-password-sign-in.md),
-through Impeccable).** The email is the username (Supabase has no username login; a real one needed
-a migration and a probe-able lookup endpoint, and was declined). The sheet switches
-`Password | Email link`, with Password as the default. Password gives sign-in, create account
-(a confirmation code goes in the slots), and `Forgot or never set a password?` (a recovery code
-plus a new password; this is also how a link/Google account gets its first password). Settings
-has a new **Password** row (`PasswordSheet`). `session.tsx` gained `signInWithPassword`,
-`createAccount`, `sendPasswordReset`, `resetPassword` and `setPassword`; the client refuses
-passwords under 8 characters. 29 new tests; `packages/ui` 513, mobile 391. Seen once on the web
-target (sheet layout). **Needs, before it works live (dashboard, not code):** minimum password
-length 8, `{{ .Token }}` in the **Confirm signup** and **Reset password** templates, and
-"Secure password change" left off. **Device pass:** create an account, confirm with the code,
-sign in on a second phone, reset, and set a password from Settings on a link account.
-
-**The app icon landed 2026-09-10** — a K drawn as a tensegrity joint, rendered from
-`apps/mobile/scripts/build-icons.mjs` (`pnpm icons`) rather than stored as an uneditable asset,
-and wired into `app.json` for all three targets. **The notification icon is closed — the owner
-accepted Android's default on 2026-09-10.** A flat white silhouette on transparent is what Android
-wants and this geometry could produce one, but the default reads fine and is not worth a build;
-revisit only if a dogfooder mistakes an alert for another app's.
-
-**`[P2][FR-1]` [#105](https://github.com/tux1235/kairos/issues/105) — PKCE fell back to `plain` on
-Android (Hermes has no WebCrypto), and the verifier to `Math.random`. Fixed and merged (2026-09-13), device-confirmed:**
-`src/auth/web-crypto.ts` supplies `getRandomValues` and a SHA-256 `subtle.digest` from
-`expo-crypto` before the client is made. Device pass: no WebCrypto warning during sign-in.
-
-**`[P2][FR-5]` [#116](https://github.com/tux1235/kairos/issues/116) — one occurrence, or this and
-following. Merged 2026-09-13, through Impeccable; the owner tried it on the integration
-build.** Save or Delete on an occurrence
-asks `This event` / `This and following` / `All events` on the editor's docked plane (DESIGN.md
-`ScopeList`). **Owner's calls:** a moved occurrence is a cancelled `event_exception` row plus a
-detached one-off event, so **`override_payload` still has no shape** and nothing frozen changed —
-the cost is that deleting the series leaves a moved week behind; signed-out and web stores get the
-same behaviour through `StoredEvent.exdates`. "This and following" ends the series with `UNTIL`
-and starts a new one (a `COUNT` is shared between them). A server row with `cancelled = true` (an
-imported EXDATE) hides its occurrence; a row with a payload and `cancelled = false` is ignored.
-Device pass: the issue's weekly-event script, and the cancelled week gone on a second phone.
-
-**`[P2][FR-5]` [#115](https://github.com/tux1235/kairos/issues/115) — the Repeat option. Merged
-2026-09-13, through Impeccable.** The editor has a Repeat row (Never / Daily / `Weekly on
-Thursday` / `Monthly on day 10`) after Ends; a rule it cannot say reads `Custom` and is kept
-verbatim. `rrule` now travels through `StoredEvent`, `mapping.ts`, both stores and AsyncStorage
-(an older blob reads as no rule). Every view, search (next occurrence) and the reminder plan
-expand series through `packages/core`'s `expandRecurrence` in `src/occurrences.ts`; the seed's
-weekly standup now repeats. **Owner's calls:** every edit is to the whole series and moves it by
-what the tapped occurrence moved by; the phone writes the three preset strings itself (`core`
-has no formatter — Dev C may object on #115). Device pass: make a weekly event, see it next
-month and on a second phone; `select rrule from event` reads `FREQ=WEEKLY`.
-
-**`[P3][FR-10]` FR-10's client half moved to P3 — [#72](https://github.com/tux1235/kairos/issues/72),
-[ADR-005](docs/adr/ADR-005-fr10-moves-to-p3.md) (accepted 2026-09-13).** The dogfood does not need
-it; the blockers below are still what it waits on when P3 starts.
-The codecs and both endpoints are merged (#61, #70) and nothing in `apps/mobile` calls them, so
-there is still nothing a dogfooder can touch — but it cannot be built as it stands. **Import would
-silently destroy recurrence** (`ics-import.ts` returns an `rrule`; the client store has no
-recurrence field at all, and every real `.ics` carries `RRULE`s) — that half clears when
-[#115](https://github.com/tux1235/kairos/issues/115) merges, which gives the store one. **Export would silently drop
-every reminder** (`alerts[]`/`alarm` have no server-model equivalent; `VALARM` is a
-`services/integrations` change, so Dev B's). **`all_day`'s wire meaning is still unratified** — see
-Open decisions — and export has to pick one. The API route is dead until sync exists besides: the
-endpoints serve Postgres, the client's events are in AsyncStorage. **Blocked on #69**, same as
-everything else this phase.
-
-**Smaller, open:** whether `modules/alarm-channel` still earns being native now DND is accepted
-as-is (checklist §1). **`app.json`'s `owner: kairos_dev` is done** — it landed in #65 (`1273f1c`),
-not sitting in a working tree; the note that said otherwise was stale.
-
-**Three clauses of FR-6 are deferred for reasons, not for time**, each with an issue and each
-still needing a phase: [#42](https://github.com/tux1235/kairos/issues/42) quiet hours (needs a
-product answer), [#43](https://github.com/tux1235/kairos/issues/43) arrival alerts (needs a
-geocoder and background location), [#44](https://github.com/tux1235/kairos/issues/44) daily
-agenda push (needs text at fire time — Dev B's P5 notification service).
-
-**The alarm's hard-won facts are in `AlarmChannelModule.kt`'s doc comment and the checklist's
-section 1** — channel immutability and the id cost, the one field that makes the module native,
-and the two closed routes. **Android is the only platform with an alarm at all**: the owner
-removed the option from iOS on 2026-09-10 rather than offer one the platform ignores, and
-`EventEditor`'s `canAlarm` hides the control without clearing the flag, so an event keeps its
-alarm through an edit on a phone that has none. **`#49` is `[P2]` by the owner's instruction and
-is not in FR-6** (SSD §5.1).
+1. `[P3]` **A new iOS build from `main`, and the iOS device pass** on it — everything since build 13. Include Sign in with Apple's decision: the App Store requires it once Google ships.
+2. `[P3][FR-13]` **Per-calendar colour and visibility, per-event colour and tags** (ADR-006),
+   through Impeccable — needs the schema answer from Dev B for tags and event colour.
+3. `[P3][FR-2]` **Multi-account UI, sync status and error surfaces, conflict banners** (SSD §10 P3) —
+   the banners read Dev C's `detectConflicts`.
 
 **Platform (Dev B)**
 
-1. `[P1][FR-1]` ~~**Auth.**~~ **Re-scoped 2026-09-10, then corrected the same day.** Supabase is
-   live and **magic link works — mail was delivered in a live test**. **Google and Apple do not:
-   `GET /auth/v1/settings` reports every external provider `false` except `email`.** The line below
-   said both were configured; that was never checked and is wrong. Nor is `kairos://auth/callback`
-   in the redirect allowlist — a live magic link came back pointing at the Site URL, so on a phone
-   it would open a browser rather than the app. Both are dashboard steps, filed as
-   [#80](https://github.com/tux1235/kairos/issues/80). What reads as "no auth middleware" isn't one:
-   `storeFor`/`userStoreFor` already pass the caller's bearer token straight to Supabase and let RLS
-   (`0002`+`0003`) be the authorisation boundary, same as every other store in `packages/db`. The
-   actual gap — nothing calls `signInWithOtp`/`signInWithOAuth` to _create_ a token — is
-   `apps/mobile`, opened as [#73](https://github.com/tux1235/kairos/issues/73) rather than crossed
-   into. **Apple Sign-In is _not_ "the same story, provider already configured"** — it is off too, and it
-   is mandatory for the App Store once any social login ships (#80). **2026-09-11: Google and Apple
-   are both deferred by the owner** — Google until a company Google account exists to own the Cloud
-   project, Apple until iOS compiles at all. The redirect allowlist is the only part of #80 the
-   dogfood needs. **#80 itself closed 2026-09-11** once that dashboard step was done — confirmed
-   via `gh issue view` this session, not just carried forward from the last write-up.
-2. ~~`[P1][NFR-10]` **Apply `0002` + `0003` to the live project.**~~ **Done 2026-09-10**, `0001`
-   applied too since the database was empty. Verified by query: 6 tables, 4 indexes, RLS on all
-   six, 11 policies, the `0003` trigger. RLS enforcing. (Backfilling this into #75's tracking
-   table is item 9's open half.)
-3. `[P1]` **Generate API types from `openapi.yaml`** into `packages/contracts/src/types.ts` — a
-   frozen surface, so it needs sign-off rather than being built unprompted. The breaking-change
-   diff half is done and in CI.
-4. ~~`[P2][FR-10]` **ICS export (#61); ICS import + the `services/api` endpoints (#70).**~~
-   **Both merged.** Remaining half (surfacing import/export in the app) is Dev A's, and **moved to
-   P3 by ADR-005** (accepted 2026-09-13) — Dev B's part is `VALARM` in
-   export when it is picked up.
-5. ~~`[P2][NFR-2]` **PowerSync sync-rules drafted, not live.**~~ **Live 2026-09-10** as Sync
-   Streams (`infra/powersync/sync-streams.yaml`) after the drafted `bucket_definitions:` format
-   proved unusable twice over. Replication confirmed flowing; client secret handed to Dev A.
-6. ~~`[P1]` **`#17` findings 2 and 3.**~~ **Merged (#63).** `502` declared on all six operations
-   that return it; `Problem` gained an optional `code`.
-7. `[P0]` **Turn branch protection on.** `.github/CODEOWNERS` real handles are **merged** (#63) —
-   Dev A is `@tux1235`, Dev C's paths point at `@tux1235` + `@marko-majstorovic` as a stopgap. The
-   handles alone changed nothing: #63 and #70 both merged unreviewed after them. Protection on
-   `packages/contracts` + `packages/db/migrations` is the only step that makes the rule real.
-   **Still open — this session could not do it: `gh api repos/.../branches/main/protection`
-   returns 404 and this token has `admin: false` on the repo.** Needs whoever has admin (the
-   owner). **Re-checked 2026-09-11 (second session), same result.**
-8. ~~`[P2][NFR-9]` **`/health` reports the database unreachable on a healthy project.**~~
-   **Fixed and merged 2026-09-11** ([#81](https://github.com/tux1235/kairos/pull/83)).
-   `checkDatabase` probed the bare `/rest/v1/` root, which a live PostgREST project answers `401`
-   on with no table selected — reporting a healthy database as `unreachable`. Now probes
-   `/rest/v1/app_user?select=id&limit=1`, the same path the stores use. One regression test added
-   (a fake PostgREST double that 401s at the root and 200s on the table); `services/api` 40/40
-   green.
-9. ~~`[P2]` **Nothing records which migrations are applied to the live database.**~~ **The tooling
-   is built and merged 2026-09-11** ([#75](https://github.com/tux1235/kairos/pull/84)) — **not yet
-   run against the live project**, and that distinction is the whole point of this issue, so it's
-   stated plainly rather than glossed. `schema_migrations` is created by the runner on first use,
-   deliberately outside the numbered migration sequence, so tracking it needed no three-way
-   sign-off (CLAUDE.md §2). `packages/db`: `migrate:status` (read-only drift report, `--check`
-   exits 1), `migrate:apply` (one transaction per migration, SQL and its tracking row together —
-   a partial failure records nothing), `migrate:backfill` (records a migration already known live
-   without running its SQL). A `migration-drift` CI job runs on pushes to `main`, gated on a
-   `STAGING_DATABASE_URL` secret that does not exist yet — until it does, the job posts a visible
-   `::warning::` instead of silently checking nothing. **Next actions, both needing the live
-   project's `DATABASE_URL` this session did not have:** run
-   `migrate:backfill 0001_init.sql 0002_rls_policies.sql 0003_participant_rsvp_trigger.sql` once
-   against it, then confirm `migrate:status` reports no drift. See `packages/db/README.md`.
-   **Checked again 2026-09-11 (second session): still no `DATABASE_URL` in this environment —
-   this needs whoever holds the live project's connection string, not another repo checkout.**
-10. `[P2][FR-1]` **`0004_has_password.sql` — merged, not applied live (2026-09-16).** A
-    `security definer` function answering whether the signed-in account has a password, so
-    Settings can say `Change password` rather than `Set password` (owner's request; signed off by
-    the owner as all three). **Until it is applied, the app falls back to `Set password`.** Apply it
-    in the Supabase SQL editor (paste the file), then include it in the item 9 backfill:
-    `migrate:backfill … 0004_has_password.sql`.
-    **The client half is merged too** (Dev A): `useAuth().hasPassword` asks it once per account, is
-    raised to `true` locally when a password is saved or reset, and the Settings row reads
-    `Change password` only when it is `true`. **Device pass, after applying 0004:** a password
-    account reads `Change password`; a Google-only one reads `Set password`, then
-    `Change password` once one is saved.
+1. `[P3][FR-2]` **Google Calendar two-way sync** with incremental sync tokens — provider data is
+   mirrored, not owned: respect `etag`/`sync_token`; on conflict the provider wins and the user is
+   told (SSD §6.6).
+2. `[P3][FR-2]` **Microsoft Graph and CalDAV** (iCloud), on the same mirror model.
+3. `[P3][FR-10][FR-8]` **ICS: `VALARM` in export, remote feed subscription, iTIP send/receive**
+   (ADR-005) — then Dev A's #72 can surface import/export.
 
-**2026-09-14 (Dev B): swept this whole list plus the debt register for anything left that does not
-need a person this checkout lacks.** Re-checked `gh api repos/.../branches/main/protection` (still
-404, still `admin: false`), `supabase projects list` (no `SUPABASE_ACCESS_TOKEN`, `supabase login`
-never run here) and every `.env` under `services/`, `packages/db/` and repo root (none exist, so no
-`DATABASE_URL`) — items 3, 7 and 9 above are still genuinely blocked, not just unattempted. Item
-3 (`openapi.yaml` → `packages/contracts/src/types.ts`) is additionally blocked by its own text:
-a frozen surface needing three-way sign-off, not built unprompted (CLAUDE.md §2). The credential
-rotation named in the debt register (`kairos.kalendar.app@gmail.com`'s password, pasted into an AI
-chat during Google OAuth setup) is the same shape — needs whoever holds that account, not code.
-**The one thing that was genuinely just undone, not blocked, was `infra/powersync/README.md`
-missing the Client Auth step** — fixed this session (see Status). `pnpm lint`/`typecheck`/`test`
-re-run clean for `packages/db` (57), `services/api` (40), `services/integrations` (28) and
-`packages/contracts` (10) — no regressions. **Nothing else in this stream's P2 backlog is both
-undone and unblocked.**
+**Standing Dev B items that need access this checkout lacks:** apply `0004` live, then
+`migrate:backfill 0001_init.sql 0002_rls_policies.sql 0003_participant_rsvp_trigger.sql 0004_has_password.sql`
+with `DATABASE_URL` (see `packages/db/README.md`); turn on branch protection for
+`packages/contracts` and `packages/db/migrations`; add `http://localhost:8081/auth/callback` and
+`:8082` to the Supabase redirect allowlist (#92); rotate the `kairos.kalendar.app@gmail.com`
+password; generate API types from `openapi.yaml` (frozen, needs sign-off).
 
-**Scheduling (Dev C)** — all three P2 items have a first pass on `main`, test-first and fully
-covered. [#31](https://github.com/tux1235/kairos/issues/31) settled the wiring question:
-`detectConflicts` surfaces at **P3** and `computeBusyIntervals` feeds the solver at **P4**, so
-both are waiting for their phase rather than for a caller.
+**Scheduling (Dev C)**
 
-**#39's re-review is done (2026-09-10)** — the one item of Dev C's that anybody else was waiting
-on. **Nothing is now blocked on Dev C.**
-
-1. `[P2]` Two optional follow-ups: record the resolved product questions in the module headers,
-   and widen `BusyEvent` with `busyStatus?: 'busy' | 'free'` (absent = busy) — widening later
-   costs more.
-2. `[P4 prep]` The school fixture's infeasibility under the P0 greedy placer is a ready-made
-   CP-SAT regression case. Not started; P4 waits on the P2 dogfood exit.
-3. **The queue is genuinely thin** — a staffing question, not a blocked one. Worth a team word on
-   whether Dev C takes P2 work outside their stream.
+1. `[P3]` **Cross-provider deduplication and event-identity rules**, so one meeting on Google,
+   Outlook and iCloud is one event (P3 exit's "no duplicate").
+2. `[P3]` **`detectConflicts` shaped for Dev A's conflict banners** (#31).
+3. `[P2 follow-up]` Widen `BusyEvent` with `busyStatus?: 'busy' | 'free'` before P4 makes it
+   costly; record the resolved product questions in the module headers.
 
 ---
 
@@ -700,39 +151,10 @@ on. **Nothing is now blocked on Dev C.**
 
 ## Contract changes since last phase boundary
 
-_Pre-P1 entries pruned: `solver.schema.json` v1.0.0, `openapi.yaml` v0.1.0 and `0001_init.sql`
-were created at P0 and are unchanged._
-
-- **`0002_rls_policies.sql` + `0003_participant_rsvp_trigger.sql`** — RLS + ownership for all six
-  tables, additive, **on `main` and still not applied live**. Dev C found a real gap: RLS cannot
-  restrict _columns_, so a participant could `UPDATE` their own `role` or `event_id`, not just
-  `rsvp_status`. Not reachable through the API yet, but RLS is meant to hold alone (SSD §12.2).
-  **`0003` closes it with a before-update trigger** — the organiser branch passes through
-  unrestricted, a self-update touching anything but `rsvp_status` is rejected, and it runs as
-  invoker rather than security definer so the ownership check resolves under RLS without
-  duplicating any authorization logic. **Re-reviewed by Dev C and merged 2026-09-10**
-  ([#39](https://github.com/tux1235/kairos/pull/39)). **Applied to the live database 2026-09-10
-  and verified by query — RLS is enforcing.** `0001` had to be applied in the same pass: the
-  database was empty, so nothing this describes had ever existed live.
-- **`openapi.yaml` gained the event write endpoints** (#17) and `401` paths on the two `GET`s.
-  Signed off 2026-09-03 by Dev C (clean) and Dev A (shape approved, 13 findings). **The lesson is
-  the part worth keeping: a frozen surface can be clean at the schema level and still not describe
-  what ships.** Finding 1 fixed (#38); **findings 2 and 3 fixed and merged (#63)** — `502`
-  declared on all six operations that return it, and `Problem` gained an optional `code`.
-- **`openapi.yaml` gained `GET /v1/me` and a `User` schema** — **merged 2026-09-10**
-  ([#57](https://github.com/tux1235/kairos/pull/57)), additive, all three signatures in (Dev C's
-  recorded on the PR, having no account here). Dev A's blocking finding was fixed in place:
-  `working_hours` left the schema, because an unconstrained `object` generates as
-  `Record<string, unknown>` **and** encoded a model the client does not share. `home_tz` ships
-  alone. The 404-vs-auto-create question closed to **`404`** — only the client knows the device's
-  zone at sign-up, so the server would return the column default as a confident wrong answer.
-- **`openapi.yaml` gained `GET /v1/calendars/{id}/ics`, `POST /v1/calendars/{id}/import`, and
-  three schemas** (`IcsImportRequest`, `SkippedIcsEvent`, `IcsImportResult`) —
-  [#70](https://github.com/tux1235/kairos/pull/70), **merged 2026-09-10 with no review recorded**
-  — purely additive (breaking-diff: none), but it is the fourth frozen-surface merge to skip the
-  three-signature rule; see Open decisions. Import takes
-  the `.ics` text as a JSON string field rather than a file upload, to avoid adding multipart
-  parsing for a first slice.
+_None yet in P3._ P2's, pruned at the boundary (details in each PR): `0002`/`0003` RLS and the
+participant trigger (#39, live), `openapi.yaml`'s event writes (#17, #38, #63), `GET /v1/me`
+(#57), the ICS endpoints (#70, merged unreviewed — see Open decisions), and
+`0004_has_password.sql` (#146, signed off by all three, **not yet applied live**).
 
 ---
 
@@ -1224,7 +646,7 @@ entry, or confirmation it's the identical root cause.
 
 ---
 
-## The device pass — Dev A's P2 checklist
+## The device pass — Dev A's P2 checklist (closed: P2 exit met 2026-09-16)
 
 > **Run 1: 2026-09-09, EAS development build, Android.** Sections **3, 4 and 6 came back clean**
 > and are struck through below. Section 1 produced the exact-alarm defect, section 5 produced a
@@ -1510,6 +932,9 @@ your account` and `Waiting to sync` — the owner, 2026-09-13, integration build
 **The pass is clean when every box above carries a sentence saying what was seen.** If it is,
 Dev A's P2 is done — and P2 itself still turns on the dogfood criterion (SSD §10: Kairos as a
 daily calendar for a week, NFR-1/NFR-2 met on a mid-range Android), not on this list.
+
+**Met 2026-09-16 (owner):** the pass is clean after run 6, and the dogfood week ran on both builds.
+All three developers signed off starting P3.
 
 ---
 
