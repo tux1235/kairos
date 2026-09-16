@@ -44,11 +44,11 @@ build is P3's first client task** (owner's plan).
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                                                                                                                                                                                    | Blocked by                                                                                                                                                        |
-| ---------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 done.** Six views, editor, search, reminders and alarm, settings (incl. Clear calendar), offline and sync, auth (link, code, Google, password), through Impeccable (DESIGN.md). **P3 not started.**                  | The FR-10 client half (#72) waits on ADR-008's contract (Dev C) and `0005` (Dev B). Apple Sign-In has a declared capability and no handler.                       |
-| Platform   | Dev B | **P2 done.** Schema `0001`–`0004` live with RLS; PowerSync live over WebSocket; `/v1/me`; ICS codecs and endpoints (#61, #70); `has_password()` (`0004`, live 2026-09-16). **P3 lead, not started.**                      | Migration backfill needs `DATABASE_URL`; branch protection needs repo admin; the Google Cloud project may move to a company account (a migration, not a blocker). |
-| Scheduling | Dev C | **P2 done**, test-first and fully covered: conflict detection, free/busy, the FR-12 parser. `detectConflicts` surfaces in P3 (conflict banners), `computeBusyIntervals` feeds the solver in P4 (#31). **P3 not started.** | Nothing.                                                                                                                                                          |
+| Stream     | Owner | Status                                                                                                                                                                                                                    | Blocked by                                                                                                                                                                       |
+| ---------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | Dev A | **P2 done.** Six views, editor, search, reminders and alarm, settings (incl. Clear calendar), offline and sync, auth (link, code, Google, password), through Impeccable (DESIGN.md). **P3 not started.**                  | The FR-10 client half (#72) waits on ADR-008's contract (Dev C) and `0005` (Dev B). Apple Sign-In has a declared capability and no handler.                                      |
+| Platform   | Dev B | **P2 done.** Schema `0001`–`0004` live with RLS; PowerSync live over WebSocket; `/v1/me`; ICS codecs and endpoints (#61, #70); `has_password()` (`0004`, live 2026-09-16). **P3 lead, not started.**                      | Migration backfill needs `DATABASE_URL` (#162); branch protection needs a paid GitHub plan; the Google Cloud project may move to a company account (a migration, not a blocker). |
+| Scheduling | Dev C | **P2 done**, test-first and fully covered: conflict detection, free/busy, the FR-12 parser. `detectConflicts` surfaces in P3 (conflict banners), `computeBusyIntervals` feeds the solver in P4 (#31). **P3 not started.** | Nothing.                                                                                                                                                                         |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C has no GitHub account** — the owner
 signs frozen-surface changes in person and the PR records it (as #57 and #146 do).
@@ -57,51 +57,35 @@ signs frozen-surface changes in person and the PR records it (as #57 and #146 do
 
 ## Next 3 issues per stream (ordered — start at the top)
 
-_Not created on GitHub yet. These are the agreed next units of work._
+_All on GitHub (`phase:P3`, one `stream:` label each), created 2026-09-16._
 
-**ADR-008 is decided (owner, 2026-09-16) and comes first in all three streams**, in this order —
-each PR on a frozen surface, all three signatures:
-
-1. **Dev C — the contract.** `openapi.yaml`: an all-day event runs local midnight to local
-   midnight in its own `tz` and is read in `tz`; `alerts`/`alarm` on `Event`/`EventInput`/
-   `EventPatch`; an `EventOverride` partial-patch schema. `BusyEvent` gains `busyStatus`, and
-   all-day events follow it in free/busy (conflicts still ignore them).
-2. **Dev B — `0005`.** `alerts integer[]` and `alarm boolean` on `event`; `event_exception` is
-   cancelled xor carries a payload. Then ICS export writes `VALARM` and `RECURRENCE-ID` overrides.
-3. **Dev A — the client.** Reminders move off `event_local` onto the row; all-day dates read in the
-   event's `tz`; a new all-day event is `free`; #116's "This event" writes an override.
+**ADR-008 comes first**, in this order — each a frozen surface, all three signatures:
+**#151** contract (Dev C) → **#152** `0005` (Dev B) → **#153** client (Dev A). **#154**
+(all-day follows `busy_status` in free/busy, Dev C) does not wait on them.
 
 **Client (Dev A)**
 
-1. `[P3]` **A new iOS build from `main`, and the iOS device pass** on it — everything since build 13. Include Sign in with Apple's decision: the App Store requires it once Google ships.
-2. `[P3][FR-13]` **Per-calendar colour and visibility, per-event colour and tags** (ADR-006),
-   through Impeccable — needs the schema answer from Dev B for tags and event colour.
-3. `[P3][FR-2]` **Multi-account UI, sync status and error surfaces, conflict banners** (SSD §10 P3) —
-   the banners read Dev C's `detectConflicts`.
+1. **#163** — a new iOS build from `main`, the iOS device pass, and Sign in with Apple's decision.
+2. **#153** — ADR-008 on the client (after #151 and #152).
+3. **#164** — FR-13 colour and tags; the per-event schema is agreed there first. Then **#165**
+   (multi-account UI, sync status, conflict banners) and **#72** (import/export, after #159).
 
 **Platform (Dev B)**
 
-1. `[P3][FR-2]` **Google Calendar two-way sync** with incremental sync tokens — provider data is
-   mirrored, not owned: respect `etag`/`sync_token`; on conflict the provider wins and the user is
-   told (SSD §6.6).
-2. `[P3][FR-2]` **Microsoft Graph and CalDAV** (iCloud), on the same mirror model.
-3. `[P3][FR-10][FR-8]` **ICS: `VALARM` in export, remote feed subscription, iTIP send/receive**
-   (ADR-005) — then Dev A's #72 can surface import/export.
-
-**Standing Dev B items that need access this checkout lacks:**
-`migrate:backfill 0001_init.sql 0002_rls_policies.sql 0003_participant_rsvp_trigger.sql 0004_has_password.sql`
-with `DATABASE_URL` (see `packages/db/README.md`); turn on branch protection for
-`packages/contracts` and `packages/db/migrations`; add `http://localhost:8081/auth/callback` and
-`:8082` to the Supabase redirect allowlist (#92); rotate the `kairos.kalendar.app@gmail.com`
-password; generate API types from `openapi.yaml` (frozen, needs sign-off).
+1. **#152** — `0005` (after #151).
+2. **#157** — Google two-way sync (after #152, and #155's identity rule).
+3. **#159** — ICS `VALARM` and overrides. Then **#158** (Outlook, iCloud), **#160** (ICS feeds),
+   **#161** (iTIP), and **#162** (live housekeeping: `schema_migrations` backfill, the Supabase
+   redirect allowlist). API types from `openapi.yaml` still need an issue.
 
 **Scheduling (Dev C)**
 
-1. `[P3]` **Cross-provider deduplication and event-identity rules**, so one meeting on Google,
-   Outlook and iCloud is one event (P3 exit's "no duplicate").
-2. `[P3]` **`detectConflicts` shaped for Dev A's conflict banners** (#31).
-3. `[P2 follow-up]` Record the resolved product questions in the module headers (widening
-   `BusyEvent` is now ADR-008's, above).
+1. **#151** — ADR-008 in the contract. Blocks #152 and #153 — start here.
+2. **#155** — cross-provider deduplication and event identity (decides what #157 stores).
+3. **#154** — all-day follows `busy_status`. Then **#156** (`detectConflicts` for the banners).
+
+**Branch protection is unavailable:** GitHub offers it for private repos only on a paid plan, so
+the frozen-surface rule stays a manual check until the plan changes (Open decisions).
 
 ---
 
@@ -122,7 +106,7 @@ password; generate API types from `openapi.yaml` (frozen, needs sign-off).
   account and signs in person, so a reader auditing this repo cannot tell #39 apart from the four
   that skipped. That is two different problems: **branch protection** fixes the four (turning it
   on for `packages/contracts` and `packages/db/migrations` is the only thing that makes the rule
-  true rather than aspirational), and **recording Dev C's sign-off on the PR itself** — as #57
+  true rather than aspirational — and for a private repo it needs a paid GitHub plan), and **recording Dev C's sign-off on the PR itself** — as #57
   did, and #39 did not — fixes the fifth. Neither is expensive; both are still undone.
 - **⚠️ The typeface for _Tension_.** The build falls through to the platform sans — SF / Roboto /
   browser default, three faces where `PRODUCT.md` commits to one design language. Self-hosting is
@@ -490,9 +474,8 @@ entry, or confirmation it's the identical root cause.
   now, so drift can only mislead a test, not a user. `@kairos/db/seed` ([#90](https://github.com/tux1235/kairos/issues/90))
   is there if Dev A wants the tests to import it instead. The seed itself stays: it is
   `services/api`'s offline dev data and never reaches a real database (owner, 2026-09-16).
-- **Credential hygiene:** the `kairos.kalendar.app@gmail.com` password was pasted into an AI chat
-  during Google OAuth setup — **rotate it.** The Google OAuth secret and the Apple `.p8` key
-  belong in Supabase's dashboard and local `.env`, never in the repo.
+- **Credential hygiene:** the Google OAuth secret and the Apple `.p8` key belong in Supabase's
+  dashboard and local `.env`, never in the repo.
 - **`infra/powersync/sync-streams.yaml` re-states `0002_rls_policies.sql`'s ownership boundary by
   hand.** PowerSync's replication connection bypasses PostgREST and RLS entirely, so the two are
   not derived from one source — an RLS policy change needs the matching stream query updated in
