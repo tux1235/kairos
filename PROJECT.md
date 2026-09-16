@@ -28,9 +28,17 @@ anything merged since — everything after it (#137, #138) is JS-only.
 #137), the email domain check (#132), email + password sign-in, sign-up and reset (#133), the
 back-up button (#134), the looping wheels (#127). The owner found the sign-in sheet crowded, so
 #138 made it `Sign in | Create account` with one loaded action per side and `plain` buttons for
-the ways round (DESIGN.md SignInSheet); the owner confirmed it on device. **Next (owner):** an iOS
-build, the same pass on iOS plus the rest of the device-pass checklist (item 4, alert delivery),
-then P3. `eas.json`'s `production` profile reads the EAS `production` environment (#135).
+the ways round (DESIGN.md SignInSheet); the owner confirmed it on device. `eas.json`'s
+`production` profile reads the EAS `production` environment (#135).
+
+**A second iOS build is on TestFlight (Dev B, 2026-09-16):** build `0848f658-0033-4326-9904-9240b2292b21`
+(production, build number 13, `main` at `82d7f66`, `app.kairos.client`), uploaded to App Store
+Connect and awaiting Apple's processing
+(https://appstoreconnect.apple.com/apps/6811053790/testflight/ios). This is the first iOS build
+carrying everything above — the eight-slot code, email+password auth, the back-up header control
+and the looping wheels — none of which the first TestFlight build (`b774fb3e`, 2026-09-14) had.
+**Next (owner):** the iOS device pass (magic link/code, Google, and now password sign-in), plus
+the rest of the device-pass checklist, then P3.
 
 **P1 exit (met):** sign up on device and see an empty, correctly-labelled calendar in your own zone;
 recurrence green in CI. → Recurrence is **done**. The calendar labels correctly but renders the
