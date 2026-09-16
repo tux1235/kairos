@@ -392,7 +392,14 @@ components:
         start_utc: { type: string, format: date-time }
         end_utc: { type: string, format: date-time }
         tz: { type: string }
-        all_day: { type: boolean }
+        all_day:
+          type: boolean
+          description: |
+            ADR-008: an all-day event runs from local midnight to local midnight in its own
+            `tz`. `start_utc` is 00:00 of its first day in `tz`; `end_utc` is 00:00 of the day
+            after its last day in `tz` (exclusive). Its dates are always read in `tz`, never the
+            viewer's zone — a birthday stays on its date for someone travelling. A provider's or
+            ICS file's bare date (`{date}`, `VALUE=DATE`) becomes midnight in the calendar's zone.
         rrule:
           type: [string, 'null']
           description: RFC 5545 RRULE, expanded client-side by packages/core.
@@ -402,6 +409,17 @@ components:
         busy_status:
           type: string
           enum: [busy, free, tentative]
+        alerts:
+          type: array
+          items: { type: integer }
+          default: []
+          description: |
+            ADR-008: signed minutes before `start_utc` — positive before, negative after,
+            matching packages/ui's alerts.ts.
+        alarm:
+          type: boolean
+          default: false
+          description: ADR-008. Android-only; the client ignores it elsewhere.
 
     EventInput:
       description: The writable fields of an event — everything `POST /v1/events` needs.
@@ -422,6 +440,13 @@ components:
           type: string
           enum: [busy, free, tentative]
           default: busy
+        alerts:
+          type: array
+          items: { type: integer }
+          default: []
+        alarm:
+          type: boolean
+          default: false
 
     EventPatch:
       description: |
@@ -441,6 +466,38 @@ components:
         busy_status:
           type: string
           enum: [busy, free, tentative]
+        alerts:
+          type: array
+          items: { type: integer }
+        alarm:
+          type: boolean
+
+    EventOverride:
+      description: |
+        ADR-008 decision 3: `override_payload` on `event_exception` — a partial patch of one
+        occurrence, holding only the fields that differ from the series. A field left out is
+        inherited, so a later series edit still reaches it. Never carries `rrule` or
+        `calendar_id` (an occurrence cannot repeat or change calendar on its own). A row is
+        cancelled or carries a payload — never both, never neither; that invariant is
+        `event_exception`'s, not this schema's, to state.
+      type: object
+      properties:
+        title: { type: string }
+        start_utc: { type: string, format: date-time }
+        end_utc: { type: string, format: date-time }
+        tz: { type: string }
+        all_day: { type: boolean }
+        location: { type: [string, 'null'] }
+        notes: { type: [string, 'null'] }
+        url: { type: [string, 'null'] }
+        busy_status:
+          type: string
+          enum: [busy, free, tentative]
+        alerts:
+          type: array
+          items: { type: integer }
+        alarm:
+          type: boolean
 
     IcsImportRequest:
       type: object
