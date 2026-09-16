@@ -33,8 +33,9 @@ build is P3's first client task** (owner's plan).
 
 **Carried over from P2 (none gated the exit):**
 
-- **`0004_has_password.sql` must be applied live** (paste it into the Supabase SQL editor) —
-  until then Settings says `Set password` for every account. Then backfill it (Dev B item below).
+- **`0004_has_password.sql` is applied live** (owner, Supabase SQL editor, 2026-09-16), so
+  Settings says `Change password` for an account that has one. Like `0001`–`0003`, it is not yet
+  recorded in `schema_migrations` — the backfill below.
 - The owner's doubled account was emptied with Clear calendar (#144); the cause, the demo calendar
   being handed over on sign-in, is fixed (#143).
 - ADR-002's amendment (the store/AsyncStorage split, #69) is proposed, not signed.
@@ -46,7 +47,7 @@ build is P3's first client task** (owner's plan).
 | Stream     | Owner | Status                                                                                                                                                                                                                    | Blocked by                                                                                                                                                        |
 | ---------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Client     | Dev A | **P2 done.** Six views, editor, search, reminders and alarm, settings (incl. Clear calendar), offline and sync, auth (link, code, Google, password), through Impeccable (DESIGN.md). **P3 not started.**                  | The FR-10 client half (#72) waits on `all_day` semantics, `VALARM` and `override_payload` (below). Apple Sign-In has a declared capability and no handler.        |
-| Platform   | Dev B | **P2 done.** Schema `0001`–`0003` live with RLS; PowerSync live over WebSocket; `/v1/me`; ICS codecs and endpoints (#61, #70); `has_password()` (`0004`, merged, not live). **P3 lead, not started.**                     | Migration backfill needs `DATABASE_URL`; branch protection needs repo admin; the Google Cloud project may move to a company account (a migration, not a blocker). |
+| Platform   | Dev B | **P2 done.** Schema `0001`–`0004` live with RLS; PowerSync live over WebSocket; `/v1/me`; ICS codecs and endpoints (#61, #70); `has_password()` (`0004`, live 2026-09-16). **P3 lead, not started.**                      | Migration backfill needs `DATABASE_URL`; branch protection needs repo admin; the Google Cloud project may move to a company account (a migration, not a blocker). |
 | Scheduling | Dev C | **P2 done**, test-first and fully covered: conflict detection, free/busy, the FR-12 parser. `detectConflicts` surfaces in P3 (conflict banners), `computeBusyIntervals` feeds the solver in P4 (#31). **P3 not started.** | Nothing.                                                                                                                                                          |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C has no GitHub account** — the owner
@@ -84,7 +85,7 @@ _Not created on GitHub yet. These are the agreed next units of work._
 3. `[P3][FR-10][FR-8]` **ICS: `VALARM` in export, remote feed subscription, iTIP send/receive**
    (ADR-005) — then Dev A's #72 can surface import/export.
 
-**Standing Dev B items that need access this checkout lacks:** apply `0004` live, then
+**Standing Dev B items that need access this checkout lacks:**
 `migrate:backfill 0001_init.sql 0002_rls_policies.sql 0003_participant_rsvp_trigger.sql 0004_has_password.sql`
 with `DATABASE_URL` (see `packages/db/README.md`); turn on branch protection for
 `packages/contracts` and `packages/db/migrations`; add `http://localhost:8081/auth/callback` and
@@ -154,7 +155,7 @@ password; generate API types from `openapi.yaml` (frozen, needs sign-off).
 _None yet in P3._ P2's, pruned at the boundary (details in each PR): `0002`/`0003` RLS and the
 participant trigger (#39, live), `openapi.yaml`'s event writes (#17, #38, #63), `GET /v1/me`
 (#57), the ICS endpoints (#70, merged unreviewed — see Open decisions), and
-`0004_has_password.sql` (#146, signed off by all three, **not yet applied live**).
+`0004_has_password.sql` (#146, signed off by all three, applied live 2026-09-16).
 
 ---
 
