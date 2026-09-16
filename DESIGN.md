@@ -644,9 +644,9 @@ web target — rather than a row about a feature they cannot use.
 
 **A row cannot be a `Field`**, because a calendar's name is the person's own words and caps are
 never for those. Each row is a 3dp mark in the calendar's colour, one body line tall like a month
-chip's leading edge; the name in body text, wrapping; the colour's **name** in the cord as the
-control (`Blue`, or `Custom` for a provider's colour off the palette); and a switch, `Show
-Personal`. Hidden is the switch and the name in muted ink. The caption says the one thing nobody
+chip's leading edge; the name in body text, wrapping; the colour's **name** as a quiet button
+(`BLUE`, or `CUSTOM` for a provider's colour off the palette) — a reading in the cord here did not
+look pressable on the Android dev build (owner, 2026-09-16); and a switch, `Show Personal`. Hidden is the switch and the name in muted ink. The caption says the one thing nobody
 could guess: `Hidden calendars leave the board and search, and still send their alerts.`
 
 **The sheet** is titled `COLOUR`, reads `Personal · Blue` in words, and lays the palette out in

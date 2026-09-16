@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Button } from '../components/Button';
 import { Switch } from '../components/Switch';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
@@ -13,7 +14,7 @@ export interface CalendarListItem {
 
 export interface CalendarListProps {
   calendars: readonly CalendarListItem[];
-  /** The calendar whose colour row was pressed. The caller opens `CalendarColourSheet`. */
+  /** The calendar whose colour button was pressed. The caller opens `CalendarColourSheet`. */
   onOpenColour: (id: string) => void;
   onVisibleChange: (id: string, visible: boolean) => void;
 }
@@ -26,9 +27,14 @@ export interface CalendarListProps {
  * The name is body text, read as written, and wraps rather than truncating.
  *
  * **The colour is a mark, the way a month chip states its calendar**: 3dp at the leading side,
- * as tall as the name's first line, never a ground. Beside it the colour is **named** in the cord
- * — the reading is the control, as a working-hours value is — so the choice is never the colour
- * alone (NFR-6). A colour a provider chose off the palette reads `Custom`.
+ * as tall as the name's first line, never a ground. The colour is also **named**, so the choice is
+ * never the colour alone (NFR-6), and a colour a provider chose off the palette reads `Custom`.
+ *
+ * **The name of the colour is a quiet button, drawn as one** (owner, 2026-09-16, from the Android
+ * dev build). It was a reading in the cord, the way a working-hours value is, and beside a switch
+ * on a row of body text it did not look like something to press. An outlined member is what every
+ * other control on Settings is — `Sign in`, `Clear calendar` — so the row now holds two controls
+ * that both look like controls, and the name is only read.
  *
  * **Hidden is two channels**: the switch's position and `aria-checked`, and the name going to
  * muted ink, the slack a member takes when it is carrying nothing. The mark keeps its colour —
@@ -52,12 +58,7 @@ export function CalendarList({ calendars, onOpenColour, onVisibleChange }: Calen
               },
             ]}
           >
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`${calendar.name}, colour ${colourName}`}
-              onPress={() => onOpenColour(calendar.id)}
-              style={styles.disclosure}
-            >
+            <View style={styles.identity}>
               <View style={[styles.mark, { backgroundColor: calendar.colour }]} />
               <Text
                 variant="body"
@@ -66,10 +67,13 @@ export function CalendarList({ calendars, onOpenColour, onVisibleChange }: Calen
               >
                 {calendar.name}
               </Text>
-              <Text variant="body" tone="accent" numberOfLines={1}>
-                {colourName}
-              </Text>
-            </Pressable>
+            </View>
+            <Button
+              label={colourName}
+              variant="quiet"
+              accessibilityLabel={`${calendar.name}, colour ${colourName}`}
+              onPress={() => onOpenColour(calendar.id)}
+            />
             <Switch
               label={`Show ${calendar.name}`}
               value={calendar.visible}
@@ -86,11 +90,11 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.md,
+    gap: spacing.sm,
     paddingVertical: spacing.xs,
   },
-  // The whole run from the mark to the colour's name is one target, clearing 44dp on its own.
-  disclosure: {
+  // The mark and the name take the room and wrap; the two controls keep their size at the end.
+  identity: {
     flex: 1,
     minHeight: 44,
     flexDirection: 'row',
