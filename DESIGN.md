@@ -295,6 +295,12 @@ product decision, not a locale one — the locale still chooses the digits and t
   the exception because an unboxed one gave no sign of where to type (see Fields and text entry). **Rows have no fixed height**, because Dynamic Type is a commitment and a pinned row
   is the first thing to break under it. A row discloses its picker but does not **hold** it — see
   the docked plane under Sheet.
+- **Settings is an index of four sections, each a screen of its own** (owner, 2026-09-16):
+  Calendar, Notifications, System, Account, in the order a person comes looking. An index row is
+  a `Field` whose value is the section's state in the cord (`Monday · 09:00 – 17:00`,
+  `Blocked`), because the state is what a person opened Settings to check. A section's header is
+  the board header one level down: a quiet `Settings` with the chevron leading, the title, and
+  the 2dp `borderStrong` rule closing it.
 - **A wrapping row inside a wrapping row needs `flexShrink: 1`.** React Native defaults a flex
   item to `flexShrink: 0`, so the inner row sizes to its contents and overflows rather than
   wrapping — its own `flexWrap` is never asked to do anything. The board header's pager is that
@@ -627,7 +633,7 @@ them.
 ### ClearCalendarSheet
 
 The one control in Kairos that deletes everything at once (owner, 2026-09-16), and so the one that
-asks. It is reached from the **last** group in Settings — an `EVENTS` row reading the count
+asks. It is reached from the **last** group of Settings' Account screen — an `EVENTS` row reading the count
 (`46 events`, muted `No events`) beside a `danger` `Clear calendar`, disabled when there is
 nothing to clear — because the bottom of a settings screen is where a phone keeps the control that
 throws something away. The row deletes nothing itself; it opens the sheet.

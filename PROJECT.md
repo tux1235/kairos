@@ -44,11 +44,11 @@ build waits until more P3 features have landed** (owner, 2026-09-16; #163).
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                                                                                                                                                                                                                                                        | Blocked by                                                                                                                                                                       |
-| ---------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 done.** Six views, editor, search, reminders and alarm, settings (incl. Clear calendar), offline and sync, auth (link, code, Google, password), through Impeccable (DESIGN.md). **P3: #164 started** — per-calendar colour and visibility in the store, sync and views; no controls yet. | #153 waits on #151 and #152; the per-event half of #164 waits on the schema proposal's sign-off (on #164). Apple Sign-In has a declared capability and no handler.               |
-| Platform   | Dev B | **P2 done.** Schema `0001`–`0004` live with RLS; PowerSync live over WebSocket; `/v1/me`; ICS codecs and endpoints (#61, #70); `has_password()` (`0004`, live 2026-09-16). **P3 lead, not started.**                                                                                          | Migration backfill needs `DATABASE_URL` (#162); branch protection needs a paid GitHub plan; the Google Cloud project may move to a company account (a migration, not a blocker). |
-| Scheduling | Dev C | **P2 done**, test-first and fully covered: conflict detection, free/busy, the FR-12 parser. `detectConflicts` surfaces in P3 (conflict banners), `computeBusyIntervals` feeds the solver in P4 (#31). **P3 not started.**                                                                     | Nothing.                                                                                                                                                                         |
+| Stream     | Owner | Status                                                                                                                                                                                                                                                                                                                                                 | Blocked by                                                                                                                                                                       |
+| ---------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | Dev A | **P2 done.** Six views, editor, search, reminders and alarm, settings (incl. Clear calendar), offline and sync, auth (link, code, Google, password), through Impeccable (DESIGN.md). **P3: #164 started** — per-calendar colour and visibility in the store, sync and views; Settings split into four section screens; the calendar controls are next. | #153 waits on #151 and #152; the per-event half of #164 waits on the schema proposal's sign-off (on #164). Apple Sign-In has a declared capability and no handler.               |
+| Platform   | Dev B | **P2 done.** Schema `0001`–`0004` live with RLS; PowerSync live over WebSocket; `/v1/me`; ICS codecs and endpoints (#61, #70); `has_password()` (`0004`, live 2026-09-16). **P3 lead, not started.**                                                                                                                                                   | Migration backfill needs `DATABASE_URL` (#162); branch protection needs a paid GitHub plan; the Google Cloud project may move to a company account (a migration, not a blocker). |
+| Scheduling | Dev C | **P2 done**, test-first and fully covered: conflict detection, free/busy, the FR-12 parser. `detectConflicts` surfaces in P3 (conflict banners), `computeBusyIntervals` feeds the solver in P4 (#31). **P3 not started.**                                                                                                                              | Nothing.                                                                                                                                                                         |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C has no GitHub account** — the owner
 signs frozen-surface changes in person and the PR records it (as #57 and #146 do).
@@ -66,7 +66,10 @@ _All on GitHub (`phase:P3`, one `stream:` label each), created 2026-09-16._
 **Client (Dev A)**
 
 1. **#164** — FR-13. Per-calendar colour and visibility: the store, sync and views are merged;
-   the Settings controls are next, through Impeccable. A hidden calendar leaves the views and
+   Settings is now an index of four sections (Calendar, Notifications, System, Account; sign-in
+   links land on `/settings/account`). Next: the calendar list and colour sheet on the Calendar
+   screen, through Impeccable (brief agreed 2026-09-16: a fixed palette, hiding every calendar
+   allowed). A hidden calendar leaves the views and
    search, and its reminders still fire (owner, 2026-09-16). Per-event colour and tags wait on
    the schema proposal posted on #164 (colour column, `tags text[]`, three questions to sign).
 2. **#153** — ADR-008 on the client (after #151 and #152).
@@ -222,6 +225,11 @@ entry, or confirmation it's the identical root cause.
 ## Known problems / debt
 
 **Correctness and product gaps**
+
+- **Settings' section stack is unwitnessed on a phone.** The screens are tested and were seen at
+  390dp in the web export, but the native stack (push, system Back, the tab pressed while a
+  section is open, a sign-in link landing on Account with Settings under it) has not been
+  touched by a finger. Belongs to the next device pass.
 
 - **⚠️ Editing a synced event writes it into the default calendar.** `calendar-events.ts`'s `save`
   passes `defaultCalendarId` to `saveSyncedEvent`, whose `UPDATE` sets `calendar_id`, and an

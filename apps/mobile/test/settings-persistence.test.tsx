@@ -17,7 +17,8 @@ import { render } from '@testing-library/react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider } from '@kairos/ui';
 import CalendarScreen from '../app/index';
-import SettingsScreen from '../app/settings';
+import CalendarSettings from '../app/settings/calendar';
+import NotificationSettings from '../app/settings/notifications';
 import { SettingsProvider } from '../src/calendar-settings';
 import { CalendarStoreProvider } from '../src/calendar-store';
 import { RemindersProvider } from '../src/reminder-scheduler';
@@ -71,7 +72,8 @@ function App() {
                 <CalendarStoreProvider>
                   <RemindersProvider>
                     <CalendarScreen />
-                    <SettingsScreen />
+                    <CalendarSettings />
+                    <NotificationSettings />
                   </RemindersProvider>
                 </CalendarStoreProvider>
               </SettingsProvider>
