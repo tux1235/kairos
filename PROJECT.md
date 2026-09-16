@@ -1476,11 +1476,11 @@ your account` and `Waiting to sync` — the owner, 2026-09-13, integration build
 - [ ] **A conflicting concurrent edit** (criterion 4, #117 item 4): the same event edited on two
       phones; last write wins and both boards agree. Not reported yet.
 - [x] **The sign-in handover** — **run 6: a second sign-in refills the board**, both platforms, so
-  the empty board below was #98. Run 5: **passes on the way in.** Events typed before signing in
-  moved into the account and the 46-event fixture did not. **Signing in a second time left the
-  board empty** — sign-out clears the replicated tables by design, and the re-download that
-  refills them needs a live connection, so this is most likely #98. **Re-test once #98 is fixed;
-  if it survives that, it is a defect in its own right.**
+      the empty board below was #98. Run 5: **passes on the way in.** Events typed before signing in
+      moved into the account and the 46-event fixture did not. **Signing in a second time left the
+      board empty** — sign-out clears the replicated tables by design, and the re-download that
+      refills them needs a live connection, so this is most likely #98. **Re-test once #98 is fixed;
+      if it survives that, it is a defect in its own right.**
 - [x] **Sign-out on a shared phone** — run 6, the whole sequence on `main` builds, both platforms
       (#117 item 5, rewritten for #106/#111): signing out **keeps**
       the board and Settings reads `This device` with the last account's caption; signing back in
