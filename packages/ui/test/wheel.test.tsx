@@ -8,6 +8,7 @@
  * The geometry the spin depends on is asserted in `wheel-options.test.ts`.
  */
 import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderBoard } from './board';
 import { Wheel } from '../src/components/Wheel';
@@ -134,6 +135,24 @@ describe('DateWheel', () => {
 
     expect(screen.getByRole('button', { name: 'Day day, 28' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Day day, 29' })).toBeNull();
+  });
+
+  it('keeps its years where they are while a year is being chosen', () => {
+    // The window used to recentre on every year set, so the rows moved under the finger and the
+    // wheel jumped to find its value again. It is fixed for as long as the picker is open.
+    function Picker() {
+      const [value, setValue] = useState({ year: 2026, month: 2, day: 1 });
+      return <DateWheel label="Day" value={value} onChange={setValue} locale="en-GB" />;
+    }
+    renderBoard(<Picker />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Day year, 2040' }));
+
+    expect(
+      screen.getByRole('button', { name: 'Day year, 2040' }).getAttribute('aria-selected'),
+    ).toBe('true');
+    expect(screen.getByRole('button', { name: 'Day year, 2016' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Day year, 2077' })).toBeNull();
   });
 
   it('orders its columns the way the locale writes a date', () => {

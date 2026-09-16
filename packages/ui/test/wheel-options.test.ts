@@ -104,13 +104,13 @@ describe('the date wheels', () => {
     expect(months[1]).toEqual({ value: 2, label: 'Feb' });
   });
 
-  it('centres the years on the one showing, so the far end is always walkable', () => {
+  it('offers a decade back and half a century forward of the year it opened on', () => {
     const years = yearOptions(2026, 'en-GB');
 
-    expect(years[0]?.value).toBe(2024);
-    expect(years[years.length - 1]?.value).toBe(2031);
+    expect(years[0]?.value).toBe(2016);
+    expect(years[years.length - 1]?.value).toBe(2076);
     // Grouped digits would read 2,026 in most locales, which is not a year.
-    expect(years[2]).toEqual({ value: 2026, label: '2026' });
+    expect(years[10]).toEqual({ value: 2026, label: '2026' });
   });
 
   it('orders the columns the way the locale writes a date', () => {
