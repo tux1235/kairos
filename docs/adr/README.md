@@ -16,6 +16,7 @@ part of the record.
 | [006](ADR-006-fr11-13-14-phases.md)             | FR-13 in P3, FR-14 in P5, FR-11 in P6                | Accepted |
 | [007](ADR-007-email-password-sign-in.md)        | FR-1 gains email + password sign-in                  | Accepted |
 | [008](ADR-008-event-wire-semantics.md)          | All-day, overrides and reminders on the event row    | Accepted |
+| [009](ADR-009-cross-provider-event-identity.md) | iCalendar UID is the cross-provider identity key     | Accepted |
 
 ## Writing one
 
