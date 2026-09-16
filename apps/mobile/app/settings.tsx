@@ -341,14 +341,14 @@ export default function SettingsScreen() {
           </Field>
           {/* Its own row rather than a third control on the Account row, which already holds an
               address and Sign out on a 390dp phone. The session cannot say whether the account
-              has a password, so the control says `Set` for both a first one and a change. */}
+              has a password; `has_password()` does (0004), and until it answers the row says `Set`. */}
           {auth.status === 'signed-in' ? (
             <Field label="Password" last>
               <Text variant="body" tone="muted">
                 Sign in on any device
               </Text>
               <Button
-                label="Set password"
+                label={auth.hasPassword === true ? 'Change password' : 'Set password'}
                 variant="quiet"
                 onPress={() => {
                   setNewPassword('');

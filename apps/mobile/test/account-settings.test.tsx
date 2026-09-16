@@ -22,8 +22,13 @@ import { navigation, resetNavigation } from './expo-router';
 
 const USER = { id: '2b2f0c9e-6a0e-4c1f-9f2e-6e0a3d5b7c11', email: 'dev@kairos.app' };
 
-/** A project that answers everything, and says what it was asked. */
-function fakeSupabase(signedIn = false) {
+/**
+ * A project that answers everything, and says what it was asked.
+ *
+ * `hasPassword` is what `has_password()` (0004) answers for the account; `'missing'` is a live
+ * database that has not had that migration applied, where PostgREST refuses the call.
+ */
+function fakeSupabase(signedIn = false, hasPassword: boolean | 'missing' = false) {
   const signedInSession = {
     access_token: 'stored-token',
     refresh_token: 'r',
@@ -114,6 +119,12 @@ function fakeSupabase(signedIn = false) {
           return { error: null };
         },
       };
+    },
+    async rpc(name: string) {
+      if (name !== 'has_password' || hasPassword === 'missing') {
+        return { data: null, error: { code: 'PGRST202', message: 'Could not find the function' } };
+      }
+      return { data: hasPassword, error: null };
     },
   };
 
@@ -456,6 +467,38 @@ describe('the Password row', () => {
     await waitFor(() => expect(project.calls.passwordUpdates).toEqual(['hunter22']));
     expect(await screen.findByText(/^Password saved\./)).toBeTruthy();
     await waitFor(() => expect(screen.queryByLabelText('New password')).toBeNull());
+  });
+
+  it('offers to change the password of an account that already has one', async () => {
+    renderSettings(fakeSupabase(true, true).client);
+
+    expect(await screen.findByRole('button', { name: 'Change password' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Set password' })).toBeNull();
+  });
+
+  it('offers to set one on an account made by link, code or Google', async () => {
+    renderSettings(fakeSupabase(true, false).client);
+
+    await waitFor(() => expect(button('Set password')).toBeTruthy());
+    expect(screen.queryByRole('button', { name: 'Change password' })).toBeNull();
+  });
+
+  it('says Set password while the database cannot answer (0004 not applied)', async () => {
+    renderSettings(fakeSupabase(true, 'missing').client);
+
+    await waitFor(() => expect(button('Set password')).toBeTruthy());
+    expect(screen.queryByRole('button', { name: 'Change password' })).toBeNull();
+  });
+
+  it('says Change password once a password has been saved', async () => {
+    const project = fakeSupabase(true, false);
+    renderSettings(project.client);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Set password' }));
+    fireEvent.change(screen.getByLabelText('New password'), { target: { value: 'hunter22' } });
+    fireEvent.click(button('Save password'));
+
+    expect(await screen.findByRole('button', { name: 'Change password' })).toBeTruthy();
   });
 
   it('stays open and says why when the password is refused', async () => {
