@@ -46,5 +46,7 @@ export * from './calendar/AlertList';
 export * from './calendar/RepeatList';
 export * from './calendar/ScopeList';
 export * from './calendar/DefaultAlertsPicker';
+export * from './calendar/CalendarList';
+export * from './calendar/CalendarColourSheet';
 export * from './calendar/EventEditor';
 export * from './calendar/EventPicker';

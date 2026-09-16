@@ -7,7 +7,14 @@
  * daylight is how a dark theme ships broken, and nobody notices until it is on someone's phone.
  */
 import { describe, expect, it } from 'vitest';
-import { palettes, radius, spacing, typography } from '../src/tokens';
+import {
+  calendarColourName,
+  calendarColours,
+  palettes,
+  radius,
+  spacing,
+  typography,
+} from '../src/tokens';
 import { WHEEL_EDGE_OPACITY } from '../src/components/wheel-geometry';
 import type { Palette } from '../src/tokens';
 
@@ -114,6 +121,36 @@ describe('the wheel’s falloff', () => {
       const faded = blend(palette.text, palette.surface, WHEEL_EDGE_OPACITY);
       expect(contrast(faded, palette.surface), name).toBeGreaterThanOrEqual(3);
     }
+  });
+});
+
+describe('the calendar palette (FR-13)', () => {
+  it('reads as a calendar’s mark on every ground it is drawn against, on both benches', () => {
+    // A calendar's colour is a mark and never a ground (The Borrowed Colour Rule), so the pair
+    // that has to hold is the mark against the bench and the board: 3:1, a graphic that carries
+    // meaning (WCAG 1.4.11). One value per colour, so it has to hold at both ends at once.
+    for (const { name, hex } of calendarColours) {
+      for (const [bench, palette] of Object.entries(palettes)) {
+        expect(contrast(hex, palette.background), `${name} on ${bench}`).toBeGreaterThanOrEqual(3);
+        expect(contrast(hex, palette.surface), `${name} on ${bench}`).toBeGreaterThanOrEqual(3);
+      }
+    }
+  });
+
+  it('names every colour once and draws every colour once', () => {
+    expect(new Set(calendarColours.map((it) => it.name)).size).toBe(calendarColours.length);
+    expect(new Set(calendarColours.map((it) => it.hex)).size).toBe(calendarColours.length);
+    for (const { hex } of calendarColours) expect(hex).toMatch(/^#[0-9A-F]{6}$/);
+  });
+
+  it('starts from the colour a calendar row is created with, so a new account is on it', () => {
+    // `0001_init.sql` defaults `calendar.colour` to `#3B82F6`.
+    expect(calendarColours[0]).toEqual({ name: 'Blue', hex: '#3B82F6' });
+  });
+
+  it('names a stored colour however it is cased, and nothing off the palette', () => {
+    expect(calendarColourName('#3b82f6')).toBe('Blue');
+    expect(calendarColourName('#123456')).toBeNull();
   });
 });
 

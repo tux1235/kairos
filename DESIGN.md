@@ -229,7 +229,10 @@ is carried by the cord down its leading edge and the ring around its date.
 never trusted as a fill. A block states its calendar's colour at its top edge at full strength,
 3dp, and nowhere else; the label sits on `colour.text`. An arbitrary hue cannot promise 4.5:1 for
 its label, and a board of filled blocks would put a dozen competing hues beside the one blue that
-means something.
+means something. The one place a calendar colour fills a shape is a **swatch**, because nothing is
+set on it. The colours themselves are a fixed palette (`calendarColours`, owner 2026-09-16): ten
+named hues, each holding 3:1 as a mark on both benches from one value, which is why there is no
+yellow — a yellow dark enough for the day bench is `Gold`. `Blue` is `0001`'s default.
 
 **The Stated-Not-Amplified Rule.** Destructive is a ruled button in `danger` ink, never a filled
 red plate. Red here means a _failed_ member; a solid one would shout from a footer whose other
@@ -417,7 +420,8 @@ than two that happen to look alike.
 `Text` · `Button` · `Segmented` · `Switch` · `TextField` · `Field` · `LinkList` · `Sheet` · `Notice` ·
 `SignInSheet` · `ClearCalendarSheet` ·
 `Wheel` · `DateTimeWheels` · `MonthView` · `TimeGridView` · `EventEditor` · `EventPicker` ·
-`WorkingHoursPicker` · `AlertList` · `RepeatList` · `ScopeList` · `DefaultAlertsPicker`.
+`WorkingHoursPicker` · `AlertList` · `RepeatList` · `ScopeList` · `DefaultAlertsPicker` ·
+`CalendarList` · `CalendarColourSheet`.
 
 ### Buttons
 
@@ -631,6 +635,25 @@ that worked and a link that failed look identical. **A refused link reopens the 
 reason in its failure strip, because both ways to try again (another link, or the code from the
 same mail) are on that sheet, and a shell-level strip would only have sent the reader looking for
 them.
+
+### CalendarList and CalendarColourSheet
+
+An account's calendars, in the second group of Settings' Calendar screen (FR-13, owner
+2026-09-16). The group is **absent** where there are no calendar rows — a signed-out phone and the
+web target — rather than a row about a feature they cannot use.
+
+**A row cannot be a `Field`**, because a calendar's name is the person's own words and caps are
+never for those. Each row is a 3dp mark in the calendar's colour, one body line tall like a month
+chip's leading edge; the name in body text, wrapping; the colour's **name** in the cord as the
+control (`Blue`, or `Custom` for a provider's colour off the palette); and a switch, `Show
+Personal`. Hidden is the switch and the name in muted ink. The caption says the one thing nobody
+could guess: `Hidden calendars leave the board and search, and still send their alerts.`
+
+**The sheet** is titled `COLOUR`, reads `Personal · Blue` in words, and lays the palette out in
+five even columns: 26dp discs in 44dp `radio` targets, the chosen one wearing a 2dp collar in the
+cord, the ring that marks today. A press applies at once, so the board behind is already redrawn,
+and `Done` commits nothing. An off-palette colour leads the grid as `Current colour` until another
+is chosen.
 
 ### ClearCalendarSheet
 

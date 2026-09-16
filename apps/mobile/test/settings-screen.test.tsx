@@ -155,6 +155,17 @@ describe('first day of week (FR-15)', () => {
   });
 });
 
+describe('the calendars (FR-13)', () => {
+  it('has no group on a device’s own calendar, which has no calendar rows to colour or hide', () => {
+    // The web target and a signed-out phone (owner, 2026-09-16). The rows themselves are
+    // `packages/ui`'s `calendar-list.test.tsx`; the synced store's calendars, `synced-calendar`.
+    renderScreen(<CalendarSettings />);
+
+    expect(screen.queryByRole('switch', { name: /^Show / })).toBeNull();
+    expect(screen.queryByText(/Hidden calendars/)).toBeNull();
+  });
+});
+
 describe('week numbers (FR-15)', () => {
   it('is off until it is asked for, and says which view carries it', () => {
     renderScreen(<CalendarSettings />);
