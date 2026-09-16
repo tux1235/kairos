@@ -25,7 +25,7 @@ import { NoticeHost, NoticeProvider, useNotices } from '../src/notices';
 import { HomeTimeZoneProvider } from '../src/home-time-zone';
 import { AuthProvider } from '../src/auth/session';
 
-/** The zone `src/fixtures/calendar.ts` writes its instants against — see `test/screen.tsx`. */
+/** The zone `test/fixtures/calendar.ts` writes its instants against — see `test/screen.tsx`. */
 const FIXTURE_TIME_ZONE = 'Europe/Zagreb';
 
 /** 11:00 on Thursday 10 September 2026 in Europe/Zagreb, the fixture's home zone. */

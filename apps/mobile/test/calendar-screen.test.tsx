@@ -16,6 +16,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CalendarScreen from '../app/index';
 import { DEFAULT_SETTINGS } from '../src/settings-storage';
 import { renderScreenReady, shownDayKeys } from './screen';
+import { seedDemoCalendar } from './fixtures/calendar';
 
 /** 11:00 on Thursday 10 September 2026 in Europe/Zagreb, the fixture's home zone. */
 const NOW = Date.parse('2026-09-10T09:00:00.000Z');
@@ -32,6 +33,8 @@ beforeEach(() => {
   // minute boundary, and faking timers would leave that scheduled interval hanging in every test.
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
+  // The board these tests are about is a busy one; the app itself opens on an empty calendar.
+  seedDemoCalendar();
 });
 
 afterEach(() => {

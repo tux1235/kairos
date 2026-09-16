@@ -29,7 +29,7 @@ import type { StoredEvent } from '../src/calendar-store';
 
 afterEach(cleanup);
 
-/** The zone `src/fixtures/calendar.ts` writes its instants against — see `test/screen.tsx`. */
+/** The zone `test/fixtures/calendar.ts` writes its instants against — see `test/screen.tsx`. */
 const FIXTURE_TIME_ZONE = 'Europe/Zagreb';
 
 const HOUR = 3_600_000;

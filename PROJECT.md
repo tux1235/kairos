@@ -42,9 +42,15 @@ Connect and awaiting Apple's processing
 carrying everything above — the eight-slot code, email+password auth, the back-up header control
 and the looping wheels — none of which the first TestFlight build (`b774fb3e`, 2026-09-14) had.
 **Device pass run 6, 2026-09-16 — iOS and Android, owner: everything that needs one phone is
-green**, on both platforms (checklist below). **Left:** the two-phone checks (a concurrent edit,
-a repeating event and its cancelled week on a second phone, a password account on a second phone)
-and the refused-connection notice, which needs an instance that refuses the token. **One design
+green**, on both platforms (checklist below), and **so are the rest (owner, later the same day):**
+the two-phone checks (a concurrent edit, a repeating event and its cancelled week on a second
+phone, a password account on a second phone) and the refused-connection notice. **The device pass
+is clean.** **It found one defect: an account had every demo event twice.** A fresh signed-out
+device opened on the 46-event demo calendar, its first edit wrote all of it to storage, and the
+sign-in handover then copied it into the account as though it had been typed — once per phone
+signed in. **The demo calendar is gone from the app** (it lives in `apps/mobile/test/fixtures/`
+for the suites); a fresh device opens empty. The copies already in that account are still there,
+for the Settings clear-calendar option to remove. **One design
 change came out of it, now built (through Impeccable, owner chose the outlined box):** every
 `TextField` — sign-in, password, the editor's Title/Location/Notes, search — is a 1dp `textMuted`
 box that turns 2dp cord while typed into (DESIGN.md Fields and text entry). Seen on the web target
@@ -1254,7 +1260,8 @@ entry, or confirmation it's the identical root cause.
 > still leaving the working morning on screen, code autofill into the slots, the Google chooser
 > after sign-out, no WebCrypto or require-cycle warning, a weekly repeat; and on a `main` build,
 > live sync down, airplane mode, the second sign-in handover and the whole shared-phone sequence.
-> **What is left is two phones at once, and the refused-connection notice.**
+> **The rest passed later that day (owner): two phones at once, a password account and a repeating
+> event on a second phone, and the refused-connection notice.** The pass is clean.
 
 **This list exists because its absence has already cost a pass.** The appearance-persistence line
 was never written down before the 2026-09-03 run, so the one thing it needed — a force-quit —
@@ -1472,11 +1479,11 @@ your account` and `Waiting to sync` — the owner, 2026-09-13, integration build
       Android and iOS, run 6.
 - [x] **Token refresh** (#117 item 3): a session left open past the hourly JWT expiry kept syncing
       — the owner, 2026-09-13, integration build.
-- [ ] **A refused connection is stated** (#117 item 1, NFR-9): the `connection` notice after a
+- [x] **A refused connection is stated** — run 6, owner (#117 item 1, NFR-9): the `connection` notice after a
       `PSYNC_S21…` refusal survives a retry with fresh credentials. jsdom-tested; not yet seen on a
       device — it needs the instance to refuse the token (e.g. a wrong audience on a staging instance).
-- [ ] **A conflicting concurrent edit** (criterion 4, #117 item 4): the same event edited on two
-      phones; last write wins and both boards agree. Not reported yet.
+- [x] **A conflicting concurrent edit** — run 6, owner, two phones (criterion 4, #117 item 4): the same event edited on two
+      phones; last write wins and both boards agree.
 - [x] **The sign-in handover** — **run 6: a second sign-in refills the board**, both platforms, so
       the empty board below was #98. Run 5: **passes on the way in.** Events typed before signing in
       moved into the account and the 46-event fixture did not. **Signing in a second time left the

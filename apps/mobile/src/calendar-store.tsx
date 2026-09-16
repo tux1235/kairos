@@ -11,6 +11,12 @@ import type { ReactNode } from 'react';
 import type { EventDraft, GridEvent } from '@kairos/ui';
 import { useCalendarEvents } from './calendar-events';
 
+/**
+ * The colour a new event is drawn in: the default calendar's, until FR-13's per-calendar colour
+ * (P3) gives it one of its own. It used to be read off the demo calendar's `personal` entry.
+ */
+export const NEW_EVENT_COLOUR = '#3B82F6';
+
 /** A grid event plus the FR-3 fields the board does not draw but the editor keeps. */
 export interface StoredEvent extends GridEvent {
   location: string;

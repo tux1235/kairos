@@ -16,7 +16,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 /** Roughly a notched phone: the screen reads `insets.top`, so it cannot be zero everywhere. */
 const INSETS = { top: 47, left: 0, right: 0, bottom: 34 };
 
-/** The zone `src/fixtures/calendar.ts` writes its instants against. */
+/** The zone `test/fixtures/calendar.ts` writes its instants against. */
 const FIXTURE_TIME_ZONE = 'Europe/Zagreb';
 
 /**

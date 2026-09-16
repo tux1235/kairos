@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CalendarScreen from '../app/index';
 import { EVENTS_KEY, parseStoredEvents } from '../src/event-storage';
 import { renderScreenReady } from './screen';
+import { seedDemoCalendar } from './fixtures/calendar';
 
 /** 11:00 on Thursday 10 September 2026 in Europe/Zagreb, the fixture's home zone. */
 const NOW = Date.parse('2026-09-10T09:00:00.000Z');
@@ -56,12 +57,27 @@ async function relaunch() {
 }
 
 describe('across a relaunch', () => {
-  it('opens on the fixtures the first time a device runs Kairos', async () => {
+  it('opens on an empty calendar the first time a device runs Kairos', async () => {
     expect(localStorage.getItem(EVENTS_KEY)).toBeNull();
 
     await renderScreenReady(<CalendarScreen />, DESKTOP);
 
-    expect(blockNames().some((name) => name.startsWith('Coffee with Ana'))).toBe(true);
+    expect(blockNames()).toHaveLength(0);
+  });
+
+  /**
+   * The demo calendar used to open on a fresh device and was written to storage by its first
+   * edit, so signing in then handed all 46 demo events to the account as though they had been
+   * typed — once per phone, which is how an account signed in on two of them had every one twice.
+   */
+  it('stores only what the person made on a fresh device', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    press('New');
+    fireEvent.change(titleInput(), { target: { value: 'Dentist' } });
+    press('Save');
+
+    const stored = parseStoredEvents(localStorage.getItem(EVENTS_KEY)) ?? [];
+    expect(stored.map((event) => event.title)).toEqual(['Dentist']);
   });
 
   it('keeps an event that was created', async () => {
@@ -76,6 +92,7 @@ describe('across a relaunch', () => {
   });
 
   it('keeps a rename, rather than restoring the name it had', async () => {
+    seedDemoCalendar();
     await renderScreenReady(<CalendarScreen />, DESKTOP);
     press(/^Coffee with Ana/);
     fireEvent.change(titleInput(), { target: { value: 'Coffee with Ana — moved' } });
@@ -88,6 +105,7 @@ describe('across a relaunch', () => {
   });
 
   it('keeps the location and notes the grid never draws', async () => {
+    seedDemoCalendar();
     await renderScreenReady(<CalendarScreen />, DESKTOP);
     press(/^Coffee with Ana/);
     fireEvent.change(screen.getByLabelText('Location'), { target: { value: 'Kaffeine' } });
@@ -103,11 +121,11 @@ describe('across a relaunch', () => {
 
   /**
    * A deletion is the one edit with nothing left on screen to show it worked, so it is the one
-   * most likely to be silently undone by a reseed on the next launch. It is not: the delete
-   * writes the remaining list, which is what makes storage non-empty and stops the fixtures
-   * coming back.
+   * most likely to be silently undone on the next launch. It is not: the delete writes the
+   * remaining list.
    */
-  it('keeps a deleted fixture event deleted', async () => {
+  it('keeps a deleted event deleted', async () => {
+    seedDemoCalendar();
     await renderScreenReady(<CalendarScreen />, DESKTOP);
     press(/^Coffee with Ana/);
     press('Delete');
@@ -118,8 +136,7 @@ describe('across a relaunch', () => {
   });
 
   /**
-   * An emptied calendar is not an unwritten one. `readEvents` answers `null` for a device that
-   * has never run Kairos and `[]` for one whose calendar was emptied, and only the first seeds.
+   * An emptied calendar stays empty. `readEvents` answers `[]` for it, and nothing puts events back.
    */
   it('does not refill a calendar that was emptied', async () => {
     localStorage.setItem(EVENTS_KEY, '[]');
@@ -152,6 +169,7 @@ describe('across a relaunch', () => {
 
 describe('alerts across a relaunch (FR-6)', () => {
   it('keeps the alerts the grid never draws', async () => {
+    seedDemoCalendar();
     await renderScreenReady(<CalendarScreen />, DESKTOP);
     press(/^Coffee with Ana/);
     press('Alerts, None');
@@ -281,6 +299,7 @@ describe('alerts across a relaunch (FR-6)', () => {
   it('keeps an alarm across a relaunch, and not merely for the session', async () => {
     // Rendered as a platform that delivers alarms, because that is the only one whose editor
     // draws the switch (#49) — the harness is a browser and answers `false` left to itself.
+    seedDemoCalendar();
     await renderScreenReady(<CalendarScreen />, DESKTOP, undefined, undefined, undefined, true);
     press(/^Coffee with Ana/);
     fireEvent.click(screen.getByRole('button', { name: /^Alerts, / }));
@@ -299,6 +318,7 @@ describe('alerts across a relaunch (FR-6)', () => {
     // The iPhone case, and the reason `canAlarm` hides the control rather than clearing the flag:
     // an event carrying an alarm set on Android must still carry it after being opened, edited
     // and saved on a platform whose editor has no alarm switch at all.
+    seedDemoCalendar();
     await renderScreenReady(<CalendarScreen />, DESKTOP, undefined, undefined, undefined, true);
     press(/^Coffee with Ana/);
     fireEvent.click(screen.getByRole('button', { name: /^Alerts, / }));
@@ -325,19 +345,19 @@ describe('a device holding something that is not a calendar', () => {
   /**
    * Storage is JSON somebody else's code wrote — an older build, or a hand-edited
    * `localStorage` on the web target. Anything that is not a whole list of events is discarded
-   * and the fixtures seeded over it: a half-read calendar is worse than a seeded one, because
-   * the half that is missing is invisible.
+   * and the calendar opens empty: a half-read calendar is worse than an empty one, because the
+   * half that is missing is invisible.
    */
   it.each([
     ['not JSON at all', '{oh no'],
     ['JSON that is not a list', '{"events":[]}'],
     ['events missing a field the editor needs', '[{"id":"x","title":"x","startMs":1,"endMs":2}]'],
     ['an event whose times arrived as strings', '[{"id":"x","title":"x","startMs":"1"}]'],
-  ])('falls back to the fixtures on %s', async (_name, raw) => {
+  ])('opens empty rather than half-read on %s', async (_name, raw) => {
     localStorage.setItem(EVENTS_KEY, raw);
 
     await renderScreenReady(<CalendarScreen />, DESKTOP);
 
-    expect(blockNames().some((name) => name.startsWith('Coffee with Ana'))).toBe(true);
+    expect(blockNames()).toHaveLength(0);
   });
 });

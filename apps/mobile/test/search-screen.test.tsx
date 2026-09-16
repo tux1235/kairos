@@ -13,6 +13,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CalendarScreen from '../app/index';
 import SearchScreen from '../app/search';
 import { renderScreen, renderScreenReady } from './screen';
+import { seedDemoCalendar } from './fixtures/calendar';
 import { navigation, resetNavigation } from './expo-router';
 
 /** 11:00 on Thursday 10 September 2026 in Europe/Zagreb, the fixture's home zone. */
@@ -22,6 +23,8 @@ const DESKTOP = 1280;
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
+  // The board these tests are about is a busy one; the app itself opens on an empty calendar.
+  seedDemoCalendar();
   resetNavigation();
 });
 

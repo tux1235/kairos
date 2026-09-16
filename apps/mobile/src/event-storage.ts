@@ -28,16 +28,15 @@ export const EVENTS_KEY = 'kairos.events.v1';
 /**
  * Read the stored events, or `null` if there are none to read.
  *
- * `null` and `[]` are different answers and the caller depends on it: `null` means "this device
- * has never been written to", which is what seeds the fixtures, and `[]` means "the user deleted
- * everything", which must stay deleted.
+ * `null` means "this device has never been written to" and `[]` means "the user deleted
+ * everything". Both open on an empty calendar now that there is no demo calendar to seed.
  */
 export async function readEvents(): Promise<StoredEvent[] | null> {
   try {
     return parseStoredEvents(await AsyncStorage.getItem(EVENTS_KEY));
   } catch {
     // A storage read can fail outright — a browser with site data blocked is the ordinary case.
-    // Unreadable and never-written are the same thing to a caller that can only seed fixtures.
+    // Unreadable and never-written are the same thing to a caller: an empty calendar either way.
     return null;
   }
 }
@@ -71,7 +70,7 @@ export async function writeEvents(events: readonly StoredEvent[]): Promise<boole
  * Every field is checked rather than trusted. The blob is JSON someone else's code wrote — an
  * older build of this app, or a hand-edited `localStorage` on the web target — and a `startMs`
  * that arrives as a string does not fail here, it fails days later as a block drawn in 1970.
- * A blob that fails the check is discarded whole: a half-read calendar is worse than a seeded
+ * A blob that fails the check is discarded whole: a half-read calendar is worse than an empty
  * one, because the missing half is invisible.
  */
 export function parseStoredEvents(raw: string | null): StoredEvent[] | null {

@@ -1,6 +1,6 @@
 /**
- * The client's fixture calendar (SSD §7.3: build against mocks, and exercise the awkward cases
- * from day one).
+ * The demo calendar the tests build against (SSD §7.3: build against mocks, and exercise the
+ * awkward cases from day one). **Tests only** — the app opens on an empty calendar.
  *
  * The five events below mirror `packages/db/src/seed.ts` value for value so the shell shows the
  * same data the API serves. They are copied rather than imported because `@kairos/db` reaches
@@ -12,6 +12,7 @@
  * shared seed.
  */
 import type { GridEvent } from '@kairos/ui';
+import { EVENTS_KEY } from '../../src/event-storage';
 
 export const calendarColours = {
   personal: '#3B82F6',
@@ -99,3 +100,26 @@ export const fixtureEvents: GridEvent[] = [...seeded, ...denseDay];
 export const seedRules: Readonly<Record<string, string>> = {
   '00000000-0000-4000-8000-000000000202': 'FREQ=WEEKLY;BYDAY=MO',
 };
+
+/**
+ * Put the demo calendar on this test's device, as a person who had been using it would have.
+ *
+ * The app opened on these events until 2026-09-16, when they were removed from it: a fresh device's
+ * first edit wrote them to storage, and signing in then handed them to the account as though they
+ * had been typed. The suites that are about a busy board still want one, so they write it here.
+ */
+export function seedDemoCalendar(): void {
+  localStorage.setItem(
+    EVENTS_KEY,
+    JSON.stringify(
+      fixtureEvents.map((event) => ({
+        ...event,
+        location: '',
+        notes: '',
+        alerts: [],
+        alarm: false,
+        rrule: seedRules[event.id] ?? null,
+      })),
+    ),
+  );
+}
