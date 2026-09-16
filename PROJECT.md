@@ -46,7 +46,7 @@ build is P3's first client task** (owner's plan).
 
 | Stream     | Owner | Status                                                                                                                                                                                                                    | Blocked by                                                                                                                                                        |
 | ---------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 done.** Six views, editor, search, reminders and alarm, settings (incl. Clear calendar), offline and sync, auth (link, code, Google, password), through Impeccable (DESIGN.md). **P3 not started.**                  | The FR-10 client half (#72) waits on `all_day` semantics, `VALARM` and `override_payload` (below). Apple Sign-In has a declared capability and no handler.        |
+| Client     | Dev A | **P2 done.** Six views, editor, search, reminders and alarm, settings (incl. Clear calendar), offline and sync, auth (link, code, Google, password), through Impeccable (DESIGN.md). **P3 not started.**                  | The FR-10 client half (#72) waits on ADR-008's contract (Dev C) and `0005` (Dev B). Apple Sign-In has a declared capability and no handler.                       |
 | Platform   | Dev B | **P2 done.** Schema `0001`–`0004` live with RLS; PowerSync live over WebSocket; `/v1/me`; ICS codecs and endpoints (#61, #70); `has_password()` (`0004`, live 2026-09-16). **P3 lead, not started.**                      | Migration backfill needs `DATABASE_URL`; branch protection needs repo admin; the Google Cloud project may move to a company account (a migration, not a blocker). |
 | Scheduling | Dev C | **P2 done**, test-first and fully covered: conflict detection, free/busy, the FR-12 parser. `detectConflicts` surfaces in P3 (conflict banners), `computeBusyIntervals` feeds the solver in P4 (#31). **P3 not started.** | Nothing.                                                                                                                                                          |
 
@@ -59,14 +59,17 @@ signs frozen-surface changes in person and the PR records it (as #57 and #146 do
 
 _Not created on GitHub yet. These are the agreed next units of work._
 
-**Decisions P3 needs before its sync code** (all frozen surfaces, all three signatures):
+**ADR-008 is decided (owner, 2026-09-16) and comes first in all three streams**, in this order —
+each PR on a frozen surface, all three signatures:
 
-1. **What `all_day` means on the wire** (Open decisions) — two-way provider sync and FR-10 export
-   both have to pick an answer, and Dev C's `availability.ts` already assumes one.
-2. **`override_payload`'s shape** — a moved occurrence is a cancelled `event_exception` plus a
-   detached event (#116); providers and ICS speak `RECURRENCE-ID`, which that cannot round-trip.
-3. **Reminders on `event`** — `alerts`/`alarm` live in a local-only table, so they neither sync
-   to a second device nor export as `VALARM`. A migration (debt register).
+1. **Dev C — the contract.** `openapi.yaml`: an all-day event runs local midnight to local
+   midnight in its own `tz` and is read in `tz`; `alerts`/`alarm` on `Event`/`EventInput`/
+   `EventPatch`; an `EventOverride` partial-patch schema. `BusyEvent` gains `busyStatus`, and
+   all-day events follow it in free/busy (conflicts still ignore them).
+2. **Dev B — `0005`.** `alerts integer[]` and `alarm boolean` on `event`; `event_exception` is
+   cancelled xor carries a payload. Then ICS export writes `VALARM` and `RECURRENCE-ID` overrides.
+3. **Dev A — the client.** Reminders move off `event_local` onto the row; all-day dates read in the
+   event's `tz`; a new all-day event is `free`; #116's "This event" writes an override.
 
 **Client (Dev A)**
 
@@ -97,8 +100,8 @@ password; generate API types from `openapi.yaml` (frozen, needs sign-off).
 1. `[P3]` **Cross-provider deduplication and event-identity rules**, so one meeting on Google,
    Outlook and iCloud is one event (P3 exit's "no duplicate").
 2. `[P3]` **`detectConflicts` shaped for Dev A's conflict banners** (#31).
-3. `[P2 follow-up]` Widen `BusyEvent` with `busyStatus?: 'busy' | 'free'` before P4 makes it
-   costly; record the resolved product questions in the module headers.
+3. `[P2 follow-up]` Record the resolved product questions in the module headers (widening
+   `BusyEvent` is now ADR-008's, above).
 
 ---
 
@@ -132,10 +135,6 @@ password; generate API types from `openapi.yaml` (frozen, needs sign-off).
 - **Which phase takes FR-6's other three clauses**, and who owns them. They are named
   requirements, not backlog fodder, and two are arguably not Dev A's: a geocoder is a service, and
   the daily push is the notification service the SSD already gives Dev B at P5.
-- **What `all_day` means on the wire.** The contract says `all_day: boolean` and nothing about
-  what `start_utc`/`end_utc` mean when it is true. `availability.ts` already drops all-day events
-  from busy intervals — one answer nobody ratified. The answer belongs in `openapi.yaml`, or Dev A
-  renders one reading while Dev C computes another.
 - **Whether iOS applies for Apple's critical-alert entitlement**, which is the only supported way
   an alarm sounds there. Until somebody decides, **iOS has no alarm at all** — the owner's call on
   2026-09-10 was to remove the option rather than offer one the platform ignores (alerts are
@@ -280,7 +279,8 @@ entry, or confirmation it's the identical root cause.
 - **A reminder still does not sync, by design, and now it costs more.** `event_local` is
   local-only because `alerts`/`alarm` have no column in `0001_init.sql` — so a reminder set on the
   phone does not reach a second device. That was acceptable when there was one device; the moment
-  sync works it is a visible asymmetry. Closing it is a migration, so Dev B's and a frozen surface.
+  sync works it is a visible asymmetry. **Decided (ADR-008): columns on `event`** — closes with
+  `0005` and the client move above.
 
 - **~~#73's live exercise is half done~~ — finished 2026-09-11, and it all passes.** Run end to
   end against the live project with a real session, in this order: custom SMTP delivers
@@ -455,8 +455,8 @@ entry, or confirmation it's the identical root cause.
   make FR-10's export drop every reminder. They live in a PowerSync **local-only** table
   (`schema.ts`), which keeps them on the device that set them rather than dropping them silently.
   **The cost lands in the dogfood:** a reminder set on the phone will not appear on a second
-  device. Closing it means `alerts`/`alarm` columns on `event` — a migration, so `packages/db`,
-  so Dev B's and all three signatures (CLAUDE.md §2). Not done unprompted.
+  device. **Decided (ADR-008): `alerts integer[]` and `alarm boolean` columns on `event`** — a
+  migration, so `packages/db`, so Dev B's and all three signatures (CLAUDE.md §2).
 - **~~The appearance choice does not survive a restart~~ — done.** `AppearanceProvider`
   (`apps/mobile/src/appearance.tsx`) reads it off the device and hands it to `ThemeProvider` as
   `initial`; the provider reports a new choice through `onPreferenceChange` and still holds no
@@ -474,8 +474,8 @@ entry, or confirmation it's the identical root cause.
   monthly alerts past the horizon.
 - **A single moved occurrence is not linked to its series** (#116): it is a cancelled
   `event_exception` plus a one-off event, so deleting the series leaves it, and FR-10 export cannot
-  write it as a `RECURRENCE-ID`. Closing it means agreeing `override_payload`'s shape — a frozen
-  surface, all three developers. Detached overrides arriving from the server are drawn as the
+  write it as a `RECURRENCE-ID`. **`override_payload`'s shape is decided (ADR-008): a partial
+  patch** — closes once the contract, `0005` and the client's "This event" land. Detached overrides arriving from the server are drawn as the
   generated occurrence until then.
 - **The solver stub enforces 3 of 5 hard constraints.** `resource_capacity` and `opening_hours`
   are refused at `/validate` with `unknown_constraint` rather than ignored — correct, but the stub
