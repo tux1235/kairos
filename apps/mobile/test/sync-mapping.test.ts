@@ -88,6 +88,7 @@ describe('toStoredEvent', () => {
     const event = toStoredEvent(row(), { id: 'e1', alerts: '[-15]', alarm: 1 }, '#3B82F6');
     expect(event).toEqual({
       id: 'e1',
+      calendarId: 'c1',
       title: 'Coffee with Ana',
       startMs: INSTANT,
       endMs: INSTANT + 3_600_000,
@@ -202,6 +203,7 @@ describe('toEventWrite', () => {
       local,
       '#3B82F6',
     );
-    expect(back).toEqual(event);
+    // Plus the calendar it was written into, which the event read back belongs to.
+    expect(back).toEqual({ ...event, calendarId: 'c1' });
   });
 });

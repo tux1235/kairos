@@ -22,7 +22,7 @@ import { randomUUID } from 'expo-crypto';
 import { SyncStreamConnectionMethod } from '@powersync/react-native';
 import { toEvent } from '@kairos/ui';
 import type { EventDraft } from '@kairos/ui';
-import type { CalendarStore, StoredEvent } from './calendar-store';
+import type { Calendar, CalendarStore, StoredEvent } from './calendar-store';
 import { useLocalCalendarEvents } from './local-calendar-events';
 import { readEvents, writeEvents } from './event-storage';
 import { useAuth } from './auth/session';
@@ -34,13 +34,16 @@ import { watchRefusals } from './sync/refusal';
 import {
   clearSyncedEvents,
   defaultCalendarId,
+  readCalendars,
   readSyncedEvents,
   removeSyncedEvent,
   saveSyncedEvent,
+  updateSyncedCalendar,
 } from './sync/event-store';
 
 /** One array rather than a fresh `[]` per render, so a `useMemo` over it is not defeated. */
 const EMPTY: StoredEvent[] = [];
+const NO_CALENDARS: Calendar[] = [];
 
 /** The tables a change to which means the board is out of date — local writes and replication alike. */
 const WATCHED = ['event', 'calendar', 'event_local', 'event_exception'];
@@ -55,6 +58,7 @@ export function useCalendarEvents(): CalendarStore {
   const syncing = status === 'signed-in' && userId !== null;
 
   const [events, setEvents] = useState<StoredEvent[] | null>(null);
+  const [calendars, setCalendars] = useState<Calendar[]>(NO_CALENDARS);
   const [calendarId, setCalendarId] = useState<string | null>(null);
   /** Whether this session has already moved the local calendar across. Once per sign-in. */
   const handedOver = useRef(false);
@@ -185,6 +189,7 @@ export function useCalendarEvents(): CalendarStore {
     if (!syncing) handedOver.current = false;
     if (!synced) {
       setEvents(null);
+      setCalendars(NO_CALENDARS);
       setCalendarId(null);
       return;
     }
@@ -192,8 +197,10 @@ export function useCalendarEvents(): CalendarStore {
     let cancelled = false;
     const refresh = async (): Promise<void> => {
       const read = await readSyncedEvents(db);
+      const calendarRows = await readCalendars(db);
       if (cancelled) return;
       setEvents(read.events);
+      setCalendars(calendarRows);
       // `readSyncedEvents` also counts the rows it could not place in time. Saying so on screen
       // needs a fourth `NoticeSource` — the three that exist are all "a write did not land", and
       // this is a read that arrived damaged, which wants different words and no Retry. Left for
@@ -306,12 +313,36 @@ export function useCalendarEvents(): CalendarStore {
     void write().then((ok) => (ok ? clear('events') : report('events', write)));
   }, [report, clear]);
 
+  const updateCalendar = useCallback(
+    (id: string, change: Partial<Pick<Calendar, 'colour' | 'visible'>>) => {
+      // Optimistic like `save`; the subscription re-reads the calendar and its events' colour.
+      setCalendars((current) => current.map((it) => (it.id === id ? { ...it, ...change } : it)));
+      const write = (): Promise<boolean> =>
+        updateSyncedCalendar(powerSync(), id, change).then(
+          () => true,
+          () => false,
+        );
+      void write().then((ok) => (ok ? clear('events') : report('events', write)));
+    },
+    [report, clear],
+  );
+
   const find = useCallback((id: string) => events?.find((event) => event.id === id), [events]);
 
   // Until it is known whether a signed-out device holds an account's calendar, nothing is drawn:
   // drawing the local store first would flash a different calendar before the real one arrives.
   if (deciding) {
-    return { ready: false, source: 'device', events: EMPTY, save, remove, clear: clearAll, find };
+    return {
+      ready: false,
+      source: 'device',
+      events: EMPTY,
+      calendars: NO_CALENDARS,
+      updateCalendar,
+      save,
+      remove,
+      clear: clearAll,
+      find,
+    };
   }
   if (!synced) return local;
   const source = !syncing ? 'held' : connected ? 'synced' : 'waiting';
@@ -319,6 +350,8 @@ export function useCalendarEvents(): CalendarStore {
     ready: events !== null,
     source,
     events: events ?? EMPTY,
+    calendars,
+    updateCalendar,
     save,
     remove,
     clear: clearAll,

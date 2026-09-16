@@ -11,7 +11,7 @@
  * `StoredEvent` is in `mapping.ts`; what is here is the SQL and nothing else.
  */
 import type { AbstractPowerSyncDatabase } from '@powersync/react-native';
-import type { StoredEvent } from '../calendar-store';
+import type { Calendar, StoredEvent } from '../calendar-store';
 import type { CancelledRow, EventRow } from './mapping';
 import {
   exdatesByEvent,
@@ -211,6 +211,51 @@ export async function clearSyncedEvents(db: AbstractPowerSyncDatabase): Promise<
     await tx.execute('DELETE FROM event');
     await tx.execute('DELETE FROM event_local');
   });
+}
+
+/**
+ * Every calendar on this device, by name, for Settings to list (FR-13).
+ *
+ * `visible` replicates as 0/1; a null reads as shown, which is `0001_init.sql`'s default.
+ */
+export async function readCalendars(db: AbstractPowerSyncDatabase): Promise<Calendar[]> {
+  const rows = await db.getAll<{
+    id: string;
+    name: string | null;
+    colour: string | null;
+    visible: number | null;
+  }>('SELECT id, name, colour, visible FROM calendar ORDER BY name, id');
+  return rows.map((row) => ({
+    id: row.id,
+    name: row.name ?? '',
+    colour: row.colour ?? UNREPLICATED_COLOUR,
+    visible: row.visible !== 0,
+  }));
+}
+
+/**
+ * Change a calendar's colour or visibility, and only the column asked for.
+ *
+ * Through PowerSync's own table, so the change is queued and reaches the account like an event
+ * write does; `0002_rls_policies.sql` lets an owner update their own calendar.
+ */
+export async function updateSyncedCalendar(
+  db: AbstractPowerSyncDatabase,
+  id: string,
+  change: Partial<Pick<Calendar, 'colour' | 'visible'>>,
+): Promise<void> {
+  const sets: string[] = [];
+  const values: (string | number)[] = [];
+  if (change.colour !== undefined) {
+    sets.push('colour = ?');
+    values.push(change.colour);
+  }
+  if (change.visible !== undefined) {
+    sets.push('visible = ?');
+    values.push(change.visible ? 1 : 0);
+  }
+  if (sets.length === 0) return;
+  await db.execute(`UPDATE calendar SET ${sets.join(', ')} WHERE id = ?`, [...values, id]);
 }
 
 /**

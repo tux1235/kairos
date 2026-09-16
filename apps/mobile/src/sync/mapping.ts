@@ -104,6 +104,7 @@ export function toStoredEvent(
   if (startMs === null || endMs === null) return null;
   return {
     id: row.id,
+    ...(row.calendar_id === null ? {} : { calendarId: row.calendar_id }),
     title: row.title ?? '',
     startMs,
     endMs,
