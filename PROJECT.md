@@ -50,8 +50,10 @@ build is P3's first client task** (owner's plan).
 | Platform   | Dev B | **P2 done.** Schema `0001`–`0004` live with RLS; PowerSync live over WebSocket; `/v1/me`; ICS codecs and endpoints (#61, #70); `has_password()` (`0004`, live 2026-09-16). **P3 lead, not started.**                      | Migration backfill needs `DATABASE_URL` (#162); branch protection needs a paid GitHub plan; the Google Cloud project may move to a company account (a migration, not a blocker). |
 | Scheduling | Dev C | **P2 done**, test-first and fully covered: conflict detection, free/busy, the FR-12 parser. `detectConflicts` surfaces in P3 (conflict banners), `computeBusyIntervals` feeds the solver in P4 (#31). **P3 not started.** | Nothing.                                                                                                                                                                         |
 
-**Dev A = `matija-tusek`, Dev B = `marko-majstorovic`. Dev C has no GitHub account** — the owner
-signs frozen-surface changes in person and the PR records it (as #57 and #146 do).
+**Dev A = `matija-tusek`, Dev B = `marko-majstorovic`, Dev C = `ercegbojega`** (added as a
+collaborator on `tux1235/kairos`, 2026-09-16). Before this, Dev C had no GitHub account and the
+owner signed frozen-surface changes in person, recorded in the PR by hand (as #57 and #146 do) —
+that history stands; #151 onward should show Dev C's own review on the PR instead.
 
 ---
 
