@@ -87,6 +87,7 @@ describe('openapi.yaml', () => {
   const spec = parseYaml(readFileSync(OPENAPI_PATH, 'utf8')) as {
     openapi: string;
     paths: Record<string, Record<string, { operationId?: string }>>;
+    components: { schemas: Record<string, JsonSchemaObject> };
   };
 
   it('parses and declares an OpenAPI 3.1 version', () => {
@@ -106,4 +107,68 @@ describe('openapi.yaml', () => {
       expect.arrayContaining(['/health', '/v1/calendars', '/v1/events']),
     );
   });
+
+  describe('ADR-008 event wire semantics (#151)', () => {
+    const schemas = spec.components.schemas;
+
+    it('documents the all-day midnight-in-tz rule on Event.all_day', () => {
+      const allDay = schemas.Event?.properties?.all_day as JsonSchemaObject | undefined;
+      expect(allDay?.description).toMatch(/midnight/i);
+      expect(allDay?.description).toMatch(/tz/);
+    });
+
+    it.each(['Event', 'EventInput', 'EventPatch'])(
+      '%s carries alerts (signed minutes) and alarm',
+      (name) => {
+        const props = schemas[name]?.properties as Record<string, JsonSchemaObject> | undefined;
+        expect(props?.alerts).toMatchObject({
+          type: 'array',
+          items: { type: 'integer' },
+        });
+        expect(props?.alarm).toMatchObject({ type: 'boolean' });
+      },
+    );
+
+    it('Event and EventInput default alerts/alarm so an event without either is well-formed', () => {
+      for (const name of ['Event', 'EventInput']) {
+        const props = schemas[name]?.properties as Record<string, JsonSchemaObject>;
+        expect(props.alerts?.default).toEqual([]);
+        expect(props.alarm?.default).toBe(false);
+      }
+    });
+
+    it('defines EventOverride as a partial patch, never carrying rrule or calendar_id', () => {
+      const override = schemas.EventOverride;
+      expect(override?.type).toBe('object');
+      const props = Object.keys(override?.properties ?? {});
+      expect(props).toEqual(
+        expect.arrayContaining([
+          'title',
+          'start_utc',
+          'end_utc',
+          'tz',
+          'all_day',
+          'location',
+          'notes',
+          'url',
+          'busy_status',
+          'alerts',
+          'alarm',
+        ]),
+      );
+      expect(props).not.toContain('rrule');
+      expect(props).not.toContain('calendar_id');
+      // A partial patch: nothing in EventOverride is required.
+      expect(override?.required ?? []).toEqual([]);
+    });
+  });
 });
+
+interface JsonSchemaObject {
+  type?: string | string[];
+  description?: string;
+  default?: unknown;
+  required?: string[];
+  properties?: Record<string, JsonSchemaObject>;
+  items?: JsonSchemaObject;
+}
