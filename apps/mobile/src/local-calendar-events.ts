@@ -17,7 +17,7 @@ import { toEvent } from '@kairos/ui';
 import type { EventDraft } from '@kairos/ui';
 import { useNotices } from './notices';
 import { localId, nextLocalCounter, readEvents, writeEvents } from './event-storage';
-import type { CalendarStore, StoredEvent } from './calendar-store';
+import type { Calendar, CalendarStore, StoredEvent } from './calendar-store';
 
 /**
  * The client's events, on the device (FR-3, NFR-2).
@@ -131,12 +131,19 @@ export function useLocalCalendarEvents(): CalendarStore {
     ready: events !== null,
     source: 'device',
     events: events ?? EMPTY,
+    // A device's own calendar has no calendar rows, so there is nothing to colour or hide (FR-13).
+    calendars: NO_CALENDARS,
+    updateCalendar: ignoreCalendarChange,
     save,
     remove,
     clear: clearAll,
     find,
   };
 }
+
+const NO_CALENDARS: Calendar[] = [];
+
+function ignoreCalendarChange(): void {}
 
 /** One array rather than a fresh `[]` per render, so a `useMemo` over it is not defeated. */
 const EMPTY: StoredEvent[] = [];

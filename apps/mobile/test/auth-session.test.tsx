@@ -715,7 +715,7 @@ describe('the callback the redirect lands on', () => {
     expect(project.calls.exchanged).toEqual(['magic-code']);
     expect(store.status).toBe('signed-in');
     // Nobody is meant to read this screen: it exists so the redirect has somewhere to land (#95).
-    expect(navigation().replace).toHaveBeenCalledWith('/settings');
+    expect(navigation().replace).toHaveBeenCalledWith('/settings/account');
   });
 
   it('lands on Settings asking for the sheet after a refused link', async () => {
@@ -730,7 +730,7 @@ describe('the callback the redirect lands on', () => {
     await act(async () => {});
 
     expect(store.error).toBe('Link expired');
-    expect(navigation().replace).toHaveBeenCalledWith('/settings?signIn=refused');
+    expect(navigation().replace).toHaveBeenCalledWith('/settings/account?signIn=refused');
   });
 
   it('treats a code that will not exchange as a refusal too', async () => {
@@ -745,7 +745,7 @@ describe('the callback the redirect lands on', () => {
 
     expect(store.status).toBe('signed-out');
     expect(store.error).toBe('invalid flow state, no valid flow state found');
-    expect(navigation().replace).toHaveBeenCalledWith('/settings?signIn=refused');
+    expect(navigation().replace).toHaveBeenCalledWith('/settings/account?signIn=refused');
   });
 
   it('leaves the code to the window that opened the popup, and hands the redirect back', async () => {
