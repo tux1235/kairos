@@ -17,6 +17,7 @@ part of the record.
 | [007](ADR-007-email-password-sign-in.md)        | FR-1 gains email + password sign-in                  | Accepted |
 | [008](ADR-008-event-wire-semantics.md)          | All-day, overrides and reminders on the event row    | Accepted |
 | [009](ADR-009-cross-provider-event-identity.md) | iCalendar UID is the cross-provider identity key     | Accepted |
+| [010](ADR-010-event-colour-and-tags.md)         | Per-event colour and tags as columns on `event`      | Accepted |
 
 ## Writing one
 
