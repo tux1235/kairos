@@ -51,7 +51,9 @@ build waits until more P3 features have landed** (owner, 2026-09-16; #163).
 | Scheduling | Dev C | **P2 done**, test-first and fully covered: conflict detection, free/busy, the FR-12 parser. `detectConflicts` surfaces in P3 (conflict banners), `computeBusyIntervals` feeds the solver in P4 (#31). **P3 backlog merged 2026-09-17:** ADR-008 in `openapi.yaml` (#172, alerts/alarm, `EventOverride`, the all-day rule); free/busy reads `busyStatus`, all-day included (#173); ADR-009 and `groupByUid`, UID as the cross-provider identity (#174); `detectSeriesConflicts`, RRULE-aware conflicts for #165's banners (#175). | Nothing.                                                                                                                                                                                                    |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`, Dev C = `ercegbojega`** (added as a
-collaborator on `tux1235/kairos`, 2026-09-16). Before this, Dev C had no GitHub account and the
+collaborator on `tux1235/kairos`, 2026-09-16). **`tux1235`, the repo owner, is Dev A too** — the
+same person as `matija-tusek` (owner, 2026-09-17), so a review from either account is Dev A's
+signature. Before this, Dev C had no GitHub account and the
 owner signed frozen-surface changes in person, recorded in the PR by hand (as #57 and #146 do) —
 that history stands; #151 onward should show Dev C's own review on the PR instead. **#172 did
 not quite:** Dev B's sign-off was relayed by Dev A, not given as a GitHub review (recorded on the PR).
