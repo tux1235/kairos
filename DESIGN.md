@@ -751,6 +751,20 @@ connection succeeds, and once dismissed it does not return until a connection ha
 refused again. It speaks after a calendar that did not reach the device, which is the one actually
 at risk.
 
+**A clash is the quiet configuration's third sentence** (FR-2, #165, owner 2026-09-17). An event
+overlapping another says so on the editor's strip — `Overlaps Standup, 10:00 – 10:30.` — because
+the sheet where the times are being set is the one place a reader can act on it, and because an
+overlap is **often deliberate**: two things really are booked at once, so it is stated and never
+refused, and Save is not blocked. It carries **no action**, since the way out of it is the Starts
+and Ends rows directly above and a `Retry` there could not say which it meant. More than one clash
+is `, and 2 more` for the eye and every one of them named for the ear (`spoken`, the `Disclosure`
+row's construction), because the strip is one line above a pinned footer at 390dp.
+
+**The editor's slot has an order, and each step of it is a lifetime.** The FR-12 undo speaks first
+while it lives — it is the only one with a deadline. The clash speaks next: it is about the edit in
+hand and changes with every spin of a wheel. The permission strip last: a standing fact about the
+phone, still true on the next render and on the next event.
+
 The failure is red **and** an alert **and** a sentence, because state is never colour alone
 (NFR-6). The quiet one takes no colour at all — a blue or red strip after an action that _worked_
 would teach the reader to see the ink as alarm and then be wrong most of the time.

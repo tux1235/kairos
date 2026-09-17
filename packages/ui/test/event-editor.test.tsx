@@ -1134,3 +1134,66 @@ describe('its own colour and tags (FR-13)', () => {
     expect(onSave).toHaveBeenCalled();
   });
 });
+
+/**
+ * An event that overlaps another says so (FR-2, #165).
+ *
+ * The strip is the one place it is said: on the sheet where the times are being set, which is the
+ * moment the reader can do something about it.
+ */
+describe('a clash with another event (FR-2)', () => {
+  const standup = {
+    title: 'Standup',
+    startMs: SEP_10 + 15 * 60 * MINUTE,
+    endMs: SEP_10 + 15.5 * 60 * MINUTE,
+  };
+
+  it('says nothing while the event overlaps nothing', () => {
+    open(newDraft(), { clashes: [] });
+
+    expect(screen.queryByText(/^Overlaps/)).toBeNull();
+  });
+
+  it('names what it overlaps, in the quiet configuration', () => {
+    open(newDraft(), { clashes: [standup] });
+
+    const strip = screen.getByText('Overlaps Standup, 15:00 – 15:30.');
+    expect(strip).toBeTruthy();
+    // A clash is not a failure: nothing went wrong, and nothing is lost.
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('gives the ear every one of them where the eye gets a count', () => {
+    const paper = {
+      title: 'Paper 2',
+      startMs: SEP_10 + 15 * 60 * MINUTE,
+      endMs: SEP_10 + 16 * 60 * MINUTE,
+    };
+    open(newDraft(), { clashes: [standup, paper] });
+
+    expect(screen.getByText('Overlaps Standup, 15:00 – 15:30, and 1 more.')).toBeTruthy();
+    expect(
+      screen.getByLabelText('Overlaps Standup, 15:00 – 15:30; Paper 2, 15:00 – 16:00.'),
+    ).toBeTruthy();
+  });
+
+  it('has no action, because the way out is the rows above it', () => {
+    open(newDraft(), { clashes: [standup] });
+
+    // Every button on the sheet belongs to the form or the footer; the strip offers none.
+    expect(screen.queryByRole('button', { name: 'Dismiss' })).toBeNull();
+  });
+
+  it('gives the slot to the undo, which is the one with a deadline', () => {
+    const { onChange, rerender } = openFor(
+      { ...newDraft(), title: 'lunch tomorrow 1pm' },
+      { clashes: [standup] },
+    );
+
+    fireEvent.blur(screen.getByLabelText('Title'));
+    rerender(onChange.mock.calls[0]![0] as EventDraft);
+
+    expect(screen.getByText('Title read as a sentence.')).toBeTruthy();
+    expect(screen.queryByText(/^Overlaps/)).toBeNull();
+  });
+});

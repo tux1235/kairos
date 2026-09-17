@@ -20,6 +20,8 @@ import type { OccurrenceScope } from './ScopeList';
 import { describeRepeat, repeatOf } from './repeat';
 import { DateWheel, TimeWheel } from './DateTimeWheels';
 import { alertOffsets, describeAlerts, realignAlerts, summariseAlerts } from './alerts';
+import { describeClashes } from './clashes';
+import type { Clash } from './clashes';
 import { clockFormat } from './clock';
 import { DEFAULT_WORKING_HOURS } from './working-hours';
 import {
@@ -168,6 +170,14 @@ export interface EventEditorProps {
   calendarColour?: string;
   /** The tags the calendar already uses, offered on the Tags plane (`tagsIn`). */
   knownTags?: readonly string[];
+  /**
+   * The events this draft overlaps (FR-2, #165), nearest first — the caller's query, because the
+   * sheet holds one event and the calendar is the screen's.
+   *
+   * Said on the strip rather than refused: an overlap is often deliberate, so this is a fact the
+   * reader is handed while they are still setting the times, not a validation that blocks Save.
+   */
+  clashes?: readonly Clash[];
 }
 
 /**
@@ -223,6 +233,7 @@ export function EventEditor({
   canColourAndTag = true,
   calendarColour,
   knownTags = [],
+  clashes = [],
 }: EventEditorProps) {
   const colour = useColour();
   // Which picker is showing is the sheet's own business, not the draft's: it is undone by
@@ -397,6 +408,9 @@ export function EventEditor({
    */
   const undeliverable = notifying === 'denied' && asksToBeTold;
 
+  /** What this event overlaps, as the strip says it (`clashes.ts`). `null` for nothing. */
+  const clash = describeClashes(clashes, { timeZone, locale });
+
   return (
     <Sheet
       visible
@@ -520,6 +534,17 @@ export function EventEditor({
             message="Title read as a sentence."
             action={{ label: 'Undo', onPress: undoParse }}
           />
+        ) : clash !== null ? (
+          // Quiet, and with no action: an overlap is often deliberate — two things really are
+          // booked at once — so nothing failed and there is nothing to undo. The way out of it is
+          // the Starts and Ends rows directly above, which is why a Retry or a Dismiss here would
+          // be a control that cannot say what it would do.
+          //
+          // It speaks **after** the undo and **before** the permission strip. The undo is the one
+          // with a deadline. The clash is about the edit in hand and changes with every spin of a
+          // wheel; the permission is a standing fact about the phone, still true on the next
+          // render and on the next event.
+          <Notice message={clash.message} spoken={clash.spoken} />
         ) : undeliverable ? (
           // Quiet, not `danger`: nothing has failed and nothing is lost. The alerts are set, they
           // are stored on the event, and they will be delivered the day the phone is willing —
