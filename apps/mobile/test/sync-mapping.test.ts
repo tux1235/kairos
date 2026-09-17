@@ -103,6 +103,8 @@ describe('toStoredEvent', () => {
       notes: '',
       alerts: [15],
       alarm: true,
+      ownColour: null,
+      tags: [],
       rrule: null,
     });
   });
@@ -309,6 +311,8 @@ describe('toEventWrite', () => {
     notes: 'downstairs',
     alerts: [15, 60],
     alarm: true,
+    ownColour: null,
+    tags: [],
     rrule: 'FREQ=WEEKLY',
   };
 

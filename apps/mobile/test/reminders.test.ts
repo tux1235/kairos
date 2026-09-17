@@ -28,6 +28,8 @@ function event(over: Partial<StoredEvent> = {}): StoredEvent {
     notes: '',
     alerts: [],
     alarm: false,
+    ownColour: null,
+    tags: [],
     rrule: null,
     ...over,
   };

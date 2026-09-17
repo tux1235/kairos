@@ -20,7 +20,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { randomUUID } from 'expo-crypto';
 import { SyncStreamConnectionMethod } from '@powersync/react-native';
-import { toEvent } from '@kairos/ui';
+import { normaliseTags, toEvent } from '@kairos/ui';
 import type { EventDraft } from '@kairos/ui';
 import type { Calendar, CalendarStore, OccurrenceOverride, StoredEvent } from './calendar-store';
 import { useLocalCalendarEvents } from './local-calendar-events';
@@ -279,6 +279,8 @@ export function useCalendarEvents(): CalendarStore {
         notes: draft.notes.trim(),
         alerts: [...draft.alerts],
         alarm: draft.alarm,
+        ownColour: draft.ownColour,
+        tags: normaliseTags(draft.tags),
         rrule: draft.rrule,
       };
       // Unreachable in practice: with no calendar this hook hands back either the local store or a

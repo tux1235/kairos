@@ -44,6 +44,13 @@ describe('a new draft', () => {
   it('does not repeat (FR-5)', () => {
     expect(draftAtSlot(SEP_10, 15 * 60, '#3B82F6').rrule).toBeNull();
   });
+
+  it('takes its calendar’s colour and has no tags (FR-13)', () => {
+    const created = draftAtSlot(SEP_10, 15 * 60, '#3B82F6');
+
+    expect(created.ownColour).toBeNull();
+    expect(created.tags).toEqual([]);
+  });
 });
 
 describe('reading a draft back', () => {
@@ -208,6 +215,19 @@ describe('saving', () => {
 
     expect(reopened.rrule).toBe('FREQ=WEEKLY;BYDAY=MO,WE');
     expect(draftFromEvent(event).rrule).toBeNull();
+  });
+
+  it('reopens an event with its own colour and its tags, and none where it has none (FR-13)', () => {
+    const event = toEvent(draft(), 'local-4');
+    const tags = ['Exam'];
+    const reopened = draftFromEvent(event, '', '', [], false, null, '#15803D', tags);
+
+    expect(reopened.ownColour).toBe('#15803D');
+    expect(reopened.tags).toEqual(['Exam']);
+    // A copy, so an edit to the draft cannot reach into the stored event.
+    expect(reopened.tags).not.toBe(tags);
+    expect(draftFromEvent(event).ownColour).toBeNull();
+    expect(draftFromEvent(event).tags).toEqual([]);
   });
 });
 

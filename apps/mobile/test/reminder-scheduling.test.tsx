@@ -48,6 +48,8 @@ function soon(over: Partial<StoredEvent> = {}): StoredEvent {
     notes: '',
     alerts: [10, 60],
     alarm: false,
+    ownColour: null,
+    tags: [],
     rrule: null,
     ...over,
   };

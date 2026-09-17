@@ -13,7 +13,7 @@
  * synced store once somebody signs in, so nothing written in this mode is stranded.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { toEvent } from '@kairos/ui';
+import { normaliseTags, toEvent } from '@kairos/ui';
 import type { EventDraft } from '@kairos/ui';
 import { useNotices } from './notices';
 import { localId, nextLocalCounter, readEvents, writeEvents } from './event-storage';
@@ -104,6 +104,8 @@ export function useLocalCalendarEvents(): CalendarStore {
         notes: draft.notes.trim(),
         alerts: [...draft.alerts],
         alarm: draft.alarm,
+        ownColour: draft.ownColour,
+        tags: normaliseTags(draft.tags),
         rrule: draft.rrule,
       };
       commit((current) => {

@@ -14,6 +14,7 @@
  * anything more would be a schema built for a sync engine that is not here yet (CLAUDE.md §7).
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import { normaliseTags } from '@kairos/ui';
 import type { OccurrenceOverride, OccurrencePatch, StoredEvent } from './calendar-store';
 
 /**
@@ -131,15 +132,25 @@ function withAlertFields(event: StoredEvent): StoredEvent {
     ? exdates.filter((start): start is number => Number.isFinite(start))
     : undefined;
   const changed = Array.isArray(overrides) ? overrides.flatMap(readOverride) : undefined;
+  // FR-13's own colour and tags (ADR-010) are the sixth and seventh: absent is the calendar's colour
+  // and no tags. A colour that is not a hex is dropped the way `0001` refuses one for a calendar.
+  const { ownColour, tags } = event as { ownColour?: unknown; tags?: unknown };
   return {
     ...rest,
     alerts,
     alarm: raw.alarm === true,
+    ownColour: typeof ownColour === 'string' && HEX_COLOUR.test(ownColour) ? ownColour : null,
+    tags: Array.isArray(tags)
+      ? normaliseTags(tags.filter((tag): tag is string => typeof tag === 'string'))
+      : [],
     rrule,
     ...(cancelled === undefined ? {} : { exdates: cancelled }),
     ...(changed === undefined ? {} : { overrides: changed }),
   };
 }
+
+/** `calendar.colour`'s check in `0001_init.sql`, which ADR-010 gives `event.colour` too. */
+const HEX_COLOUR = /^#[0-9a-fA-F]{6}$/;
 
 /**
  * One stored override, or none when its key cannot be read. A field of the wrong type is dropped

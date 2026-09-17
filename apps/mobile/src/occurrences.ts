@@ -113,6 +113,9 @@ export function openEvent(
       shown?.alerts,
       shown?.alarm,
       stored?.rrule ?? null,
+      // The series' own, never an occurrence's (ADR-010 decision 3).
+      stored?.ownColour ?? null,
+      stored?.tags,
     ),
     occurrenceStartMs: occurrence === null || stored === undefined ? null : occurrence.startMs,
   };
@@ -189,7 +192,9 @@ export function planSave(
     return {
       saves: [
         {
-          draft: storedDraft(series),
+          // Colour and tags belong to the series (ADR-010 decision 3), so a change to either is made
+          // there even from one occurrence: an override cannot carry it.
+          draft: { ...storedDraft(series), ownColour: draft.ownColour, tags: draft.tags },
           overrides: Object.keys(patch).length === 0 ? others : [...others, { at, patch }],
         },
       ],
@@ -354,7 +359,16 @@ function seriesOf(opened: OpenedEvent, find: Find): StoredEvent | null {
 
 /** A stored event as the draft that would save it unchanged. */
 function storedDraft(event: StoredEvent): EventDraft {
-  return draftFromEvent(event, event.location, event.notes, event.alerts, event.alarm, event.rrule);
+  return draftFromEvent(
+    event,
+    event.location,
+    event.notes,
+    event.alerts,
+    event.alarm,
+    event.rrule,
+    event.ownColour,
+    event.tags,
+  );
 }
 
 /**

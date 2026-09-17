@@ -48,6 +48,13 @@ describe('what matches', () => {
     expect(ids(searchEvents(calendar, 'roadmap', NOW))).toEqual(['c']);
   });
 
+  it('finds an event by its tags (FR-13)', () => {
+    const tagged = [...calendar, event({ id: 'd', title: 'Paper 2', tags: ['Exam', 'Maths'] })];
+
+    expect(ids(searchEvents(tagged, 'exam', NOW))).toEqual(['d']);
+    expect(ids(searchEvents(tagged, 'maths paper', NOW))).toEqual(['d']);
+  });
+
   it('ignores case', () => {
     expect(ids(searchEvents(calendar, 'COFFEE', NOW))).toEqual(['a']);
   });

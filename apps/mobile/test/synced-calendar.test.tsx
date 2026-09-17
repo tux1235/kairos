@@ -108,6 +108,8 @@ function draft() {
     notes: '',
     alerts: [],
     alarm: false,
+    ownColour: null,
+    tags: [],
     rrule: null,
   };
 }
@@ -311,6 +313,8 @@ describe('the calendar a signed-in device reads', () => {
         notes: '',
         alerts: [],
         alarm: false,
+        ownColour: null,
+        tags: [],
         rrule: null,
       });
     });
@@ -337,6 +341,8 @@ describe('the calendar a signed-in device reads', () => {
         notes: '',
         alerts: [],
         alarm: false,
+        ownColour: null,
+        tags: [],
         rrule: null,
       });
     });

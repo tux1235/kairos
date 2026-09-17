@@ -41,6 +41,7 @@ export * from './calendar/wheel-options';
 export * from './calendar/working-hours';
 export * from './calendar/alerts';
 export * from './calendar/repeat';
+export * from './calendar/tags';
 export * from './calendar/WorkingHoursPicker';
 export * from './calendar/AlertList';
 export * from './calendar/RepeatList';
