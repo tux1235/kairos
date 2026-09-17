@@ -420,6 +420,18 @@ components:
           type: boolean
           default: false
           description: ADR-008. Android-only; the client ignores it elsewhere.
+        colour:
+          type: [string, 'null']
+          pattern: '^#[0-9a-fA-F]{6}$'
+          description: |
+            ADR-010. `null` means the event is drawn in its calendar's colour instead.
+        tags:
+          type: array
+          items: { type: string }
+          default: []
+          description: |
+            ADR-010. The client keeps tags trimmed, non-empty and unique ignoring case; the
+            server refuses only a null or empty tag.
 
     EventInput:
       description: The writable fields of an event — everything `POST /v1/events` needs.
@@ -447,6 +459,13 @@ components:
         alarm:
           type: boolean
           default: false
+        colour:
+          type: [string, 'null']
+          pattern: '^#[0-9a-fA-F]{6}$'
+        tags:
+          type: array
+          items: { type: string }
+          default: []
 
     EventPatch:
       description: |
@@ -471,6 +490,12 @@ components:
           items: { type: integer }
         alarm:
           type: boolean
+        colour:
+          type: [string, 'null']
+          pattern: '^#[0-9a-fA-F]{6}$'
+        tags:
+          type: array
+          items: { type: string }
 
     EventOverride:
       description: |
