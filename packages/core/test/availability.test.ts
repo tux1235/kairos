@@ -2,8 +2,15 @@ import { describe, expect, it } from 'vitest';
 import { computeBusyIntervals, computeFreeIntervals, detectConflicts } from '../src/index.js';
 import type { BusyEvent } from '../src/index.js';
 
-function event(id: string, startMs: number, endMs: number, allDay = false): BusyEvent {
-  return { id, startMs, endMs, allDay };
+function event(
+  id: string,
+  startMs: number,
+  endMs: number,
+  allDay = false,
+  // ADR-008: a new all-day event defaults to free; a timed one stays busy.
+  busyStatus: BusyEvent['busyStatus'] = allDay ? 'free' : 'busy',
+): BusyEvent {
+  return { id, startMs, endMs, allDay, busyStatus };
 }
 
 const HOUR = 3_600_000;
@@ -46,6 +53,12 @@ describe('detectConflicts', () => {
     const a = event('a', 0, DAY, true);
     const b = event('b', 0, DAY, true);
     expect(detectConflicts([a, b])).toEqual([]);
+  });
+
+  it('ADR-008: still excludes all-day events even when busy_status is busy — only free/busy reads it', () => {
+    const allDay = event('a', 0, DAY, true, 'busy');
+    const timed = event('b', HOUR, 2 * HOUR);
+    expect(detectConflicts([allDay, timed])).toEqual([]);
   });
 
   it('reports every overlapping pair among three mutually-overlapping events', () => {
@@ -109,9 +122,31 @@ describe('computeBusyIntervals', () => {
     ]);
   });
 
-  it('excludes all-day events', () => {
+  it('ADR-008: a new (free) all-day event is excluded, matching Google/Apple defaults', () => {
     const allDay = event('a', 0, DAY, true);
+    expect(allDay.busyStatus).toBe('free');
     expect(computeBusyIntervals([allDay], range)).toEqual([]);
+  });
+
+  it('ADR-008: an all-day event marked busy blocks its whole span', () => {
+    const allDay = event('a', 0, DAY, true, 'busy');
+    expect(computeBusyIntervals([allDay], range)).toEqual([{ startMs: 0, endMs: DAY }]);
+  });
+
+  it('ADR-008: a busy all-day event merges with an overlapping timed busy block', () => {
+    const allDay = event('a', 0, DAY, true, 'busy');
+    const timed = event('b', 10 * HOUR, 12 * HOUR);
+    expect(computeBusyIntervals([allDay, timed], range)).toEqual([{ startMs: 0, endMs: DAY }]);
+  });
+
+  it('ADR-008: a timed event marked free does not block free/busy, unlike before', () => {
+    const a = event('a', 0, HOUR, false, 'free');
+    expect(computeBusyIntervals([a], range)).toEqual([]);
+  });
+
+  it('ADR-008: a timed event marked tentative does not block free/busy', () => {
+    const a = event('a', 0, HOUR, false, 'tentative');
+    expect(computeBusyIntervals([a], range)).toEqual([]);
   });
 
   it('clips a block that only partly falls inside the queried range', () => {
