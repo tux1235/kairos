@@ -12,7 +12,6 @@ import {
   parseAlerts,
   parseInstant,
   toEventWrite,
-  toLocalWrite,
   toStoredEvent,
 } from '../src/sync/mapping';
 import type { EventRow } from '../src/sync/mapping';
@@ -84,8 +83,9 @@ describe('parseAlerts', () => {
 });
 
 describe('toStoredEvent', () => {
-  it('carries the row and its local sidecar onto one event', () => {
-    const event = toStoredEvent(row(), { id: 'e1', alerts: '[-15]', alarm: 1 }, '#3B82F6');
+  it('carries the row, reminders included, onto one event', () => {
+    // `alerts` is `integer[]` in Postgres (0005), and PowerSync replicates an array as JSON text.
+    const event = toStoredEvent(row({ alerts: '[15]', alarm: 1 }), '#3B82F6');
     expect(event).toEqual({
       id: 'e1',
       calendarId: 'c1',
@@ -96,49 +96,46 @@ describe('toStoredEvent', () => {
       colour: '#3B82F6',
       location: 'Kavana',
       notes: '',
-      alerts: [-15],
+      alerts: [15],
       alarm: true,
       rrule: null,
     });
   });
 
   it('carries the recurrence rule as written, and none as null (FR-5)', () => {
-    expect(
-      toStoredEvent(row({ rrule: 'FREQ=WEEKLY;BYDAY=MO,WE' }), undefined, '#3B82F6')?.rrule,
-    ).toBe('FREQ=WEEKLY;BYDAY=MO,WE');
+    expect(toStoredEvent(row({ rrule: 'FREQ=WEEKLY;BYDAY=MO,WE' }), '#3B82F6')?.rrule).toBe(
+      'FREQ=WEEKLY;BYDAY=MO,WE',
+    );
     // `0001` defaults the column to NULL, and an empty string means the same thing.
-    expect(toStoredEvent(row({ rrule: '' }), undefined, '#3B82F6')?.rrule).toBeNull();
+    expect(toStoredEvent(row({ rrule: '' }), '#3B82F6')?.rrule).toBeNull();
   });
 
   it('takes colour from the calendar, not the event', () => {
     // 0001_init.sql puts colour on `calendar`; FR-4 colour-codes per calendar, not per event.
-    expect(toStoredEvent(row(), undefined, '#10B981')?.colour).toBe('#10B981');
+    expect(toStoredEvent(row(), '#10B981')?.colour).toBe('#10B981');
   });
 
-  it('has no alerts and no alarm when the sidecar is missing', () => {
-    // The ordinary case for anything that arrived by sync: the server has no such columns.
-    const event = toStoredEvent(row(), undefined, '#3B82F6');
+  it('has no alerts and no alarm on a row that replicated before 0005', () => {
+    // Adding a column rewrites no row, so PowerSync never re-sends one it already had: on this
+    // device the columns read as absent until the event next changes upstream.
+    const event = toStoredEvent(row(), '#3B82F6');
     expect(event?.alerts).toEqual([]);
     expect(event?.alarm).toBe(false);
   });
 
   it('reads all_day as the 0/1 Postgres booleans replicate as', () => {
-    expect(toStoredEvent(row({ all_day: 1 }), undefined, '#3B82F6')?.allDay).toBe(true);
+    expect(toStoredEvent(row({ all_day: 1 }), '#3B82F6')?.allDay).toBe(true);
   });
 
   it('defaults the nullable text columns rather than drawing null', () => {
-    const event = toStoredEvent(
-      row({ title: null, location: null, notes: null }),
-      undefined,
-      '#3B82F6',
-    );
+    const event = toStoredEvent(row({ title: null, location: null, notes: null }), '#3B82F6');
     expect(event).toMatchObject({ title: '', location: '', notes: '' });
   });
 
   it('is null when the row has no usable start or end', () => {
     // Undrawable rather than drawn at the epoch: the caller counts these, it does not guess.
-    expect(toStoredEvent(row({ start_utc: null }), undefined, '#3B82F6')).toBeNull();
-    expect(toStoredEvent(row({ end_utc: 'not a date' }), undefined, '#3B82F6')).toBeNull();
+    expect(toStoredEvent(row({ start_utc: null }), '#3B82F6')).toBeNull();
+    expect(toStoredEvent(row({ end_utc: 'not a date' }), '#3B82F6')).toBeNull();
   });
 });
 
@@ -152,7 +149,7 @@ describe('toEventWrite', () => {
     colour: '#3B82F6',
     location: 'Kavana',
     notes: 'downstairs',
-    alerts: [-15],
+    alerts: [15, 60],
     alarm: true,
     rrule: 'FREQ=WEEKLY',
   };
@@ -169,15 +166,21 @@ describe('toEventWrite', () => {
       location: 'Kavana',
       notes: 'downstairs',
       rrule: 'FREQ=WEEKLY',
+      // JSON text, the way PowerSync holds an array; `connector.ts` makes it one again on upload.
+      alerts: '[15,60]',
+      alarm: 1,
     });
   });
 
   it('writes no column it does not own', () => {
     // Blanking a provider's etag would claim this client owns an event it mirrors (SSD §6.6),
-    // and busy_status is not the store's to author. `rrule` is, since the Repeat row (#115).
+    // and busy_status is not the store's to author. `rrule` is, since the Repeat row (#115), and
+    // so are the reminders, since 0005 gave them columns (ADR-008).
     // Asserted as the whole key set so a column added here has to be added to this list
     // deliberately.
     expect(Object.keys(toEventWrite(event, 'c1', 'UTC')).sort()).toEqual([
+      'alarm',
+      'alerts',
       'all_day',
       'calendar_id',
       'end_utc',
@@ -191,18 +194,9 @@ describe('toEventWrite', () => {
     ]);
   });
 
-  it('puts the reminders in the local sidecar, where the server has no column', () => {
-    expect(toLocalWrite(event)).toEqual({ id: 'e1', alerts: '[-15]', alarm: 1 });
-  });
-
   it('survives a round trip through both directions', () => {
     const write = toEventWrite(event, 'c1', 'Europe/Zagreb');
-    const local = toLocalWrite(event);
-    const back = toStoredEvent(
-      { ...write, all_day: write.all_day, tz: write.tz },
-      local,
-      '#3B82F6',
-    );
+    const back = toStoredEvent(write, '#3B82F6');
     // Plus the calendar it was written into, which the event read back belongs to.
     expect(back).toEqual({ ...event, calendarId: 'c1' });
   });

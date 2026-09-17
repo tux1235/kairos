@@ -21,13 +21,9 @@ export interface EventRow {
   location: string | null;
   notes: string | null;
   rrule?: string | null;
-}
-
-/** The local-only sidecar carrying what the server has no column for. */
-export interface EventLocalRow {
-  id: string;
-  alerts: string | null;
-  alarm: number | null;
+  /** JSON array text (`0005`). Absent on a row that replicated before the column existed. */
+  alerts?: string | null;
+  alarm?: number | null;
 }
 
 /**
@@ -66,8 +62,8 @@ export function formatInstant(ms: number): string {
 /**
  * The alerts array, or `[]` for anything that is not one.
  *
- * The column is a JSON string written by this app, so malformed content means the row was
- * damaged rather than that the user has an unusual reminder. `[]` loses a reminder and keeps the
+ * The column is JSON text — PowerSync's spelling of `integer[]` — so malformed content means the
+ * row was damaged rather than that the user has an unusual reminder. `[]` loses a reminder and keeps the
  * event; throwing would lose the event too, which is the worse of the two.
  */
 export function parseAlerts(value: string | null): number[] {
@@ -84,7 +80,7 @@ export function parseAlerts(value: string | null): number[] {
 }
 
 /**
- * A replicated row plus its local sidecar, as the board's event.
+ * A replicated row, as the board's event.
  *
  * `null` when the row cannot be drawn — no start, no end, or an unparseable one. A calendar
  * silently omitting an event is bad; drawing it at 1970 is worse, and the caller reports the
@@ -94,11 +90,7 @@ export function parseAlerts(value: string | null): number[] {
  * the calendar, and FR-4's colour-coding is per-calendar. The caller supplies it because it has
  * the calendar in hand and this function will not query.
  */
-export function toStoredEvent(
-  row: EventRow,
-  local: EventLocalRow | undefined,
-  colour: string,
-): StoredEvent | null {
+export function toStoredEvent(row: EventRow, colour: string): StoredEvent | null {
   const startMs = parseInstant(row.start_utc);
   const endMs = parseInstant(row.end_utc);
   if (startMs === null || endMs === null) return null;
@@ -112,8 +104,8 @@ export function toStoredEvent(
     colour,
     location: row.location ?? '',
     notes: row.notes ?? '',
-    alerts: parseAlerts(local?.alerts ?? null),
-    alarm: local?.alarm === 1,
+    alerts: parseAlerts(row.alerts ?? null),
+    alarm: row.alarm === 1,
     // Empty and absent both mean an event that happens once.
     rrule: row.rrule === undefined || row.rrule === null || row.rrule === '' ? null : row.rrule,
   };
@@ -154,6 +146,9 @@ export interface EventWrite {
   location: string;
   notes: string;
   rrule: string | null;
+  /** JSON array text, as the column holds it on the device. */
+  alerts: string;
+  alarm: number;
 }
 
 /**
@@ -165,7 +160,8 @@ export interface EventWrite {
  * event's wall-clock time is held in (`occurrences.ts`).
  *
  * `rrule` is the Repeat row's (#115), written as the event carries it — which, for a rule the row
- * cannot express, is exactly as it was read. `url`, `busy_status`, `etag` and both timestamps are
+ * cannot express, is exactly as it was read. The reminders are the event's own since `0005`
+ * (ADR-008), so they are written with it. `url`, `busy_status`, `etag` and both timestamps are
  * left to their `0001` defaults or to whatever already replicated: this client must not
  * overwrite a provider's `etag` with a blank.
  */
@@ -181,13 +177,6 @@ export function toEventWrite(event: StoredEvent, calendarId: string, tz: string)
     location: event.location,
     notes: event.notes,
     rrule: event.rrule,
-  };
-}
-
-/** The local-only sidecar for an event. Always written with it, so the two never disagree. */
-export function toLocalWrite(event: StoredEvent): EventLocalRow {
-  return {
-    id: event.id,
     alerts: JSON.stringify(event.alerts),
     alarm: event.alarm ? 1 : 0,
   };

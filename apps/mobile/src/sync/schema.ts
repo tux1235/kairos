@@ -65,6 +65,11 @@ const event = new Table(
     busy_status: column.text,
     /** Provider concurrency token. Mirrored, not owned (SSD §6.6). */
     etag: column.text,
+    /** FR-6, ADR-008 (`0005`). Postgres `integer[]` → JSON array text, signed minutes before
+     *  `start_utc` (`alerts.ts`). `connector.ts` makes it an array again on the way up. */
+    alerts: column.text,
+    /** Postgres `boolean` → 0/1. Android-only in effect (ADR-008). */
+    alarm: column.integer,
     created_at: column.text,
     updated_at: column.text,
   },
@@ -101,20 +106,15 @@ const participant = new Table({
 });
 
 /**
- * **Local-only, because the server has nowhere to put it.**
+ * **Retired: nothing reads or writes it except the move that empties it.**
  *
- * `alerts[]` and `alarm` are FR-6 fields the editor writes and no column in `0001_init.sql`
- * accepts — the same gap PROJECT.md records against FR-10's export half, which would silently
- * drop every reminder for exactly this reason. A local-only table keeps them on the device
- * they were set on, which is honest, rather than syncing them into a column that does not exist
- * or dropping them without saying so.
+ * Until `0005` gave `event` its `alerts` and `alarm` columns, reminders lived here, local-only,
+ * on the one device that set them. ADR-008 puts them on the row, and `moveLocalReminders`
+ * (`event-store.ts`) carries across whatever a device still holds. The table stays declared so
+ * that move can read it: dropped from the schema, PowerSync would stop exposing the rows before
+ * they had been moved.
  *
- * **The cost is real and belongs in the dogfood:** a reminder set on the phone will not appear
- * on a second device. Closing that needs `alerts`/`alarm` columns on `event`, which is a
- * migration, which is `packages/db` — a frozen surface needing all three signatures (CLAUDE.md
- * §2) and Dev B's to write. Not done here on purpose.
- *
- * Keyed by the event's own id, so the row is found without a join and disappears with the event.
+ * Keyed by the event's own id.
  */
 const event_local = new Table(
   {
@@ -134,7 +134,7 @@ export const schema = new Schema({
   event_local,
 });
 
-/** The five tables PowerSync replicates, in `0001_init.sql` order. `event_local` is not one. */
+/** The five tables PowerSync replicates, in `0001_init.sql` order. `event_local` never was. */
 export const SYNCED_TABLES = [
   'app_user',
   'calendar',

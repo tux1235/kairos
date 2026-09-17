@@ -15,9 +15,9 @@ import type { AbstractPowerSyncDatabase } from '@powersync/react-native';
 import { schema } from '../src/sync/schema';
 import {
   defaultCalendarId,
+  moveLocalReminders,
   readCalendars,
   readSyncedEvents,
-  removeSyncedEvent,
   saveSyncedEvent,
   updateSyncedCalendar,
 } from '../src/sync/event-store';
@@ -111,8 +111,9 @@ describe('reading the device calendar', () => {
     ]);
   });
 
-  it('carries the alerts and the alarm from the local-only sidecar', async () => {
+  it('carries the alerts and the alarm from the event row (ADR-008)', async () => {
     await seedCalendar('c1', '#3B82F6');
+    // An `integer[]` arrives the way PowerSync replicates every Postgres array: as JSON text.
     await seedEvent({
       id: 'e1',
       calendar_id: 'c1',
@@ -120,15 +121,13 @@ describe('reading the device calendar', () => {
       start_utc: '2026-09-11T09:00:00Z',
       end_utc: '2026-09-11T10:00:00Z',
       tz: 'Europe/Zagreb',
+      alerts: '[10,60]',
+      alarm: 1,
     });
-    await db.execute('INSERT INTO event_local (id, alerts, alarm) VALUES (?,?,1)', [
-      'e1',
-      JSON.stringify([-10, -60]),
-    ]);
 
     const { events } = await readSyncedEvents(db);
 
-    expect(events[0]?.alerts).toEqual([-10, -60]);
+    expect(events[0]?.alerts).toEqual([10, 60]);
     expect(events[0]?.alarm).toBe(true);
   });
 
@@ -301,28 +300,101 @@ describe('writing to the device calendar', () => {
     expect(edited?.colour).toBe('#10B981');
   });
 
-  it('keeps the alerts sidecar in step with the event', async () => {
+  it('writes the alerts and the alarm onto the row, so they reach the account (ADR-008)', async () => {
     await seedCalendar('c1', '#3B82F6');
 
-    await saveSyncedEvent(db, draft({ alerts: [-15], alarm: true }), 'c1', 'Europe/Zagreb');
+    await saveSyncedEvent(db, draft({ alerts: [15, 60], alarm: true }), 'c1', 'Europe/Zagreb');
+
+    const row = await db.get<{ alerts: string; alarm: number }>(
+      'SELECT alerts, alarm FROM event WHERE id = ?',
+      ['e1'],
+    );
+    expect(row).toEqual({ alerts: '[15,60]', alarm: 1 });
+    // Through the upload queue, which a local-only table never entered — the whole point of 0005.
+    const queued = await db.getAll<{ data: string }>('SELECT data FROM ps_crud');
+    expect(queued.some((it) => it.data.includes('"alerts":"[15,60]"'))).toBe(true);
+  });
+
+  it('clears reminders on an edit that takes them away', async () => {
+    await seedCalendar('c1', '#3B82F6');
+
+    await saveSyncedEvent(db, draft({ alerts: [15], alarm: true }), 'c1', 'Europe/Zagreb');
     await saveSyncedEvent(db, draft({ alerts: [], alarm: false }), 'c1', 'Europe/Zagreb');
 
     const { events } = await readSyncedEvents(db);
     expect(events[0]?.alerts).toEqual([]);
     expect(events[0]?.alarm).toBe(false);
   });
+});
 
-  it('takes the sidecar with the event when it is deleted', async () => {
+/**
+ * What a device already holds in the retired `event_local` sidecar (ADR-008 decision 4).
+ *
+ * Before 0005 a reminder lived only on the phone that set it. #153's criterion is that it moves
+ * onto the row once, without loss, so the person keeps every reminder they set.
+ */
+describe('moving reminders off the retired sidecar', () => {
+  async function seedStandup(extra: Record<string, string | number | null> = {}): Promise<void> {
     await seedCalendar('c1', '#3B82F6');
-    await saveSyncedEvent(db, draft({ alerts: [-15] }), 'c1', 'Europe/Zagreb');
+    await seedEvent({
+      id: 'e1',
+      calendar_id: 'c1',
+      title: 'Standup',
+      start_utc: '2026-09-11T09:00:00Z',
+      end_utc: '2026-09-11T09:15:00Z',
+      tz: 'Europe/Zagreb',
+      ...extra,
+    });
+  }
 
-    await removeSyncedEvent(db, 'e1');
+  async function sidecar(id: string, alerts: string, alarm: number): Promise<void> {
+    await db.execute('INSERT INTO event_local (id, alerts, alarm) VALUES (?,?,?)', [
+      id,
+      alerts,
+      alarm,
+    ]);
+  }
+
+  it('puts them on the event row, queues that for the account, and empties the sidecar', async () => {
+    await seedStandup();
+    await sidecar('e1', '[10,60]', 1);
+
+    await moveLocalReminders(db);
 
     const { events } = await readSyncedEvents(db);
-    expect(events).toEqual([]);
-    // A sidecar left behind would be re-attached to the next event minted with the same id.
-    const orphans = await db.getAll('SELECT id FROM event_local');
-    expect(orphans).toEqual([]);
+    expect(events[0]?.alerts).toEqual([10, 60]);
+    expect(events[0]?.alarm).toBe(true);
+    const queued = await db.getAll<{ data: string }>('SELECT data FROM ps_crud');
+    expect(queued.some((it) => it.data.includes('"alerts":"[10,60]"'))).toBe(true);
+    expect(await db.getAll('SELECT id FROM event_local')).toEqual([]);
+  });
+
+  it('keeps reminders the row already carries, set on another device since', async () => {
+    // The row's are newer: they reached the account after this phone last wrote its sidecar.
+    await seedStandup({ alerts: '[5]', alarm: 0 });
+    await sidecar('e1', '[10,60]', 1);
+
+    await moveLocalReminders(db);
+
+    const { events } = await readSyncedEvents(db);
+    expect(events[0]?.alerts).toEqual([5]);
+    expect(events[0]?.alarm).toBe(false);
+    expect(await db.getAll('SELECT id FROM event_local')).toEqual([]);
+  });
+
+  it('queues nothing for a sidecar with no reminder in it, or with no event left', async () => {
+    // Every save wrote a sidecar, reminder or not, and a sign-out left the previous account's
+    // behind (#106). Neither holds anything to keep, and neither should cost an upload.
+    await seedStandup();
+    await sidecar('e1', '[]', 0);
+    await sidecar('gone', '[15]', 1);
+    // Seeding the event queued its own insert; only what the move adds is under test.
+    const before = await db.getAll('SELECT id FROM ps_crud');
+
+    await moveLocalReminders(db);
+
+    expect(await db.getAll('SELECT id FROM ps_crud')).toEqual(before);
+    expect(await db.getAll('SELECT id FROM event_local')).toEqual([]);
   });
 });
 
