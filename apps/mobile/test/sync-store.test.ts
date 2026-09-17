@@ -536,6 +536,85 @@ describe('cancelled occurrences', () => {
     expect(read?.overrides).toEqual([{ at: second, patch: { title: 'Moved' } }]);
   });
 
+  it('writes each changed occurrence as a payload row, and reads it back onto the series', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    const patch = { title: 'Moved', startMs: second + 3_600_000, endMs: second + 4_500_000 };
+
+    await saveSyncedEvent(db, series(), 'c1', 'Europe/Zagreb', undefined, [{ at: second, patch }]);
+
+    const rows = await db.getAll<{
+      recurrence_id: string;
+      cancelled: number;
+      override_payload: string;
+    }>('SELECT recurrence_id, cancelled, override_payload FROM event_exception');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]?.recurrence_id).toBe('2026-09-18T09:00:00.000Z');
+    expect(rows[0]?.cancelled).toBe(0);
+    // Wire spelling, `openapi.yaml`'s `EventOverride`.
+    expect(JSON.parse(rows[0]!.override_payload)).toEqual({
+      title: 'Moved',
+      start_utc: '2026-09-18T10:00:00.000Z',
+      end_utc: '2026-09-18T10:15:00.000Z',
+    });
+    expect((await readSyncedEvents(db, 'Europe/Zagreb')).events[0]?.overrides).toEqual([
+      { at: second, patch },
+    ]);
+  });
+
+  it('replaces the set of changes when given one, and leaves it alone when not', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    await saveSyncedEvent(db, series(), 'c1', 'Europe/Zagreb', undefined, [
+      { at: second, patch: { title: 'Second' } },
+      { at: third, patch: { title: 'Third' } },
+    ]);
+
+    // An ordinary edit must not undo a change that replicated in while the sheet was open.
+    await saveSyncedEvent(db, { ...series(), title: 'Renamed' }, 'c1', 'Europe/Zagreb');
+    expect((await exceptions()).map((row) => row.recurrence_id)).toEqual([
+      '2026-09-18T09:00:00.000Z',
+      '2026-09-25T09:00:00.000Z',
+    ]);
+
+    await saveSyncedEvent(db, series(), 'c1', 'Europe/Zagreb', undefined, [
+      { at: third, patch: { notes: 'agenda' } },
+    ]);
+    const rows = await db.getAll<{ recurrence_id: string; override_payload: string }>(
+      'SELECT recurrence_id, override_payload FROM event_exception',
+    );
+    expect(rows).toEqual([
+      { recurrence_id: '2026-09-25T09:00:00.000Z', override_payload: '{"notes":"agenda"}' },
+    ]);
+  });
+
+  it('keeps what the server put in a payload that this client does not draw', async () => {
+    // `url` and `busy_status` belong to a provider; rewriting the change must not blank them.
+    await seedCalendar('c1', '#3B82F6');
+    await saveSyncedEvent(db, series(), 'c1', 'Europe/Zagreb');
+    await db.execute(
+      'INSERT INTO event_exception (id, event_id, recurrence_id, override_payload, cancelled) VALUES (?,?,?,?,0)',
+      [
+        'x1',
+        'e1',
+        '2026-09-18T09:00:00Z',
+        '{"title":"Old","url":"https://a.test","busy_status":"free"}',
+      ],
+    );
+
+    await saveSyncedEvent(db, series(), 'c1', 'Europe/Zagreb', undefined, [
+      { at: second, patch: { title: 'New' } },
+    ]);
+
+    const row = await db.get<{ id: string; override_payload: string }>(
+      'SELECT id, override_payload FROM event_exception',
+    );
+    expect(row.id).toBe('x1');
+    expect(JSON.parse(row.override_payload)).toEqual({
+      title: 'New',
+      url: 'https://a.test',
+      busy_status: 'free',
+    });
+  });
+
   it('cancels an occurrence that already has a row by setting it, not by adding a second', async () => {
     // `0001_init.sql` makes (event_id, recurrence_id) unique; a second row would be refused
     // upstream and discarded, and the cancellation lost with it. The row's override goes too:

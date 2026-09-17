@@ -58,6 +58,35 @@ describe('uploading reminders', () => {
     expect(updated).toEqual({ alerts: [] });
   });
 
+  it('sends an occurrence’s change as an object, not the JSON text the device holds', async () => {
+    // Sent as a string, `jsonb` would store a JSON string, and `0005`'s check that the payload is
+    // an object would refuse it — a 23514 the connector discards, losing the change.
+    const { upserted } = await upload({
+      op: UpdateType.PUT,
+      table: 'event_exception',
+      id: 'x1',
+      opData: { event_id: 'e1', override_payload: '{"title":"Moved"}', cancelled: 0 },
+    });
+
+    expect(upserted).toEqual({
+      id: 'x1',
+      event_id: 'e1',
+      override_payload: { title: 'Moved' },
+      cancelled: 0,
+    });
+  });
+
+  it('sends a cleared change as null', async () => {
+    const { updated } = await upload({
+      op: UpdateType.PATCH,
+      table: 'event_exception',
+      id: 'x1',
+      opData: { cancelled: 1, override_payload: null },
+    });
+
+    expect(updated).toEqual({ cancelled: 1, override_payload: null });
+  });
+
   it('leaves an edit that does not touch the reminders as it is', async () => {
     const { updated } = await upload({
       op: UpdateType.PATCH,

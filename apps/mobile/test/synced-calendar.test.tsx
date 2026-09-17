@@ -263,6 +263,38 @@ describe('the calendar a signed-in device reads', () => {
     });
   });
 
+  it('writes a week changed on its own as an override row, and keeps it on the board (ADR-008)', async () => {
+    await seedCalendar();
+    await database.execute(
+      'INSERT INTO event (id, calendar_id, title, start_utc, end_utc, tz, rrule) VALUES (?,?,?,?,?,?,?)',
+      [
+        'e1',
+        USER.id,
+        'Lecture',
+        '2026-09-11T09:00:00Z',
+        '2026-09-11T10:00:00Z',
+        ZONE,
+        'FREQ=WEEKLY',
+      ],
+    );
+    await mount();
+    const series = store.find('e1')!;
+    const week = Date.UTC(2026, 8, 18, 9);
+
+    await act(async () => {
+      store.save({ ...series, id: 'e1' }, undefined, [
+        { at: week, patch: { title: 'Guest lecture' } },
+      ]);
+    });
+    await settle();
+
+    expect(store.find('e1')?.overrides).toEqual([{ at: week, patch: { title: 'Guest lecture' } }]);
+    const rows = await database.getAll<{ override_payload: string; cancelled: number }>(
+      'SELECT override_payload, cancelled FROM event_exception',
+    );
+    expect(rows).toEqual([{ override_payload: '{"title":"Guest lecture"}', cancelled: 0 }]);
+  });
+
   it('writes a new event into the database rather than into the blob', async () => {
     await seedCalendar();
     await mount();

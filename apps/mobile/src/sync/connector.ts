@@ -65,10 +65,18 @@ function isFatal(code: unknown): boolean {
  * `"[15,60]"` in the queue. PostgREST reads a JSON string for an array column as an array
  * literal, refuses that spelling with `22P02`, and a class-`22` refusal is retried rather than
  * discarded — the queue would stall behind it. It is the only array column this client writes.
+ *
+ * `event_exception.override_payload` (`jsonb`) is JSON text the same way, and worse sent as it
+ * is: PostgREST stores a JSON string in a `jsonb` column as a string, `0005`'s check that the
+ * payload is an object refuses it with `23514`, and that one is discarded — the change is lost.
  */
 function toPostgres(data: Record<string, unknown> | undefined): Record<string, unknown> {
-  if (typeof data?.alerts !== 'string') return data ?? {};
-  return { ...data, alerts: JSON.parse(data.alerts) as unknown };
+  const converted = { ...data };
+  for (const column of ['alerts', 'override_payload']) {
+    const value = converted[column];
+    if (typeof value === 'string') converted[column] = JSON.parse(value) as unknown;
+  }
+  return converted;
 }
 
 export interface ConnectorOptions {

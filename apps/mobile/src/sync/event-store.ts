@@ -11,7 +11,7 @@
  * `StoredEvent` is in `mapping.ts`; what is here is the SQL and nothing else.
  */
 import type { AbstractPowerSyncDatabase } from '@powersync/react-native';
-import type { Calendar, StoredEvent } from '../calendar-store';
+import type { Calendar, OccurrenceOverride, StoredEvent } from '../calendar-store';
 import type { CancelledRow, EventRow } from './mapping';
 import {
   boardInstant,
@@ -21,6 +21,7 @@ import {
   parseInstant,
   toEventWrite,
   toOverride,
+  toOverridePayload,
   toStoredEvent,
 } from './mapping';
 
@@ -99,7 +100,7 @@ export async function readSyncedEvents(
 }
 
 /**
- * Write an event and its cancelled occurrences, as one transaction.
+ * Write an event and its cancelled and changed occurrences, as one transaction.
  *
  * **Update and insert are separate statements on purpose.** An upsert that replaced the row would
  * blank `etag`, `url` and `busy_status` — columns this client cannot author and the server or a
@@ -117,7 +118,10 @@ export async function readSyncedEvents(
  *
  * `exdates`, when given, becomes the series' set of cancelled occurrences (#116); left out, the
  * `event_exception` rows are not touched, so an ordinary edit cannot undo a cancellation that
- * replicated in while the sheet was open.
+ * replicated in while the sheet was open. `overrides` is the same for the occurrences changed one
+ * at a time (ADR-008 decision 3): each is a row with an `override_payload`, updated in place where
+ * one exists so its `(event_id, recurrence_id)` stays unique upstream and the provider's fields in
+ * it survive (`toOverridePayload`).
  */
 export async function saveSyncedEvent(
   db: AbstractPowerSyncDatabase,
@@ -125,6 +129,7 @@ export async function saveSyncedEvent(
   calendarId: string,
   tz: string,
   exdates?: readonly number[],
+  overrides?: readonly OccurrenceOverride[],
 ): Promise<void> {
   const row = toEventWrite(event, calendarId, tz);
   await db.writeTransaction(async (tx) => {
@@ -171,6 +176,41 @@ export async function saveSyncedEvent(
           row.id,
         ],
       );
+    }
+
+    if (overrides !== undefined) {
+      const rows = await tx.getAll<{
+        id: string;
+        recurrence_id: string | null;
+        cancelled: number | null;
+        override_payload: string | null;
+      }>(
+        'SELECT id, recurrence_id, cancelled, override_payload FROM event_exception WHERE event_id = ?',
+        [row.id],
+      );
+      const wanted = new Map(overrides.map((it) => [it.at, it.patch]));
+      for (const existing of rows) {
+        if (existing.cancelled === 1) continue;
+        const startMs = parseInstant(existing.recurrence_id);
+        if (startMs === null || !wanted.has(startMs)) {
+          await tx.execute('DELETE FROM event_exception WHERE id = ?', [existing.id]);
+        }
+      }
+      for (const [at, patch] of wanted) {
+        const existing = rows.find((it) => parseInstant(it.recurrence_id) === at);
+        const payload = toOverridePayload(patch, existing?.override_payload ?? null);
+        if (existing !== undefined) {
+          await tx.execute(
+            'UPDATE event_exception SET cancelled = 0, override_payload = ? WHERE id = ?',
+            [payload, existing.id],
+          );
+        } else {
+          await tx.execute(
+            'INSERT INTO event_exception (id, event_id, recurrence_id, override_payload, cancelled) VALUES (uuid(),?,?,?,0)',
+            [row.id, formatInstant(at), payload],
+          );
+        }
+      }
     }
 
     if (exdates === undefined) return;

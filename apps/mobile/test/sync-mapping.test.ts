@@ -13,6 +13,7 @@ import {
   parseInstant,
   toEventWrite,
   toOverride,
+  toOverridePayload,
   toStoredEvent,
 } from '../src/sync/mapping';
 import type { EventRow } from '../src/sync/mapping';
@@ -244,6 +245,55 @@ describe('toOverride', () => {
     expect(toOverride(series, recurrence, 'not json', HOME)).toBeNull();
     expect(toOverride(series, recurrence, '[1,2]', HOME)).toBeNull();
     expect(toOverride(series, 'not a date', '{"title":"x"}', HOME)).toBeNull();
+  });
+});
+
+describe('toOverridePayload', () => {
+  it('writes a patch in wire spelling, only the fields it holds', () => {
+    const payload = toOverridePayload(
+      {
+        title: 'Moved',
+        startMs: INSTANT,
+        endMs: INSTANT + 3_600_000,
+        allDay: false,
+        location: '',
+        alerts: [5],
+        alarm: true,
+      },
+      null,
+    );
+
+    expect(JSON.parse(payload)).toEqual({
+      title: 'Moved',
+      start_utc: '2026-09-11T09:00:00.000Z',
+      end_utc: '2026-09-11T10:00:00.000Z',
+      all_day: false,
+      location: '',
+      alerts: [5],
+      alarm: true,
+    });
+  });
+
+  it('round-trips through toOverride', () => {
+    const patch = { title: 'Moved', startMs: INSTANT, notes: 'upstairs', alerts: [10] };
+    const back = toOverride(
+      row({ rrule: 'FREQ=WEEKLY' }),
+      '2026-09-11T09:00:00Z',
+      toOverridePayload(patch, null),
+      HOME,
+    );
+    expect(back?.patch).toEqual(patch);
+  });
+
+  it('keeps the fields of the payload it replaces that this client does not write', () => {
+    // `tz` is left behind on purpose: the series is written in the home zone with it (`toEventWrite`).
+    const previous =
+      '{"title":"Old","url":"https://a.test","busy_status":"free","tz":"Asia/Tokyo"}';
+    expect(JSON.parse(toOverridePayload({ title: 'New' }, previous))).toEqual({
+      title: 'New',
+      url: 'https://a.test',
+      busy_status: 'free',
+    });
   });
 });
 

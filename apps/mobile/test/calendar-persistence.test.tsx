@@ -296,6 +296,43 @@ describe('alerts across a relaunch (FR-6)', () => {
     expect(read?.map((event) => event.exdates)).toEqual([[NOW + 7 * 86_400_000], undefined]);
   });
 
+  it('keeps the occurrences changed one at a time, and drops what cannot be one (ADR-008)', () => {
+    const base = {
+      title: 'Weekly',
+      startMs: NOW,
+      endMs: NOW + 1_800_000,
+      allDay: false,
+      colour: '#3B82F6',
+      location: '',
+      notes: '',
+      rrule: 'FREQ=WEEKLY',
+    };
+    const week = NOW + 7 * 86_400_000;
+    const read = parseStoredEvents(
+      JSON.stringify([
+        {
+          ...base,
+          id: 'a',
+          overrides: [
+            { at: week, patch: { title: 'Moved', startMs: week + 3_600_000, alerts: [5, 'x'] } },
+            { at: 'not a time', patch: { title: 'Lost' } },
+            { at: week + 7 * 86_400_000, patch: { title: 42, notes: 'kept' } },
+          ],
+        },
+        { ...base, id: 'b' },
+      ]),
+    );
+
+    // A field of the wrong type is dropped from its patch; an unreadable key drops the change.
+    expect(read?.map((event) => event.overrides)).toEqual([
+      [
+        { at: week, patch: { title: 'Moved', startMs: week + 3_600_000, alerts: [5] } },
+        { at: week + 7 * 86_400_000, patch: { notes: 'kept' } },
+      ],
+      undefined,
+    ]);
+  });
+
   it('keeps an alarm across a relaunch, and not merely for the session', async () => {
     // Rendered as a platform that delivers alarms, because that is the only one whose editor
     // draws the switch (#49) — the harness is a browser and answers `false` left to itself.
