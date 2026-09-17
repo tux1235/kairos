@@ -8,7 +8,7 @@
  * rather than something only a device can prove.
  */
 import { instantToZoned, zonedToInstant } from '@kairos/core';
-import type { StoredEvent } from '../calendar-store';
+import type { OccurrenceOverride, OccurrencePatch, StoredEvent } from '../calendar-store';
 
 /** One replicated `event` row, as SQLite hands it back. Every column may be null (0001 allows). */
 export interface EventRow {
@@ -136,6 +136,63 @@ export function toStoredEvent(row: EventRow, colour: string, homeZone: string): 
     // Empty and absent both mean an event that happens once.
     rrule: row.rrule === undefined || row.rrule === null || row.rrule === '' ? null : row.rrule,
   };
+}
+
+/**
+ * One `event_exception` row carrying an `override_payload`, as the occurrence it changes
+ * (ADR-008 decision 3, `openapi.yaml`'s `EventOverride`).
+ *
+ * The payload is a partial patch in wire spelling; the patch keeps only what the board draws, so
+ * `url`, `busy_status` and `tz` stay on the row and out of it. Its instants — the key and any new
+ * start or end — are read the way the series' are (`boardInstant`), so an all-day occurrence of a
+ * series from another zone keeps its date. `null` for a payload that is not a JSON object or an
+ * occurrence that cannot be placed: the generated occurrence is drawn, and nothing is lost but
+ * the change.
+ */
+export function toOverride(
+  series: EventRow,
+  recurrenceId: string | null,
+  payload: string | null,
+  homeZone: string,
+): OccurrenceOverride | null {
+  const at = parseInstant(recurrenceId);
+  if (at === null || payload === null) return null;
+  let wire: unknown;
+  try {
+    wire = JSON.parse(payload);
+  } catch {
+    return null;
+  }
+  if (typeof wire !== 'object' || wire === null || Array.isArray(wire)) return null;
+  const fields = wire as Record<string, unknown>;
+
+  const readKey = boardInstant(series, homeZone);
+  const readTime = boardInstant(
+    {
+      ...series,
+      tz: typeof fields.tz === 'string' ? fields.tz : series.tz,
+      all_day: typeof fields.all_day === 'boolean' ? (fields.all_day ? 1 : 0) : series.all_day,
+    },
+    homeZone,
+  );
+  const patch: OccurrencePatch = {};
+  if (typeof fields.title === 'string') patch.title = fields.title;
+  const startMs = typeof fields.start_utc === 'string' ? parseInstant(fields.start_utc) : null;
+  if (startMs !== null) patch.startMs = readTime(startMs);
+  const endMs = typeof fields.end_utc === 'string' ? parseInstant(fields.end_utc) : null;
+  if (endMs !== null) patch.endMs = readTime(endMs);
+  if (typeof fields.all_day === 'boolean') patch.allDay = fields.all_day;
+  // `location` and `notes` are nullable on the wire and never null on the board.
+  if (typeof fields.location === 'string' || fields.location === null)
+    patch.location = fields.location ?? '';
+  if (typeof fields.notes === 'string' || fields.notes === null) patch.notes = fields.notes ?? '';
+  if (Array.isArray(fields.alerts)) {
+    patch.alerts = fields.alerts.filter(
+      (entry): entry is number => typeof entry === 'number' && Number.isFinite(entry),
+    );
+  }
+  if (typeof fields.alarm === 'boolean') patch.alarm = fields.alarm;
+  return { at: readKey(at), patch };
 }
 
 /** A cancelled `event_exception` row: which series, and which of its occurrences. */

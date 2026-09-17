@@ -20,6 +20,7 @@ import {
   parseAlerts,
   parseInstant,
   toEventWrite,
+  toOverride,
   toStoredEvent,
 } from './mapping';
 
@@ -57,21 +58,42 @@ export async function readSyncedEvents(
       ORDER BY event.start_utc`,
   );
 
-  // Only cancellations (#116). A row carrying an `override_payload` has no agreed shape yet, so
-  // its occurrence is drawn as generated rather than hidden.
   const cancelled = exdatesByEvent(
     await db.getAll<CancelledRow>(
       'SELECT event_id, recurrence_id FROM event_exception WHERE cancelled = 1',
     ),
   );
+  // Occurrences changed on their own (ADR-008 decision 3), read against their series below.
+  const changed = new Map<string, { recurrence_id: string | null; override_payload: string }[]>();
+  for (const it of await db.getAll<{
+    event_id: string;
+    recurrence_id: string | null;
+    override_payload: string;
+  }>(
+    `SELECT event_id, recurrence_id, override_payload FROM event_exception
+      WHERE coalesce(cancelled, 0) = 0 AND override_payload IS NOT NULL`,
+  )) {
+    changed.set(it.event_id, [...(changed.get(it.event_id) ?? []), it]);
+  }
 
   const events: StoredEvent[] = [];
   let dropped = 0;
   for (const row of rows) {
     const event = toStoredEvent(row, row.calendar_colour ?? UNREPLICATED_COLOUR, homeZone);
     const exdates = cancelled.get(row.id)?.map(boardInstant(row, homeZone));
-    if (event === null) dropped += 1;
-    else events.push(exdates === undefined ? event : { ...event, exdates });
+    const overrides = changed
+      .get(row.id)
+      ?.map((it) => toOverride(row, it.recurrence_id, it.override_payload, homeZone))
+      .filter((it) => it !== null);
+    if (event === null) {
+      dropped += 1;
+      continue;
+    }
+    events.push({
+      ...event,
+      ...(exdates === undefined ? {} : { exdates }),
+      ...(overrides === undefined || overrides.length === 0 ? {} : { overrides }),
+    });
   }
   return { events, dropped };
 }
@@ -171,7 +193,11 @@ export async function saveSyncedEvent(
       // `(event_id, recurrence_id)` is unique upstream, so an occurrence that already has a row
       // is cancelled on that row; a second would be refused and the cancellation discarded.
       if (existing !== undefined) {
-        await tx.execute('UPDATE event_exception SET cancelled = 1 WHERE id = ?', [existing.id]);
+        // `0005` refuses a row that is both cancelled and changed, so the change goes with it.
+        await tx.execute(
+          'UPDATE event_exception SET cancelled = 1, override_payload = NULL WHERE id = ?',
+          [existing.id],
+        );
       } else {
         await tx.execute(
           'INSERT INTO event_exception (id, event_id, recurrence_id, cancelled) VALUES (uuid(),?,?,1)',

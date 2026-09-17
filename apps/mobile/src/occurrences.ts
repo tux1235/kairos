@@ -60,12 +60,9 @@ export function occurrencesIn(
 ): StoredEvent[] {
   const drawn: StoredEvent[] = [];
   for (const event of events) {
-    const starts = startsOf(event, fromMs, toMs, timeZone);
-    if (starts === null) {
-      drawn.push(event);
-      continue;
-    }
-    for (const startMs of starts) drawn.push(occurrence(event, startMs, timeZone));
+    const occurrences = occurrencesOf(event, fromMs, toMs, timeZone);
+    if (occurrences === null) drawn.push(event);
+    else drawn.push(...occurrences);
   }
   return drawn;
 }
@@ -77,9 +74,7 @@ export function occurrencesIn(
  * cannot be read — the same fallback the board makes.
  */
 export function nextOccurrence(event: StoredEvent, nowMs: number, timeZone: string): StoredEvent {
-  const starts = startsOf(event, nowMs, nowMs + SEARCH_HORIZON_MS, timeZone);
-  const first = starts?.[0];
-  return first === undefined ? event : occurrence(event, first, timeZone);
+  return occurrencesOf(event, nowMs, nowMs + SEARCH_HORIZON_MS, timeZone)?.[0] ?? event;
 }
 
 /** A tapped event, open in the editor: the draft, and which occurrence it was opened on. */
@@ -94,7 +89,8 @@ export interface OpenedEvent {
  *
  * The draft is the **stored** event's (`find`), under the series' id, so Save and Delete act on
  * what is stored; its times are the tapped occurrence's, so the sheet reads the day that was
- * tapped. The grid never draws location, notes or alerts, which is why they are looked up.
+ * tapped. The grid never draws location, notes or alerts, which is why they are looked up — on
+ * the occurrence as changed, when it was changed on its own (ADR-008).
  */
 export function openEvent(
   tapped: GridEvent,
@@ -102,13 +98,15 @@ export function openEvent(
 ): OpenedEvent {
   const occurrence = occurrenceOf(tapped.id);
   const stored = find(occurrence?.seriesId ?? tapped.id);
+  const patch = stored?.overrides?.find((it) => it.at === occurrence?.startMs)?.patch;
+  const shown = stored === undefined ? undefined : { ...stored, ...patch };
   return {
     draft: draftFromEvent(
       { ...tapped, id: stored?.id ?? tapped.id },
-      stored?.location,
-      stored?.notes,
-      stored?.alerts,
-      stored?.alarm,
+      shown?.location,
+      shown?.notes,
+      shown?.alerts,
+      shown?.alarm,
       stored?.rrule ?? null,
     ),
     occurrenceStartMs: occurrence === null || stored === undefined ? null : occurrence.startMs,
@@ -168,7 +166,10 @@ export function planSave(
   const series = seriesOf(opened, find);
   if (series === null || at === null) return { saves: [{ draft }], removes: [] };
   const exdates = series.exdates ?? [];
-  const moved = draft.startMs - at;
+  // Measured from where the occurrence was shown, which is its own start once it was moved on its
+  // own (ADR-008) — from the rule's start instead, the move would be applied to every week.
+  const shown = series.overrides?.find((it) => it.at === at)?.patch.startMs ?? at;
+  const moved = draft.startMs - shown;
 
   if (scope === 'this') {
     return {
@@ -192,6 +193,10 @@ export function planSave(
           draft: {
             ...draft,
             id: null,
+            // On the rule's own time, moved by the edit: the same as the draft's unless the
+            // occurrence had been moved on its own.
+            startMs: at + moved,
+            endMs: at + moved + (draft.endMs - draft.startMs),
             rrule:
               sameRule && draft.rrule !== null
                 ? countFrom(series, at, draft.rrule, timeZone)
@@ -208,7 +213,7 @@ export function planSave(
     };
   }
 
-  const saved = seriesDraft(draft, at, series);
+  const saved = seriesDraft(draft, shown, series);
   // The series moved, so its cancellations move with it — left where they were, they would stop
   // matching and every cancelled occurrence would come back.
   if (moved === 0 || exdates.length === 0 || saved.rrule === null)
@@ -363,9 +368,54 @@ function startsOf(
   }
 }
 
-/** One occurrence of `series`, starting at `startMs`. */
+/**
+ * `event`'s occurrences overlapping the window, in order; `null` when it is not a series.
+ *
+ * **An occurrence changed on its own is drawn where it now is** (ADR-008 decision 3). One moved
+ * out of the window is left out, and one moved into it from a start outside it is found by asking
+ * the rule whether it makes that start at all — an override naming a start the rule does not make
+ * is not an appointment, and inventing one would be worse than ignoring it.
+ */
+function occurrencesOf(
+  event: StoredEvent,
+  fromMs: number,
+  toMs: number,
+  timeZone: string,
+): StoredEvent[] | null {
+  const starts = startsOf(event, fromMs, toMs, timeZone);
+  if (starts === null) return null;
+  const overridden = new Set((event.overrides ?? []).map((it) => it.at));
+  const movedIn = [...overridden].filter(
+    (at) => !starts.includes(at) && isOccurrence(event, at, timeZone),
+  );
+  return [...starts, ...movedIn]
+    .filter((at) => {
+      if (!overridden.has(at)) return true;
+      const drawn = occurrence(event, at, timeZone);
+      return drawn.startMs < toMs && drawn.endMs > fromMs;
+    })
+    .map((at) => occurrence(event, at, timeZone))
+    .sort((a, b) => a.startMs - b.startMs);
+}
+
+/** Whether `event`'s rule makes an occurrence starting at `atMs` that was not cancelled. */
+function isOccurrence(event: StoredEvent, atMs: number, timeZone: string): boolean {
+  if (event.rrule === null || (event.exdates ?? []).includes(atMs)) return false;
+  try {
+    return expandRecurrence(
+      instantToZoned(event.startMs, timeZone),
+      timeZone,
+      parseRRule(event.rrule),
+      { rangeStart: atMs, rangeEnd: atMs + 1 },
+    ).includes(atMs);
+  } catch {
+    return false;
+  }
+}
+
+/** One occurrence of `series`, starting at `startMs`, with its own changes if it has any. */
 function occurrence(series: StoredEvent, startMs: number, timeZone: string): StoredEvent {
-  return {
+  const generated = {
     ...series,
     id: series.id + SEPARATOR + startMs,
     startMs,
@@ -373,6 +423,8 @@ function occurrence(series: StoredEvent, startMs: number, timeZone: string): Sto
       ? wholeDaysLater(startMs, series.endMs - series.startMs, timeZone)
       : startMs + (series.endMs - series.startMs),
   };
+  const patch = series.overrides?.find((it) => it.at === startMs)?.patch;
+  return patch === undefined ? generated : { ...generated, ...patch };
 }
 
 /**
