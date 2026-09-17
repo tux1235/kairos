@@ -33,9 +33,9 @@ build waits until more P3 features have landed** (owner, 2026-09-16; #163).
 
 **Carried over from P2 (none gated the exit):**
 
-- **`0004_has_password.sql` is applied live** (owner, Supabase SQL editor, 2026-09-16), so
-  Settings says `Change password` for an account that has one. Like `0001`–`0003`, it is not yet
-  recorded in `schema_migrations` — the backfill below.
+- **`0001`–`0004` are now all recorded in `schema_migrations`** — Dev A ran the backfill live
+  2026-09-17 (#162, `DATABASE_URL` session pooler); no migration SQL ran, all four were already
+  live. `migrate:status` should report no drift.
 - The owner's doubled account was emptied with Clear calendar (#144); the cause, the demo calendar
   being handed over on sign-in, is fixed (#143).
 - ADR-002's amendment (the store/AsyncStorage split, #69) is proposed, not signed.
@@ -44,11 +44,11 @@ build waits until more P3 features have landed** (owner, 2026-09-16; #163).
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | Blocked by                                                                                                                                                                                                  |
-| ---------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 done.** Six views, editor, search, reminders and alarm, settings (incl. Clear calendar), offline and sync, auth (link, code, Google, password), through Impeccable (DESIGN.md). **P3: #164 started** — per-calendar colour and visibility in the store, sync and views; Settings split into four section screens; the calendar list and colour sheet in Settings' Calendar screen. Per-calendar half done.                                                                                                                  | #153 waits on #152 (#151 merged); the per-event half of #164 waits on the schema proposal's sign-off (on #164); #178 (`0005`) needs Dev A's review. Apple Sign-In has a declared capability and no handler. |
-| Platform   | Dev B | **P2 done.** Schema `0001`–`0004` live with RLS; PowerSync live over WebSocket; `/v1/me`; ICS codecs and endpoints (#61, #70); `has_password()` (`0004`, live 2026-09-16). **P3 lead, not started.**                                                                                                                                                                                                                                                                                                                             | Migration backfill needs `DATABASE_URL` (#162); branch protection needs a paid GitHub plan; the Google Cloud project may move to a company account (a migration, not a blocker).                            |
-| Scheduling | Dev C | **P2 done**, test-first and fully covered: conflict detection, free/busy, the FR-12 parser. `detectConflicts` surfaces in P3 (conflict banners), `computeBusyIntervals` feeds the solver in P4 (#31). **P3 backlog merged 2026-09-17:** ADR-008 in `openapi.yaml` (#172, alerts/alarm, `EventOverride`, the all-day rule); free/busy reads `busyStatus`, all-day included (#173); ADR-009 and `groupByUid`, UID as the cross-provider identity (#174); `detectSeriesConflicts`, RRULE-aware conflicts for #165's banners (#175). | Nothing.                                                                                                                                                                                                    |
+| Stream     | Owner | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | Blocked by                                                                                                                                                                                                                                                                                                                        |
+| ---------- | ----- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | Dev A | **P2 done.** Six views, editor, search, reminders and alarm, settings (incl. Clear calendar), offline and sync, auth (link, code, Google, password), through Impeccable (DESIGN.md). **P3: #164 started** — per-calendar colour and visibility in the store, sync and views; Settings split into four section screens; the calendar list and colour sheet in Settings' Calendar screen. Per-calendar half done.                                                                                                                                                                 | #153 waits on `0005` being applied live (merged, #178); the per-event half of #164 waits on the schema proposal's sign-off (on #164). Apple Sign-In has a declared capability and no handler.                                                                                                                                     |
+| Platform   | Dev B | **P2 done.** Schema `0001`–`0004` live with RLS; PowerSync live over WebSocket; `/v1/me`; ICS codecs and endpoints (#61, #70); `has_password()` (`0004`, live 2026-09-16). **P3: `0005` merged, not yet live** (#152, [PR #178](https://github.com/tux1235/kairos/pull/178), signed by all three 2026-09-17) — `alerts integer[]` (no null elements)/`alarm boolean` on `event`, and a check on `event_exception` that a row is cancelled or carries a non-empty override object (ADR-008 decisions 3 and 4); `infra/powersync/sync-streams.yaml` needs no change (`SELECT *`). | **Applying `0005` live needs `DATABASE_URL`, which Dev A holds and will hand to Dev B** (owner, 2026-09-17). #162's redirect allowlist is Dev A's to add in the dashboard (Dev B has no access). Branch protection needs a paid GitHub plan; the Google Cloud project may move to a company account (a migration, not a blocker). |
+| Scheduling | Dev C | **P2 done**, test-first and fully covered: conflict detection, free/busy, the FR-12 parser. `detectConflicts` surfaces in P3 (conflict banners), `computeBusyIntervals` feeds the solver in P4 (#31). **P3 backlog merged 2026-09-17:** ADR-008 in `openapi.yaml` (#172, alerts/alarm, `EventOverride`, the all-day rule); free/busy reads `busyStatus`, all-day included (#173); ADR-009 and `groupByUid`, UID as the cross-provider identity (#174); `detectSeriesConflicts`, RRULE-aware conflicts for #165's banners (#175).                                                | Nothing.                                                                                                                                                                                                                                                                                                                          |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`, Dev C = `ercegbojega`** (added as a
 collaborator on `tux1235/kairos`, 2026-09-16). **`tux1235`, the repo owner, is Dev A too** — the
@@ -83,12 +83,16 @@ _All on GitHub (`phase:P3`, one `stream:` label each), created 2026-09-16._
 
 **Platform (Dev B)**
 
-1. **#152** — `0005`. **PR #178 open**, waiting on Dev A's and Dev C's reviews.
-2. **#157** — Google two-way sync (after #152). ADR-009 (merged) says what it stores: `event.uid`,
-   a migration of its own needing three signatures, and `groupByUid` before insert-or-update.
-3. **#159** — ICS `VALARM` and overrides. Then **#158** (Outlook, iCloud), **#160** (ICS feeds),
-   **#161** (iTIP), and **#162** (live housekeeping: `schema_migrations` backfill, the Supabase
-   redirect allowlist). API types from `openapi.yaml` still need an issue.
+1. **#152** — `0005` is merged (#178, all three signatures). Left: `migrate:status` →
+   `migrate:apply` → `migrate:status` against the live project, with the `DATABASE_URL` Dev A
+   hands over. #152 closes once it is live.
+2. **#162** — the backfill is done; the redirect allowlist (`:8081`/`:8082`) is being added by
+   Dev A in the dashboard, then the issue closes.
+3. **#157** — Google two-way sync (after #152 merges and applies). ADR-009 (merged) says what it
+   stores: `event.uid`, a migration of its own needing three signatures, and `groupByUid` before
+   insert-or-update. Then **#159** (ICS `VALARM` and overrides, also after #152), **#158**
+   (Outlook, iCloud), **#160** (ICS feeds), **#161** (iTIP). API types from `openapi.yaml` still
+   need an issue.
 
 **Scheduling (Dev C)**
 
@@ -152,7 +156,10 @@ the frozen-surface rule stays a manual check until the plan changes (Open decisi
 
 **P3:** `openapi.yaml` gains ADR-008's wire semantics — `alerts`/`alarm` on `Event`,
 `EventInput` and `EventPatch`, `EventOverride`, the all-day rule on `all_day` (#172; Dev A and C
-on the PR, Dev B relayed). Additive; `0005` (#152) is what makes it true in the database.
+on the PR, Dev B relayed). `0005_reminders_and_overrides.sql` ([PR #178](https://github.com/tux1235/kairos/pull/178), #152;
+signed by all three, merged 2026-09-17, **not yet applied live**) is what makes that contract true
+in the database — `alerts`/`alarm` on `event` with no null elements, and a check that an
+`event_exception` row is cancelled or carries a non-empty override object. Additive.
 P2's, pruned at the boundary (details in each PR): `0002`/`0003` RLS and the
 participant trigger (#39, live), `openapi.yaml`'s event writes (#17, #38, #63), `GET /v1/me`
 (#57), the ICS endpoints (#70, merged unreviewed — see Open decisions), and
@@ -514,17 +521,13 @@ entry, or confirmation it's the identical root cause.
   until it is on, "CI passes" is a thing someone has to remember to look at. Check
   `gh pr checks <n>` before merging, every time.
 - **~~Nothing records which migrations are applied to the live database, and nothing can
-  check.~~ The tooling exists as of 2026-09-11 ([#75](https://github.com/tux1235/kairos/pull/84)),
-  and has not yet been pointed at the live project.** `packages/db`'s `migrate:status` (read-only
-  drift report) / `migrate:apply` (transactional, one migration at a time) / `migrate:backfill`
-  (records a migration already known live, without running its SQL) replace the SQL-Editor
-  hand-paste — see `packages/db/README.md`. `schema_migrations` is created by the runner on first
-  use rather than by a numbered migration, so this needed no three-way sign-off. **Still true
-  until someone runs it:** `0001`–`0003` are live (verified 2026-09-10) but **not yet backfilled
-  into `schema_migrations`** — this session had no `DATABASE_URL` for the live project. Run
-  `migrate:backfill 0001_init.sql 0002_rls_policies.sql 0003_participant_rsvp_trigger.sql` once,
-  then `migrate:status` should report no drift. A `migration-drift` CI job exists on `main` but is
-  inert — it needs a `STAGING_DATABASE_URL` secret, and no staging environment exists yet.
+  check.~~ Done.** `packages/db`'s `migrate:status` (read-only drift report) / `migrate:apply`
+  (transactional, one migration at a time) / `migrate:backfill` (records a migration already known
+  live, without running its SQL) replace the SQL-Editor hand-paste — see `packages/db/README.md`.
+  **`0001`–`0004` are backfilled into `schema_migrations`** (Dev A, 2026-09-17, #162) — no SQL ran,
+  all four were already live. `migrate:status` should report no drift. A `migration-drift` CI job
+  exists on `main` but is inert — it needs a `STAGING_DATABASE_URL` secret, and no staging
+  environment exists yet.
 
 - **Search matches a substring, not a word.** `ana` finds `Banana`, and on a small local
   calendar that is the forgiving behaviour a phone search box is expected to have. It becomes

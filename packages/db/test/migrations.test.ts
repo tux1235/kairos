@@ -189,3 +189,40 @@ describe('whether the signed-in account has a password (0004)', () => {
     expect(fn).toMatch(/grant execute on function public\.has_password\(\) to authenticated/);
   });
 });
+
+describe('reminders and overrides on the event row (0005, ADR-008)', () => {
+  const sql = read('0005_reminders_and_overrides.sql').toLowerCase();
+
+  it('adds alerts and alarm to event, additive and unchanged for existing rows', () => {
+    expect(sql).toMatch(
+      /alter table event\s+add column alerts integer\[\] not null default '\{\}'/,
+    );
+    expect(sql).toMatch(/add column alarm\s+boolean\s+not null default false/);
+  });
+
+  it('rejects a null inside alerts, not just a null array', () => {
+    // `not null` alone still allows the array {NULL} — a null element, which neither the
+    // contract's `items: { type: integer }` nor the client's `startMs - minutes` can use.
+    // array_position uses IS NOT DISTINCT FROM, so it can find a null element other array
+    // functions would just return null for.
+    expect(sql).toMatch(/add constraint event_alerts_no_nulls/);
+    expect(sql).toMatch(/array_position\(alerts, null\) is null/);
+  });
+
+  it('constrains event_exception to cancelled xor override_payload, never both or neither', () => {
+    expect(sql).toMatch(/add constraint event_exception_cancelled_xor_override/);
+    expect(sql).toMatch(/cancelled and override_payload is null/);
+    expect(sql).toMatch(/not cancelled/);
+    expect(sql).toMatch(/override_payload is not null/);
+  });
+
+  it("rejects an override that isn't a real object — the json null literal or {}", () => {
+    // "not null" alone accepts the jsonb values `null` and `{}`, both a non-cancelled row with
+    // nothing in it — exactly what "never neither" rules out. jsonb_typeof is a strict function,
+    // so on a genuinely null payload it returns null too, and Postgres treats a check that
+    // evaluates to null as satisfied rather than violated — which is why the null guard above has
+    // to stay alongside this rather than replace it.
+    expect(sql).toMatch(/jsonb_typeof\(override_payload\) = 'object'/);
+    expect(sql).toMatch(/override_payload <> '\{\}'::jsonb/);
+  });
+});
