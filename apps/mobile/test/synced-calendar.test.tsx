@@ -339,17 +339,13 @@ describe('the account’s calendars (FR-13)', () => {
 });
 
 describe('clearing the calendar, signed in', () => {
-  it('deletes every event and its reminders, and queues each deletion for the account', async () => {
+  it('deletes every event, and queues each deletion for the account', async () => {
     await seedCalendar();
     for (const id of ['e1', 'e2']) {
       await database.execute(
-        'INSERT INTO event (id, calendar_id, title, start_utc, end_utc, tz) VALUES (?,?,?,?,?,?)',
-        [id, USER.id, id, '2026-09-11T09:00:00Z', '2026-09-11T10:00:00Z', ZONE],
+        'INSERT INTO event (id, calendar_id, title, start_utc, end_utc, tz, alerts) VALUES (?,?,?,?,?,?,?)',
+        [id, USER.id, id, '2026-09-11T09:00:00Z', '2026-09-11T10:00:00Z', ZONE, '[10]'],
       );
-      await database.execute('INSERT INTO event_local (id, alerts, alarm) VALUES (?,?,0)', [
-        id,
-        '[-10]',
-      ]);
     }
     await mount();
     expect(store.events).toHaveLength(2);
@@ -361,10 +357,32 @@ describe('clearing the calendar, signed in', () => {
 
     expect(store.events).toEqual([]);
     expect(await database.getAll('SELECT id FROM event')).toEqual([]);
-    expect(await database.getAll('SELECT id FROM event_local')).toEqual([]);
     // Deleted through PowerSync's queue rather than around it, so the account loses them too.
     const queued = await database.getAll<{ data: string }>('SELECT data FROM ps_crud');
     expect(queued.filter((row) => row.data.includes('"op":"DELETE"'))).toHaveLength(2);
+  });
+});
+
+describe('the reminders this phone kept to itself before 0005 (ADR-008)', () => {
+  it('move onto their events when the calendar opens, so a second device sees them', async () => {
+    await seedCalendar();
+    await database.execute(
+      'INSERT INTO event (id, calendar_id, title, start_utc, end_utc, tz) VALUES (?,?,?,?,?,?)',
+      ['e1', USER.id, 'Dentist', '2026-09-11T09:00:00Z', '2026-09-11T10:00:00Z', ZONE],
+    );
+    await database.execute('INSERT INTO event_local (id, alerts, alarm) VALUES (?,?,1)', [
+      'e1',
+      '[10,60]',
+    ]);
+
+    await mount();
+
+    expect(store.events[0]).toMatchObject({ alerts: [10, 60], alarm: true });
+    expect(await database.get('SELECT alerts, alarm FROM event WHERE id = ?', ['e1'])).toEqual({
+      alerts: '[10,60]',
+      alarm: 1,
+    });
+    expect(await database.getAll('SELECT id FROM event_local')).toEqual([]);
   });
 });
 

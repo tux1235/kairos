@@ -34,6 +34,7 @@ import { watchRefusals } from './sync/refusal';
 import {
   clearSyncedEvents,
   defaultCalendarId,
+  moveLocalReminders,
   readCalendars,
   readSyncedEvents,
   removeSyncedEvent,
@@ -46,7 +47,7 @@ const EMPTY: StoredEvent[] = [];
 const NO_CALENDARS: Calendar[] = [];
 
 /** The tables a change to which means the board is out of date — local writes and replication alike. */
-const WATCHED = ['event', 'calendar', 'event_local', 'event_exception'];
+const WATCHED = ['event', 'calendar', 'event_exception'];
 
 export function useCalendarEvents(): CalendarStore {
   const local = useLocalCalendarEvents();
@@ -211,7 +212,11 @@ export function useCalendarEvents(): CalendarStore {
       // it), so creating an event in that window works rather than failing on a race.
       setCalendarId((await defaultCalendarId(db)) ?? userId);
     };
-    void refresh();
+    // Reminders this phone kept to itself before `0005` go onto their events first (ADR-008), so
+    // the first read already has them. A failed move leaves the sidecar for the next launch.
+    void moveLocalReminders(db)
+      .catch(() => undefined)
+      .then(refresh);
     const dispose = db.onChange({ onChange: () => void refresh() }, { tables: WATCHED });
     return () => {
       cancelled = true;

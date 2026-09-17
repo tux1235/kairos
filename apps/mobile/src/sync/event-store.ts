@@ -16,9 +16,9 @@ import type { CancelledRow, EventRow } from './mapping';
 import {
   exdatesByEvent,
   formatInstant,
+  parseAlerts,
   parseInstant,
   toEventWrite,
-  toLocalWrite,
   toStoredEvent,
 } from './mapping';
 
@@ -42,18 +42,13 @@ export interface SyncedRead {
 /**
  * Every event on this device, in the order the board wants them.
  *
- * The calendar is joined **left**, deliberately — see `UNREPLICATED_COLOUR`. `event_local` is too,
- * because the sidecar only exists for events this device has set a reminder on.
+ * The calendar is joined **left**, deliberately — see `UNREPLICATED_COLOUR`.
  */
 export async function readSyncedEvents(db: AbstractPowerSyncDatabase): Promise<SyncedRead> {
   const rows = await db.getAll<EventRow & { calendar_colour: string | null }>(
-    `SELECT event.*,
-            calendar.colour AS calendar_colour,
-            event_local.alerts AS local_alerts,
-            event_local.alarm AS local_alarm
+    `SELECT event.*, calendar.colour AS calendar_colour
        FROM event
        LEFT JOIN calendar ON calendar.id = event.calendar_id
-       LEFT JOIN event_local ON event_local.id = event.id
       ORDER BY event.start_utc`,
   );
 
@@ -68,12 +63,7 @@ export async function readSyncedEvents(db: AbstractPowerSyncDatabase): Promise<S
   const events: StoredEvent[] = [];
   let dropped = 0;
   for (const row of rows) {
-    const sidecar = row as unknown as { local_alerts: string | null; local_alarm: number | null };
-    const event = toStoredEvent(
-      row,
-      { id: row.id, alerts: sidecar.local_alerts, alarm: sidecar.local_alarm ?? 0 },
-      row.calendar_colour ?? UNREPLICATED_COLOUR,
-    );
+    const event = toStoredEvent(row, row.calendar_colour ?? UNREPLICATED_COLOUR);
     const exdates = cancelled.get(row.id);
     if (event === null) dropped += 1;
     else events.push(exdates === undefined ? event : { ...event, exdates });
@@ -82,7 +72,7 @@ export async function readSyncedEvents(db: AbstractPowerSyncDatabase): Promise<S
 }
 
 /**
- * Write an event and its sidecar, as one transaction.
+ * Write an event and its cancelled occurrences, as one transaction.
  *
  * **Update and insert are separate statements on purpose.** An upsert that replaced the row would
  * blank `etag`, `url` and `busy_status` — columns this client cannot author and the server or a
@@ -106,15 +96,14 @@ export async function saveSyncedEvent(
   exdates?: readonly number[],
 ): Promise<void> {
   const row = toEventWrite(event, calendarId, tz);
-  const local = toLocalWrite(event);
   await db.writeTransaction(async (tx) => {
     const existing = await tx.getOptional<{ id: string }>('SELECT id FROM event WHERE id = ?', [
       row.id,
     ]);
     if (existing === null) {
       await tx.execute(
-        `INSERT INTO event (id, calendar_id, title, start_utc, end_utc, tz, all_day, location, notes, rrule)
-         VALUES (?,?,?,?,?,?,?,?,?,?)`,
+        `INSERT INTO event (id, calendar_id, title, start_utc, end_utc, tz, all_day, location, notes, rrule, alerts, alarm)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
         [
           row.id,
           row.calendar_id,
@@ -126,13 +115,15 @@ export async function saveSyncedEvent(
           row.location,
           row.notes,
           row.rrule,
+          row.alerts,
+          row.alarm,
         ],
       );
     } else {
       await tx.execute(
         `UPDATE event
             SET title = ?, start_utc = ?, end_utc = ?, tz = ?,
-                all_day = ?, location = ?, notes = ?, rrule = ?
+                all_day = ?, location = ?, notes = ?, rrule = ?, alerts = ?, alarm = ?
           WHERE id = ?`,
         [
           row.title,
@@ -143,19 +134,12 @@ export async function saveSyncedEvent(
           row.location,
           row.notes,
           row.rrule,
+          row.alerts,
+          row.alarm,
           row.id,
         ],
       );
     }
-
-    // The sidecar is local-only, so replacing it whole costs nothing upstream and keeps the two
-    // from ever disagreeing about an event's reminders.
-    await tx.execute('DELETE FROM event_local WHERE id = ?', [local.id]);
-    await tx.execute('INSERT INTO event_local (id, alerts, alarm) VALUES (?,?,?)', [
-      local.id,
-      local.alerts,
-      local.alarm,
-    ]);
 
     if (exdates === undefined) return;
     // Compared as instants, not as text: a replicated row spells the same instant the way Postgres
@@ -188,31 +172,49 @@ export async function saveSyncedEvent(
   });
 }
 
-/**
- * Delete an event and the reminders that belong to it.
- *
- * The sidecar goes in the same transaction rather than relying on a cascade: `event_local` is
- * local-only and has no foreign key to cascade through, so a row left behind would silently
- * re-attach itself to the next event minted with the same id.
- */
+/** Delete an event; its reminders are columns on the row and go with it. */
 export async function removeSyncedEvent(db: AbstractPowerSyncDatabase, id: string): Promise<void> {
-  await db.writeTransaction(async (tx) => {
-    await tx.execute('DELETE FROM event WHERE id = ?', [id]);
-    await tx.execute('DELETE FROM event_local WHERE id = ?', [id]);
-  });
+  await db.execute('DELETE FROM event WHERE id = ?', [id]);
 }
 
 /**
- * Delete every event on this device and the reminders that belong to them.
+ * Delete every event on this device.
  *
  * Through PowerSync's own tables, so each deletion is queued like any other and reaches the
  * account; `event_exception` rows go with their events upstream (`on delete cascade`), exactly as
  * they do for `removeSyncedEvent`.
  */
 export async function clearSyncedEvents(db: AbstractPowerSyncDatabase): Promise<void> {
+  await db.execute('DELETE FROM event');
+}
+
+/**
+ * Move the reminders this device kept in the retired `event_local` sidecar onto their events,
+ * once (ADR-008 decision 4, #153).
+ *
+ * Before `0005` a reminder never left the phone that set it, so this is the only copy there is,
+ * and it is written to the row, which queues it for the account like any edit. **A row that
+ * already carries reminders keeps them:** they reached the account from another device after this
+ * one last wrote its sidecar, so they are the newer of the two. A sidecar with nothing in it
+ * (every save wrote one) or with no event left (a previous account's, #106) moves nothing and
+ * queues nothing. The sidecar is emptied in the same transaction, so a failure leaves it whole
+ * for the next launch and a success never moves anything twice.
+ */
+export async function moveLocalReminders(db: AbstractPowerSyncDatabase): Promise<void> {
   await db.writeTransaction(async (tx) => {
-    await tx.execute('DELETE FROM event');
-    await tx.execute('DELETE FROM event_local');
+    const held = await tx.getAll<{ id: string; alerts: string | null; alarm: number | null }>(
+      'SELECT id, alerts, alarm FROM event_local',
+    );
+    for (const local of held) {
+      const alerts = parseAlerts(local.alerts);
+      if (alerts.length === 0 && local.alarm !== 1) continue;
+      await tx.execute(
+        `UPDATE event SET alerts = ?, alarm = ?
+          WHERE id = ? AND coalesce(alerts, '[]') = '[]' AND coalesce(alarm, 0) = 0`,
+        [JSON.stringify(alerts), local.alarm === 1 ? 1 : 0, local.id],
+      );
+    }
+    if (held.length > 0) await tx.execute('DELETE FROM event_local');
   });
 }
 

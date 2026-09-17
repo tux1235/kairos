@@ -58,6 +58,19 @@ function isFatal(code: unknown): boolean {
   return typeof code === 'string' && FATAL_CLASSES.includes(code.slice(0, 2));
 }
 
+/**
+ * A queued row's columns as Supabase must receive them.
+ *
+ * PowerSync holds a Postgres array as JSON text, so `event.alerts` (`integer[]`, `0005`) is
+ * `"[15,60]"` in the queue. PostgREST reads a JSON string for an array column as an array
+ * literal, refuses that spelling with `22P02`, and a class-`22` refusal is retried rather than
+ * discarded — the queue would stall behind it. It is the only array column this client writes.
+ */
+function toPostgres(data: Record<string, unknown> | undefined): Record<string, unknown> {
+  if (typeof data?.alerts !== 'string') return data ?? {};
+  return { ...data, alerts: JSON.parse(data.alerts) as unknown };
+}
+
 export interface ConnectorOptions {
   supabase: SupabaseClient;
   /**
@@ -103,7 +116,7 @@ export function createConnector({
      * swallowing one would lose the write.
      *
      * `event_local` never appears here: local-only tables are excluded from the queue by
-     * PowerSync itself, which is the whole reason `alerts`/`alarm` sit in one (`schema.ts`).
+     * PowerSync itself, which is why reminders moved onto `event` (ADR-008, `schema.ts`).
      */
     async uploadData(database: AbstractPowerSyncDatabase): Promise<void> {
       const transaction = await database.getNextCrudTransaction();
@@ -114,11 +127,12 @@ export function createConnector({
         for (const op of transaction.crud) {
           entry = op;
           const table = supabase.from(op.table);
+          const data = toPostgres(op.opData);
           const { error } =
             op.op === UpdateType.PUT
-              ? await table.upsert({ ...op.opData, id: op.id })
+              ? await table.upsert({ ...data, id: op.id })
               : op.op === UpdateType.PATCH
-                ? await table.update(op.opData ?? {}).eq('id', op.id)
+                ? await table.update(data).eq('id', op.id)
                 : await table.delete().eq('id', op.id);
           if (error !== null) throw error;
         }
