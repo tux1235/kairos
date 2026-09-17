@@ -1,8 +1,8 @@
 # ADR-009 — Cross-provider event identity and deduplication
 
-- **Status:** Accepted — owner decided 2026-09-17
+- **Status:** Accepted 2026-09-17
 - **Date:** 2026-09-17
-- **Deciders:** the owner (who holds Dev A, Dev B and Dev C)
+- **Deciders:** Dev C (`ercegbojega`, proposed on #174); Dev A (`matija-tusek`, accepted on #174)
 - **Related:** SSD §7 (Dev C P3: "cross-provider deduplication and the event-identity rules that
   stop the same meeting appearing three times"); FR-8, FR-10; ADR-008; #155, #157
 

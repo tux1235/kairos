@@ -59,10 +59,7 @@ describe('groupByUid (ADR-009)', () => {
     const first = event('first', 'uid-1');
     const other = event('other', 'uid-2');
     const second = event('second', 'uid-1');
-    expect(groupByUid([first, other, second])).toEqual([
-      [first, second],
-      [other],
-    ]);
+    expect(groupByUid([first, other, second])).toEqual([[first, second], [other]]);
   });
 
   it('does not mutate the input array', () => {
