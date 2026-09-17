@@ -57,7 +57,7 @@ describe('before anything is typed', () => {
   it('names what is searched rather than showing the whole calendar', () => {
     open({ query: '', results: [event({ id: 'a' })] });
 
-    expect(screen.getByText('Search titles, places and notes.')).toBeTruthy();
+    expect(screen.getByText('Search titles, places, notes and tags.')).toBeTruthy();
     // The result it was handed is not drawn: an empty query is a prompt, not a filter.
     expect(screen.queryByRole('button', { name: /Standup/ })).toBeNull();
   });
@@ -65,7 +65,7 @@ describe('before anything is typed', () => {
   it('treats a query of only spaces as no query at all', () => {
     open({ query: '   ', results: [] });
 
-    expect(screen.getByText('Search titles, places and notes.')).toBeTruthy();
+    expect(screen.getByText('Search titles, places, notes and tags.')).toBeTruthy();
   });
 });
 
@@ -127,6 +127,25 @@ describe('a result row', () => {
     expect(
       screen.getByRole('button', { name: 'Dentist, Thu 10 Sept, 14:00, Ilica 5' }),
     ).toBeTruthy();
+  });
+
+  it('names its tags, and draws them beside the place (FR-13)', () => {
+    open({
+      results: [event({ id: 'a', title: 'Paper 2', location: 'Hall B', tags: ['Exam', 'Maths'] })],
+    });
+
+    expect(
+      screen.getByRole('button', {
+        name: 'Paper 2, Thu 10 Sept, 14:00, Hall B, tagged Exam, Maths',
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText('Hall B · Exam, Maths')).toBeTruthy();
+  });
+
+  it('draws tags alone where there is no place', () => {
+    open({ results: [event({ id: 'a', title: 'Paper 2', tags: ['Exam'] })] });
+
+    expect(screen.getByText('Exam')).toBeTruthy();
   });
 
   it('leaves the place out of the name when there is none, rather than a hanging comma', () => {

@@ -19,6 +19,8 @@ export interface GridEvent {
   allDay: boolean;
   /** The owning calendar's colour. Never the only signal — cells label their events too. */
   colour: string;
+  /** The names it is filed under (FR-13). Said in every label and drawn where a view has room. */
+  tags?: readonly string[];
 }
 
 export interface MonthDayCell {

@@ -421,7 +421,7 @@ than two that happen to look alike.
 `SignInSheet` · `ClearCalendarSheet` ·
 `Wheel` · `DateTimeWheels` · `MonthView` · `TimeGridView` · `EventEditor` · `EventPicker` ·
 `WorkingHoursPicker` · `AlertList` · `RepeatList` · `ScopeList` · `DefaultAlertsPicker` ·
-`CalendarList` · `CalendarColourSheet`.
+`CalendarList` · `CalendarColourSheet` · `ColourPalette` · `EventColourList` · `TagList`.
 
 ### Buttons
 
@@ -653,7 +653,39 @@ could guess: `Hidden calendars leave the board and search, and still send their 
 five even columns: 26dp discs in 44dp `radio` targets, the chosen one wearing a 2dp collar in the
 cord, the ring that marks today. A press applies at once, so the board behind is already redrawn,
 and `Done` commits nothing. An off-palette colour leads the grid as `Current colour` until another
-is chosen.
+is chosen. The grid is `ColourPalette`, the one component the editor's Colour plane also draws, so a
+calendar and an event can never be offered different colours.
+
+### An event's own colour and tags (EventColourList, TagList)
+
+FR-13's per-event half (ADR-010, owner 2026-09-17). **What the event is filed as closes the editor**:
+a third group under its own hairline, after Location and Notes, because `COLOUR` and `TAGS` answer
+neither "when" nor "what happens there" but "what kind of thing this is". Both rows disclose the
+docked plane like Repeat and Alerts. The Colour row's reading is the colour's **name** in the cord
+(`Calendar colour`, `Green`, `Custom`) with a 14dp swatch before it — a swatch carries no type, and
+the word beside it is the state (NFR-6). The Tags row reads the tags themselves, or `None`.
+
+**The Colour plane is the palette with a zero.** `Calendar colour` is a row in `RepeatList`'s group
+above the ten discs, loaded when the event has no colour of its own, with a disc showing which colour
+the calendar's is. It is a row and not an eleventh disc because it is not a colour but "follow the
+calendar": a disc in Blue beside the palette's Blue would be two identical choices that mean
+different things. Choosing on the plane moves the draft's drawn colour with it, so the store is left
+nothing to work out about a calendar it may not know.
+
+**The Tags plane is `AlertList`'s construction**, because tags are a set: 44dp checkbox rows, a
+chosen row a loaded member, `None` the zero under the rod. The rows are **every tag the calendar
+already uses**, so filing a second paper under `Exam` is a press rather than a retyping that comes
+out `Exams`. A new tag is typed into the boxed field **above** the list — above because the list
+scrolls — and added when the field is committed (return, or leaving it, which `Done` does), so there
+is no Add button to find. Tags are the person's own words, so never caps.
+
+**Both rows are absent on an account's calendar** until `event` has the columns (#189):
+`canColourAndTag` hides them and, like `canAlarm`, never touches what the event carries.
+
+**Where tags are drawn:** in `EventRow`'s muted line, after the place (`Hall B · Exam, Maths`).
+A time-grid block and a month chip have no room, so they say the tags to a screen reader
+(`tagged Exam, Maths`) and draw nothing. An event's own colour is drawn exactly where a calendar's
+is — the 3dp edge — because it is the same fact about the event, chosen closer to it.
 
 ### ClearCalendarSheet
 
@@ -832,7 +864,9 @@ two answers on screens one tap apart.
 A hairline-divided row rather than a card: the world divides by rules, and a scroll of bordered
 cards reads as a grid of cells. The calendar's colour is a 3dp leading edge and nowhere else (The
 Borrowed Colour Rule), the time is tabular and never yields to the title, and pressed is the 2dp
-`borderStrong` overlay the month cell established. The trailing caption is the row's one variable:
+`borderStrong` overlay the month cell established. The muted line under the title carries the place
+and the tags together (`Hall B · Exam, Maths`), because both describe the event rather than time it
+and a second caption line would double the height of a list of short rows. The trailing caption is the row's one variable:
 search carries the day there because its results run across weeks, and the agenda leaves it out
 because the head above has already said the date.
 
@@ -1079,7 +1113,8 @@ Rule).
 `This and following` is the same thing as `All events`, so it is left out. `This event` is left
 out of a save that changed the Repeat row, because one occurrence cannot repeat on a rule of its
 own. When one answer is left, the sheet saves at once rather than asking a question with one
-answer.
+answer. **A change to only the colour or tags asks nothing** (owner, 2026-09-17): both belong to the
+series (ADR-010), so every answer would change every week.
 
 **The way out is `Keep editing`, not `Cancel`.** The footer's `Cancel` throws the whole edit away,
 and the same word on the plane doing something gentler would give one screen two meanings. The
@@ -1087,12 +1122,11 @@ system Back button and Escape close the plane first, as they do for every plane.
 
 **What each answer does** (`apps/mobile/src/occurrences.ts`):
 
-- `This event` cancels that occurrence and saves the edit as an event of its own. It is not linked
-  back to its series, which is the owner's call so that no `override_payload` shape has to be agreed
-  first.
+- `This event` saves only what changed as an override on the series (ADR-008), so deleting the
+  series takes the week with it. A colour or tags change made alongside goes to the series.
 - `This and following` ends the series just before the occurrence and starts a new series from it.
 - `All events` moves the whole series by what the occurrence was moved by, and its cancellations
-  move with it.
+  and overrides move with it.
 
 ### DefaultAlertsPicker
 

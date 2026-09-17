@@ -14,7 +14,7 @@
  * carries that as debt rather than widening `StoredEvent` before anything needs it.
  */
 import { expandRecurrence, instantToZoned, parseRRule, zonedToInstant } from '@kairos/core';
-import { draftFromEvent } from '@kairos/ui';
+import { draftFromEvent, tagsIn } from '@kairos/ui';
 import type { EventDraft, GridEvent, OccurrenceScope } from '@kairos/ui';
 import type {
   CalendarStore,
@@ -139,20 +139,28 @@ export interface OccurrencePlan {
  * One answer means there is nothing to ask. **`This and following` is not offered on the first
  * occurrence**, where it is the same thing as `All events`; and **`This event` is not offered for a
  * change to the Repeat row**, because one occurrence cannot repeat on a rule of its own.
+ *
+ * **A change to only the colour or tags is not asked about at all** (owner, 2026-09-17): both
+ * belong to the series (ADR-010 decision 3), so every answer would change every week, and a
+ * question whose answers all do the same thing is not a question.
  */
 export function occurrenceScopes(
   opened: OpenedEvent,
   edited: EventDraft,
   find: Find,
+  timeZone: string,
 ): { save: OccurrenceScope[]; remove: OccurrenceScope[] } {
   const series = seriesOf(opened, find);
   if (series === null) return { save: ['all'], remove: ['all'] };
   const first = opened.occurrenceStartMs === series.startMs;
   const scopes: OccurrenceScope[] = first ? ['this', 'all'] : ['this', 'following', 'all'];
-  return {
-    save: edited.rrule === series.rrule ? scopes : scopes.filter((scope) => scope !== 'this'),
-    remove: scopes,
-  };
+  const at = opened.occurrenceStartMs ?? series.startMs;
+  const save = onlyFiledDifferently(series, occurrence(series, at, timeZone), edited)
+    ? ['all' as const]
+    : edited.rrule === series.rrule
+      ? scopes
+      : scopes.filter((scope) => scope !== 'this');
+  return { save, remove: scopes };
 }
 
 /**
@@ -259,6 +267,24 @@ export function planSave(
     ],
     removes: [],
   };
+}
+
+/**
+ * Whether `edited` changes the series' colour or tags and nothing else: nothing about `shown`, the
+ * occurrence as it was opened, and not the rule.
+ */
+function onlyFiledDifferently(
+  series: StoredEvent,
+  shown: StoredEvent,
+  edited: EventDraft,
+): boolean {
+  const filed =
+    (edited.ownColour ?? null) !== series.ownColour ||
+    // As sets: pressing tags on and off can leave the same ones in another order.
+    tagsIn([series]).join(',').toLowerCase() !== tagsIn([edited]).join(',').toLowerCase();
+  return (
+    filed && edited.rrule === series.rrule && Object.keys(changesFrom(shown, edited)).length === 0
+  );
 }
 
 /**

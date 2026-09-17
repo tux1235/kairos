@@ -450,7 +450,7 @@ describe('editing or deleting one occurrence', () => {
     it('offers all three on a later occurrence', () => {
       const opened = openedOn(weekly, MON_2_NOV);
 
-      expect(occurrenceScopes(opened, opened.draft, find)).toEqual({
+      expect(occurrenceScopes(opened, opened.draft, find, ZAGREB)).toEqual({
         save: ['this', 'following', 'all'],
         remove: ['this', 'following', 'all'],
       });
@@ -459,7 +459,7 @@ describe('editing or deleting one occurrence', () => {
     it('does not offer "this and following" on the first, where it means all of them', () => {
       const opened = openedOn(weekly, MON_19_OCT_0900);
 
-      expect(occurrenceScopes(opened, opened.draft, find)).toEqual({
+      expect(occurrenceScopes(opened, opened.draft, find, ZAGREB)).toEqual({
         save: ['this', 'all'],
         remove: ['this', 'all'],
       });
@@ -469,14 +469,35 @@ describe('editing or deleting one occurrence', () => {
       const opened = openedOn(weekly, MON_2_NOV);
       const edited = { ...opened.draft, rrule: 'FREQ=DAILY' };
 
-      expect(occurrenceScopes(opened, edited, find).save).toEqual(['following', 'all']);
+      expect(occurrenceScopes(opened, edited, find, ZAGREB).save).toEqual(['following', 'all']);
+    });
+
+    it('does not ask about a change to only the colour or tags, which belong to the series (ADR-010)', () => {
+      const opened = openedOn(weekly, MON_2_NOV);
+      const edited = { ...opened.draft, ownColour: '#15803D', tags: ['Team'] };
+
+      expect(occurrenceScopes(opened, edited, find, ZAGREB)).toEqual({
+        save: ['all'],
+        remove: ['this', 'following', 'all'],
+      });
+    });
+
+    it('still asks when the colour changed along with something that is the week’s own', () => {
+      const opened = openedOn(weekly, MON_2_NOV);
+      const edited = { ...opened.draft, ownColour: '#15803D', title: 'Standup, late' };
+
+      expect(occurrenceScopes(opened, edited, find, ZAGREB).save).toEqual([
+        'this',
+        'following',
+        'all',
+      ]);
     });
 
     it('has nothing to ask about an event that does not repeat', () => {
       const single = event();
       const opened = { draft: draftFromEvent(single), occurrenceStartMs: null };
 
-      expect(occurrenceScopes(opened, opened.draft, () => single)).toEqual({
+      expect(occurrenceScopes(opened, opened.draft, () => single, ZAGREB)).toEqual({
         save: ['all'],
         remove: ['all'],
       });

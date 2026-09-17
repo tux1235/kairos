@@ -979,3 +979,158 @@ describe('repeating (FR-5)', () => {
     });
   });
 });
+
+/**
+ * An event's own colour and its tags (FR-13, ADR-010).
+ *
+ * Both are rows that disclose the docked plane, like Repeat and Alerts: the colour a palette with
+ * the calendar's colour as its zero, the tags a list of the ones this calendar already uses with
+ * a field to add another.
+ */
+describe('its own colour and tags (FR-13)', () => {
+  const GREEN = '#15803D';
+
+  function swatch(name: string): HTMLElement {
+    return screen.getByRole('radio', { name: 'Colour, ' + name });
+  }
+
+  function tag(name: string): HTMLElement {
+    return screen.getByRole('checkbox', { name: 'Tags, ' + name });
+  }
+
+  it('reads the calendar’s colour, and no tags, on a new event', () => {
+    open(newDraft());
+
+    expect(reading('Colour', 'Calendar colour')).toBeTruthy();
+    expect(reading('Tags', 'None')).toBeTruthy();
+  });
+
+  it('comes after the notes, closing the form', () => {
+    open(newDraft());
+
+    const names = screen
+      .getAllByRole('button')
+      .map((node) => node.getAttribute('aria-label') ?? '');
+    const alerts = names.findIndex((name) => name.startsWith('Alerts, '));
+    const colour = names.indexOf('Colour, Calendar colour');
+    const tags = names.indexOf('Tags, None');
+    expect(colour).toBeGreaterThan(alerts);
+    expect(tags).toBeGreaterThan(colour);
+  });
+
+  it('discloses the palette, with the calendar’s colour chosen until another is', () => {
+    open(newDraft());
+
+    fireEvent.click(reading('Colour', 'Calendar colour'));
+
+    expect(screen.getAllByText('Colour')).toHaveLength(2);
+    // The zero, then the ten.
+    expect(screen.getAllByRole('radio')).toHaveLength(11);
+    expect(swatch('Calendar colour').getAttribute('aria-checked')).toBe('true');
+    expect(swatch('Green').getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('draws the event in the colour pressed', () => {
+    const { onChange } = open(newDraft());
+
+    fireEvent.click(reading('Colour', 'Calendar colour'));
+    fireEvent.click(swatch('Green'));
+
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ ownColour: GREEN, colour: GREEN }),
+    );
+  });
+
+  it('puts it back in its calendar’s colour, which the store alone could not know', () => {
+    const { onChange } = open(
+      { ...newDraft(), ownColour: GREEN, colour: GREEN },
+      { calendarColour: '#3B82F6' },
+    );
+
+    fireEvent.click(reading('Colour', 'Green'));
+    fireEvent.click(swatch('Calendar colour'));
+
+    expect(onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ ownColour: null, colour: '#3B82F6' }),
+    );
+  });
+
+  it('keeps a colour from elsewhere that the palette does not have, and says so', () => {
+    open({ ...newDraft(), ownColour: '#123456', colour: '#123456' });
+
+    fireEvent.click(reading('Colour', 'Custom'));
+
+    expect(swatch('Current colour').getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('offers the tags the calendar already uses, and ticks the ones this event has', () => {
+    open({ ...newDraft(), tags: ['Exam'] }, { knownTags: ['Exam', 'Maths'] });
+
+    fireEvent.click(reading('Tags', 'Exam'));
+
+    expect(tag('Exam').getAttribute('aria-checked')).toBe('true');
+    expect(tag('Maths').getAttribute('aria-checked')).toBe('false');
+    expect(tag('None').getAttribute('aria-checked')).toBe('false');
+  });
+
+  it('adds and removes a tag with a press', () => {
+    const { onChange } = open({ ...newDraft(), tags: ['Exam'] }, { knownTags: ['Exam', 'Maths'] });
+
+    fireEvent.click(reading('Tags', 'Exam'));
+    fireEvent.click(tag('Maths'));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ tags: ['Exam', 'Maths'] }));
+
+    fireEvent.click(tag('Exam'));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ tags: [] }));
+  });
+
+  it('adds a new one from the field, tidied, and not a second spelling of one it has', () => {
+    const { onChange } = open({ ...newDraft(), tags: ['Exam'] });
+
+    fireEvent.click(reading('Tags', 'Exam'));
+    const field = screen.getByLabelText('New tag');
+    fireEvent.change(field, { target: { value: '  Paper 2 ' } });
+    fireEvent.blur(field);
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ tags: ['Exam', 'Paper 2'] }),
+    );
+
+    onChange.mockClear();
+    fireEvent.change(field, { target: { value: 'exam' } });
+    fireEvent.blur(field);
+    expect(onChange).not.toHaveBeenCalledWith(expect.objectContaining({ tags: ['Exam', 'exam'] }));
+  });
+
+  it('clears the field once a tag is added from it', () => {
+    openFor({ ...newDraft() });
+
+    fireEvent.click(reading('Tags', 'None'));
+    const field = screen.getByLabelText('New tag') as HTMLInputElement;
+    fireEvent.change(field, { target: { value: 'Exam' } });
+    fireEvent.blur(field);
+
+    expect(field.value).toBe('');
+  });
+
+  it('takes every tag off with None', () => {
+    const { onChange } = open({ ...newDraft(), tags: ['Exam', 'Maths'] });
+
+    fireEvent.click(reading('Tags', 'Exam, Maths'));
+    fireEvent.click(tag('None'));
+
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ tags: [] }));
+  });
+
+  it('draws neither row where they cannot be kept, and leaves what the event has alone', () => {
+    const { onChange, onSave } = open(
+      { ...newDraft(), ownColour: GREEN, colour: GREEN, tags: ['Exam'] },
+      { canColourAndTag: false },
+    );
+
+    expect(screen.queryByRole('button', { name: /^Colour, / })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Tags, / })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onChange).not.toHaveBeenCalled();
+    expect(onSave).toHaveBeenCalled();
+  });
+});

@@ -20,3 +20,18 @@ export function normaliseTags(tags: readonly string[]): string[] {
   }
   return kept;
 }
+
+/** Every tag the events carry, once each ignoring case, in alphabetical order — what to offer. */
+export function tagsIn(events: readonly { tags?: readonly string[] }[]): string[] {
+  return normaliseTags(events.flatMap((event) => event.tags ?? [])).sort((a, b) =>
+    a.localeCompare(b, undefined, { sensitivity: 'base' }),
+  );
+}
+
+/**
+ * An event's tags as a clause of its spoken label (FR-13), or nothing. "Tagged" goes first so the
+ * names are not heard as more of the place before them.
+ */
+export function tagged(tags: readonly string[] | undefined): string | null {
+  return tags === undefined || tags.length === 0 ? null : 'tagged ' + tags.join(', ');
+}
