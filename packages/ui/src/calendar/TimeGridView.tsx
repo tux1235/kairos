@@ -9,6 +9,7 @@ import { clockFormat } from './clock';
 import { SLOT_MINUTES } from './event-draft';
 import type { GridEvent } from './month-grid';
 import type { GestureResponderEvent, ViewStyle } from 'react-native';
+import { tagged } from './tags';
 import { slackIntervals } from './time-grid';
 import type { TimeGrid, TimeGridColumn, TimeGridHourRow, TimeGridPlacement } from './time-grid';
 
@@ -729,7 +730,7 @@ function AllDayChip({ event, colour, onPress }: AllDayChipProps) {
   return (
     <Pressable
       accessibilityRole={onPress === undefined ? undefined : 'button'}
-      accessibilityLabel={`${event.title}, all day`}
+      accessibilityLabel={[event.title, 'all day', tagged(event.tags)].filter(Boolean).join(', ')}
       disabled={onPress === undefined}
       onPress={onPress}
       style={({ pressed }) => [
@@ -757,6 +758,7 @@ function blockLabel(placement: TimeGridPlacement, range: string): string {
     range,
     placement.continuesBefore ? 'continues from the previous day' : null,
     placement.continuesAfter ? 'continues into the next day' : null,
+    tagged(placement.event.tags),
   ]
     .filter(Boolean)
     .join(', ');

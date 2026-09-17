@@ -3,6 +3,7 @@ import { Text } from '../components/Text';
 import { useColour } from '../theme';
 import { spacing } from '../tokens';
 import type { SearchableEvent } from './search';
+import { tagged } from './tags';
 
 export interface EventRowProps {
   event: SearchableEvent;
@@ -44,11 +45,15 @@ export interface EventRowProps {
 export function EventRow({ event, day, time, onPress }: EventRowProps) {
   const colour = useColour();
   const place = event.location?.trim() ?? '';
+  const tags = event.tags ?? [];
+  // Where and what it is filed under share the muted line: both describe the event rather than
+  // time it, and a second caption line would make a list of short rows twice as tall (FR-13).
+  const detail = [place, tags.join(', ')].filter(Boolean).join(' · ');
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[event.title, day, time, place].filter(Boolean).join(', ')}
+      accessibilityLabel={[event.title, day, time, place, tagged(tags)].filter(Boolean).join(', ')}
       onPress={onPress}
       style={[styles.row, { borderBottomColor: colour.border }]}
     >
@@ -59,9 +64,9 @@ export function EventRow({ event, day, time, onPress }: EventRowProps) {
             <Text variant="body" numberOfLines={1}>
               {event.title}
             </Text>
-            {place === '' ? null : (
+            {detail === '' ? null : (
               <Text variant="caption" tone="muted" numberOfLines={1}>
-                {place}
+                {detail}
               </Text>
             )}
           </View>

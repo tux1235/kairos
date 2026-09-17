@@ -18,8 +18,6 @@ import type { GridEvent } from './month-grid';
 export interface SearchableEvent extends GridEvent {
   location?: string;
   notes?: string;
-  /** FR-13: a tag is a word the event was filed under, so it is found like one. */
-  tags?: readonly string[];
 }
 
 /**

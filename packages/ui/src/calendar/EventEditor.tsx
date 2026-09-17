@@ -10,8 +10,10 @@ import { Switch } from '../components/Switch';
 import { TextField } from '../components/TextField';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
-import { spacing } from '../tokens';
+import { calendarColourName, radius, spacing } from '../tokens';
 import { AlertList } from './AlertList';
+import { CALENDAR_COLOUR, EventColourList } from './EventColourList';
+import { TagList } from './TagList';
 import { RepeatList } from './RepeatList';
 import { ScopeList } from './ScopeList';
 import type { OccurrenceScope } from './ScopeList';
@@ -37,7 +39,8 @@ import type { EventDraft } from './event-draft';
  * What the docked plane is showing. One thing at a time: three open wheels are not a form.
  * `save` and `delete` are the question of which occurrences (#116), not a row's picker.
  */
-type OpenRow = 'day' | 'start' | 'end' | 'repeat' | 'alerts' | 'save' | 'delete' | null;
+type OpenRow =
+  'day' | 'start' | 'end' | 'repeat' | 'alerts' | 'colour' | 'tags' | 'save' | 'delete' | null;
 
 /** What the plane asks when Save or Delete applies to a repeating event (#116). */
 const SCOPE_QUESTION = { save: 'Save changes to', delete: 'Delete' } as const;
@@ -55,6 +58,8 @@ const PICKER_NAME = {
   end: 'End time',
   repeat: 'Repeat',
   alerts: 'Alerts',
+  colour: 'Colour',
+  tags: 'Tags',
 } as const;
 
 export interface EventEditorProps {
@@ -147,6 +152,22 @@ export interface EventEditorProps {
    * the OS will not ask again on the app's behalf.
    */
   onOpenNotificationSettings?: () => void;
+  /**
+   * Whether this event's own colour and tags can be kept where it is stored (FR-13, ADR-010).
+   *
+   * **It hides the two rows; it never touches the fields** — `canAlarm`'s rule. An account's
+   * calendar cannot keep either until `event` has the columns (#189), so offering them there
+   * would be offering a choice that never reaches the account; hidden, whatever the event already
+   * carries passes through the draft untouched. Defaults to `true` for the bench and the tests.
+   */
+  canColourAndTag?: boolean;
+  /**
+   * The colour of the calendar the event is in — what `Calendar colour` draws, and what the
+   * event is drawn in again when it is chosen. Defaults to the colour the draft opened in.
+   */
+  calendarColour?: string;
+  /** The tags the calendar already uses, offered on the Tags plane (`tagsIn`). */
+  knownTags?: readonly string[];
 }
 
 /**
@@ -199,6 +220,9 @@ export function EventEditor({
   notifying = 'granted',
   onAskedToBeTold,
   onOpenNotificationSettings,
+  canColourAndTag = true,
+  calendarColour,
+  knownTags = [],
 }: EventEditorProps) {
   const colour = useColour();
   // Which picker is showing is the sheet's own business, not the draft's: it is undone by
@@ -275,6 +299,12 @@ export function EventEditor({
   const repeatValue = describeRepeat(repeatOf(draft.rrule), draft.startMs, repeatReading);
   // An existing event that repeats is a series. A new one has nothing yet to be ambiguous about.
   const editingSeries = draft.id !== null && draft.rrule !== null;
+  // What the zero puts the event back in. An event opened already in a colour of its own was drawn
+  // in that, so only a caller that knows the calendar can say what the calendar's colour is.
+  const zeroColour = calendarColour ?? (draft.ownColour === null ? draft.colour : draft.ownColour);
+  const colourValue =
+    draft.ownColour === null ? CALENDAR_COLOUR : (calendarColourName(draft.ownColour) ?? 'Custom');
+  const tagsValue = draft.tags.length === 0 ? 'None' : draft.tags.join(', ');
 
   /**
    * Save or Delete: at once when there is one answer, and by asking on the plane when there are
@@ -413,6 +443,24 @@ export function EventEditor({
                 value={endTime(draft, timeZone)}
                 onChange={(time) => onChange(setEndTime(draft, time, timeZone))}
                 locale={locale}
+              />
+            ) : showing === 'colour' ? (
+              <EventColourList
+                label={PICKER_NAME.colour}
+                value={draft.ownColour}
+                calendarColour={zeroColour}
+                // The draft's `colour` is what the board draws, so it moves with the choice; the
+                // store is left nothing to work out about a calendar it may not know.
+                onChange={(ownColour) =>
+                  onChange({ ...draft, ownColour, colour: ownColour ?? zeroColour })
+                }
+              />
+            ) : showing === 'tags' ? (
+              <TagList
+                label={PICKER_NAME.tags}
+                value={draft.tags}
+                known={knownTags}
+                onChange={(tags) => onChange({ ...draft, tags })}
               />
             ) : showing === 'repeat' ? (
               <RepeatList
@@ -610,6 +658,33 @@ export function EventEditor({
         </Field>
       </View>
 
+      {/* **What the event is filed as closes the form** (FR-13): a third group, because colour and
+          tags answer neither "when" nor "what happens there" but "what kind of thing is this" —
+          and the world separates by rule rather than by heading. Both disclose the docked plane
+          like Repeat and Alerts. Absent where they cannot be kept (`canColourAndTag`). */}
+      {canColourAndTag ? (
+        <View style={[styles.group, { borderTopColor: colour.border }]}>
+          <Field label="Colour">
+            <Disclosure
+              name={PICKER_NAME.colour}
+              value={colourValue}
+              swatch={draft.ownColour ?? zeroColour}
+              open={showing === 'colour'}
+              onPress={() => setOpen(showing === 'colour' ? null : 'colour')}
+            />
+          </Field>
+
+          <Field label="Tags" last>
+            <Disclosure
+              name={PICKER_NAME.tags}
+              value={tagsValue}
+              open={showing === 'tags'}
+              onPress={() => setOpen(showing === 'tags' ? null : 'tags')}
+            />
+          </Field>
+        </View>
+      ) : null}
+
       {draft.allDay ? (
         <Text variant="caption" tone="muted" style={styles.note}>
           All-day events sit in the band above the grid for the whole of {'\u00A0'}
@@ -674,6 +749,11 @@ interface DisclosureProps {
    * thing to hear, so the ear is given all of them by name.
    */
   spokenValue?: string;
+  /**
+   * A colour to show beside the reading — the Colour row's. A swatch, so it carries no type, and
+   * the reading beside it says the colour in words (NFR-6).
+   */
+  swatch?: string;
   open: boolean;
   onPress: () => void;
 }
@@ -692,7 +772,7 @@ interface DisclosureProps {
  * and the row it belonged to was never in doubt. Docked, the two can be a scroll apart, so the
  * bold reading here and the plane's title are what tie them back together.
  */
-function Disclosure({ name, value, spokenValue, open, onPress }: DisclosureProps) {
+function Disclosure({ name, value, spokenValue, swatch, open, onPress }: DisclosureProps) {
   return (
     <Pressable
       accessibilityRole="button"
@@ -700,8 +780,9 @@ function Disclosure({ name, value, spokenValue, open, onPress }: DisclosureProps
       accessibilityState={{ expanded: open }}
       aria-expanded={open}
       onPress={onPress}
-      style={styles.disclosure}
+      style={[styles.disclosure, swatch === undefined ? null : styles.withSwatch]}
     >
+      {swatch === undefined ? null : <View style={[styles.swatch, { backgroundColor: swatch }]} />}
       <Text
         variant="body"
         tone="accent"
@@ -739,6 +820,14 @@ const styles = StyleSheet.create({
   // `Done` is the one of the two that has to stay whole.
   planeTitle: { flexShrink: 1 },
   disclosureOpen: { fontWeight: '700' },
+  withSwatch: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'flex-start',
+    gap: spacing.sm,
+  },
+  // The size `EventColourList` draws the calendar's colour at: a line of body type, not a target.
+  swatch: { width: 14, height: 14, borderRadius: radius.pill },
   deleteSlot: { marginRight: 'auto' },
   note: { paddingTop: spacing.sm },
 });

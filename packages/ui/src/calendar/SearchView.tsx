@@ -105,7 +105,7 @@ export function SearchView({
           label="Search"
           value={query}
           onChange={onQueryChange}
-          placeholder="Title, place or note"
+          placeholder="Title, place, note or tag"
         />
       </View>
 
@@ -114,7 +114,7 @@ export function SearchView({
         // participants yet. Naming the three fields that do work is the honest version of that,
         // and it is a sentence the screen can stop saying when the fourth arrives.
         <Empty
-          line="Search titles, places and notes."
+          line="Search titles, places, notes and tags."
           hint="Every event on this device, however far back."
         />
       ) : results.length === 0 ? (

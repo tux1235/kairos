@@ -1,10 +1,10 @@
 import { useMemo, useState } from 'react';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { EventEditor, SearchView, searchEvents } from '@kairos/ui';
+import { EventEditor, SearchView, searchEvents, tagsIn } from '@kairos/ui';
 import type { EventDraft, OccurrenceScope, SearchableEvent } from '@kairos/ui';
 import { useHomeTimeZone } from '../src/home-time-zone';
-import { shownEvents, useCalendarStore } from '../src/calendar-store';
+import { NEW_EVENT_COLOUR, shownEvents, useCalendarStore } from '../src/calendar-store';
 import { useSettings } from '../src/calendar-settings';
 import { useReminders } from '../src/reminder-scheduler';
 import {
@@ -42,12 +42,15 @@ export default function SearchScreen() {
   // to offer exactly what the board's editor offers.
   const reminders = useReminders();
   const homeTimeZone = useHomeTimeZone();
+  // The board's own offer (`app/index.tsx`), so both editors suggest the same tags.
+  const knownTags = useMemo(() => tagsIn(store.events), [store.events]);
   const [query, setQuery] = useState('');
   const [draft, setDraft] = useState<EventDraft | null>(null);
   // See the board: which occurrence of a repeating event the draft was opened on (FR-5).
   const [occurrenceStart, setOccurrenceStart] = useState<number | null>(null);
   const opened = draft === null ? null : { draft, occurrenceStartMs: occurrenceStart };
-  const scopes = opened === null ? undefined : occurrenceScopes(opened, opened.draft, store.find);
+  const scopes =
+    opened === null ? undefined : occurrenceScopes(opened, opened.draft, store.find, homeTimeZone);
   const now = useMemo(() => Date.now(), []);
 
   // A repeating event is one result, listed at its next occurrence (FR-5) — its first may be
@@ -95,6 +98,11 @@ export default function SearchScreen() {
         notifying={reminders.permission}
         onAskedToBeTold={reminders.request}
         onOpenNotificationSettings={reminders.openNotificationSettings}
+        // An account's calendar cannot keep an event's own colour or tags until `event` has the
+        // columns (#189), so the rows are offered on this device's own calendar only (FR-13).
+        canColourAndTag={store.source === 'device'}
+        calendarColour={NEW_EVENT_COLOUR}
+        knownTags={knownTags}
         bottomInset={insets.bottom}
         topInset={insets.top}
       />

@@ -46,6 +46,24 @@ function px(node: HTMLElement, property: 'top' | 'height'): number {
 }
 
 describe('TimeGridView', () => {
+  it('names a block’s tags after its time, and nothing where it has none (FR-13)', () => {
+    const at = Date.parse('2026-09-14T07:00:00.000Z');
+    const { container } = renderBoard(
+      <TimeGridView
+        grid={grid('2026-09-14', 1, [
+          event({ id: 'a', title: 'Paper 2', startMs: at, endMs: at + 7_200_000, tags: ['Exam'] }),
+          event({ id: 'b', title: 'Lunch', startMs: at + 14_400_000, endMs: at + 18_000_000 }),
+        ])}
+        locale="en-GB"
+      />,
+    );
+
+    expect(labelled(container, 'Paper 2').getAttribute('aria-label')).toBe(
+      'Paper 2, 09:00 – 11:00, tagged Exam',
+    );
+    expect(labelled(container, 'Lunch').getAttribute('aria-label')).not.toContain('tagged');
+  });
+
   it('draws one labelled column per day', () => {
     const { container } = renderBoard(<TimeGridView grid={grid('2026-09-14', 7)} locale="en-GB" />);
     const headers = Array.from(container.querySelectorAll('[aria-label]'));
@@ -256,6 +274,17 @@ describe('an all-day event', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Public holiday, all day' }));
     expect(selected).toEqual([['h']]);
+  });
+
+  it('names its tags to a screen reader, which the chip has no room to draw (FR-13)', () => {
+    renderBoard(
+      <TimeGridView
+        grid={grid('2026-11-01', 1, [{ ...holiday, tags: ['Family'] }])}
+        locale="en-GB"
+      />,
+    );
+
+    expect(screen.getByLabelText('Public holiday, all day, tagged Family')).toBeTruthy();
   });
 
   it('is inert, and says so, on a grid with nowhere for a press to lead', () => {

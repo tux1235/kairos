@@ -21,6 +21,7 @@ import {
   draftAtSlot,
   spacing,
   startOfWeekKey,
+  tagsIn,
   useColour,
   useMinuteTick,
 } from '@kairos/ui';
@@ -70,6 +71,9 @@ export default function CalendarScreen() {
     () => shownEvents(store.events, store.calendars),
     [store.events, store.calendars],
   );
+  // Offered on the editor's Tags plane, from every event rather than the shown ones: a hidden
+  // calendar's tags are still the words this person files things under (FR-13).
+  const knownTags = useMemo(() => tagsIn(store.events), [store.events]);
   // FR-15's three: which day a week starts on, whether the month carries week numbers, and when
   // the working day begins. The board reads them; the Settings screen writes them.
   const settings = useSettings();
@@ -105,7 +109,8 @@ export default function CalendarScreen() {
   // can ask which occurrences they apply to (#116). `null` for anything that does not repeat.
   const [occurrenceStart, setOccurrenceStart] = useState<number | null>(null);
   const opened = draft === null ? null : { draft, occurrenceStartMs: occurrenceStart };
-  const scopes = opened === null ? undefined : occurrenceScopes(opened, opened.draft, store.find);
+  const scopes =
+    opened === null ? undefined : occurrenceScopes(opened, opened.draft, store.find, homeTimeZone);
   const [ambiguous, setAmbiguous] = useState<readonly GridEvent[]>([]);
 
   // A week is seven days on every screen. The earlier build dropped to three below 600dp to keep
@@ -338,6 +343,11 @@ export default function CalendarScreen() {
         notifying={reminders.permission}
         onAskedToBeTold={reminders.request}
         onOpenNotificationSettings={reminders.openNotificationSettings}
+        // An account's calendar cannot keep an event's own colour or tags until `event` has the
+        // columns (#189), so the rows are offered on this device's own calendar only (FR-13).
+        canColourAndTag={store.source === 'device'}
+        calendarColour={NEW_EVENT_COLOUR}
+        knownTags={knownTags}
         bottomInset={insets.bottom}
         topInset={insets.top}
       />
