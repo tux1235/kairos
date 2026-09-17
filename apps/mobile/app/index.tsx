@@ -36,6 +36,7 @@ import type {
   TimeGridColumn,
   WeekStart,
 } from '@kairos/ui';
+import { clashesWith } from '../src/conflicts';
 import { useHomeTimeZone } from '../src/home-time-zone';
 import { useSettings } from '../src/calendar-settings';
 import { NEW_EVENT_COLOUR, shownEvents, useCalendarStore } from '../src/calendar-store';
@@ -109,6 +110,12 @@ export default function CalendarScreen() {
   // can ask which occurrences they apply to (#116). `null` for anything that does not repeat.
   const [occurrenceStart, setOccurrenceStart] = useState<number | null>(null);
   const opened = draft === null ? null : { draft, occurrenceStartMs: occurrenceStart };
+  // What the draft overlaps (FR-2, #165), against the calendar the board draws — so it follows
+  // the times while they are being set rather than only at Save.
+  const clashes = useMemo(
+    () => (draft === null ? [] : clashesWith(draft, shown, homeTimeZone)),
+    [draft, shown, homeTimeZone],
+  );
   const scopes =
     opened === null ? undefined : occurrenceScopes(opened, opened.draft, store.find, homeTimeZone);
   const [ambiguous, setAmbiguous] = useState<readonly GridEvent[]>([]);
@@ -348,6 +355,7 @@ export default function CalendarScreen() {
         canColourAndTag={store.source === 'device'}
         calendarColour={NEW_EVENT_COLOUR}
         knownTags={knownTags}
+        clashes={clashes}
         bottomInset={insets.bottom}
         topInset={insets.top}
       />

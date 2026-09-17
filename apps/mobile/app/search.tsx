@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EventEditor, SearchView, searchEvents, tagsIn } from '@kairos/ui';
 import type { EventDraft, OccurrenceScope, SearchableEvent } from '@kairos/ui';
+import { clashesWith } from '../src/conflicts';
 import { useHomeTimeZone } from '../src/home-time-zone';
 import { NEW_EVENT_COLOUR, shownEvents, useCalendarStore } from '../src/calendar-store';
 import { useSettings } from '../src/calendar-settings';
@@ -49,9 +50,16 @@ export default function SearchScreen() {
   // See the board: which occurrence of a repeating event the draft was opened on (FR-5).
   const [occurrenceStart, setOccurrenceStart] = useState<number | null>(null);
   const opened = draft === null ? null : { draft, occurrenceStartMs: occurrenceStart };
+
   const scopes =
     opened === null ? undefined : occurrenceScopes(opened, opened.draft, store.find, homeTimeZone);
   const now = useMemo(() => Date.now(), []);
+  // The board's list: less a hidden calendar's events (FR-13), which search and the clash strip
+  // both read — an event the views do not draw is not one to name in either.
+  const shown = useMemo(
+    () => shownEvents(store.events, store.calendars),
+    [store.events, store.calendars],
+  );
 
   // A repeating event is one result, listed at its next occurrence (FR-5) — its first may be
   // years gone, and every occurrence as a row of its own would bury everything else.
@@ -59,13 +67,18 @@ export default function SearchScreen() {
     () =>
       searchEvents(
         // A hidden calendar's events are left out of search as they are out of the views (FR-13).
-        shownEvents(store.events, store.calendars).map((event) =>
-          nextOccurrence(event, now, homeTimeZone),
-        ),
+        shown.map((event) => nextOccurrence(event, now, homeTimeZone)),
         query,
         now,
       ),
-    [store.events, store.calendars, query, now, homeTimeZone],
+    [shown, query, now, homeTimeZone],
+  );
+
+  // What the draft overlaps (FR-2, #165), against the calendar the board draws — so it follows
+  // the times while they are being set rather than only at Save.
+  const clashes = useMemo(
+    () => (draft === null ? [] : clashesWith(draft, shown, homeTimeZone)),
+    [draft, shown, homeTimeZone],
   );
 
   return (
@@ -103,6 +116,7 @@ export default function SearchScreen() {
         canColourAndTag={store.source === 'device'}
         calendarColour={NEW_EVENT_COLOUR}
         knownTags={knownTags}
+        clashes={clashes}
         bottomInset={insets.bottom}
         topInset={insets.top}
       />

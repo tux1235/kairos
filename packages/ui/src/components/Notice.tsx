@@ -23,6 +23,12 @@ export interface NoticeAction {
 export interface NoticeProps {
   /** A whole sentence, in the user's terms. Not an error code and not the exception's message. */
   message: string;
+  /**
+   * What is announced in place of `message`, when the two differ — the `Disclosure` row's
+   * construction. The clash strip is the one that uses it: it collapses to a count so the strip
+   * stays one line, and a count is a thing to look at rather than a thing to hear (#165).
+   */
+  spoken?: string;
   tone?: NoticeTone;
   /** The one thing that can be done about it. A notice with nothing to offer is not one. */
   action?: NoticeAction;
@@ -50,7 +56,7 @@ export interface NoticeProps {
  * and a bordered box would be the barcode the event blocks were kept out of. It never dismisses
  * itself on a tap elsewhere, which is the toast behaviour NFR-9 exists to rule out.
  */
-export function Notice({ message, tone = 'quiet', action }: NoticeProps) {
+export function Notice({ message, spoken, tone = 'quiet', action }: NoticeProps) {
   const colour = useColour();
   const failure = tone === 'failure';
 
@@ -69,7 +75,12 @@ export function Notice({ message, tone = 'quiet', action }: NoticeProps) {
       {/* The message yields and the action does not: a control that shrinks below its label is
           a control nobody can read, and `flexShrink` defaults to 0 in React Native, so the text
           has to be told to take the loss. */}
-      <Text variant="body" tone={failure ? 'danger' : 'default'} style={styles.message}>
+      <Text
+        variant="body"
+        tone={failure ? 'danger' : 'default'}
+        style={styles.message}
+        accessibilityLabel={spoken}
+      >
         {message}
       </Text>
       {action === undefined ? null : (
