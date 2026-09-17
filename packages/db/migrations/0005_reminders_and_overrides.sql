@@ -30,7 +30,7 @@
 -- PowerSync's owned_calendar stream (infra/powersync/sync-streams.yaml) selects `event` and
 -- `event_exception` with `SELECT *`, so both new columns replicate without a sync-streams change.
 --
--- Additive. Not yet signed off — see PR #178.
+-- Additive. Signed off by all three developers (PR #178, 2026-09-17).
 
 alter table event
   add column alerts integer[] not null default '{}',
