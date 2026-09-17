@@ -189,3 +189,20 @@ describe('whether the signed-in account has a password (0004)', () => {
     expect(fn).toMatch(/grant execute on function public\.has_password\(\) to authenticated/);
   });
 });
+
+describe('reminders and overrides on the event row (0005, ADR-008)', () => {
+  const sql = read('0005_reminders_and_overrides.sql').toLowerCase();
+
+  it('adds alerts and alarm to event, additive and unchanged for existing rows', () => {
+    expect(sql).toMatch(
+      /alter table event\s+add column alerts integer\[\] not null default '\{\}'/,
+    );
+    expect(sql).toMatch(/add column alarm\s+boolean\s+not null default false/);
+  });
+
+  it('constrains event_exception to cancelled xor override_payload, never both or neither', () => {
+    expect(sql).toMatch(/add constraint event_exception_cancelled_xor_override/);
+    expect(sql).toMatch(/cancelled and override_payload is null/);
+    expect(sql).toMatch(/not cancelled and override_payload is not null/);
+  });
+});
