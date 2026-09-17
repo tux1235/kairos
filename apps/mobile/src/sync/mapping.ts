@@ -7,6 +7,7 @@
  * file**, and it is pure — no database, no clock — so the awkward cases are ordinary unit tests
  * rather than something only a device can prove.
  */
+import { instantToZoned, zonedToInstant } from '@kairos/core';
 import type { StoredEvent } from '../calendar-store';
 
 /** One replicated `event` row, as SQLite hands it back. Every column may be null (0001 allows). */
@@ -80,6 +81,30 @@ export function parseAlerts(value: string | null): number[] {
 }
 
 /**
+ * How an instant on this row reads on the board, which works in the home zone.
+ *
+ * **ADR-008 decision 1: an all-day event's dates are read in its own `tz`.** It is stored as
+ * midnight to midnight there, and the board draws every all-day event as midnight to midnight in
+ * the home zone, so the same wall-clock time is carried from one zone to the other and the dates
+ * survive. Read in the home zone instead, an event authored in Auckland lands a day early in
+ * Zagreb. A timed event is one instant for everybody and is left alone.
+ *
+ * A zone this client cannot read keeps the instant as stored: possibly a day off, never lost.
+ * Saving such an event back writes it in the home zone (`toEventWrite`), with the same dates.
+ */
+export function boardInstant(row: EventRow, homeZone: string): (ms: number) => number {
+  const zone = row.tz;
+  if (row.all_day !== 1 || zone === null || zone === homeZone) return (ms) => ms;
+  return (ms) => {
+    try {
+      return zonedToInstant(instantToZoned(ms, zone), homeZone);
+    } catch {
+      return ms;
+    }
+  };
+}
+
+/**
  * A replicated row, as the board's event.
  *
  * `null` when the row cannot be drawn — no start, no end, or an unparseable one. A calendar
@@ -88,18 +113,20 @@ export function parseAlerts(value: string | null): number[] {
  *
  * `colour` comes from the owning `calendar` row, not the event: `0001_init.sql` puts colour on
  * the calendar, and FR-4's colour-coding is per-calendar. The caller supplies it because it has
- * the calendar in hand and this function will not query.
+ * the calendar in hand and this function will not query. `homeZone` is the zone the board is
+ * drawn in (`boardInstant`).
  */
-export function toStoredEvent(row: EventRow, colour: string): StoredEvent | null {
+export function toStoredEvent(row: EventRow, colour: string, homeZone: string): StoredEvent | null {
   const startMs = parseInstant(row.start_utc);
   const endMs = parseInstant(row.end_utc);
   if (startMs === null || endMs === null) return null;
+  const read = boardInstant(row, homeZone);
   return {
     id: row.id,
     ...(row.calendar_id === null ? {} : { calendarId: row.calendar_id }),
     title: row.title ?? '',
-    startMs,
-    endMs,
+    startMs: read(startMs),
+    endMs: read(endMs),
     allDay: row.all_day === 1,
     colour,
     location: row.location ?? '',

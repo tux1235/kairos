@@ -197,7 +197,7 @@ export function useCalendarEvents(): CalendarStore {
     const db = powerSync();
     let cancelled = false;
     const refresh = async (): Promise<void> => {
-      const read = await readSyncedEvents(db);
+      const read = await readSyncedEvents(db, tz);
       const calendarRows = await readCalendars(db);
       if (cancelled) return;
       setEvents(read.events);
@@ -222,7 +222,7 @@ export function useCalendarEvents(): CalendarStore {
       cancelled = true;
       dispose();
     };
-  }, [synced, syncing, userId]);
+  }, [synced, syncing, userId, tz]);
 
   /**
    * Move the signed-out calendar into the account, once.

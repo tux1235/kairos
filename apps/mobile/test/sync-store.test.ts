@@ -89,7 +89,7 @@ describe('reading the device calendar', () => {
       notes: 'bring the board',
     });
 
-    const { events, dropped } = await readSyncedEvents(db);
+    const { events, dropped } = await readSyncedEvents(db, 'Europe/Zagreb');
 
     expect(dropped).toBe(0);
     expect(events).toEqual([
@@ -125,7 +125,7 @@ describe('reading the device calendar', () => {
       alarm: 1,
     });
 
-    const { events } = await readSyncedEvents(db);
+    const { events } = await readSyncedEvents(db, 'Europe/Zagreb');
 
     expect(events[0]?.alerts).toEqual([10, 60]);
     expect(events[0]?.alarm).toBe(true);
@@ -144,7 +144,7 @@ describe('reading the device calendar', () => {
       tz: 'Europe/Zagreb',
     });
 
-    const { events } = await readSyncedEvents(db);
+    const { events } = await readSyncedEvents(db, 'Europe/Zagreb');
 
     expect(events).toHaveLength(1);
     expect(events[0]?.title).toBe('Orphan');
@@ -161,7 +161,7 @@ describe('reading the device calendar', () => {
       tz: 'Europe/Zagreb',
     });
 
-    const { events, dropped } = await readSyncedEvents(db);
+    const { events, dropped } = await readSyncedEvents(db, 'Europe/Zagreb');
 
     expect(events).toEqual([]);
     expect(dropped).toBe(1);
@@ -186,7 +186,7 @@ describe('reading the device calendar', () => {
       tz: 'Europe/Zagreb',
     });
 
-    const { events } = await readSyncedEvents(db);
+    const { events } = await readSyncedEvents(db, 'Europe/Zagreb');
 
     expect(events.map((event) => event.title)).toEqual(['Early', 'Late']);
   });
@@ -197,7 +197,7 @@ describe('writing to the device calendar', () => {
     await seedCalendar('c1', '#3B82F6');
 
     await saveSyncedEvent(db, draft({ title: 'Lunch' }), 'c1', 'Europe/Zagreb');
-    const { events } = await readSyncedEvents(db);
+    const { events } = await readSyncedEvents(db, 'Europe/Zagreb');
 
     expect(events).toHaveLength(1);
     expect(events[0]?.title).toBe('Lunch');
@@ -218,7 +218,7 @@ describe('writing to the device calendar', () => {
     await saveSyncedEvent(db, draft({ title: 'First' }), 'c1', 'Europe/Zagreb');
     await saveSyncedEvent(db, draft({ title: 'Second' }), 'c1', 'Europe/Zagreb');
 
-    const { events } = await readSyncedEvents(db);
+    const { events } = await readSyncedEvents(db, 'Europe/Zagreb');
     expect(events).toHaveLength(1);
     expect(events[0]?.title).toBe('Second');
   });
@@ -227,7 +227,7 @@ describe('writing to the device calendar', () => {
     await seedCalendar('c1', '#3B82F6');
 
     await saveSyncedEvent(db, draft({ rrule: 'FREQ=WEEKLY' }), 'c1', 'Europe/Zagreb');
-    expect((await readSyncedEvents(db)).events[0]?.rrule).toBe('FREQ=WEEKLY');
+    expect((await readSyncedEvents(db, 'Europe/Zagreb')).events[0]?.rrule).toBe('FREQ=WEEKLY');
 
     await saveSyncedEvent(db, draft({ rrule: null }), 'c1', 'Europe/Zagreb');
     const row = await db.get<{ rrule: string | null }>('SELECT rrule FROM event WHERE id = ?', [
@@ -252,7 +252,7 @@ describe('writing to the device calendar', () => {
       etag: 'server-etag-1',
     });
 
-    const [read] = (await readSyncedEvents(db)).events;
+    const [read] = (await readSyncedEvents(db, 'Europe/Zagreb')).events;
     await saveSyncedEvent(db, { ...read!, title: 'Weekly, renamed' }, 'c1', 'Europe/Zagreb');
 
     const row = await db.get<{ title: string; rrule: string; etag: string }>(
@@ -262,6 +262,46 @@ describe('writing to the device calendar', () => {
     expect(row.title).toBe('Weekly, renamed');
     expect(row.rrule).toBe('FREQ=WEEKLY;BYDAY=FR');
     expect(row.etag).toBe('server-etag-1');
+  });
+
+  it('saves a new all-day event as free and a new timed one as busy (ADR-008)', async () => {
+    // A birthday must not block its day in free/busy, and the P4 solver reads free/busy.
+    await seedCalendar('c1', '#3B82F6');
+
+    await saveSyncedEvent(db, draft({ id: 'day', allDay: true }), 'c1', 'Europe/Zagreb');
+    await saveSyncedEvent(db, draft({ id: 'timed' }), 'c1', 'Europe/Zagreb');
+
+    const rows = await db.getAll<{ id: string; busy_status: string }>(
+      'SELECT id, busy_status FROM event ORDER BY id',
+    );
+    expect(rows).toEqual([
+      { id: 'day', busy_status: 'free' },
+      { id: 'timed', busy_status: 'busy' },
+    ]);
+  });
+
+  it('leaves busy or free alone on an edit, which is not a new event', async () => {
+    // Somebody who marked their holiday busy keeps it busy when they rename it.
+    await seedCalendar('c1', '#3B82F6');
+    await seedEvent({
+      id: 'e1',
+      calendar_id: 'c1',
+      title: 'Holiday',
+      start_utc: '2026-09-10T22:00:00Z',
+      end_utc: '2026-09-11T22:00:00Z',
+      tz: 'Europe/Zagreb',
+      all_day: 1,
+      busy_status: 'busy',
+    });
+
+    const [read] = (await readSyncedEvents(db, 'Europe/Zagreb')).events;
+    await saveSyncedEvent(db, { ...read!, title: 'Holiday, Split' }, 'c1', 'Europe/Zagreb');
+
+    const row = await db.get<{ busy_status: string }>(
+      'SELECT busy_status FROM event WHERE id = ?',
+      ['e1'],
+    );
+    expect(row.busy_status).toBe('busy');
   });
 
   it('puts a new event in the calendar it is given', async () => {
@@ -291,10 +331,10 @@ describe('writing to the device calendar', () => {
       tz: 'Europe/Zagreb',
     });
 
-    const [read] = (await readSyncedEvents(db)).events;
+    const [read] = (await readSyncedEvents(db, 'Europe/Zagreb')).events;
     await saveSyncedEvent(db, { ...read!, title: 'Standup, renamed' }, 'c1', 'Europe/Zagreb');
 
-    const [edited] = (await readSyncedEvents(db)).events;
+    const [edited] = (await readSyncedEvents(db, 'Europe/Zagreb')).events;
     expect(edited?.title).toBe('Standup, renamed');
     expect(edited?.calendarId).toBe('c2');
     expect(edited?.colour).toBe('#10B981');
@@ -321,7 +361,7 @@ describe('writing to the device calendar', () => {
     await saveSyncedEvent(db, draft({ alerts: [15], alarm: true }), 'c1', 'Europe/Zagreb');
     await saveSyncedEvent(db, draft({ alerts: [], alarm: false }), 'c1', 'Europe/Zagreb');
 
-    const { events } = await readSyncedEvents(db);
+    const { events } = await readSyncedEvents(db, 'Europe/Zagreb');
     expect(events[0]?.alerts).toEqual([]);
     expect(events[0]?.alarm).toBe(false);
   });
@@ -361,7 +401,7 @@ describe('moving reminders off the retired sidecar', () => {
 
     await moveLocalReminders(db);
 
-    const { events } = await readSyncedEvents(db);
+    const { events } = await readSyncedEvents(db, 'Europe/Zagreb');
     expect(events[0]?.alerts).toEqual([10, 60]);
     expect(events[0]?.alarm).toBe(true);
     const queued = await db.getAll<{ data: string }>('SELECT data FROM ps_crud');
@@ -376,7 +416,7 @@ describe('moving reminders off the retired sidecar', () => {
 
     await moveLocalReminders(db);
 
-    const { events } = await readSyncedEvents(db);
+    const { events } = await readSyncedEvents(db, 'Europe/Zagreb');
     expect(events[0]?.alerts).toEqual([5]);
     expect(events[0]?.alarm).toBe(false);
     expect(await db.getAll('SELECT id FROM event_local')).toEqual([]);
@@ -423,7 +463,10 @@ describe('cancelled occurrences', () => {
       { event_id: 'e1', recurrence_id: '2026-09-18T09:00:00.000Z', cancelled: 1 },
       { event_id: 'e1', recurrence_id: '2026-09-25T09:00:00.000Z', cancelled: 1 },
     ]);
-    expect((await readSyncedEvents(db)).events[0]?.exdates).toEqual([second, third]);
+    expect((await readSyncedEvents(db, 'Europe/Zagreb')).events[0]?.exdates).toEqual([
+      second,
+      third,
+    ]);
   });
 
   it('replaces the set when given one, and leaves it alone when not', async () => {
@@ -431,7 +474,10 @@ describe('cancelled occurrences', () => {
     await saveSyncedEvent(db, series(), 'c1', 'Europe/Zagreb', [second, third]);
 
     await saveSyncedEvent(db, { ...series(), title: 'Renamed' }, 'c1', 'Europe/Zagreb');
-    expect((await readSyncedEvents(db)).events[0]?.exdates).toEqual([second, third]);
+    expect((await readSyncedEvents(db, 'Europe/Zagreb')).events[0]?.exdates).toEqual([
+      second,
+      third,
+    ]);
 
     await saveSyncedEvent(db, series(), 'c1', 'Europe/Zagreb', [third]);
     expect((await exceptions()).map((row) => row.recurrence_id)).toEqual([
@@ -448,7 +494,32 @@ describe('cancelled occurrences', () => {
       ['x1', 'e1', '2026-09-18 09:00:00+00'],
     );
 
-    expect((await readSyncedEvents(db)).events[0]?.exdates).toEqual([second]);
+    expect((await readSyncedEvents(db, 'Europe/Zagreb')).events[0]?.exdates).toEqual([second]);
+  });
+
+  it('hides a cancelled day of an all-day series authored in another zone (ADR-008)', async () => {
+    // The series' dates are read in its own zone, so its cancellations have to be too, or the
+    // cancelled day would no longer match any occurrence and come back.
+    await seedCalendar('c1', '#3B82F6');
+    await seedEvent({
+      id: 'e1',
+      calendar_id: 'c1',
+      title: 'Bins out',
+      start_utc: '2026-09-10T12:00:00Z',
+      end_utc: '2026-09-11T12:00:00Z',
+      tz: 'Pacific/Auckland',
+      all_day: 1,
+      rrule: 'FREQ=WEEKLY',
+    });
+    await db.execute(
+      'INSERT INTO event_exception (id, event_id, recurrence_id, cancelled) VALUES (?,?,?,1)',
+      ['x1', 'e1', '2026-09-17T12:00:00Z'],
+    );
+
+    const [event] = (await readSyncedEvents(db, 'Europe/Zagreb')).events;
+
+    expect(event?.startMs).toBe(Date.UTC(2026, 8, 10, 22, 0));
+    expect(event?.exdates).toEqual([Date.UTC(2026, 8, 17, 22, 0)]);
   });
 
   it('does not take an override that is not a cancellation for one', async () => {
@@ -461,7 +532,7 @@ describe('cancelled occurrences', () => {
       ['x1', 'e1', '2026-09-18T09:00:00Z', '{"title":"Moved"}'],
     );
 
-    expect((await readSyncedEvents(db)).events[0]?.exdates).toBeUndefined();
+    expect((await readSyncedEvents(db, 'Europe/Zagreb')).events[0]?.exdates).toBeUndefined();
   });
 
   it('cancels an occurrence that already has a row by setting it, not by adding a second', async () => {
@@ -519,7 +590,7 @@ describe('the calendars on this device', () => {
 
     await updateSyncedCalendar(db, 'c1', { colour: '#10B981' });
 
-    expect((await readSyncedEvents(db)).events[0]?.colour).toBe('#10B981');
+    expect((await readSyncedEvents(db, 'Europe/Zagreb')).events[0]?.colour).toBe('#10B981');
   });
 
   it('still reads a hidden calendar’s events, because their reminders still fire', async () => {
@@ -531,7 +602,9 @@ describe('the calendars on this device', () => {
     await updateSyncedCalendar(db, 'c1', { visible: false });
 
     expect((await readCalendars(db))[0]?.visible).toBe(false);
-    expect((await readSyncedEvents(db)).events.map((event) => event.calendarId)).toEqual(['c1']);
+    expect(
+      (await readSyncedEvents(db, 'Europe/Zagreb')).events.map((event) => event.calendarId),
+    ).toEqual(['c1']);
   });
 
   it('queues the change for the account, carrying the column it changed', async () => {

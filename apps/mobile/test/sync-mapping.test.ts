@@ -17,6 +17,9 @@ import {
 import type { EventRow } from '../src/sync/mapping';
 import type { StoredEvent } from '../src/calendar-store';
 
+/** The zone the board is read in — the account's `home_tz`. */
+const HOME = 'Europe/Zagreb';
+
 /** 09:00 UTC on Friday 11 September 2026. */
 const INSTANT = Date.UTC(2026, 8, 11, 9, 0, 0);
 
@@ -85,7 +88,7 @@ describe('parseAlerts', () => {
 describe('toStoredEvent', () => {
   it('carries the row, reminders included, onto one event', () => {
     // `alerts` is `integer[]` in Postgres (0005), and PowerSync replicates an array as JSON text.
-    const event = toStoredEvent(row({ alerts: '[15]', alarm: 1 }), '#3B82F6');
+    const event = toStoredEvent(row({ alerts: '[15]', alarm: 1 }), '#3B82F6', HOME);
     expect(event).toEqual({
       id: 'e1',
       calendarId: 'c1',
@@ -103,39 +106,76 @@ describe('toStoredEvent', () => {
   });
 
   it('carries the recurrence rule as written, and none as null (FR-5)', () => {
-    expect(toStoredEvent(row({ rrule: 'FREQ=WEEKLY;BYDAY=MO,WE' }), '#3B82F6')?.rrule).toBe(
+    expect(toStoredEvent(row({ rrule: 'FREQ=WEEKLY;BYDAY=MO,WE' }), '#3B82F6', HOME)?.rrule).toBe(
       'FREQ=WEEKLY;BYDAY=MO,WE',
     );
     // `0001` defaults the column to NULL, and an empty string means the same thing.
-    expect(toStoredEvent(row({ rrule: '' }), '#3B82F6')?.rrule).toBeNull();
+    expect(toStoredEvent(row({ rrule: '' }), '#3B82F6', HOME)?.rrule).toBeNull();
   });
 
   it('takes colour from the calendar, not the event', () => {
     // 0001_init.sql puts colour on `calendar`; FR-4 colour-codes per calendar, not per event.
-    expect(toStoredEvent(row(), '#10B981')?.colour).toBe('#10B981');
+    expect(toStoredEvent(row(), '#10B981', HOME)?.colour).toBe('#10B981');
   });
 
   it('has no alerts and no alarm on a row that replicated before 0005', () => {
     // Adding a column rewrites no row, so PowerSync never re-sends one it already had: on this
     // device the columns read as absent until the event next changes upstream.
-    const event = toStoredEvent(row(), '#3B82F6');
+    const event = toStoredEvent(row(), '#3B82F6', HOME);
     expect(event?.alerts).toEqual([]);
     expect(event?.alarm).toBe(false);
   });
 
   it('reads all_day as the 0/1 Postgres booleans replicate as', () => {
-    expect(toStoredEvent(row({ all_day: 1 }), '#3B82F6')?.allDay).toBe(true);
+    expect(toStoredEvent(row({ all_day: 1 }), '#3B82F6', HOME)?.allDay).toBe(true);
   });
 
   it('defaults the nullable text columns rather than drawing null', () => {
-    const event = toStoredEvent(row({ title: null, location: null, notes: null }), '#3B82F6');
+    const event = toStoredEvent(row({ title: null, location: null, notes: null }), '#3B82F6', HOME);
     expect(event).toMatchObject({ title: '', location: '', notes: '' });
   });
 
   it('is null when the row has no usable start or end', () => {
     // Undrawable rather than drawn at the epoch: the caller counts these, it does not guess.
-    expect(toStoredEvent(row({ start_utc: null }), '#3B82F6')).toBeNull();
-    expect(toStoredEvent(row({ end_utc: 'not a date' }), '#3B82F6')).toBeNull();
+    expect(toStoredEvent(row({ start_utc: null }), '#3B82F6', HOME)).toBeNull();
+    expect(toStoredEvent(row({ end_utc: 'not a date' }), '#3B82F6', HOME)).toBeNull();
+  });
+});
+
+/**
+ * ADR-008 decision 1: an all-day event is midnight to midnight **in its own `tz`**, and its dates
+ * are read there, never in the viewer's zone. The board draws every all-day event as midnight to
+ * midnight in the home zone, so the crossing keeps the dates and moves the midnights.
+ */
+describe('an all-day event’s dates', () => {
+  /** Friday 11 September 2026, all day, authored in Auckland (NZST, +12). */
+  const auckland = (overrides: Partial<EventRow> = {}) =>
+    row({
+      all_day: 1,
+      tz: 'Pacific/Auckland',
+      start_utc: '2026-09-10T12:00:00Z',
+      end_utc: '2026-09-11T12:00:00Z',
+      ...overrides,
+    });
+
+  it('are read in the zone the event was authored in, not the home zone', () => {
+    // Read in Zagreb, Auckland's midnight is 14:00 on the 10th — a birthday a day early.
+    const event = toStoredEvent(auckland(), '#3B82F6', HOME);
+    // Midnight to midnight on the 11th in Zagreb (CEST, +2).
+    expect(event?.startMs).toBe(Date.UTC(2026, 8, 10, 22, 0));
+    expect(event?.endMs).toBe(Date.UTC(2026, 8, 11, 22, 0));
+  });
+
+  it('keep a timed event’s instants as they are, whatever its zone', () => {
+    // A meeting is at one instant for everybody; only a date floats.
+    const event = toStoredEvent(auckland({ all_day: 0 }), '#3B82F6', HOME);
+    expect(event?.startMs).toBe(Date.UTC(2026, 8, 10, 12, 0));
+  });
+
+  it('keep an all-day event in a zone this client cannot read where it is', () => {
+    // Drawn possibly a day off rather than not at all — the trade `parseInstant` makes too.
+    const event = toStoredEvent(auckland({ tz: 'Not/AZone' }), '#3B82F6', HOME);
+    expect(event?.startMs).toBe(Date.UTC(2026, 8, 10, 12, 0));
   });
 });
 
@@ -196,7 +236,7 @@ describe('toEventWrite', () => {
 
   it('survives a round trip through both directions', () => {
     const write = toEventWrite(event, 'c1', 'Europe/Zagreb');
-    const back = toStoredEvent(write, '#3B82F6');
+    const back = toStoredEvent(write, '#3B82F6', HOME);
     // Plus the calendar it was written into, which the event read back belongs to.
     expect(back).toEqual({ ...event, calendarId: 'c1' });
   });
