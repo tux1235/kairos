@@ -37,6 +37,25 @@ export interface StoredEvent extends GridEvent {
    * Absent means none. Only a series has any; the board leaves each one out.
    */
   exdates?: number[];
+  /**
+   * Occurrences changed one at a time (ADR-008 decision 3, #153). Absent means none; only a series
+   * has any, and the board draws each in place of the occurrence it names.
+   */
+  overrides?: OccurrenceOverride[];
+}
+
+/** The fields one occurrence may differ from its series in — only those that do (ADR-008). */
+export type OccurrencePatch = Partial<
+  Pick<
+    StoredEvent,
+    'title' | 'startMs' | 'endMs' | 'allDay' | 'location' | 'notes' | 'alerts' | 'alarm'
+  >
+>;
+
+/** One occurrence as changed: `at` is the start the rule gave it (RFC 5545's RECURRENCE-ID). */
+export interface OccurrenceOverride {
+  at: number;
+  patch: OccurrencePatch;
 }
 
 /**

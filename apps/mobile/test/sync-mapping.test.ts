@@ -12,6 +12,7 @@ import {
   parseAlerts,
   parseInstant,
   toEventWrite,
+  toOverride,
   toStoredEvent,
 } from '../src/sync/mapping';
 import type { EventRow } from '../src/sync/mapping';
@@ -176,6 +177,73 @@ describe('an all-day event’s dates', () => {
     // Drawn possibly a day off rather than not at all — the trade `parseInstant` makes too.
     const event = toStoredEvent(auckland({ tz: 'Not/AZone' }), '#3B82F6', HOME);
     expect(event?.startMs).toBe(Date.UTC(2026, 8, 10, 12, 0));
+  });
+});
+
+/**
+ * ADR-008 decision 3: an `event_exception` row with an `override_payload` is one occurrence as
+ * changed — a partial patch in wire spelling, which the board needs in its own.
+ */
+describe('toOverride', () => {
+  const series = row({ rrule: 'FREQ=WEEKLY' });
+  const recurrence = '2026-09-18T09:00:00Z';
+  const AT = Date.UTC(2026, 8, 18, 9, 0);
+
+  it('reads each field a payload carries into the board’s spelling, and only those', () => {
+    const payload = JSON.stringify({
+      title: 'Coffee, moved',
+      start_utc: '2026-09-18T11:00:00Z',
+      end_utc: '2026-09-18T12:00:00Z',
+      location: null,
+      notes: 'upstairs',
+      alerts: [5],
+      alarm: true,
+    });
+
+    expect(toOverride(series, recurrence, payload, HOME)).toEqual({
+      at: AT,
+      patch: {
+        title: 'Coffee, moved',
+        startMs: Date.UTC(2026, 8, 18, 11, 0),
+        endMs: Date.UTC(2026, 8, 18, 12, 0),
+        location: '',
+        notes: 'upstairs',
+        alerts: [5],
+        alarm: true,
+      },
+    });
+  });
+
+  it('reads all_day as the board’s allDay', () => {
+    const payload = JSON.stringify({ all_day: true });
+    expect(toOverride(series, recurrence, payload, HOME)?.patch).toEqual({ allDay: true });
+  });
+
+  it('leaves out what the board does not draw, rather than inventing a field for it', () => {
+    // `url` and `busy_status` are the server's; this client has nowhere to show them yet.
+    const payload = JSON.stringify({ url: 'https://example.com', busy_status: 'free' });
+    expect(toOverride(series, recurrence, payload, HOME)).toEqual({ at: AT, patch: {} });
+  });
+
+  it('reads an all-day series from another zone in that zone, its occurrence key included', () => {
+    const auckland = row({ all_day: 1, tz: 'Pacific/Auckland', rrule: 'FREQ=WEEKLY' });
+    // Friday 18 September in Auckland, moved to Saturday the 19th.
+    const payload = JSON.stringify({
+      start_utc: '2026-09-18T12:00:00Z',
+      end_utc: '2026-09-19T12:00:00Z',
+    });
+
+    expect(toOverride(auckland, '2026-09-17T12:00:00Z', payload, HOME)).toEqual({
+      at: Date.UTC(2026, 8, 17, 22, 0),
+      patch: { startMs: Date.UTC(2026, 8, 18, 22, 0), endMs: Date.UTC(2026, 8, 19, 22, 0) },
+    });
+  });
+
+  it('is null for a payload or an occurrence it cannot read', () => {
+    // Drawn as the generated occurrence: the appointment stays, only the change is missing.
+    expect(toOverride(series, recurrence, 'not json', HOME)).toBeNull();
+    expect(toOverride(series, recurrence, '[1,2]', HOME)).toBeNull();
+    expect(toOverride(series, 'not a date', '{"title":"x"}', HOME)).toBeNull();
   });
 });
 

@@ -522,9 +522,8 @@ describe('cancelled occurrences', () => {
     expect(event?.exdates).toEqual([Date.UTC(2026, 8, 17, 22, 0)]);
   });
 
-  it('does not take an override that is not a cancellation for one', async () => {
-    // A detached instance with a payload is drawn as the generated occurrence until the payload
-    // has an agreed shape — hiding it would lose the appointment altogether.
+  it('reads an occurrence changed on the server onto its series, not as a cancellation', async () => {
+    // ADR-008 decision 3: a row with a payload is the occurrence as changed, drawn in its place.
     await seedCalendar('c1', '#3B82F6');
     await saveSyncedEvent(db, series(), 'c1', 'Europe/Zagreb');
     await db.execute(
@@ -532,25 +531,30 @@ describe('cancelled occurrences', () => {
       ['x1', 'e1', '2026-09-18T09:00:00Z', '{"title":"Moved"}'],
     );
 
-    expect((await readSyncedEvents(db, 'Europe/Zagreb')).events[0]?.exdates).toBeUndefined();
+    const [read] = (await readSyncedEvents(db, 'Europe/Zagreb')).events;
+    expect(read?.exdates).toBeUndefined();
+    expect(read?.overrides).toEqual([{ at: second, patch: { title: 'Moved' } }]);
   });
 
   it('cancels an occurrence that already has a row by setting it, not by adding a second', async () => {
     // `0001_init.sql` makes (event_id, recurrence_id) unique; a second row would be refused
-    // upstream and discarded, and the cancellation lost with it.
+    // upstream and discarded, and the cancellation lost with it. The row's override goes too:
+    // `0005` refuses a row that is cancelled and carries a payload (ADR-008 decision 3).
     await seedCalendar('c1', '#3B82F6');
     await saveSyncedEvent(db, series(), 'c1', 'Europe/Zagreb');
     await db.execute(
-      'INSERT INTO event_exception (id, event_id, recurrence_id, cancelled) VALUES (?,?,?,0)',
-      ['x1', 'e1', '2026-09-18T09:00:00Z'],
+      'INSERT INTO event_exception (id, event_id, recurrence_id, override_payload, cancelled) VALUES (?,?,?,?,0)',
+      ['x1', 'e1', '2026-09-18T09:00:00Z', '{"title":"Moved"}'],
     );
 
     await saveSyncedEvent(db, series(), 'c1', 'Europe/Zagreb', [second]);
 
-    const rows = await db.getAll<{ id: string; cancelled: number }>(
-      'SELECT id, cancelled FROM event_exception',
-    );
-    expect(rows).toEqual([{ id: 'x1', cancelled: 1 }]);
+    const rows = await db.getAll<{
+      id: string;
+      cancelled: number;
+      override_payload: string | null;
+    }>('SELECT id, cancelled, override_payload FROM event_exception');
+    expect(rows).toEqual([{ id: 'x1', cancelled: 1, override_payload: null }]);
   });
 });
 

@@ -14,6 +14,7 @@ import {
   occurrenceOf,
   occurrenceScopes,
   occurrencesIn,
+  openEvent,
   planDelete,
   planSave,
   seriesDraft,
@@ -171,6 +172,84 @@ describe('occurrencesIn', () => {
     expect(drawn.map((it) => it.startMs)).toEqual([MON_19_OCT_0900, Date.UTC(2026, 10, 2, 8)]);
   });
 
+  describe('an occurrence changed on its own (ADR-008 decision 3)', () => {
+    const second = Date.UTC(2026, 9, 26, 8); // Mon 26 Oct, 09:00 CET
+    const window = [MON_19_OCT_0900, MON_19_OCT_0900 + 21 * DAY] as const;
+
+    it('is drawn with its changes, and inherits everything else from the series', () => {
+      const weekly = event({
+        rrule: 'FREQ=WEEKLY',
+        location: 'Room 4',
+        overrides: [{ at: second, patch: { title: 'Standup, short', endMs: second + HOUR / 12 } }],
+      });
+
+      const drawn = occurrencesIn([weekly], ...window, ZAGREB);
+
+      expect(drawn[1]).toMatchObject({
+        // Still named for the occurrence it replaces, so opening it finds its series.
+        id: `standup@${second}`,
+        title: 'Standup, short',
+        startMs: second,
+        endMs: second + HOUR / 12,
+        location: 'Room 4',
+      });
+      expect(drawn[0]?.title).toBe('Standup');
+    });
+
+    it('is drawn where it was moved to, in order, and not where it was', () => {
+      const thursday = second + 3 * DAY;
+      const weekly = event({
+        rrule: 'FREQ=WEEKLY',
+        overrides: [{ at: second, patch: { startMs: thursday, endMs: thursday + HOUR / 4 } }],
+      });
+
+      const drawn = occurrencesIn([weekly], ...window, ZAGREB);
+
+      expect(drawn.map((it) => it.startMs)).toEqual([
+        MON_19_OCT_0900,
+        thursday,
+        Date.UTC(2026, 10, 2, 8),
+      ]);
+    });
+
+    it('is drawn in a window its series would not reach, once moved into it', () => {
+      // Monday's occurrence moved to Wednesday; the window is Tuesday to Thursday.
+      const wednesday = second + 2 * DAY;
+      const weekly = event({
+        rrule: 'FREQ=WEEKLY',
+        overrides: [{ at: second, patch: { startMs: wednesday, endMs: wednesday + HOUR / 4 } }],
+      });
+
+      const drawn = occurrencesIn([weekly], second + DAY, second + 3 * DAY, ZAGREB);
+
+      expect(drawn.map((it) => it.id)).toEqual([`standup@${second}`]);
+      expect(drawn[0]?.startMs).toBe(wednesday);
+    });
+
+    it('is not drawn in the window it was moved out of', () => {
+      const wednesday = second + 2 * DAY;
+      const weekly = event({
+        rrule: 'FREQ=WEEKLY',
+        overrides: [{ at: second, patch: { startMs: wednesday, endMs: wednesday + HOUR / 4 } }],
+      });
+
+      expect(occurrencesIn([weekly], second, second + DAY, ZAGREB)).toEqual([]);
+    });
+
+    it('is ignored when it names no occurrence the rule makes', () => {
+      // A Tuesday is not a weekly-on-Monday occurrence; drawing it would invent an appointment.
+      const tuesday = second + DAY;
+      const weekly = event({
+        rrule: 'FREQ=WEEKLY',
+        overrides: [{ at: tuesday, patch: { title: 'Nothing' } }],
+      });
+
+      const drawn = occurrencesIn([weekly], ...window, ZAGREB);
+
+      expect(drawn.map((it) => it.title)).toEqual(['Standup', 'Standup', 'Standup']);
+    });
+  });
+
   it('draws a rule the engine cannot read as the event it was stored as, rather than dropping it', () => {
     // FREQ=HOURLY is refused by `parseRRule`. Hiding the appointment would be the worse failure.
     const unreadable = event({ rrule: 'FREQ=HOURLY' });
@@ -206,10 +285,46 @@ describe('nextOccurrence', () => {
     expect(next.startMs).toBe(Date.UTC(2026, 10, 16, 8));
   });
 
+  it('is the occurrence as it was changed on its own, for search to list', () => {
+    const now = Date.UTC(2026, 10, 4, 12);
+    const at = Date.UTC(2026, 10, 9, 8);
+    const next = nextOccurrence(
+      event({ rrule: 'FREQ=WEEKLY', overrides: [{ at, patch: { title: 'Standup, remote' } }] }),
+      now,
+      ZAGREB,
+    );
+
+    expect(next).toMatchObject({ startMs: at, title: 'Standup, remote' });
+  });
+
   it('is the series as stored once every occurrence is over', () => {
     const ended = event({ rrule: 'FREQ=DAILY;COUNT=2' });
 
     expect(nextOccurrence(ended, Date.UTC(2027, 0, 1), ZAGREB)).toBe(ended);
+  });
+});
+
+describe('openEvent', () => {
+  it('opens an occurrence changed on its own with its own fields, not the series’', () => {
+    // The grid draws only title and times, so the rest is looked up — on the occurrence.
+    const at = Date.UTC(2026, 9, 26, 8);
+    const series = event({
+      rrule: 'FREQ=WEEKLY',
+      location: 'Room 4',
+      alerts: [10],
+      overrides: [{ at, patch: { location: 'Online', notes: 'link in chat', alerts: [5] } }],
+    });
+    const [tapped] = occurrencesIn([series], at, at + DAY, ZAGREB);
+
+    const opened = openEvent(tapped!, (id) => (id === series.id ? series : undefined));
+
+    expect(opened.occurrenceStartMs).toBe(at);
+    expect(opened.draft).toMatchObject({
+      id: 'standup',
+      location: 'Online',
+      notes: 'link in chat',
+      alerts: [5],
+    });
   });
 });
 
@@ -454,6 +569,50 @@ describe('editing or deleting one occurrence', () => {
         MON_2_NOV + HOUR,
         MON_9_NOV + HOUR,
       ]);
+    });
+
+    it('"all events" from an occurrence moved on its own moves the series by the edit alone', () => {
+      // 2 Nov was moved to Wednesday on another device. Renaming it for all events must not drag
+      // every week two days along with it.
+      const wednesday = MON_2_NOV + 2 * DAY;
+      const weekly = event({
+        rrule: 'FREQ=WEEKLY',
+        overrides: [{ at: MON_2_NOV, patch: { startMs: wednesday, endMs: wednesday + HOUR / 4 } }],
+      });
+      const opened = openedOn(weekly, MON_2_NOV, {
+        startMs: wednesday,
+        endMs: wednesday + HOUR / 4,
+      });
+      const edited = { ...opened.draft, title: 'Standup, renamed' };
+
+      const plan = planSave({ ...opened, draft: edited }, 'all', () => weekly, ZAGREB);
+
+      expect(plan.saves[0]?.draft).toMatchObject({
+        title: 'Standup, renamed',
+        startMs: MON_19_OCT_0900,
+        endMs: MON_19_OCT_0900 + HOUR / 4,
+      });
+    });
+
+    it('"this and following" from an occurrence moved on its own starts the new series on the rule', () => {
+      const wednesday = MON_2_NOV + 2 * DAY;
+      const weekly = event({
+        rrule: 'FREQ=WEEKLY',
+        overrides: [{ at: MON_2_NOV, patch: { startMs: wednesday, endMs: wednesday + HOUR / 4 } }],
+      });
+      const opened = openedOn(weekly, MON_2_NOV, {
+        startMs: wednesday,
+        endMs: wednesday + HOUR / 4,
+      });
+      const edited = { ...opened.draft, startMs: wednesday + HOUR, endMs: wednesday + 1.25 * HOUR };
+
+      const plan = planSave({ ...opened, draft: edited }, 'following', () => weekly, ZAGREB);
+
+      // Mondays, an hour later — what the edit did — not Wednesdays.
+      expect(plan.saves[1]?.draft).toMatchObject({
+        startMs: MON_2_NOV + HOUR,
+        endMs: MON_2_NOV + 1.25 * HOUR,
+      });
     });
 
     it('saves an event that does not repeat as it is', () => {
