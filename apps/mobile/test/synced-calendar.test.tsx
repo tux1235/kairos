@@ -291,6 +291,53 @@ describe('the calendar a signed-in device reads', () => {
   });
 });
 
+describe('the account’s calendars (FR-13)', () => {
+  it('are listed for Settings to show', async () => {
+    await seedCalendar();
+    await mount();
+
+    expect(store.calendars).toEqual([
+      { id: USER.id, name: 'Personal', colour: '#3B82F6', visible: true },
+    ]);
+  });
+
+  it('redraw their events in a new colour, and queue it for the account', async () => {
+    await seedCalendar();
+    await database.execute(
+      'INSERT INTO event (id, calendar_id, title, start_utc, end_utc, tz) VALUES (?,?,?,?,?,?)',
+      ['e1', USER.id, 'Standup', '2026-09-11T09:00:00Z', '2026-09-11T10:00:00Z', ZONE],
+    );
+    await mount();
+
+    await act(async () => {
+      store.updateCalendar(USER.id, { colour: '#10B981' });
+    });
+    await settle();
+
+    expect(store.calendars[0]?.colour).toBe('#10B981');
+    expect(store.events[0]?.colour).toBe('#10B981');
+    const queued = await database.getAll<{ data: string }>('SELECT data FROM ps_crud');
+    expect(queued.some((row) => row.data.includes('"type":"calendar"'))).toBe(true);
+  });
+
+  it('keep a hidden calendar’s events in the store, for the reminders', async () => {
+    await seedCalendar();
+    await database.execute(
+      'INSERT INTO event (id, calendar_id, title, start_utc, end_utc, tz) VALUES (?,?,?,?,?,?)',
+      ['e1', USER.id, 'Dentist', '2026-09-11T09:00:00Z', '2026-09-11T10:00:00Z', ZONE],
+    );
+    await mount();
+
+    await act(async () => {
+      store.updateCalendar(USER.id, { visible: false });
+    });
+    await settle();
+
+    expect(store.calendars[0]?.visible).toBe(false);
+    expect(store.events.map((event) => event.title)).toEqual(['Dentist']);
+  });
+});
+
 describe('clearing the calendar, signed in', () => {
   it('deletes every event and its reminders, and queues each deletion for the account', async () => {
     await seedCalendar();

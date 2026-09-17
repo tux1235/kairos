@@ -229,7 +229,10 @@ is carried by the cord down its leading edge and the ring around its date.
 never trusted as a fill. A block states its calendar's colour at its top edge at full strength,
 3dp, and nowhere else; the label sits on `colour.text`. An arbitrary hue cannot promise 4.5:1 for
 its label, and a board of filled blocks would put a dozen competing hues beside the one blue that
-means something.
+means something. The one place a calendar colour fills a shape is a **swatch**, because nothing is
+set on it. The colours themselves are a fixed palette (`calendarColours`, owner 2026-09-16): ten
+named hues, each holding 3:1 as a mark on both benches from one value, which is why there is no
+yellow — a yellow dark enough for the day bench is `Gold`. `Blue` is `0001`'s default.
 
 **The Stated-Not-Amplified Rule.** Destructive is a ruled button in `danger` ink, never a filled
 red plate. Red here means a _failed_ member; a solid one would shout from a footer whose other
@@ -295,6 +298,14 @@ product decision, not a locale one — the locale still chooses the digits and t
   the exception because an unboxed one gave no sign of where to type (see Fields and text entry). **Rows have no fixed height**, because Dynamic Type is a commitment and a pinned row
   is the first thing to break under it. A row discloses its picker but does not **hold** it — see
   the docked plane under Sheet.
+- **Settings is an index of four sections, each a screen of its own** (owner, 2026-09-16):
+  Calendar, Notifications, System, Account, in the order a person comes looking. The index is a
+  `LinkList`, not `Field` rows: a caps name over a reading in the cord is how a _value you change_
+  reads here, and the first index built that way did not look like somewhere to press into (owner,
+  same day). A link row is the whole-row target, the place in `heading` with its state in muted
+  body beneath, and the pager's chevron pointing on, on one `surface` plate inside a hairline. A
+  section's header is the board header one level down: a quiet `Settings` with the chevron
+  leading, the title, and the 2dp `borderStrong` rule closing it.
 - **A wrapping row inside a wrapping row needs `flexShrink: 1`.** React Native defaults a flex
   item to `flexShrink: 0`, so the inner row sizes to its contents and overflows rather than
   wrapping — its own `flexWrap` is never asked to do anything. The board header's pager is that
@@ -406,10 +417,11 @@ than two that happen to look alike.
 
 ## Components
 
-`Text` · `Button` · `Segmented` · `Switch` · `TextField` · `Field` · `Sheet` · `Notice` ·
+`Text` · `Button` · `Segmented` · `Switch` · `TextField` · `Field` · `LinkList` · `Sheet` · `Notice` ·
 `SignInSheet` · `ClearCalendarSheet` ·
 `Wheel` · `DateTimeWheels` · `MonthView` · `TimeGridView` · `EventEditor` · `EventPicker` ·
-`WorkingHoursPicker` · `AlertList` · `RepeatList` · `ScopeList` · `DefaultAlertsPicker`.
+`WorkingHoursPicker` · `AlertList` · `RepeatList` · `ScopeList` · `DefaultAlertsPicker` ·
+`CalendarList` · `CalendarColourSheet`.
 
 ### Buttons
 
@@ -624,10 +636,29 @@ reason in its failure strip, because both ways to try again (another link, or th
 same mail) are on that sheet, and a shell-level strip would only have sent the reader looking for
 them.
 
+### CalendarList and CalendarColourSheet
+
+An account's calendars, in the second group of Settings' Calendar screen (FR-13, owner
+2026-09-16). The group is **absent** where there are no calendar rows — a signed-out phone and the
+web target — rather than a row about a feature they cannot use.
+
+**A row cannot be a `Field`**, because a calendar's name is the person's own words and caps are
+never for those. Each row is a 3dp mark in the calendar's colour, one body line tall like a month
+chip's leading edge; the name in body text, wrapping; the colour's **name** as a quiet button
+(`BLUE`, or `CUSTOM` for a provider's colour off the palette) — a reading in the cord here did not
+look pressable on the Android dev build (owner, 2026-09-16); and a switch, `Show Personal`. Hidden is the switch and the name in muted ink. The caption says the one thing nobody
+could guess: `Hidden calendars leave the board and search, and still send their alerts.`
+
+**The sheet** is titled `COLOUR`, reads `Personal · Blue` in words, and lays the palette out in
+five even columns: 26dp discs in 44dp `radio` targets, the chosen one wearing a 2dp collar in the
+cord, the ring that marks today. A press applies at once, so the board behind is already redrawn,
+and `Done` commits nothing. An off-palette colour leads the grid as `Current colour` until another
+is chosen.
+
 ### ClearCalendarSheet
 
 The one control in Kairos that deletes everything at once (owner, 2026-09-16), and so the one that
-asks. It is reached from the **last** group in Settings — an `EVENTS` row reading the count
+asks. It is reached from the **last** group of Settings' Account screen — an `EVENTS` row reading the count
 (`46 events`, muted `No events`) beside a `danger` `Clear calendar`, disabled when there is
 nothing to clear — because the bottom of a settings screen is where a phone keeps the control that
 throws something away. The row deletes nothing itself; it opens the sheet.

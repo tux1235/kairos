@@ -17,7 +17,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ColourScheme } from '@kairos/ui';
-import SettingsScreen from '../app/settings';
+import SystemSettings from '../app/settings/system';
 import { APPEARANCE_KEY, AppearanceProvider } from '../src/appearance';
 import { SettingsProvider } from '../src/calendar-settings';
 import { CalendarStoreProvider } from '../src/calendar-store';
@@ -62,7 +62,7 @@ function App({ systemScheme }: { systemScheme: ColourScheme }) {
               <SettingsProvider>
                 <CalendarStoreProvider>
                   <RemindersProvider>
-                    <SettingsScreen />
+                    <SystemSettings />
                   </RemindersProvider>
                 </CalendarStoreProvider>
               </SettingsProvider>

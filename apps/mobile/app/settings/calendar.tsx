@@ -1,0 +1,126 @@
+import { useState } from 'react';
+import { Pressable, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import {
+  CalendarColourSheet,
+  CalendarList,
+  Field,
+  Segmented,
+  Switch,
+  Text,
+  WorkingHoursPicker,
+  formatWorkingHours,
+  useColour,
+} from '@kairos/ui';
+import { useSettings } from '../../src/calendar-settings';
+import { useCalendarStore } from '../../src/calendar-store';
+import { SettingsPage, WEEK_START_OPTIONS, settingsStyles } from '../../src/settings-page';
+
+/**
+ * The calendar's own shape (FR-15): the settings that change what the board draws, and the
+ * account's calendars — what each is drawn in and whether it is drawn at all (FR-13).
+ *
+ * **The calendars group is there only when there are calendars.** A signed-out phone and the web
+ * target have the device's own calendar and no calendar rows (`CalendarStore.calendars`), so there
+ * is nothing to colour or hide, and a group saying so would be a row about a feature they cannot
+ * use (owner, 2026-09-16).
+ *
+ * **What is not here.** Month density is a setting and lives on the view plane under Month — one
+ * stored value with one disclosure, beside the control that chooses the view it belongs to.
+ */
+export default function CalendarSettings() {
+  const insets = useSafeAreaInsets();
+  const colour = useColour();
+  const settings = useSettings();
+  const store = useCalendarStore();
+  // The calendar whose colour sheet is open, by id, so a replicated rename reaches the open sheet.
+  const [colouring, setColouring] = useState<string | null>(null);
+  const colouringCalendar = store.calendars.find((it) => it.id === colouring) ?? null;
+  const allHidden = store.calendars.length > 0 && store.calendars.every((it) => !it.visible);
+  // The wheels are a sheet rather than rows on this screen: two 220dp columns parked on a
+  // settings list would push everything under them off a phone.
+  const [pickingHours, setPickingHours] = useState(false);
+
+  return (
+    <SettingsPage
+      title="Calendar"
+      back
+      sheets={
+        <>
+          <WorkingHoursPicker
+            visible={pickingHours}
+            value={settings.workingHours}
+            onChange={settings.setWorkingHours}
+            onDismiss={() => setPickingHours(false)}
+            bottomInset={insets.bottom}
+          />
+          <CalendarColourSheet
+            calendar={colouringCalendar}
+            onChange={(hex) => {
+              if (colouring !== null) store.updateCalendar(colouring, { colour: hex });
+            }}
+            onDismiss={() => setColouring(null)}
+            bottomInset={insets.bottom}
+          />
+        </>
+      }
+    >
+      <View style={settingsStyles.group}>
+        <Field label="First day of week">
+          <View style={settingsStyles.control}>
+            <Segmented
+              label="First day of week"
+              options={WEEK_START_OPTIONS}
+              value={settings.weekStartsOn}
+              onChange={settings.setWeekStartsOn}
+            />
+          </View>
+        </Field>
+
+        <Field label="Working hours">
+          {/* The reading is the control, the way the editor's date rows are: this world puts
+              no chevron beside a value it is already inviting you to press. */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={'Working hours, ' + formatWorkingHours(settings.workingHours)}
+            onPress={() => setPickingHours(true)}
+            style={settingsStyles.disclosure}
+          >
+            <Text variant="body" tone="accent" numeric numberOfLines={1}>
+              {formatWorkingHours(settings.workingHours)}
+            </Text>
+          </Pressable>
+        </Field>
+
+        <Field label="Week numbers" last>
+          <Switch
+            label="Week numbers"
+            value={settings.weekNumbers}
+            onChange={settings.setWeekNumbers}
+          />
+        </Field>
+        <Text variant="caption" tone="muted" style={settingsStyles.note}>
+          ISO week numbers in a gutter beside the month. The month is the only view whose rows are
+          weeks.
+        </Text>
+      </View>
+
+      {store.calendars.length > 0 ? (
+        <View style={[settingsStyles.group, { borderTopColor: colour.border }]}>
+          <CalendarList
+            calendars={store.calendars}
+            onOpenColour={setColouring}
+            onVisibleChange={(id, visible) => store.updateCalendar(id, { visible })}
+          />
+          {/* Hiding tidies the board; it does not silence anything, and that is the one thing
+              about it nobody could guess (owner, 2026-09-16). */}
+          <Text variant="caption" tone="muted" style={settingsStyles.note}>
+            {allHidden
+              ? 'Every calendar is hidden, so the board is empty. Their alerts still arrive.'
+              : 'Hidden calendars leave the board and search, and still send their alerts.'}
+          </Text>
+        </View>
+      ) : null}
+    </SettingsPage>
+  );
+}

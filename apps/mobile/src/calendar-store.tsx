@@ -19,6 +19,8 @@ export const NEW_EVENT_COLOUR = '#3B82F6';
 
 /** A grid event plus the FR-3 fields the board does not draw but the editor keeps. */
 export interface StoredEvent extends GridEvent {
+  /** The calendar it belongs to. Absent on a device's own calendar, which has no calendar rows. */
+  calendarId?: string;
   location: string;
   notes: string;
   /** When to be told about it (FR-6): signed minutes before `startMs`, per `alerts.ts`. */
@@ -45,11 +47,38 @@ export interface StoredEvent extends GridEvent {
  */
 export type DataSource = 'device' | 'synced' | 'waiting' | 'held';
 
+/** One of an account's calendars (FR-13): what Settings lists and lets a person change. */
+export interface Calendar {
+  id: string;
+  name: string;
+  colour: string;
+  /** Whether the views draw its events. Its reminders fire either way. */
+  visible: boolean;
+}
+
+/**
+ * The events the views and search draw: all of them, less a hidden calendar's.
+ *
+ * **Only the views filter.** The store and the reminder planner keep a hidden calendar's events,
+ * because hiding a calendar tidies the board and must not silence an alert (the owner's call,
+ * 2026-09-16). An event whose calendar has not replicated yet is drawn, as `readSyncedEvents`
+ * draws it. The same array comes back when nothing is hidden, so a memo over it holds.
+ */
+export function shownEvents(events: StoredEvent[], calendars: readonly Calendar[]): StoredEvent[] {
+  const hidden = new Set(calendars.filter((it) => !it.visible).map((it) => it.id));
+  if (hidden.size === 0) return events;
+  return events.filter((event) => event.calendarId === undefined || !hidden.has(event.calendarId));
+}
+
 export interface CalendarStore {
   /** `false` until the device's copy has been read. Nothing may be saved before it is true. */
   ready: boolean;
   source: DataSource;
   events: StoredEvent[];
+  /** The account's calendars, by name. Empty for a device's own calendar, which has no rows. */
+  calendars: Calendar[];
+  /** Change a calendar's colour or whether the views draw it. Queued for the account like any write. */
+  updateCalendar: (id: string, change: Partial<Pick<Calendar, 'colour' | 'visible'>>) => void;
   /**
    * Returns the saved event, so a caller can keep editing the thing it just created.
    *

@@ -187,6 +187,38 @@ export const typography = {
 
 export type TypographyVariant = keyof typeof typography;
 
+/**
+ * The colours a calendar can be given (FR-13), in the order they are offered.
+ *
+ * **User data, not a role.** These never become a ground behind type (The Borrowed Colour Rule):
+ * a calendar's colour is drawn as a mark — an event's 3dp edge, a swatch — so the pair that has to
+ * hold is the mark against the bench, 3:1, on **both** benches from one value. That is a narrow
+ * band of lightness, which is why there is no yellow: a yellow dark enough for the day bench is
+ * `Gold`. `tokens.test.ts` asserts every one.
+ *
+ * `Blue` is first and is `0001_init.sql`'s default, so a calendar nobody has touched is on the
+ * palette. A fixed palette rather than any colour, so a colour cannot vanish on one bench and the
+ * provider mappings (#157, #158) have a small set to map to (owner, 2026-09-16).
+ */
+export const calendarColours = [
+  { name: 'Blue', hex: '#3B82F6' },
+  { name: 'Teal', hex: '#0D9488' },
+  { name: 'Green', hex: '#15803D' },
+  { name: 'Gold', hex: '#B7791F' },
+  { name: 'Orange', hex: '#EA580C' },
+  { name: 'Red', hex: '#DC2626' },
+  { name: 'Pink', hex: '#DB2777' },
+  { name: 'Plum', hex: '#C026D3' },
+  { name: 'Violet', hex: '#8B5CF6' },
+  { name: 'Graphite', hex: '#71717A' },
+] as const;
+
+/** A stored colour's name on the palette, or `null` for one a provider chose off it. */
+export function calendarColourName(hex: string): string | null {
+  const upper = hex.toUpperCase();
+  return calendarColours.find((it) => it.hex === upper)?.name ?? null;
+}
+
 /** Tracking for the uppercase treatment. Caps need air that lower case does not. */
 export const CAPS_LETTER_SPACING = 0.9;
 
