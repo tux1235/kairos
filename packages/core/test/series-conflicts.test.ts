@@ -97,13 +97,27 @@ describe('expandSeriesToBusyEvents (#156)', () => {
     });
     const result = expandSeriesToBusyEvents([s], range);
     expect(result).toEqual([
-      { id: 'a#' + Date.UTC(2026, 0, 5), startMs: Date.UTC(2026, 0, 5), endMs: Date.UTC(2026, 0, 6), allDay: true, busyStatus: 'free' },
-      { id: 'a#' + Date.UTC(2026, 0, 6), startMs: Date.UTC(2026, 0, 6), endMs: Date.UTC(2026, 0, 7), allDay: true, busyStatus: 'free' },
+      {
+        id: 'a#' + Date.UTC(2026, 0, 5),
+        startMs: Date.UTC(2026, 0, 5),
+        endMs: Date.UTC(2026, 0, 6),
+        allDay: true,
+        busyStatus: 'free',
+      },
+      {
+        id: 'a#' + Date.UTC(2026, 0, 6),
+        startMs: Date.UTC(2026, 0, 6),
+        endMs: Date.UTC(2026, 0, 7),
+        allDay: true,
+        busyStatus: 'free',
+      },
     ]);
   });
 
   it('keeps series in input order, each series chronological within itself', () => {
-    const first = series('first', 5, 9, HOUR, { rule: { freq: 'DAILY', interval: 1, count: 2, wkst: 1 } });
+    const first = series('first', 5, 9, HOUR, {
+      rule: { freq: 'DAILY', interval: 1, count: 2, wkst: 1 },
+    });
     const second = series('second', 6, 9, HOUR);
     const result = expandSeriesToBusyEvents([first, second], range);
     expect(result.map((e) => e.id)).toEqual([
@@ -131,7 +145,9 @@ describe('detectSeriesConflicts (#156)', () => {
   });
 
   it('flags a conflict against just one occurrence of a recurring series, not all of them', () => {
-    const daily = series('daily', 5, 9, HOUR, { rule: { freq: 'DAILY', interval: 1, count: 3, wkst: 1 } });
+    const daily = series('daily', 5, 9, HOUR, {
+      rule: { freq: 'DAILY', interval: 1, count: 3, wkst: 1 },
+    });
     const oneOff = series('oneOff', 6, 9, HOUR);
     const conflicts = detectSeriesConflicts([daily, oneOff], range);
     expect(conflicts).toHaveLength(1);

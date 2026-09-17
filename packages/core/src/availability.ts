@@ -8,13 +8,17 @@
  * purpose: two busy blocks that touch merge into one continuous busy run, because there is no
  * free time in the seam between them, even though the events themselves don't conflict.
  *
- * All-day events are deliberately excluded from both conflict detection and free/busy: whether
- * two all-day events, or an all-day and a timed event, "conflict" has no clear default, and
- * guessing one here would silently bake a product decision nobody made. Left open for whoever
- * designs that surface.
+ * All-day events are deliberately excluded from conflict detection: whether two all-day events,
+ * or an all-day and a timed event, "conflict" has no clear default, and guessing one here would
+ * silently bake a product decision nobody made. Left open for whoever designs that surface.
  *
- * `BusyEvent` is intentionally narrow — an id plus interval plus `allDay`, not a full domain
- * `Event`. Kairos has no single canonical event type shared across `packages/core`,
+ * Free/busy is different (ADR-008): an all-day event follows `busy_status` like any other event,
+ * blocking its whole span when `busy_status` is `busy` (a new all-day event defaults to `free`,
+ * as Google and Apple do). `computeBusyIntervals` reads `busyStatus` off every event, timed or
+ * all-day, and only a `busy` one blocks.
+ *
+ * `BusyEvent` is intentionally narrow — an id plus interval plus `allDay`/`busyStatus`, not a
+ * full domain `Event`. Kairos has no single canonical event type shared across `packages/core`,
  * `packages/db` and `packages/ui` yet; defining one is a bigger, cross-cutting decision than
  * this module needs to make, so it isn't made here.
  */
@@ -26,6 +30,8 @@ export interface BusyEvent {
   /** UTC instant, milliseconds, exclusive. */
   endMs: number;
   allDay: boolean;
+  /** ADR-008: only `busy` blocks free/busy. Ignored by conflict detection, which drops all-day events outright. */
+  busyStatus: 'busy' | 'free' | 'tentative';
 }
 
 export interface Interval {
@@ -71,6 +77,11 @@ function timedOnly(events: readonly BusyEvent[]): BusyEvent[] {
   return events.filter((event) => !event.allDay);
 }
 
+/** ADR-008: free/busy reads `busyStatus` on every event, timed or all-day — only `busy` blocks. */
+function onlyBusy(events: readonly BusyEvent[]): BusyEvent[] {
+  return events.filter((event) => event.busyStatus === 'busy');
+}
+
 /**
  * Every pair of timed events whose intervals genuinely overlap (touching does not count).
  *
@@ -106,8 +117,9 @@ export function detectConflicts(events: readonly BusyEvent[]): EventConflict[] {
 }
 
 /**
- * Merge every timed event's interval into the minimal set of non-overlapping busy blocks
- * touching `range`, clipped to it. Touching blocks merge — there is no free seam between them.
+ * Merge every `busy` event's interval — timed or all-day (ADR-008) — into the minimal set of
+ * non-overlapping busy blocks touching `range`, clipped to it. Touching blocks merge — there is
+ * no free seam between them. `free`/`tentative` events, of either kind, never block.
  */
 export function computeBusyIntervals(
   events: readonly BusyEvent[],
@@ -116,7 +128,7 @@ export function computeBusyIntervals(
   requirePositiveRange(range);
   requireWellFormed(events);
 
-  const clipped = timedOnly(events)
+  const clipped = onlyBusy(events)
     .map((event) => ({
       startMs: Math.max(event.startMs, range.rangeStart),
       endMs: Math.min(event.endMs, range.rangeEnd),
