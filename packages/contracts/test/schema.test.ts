@@ -162,6 +162,39 @@ describe('openapi.yaml', () => {
       expect(override?.required ?? []).toEqual([]);
     });
   });
+
+  describe('ADR-010 event colour and tags (#188)', () => {
+    const schemas = spec.components.schemas;
+    const colourPattern = '^#[0-9a-fA-F]{6}$';
+
+    it.each(['Event', 'EventInput', 'EventPatch'])(
+      '%s carries a nullable hex colour and a tags array',
+      (name) => {
+        const props = schemas[name]?.properties as Record<string, JsonSchemaObject> | undefined;
+        expect(props?.colour).toMatchObject({
+          type: expect.arrayContaining(['string', 'null']),
+          pattern: colourPattern,
+        });
+        expect(props?.tags).toMatchObject({
+          type: 'array',
+          items: { type: 'string' },
+        });
+      },
+    );
+
+    it('Event and EventInput default tags to an empty array', () => {
+      for (const name of ['Event', 'EventInput']) {
+        const props = schemas[name]?.properties as Record<string, JsonSchemaObject>;
+        expect(props.tags?.default).toEqual([]);
+      }
+    });
+
+    it('does not add colour or tags to EventOverride (decision 3: they belong to the series)', () => {
+      const props = Object.keys(schemas.EventOverride?.properties ?? {});
+      expect(props).not.toContain('colour');
+      expect(props).not.toContain('tags');
+    });
+  });
 });
 
 interface JsonSchemaObject {
