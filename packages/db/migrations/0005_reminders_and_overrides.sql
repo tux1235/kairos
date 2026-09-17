@@ -14,18 +14,37 @@
 -- "this and all future", still writes a fresh series rather than a detached occurrence), so every
 -- row that exists is a cancellation with no payload and already satisfies the check.
 --
+-- "Not null" alone isn't enough for "carries an override": a jsonb column can hold the JSON
+-- `null` literal or `{}`, both a non-cancelled row with nothing in it, which "never neither"
+-- rules out too. `jsonb_typeof(override_payload) = 'object'` catches both — but only alongside
+-- an explicit `override_payload is not null`: on a genuinely null payload, `jsonb_typeof` itself
+-- returns null (it's a strict function), and Postgres treats a check that evaluates to null as
+-- satisfied rather than violated, so the null guard has to stay or the "never neither" case it's
+-- there to block would silently pass.
+--
+-- alerts is `not null`, but that allows the array `{NULL}` — a null element rather than no
+-- elements — which the contract's `items: { type: integer }` and the client's `startMs - minutes`
+-- arithmetic can't use. `array_position` searches with `IS NOT DISTINCT FROM`, so it's the one
+-- array function here that can actually find a null element rather than returning null itself.
+--
 -- PowerSync's owned_calendar stream (infra/powersync/sync-streams.yaml) selects `event` and
 -- `event_exception` with `SELECT *`, so both new columns replicate without a sync-streams change.
 --
--- Additive. Signed off by all three developers.
+-- Additive. Not yet signed off — see PR #178.
 
 alter table event
   add column alerts integer[] not null default '{}',
-  add column alarm   boolean  not null default false;
+  add column alarm   boolean  not null default false,
+  add constraint event_alerts_no_nulls check (array_position(alerts, null) is null);
 
 alter table event_exception
   add constraint event_exception_cancelled_xor_override
   check (
     (cancelled and override_payload is null)
-    or (not cancelled and override_payload is not null)
+    or (
+      not cancelled
+      and override_payload is not null
+      and jsonb_typeof(override_payload) = 'object'
+      and override_payload <> '{}'::jsonb
+    )
   );
