@@ -90,6 +90,10 @@ export async function readSyncedEvents(db: AbstractPowerSyncDatabase): Promise<S
  * the columns `toEventWrite` names keeps them intact through an edit made on the phone. `rrule`
  * is one of those columns since #115, and an edit writes back the rule it read.
  *
+ * **`calendarId` is where a new event goes, and an update ignores it** (#179). The editor has no
+ * calendar row, so the caller always passes the default calendar; writing it on an update would
+ * move another calendar's event into the default one on every edit.
+ *
  * `exdates`, when given, becomes the series' set of cancelled occurrences (#116); left out, the
  * `event_exception` rows are not touched, so an ordinary edit cannot undo a cancellation that
  * replicated in while the sheet was open.
@@ -127,11 +131,10 @@ export async function saveSyncedEvent(
     } else {
       await tx.execute(
         `UPDATE event
-            SET calendar_id = ?, title = ?, start_utc = ?, end_utc = ?, tz = ?,
+            SET title = ?, start_utc = ?, end_utc = ?, tz = ?,
                 all_day = ?, location = ?, notes = ?, rrule = ?
           WHERE id = ?`,
         [
-          row.calendar_id,
           row.title,
           row.start_utc,
           row.end_utc,

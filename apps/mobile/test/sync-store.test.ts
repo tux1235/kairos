@@ -265,6 +265,42 @@ describe('writing to the device calendar', () => {
     expect(row.etag).toBe('server-etag-1');
   });
 
+  it('puts a new event in the calendar it is given', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    await seedCalendar('c2', '#10B981');
+
+    await saveSyncedEvent(db, draft(), 'c2', 'Europe/Zagreb');
+
+    const row = await db.get<{ calendar_id: string }>(
+      'SELECT calendar_id FROM event WHERE id = ?',
+      ['e1'],
+    );
+    expect(row.calendar_id).toBe('c2');
+  });
+
+  it('leaves an edited event in its own calendar, not the one a new event would go to (#179)', async () => {
+    // The editor has no calendar row, so the caller passes the default calendar on every save.
+    // An update that wrote it would move a second calendar's event into the first on any edit.
+    await seedCalendar('c1', '#3B82F6');
+    await seedCalendar('c2', '#10B981');
+    await seedEvent({
+      id: 'e1',
+      calendar_id: 'c2',
+      title: 'Standup',
+      start_utc: '2026-09-11T09:00:00Z',
+      end_utc: '2026-09-11T09:15:00Z',
+      tz: 'Europe/Zagreb',
+    });
+
+    const [read] = (await readSyncedEvents(db)).events;
+    await saveSyncedEvent(db, { ...read!, title: 'Standup, renamed' }, 'c1', 'Europe/Zagreb');
+
+    const [edited] = (await readSyncedEvents(db)).events;
+    expect(edited?.title).toBe('Standup, renamed');
+    expect(edited?.calendarId).toBe('c2');
+    expect(edited?.colour).toBe('#10B981');
+  });
+
   it('keeps the alerts sidecar in step with the event', async () => {
     await seedCalendar('c1', '#3B82F6');
 
