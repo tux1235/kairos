@@ -40,6 +40,8 @@ function event(overrides: Partial<StoredEvent> = {}): StoredEvent {
     notes: '',
     alerts: [],
     alarm: false,
+    ownColour: null,
+    tags: [],
     rrule: null,
     ...overrides,
   };
@@ -326,6 +328,16 @@ describe('openEvent', () => {
       alerts: [5],
     });
   });
+
+  it('opens an occurrence with its series’ own colour and tags (FR-13)', () => {
+    const at = Date.UTC(2026, 9, 26, 8);
+    const series = event({ rrule: 'FREQ=WEEKLY', ownColour: '#15803D', tags: ['Team'] });
+    const [tapped] = occurrencesIn([series], at, at + DAY, ZAGREB);
+
+    const opened = openEvent(tapped!, (id) => (id === series.id ? series : undefined));
+
+    expect(opened.draft).toMatchObject({ ownColour: '#15803D', tags: ['Team'] });
+  });
 });
 
 describe('seriesDraft — an edit made on one occurrence', () => {
@@ -400,6 +412,8 @@ describe('editing or deleting one occurrence', () => {
         shown.alerts,
         shown.alarm,
         shown.rrule,
+        shown.ownColour,
+        shown.tags,
       ),
       occurrenceStartMs: startMs,
     };
@@ -545,6 +559,48 @@ describe('editing or deleting one occurrence', () => {
 
       // An empty override is one `0005` refuses, and it would mean nothing anyway.
       expect(plan.saves[0]?.overrides).toEqual([]);
+    });
+
+    it('"this event" puts a new colour or tags on the series, which they belong to (ADR-010)', () => {
+      const weekly = event({ rrule: 'FREQ=WEEKLY', tags: ['Team'] });
+      const opened = openedOn(weekly, MON_26_OCT);
+      const edited = { ...opened.draft, ownColour: '#15803D', tags: ['Team', 'Online'] };
+
+      const plan = planSave({ ...opened, draft: edited }, 'this', () => weekly, ZAGREB);
+
+      expect(plan.saves).toHaveLength(1);
+      expect(plan.saves[0]?.draft).toMatchObject({
+        id: 'standup',
+        ownColour: '#15803D',
+        tags: ['Team', 'Online'],
+      });
+      // Neither is an override field, so the week itself is not changed.
+      expect(plan.saves[0]?.overrides).toEqual([]);
+    });
+
+    it('"this event" keeps the series’ colour and tags when the edit is to something else', () => {
+      const weekly = event({ rrule: 'FREQ=WEEKLY', ownColour: '#15803D', tags: ['Team'] });
+      const opened = openedOn(weekly, MON_26_OCT);
+
+      const plan = planSave(
+        { ...opened, draft: { ...opened.draft, title: 'Standup, late' } },
+        'this',
+        () => weekly,
+        ZAGREB,
+      );
+
+      expect(plan.saves[0]?.draft).toMatchObject({ ownColour: '#15803D', tags: ['Team'] });
+    });
+
+    it('"this and following" gives the new colour to the new series, and the old keeps its own', () => {
+      const weekly = event({ rrule: 'FREQ=WEEKLY', ownColour: '#15803D', tags: ['Team'] });
+      const opened = openedOn(weekly, MON_2_NOV);
+      const edited = { ...opened.draft, ownColour: null, tags: [] };
+
+      const plan = planSave({ ...opened, draft: edited }, 'following', () => weekly, ZAGREB);
+
+      expect(plan.saves[0]?.draft).toMatchObject({ ownColour: '#15803D', tags: ['Team'] });
+      expect(plan.saves[1]?.draft).toMatchObject({ ownColour: null, tags: [] });
     });
 
     it('"this and following" ends the series before the occurrence and starts a new one from it', () => {

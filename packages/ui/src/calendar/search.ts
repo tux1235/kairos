@@ -14,10 +14,12 @@
  */
 import type { GridEvent } from './month-grid';
 
-/** What search needs of an event: what the board draws, plus the two fields the editor keeps. */
+/** What search needs of an event: what the board draws, plus the fields the editor keeps. */
 export interface SearchableEvent extends GridEvent {
   location?: string;
   notes?: string;
+  /** FR-13: a tag is a word the event was filed under, so it is found like one. */
+  tags?: readonly string[];
 }
 
 /**
@@ -78,7 +80,9 @@ export function searchEvents<T extends SearchableEvent>(
   if (words.length === 0) return [];
 
   const matched = events.filter((event) => {
-    const haystack = fold(`${event.title} ${event.location ?? ''} ${event.notes ?? ''}`);
+    const haystack = fold(
+      `${event.title} ${event.location ?? ''} ${event.notes ?? ''} ${(event.tags ?? []).join(' ')}`,
+    );
     return words.every((word) => haystack.includes(word));
   });
 

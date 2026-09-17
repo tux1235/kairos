@@ -28,6 +28,13 @@ export interface StoredEvent extends GridEvent {
   /** Whether those alerts arrive as an alarm rather than a notification (#49). */
   alarm: boolean;
   /**
+   * The colour chosen for the event itself (FR-13, ADR-010), or `null` for its calendar's. `colour`
+   * is what the board draws either way. It belongs to the series, never to one occurrence.
+   */
+  ownColour: string | null;
+  /** The names it is filed under (ADR-010), as `normaliseTags` keeps them. The series', like `ownColour`. */
+  tags: string[];
+  /**
    * How it repeats (FR-5): an RRULE value, or `null`. A repeating event is stored **once**, as its
    * series; the board draws its occurrences through `occurrences.ts`.
    */

@@ -12,6 +12,7 @@ import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CalendarScreen from '../app/index';
 import SearchScreen from '../app/search';
+import { EVENTS_KEY, parseStoredEvents } from '../src/event-storage';
 import { renderScreen, renderScreenReady } from './screen';
 import { seedDemoCalendar } from './fixtures/calendar';
 import { navigation, resetNavigation } from './expo-router';
@@ -63,6 +64,24 @@ describe('getting there from the board', () => {
 });
 
 describe('searching', () => {
+  it('finds an event by one of its tags (FR-13)', async () => {
+    const stored = parseStoredEvents(localStorage.getItem(EVENTS_KEY)) ?? [];
+    localStorage.setItem(
+      EVENTS_KEY,
+      JSON.stringify(
+        stored.map((event) =>
+          event.title.startsWith('Coffee') ? { ...event, tags: ['Mentoring'] } : event,
+        ),
+      ),
+    );
+    renderScreen(<SearchScreen />);
+    await screen.findByRole('button', { name: 'Close' });
+
+    queryFor('mentoring');
+
+    expect(screen.getByRole('button', { name: /^Coffee with Ana/ })).toBeTruthy();
+  });
+
   it('finds a seeded event by its title and files it under a named group', async () => {
     renderScreen(<SearchScreen />);
     await screen.findByRole('button', { name: 'Close' });

@@ -133,6 +133,10 @@ export function toStoredEvent(row: EventRow, colour: string, homeZone: string): 
     notes: row.notes ?? '',
     alerts: parseAlerts(row.alerts ?? null),
     alarm: row.alarm === 1,
+    // ADR-010's `colour` and `tags` columns are not on the row until #189 is live, so a synced
+    // event has neither yet: its calendar's colour, and no tags.
+    ownColour: null,
+    tags: [],
     // Empty and absent both mean an event that happens once.
     rrule: row.rrule === undefined || row.rrule === null || row.rrule === '' ? null : row.rrule,
   };

@@ -21,6 +21,8 @@ function event(id: string, calendarId?: string): StoredEvent {
     notes: '',
     alerts: [],
     alarm: false,
+    ownColour: null,
+    tags: [],
     rrule: null,
   };
 }

@@ -57,8 +57,15 @@ export interface EventDraft {
   allDay: boolean;
   location: string;
   notes: string;
-  /** The owning calendar's colour, carried through unchanged: FR-13 picks it, not this editor. */
+  /** The colour it was drawn in when opened, carried through unchanged. */
   colour: string;
+  /**
+   * The colour chosen for this event itself (FR-13, ADR-010), or `null` to be drawn in its
+   * calendar's. The store decides what `null` draws as, because only the store knows the calendar.
+   */
+  ownColour: string | null;
+  /** The names it is filed under (ADR-010), kept as `normaliseTags` leaves them once saved. */
+  tags: string[];
   /**
    * When to be told (FR-6), as signed minutes before `startMs` — `alerts.ts` owns the unit.
    *
@@ -111,6 +118,8 @@ export function draftAtSlot(
     location: '',
     notes: '',
     colour,
+    ownColour: null,
+    tags: [],
     // The default alert times FR-15 stores, which is the only place a new event's alerts can
     // come from: the caller reads the settings, the draft is handed the answer.
     alerts: [...alerts],
@@ -132,6 +141,8 @@ export function draftFromEvent(
   alerts: readonly number[] = [],
   alarm = false,
   rrule: string | null = null,
+  ownColour: string | null = null,
+  tags: readonly string[] = [],
 ): EventDraft {
   return {
     id: event.id,
@@ -142,6 +153,8 @@ export function draftFromEvent(
     location,
     notes,
     colour: event.colour,
+    ownColour,
+    tags: [...tags],
     alerts: [...alerts],
     alarm,
     rrule,

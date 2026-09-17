@@ -333,6 +333,59 @@ describe('alerts across a relaunch (FR-6)', () => {
     ]);
   });
 
+  it('reads an event written before its own colour and tags as its calendar’s colour and none (FR-13)', () => {
+    const base = {
+      title: 'Exam',
+      startMs: NOW,
+      endMs: NOW + 1_800_000,
+      allDay: false,
+      colour: '#3B82F6',
+      location: '',
+      notes: '',
+    };
+    const read = parseStoredEvents(
+      JSON.stringify([
+        { ...base, id: 'old' },
+        { ...base, id: 'coloured', ownColour: '#15803D', tags: [' Maths ', 'maths', 7, 'Paper 2'] },
+        { ...base, id: 'not a colour', ownColour: 'green', tags: 'Maths' },
+      ]),
+    );
+
+    // A colour that is not one, and tags that are not a list, are dropped; the event is kept.
+    expect(read?.map((event) => [event.ownColour, event.tags])).toEqual([
+      [null, []],
+      ['#15803D', ['Maths', 'Paper 2']],
+      [null, []],
+    ]);
+  });
+
+  it('keeps an event’s own colour and tags through an edit that does not touch them (FR-13)', async () => {
+    // The editor has no control for either yet, so an edit must carry them rather than drop them.
+    seedDemoCalendar();
+    const stored = parseStoredEvents(localStorage.getItem(EVENTS_KEY)) ?? [];
+    localStorage.setItem(
+      EVENTS_KEY,
+      JSON.stringify(
+        stored.map((event) =>
+          event.title === 'Coffee with Ana'
+            ? { ...event, colour: '#15803D', ownColour: '#15803D', tags: ['Mentoring'] }
+            : event,
+        ),
+      ),
+    );
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    press(/^Coffee with Ana/);
+    fireEvent.change(titleInput(), { target: { value: 'Coffee with Ana, moved' } });
+    press('Save');
+
+    await relaunch();
+
+    const saved = (parseStoredEvents(localStorage.getItem(EVENTS_KEY)) ?? []).find(
+      (event) => event.title === 'Coffee with Ana, moved',
+    );
+    expect(saved).toMatchObject({ colour: '#15803D', ownColour: '#15803D', tags: ['Mentoring'] });
+  });
+
   it('keeps an alarm across a relaunch, and not merely for the session', async () => {
     // Rendered as a platform that delivers alarms, because that is the only one whose editor
     // draws the switch (#49) — the harness is a browser and answers `false` left to itself.

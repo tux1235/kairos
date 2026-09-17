@@ -69,6 +69,8 @@ function draft(overrides: Partial<StoredEvent> = {}): StoredEvent {
     notes: '',
     alerts: [],
     alarm: false,
+    ownColour: null,
+    tags: [],
     rrule: null,
     ...overrides,
   };
@@ -106,6 +108,8 @@ describe('reading the device calendar', () => {
         notes: 'bring the board',
         alerts: [],
         alarm: false,
+        ownColour: null,
+        tags: [],
         rrule: null,
       },
     ]);
