@@ -1,0 +1,109 @@
+/**
+ * The frame every Settings screen shares: the header, the scrolling list, and the row styles.
+ *
+ * **The header is the board header, one level down.** A title closed by the 2dp `borderStrong`
+ * rule, and on a section screen the way back above it — a quiet `Settings` with the chevron
+ * leading, the same control the board uses to climb from a day to its week. It is the word and
+ * not a glyph alone, because the chevron says which way and only the word says to what.
+ *
+ * The sheets a screen opens are passed as `sheets` rather than children, so they sit outside the
+ * scroll and rise over the whole screen, header included, the way they did on the single screen.
+ */
+import type { ReactNode } from 'react';
+import { ScrollView, StyleSheet, View } from 'react-native';
+import { router } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Button, Text, spacing, useColour } from '@kairos/ui';
+import type { WeekStart } from '@kairos/ui';
+import type { ReminderPermission } from './reminders';
+
+export interface SettingsPageProps {
+  title: string;
+  /** Draws the way back to the Settings index. The index itself has nowhere to go back to. */
+  back?: boolean;
+  children: ReactNode;
+  sheets?: ReactNode;
+}
+
+export function SettingsPage({ title, back = false, children, sheets }: SettingsPageProps) {
+  const colour = useColour();
+  const insets = useSafeAreaInsets();
+
+  return (
+    <View style={[styles.screen, { backgroundColor: colour.background }]}>
+      <View
+        style={[
+          styles.header,
+          { borderBottomColor: colour.borderStrong, paddingTop: insets.top + spacing.sm },
+        ]}
+      >
+        {back ? (
+          <View style={styles.backRow}>
+            <Button
+              label="Settings"
+              leading="previous"
+              variant="quiet"
+              accessibilityLabel="Back to Settings"
+              onPress={() => router.back()}
+            />
+          </View>
+        ) : null}
+        <Text variant="title" accessibilityRole="header">
+          {title}
+        </Text>
+      </View>
+      {/* The list scrolls. A section clears a 780dp phone today and does not at the top of the
+          OS font scale, and Dynamic Type is a commitment rather than a best effort. */}
+      <ScrollView contentContainerStyle={settingsStyles.content}>{children}</ScrollView>
+      {sheets}
+    </View>
+  );
+}
+
+/** What the notifications permission reads as, on its own row and on the index. */
+export const PERMISSION_READING: Record<ReminderPermission, string> = {
+  granted: 'On this device',
+  denied: 'Blocked',
+  unsupported: 'Not in a browser',
+  undetermined: 'Not allowed yet',
+};
+
+/**
+ * The two days a week is started on, and the only two.
+ *
+ * `WeekStart` is `0 | 1` because the rest of the week is not a real-world calendar start — the
+ * grid has said so since it was built, and offering a Saturday here would be a control the month
+ * could not draw.
+ */
+export const WEEK_START_OPTIONS = [
+  { value: 0, label: 'Sunday' },
+  { value: 1, label: 'Monday' },
+] as const satisfies readonly { value: WeekStart; label: string }[];
+
+export const settingsStyles = StyleSheet.create({
+  content: { paddingHorizontal: spacing.md, paddingBottom: spacing.lg },
+  // A rule opens each group after the first. `borderTopColor: 'transparent'` on the first is the
+  // group's own edge under the header's rule, which already closes it.
+  group: { borderTopWidth: 1, borderTopColor: 'transparent', marginTop: spacing.sm },
+  // The segmented control takes the row's whole value column: two cells sized to their labels
+  // would put a 60dp control on a 390dp row and leave the rest of it unexplained.
+  control: { flex: 1 },
+  // The whole width of the row is the target, and it clears 44dp on its own.
+  disclosure: { flex: 1, minHeight: 44, justifyContent: 'center' },
+  // The address yields to the button beside it rather than pushing it off the row: an address is
+  // long, and the way out of the account is the part that must stay reachable.
+  account: { flexShrink: 1 },
+  note: { paddingBottom: spacing.sm },
+});
+
+const styles = StyleSheet.create({
+  screen: { flex: 1 },
+  header: {
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.sm,
+    borderBottomWidth: 2,
+    gap: spacing.sm,
+  },
+  // Left-aligned and sized to its word, the way the board's back-up control is.
+  backRow: { flexDirection: 'row' },
+});

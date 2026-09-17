@@ -37,7 +37,7 @@ import type {
 } from '@kairos/ui';
 import { useHomeTimeZone } from '../src/home-time-zone';
 import { useSettings } from '../src/calendar-settings';
-import { NEW_EVENT_COLOUR, useCalendarStore } from '../src/calendar-store';
+import { NEW_EVENT_COLOUR, shownEvents, useCalendarStore } from '../src/calendar-store';
 import { useReminders } from '../src/reminder-scheduler';
 import {
   applyPlan,
@@ -65,6 +65,11 @@ import {
 export default function CalendarScreen() {
   const colour = useColour();
   const store = useCalendarStore();
+  // Less a hidden calendar's events (FR-13). Every view draws these; the reminders do not filter.
+  const shown = useMemo(
+    () => shownEvents(store.events, store.calendars),
+    [store.events, store.calendars],
+  );
   // FR-15's three: which day a week starts on, whether the month carries week numbers, and when
   // the working day begins. The board reads them; the Settings screen writes them.
   const settings = useSettings();
@@ -120,7 +125,7 @@ export default function CalendarScreen() {
         timeZone: homeTimeZone,
         events: expanded(anchorKey, dayCount),
       }),
-    [anchorKey, dayCount, store.events],
+    [anchorKey, dayCount, shown],
   );
 
   const monthGrid = useMemo(() => {
@@ -133,7 +138,7 @@ export default function CalendarScreen() {
       events: expanded(dayKey(year, month, 1), MONTH_CELLS, MONTH_CELLS - daysInMonth(year, month)),
       weekStartsOn: settings.weekStartsOn,
     });
-  }, [anchorKey, store.events, settings.weekStartsOn]);
+  }, [anchorKey, shown, settings.weekStartsOn]);
 
   // The agenda lists the anchored month, so the pager, the Today button and the header reading
   // all keep the meaning they have for the month view beside it.
@@ -145,7 +150,7 @@ export default function CalendarScreen() {
       timeZone: homeTimeZone,
       events: expanded(dayKey(year, month, 1), daysInMonth(year, month)),
     });
-  }, [anchorKey, store.events]);
+  }, [anchorKey, shown]);
 
   const yearGrid = useMemo(() => {
     const [year] = civilParts(anchorKey);
@@ -155,7 +160,7 @@ export default function CalendarScreen() {
       events: expanded(dayKey(year, 1, 1), daysInYear(year)),
       weekStartsOn: settings.weekStartsOn,
     });
-  }, [anchorKey, store.events, settings.weekStartsOn]);
+  }, [anchorKey, shown, settings.weekStartsOn]);
 
   /**
    * Changing the first day of the week has to move the week already on screen.
@@ -180,7 +185,7 @@ export default function CalendarScreen() {
     const [year, month, day] = civilParts(fromKey);
     const from = Date.UTC(year, month - 1, day) - (leadDays + 1) * DAY_MS;
     const to = Date.UTC(year, month - 1, day) + (dayCount + 1) * DAY_MS;
-    return occurrencesIn(store.events, from, to, homeTimeZone);
+    return occurrencesIn(shown, from, to, homeTimeZone);
   }
 
   const up = levelUp(view, anchorKey, settings.weekStartsOn);

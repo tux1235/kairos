@@ -250,14 +250,15 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
    * code has been spent. Doing it from the screen instead would race the exchange, because a
    * child's effects run before its parent's and the URL would be gone before this ever saw it.
    *
-   * **Settings, not the board, because the Account row is the confirmation.** A link that worked
+   * **Settings' Account screen, not the board, because the Account row is the confirmation.** A link that worked
    * and one that failed used to look identical from the calendar. Landing on the row that now
    * reads the address says the sign-in worked without inventing a strip for it. A refusal lands
    * there too, with `signIn=refused` so the screen reopens the sheet: the sentence is there, and
    * so are both ways to try again.
    */
   const land = useCallback(
-    (refused: boolean) => router.replace(refused ? '/settings?signIn=refused' : '/settings'),
+    (refused: boolean) =>
+      router.replace(refused ? '/settings/account?signIn=refused' : '/settings/account'),
     [],
   );
 

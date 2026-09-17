@@ -15,9 +15,11 @@ import type { AbstractPowerSyncDatabase } from '@powersync/react-native';
 import { schema } from '../src/sync/schema';
 import {
   defaultCalendarId,
+  readCalendars,
   readSyncedEvents,
   removeSyncedEvent,
   saveSyncedEvent,
+  updateSyncedCalendar,
 } from '../src/sync/event-store';
 import type { StoredEvent } from '../src/calendar-store';
 
@@ -93,6 +95,7 @@ describe('reading the device calendar', () => {
     expect(events).toEqual([
       {
         id: 'e1',
+        calendarId: 'c1',
         title: 'Standup',
         startMs: Date.UTC(2026, 8, 11, 9, 0),
         endMs: Date.UTC(2026, 8, 11, 9, 15),
@@ -386,5 +389,68 @@ describe('which calendar a new event belongs to', () => {
     await seedCalendar('c2', '#10B981');
     await seedCalendar('c1', '#3B82F6');
     await expect(defaultCalendarId(db)).resolves.toBe('c1');
+  });
+});
+
+/** Per-calendar colour and visibility (FR-13), on the columns `0001_init.sql` already has. */
+describe('the calendars on this device', () => {
+  it('reads each replicated calendar, by name', async () => {
+    await seedCalendar('c2', '#10B981');
+    await db.execute('UPDATE calendar SET name = ?, visible = 0 WHERE id = ?', ['Work', 'c2']);
+    await seedCalendar('c1', '#3B82F6');
+
+    await expect(readCalendars(db)).resolves.toEqual([
+      { id: 'c1', name: 'Personal', colour: '#3B82F6', visible: true },
+      { id: 'c2', name: 'Work', colour: '#10B981', visible: false },
+    ]);
+  });
+
+  it('draws every event in the colour its calendar is changed to', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    await saveSyncedEvent(db, draft(), 'c1', 'Europe/Zagreb');
+
+    await updateSyncedCalendar(db, 'c1', { colour: '#10B981' });
+
+    expect((await readSyncedEvents(db)).events[0]?.colour).toBe('#10B981');
+  });
+
+  it('still reads a hidden calendar’s events, because their reminders still fire', async () => {
+    // Hiding changes what the board draws, not what the person is told (the owner's call,
+    // 2026-09-16). The views leave these out; the store and the reminder planner do not.
+    await seedCalendar('c1', '#3B82F6');
+    await saveSyncedEvent(db, draft(), 'c1', 'Europe/Zagreb');
+
+    await updateSyncedCalendar(db, 'c1', { visible: false });
+
+    expect((await readCalendars(db))[0]?.visible).toBe(false);
+    expect((await readSyncedEvents(db)).events.map((event) => event.calendarId)).toEqual(['c1']);
+  });
+
+  it('queues the change for the account, carrying the column it changed', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    // Seeding went through the same queue; a replicated row would not have.
+    await db.execute('DELETE FROM ps_crud');
+
+    await updateSyncedCalendar(db, 'c1', { visible: false });
+
+    const transaction = await db.getNextCrudTransaction();
+    expect(transaction?.crud).toHaveLength(1);
+    expect(transaction?.crud[0]).toMatchObject({
+      op: 'PATCH',
+      table: 'calendar',
+      id: 'c1',
+      opData: { visible: 0 },
+    });
+  });
+
+  it('leaves the other column alone when it changes one', async () => {
+    await seedCalendar('c1', '#10B981');
+
+    await updateSyncedCalendar(db, 'c1', { visible: false });
+    await updateSyncedCalendar(db, 'c1', { colour: '#F59E0B' });
+
+    await expect(readCalendars(db)).resolves.toEqual([
+      { id: 'c1', name: 'Personal', colour: '#F59E0B', visible: false },
+    ]);
   });
 });

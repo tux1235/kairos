@@ -17,7 +17,7 @@ import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider } from '@kairos/ui';
 import CalendarScreen from '../app/index';
-import SettingsScreen from '../app/settings';
+import CalendarSettings from '../app/settings/calendar';
 import { SettingsProvider } from '../src/calendar-settings';
 import { CalendarStoreProvider } from '../src/calendar-store';
 import { RemindersProvider } from '../src/reminder-scheduler';
@@ -84,7 +84,7 @@ function App({ screen: which = 'calendar' }: { screen?: 'calendar' | 'settings' 
               <SettingsProvider>
                 <CalendarStoreProvider>
                   <RemindersProvider>
-                    {which === 'calendar' ? <CalendarScreen /> : <SettingsScreen />}
+                    {which === 'calendar' ? <CalendarScreen /> : <CalendarSettings />}
                     <NoticeHost />
                   </RemindersProvider>
                 </CalendarStoreProvider>

@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EventEditor, SearchView, searchEvents } from '@kairos/ui';
 import type { EventDraft, OccurrenceScope, SearchableEvent } from '@kairos/ui';
 import { useHomeTimeZone } from '../src/home-time-zone';
-import { useCalendarStore } from '../src/calendar-store';
+import { shownEvents, useCalendarStore } from '../src/calendar-store';
 import { useSettings } from '../src/calendar-settings';
 import { useReminders } from '../src/reminder-scheduler';
 import {
@@ -55,11 +55,14 @@ export default function SearchScreen() {
   const results = useMemo(
     () =>
       searchEvents(
-        store.events.map((event) => nextOccurrence(event, now, homeTimeZone)),
+        // A hidden calendar's events are left out of search as they are out of the views (FR-13).
+        shownEvents(store.events, store.calendars).map((event) =>
+          nextOccurrence(event, now, homeTimeZone),
+        ),
         query,
         now,
       ),
-    [store.events, query, now, homeTimeZone],
+    [store.events, store.calendars, query, now, homeTimeZone],
   );
 
   return (
