@@ -14,6 +14,7 @@ import type { AbstractPowerSyncDatabase } from '@powersync/react-native';
 import type { Calendar, StoredEvent } from '../calendar-store';
 import type { CancelledRow, EventRow } from './mapping';
 import {
+  boardInstant,
   exdatesByEvent,
   formatInstant,
   parseAlerts,
@@ -42,9 +43,13 @@ export interface SyncedRead {
 /**
  * Every event on this device, in the order the board wants them.
  *
- * The calendar is joined **left**, deliberately — see `UNREPLICATED_COLOUR`.
+ * The calendar is joined **left**, deliberately — see `UNREPLICATED_COLOUR`. `homeZone` is the zone the
+ * board is drawn in; an all-day event's dates, and its cancelled ones, are read in its own (ADR-008).
  */
-export async function readSyncedEvents(db: AbstractPowerSyncDatabase): Promise<SyncedRead> {
+export async function readSyncedEvents(
+  db: AbstractPowerSyncDatabase,
+  homeZone: string,
+): Promise<SyncedRead> {
   const rows = await db.getAll<EventRow & { calendar_colour: string | null }>(
     `SELECT event.*, calendar.colour AS calendar_colour
        FROM event
@@ -63,8 +68,8 @@ export async function readSyncedEvents(db: AbstractPowerSyncDatabase): Promise<S
   const events: StoredEvent[] = [];
   let dropped = 0;
   for (const row of rows) {
-    const event = toStoredEvent(row, row.calendar_colour ?? UNREPLICATED_COLOUR);
-    const exdates = cancelled.get(row.id);
+    const event = toStoredEvent(row, row.calendar_colour ?? UNREPLICATED_COLOUR, homeZone);
+    const exdates = cancelled.get(row.id)?.map(boardInstant(row, homeZone));
     if (event === null) dropped += 1;
     else events.push(exdates === undefined ? event : { ...event, exdates });
   }
@@ -84,6 +89,10 @@ export async function readSyncedEvents(db: AbstractPowerSyncDatabase): Promise<S
  * calendar row, so the caller always passes the default calendar; writing it on an update would
  * move another calendar's event into the default one on every edit.
  *
+ * **`busy_status` is the same: set on a new event and never on an update.** A new all-day event
+ * is `free` and a timed one `busy` (ADR-008 decision 2), so a birthday does not block its day;
+ * after that it is the person's or the provider's, and a rename must not reset it.
+ *
  * `exdates`, when given, becomes the series' set of cancelled occurrences (#116); left out, the
  * `event_exception` rows are not touched, so an ordinary edit cannot undo a cancellation that
  * replicated in while the sheet was open.
@@ -102,8 +111,8 @@ export async function saveSyncedEvent(
     ]);
     if (existing === null) {
       await tx.execute(
-        `INSERT INTO event (id, calendar_id, title, start_utc, end_utc, tz, all_day, location, notes, rrule, alerts, alarm)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`,
+        `INSERT INTO event (id, calendar_id, title, start_utc, end_utc, tz, all_day, location, notes, rrule, alerts, alarm, busy_status)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         [
           row.id,
           row.calendar_id,
@@ -117,6 +126,7 @@ export async function saveSyncedEvent(
           row.rrule,
           row.alerts,
           row.alarm,
+          row.all_day === 1 ? 'free' : 'busy',
         ],
       );
     } else {

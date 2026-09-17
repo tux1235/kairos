@@ -239,6 +239,30 @@ describe('the calendar a signed-in device reads', () => {
     expect(store.events[0]?.exdates).toEqual([Date.UTC(2026, 8, 18, 9)]);
   });
 
+  it('puts an all-day event from another zone on its own date, in the account’s zone (ADR-008)', async () => {
+    await seedCalendar();
+    // Friday 11 September, all day, in Auckland: 12:00 UTC on the 10th to 12:00 UTC on the 11th.
+    await database.execute(
+      'INSERT INTO event (id, calendar_id, title, start_utc, end_utc, tz, all_day) VALUES (?,?,?,?,?,?,1)',
+      [
+        'e1',
+        USER.id,
+        'Birthday',
+        '2026-09-10T12:00:00Z',
+        '2026-09-11T12:00:00Z',
+        'Pacific/Auckland',
+      ],
+    );
+
+    await mount();
+
+    // Midnight to midnight on the 11th in the account's zone, Zagreb (+2).
+    expect(store.events[0]).toMatchObject({
+      startMs: Date.UTC(2026, 8, 10, 22),
+      endMs: Date.UTC(2026, 8, 11, 22),
+    });
+  });
+
   it('writes a new event into the database rather than into the blob', async () => {
     await seedCalendar();
     await mount();
