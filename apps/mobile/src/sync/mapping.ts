@@ -195,6 +195,39 @@ export function toOverride(
   return { at: readKey(at), patch };
 }
 
+/** Payload fields a provider may set that this client neither draws nor writes, so keeps. */
+const KEPT_PAYLOAD_FIELDS = ['url', 'busy_status'];
+
+/**
+ * A patch as the `override_payload` to write (`EventOverride`): only the fields it holds, in wire
+ * spelling. `previous` is the payload being replaced, whose `url` and `busy_status` are carried
+ * over rather than blanked — the same care `saveSyncedEvent` takes over `etag`. Its `tz` is not:
+ * the series is written in the home zone in the same save (`toEventWrite`), and so are these
+ * instants.
+ */
+export function toOverridePayload(patch: OccurrencePatch, previous: string | null): string {
+  const wire: Record<string, unknown> = {};
+  if (patch.title !== undefined) wire.title = patch.title;
+  if (patch.startMs !== undefined) wire.start_utc = formatInstant(patch.startMs);
+  if (patch.endMs !== undefined) wire.end_utc = formatInstant(patch.endMs);
+  if (patch.allDay !== undefined) wire.all_day = patch.allDay;
+  if (patch.location !== undefined) wire.location = patch.location;
+  if (patch.notes !== undefined) wire.notes = patch.notes;
+  if (patch.alerts !== undefined) wire.alerts = patch.alerts;
+  if (patch.alarm !== undefined) wire.alarm = patch.alarm;
+  try {
+    const old: unknown = previous === null ? null : JSON.parse(previous);
+    if (typeof old === 'object' && old !== null && !Array.isArray(old)) {
+      for (const field of KEPT_PAYLOAD_FIELDS) {
+        if (field in old) wire[field] = (old as Record<string, unknown>)[field];
+      }
+    }
+  } catch {
+    // An unreadable previous payload has nothing worth keeping.
+  }
+  return JSON.stringify(wire);
+}
+
 /** A cancelled `event_exception` row: which series, and which of its occurrences. */
 export interface CancelledRow {
   event_id: string | null;

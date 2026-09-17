@@ -408,13 +408,14 @@ describe('editing or deleting one occurrence', () => {
   /** The store as it would stand after a plan was applied to it. */
   function applied(stored: StoredEvent[], plan: ReturnType<typeof planSave>): StoredEvent[] {
     let next = stored.filter((it) => !plan.removes.includes(it.id));
-    plan.saves.forEach(({ draft, exdates }, index) => {
+    plan.saves.forEach(({ draft, exdates, overrides }, index) => {
       const id = draft.id ?? `new-${index}`;
       const existing = next.find((it) => it.id === id);
       const saved: StoredEvent = {
         ...draft,
         id,
         exdates: exdates ?? existing?.exdates ?? [],
+        overrides: overrides ?? existing?.overrides ?? [],
       };
       next =
         existing === undefined ? [...next, saved] : next.map((it) => (it.id === id ? saved : it));
@@ -469,27 +470,36 @@ describe('editing or deleting one occurrence', () => {
   });
 
   describe('saving', () => {
-    it('"this event" cancels the occurrence and saves the edit as an event of its own', () => {
+    it('"this event" saves what changed as an override on the series, and nothing else (ADR-008)', () => {
       const weekly = event({ rrule: 'FREQ=WEEKLY' });
       const opened = openedOn(weekly, MON_26_OCT);
       const edited = {
         ...opened.draft,
+        title: 'Standup, late',
         startMs: MON_26_OCT + HOUR,
         endMs: MON_26_OCT + 1.25 * HOUR,
       };
 
       const plan = planSave({ ...opened, draft: edited }, 'this', () => weekly, ZAGREB);
 
+      // One save, of the series as stored: no cancellation and no event of its own, so deleting
+      // the series takes this week with it.
       expect(plan.removes).toEqual([]);
+      expect(plan.saves).toHaveLength(1);
       expect(plan.saves[0]).toMatchObject({
-        draft: { id: 'standup', startMs: MON_19_OCT_0900, rrule: 'FREQ=WEEKLY' },
-        exdates: [MON_26_OCT],
+        draft: { id: 'standup', title: 'Standup', startMs: MON_19_OCT_0900, rrule: 'FREQ=WEEKLY' },
+        overrides: [
+          {
+            at: MON_26_OCT,
+            patch: {
+              title: 'Standup, late',
+              startMs: MON_26_OCT + HOUR,
+              endMs: MON_26_OCT + 1.25 * HOUR,
+            },
+          },
+        ],
       });
-      expect(plan.saves[1]?.draft).toMatchObject({
-        id: null,
-        startMs: MON_26_OCT + HOUR,
-        rrule: null,
-      });
+      expect(plan.saves[0]?.exdates).toBeUndefined();
       // Only the 26th moved, and every other Monday stayed at 09:00 on the wall.
       expect(starts(applied([weekly], plan))).toEqual([
         MON_19_OCT_0900,
@@ -497,6 +507,44 @@ describe('editing or deleting one occurrence', () => {
         MON_2_NOV,
         MON_9_NOV,
       ]);
+    });
+
+    it('"this event" again on a changed week replaces its change, and leaves other weeks alone', () => {
+      const weekly = event({
+        rrule: 'FREQ=WEEKLY',
+        overrides: [
+          { at: MON_26_OCT, patch: { title: 'Standup, late' } },
+          { at: MON_9_NOV, patch: { location: 'Room 9' } },
+        ],
+      });
+      const opened = openedOn(weekly, MON_26_OCT, { title: 'Standup, late' });
+      const edited = { ...opened.draft, title: 'Standup', notes: 'agenda first' };
+
+      const plan = planSave({ ...opened, draft: edited }, 'this', () => weekly, ZAGREB);
+
+      // The title is back to the series', so it is inherited again rather than stored twice.
+      expect(plan.saves[0]?.overrides).toEqual([
+        { at: MON_9_NOV, patch: { location: 'Room 9' } },
+        { at: MON_26_OCT, patch: { notes: 'agenda first' } },
+      ]);
+    });
+
+    it('"this event" that puts a week back as it was removes its override', () => {
+      const weekly = event({
+        rrule: 'FREQ=WEEKLY',
+        overrides: [{ at: MON_26_OCT, patch: { title: 'Standup, late' } }],
+      });
+      const opened = openedOn(weekly, MON_26_OCT, { title: 'Standup, late' });
+
+      const plan = planSave(
+        { ...opened, draft: { ...opened.draft, title: 'Standup' } },
+        'this',
+        () => weekly,
+        ZAGREB,
+      );
+
+      // An empty override is one `0005` refuses, and it would mean nothing anyway.
+      expect(plan.saves[0]?.overrides).toEqual([]);
     });
 
     it('"this and following" ends the series before the occurrence and starts a new one from it', () => {
@@ -615,6 +663,49 @@ describe('editing or deleting one occurrence', () => {
       });
     });
 
+    it('"this and following" takes the changed weeks after the split to the new series', () => {
+      const weekly = event({
+        rrule: 'FREQ=WEEKLY',
+        overrides: [
+          { at: MON_26_OCT, patch: { title: 'Before' } },
+          { at: MON_2_NOV, patch: { title: 'The one opened' } },
+          { at: MON_9_NOV, patch: { title: 'After' } },
+        ],
+      });
+      const opened = openedOn(weekly, MON_2_NOV, { title: 'The one opened' });
+      const edited = { ...opened.draft, startMs: MON_2_NOV + HOUR, endMs: MON_2_NOV + 1.25 * HOUR };
+
+      const plan = planSave({ ...opened, draft: edited }, 'following', () => weekly, ZAGREB);
+
+      expect(plan.saves[0]?.overrides).toEqual([{ at: MON_26_OCT, patch: { title: 'Before' } }]);
+      // Keyed where the new series puts that week; the opened week's own change is the edit now.
+      expect(plan.saves[1]?.overrides).toEqual([
+        { at: MON_9_NOV + HOUR, patch: { title: 'After' } },
+      ]);
+    });
+
+    it('"all events" moves each changed week’s key with the series, so it still matches', () => {
+      const weekly = event({
+        rrule: 'FREQ=WEEKLY',
+        overrides: [{ at: MON_26_OCT, patch: { title: 'Standup, late' } }],
+      });
+      const opened = openedOn(weekly, MON_2_NOV);
+      const edited = { ...opened.draft, startMs: MON_2_NOV + HOUR, endMs: MON_2_NOV + 1.25 * HOUR };
+
+      const plan = planSave({ ...opened, draft: edited }, 'all', () => weekly, ZAGREB);
+
+      expect(plan.saves[0]?.overrides).toEqual([
+        { at: MON_26_OCT + HOUR, patch: { title: 'Standup, late' } },
+      ]);
+      const drawn = occurrencesIn(applied([weekly], plan), MON_19_OCT_0900, WINDOW_END, ZAGREB);
+      expect(drawn.map((it) => it.title)).toEqual([
+        'Standup',
+        'Standup, late',
+        'Standup',
+        'Standup',
+      ]);
+    });
+
     it('saves an event that does not repeat as it is', () => {
       const single = event();
       const opened = {
@@ -637,6 +728,29 @@ describe('editing or deleting one occurrence', () => {
 
       expect(plan.removes).toEqual([]);
       expect(starts(applied([weekly], plan))).toEqual([MON_19_OCT_0900, MON_2_NOV, MON_9_NOV]);
+    });
+
+    it('"this event" on a changed week cancels it and drops its change', () => {
+      // `0005`: a row is cancelled or changed, never both.
+      const changed = { ...weekly, overrides: [{ at: MON_26_OCT, patch: { title: 'Late' } }] };
+
+      const plan = planDelete(openedOn(changed, MON_26_OCT), 'this', () => changed);
+
+      expect(plan.saves[0]).toMatchObject({ exdates: [MON_26_OCT], overrides: [] });
+    });
+
+    it('"this and following" drops the changes from the split on', () => {
+      const changed = {
+        ...weekly,
+        overrides: [
+          { at: MON_26_OCT, patch: { title: 'Kept' } },
+          { at: MON_9_NOV, patch: { title: 'Gone' } },
+        ],
+      };
+
+      const plan = planDelete(openedOn(changed, MON_2_NOV), 'following', () => changed);
+
+      expect(plan.saves[0]?.overrides).toEqual([{ at: MON_26_OCT, patch: { title: 'Kept' } }]);
     });
 
     it('"this and following" ends the series before it', () => {

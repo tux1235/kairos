@@ -14,7 +14,7 @@
  * anything more would be a schema built for a sync engine that is not here yet (CLAUDE.md §7).
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import type { StoredEvent } from './calendar-store';
+import type { OccurrenceOverride, OccurrencePatch, StoredEvent } from './calendar-store';
 
 /**
  * The key carries the version, so a shape change is a new key rather than a migration.
@@ -122,17 +122,49 @@ function withAlertFields(event: StoredEvent): StoredEvent {
   // `rrule` (#115) is the third field to arrive after the key was minted; absent is a one-off.
   const rrule = typeof (event as { rrule?: unknown }).rrule === 'string' ? event.rrule : null;
   // `exdates` (#116) is the fourth, and stays absent where it was absent — absent means none.
-  const { exdates, ...rest } = event as StoredEvent & { exdates?: unknown };
+  // `overrides` (ADR-008) is the fifth, the same way.
+  const { exdates, overrides, ...rest } = event as StoredEvent & {
+    exdates?: unknown;
+    overrides?: unknown;
+  };
   const cancelled = Array.isArray(exdates)
     ? exdates.filter((start): start is number => Number.isFinite(start))
     : undefined;
+  const changed = Array.isArray(overrides) ? overrides.flatMap(readOverride) : undefined;
   return {
     ...rest,
     alerts,
     alarm: raw.alarm === true,
     rrule,
     ...(cancelled === undefined ? {} : { exdates: cancelled }),
+    ...(changed === undefined ? {} : { overrides: changed }),
   };
+}
+
+/**
+ * One stored override, or none when its key cannot be read. A field of the wrong type is dropped
+ * from the patch rather than losing the whole change — the same trade `alerts` makes above.
+ */
+function readOverride(value: unknown): OccurrenceOverride[] {
+  if (typeof value !== 'object' || value === null) return [];
+  const { at, patch } = value as { at?: unknown; patch?: unknown };
+  if (typeof at !== 'number' || !Number.isFinite(at)) return [];
+  const fields = (typeof patch === 'object' && patch !== null ? patch : {}) as Record<
+    string,
+    unknown
+  >;
+  const read: OccurrencePatch = {};
+  if (typeof fields.title === 'string') read.title = fields.title;
+  if (Number.isFinite(fields.startMs)) read.startMs = fields.startMs as number;
+  if (Number.isFinite(fields.endMs)) read.endMs = fields.endMs as number;
+  if (typeof fields.allDay === 'boolean') read.allDay = fields.allDay;
+  if (typeof fields.location === 'string') read.location = fields.location;
+  if (typeof fields.notes === 'string') read.notes = fields.notes;
+  if (Array.isArray(fields.alerts)) {
+    read.alerts = fields.alerts.filter((offset): offset is number => Number.isFinite(offset));
+  }
+  if (typeof fields.alarm === 'boolean') read.alarm = fields.alarm;
+  return [{ at, patch: read }];
 }
 
 /** The prefix on an id this client minted, as opposed to one that came from the seed. */

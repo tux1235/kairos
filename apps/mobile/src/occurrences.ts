@@ -16,7 +16,12 @@
 import { expandRecurrence, instantToZoned, parseRRule, zonedToInstant } from '@kairos/core';
 import { draftFromEvent } from '@kairos/ui';
 import type { EventDraft, GridEvent, OccurrenceScope } from '@kairos/ui';
-import type { CalendarStore, StoredEvent } from './calendar-store';
+import type {
+  CalendarStore,
+  OccurrenceOverride,
+  OccurrencePatch,
+  StoredEvent,
+} from './calendar-store';
 
 const DAY_MS = 86_400_000;
 
@@ -120,7 +125,8 @@ type Find = (id: string) => StoredEvent | undefined;
  * it should carry (`undefined` keeps what is stored), and ids to remove. Applied in that order.
  */
 export interface OccurrencePlan {
-  saves: { draft: EventDraft; exdates?: number[] }[];
+  /** `exdates` and `overrides` each replace the series' own when given, and keep them when not. */
+  saves: { draft: EventDraft; exdates?: number[]; overrides?: OccurrenceOverride[] }[];
   removes: string[];
 }
 
@@ -149,12 +155,14 @@ export function occurrenceScopes(
 /**
  * What Save stores, for an edit made on the occurrence `opened` was opened on (#116).
  *
- * - **This event** cancels the occurrence and saves the edit as an event of its own. It is not
- *   linked back to its series — the owner's call, so no `override_payload` shape has to be agreed
- *   first — so deleting the series later leaves it standing.
+ * - **This event** saves what the edit changed as an override on the series (ADR-008 decision 3):
+ *   only the fields that differ from the occurrence the rule makes, so a later edit to the series
+ *   still reaches the rest, and deleting the series takes it along. An edit that changes nothing
+ *   leaves no override.
  * - **This and following** ends the series just before the occurrence and starts a new one from
- *   the edit, which takes the cancellations after the split with it.
- * - **All events** moves the series by what the occurrence was moved by (`seriesDraft`).
+ *   the edit, which takes the cancellations and overrides after the split with it.
+ * - **All events** moves the series by what the occurrence was moved by (`seriesDraft`), and its
+ *   cancellations' and overrides' keys with it, so they still name their occurrences.
  */
 export function planSave(
   opened: OpenedEvent,
@@ -171,11 +179,19 @@ export function planSave(
   const shown = series.overrides?.find((it) => it.at === at)?.patch.startMs ?? at;
   const moved = draft.startMs - shown;
 
+  const overrides = series.overrides ?? [];
+  const keepOverrides = (list: OccurrenceOverride[]) =>
+    series.overrides === undefined && list.length === 0 ? {} : { overrides: list };
+
   if (scope === 'this') {
+    const others = overrides.filter((it) => it.at !== at);
+    const patch = changesFrom(occurrence({ ...series, overrides: [] }, at, timeZone), draft);
     return {
       saves: [
-        { draft: storedDraft(series), exdates: [...exdates, at] },
-        { draft: { ...draft, id: null, rrule: null }, exdates: [] },
+        {
+          draft: storedDraft(series),
+          overrides: Object.keys(patch).length === 0 ? others : [...others, { at, patch }],
+        },
       ],
       removes: [],
     };
@@ -188,6 +204,7 @@ export function planSave(
         {
           draft: { ...storedDraft(series), rrule: endedBefore(series.rrule, at) },
           exdates: exdates.filter((start) => start < at),
+          ...keepOverrides(overrides.filter((it) => it.at < at)),
         },
         {
           draft: {
@@ -207,6 +224,14 @@ export function planSave(
           exdates: sameRule
             ? exdates.filter((start) => start >= at).map((start) => start + moved)
             : [],
+          // The opened occurrence's own override is not carried: the edit is the new series now.
+          ...keepOverrides(
+            sameRule
+              ? overrides
+                  .filter((it) => it.at > at)
+                  .map((it) => ({ at: it.at + moved, patch: it.patch }))
+              : [],
+          ),
         },
       ],
       removes: [],
@@ -214,11 +239,38 @@ export function planSave(
   }
 
   const saved = seriesDraft(draft, shown, series);
-  // The series moved, so its cancellations move with it — left where they were, they would stop
-  // matching and every cancelled occurrence would come back.
-  if (moved === 0 || exdates.length === 0 || saved.rrule === null)
-    return { saves: [{ draft: saved }], removes: [] };
-  return { saves: [{ draft: saved, exdates: exdates.map((start) => start + moved) }], removes: [] };
+  // The series moved, so its cancellations and overrides move with it — left where they were,
+  // they would stop matching and every cancelled or changed occurrence would come back as generated.
+  if (moved === 0 || saved.rrule === null) return { saves: [{ draft: saved }], removes: [] };
+  return {
+    saves: [
+      {
+        draft: saved,
+        ...(exdates.length === 0 ? {} : { exdates: exdates.map((start) => start + moved) }),
+        ...(overrides.length === 0
+          ? {}
+          : { overrides: overrides.map((it) => ({ at: it.at + moved, patch: it.patch })) }),
+      },
+    ],
+    removes: [],
+  };
+}
+
+/**
+ * What `draft` changes about `generated`, the occurrence as its rule makes it: the fields an
+ * override holds (ADR-008). Location and notes are compared as the store saves them, trimmed.
+ */
+function changesFrom(generated: StoredEvent, draft: EventDraft): OccurrencePatch {
+  const patch: OccurrencePatch = {};
+  if (draft.title !== generated.title) patch.title = draft.title;
+  if (draft.startMs !== generated.startMs) patch.startMs = draft.startMs;
+  if (draft.endMs !== generated.endMs) patch.endMs = draft.endMs;
+  if (draft.allDay !== generated.allDay) patch.allDay = draft.allDay;
+  if (draft.location.trim() !== generated.location) patch.location = draft.location.trim();
+  if (draft.notes.trim() !== generated.notes) patch.notes = draft.notes.trim();
+  if (draft.alerts.join() !== generated.alerts.join()) patch.alerts = [...draft.alerts];
+  if (draft.alarm !== generated.alarm) patch.alarm = draft.alarm;
+  return patch;
 }
 
 /** Carry a plan out against the store: its saves, then its removals. */
@@ -226,7 +278,7 @@ export function applyPlan(
   store: { save: CalendarStore['save']; remove: CalendarStore['remove'] },
   plan: OccurrencePlan,
 ): void {
-  for (const { draft, exdates } of plan.saves) store.save(draft, exdates);
+  for (const { draft, exdates, overrides } of plan.saves) store.save(draft, exdates, overrides);
   for (const id of plan.removes) store.remove(id);
 }
 
@@ -242,9 +294,20 @@ export function planDelete(
     return { saves: [], removes: draft.id === null ? [] : [draft.id] };
   }
   const exdates = series.exdates ?? [];
+  const overrides = series.overrides;
 
   if (scope === 'this') {
-    return { saves: [{ draft: storedDraft(series), exdates: [...exdates, at] }], removes: [] };
+    return {
+      saves: [
+        {
+          draft: storedDraft(series),
+          exdates: [...exdates, at],
+          // `0005`: an occurrence is cancelled or changed, never both.
+          ...(overrides === undefined ? {} : { overrides: overrides.filter((it) => it.at !== at) }),
+        },
+      ],
+      removes: [],
+    };
   }
   if (scope === 'following' && at !== series.startMs) {
     return {
@@ -252,6 +315,7 @@ export function planDelete(
         {
           draft: { ...storedDraft(series), rrule: endedBefore(series.rrule, at) },
           exdates: exdates.filter((start) => start < at),
+          ...(overrides === undefined ? {} : { overrides: overrides.filter((it) => it.at < at) }),
         },
       ],
       removes: [],

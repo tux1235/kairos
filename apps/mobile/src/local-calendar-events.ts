@@ -17,7 +17,7 @@ import { toEvent } from '@kairos/ui';
 import type { EventDraft } from '@kairos/ui';
 import { useNotices } from './notices';
 import { localId, nextLocalCounter, readEvents, writeEvents } from './event-storage';
-import type { Calendar, CalendarStore, StoredEvent } from './calendar-store';
+import type { Calendar, CalendarStore, OccurrenceOverride, StoredEvent } from './calendar-store';
 
 /**
  * The client's events, on the device (FR-3, NFR-2).
@@ -92,7 +92,11 @@ export function useLocalCalendarEvents(): CalendarStore {
   );
 
   const save = useCallback(
-    (draft: EventDraft, exdates?: readonly number[]): StoredEvent => {
+    (
+      draft: EventDraft,
+      exdates?: readonly number[],
+      overrides?: readonly OccurrenceOverride[],
+    ): StoredEvent => {
       const id = draft.id ?? localId(nextCounter.current++);
       const saved: StoredEvent = {
         ...toEvent(draft, id),
@@ -104,9 +108,15 @@ export function useLocalCalendarEvents(): CalendarStore {
       };
       commit((current) => {
         const index = current.findIndex((event) => event.id === saved.id);
-        // An edit keeps the occurrences cancelled on the series unless it says otherwise (#116).
+        // An edit keeps the occurrences cancelled or changed on the series unless it says otherwise
+        // (#116, ADR-008).
         const kept = exdates ?? current[index]?.exdates;
-        const next = kept === undefined ? saved : { ...saved, exdates: [...kept] };
+        const changed = overrides ?? current[index]?.overrides;
+        const next = {
+          ...saved,
+          ...(kept === undefined ? {} : { exdates: [...kept] }),
+          ...(changed === undefined ? {} : { overrides: [...changed] }),
+        };
         if (index === -1) return [...current, next];
         return current.map((event, at) => (at === index ? next : event));
       });

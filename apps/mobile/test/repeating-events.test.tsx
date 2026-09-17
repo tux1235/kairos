@@ -129,9 +129,33 @@ describe('one week of a weekly event (#116)', () => {
     expect(lectures()).toHaveLength(0);
     nextWeek();
     expect(lectures()).toHaveLength(1);
-    expect(stored().find((event) => event.id === 'local-1')?.exdates).toEqual([
-      SERIES_START + WEEK,
+    // A change on the series (ADR-008), not a cancelled week plus an event of its own.
+    expect(stored()).toHaveLength(1);
+    expect(stored()[0]?.overrides).toEqual([
+      { at: SERIES_START + WEEK, patch: { title: 'Guest lecture' } },
     ]);
+  });
+
+  it('"this event" keeps its change across a relaunch, and goes when the series is deleted', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    nextWeek();
+    fireEvent.click(lectures()[0]!);
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Guest lecture' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save changes to, This event' }));
+
+    cleanup();
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    nextWeek();
+    const guest = screen.getAllByRole('button', { name: /^Guest lecture/ });
+    expect(guest).toHaveLength(1);
+
+    fireEvent.click(guest[0]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete, All events' }));
+
+    expect(stored()).toEqual([]);
+    expect(screen.queryAllByRole('button', { name: /^Guest lecture/ })).toHaveLength(0);
   });
 
   it('"this event" deletes only that week, and the choice survives a relaunch', async () => {

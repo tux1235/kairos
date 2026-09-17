@@ -102,9 +102,14 @@ export interface CalendarStore {
    * Returns the saved event, so a caller can keep editing the thing it just created.
    *
    * `exdates`, when given, replaces the event's cancelled occurrences; left out, they are kept as
-   * stored — an ordinary edit must not bring back an occurrence somebody cancelled.
+   * stored — an ordinary edit must not bring back an occurrence somebody cancelled. `overrides`
+   * is the same for the occurrences changed one at a time (ADR-008).
    */
-  save: (draft: EventDraft, exdates?: readonly number[]) => StoredEvent;
+  save: (
+    draft: EventDraft,
+    exdates?: readonly number[],
+    overrides?: readonly OccurrenceOverride[],
+  ) => StoredEvent;
   remove: (id: string) => void;
   /** Delete every event. Settings asks first (`ClearCalendarSheet`); this does not. */
   clear: () => void;

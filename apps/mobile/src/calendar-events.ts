@@ -22,7 +22,7 @@ import { randomUUID } from 'expo-crypto';
 import { SyncStreamConnectionMethod } from '@powersync/react-native';
 import { toEvent } from '@kairos/ui';
 import type { EventDraft } from '@kairos/ui';
-import type { Calendar, CalendarStore, StoredEvent } from './calendar-store';
+import type { Calendar, CalendarStore, OccurrenceOverride, StoredEvent } from './calendar-store';
 import { useLocalCalendarEvents } from './local-calendar-events';
 import { readEvents, writeEvents } from './event-storage';
 import { useAuth } from './auth/session';
@@ -247,7 +247,14 @@ export function useCalendarEvents(): CalendarStore {
         const stored = await readEvents();
         if (stored === null || stored.length === 0) return;
         for (const event of stored) {
-          await saveSyncedEvent(db, { ...event, id: randomUUID() }, calendarId, tz, event.exdates);
+          await saveSyncedEvent(
+            db,
+            { ...event, id: randomUUID() },
+            calendarId,
+            tz,
+            event.exdates,
+            event.overrides,
+          );
         }
         await writeEvents([]);
       } catch {
@@ -260,7 +267,11 @@ export function useCalendarEvents(): CalendarStore {
   }, [syncing, calendarId, tz]);
 
   const save = useCallback(
-    (draft: EventDraft, exdates?: readonly number[]): StoredEvent => {
+    (
+      draft: EventDraft,
+      exdates?: readonly number[],
+      overrides?: readonly OccurrenceOverride[],
+    ): StoredEvent => {
       const id = draft.id ?? randomUUID();
       const saved: StoredEvent = {
         ...toEvent(draft, id),
@@ -280,12 +291,17 @@ export function useCalendarEvents(): CalendarStore {
         if (current === null) return current;
         const index = current.findIndex((event) => event.id === saved.id);
         const kept = exdates ?? current[index]?.exdates;
-        const next = kept === undefined ? saved : { ...saved, exdates: [...kept] };
+        const changed = overrides ?? current[index]?.overrides;
+        const next = {
+          ...saved,
+          ...(kept === undefined ? {} : { exdates: [...kept] }),
+          ...(changed === undefined ? {} : { overrides: [...changed] }),
+        };
         if (index === -1) return [...current, next];
         return current.map((event, at) => (at === index ? next : event));
       });
       const write = (): Promise<boolean> =>
-        saveSyncedEvent(powerSync(), saved, calendarId, tz, exdates).then(
+        saveSyncedEvent(powerSync(), saved, calendarId, tz, exdates, overrides).then(
           () => true,
           () => false,
         );
