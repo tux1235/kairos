@@ -5,8 +5,8 @@
  * `packages/ui` proves the rows and their planes. What only exists here is the wiring: the
  * calendar's colour the sheet is handed for "put it back", the tags the calendar already uses, a
  * change to only the colour of one week that goes to the series without asking, and the rows
- * being **absent on an account's calendar** — `event` has no columns for either until #189 is
- * live, so offering them there would be offering something that does not reach the account.
+ * being drawn **on an account's calendar too** — `event` has `colour` and `tags` since `0006`
+ * (#189), so what is chosen there reaches the account rather than stopping at this phone.
  */
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -124,7 +124,7 @@ describe('on this device’s own calendar', () => {
 });
 
 describe('on an account’s calendar', () => {
-  it('draws neither row, since the account cannot keep them yet (#189)', async () => {
+  it('draws both rows, now that `event` has the columns (#189, 0006)', async () => {
     source.current = 'synced';
     seed([{ title: 'Paper 2' }]);
     await renderScreenReady(<CalendarScreen />, DESKTOP);
@@ -132,7 +132,20 @@ describe('on an account’s calendar', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Paper 2/ }));
 
     expect(screen.getByRole('button', { name: /^Alerts, / })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /^Colour, / })).toBeNull();
-    expect(screen.queryByRole('button', { name: /^Tags, / })).toBeNull();
+    expect(screen.getByRole('button', { name: /^Colour, / })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Tags, / })).toBeTruthy();
+  });
+
+  it('saves a colour chosen there, the same as on this device’s own calendar', async () => {
+    source.current = 'synced';
+    seed([{ title: 'Paper 2' }]);
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    fireEvent.click(screen.getByRole('button', { name: /^Paper 2/ }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Colour, Calendar colour' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Colour, Green' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(stored()[0]).toMatchObject({ ownColour: GREEN });
   });
 });

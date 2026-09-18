@@ -102,7 +102,7 @@ describe('reading the device calendar', () => {
         startMs: Date.UTC(2026, 8, 11, 9, 0),
         endMs: Date.UTC(2026, 8, 11, 9, 15),
         allDay: false,
-        // The owning calendar's colour, not the event's — 0001 puts colour on the calendar.
+        // The owning calendar's, this event not having chosen a colour of its own (ADR-010).
         colour: '#10B981',
         location: 'Kitchen',
         notes: 'bring the board',
@@ -133,6 +133,56 @@ describe('reading the device calendar', () => {
 
     expect(events[0]?.alerts).toEqual([10, 60]);
     expect(events[0]?.alarm).toBe(true);
+  });
+
+  it("carries the event's own colour and tags from the row (ADR-010)", async () => {
+    await seedCalendar('c1', '#3B82F6');
+    // `text[]` replicates as JSON text, the way `alerts` does; `event.colour` and the calendar's
+    // are two different columns, and the join has to keep them apart.
+    await seedEvent({
+      id: 'e1',
+      calendar_id: 'c1',
+      title: 'Revision',
+      start_utc: '2026-09-11T09:00:00Z',
+      end_utc: '2026-09-11T10:00:00Z',
+      tz: 'Europe/Zagreb',
+      colour: '#16A34A',
+      tags: '["Exam","Maths"]',
+    });
+
+    const { events } = await readSyncedEvents(db, 'Europe/Zagreb');
+
+    expect(events[0]?.ownColour).toBe('#16A34A');
+    expect(events[0]?.tags).toEqual(['Exam', 'Maths']);
+    // Drawn in its own colour, not the calendar's it belongs to.
+    expect(events[0]?.colour).toBe('#16A34A');
+  });
+
+  it("draws each event in its own colour, and the rest in their calendar's (ADR-010)", async () => {
+    // The bug this is here for: a coloured event read back in its calendar's colour instead,
+    // so a colour set on one phone was in the editor on the other but never on the board.
+    await seedCalendar('c1', '#3B82F6');
+    for (const [id, colour] of [
+      ['own', '#16A34A'],
+      ['inherits', null],
+    ] as const) {
+      await seedEvent({
+        id,
+        calendar_id: 'c1',
+        title: id,
+        start_utc: '2026-09-11T09:00:00Z',
+        end_utc: '2026-09-11T10:00:00Z',
+        tz: 'Europe/Zagreb',
+        colour,
+      });
+    }
+
+    const { events } = await readSyncedEvents(db, 'Europe/Zagreb');
+
+    expect(events.map((it) => [it.id, it.colour])).toEqual([
+      ['own', '#16A34A'],
+      ['inherits', '#3B82F6'],
+    ]);
   });
 
   it('keeps an event whose calendar has not replicated yet, rather than hiding it', async () => {
@@ -357,6 +407,43 @@ describe('writing to the device calendar', () => {
     // Through the upload queue, which a local-only table never entered — the whole point of 0005.
     const queued = await db.getAll<{ data: string }>('SELECT data FROM ps_crud');
     expect(queued.some((it) => it.data.includes('"alerts":"[15,60]"'))).toBe(true);
+  });
+
+  it('writes the colour and tags onto the row, so they reach the account (ADR-010)', async () => {
+    await seedCalendar('c1', '#3B82F6');
+
+    await saveSyncedEvent(
+      db,
+      draft({ ownColour: '#16A34A', tags: ['Exam', 'Maths'] }),
+      'c1',
+      'Europe/Zagreb',
+    );
+
+    const row = await db.get<{ colour: string; tags: string }>(
+      'SELECT colour, tags FROM event WHERE id = ?',
+      ['e1'],
+    );
+    expect(row).toEqual({ colour: '#16A34A', tags: '["Exam","Maths"]' });
+    const queued = await db.getAll<{ data: string }>('SELECT data FROM ps_crud');
+    expect(queued.some((it) => it.data.includes('"colour":"#16A34A"'))).toBe(true);
+  });
+
+  it('takes a colour and tags away on an edit that clears them', async () => {
+    // The insert and the update name their columns separately, so a column added to one and not
+    // the other looks right until somebody edits the event.
+    await seedCalendar('c1', '#3B82F6');
+
+    await saveSyncedEvent(
+      db,
+      draft({ ownColour: '#16A34A', tags: ['Exam'] }),
+      'c1',
+      'Europe/Zagreb',
+    );
+    await saveSyncedEvent(db, draft({ ownColour: null, tags: [] }), 'c1', 'Europe/Zagreb');
+
+    const { events } = await readSyncedEvents(db, 'Europe/Zagreb');
+    expect(events[0]?.ownColour).toBeNull();
+    expect(events[0]?.tags).toEqual([]);
   });
 
   it('clears reminders on an edit that takes them away', async () => {

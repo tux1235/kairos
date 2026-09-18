@@ -253,3 +253,35 @@ describe('event identity, colour and tags (0006, ADR-009/ADR-010)', () => {
     expect(sql).toMatch(/array_position\(tags, ''\) is null/);
   });
 });
+
+describe('Google connection addressing and sync state (0007, #157)', () => {
+  const sql = read('0007_google_connection.sql').toLowerCase();
+
+  it('adds a nullable provider_calendar_id, sync_token and pushed_at to calendar', () => {
+    expect(sql).toMatch(/alter table calendar\s+add column provider_calendar_id text,/);
+    expect(sql).toMatch(/add column sync_token\s+text,/);
+    expect(sql).toMatch(/add column pushed_at\s+timestamptz;/);
+  });
+
+  it('adds a before-update trigger that keeps event.updated_at current', () => {
+    expect(sql).toMatch(/create or replace function set_updated_at\(\)/);
+    expect(sql).toMatch(/new\.updated_at = now\(\);/);
+    expect(sql).toMatch(/create trigger event_set_updated_at\s+before update on event/);
+  });
+
+  it('adds a nullable provider_event_id to event, distinct from uid', () => {
+    expect(sql).toMatch(/alter table event\s+add column provider_event_id text;/);
+  });
+
+  it('uniquely indexes provider_calendar_id per connection, only when set', () => {
+    expect(sql).toMatch(/create unique index calendar_provider_calendar_id_idx/);
+    expect(sql).toMatch(/on calendar \(account_connection_id, provider_calendar_id\)/);
+    expect(sql).toMatch(/where provider_calendar_id is not null/);
+  });
+
+  it('uniquely indexes provider_event_id per calendar, only when set', () => {
+    expect(sql).toMatch(/create unique index event_provider_event_id_idx/);
+    expect(sql).toMatch(/on event \(calendar_id, provider_event_id\)/);
+    expect(sql).toMatch(/where provider_event_id is not null/);
+  });
+});

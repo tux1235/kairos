@@ -8,7 +8,7 @@
 > **It records _state_, not history.** Git holds the history. **Do not add a session block on
 > top — edit the sections below to say what is true now**, and delete a section the moment it
 > stops being true. Everything above `# Reference` stays under ~150 lines (CLAUDE.md §0).
-> Last pruned: 2026-09-16 (the P2 → P3 boundary).
+> Last pruned: 2026-09-18 (still over the ~150-line budget — a real prune is due).
 
 ---
 
@@ -31,24 +31,19 @@ to pick up `main`). iOS: TestFlight build 13 (`0848f658`, at `82d7f66`) predates
 removal, the boxed text fields, Clear calendar, the year wheel and Change password — **the next iOS
 build waits until more P3 features have landed** (owner, 2026-09-16; #163).
 
-**Carried over from P2 (none gated the exit):**
-
-- **`0001`–`0004` are now all recorded in `schema_migrations`** — Dev A ran the backfill live
-  2026-09-17 (#162, `DATABASE_URL` session pooler); no migration SQL ran, all four were already
-  live. `migrate:status` should report no drift.
-- The owner's doubled account was emptied with Clear calendar (#144); the cause, the demo calendar
-  being handed over on sign-in, is fixed (#143).
-- ADR-002's amendment (the store/AsyncStorage split, #69) is proposed, not signed.
+**Carried over from P2 (none gated the exit):** ADR-002's amendment (the store/AsyncStorage split,
+#69) is proposed, not signed. Every migration through `0005` is recorded in `schema_migrations`
+(#162's backfill, 2026-09-17), and `0006` with them since 2026-09-18, so `migrate:status` should report no drift.
 
 ---
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Blocked by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| ---------- | ----- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 done.** Six views, editor, search, reminders and alarm, settings (incl. Clear calendar), offline and sync, auth (link, code, Google, password), through Impeccable (DESIGN.md). **P3: #164 started** — per-calendar colour and visibility in the store, sync and views; Settings split into four section screens; the calendar list and colour sheet in Settings' Calendar screen. Per-calendar half done.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | **#153 is done** — the four ADR-008 client criteria merged (#184, #185, #186 and the "This event" override), and the two-phone check passed on 2026-09-17 (an Android phone and a `kairos-pixel-7` emulator, one account). The per-event half of #164 is signed off (ADR-010); #189 (migration, Dev B) and #188 (contract, Dev C) are both merged, so the synced store's own colour/tags reads and writes are unblocked — not yet picked up by a session. Apple Sign-In has a declared capability and no handler. |
-| Platform   | Dev B | **P2 done.** Schema `0001`–`0006` live with RLS; PowerSync live over WebSocket; `/v1/me`; ICS codecs and endpoints (#61, #70); `has_password()` (`0004`, live 2026-09-16). **`0005`** (alerts/alarm, [PR #178](https://github.com/tux1235/kairos/pull/178)) **and `0006`** (`uid`/`colour`/`tags`, [PR #198](https://github.com/tux1235/kairos/pull/198)) are both merged; [PR #197](https://github.com/tux1235/kairos/pull/197) (alerts/alarm REST wiring + VALARM round-trip) is merged too. **2026-09-18: #157 (Google Calendar two-way sync)** — the OAuth-app/test-account blocker is gone, split three ways mirroring the ADR-008 lineage: [PR #203](https://github.com/tux1235/kairos/pull/203) (migration `0007`, frozen), [PR #204](https://github.com/tux1235/kairos/pull/204) (contract `/v1/connections*`, frozen), [PR #206](https://github.com/tux1235/kairos/pull/206) (the wiring). Series masters only; single-occurrence exceptions counted and left alone, split to **#205**. `google-client.ts` is unverified against a live account. | Branch protection needs a paid GitHub plan; the Google Cloud project may move to a company account (a migration, not a blocker). [PR #203](https://github.com/tux1235/kairos/pull/203) and [PR #204](https://github.com/tux1235/kairos/pull/204) need all three signatures; [PR #206](https://github.com/tux1235/kairos/pull/206) needs one review and functionally waits on both landing.                                                                                                                        |
-| Scheduling | Dev C | **P2 done**, test-first and fully covered: conflict detection, free/busy, the FR-12 parser. `detectConflicts` surfaces in P3 (conflict banners), `computeBusyIntervals` feeds the solver in P4 (#31). **P3 backlog merged 2026-09-17:** ADR-008 in `openapi.yaml` (#172, alerts/alarm, `EventOverride`, the all-day rule); free/busy reads `busyStatus`, all-day included (#173); ADR-009 and `groupByUid`, UID as the cross-provider identity (#174); `detectSeriesConflicts`, RRULE-aware conflicts for #165's banners (#175); ADR-010's `colour`/`tags` on `Event`/`EventInput`/`EventPatch`, `EventOverride` untouched (#188, [PR #194](https://github.com/tux1235/kairos/pull/194)) — #189 (Dev B) merged on top of it, both now unblocking #164's synced-store half (Dev A).                                                                                                                                                                                                                                                                        | Nothing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Stream     | Owner | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | Blocked by                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Client     | Dev A | **P2 done.** Six views, editor, search, reminders and alarm, settings (incl. Clear calendar), offline and sync, auth (link, code, Google, password), through Impeccable (DESIGN.md). **P3: #164 closed 2026-09-18** — FR-13 whole: per-calendar colour and visibility, the Settings split into four sections, and per-event colour and tags in the editor, the views, search and sync. **#165 is next**, and most of what is left on it waits on #157.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | **#153 is done** — the four ADR-008 client criteria merged (#184, #185, #186 and the "This event" override), and the two-phone check passed on 2026-09-17 (an Android phone and a `kairos-pixel-7` emulator, one account). **#164's device pass passed on both devices, 2026-09-18** (owner; phone + `kairos-pixel-7`, one account). It found one bug, fixed in #202: colour and tags synced and showed in the editor on both devices, but the board drew every event in its calendar's colour — `toStoredEvent` read the calendar's into `colour` instead of letting an own colour replace it, against the `ownColour ?? calendarColour` the editor and the local store both keep. Apple Sign-In has a declared capability and no handler. |
+| Platform   | Dev B | **P2 done.** Schema `0001`–`0007` live with RLS; PowerSync live over WebSocket; `/v1/me`; ICS codecs and endpoints (#61, #70); `has_password()` (`0004`, live 2026-09-16). `0005` (alerts/alarm) applied by Dev A 2026-09-17 ([PR #178](https://github.com/tux1235/kairos/pull/178)); `0006` (`uid`/`colour`/`tags`, ADR-009/ADR-010) applied by Dev A 2026-09-18 ([PR #198](https://github.com/tux1235/kairos/pull/198), #189 — merged with no review recorded on the PR, see Open decisions); `migrate:status` reports nothing pending. [PR #197](https://github.com/tux1235/kairos/pull/197) (alerts/alarm REST wiring + VALARM round-trip) merged 2026-09-18, also with no review recorded. **#157 (Google Calendar two-way sync) — the OAuth-app/test-account blocker is gone.** Split three ways mirroring the ADR-008 lineage: **`0007_google_connection.sql`** ([PR #203](https://github.com/tux1235/kairos/pull/203)) and the **`/v1/connections*` contract** ([PR #204](https://github.com/tux1235/kairos/pull/204)) are both merged; [PR #206](https://github.com/tux1235/kairos/pull/206) (OAuth flow, token encryption, `google-client.ts`, `google-sync.ts`'s pull/push, `sync-loop.ts`'s interval loop) is the remaining wiring PR. Series masters only — single-occurrence exceptions counted and left alone, split to **#205**. `google-client.ts`'s HTTP shapes are unverified against a live account. **The REST-layer `colour`/`tags` gap two sessions found independently today is still open** (Platform's next-issues list). | Branch protection needs a paid GitHub plan; the Google Cloud project may move to a company account (a migration, not a blocker). #157's two frozen-surface PRs are merged; [PR #206](https://github.com/tux1235/kairos/pull/206) needs one review.                                                                                                                                                                                             |
+| Scheduling | Dev C | **P2 done**, test-first and fully covered: conflict detection, free/busy, the FR-12 parser. `detectConflicts` surfaces in P3 (conflict banners), `computeBusyIntervals` feeds the solver in P4 (#31). **P3 backlog merged 2026-09-17:** ADR-008 in `openapi.yaml` (#172, alerts/alarm, `EventOverride`, the all-day rule); free/busy reads `busyStatus`, all-day included (#173); ADR-009 and `groupByUid`, UID as the cross-provider identity (#174); `detectSeriesConflicts`, RRULE-aware conflicts for #165's banners (#175); ADR-010's `colour`/`tags` on `Event`/`EventInput`/`EventPatch`, `EventOverride` untouched (#188, [PR #194](https://github.com/tux1235/kairos/pull/194)) — #189 (Dev B) merged on top of it; #164 (Dev A) closed 2026-09-18, using both.                                                                                                                                                                                                                                                                                                                                                                                                                                                    | Nothing.                                                                                                                                                                                                                                                                                                                                                                                                                                           |
 
 **Dev A = `matija-tusek`, Dev B = `marko-majstorovic`, Dev C = `ercegbojega`** (added as a
 collaborator on `tux1235/kairos`, 2026-09-16). **`tux1235`, the repo owner, is Dev A too** — the
@@ -69,31 +64,15 @@ to watch for on a manual merge. Worth a real review from both on the next frozen
 
 _All on GitHub (`phase:P3`, one `stream:` label each), created 2026-09-16._
 
-**ADR-008 comes first**, in this order — each a frozen surface, all three signatures:
-~~**#151** contract (Dev C)~~ merged (#172) → ~~**#152** `0005` (Dev B)~~ live (#178) → ~~**#153** client (Dev A)~~ done (two-phone check run 2026-09-17).
-
 **Client (Dev A)**
 
-1. **#164** — FR-13. Per-calendar colour and visibility: the store, sync and views are merged;
-   Settings is now an index of four sections (Calendar, Notifications, System, Account; sign-in
-   links land on `/settings/account`), and its Calendar screen lists the account's calendars with
-   a colour sheet (a fixed ten-colour palette) and a Show switch each. A hidden calendar leaves
-   the views and search, and its reminders still fire (owner, 2026-09-16). **Criterion 1 still
-   needs a phone:** change a colour on one device and see it on another. **Per-event colour and
-   tags are signed off** ([ADR-010](docs/adr/ADR-010-event-colour-and-tags.md); Dev B and Dev C
-   relayed by Dev A, 2026-09-17): a nullable `event.colour` hex from a fixed palette, and
-   `event.tags text[]`, neither in overrides. **On this device's own calendar it is built**
-   (through Impeccable): the editor's Colour row opens the palette with `Calendar colour` as its
-   zero, its Tags row a list of the tags already used plus a field for a new one; rows in search and
-   the agenda draw tags beside the place, every block and chip says them; search matches them; a
-   change to only the colour or tags of one week saves to the series without asking (owner,
-   2026-09-17). **Both rows are hidden on an account's calendar. Next:** #189 (migration, Dev B)
-   and #188 (contract, Dev C, [PR #194](https://github.com/tux1235/kairos/pull/194)) are both
-   merged, so nothing blocks the synced store reading and writing `colour`/`tags` any more — that
-   slice hasn't been picked up by a session yet. `packages/db`'s `EventStore` also has no
-   `colour`/`tags` on the REST side yet (found 2026-09-18, PROJECT.md's debt register).
-   Needs a phone look (Android dev build) — only the web target was looked at.
-2. **#165** — multi-account UI, sync status, conflict banners. **The conflict strip is merged**
+~~**#164**~~ **closed 2026-09-18** — FR-13's per-calendar and per-event colour and tags, verified
+on two devices (phone + `kairos-pixel-7`, one account). Its last criterion, colour mapped to each
+provider's own (ADR-010 decision 4), is **carried to #157 and #158** and recorded on both: there is
+no provider connected to map to yet. `packages/db`'s `EventStore` still has no `colour`/`tags` on
+the REST side (found independently by two sessions 2026-09-18; PROJECT.md's debt register).
+
+1. **#165** — multi-account UI, sync status, conflict banners. **The conflict strip is merged**
    (2026-09-17): the editor says what the event being edited overlaps, named with its time and
    following the wheels, from `detectConflicts` over the board's own occurrences — so a cancelled
    week is not reported and a week moved on to the hour is. **Left, and waiting on #157:** the
@@ -105,16 +84,18 @@ _All on GitHub (`phase:P3`, one `stream:` label each), created 2026-09-16._
 **Platform (Dev B)**
 
 1. **#157** — Google two-way sync. **Series masters built 2026-09-18**, split three ways (the
-   ADR-008 lineage's own pattern): [PR #203](https://github.com/tux1235/kairos/pull/203)
-   (migration `0007` — `provider_calendar_id`/`sync_token`/`pushed_at` on `calendar`,
-   `provider_event_id` on `event`), [PR #204](https://github.com/tux1235/kairos/pull/204)
-   (contract — `/v1/connections*`), [PR #206](https://github.com/tux1235/kairos/pull/206) (OAuth
-   connect flow, encrypted token storage, `google-client.ts`, `google-sync.ts`'s pull/push,
-   `sync-loop.ts`'s interval loop). All three are open, none merged (frozen surfaces need all
-   three signatures; the wiring waits on both). **Single-occurrence exceptions are out of scope
-   here** — counted and left alone, split to **#205**, which needs its own `event_exception` data
-   layer first (the same gap #159's override half already hit). `google-client.ts`'s HTTP shapes
-   are unverified against a live account — next step is the user's own OAuth app + test account.
+   ADR-008 lineage's own pattern): **`0007_google_connection.sql`** ([PR #203](https://github.com/tux1235/kairos/pull/203) —
+   `provider_calendar_id`/`sync_token`/`pushed_at` on `calendar`, `provider_event_id` on `event`)
+   and the **`/v1/connections*` contract** ([PR #204](https://github.com/tux1235/kairos/pull/204))
+   are both merged; [PR #206](https://github.com/tux1235/kairos/pull/206) (OAuth connect flow,
+   encrypted token storage, `google-client.ts`, `google-sync.ts`'s pull/push, `sync-loop.ts`'s
+   interval loop) is the remaining wiring PR, needs one review. **Single-occurrence exceptions are
+   out of scope here** — counted and left alone, split to **#205**, which needs its own
+   `event_exception` data layer first (the same gap #159's override half already hit).
+   `google-client.ts`'s HTTP shapes are unverified against a live account — next step is the
+   user's own OAuth app + test account. `uid` still has no index — fine for #157's own per-calendar
+   lookups (it scans one calendar's already-fetched rows, not a global query), but worth revisiting
+   if a future cross-calendar dedup needs one.
 2. **#205** — the `event_exception` data layer (store + REST) #157's exceptions and #159's
    overrides both need, then the Google `instances()` mapping on top of it.
 3. **#159** — ICS `VALARM` and overrides. **VALARM half done, [PR #197](https://github.com/tux1235/kairos/pull/197),
@@ -122,6 +103,15 @@ _All on GitHub (`phase:P3`, one `stream:` label each), created 2026-09-16._
    RECURRENCE-ID/override half waits on #205** for the same `event_exception` data layer. Then
    **#158** (Outlook, iCloud), **#160** (ICS feeds), **#161** (iTIP). API types from
    `openapi.yaml` still need an issue.
+4. **The `colour`/`tags` REST-layer gap `0006` left open** (found independently by two sessions
+   2026-09-18, reviewing #198 and adding #157's `uid`). `EVENT_COLUMNS`, `EventInput`/
+   `StoredEvent` and `POST`/`PATCH /v1/events` still don't carry `colour`/`tags` — #188's contract
+   is still untrue there, the same way `alerts` was until #197. Wiring them needs the checks
+   mirrored in `validateEventInput`/`validateEventPatch` as `isValidAlerts` mirrors `0005`'s —
+   otherwise `supabase-event-store.ts`'s blanket `23514 → invalid_range` answers
+   `PATCH {"colour":"green"}` with a start/end error, and `POST` 500s. **`ics-import.ts` no longer
+   discards the parsed `UID`** (#157/#206 picks up ADR-009 decision 2) — `ics-export.ts` still
+   derives one from `event.id` rather than persisting the stored `uid`; that half is still open.
 
 **Scheduling (Dev C)**
 
@@ -192,15 +182,17 @@ in the database — `alerts`/`alarm` on `event` with no null elements, and a che
 `event_exception` row is cancelled or carries a non-empty override object. Additive.
 `openapi.yaml` also gains ADR-010's `colour` (nullable hex) and `tags` (string array, default
 `[]`) on `Event`, `EventInput` and `EventPatch` — `EventOverride` untouched, decision 3 ([PR #194](https://github.com/tux1235/kairos/pull/194), #188;
-Dev A and Dev B relayed by the owner, merged 2026-09-17). `0006_event_uid_colour_tags.sql`
-(#189, [PR #198](https://github.com/tux1235/kairos/pull/198), merged 2026-09-18) is what makes
-`colour`/`tags` true in the database, plus `event.uid` (ADR-009's identity key — deliberately
-**not** on the contract, "not user-facing"). **Open, not yet merged:** `openapi.yaml` gains
-`AccountConnection` and `/v1/connections*` (#157, [PR #204](https://github.com/tux1235/kairos/pull/204));
-`0007_google_connection.sql` adds `calendar.provider_calendar_id`/`sync_token`/`pushed_at` and
-`event.provider_event_id` (#157, [PR #203](https://github.com/tux1235/kairos/pull/203)). Both
-need all three signatures (CLAUDE.md §2) and are not true in the database or the contract until
-then.
+Dev A and Dev B relayed by the owner, merged 2026-09-17). **`0006_event_uid_colour_tags.sql`
+([PR #198](https://github.com/tux1235/kairos/pull/198), #189; merged 2026-09-18, no review recorded
+on the PR) is what makes it true in the database** — `event.uid` (ADR-009 decision 2, nullable),
+`event.colour` with `calendar.colour`'s hex check, and `event.tags text[] not null default '{}'`
+refusing a null or empty element. Additive, and **applied live 2026-09-18.** The REST layer does
+not carry `colour`/`tags` yet (Platform's next-issues list). `openapi.yaml` also gains
+`AccountConnection` and `/v1/connections*` (#157, [PR #204](https://github.com/tux1235/kairos/pull/204),
+merged); `0007_google_connection.sql` adds `calendar.provider_calendar_id`/`sync_token`/
+`pushed_at` and `event.provider_event_id`, plus the `event_set_updated_at` trigger #157's push
+sweep needs (#157, [PR #203](https://github.com/tux1235/kairos/pull/203), merged) — not yet
+confirmed applied live (unlike `0006`, no `migrate:status` check recorded for it in this file yet).
 P2's, pruned at the boundary (details in each PR): `0002`/`0003` RLS and the
 participant trigger (#39, live), `openapi.yaml`'s event writes (#17, #38, #63), `GET /v1/me`
 (#57), the ICS endpoints (#70, merged unreviewed — see Open decisions), and

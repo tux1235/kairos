@@ -64,7 +64,9 @@ function isFatal(code: unknown): boolean {
  * PowerSync holds a Postgres array as JSON text, so `event.alerts` (`integer[]`, `0005`) is
  * `"[15,60]"` in the queue. PostgREST reads a JSON string for an array column as an array
  * literal, refuses that spelling with `22P02`, and a class-`22` refusal is retried rather than
- * discarded — the queue would stall behind it. It is the only array column this client writes.
+ * discarded — the queue would stall behind it. `event.tags` (`text[]`, `0006`) is the second such
+ * column, for the same reason: a Postgres array literal is braces, not brackets, so the JSON text
+ * is malformed either way.
  *
  * `event_exception.override_payload` (`jsonb`) is JSON text the same way, and worse sent as it
  * is: PostgREST stores a JSON string in a `jsonb` column as a string, `0005`'s check that the
@@ -72,7 +74,7 @@ function isFatal(code: unknown): boolean {
  */
 function toPostgres(data: Record<string, unknown> | undefined): Record<string, unknown> {
   const converted = { ...data };
-  for (const column of ['alerts', 'override_payload']) {
+  for (const column of ['alerts', 'tags', 'override_payload']) {
     const value = converted[column];
     if (typeof value === 'string') converted[column] = JSON.parse(value) as unknown;
   }

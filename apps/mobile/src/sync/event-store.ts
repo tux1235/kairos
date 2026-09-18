@@ -138,8 +138,8 @@ export async function saveSyncedEvent(
     ]);
     if (existing === null) {
       await tx.execute(
-        `INSERT INTO event (id, calendar_id, title, start_utc, end_utc, tz, all_day, location, notes, rrule, alerts, alarm, busy_status)
-         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+        `INSERT INTO event (id, calendar_id, title, start_utc, end_utc, tz, all_day, location, notes, rrule, alerts, alarm, colour, tags, busy_status)
+         VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
         [
           row.id,
           row.calendar_id,
@@ -153,6 +153,8 @@ export async function saveSyncedEvent(
           row.rrule,
           row.alerts,
           row.alarm,
+          row.colour,
+          row.tags,
           row.all_day === 1 ? 'free' : 'busy',
         ],
       );
@@ -160,7 +162,8 @@ export async function saveSyncedEvent(
       await tx.execute(
         `UPDATE event
             SET title = ?, start_utc = ?, end_utc = ?, tz = ?,
-                all_day = ?, location = ?, notes = ?, rrule = ?, alerts = ?, alarm = ?
+                all_day = ?, location = ?, notes = ?, rrule = ?, alerts = ?, alarm = ?,
+                colour = ?, tags = ?
           WHERE id = ?`,
         [
           row.title,
@@ -173,6 +176,8 @@ export async function saveSyncedEvent(
           row.rrule,
           row.alerts,
           row.alarm,
+          row.colour,
+          row.tags,
           row.id,
         ],
       );

@@ -11,6 +11,7 @@ import {
   formatInstant,
   parseAlerts,
   parseInstant,
+  parseTags,
   toEventWrite,
   toOverride,
   toOverridePayload,
@@ -87,6 +88,29 @@ describe('parseAlerts', () => {
   });
 });
 
+describe('parseTags', () => {
+  it('reads the array this app writes', () => {
+    expect(parseTags('["Exam","Maths"]')).toEqual(['Exam', 'Maths']);
+  });
+
+  it('is empty for nothing, malformed JSON and a non-array', () => {
+    expect(parseTags(null)).toEqual([]);
+    expect(parseTags('["Exam"')).toEqual([]);
+    expect(parseTags('{"a":1}')).toEqual([]);
+  });
+
+  it('drops entries that are not strings rather than the whole array', () => {
+    expect(parseTags('["Exam",7,null,"Maths"]')).toEqual(['Exam', 'Maths']);
+  });
+
+  it('keeps them the way an event keeps them, whatever wrote the row', () => {
+    // ADR-010 leaves trimmed, non-empty and unique-ignoring-case to the client and has the server
+    // refuse only a null or empty tag — so another client's row can hold spellings this board's
+    // own invariant does not allow, and reading is where they are made to hold.
+    expect(parseTags('["Exam "," exam","","Maths"]')).toEqual(['Exam', 'Maths']);
+  });
+});
+
 describe('toStoredEvent', () => {
   it('carries the row, reminders included, onto one event', () => {
     // `alerts` is `integer[]` in Postgres (0005), and PowerSync replicates an array as JSON text.
@@ -117,9 +141,37 @@ describe('toStoredEvent', () => {
     expect(toStoredEvent(row({ rrule: '' }), '#3B82F6', HOME)?.rrule).toBeNull();
   });
 
-  it('takes colour from the calendar, not the event', () => {
-    // 0001_init.sql puts colour on `calendar`; FR-4 colour-codes per calendar, not per event.
+  it('takes colour from the calendar when the event has not chosen its own', () => {
+    // 0001_init.sql puts colour on `calendar` and FR-4 colour-codes per calendar; ADR-010's
+    // per-event colour is the exception, and this row has not taken it.
     expect(toStoredEvent(row(), '#10B981', HOME)?.colour).toBe('#10B981');
+  });
+
+  it("carries the event's own colour and tags onto it (ADR-010, 0006)", () => {
+    // `tags` is `text[]` in Postgres, so it replicates as JSON text the way `alerts` does.
+    const event = toStoredEvent(
+      row({ colour: '#16A34A', tags: '["Exam","Maths"]' }),
+      '#3B82F6',
+      HOME,
+    );
+    expect(event?.ownColour).toBe('#16A34A');
+    expect(event?.tags).toEqual(['Exam', 'Maths']);
+  });
+
+  it("draws the event's own colour in place of its calendar's (ADR-010)", () => {
+    // **`colour` is what the board draws and an own colour replaces the calendar's** — the same
+    // `ownColour ?? calendarColour` the editor keeps (`EventEditor.tsx`) and the device's own
+    // calendar stores. Read the calendar's here and a coloured event is drawn in its calendar's
+    // colour on every device but the one that set it, which is the whole of FR-13's per-event half.
+    expect(toStoredEvent(row({ colour: '#16A34A' }), '#3B82F6', HOME)?.colour).toBe('#16A34A');
+    // And with no colour of its own, its calendar's, which is what `null` in the column means.
+    expect(toStoredEvent(row(), '#3B82F6', HOME)?.colour).toBe('#3B82F6');
+  });
+
+  it('has no own colour and no tags on a row that replicated before 0006', () => {
+    const event = toStoredEvent(row(), '#3B82F6', HOME);
+    expect(event?.ownColour).toBeNull();
+    expect(event?.tags).toEqual([]);
   });
 
   it('has no alerts and no alarm on a row that replicated before 0005', () => {
@@ -331,7 +383,19 @@ describe('toEventWrite', () => {
       // JSON text, the way PowerSync holds an array; `connector.ts` makes it one again on upload.
       alerts: '[15,60]',
       alarm: 1,
+      // No colour of its own means the calendar's, which is `null` in the column (ADR-010).
+      colour: null,
+      tags: '[]',
     });
+  });
+
+  it("writes the event's own colour and tags, which belong to the series (ADR-010)", () => {
+    const own = toEventWrite(
+      { ...event, ownColour: '#16A34A', tags: ['Exam', 'Maths'] },
+      'c1',
+      'Europe/Zagreb',
+    );
+    expect(own).toMatchObject({ colour: '#16A34A', tags: '["Exam","Maths"]' });
   });
 
   it('writes no column it does not own', () => {
@@ -345,12 +409,14 @@ describe('toEventWrite', () => {
       'alerts',
       'all_day',
       'calendar_id',
+      'colour',
       'end_utc',
       'id',
       'location',
       'notes',
       'rrule',
       'start_utc',
+      'tags',
       'title',
       'tz',
     ]);
@@ -361,5 +427,18 @@ describe('toEventWrite', () => {
     const back = toStoredEvent(write, '#3B82F6', HOME);
     // Plus the calendar it was written into, which the event read back belongs to.
     expect(back).toEqual({ ...event, calendarId: 'c1' });
+  });
+
+  it('survives a round trip carrying its own colour and tags (ADR-010)', () => {
+    // `colour` matches `ownColour` because that is what an event with its own colour looks like
+    // everywhere else — the editor writes both together (`ownColour ?? zeroColour`).
+    const own: StoredEvent = {
+      ...event,
+      ownColour: '#16A34A',
+      colour: '#16A34A',
+      tags: ['Exam', 'Maths'],
+    };
+    const write = toEventWrite(own, 'c1', 'Europe/Zagreb');
+    expect(toStoredEvent(write, '#3B82F6', HOME)).toEqual({ ...own, calendarId: 'c1' });
   });
 });

@@ -26,6 +26,7 @@ tags:
   - name: calendars
   - name: events
   - name: schedule-jobs
+  - name: connections
 
 paths:
   /health:
@@ -289,6 +290,139 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
 
+  /v1/connections:
+    get:
+      tags: [connections]
+      operationId: listConnections
+      summary: The caller's own external calendar connections (#157)
+      description: |
+        Never carries `tokens` or a provider sync token — `AccountConnection` only exposes what
+        the client needs to render a connection's own state (FR-2's account list, #165).
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/AccountConnection' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /v1/connections/google/start:
+    post:
+      tags: [connections]
+      operationId: startGoogleConnection
+      summary: Begin connecting a Google account (#157)
+      description: |
+        Returns the Google consent screen URL for the client to open; `state` binds the eventual
+        callback back to the caller so `GET /v1/connections/google/callback` knows whose
+        `account_connection` to upsert. No Kairos-side row is created by this call alone.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [url]
+                    properties:
+                      url: { type: string }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/connections/google/callback:
+    get:
+      tags: [connections]
+      operationId: googleConnectionCallback
+      summary: OAuth redirect target that finishes connecting a Google account (#157)
+      description: |
+        Exchanges `code` for tokens (encrypted at rest, SSD §12.2), upserts the caller's Google
+        `account_connection`, discovers their Google calendars and creates/updates a mirrored
+        `calendar` row (`source: google`) for each. A separate concern from Dev A's existing
+        Supabase sign-in callback — this connects a *calendar*, it does not sign anyone in.
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema: { type: string }
+        - name: state
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/AccountConnection' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /v1/connections/{id}:
+    delete:
+      tags: [connections]
+      operationId: deleteConnection
+      summary: Disconnect an external calendar account (#157)
+      description: Revokes the stored tokens' standing and marks the connection `revoked`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '204':
+          description: Disconnected
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /v1/connections/{id}/sync:
+    post:
+      tags: [connections]
+      operationId: syncConnection
+      summary: Run a pull-then-push sync for one connection's calendars now (#157)
+      description: |
+        Bearer-scoped, on demand — the same pull/push functions
+        (`services/integrations`'s `pullCalendar`/`pushCalendar`) the interval loop in
+        `services/api`'s `main.ts` calls automatically roughly every 30 seconds. Useful for
+        testing and for a client's own "sync now" affordance; not required for the automatic
+        loop to work.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [calendars]
+                    properties:
+                      calendars: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
 components:
   responses:
     BadRequest:
@@ -378,6 +512,23 @@ components:
         source:
           type: string
           enum: [local, google, microsoft, caldav]
+
+    AccountConnection:
+      description: |
+        Mirrors `account_connection` (0001_init.sql), minus `tokens` and the provider sync
+        state — never sent to the client (SSD §12.2), and not something a caller needs to render
+        an account list (#165) or a settings row.
+      type: object
+      required: [id, provider, status, created_at]
+      properties:
+        id: { type: string }
+        provider:
+          type: string
+          enum: [google, microsoft, caldav]
+        status:
+          type: string
+          enum: [active, reauth_required, revoked, error]
+        created_at: { type: string, format: date-time }
 
     Event:
       description: |
