@@ -70,6 +70,10 @@ const event = new Table(
     alerts: column.text,
     /** Postgres `boolean` → 0/1. Android-only in effect (ADR-008). */
     alarm: column.integer,
+    /** FR-13, ADR-010 (`0006`). The colour chosen for this event, or null for its calendar's. */
+    colour: column.text,
+    /** Postgres `text[]` → JSON array text, the way `alerts` arrives (ADR-010, `0006`). */
+    tags: column.text,
     created_at: column.text,
     updated_at: column.text,
   },

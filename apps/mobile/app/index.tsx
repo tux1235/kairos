@@ -350,9 +350,6 @@ export default function CalendarScreen() {
         notifying={reminders.permission}
         onAskedToBeTold={reminders.request}
         onOpenNotificationSettings={reminders.openNotificationSettings}
-        // An account's calendar cannot keep an event's own colour or tags until `event` has the
-        // columns (#189), so the rows are offered on this device's own calendar only (FR-13).
-        canColourAndTag={store.source === 'device'}
         calendarColour={NEW_EVENT_COLOUR}
         knownTags={knownTags}
         clashes={clashes}

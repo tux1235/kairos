@@ -135,6 +135,28 @@ describe('reading the device calendar', () => {
     expect(events[0]?.alarm).toBe(true);
   });
 
+  it("carries the event's own colour and tags from the row (ADR-010)", async () => {
+    await seedCalendar('c1', '#3B82F6');
+    // `text[]` replicates as JSON text, the way `alerts` does; `event.colour` and the calendar's
+    // are two different columns, and the join has to keep them apart.
+    await seedEvent({
+      id: 'e1',
+      calendar_id: 'c1',
+      title: 'Revision',
+      start_utc: '2026-09-11T09:00:00Z',
+      end_utc: '2026-09-11T10:00:00Z',
+      tz: 'Europe/Zagreb',
+      colour: '#16A34A',
+      tags: '["Exam","Maths"]',
+    });
+
+    const { events } = await readSyncedEvents(db, 'Europe/Zagreb');
+
+    expect(events[0]?.ownColour).toBe('#16A34A');
+    expect(events[0]?.tags).toEqual(['Exam', 'Maths']);
+    expect(events[0]?.colour).toBe('#3B82F6');
+  });
+
   it('keeps an event whose calendar has not replicated yet, rather than hiding it', async () => {
     // The two tables replicate independently, so an event can land a moment before its calendar.
     // A plain JOIN would make the event invisible until the calendar caught up — a calendar
@@ -357,6 +379,43 @@ describe('writing to the device calendar', () => {
     // Through the upload queue, which a local-only table never entered — the whole point of 0005.
     const queued = await db.getAll<{ data: string }>('SELECT data FROM ps_crud');
     expect(queued.some((it) => it.data.includes('"alerts":"[15,60]"'))).toBe(true);
+  });
+
+  it('writes the colour and tags onto the row, so they reach the account (ADR-010)', async () => {
+    await seedCalendar('c1', '#3B82F6');
+
+    await saveSyncedEvent(
+      db,
+      draft({ ownColour: '#16A34A', tags: ['Exam', 'Maths'] }),
+      'c1',
+      'Europe/Zagreb',
+    );
+
+    const row = await db.get<{ colour: string; tags: string }>(
+      'SELECT colour, tags FROM event WHERE id = ?',
+      ['e1'],
+    );
+    expect(row).toEqual({ colour: '#16A34A', tags: '["Exam","Maths"]' });
+    const queued = await db.getAll<{ data: string }>('SELECT data FROM ps_crud');
+    expect(queued.some((it) => it.data.includes('"colour":"#16A34A"'))).toBe(true);
+  });
+
+  it('takes a colour and tags away on an edit that clears them', async () => {
+    // The insert and the update name their columns separately, so a column added to one and not
+    // the other looks right until somebody edits the event.
+    await seedCalendar('c1', '#3B82F6');
+
+    await saveSyncedEvent(
+      db,
+      draft({ ownColour: '#16A34A', tags: ['Exam'] }),
+      'c1',
+      'Europe/Zagreb',
+    );
+    await saveSyncedEvent(db, draft({ ownColour: null, tags: [] }), 'c1', 'Europe/Zagreb');
+
+    const { events } = await readSyncedEvents(db, 'Europe/Zagreb');
+    expect(events[0]?.ownColour).toBeNull();
+    expect(events[0]?.tags).toEqual([]);
   });
 
   it('clears reminders on an edit that takes them away', async () => {

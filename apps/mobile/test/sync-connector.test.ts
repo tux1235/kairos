@@ -58,6 +58,25 @@ describe('uploading reminders', () => {
     expect(updated).toEqual({ alerts: [] });
   });
 
+  it("sends an event's tags as an array too, for the same reason (ADR-010, 0006)", async () => {
+    // `tags` is `text[]`, so it sits in the queue as JSON text exactly as `alerts` does, and a
+    // Postgres array literal is braces rather than brackets — sent as it is, it is malformed.
+    // `colour` is ordinary text and goes up untouched beside it.
+    const { upserted } = await upload({
+      op: UpdateType.PUT,
+      table: 'event',
+      id: 'e1',
+      opData: { title: 'Revision', colour: '#16A34A', tags: '["Exam","Maths"]' },
+    });
+
+    expect(upserted).toEqual({
+      id: 'e1',
+      title: 'Revision',
+      colour: '#16A34A',
+      tags: ['Exam', 'Maths'],
+    });
+  });
+
   it('sends an occurrence’s change as an object, not the JSON text the device holds', async () => {
     // Sent as a string, `jsonb` would store a JSON string, and `0005`'s check that the payload is
     // an object would refuse it — a 23514 the connector discards, losing the change.
