@@ -1,18 +1,20 @@
 import { View } from 'react-native';
 import { router } from 'expo-router';
-import { LinkList, formatWorkingHours, spacing, useTheme } from '@kairos/ui';
+import { LinkList, accountsReading, formatWorkingHours, spacing, useTheme } from '@kairos/ui';
 import { useSettings } from '../../src/calendar-settings';
 import { useReminders } from '../../src/reminder-scheduler';
 import { useHomeTimeZone } from '../../src/home-time-zone';
 import { useAuth } from '../../src/auth/session';
+import { useAccounts, type AccountsState } from '../../src/accounts';
 import { PERMISSION_READING, SettingsPage, WEEK_START_OPTIONS } from '../../src/settings-page';
 
 /**
- * The second destination of the shell: four sections, each a way in that reads where it stands.
+ * The second destination of the shell: five sections, each a way in that reads where it stands.
  *
  * **Settings outgrew one screen** (owner, 2026-09-16). Fourteen rows in six groups, with the
  * calendars list about to join them, is a screen nobody scans. So the rows are split by what they
- * are about, in the order a person comes looking: the calendar's own shape first, then what the
+ * are about, in the order a person comes looking: the calendar's own shape first, the accounts
+ * it mirrors beside it (#165), then what the
  * phone does when nobody is looking at the board, then the phone itself, and the account last —
  * nobody opens Settings twice to sign in.
  *
@@ -26,6 +28,7 @@ export default function SettingsIndex() {
   const reminders = useReminders();
   const homeTimeZone = useHomeTimeZone();
   const auth = useAuth();
+  const accounts = useAccounts();
 
   const weekStart = WEEK_START_OPTIONS.find((it) => it.value === settings.weekStartsOn)?.label;
 
@@ -39,6 +42,11 @@ export default function SettingsIndex() {
               label: 'Calendar',
               reading: `${weekStart} · ${formatWorkingHours(settings.workingHours)}`,
               onPress: () => router.push('/settings/calendar'),
+            },
+            {
+              label: 'Accounts',
+              reading: connectedReading(accounts.state, accounts.accounts),
+              onPress: () => router.push('/settings/accounts'),
             },
             {
               label: 'Notifications',
@@ -73,5 +81,25 @@ function accountReading(status: ReturnType<typeof useAuth>['status'], email: str
       return '';
     case 'signed-out':
       return 'Signed out';
+  }
+}
+
+/** The connected accounts in one reading, and a failed one named here before the section opens. */
+function connectedReading(
+  state: AccountsState,
+  accounts: ReturnType<typeof useAccounts>['accounts'],
+) {
+  switch (state) {
+    case 'ready':
+      return accountsReading(accounts);
+    case 'unreachable':
+      return 'Can’t check right now';
+    case 'signed-out':
+      return 'Sign in first';
+    case 'unavailable':
+    case 'unconfigured':
+      return 'Not in this build';
+    case 'loading':
+      return '';
   }
 }

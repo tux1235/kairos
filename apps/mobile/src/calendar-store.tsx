@@ -80,6 +80,8 @@ export interface Calendar {
   colour: string;
   /** Whether the views draw its events. Its reminders fire either way. */
   visible: boolean;
+  /** The connected account it mirrors (#165), absent for the account's own calendars. */
+  connectionId?: string;
 }
 
 /**
