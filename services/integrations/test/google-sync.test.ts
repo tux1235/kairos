@@ -1,0 +1,534 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createInMemoryEventStore, type SeedCalendar } from '@kairos/db';
+import {
+  isSingleOccurrenceException,
+  mapGoogleEventToInput,
+  mapStoredEventToGoogleWrite,
+  pullCalendar,
+  pushCalendar,
+  type PullSummary,
+} from '../src/google-sync.js';
+import type { GoogleEvent } from '../src/google-client.js';
+
+function jsonResponse(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const CAL_TZ = 'Europe/Zagreb';
+
+const syncCalendar = {
+  id: 'cal-1',
+  account_connection_id: 'conn-1',
+  provider_calendar_id: 'primary',
+  name: 'Work',
+  colour: '#10B981',
+  writable: true,
+  sync_token: null as string | null,
+  pushed_at: null as string | null,
+};
+
+const seedCalendars: SeedCalendar[] = [
+  {
+    id: 'cal-1',
+    owner_id: 'user-1',
+    source: 'google',
+    name: 'Work',
+    colour: '#10B981',
+    visible: true,
+    writable: true,
+  },
+];
+
+const timedGoogleEvent: GoogleEvent = {
+  id: 'g-1',
+  iCalUID: 'g-1@google.com',
+  etag: '"etag-1"',
+  status: 'confirmed',
+  summary: 'Standup',
+  location: 'Room 1',
+  description: 'Daily sync',
+  start: { dateTime: '2026-09-18T09:00:00+02:00', timeZone: CAL_TZ },
+  end: { dateTime: '2026-09-18T09:15:00+02:00', timeZone: CAL_TZ },
+};
+
+const allDayGoogleEvent: GoogleEvent = {
+  id: 'g-2',
+  iCalUID: 'g-2@google.com',
+  etag: '"etag-2"',
+  status: 'confirmed',
+  summary: 'Public holiday',
+  start: { date: '2026-11-01' },
+  end: { date: '2026-11-02' },
+};
+
+describe('mapGoogleEventToInput', () => {
+  it('maps a timed event, transparency opaque as busy', () => {
+    const input = mapGoogleEventToInput(timedGoogleEvent, 'cal-1', CAL_TZ);
+    expect(input).toMatchObject({
+      calendar_id: 'cal-1',
+      title: 'Standup',
+      location: 'Room 1',
+      notes: 'Daily sync',
+      all_day: false,
+      busy_status: 'busy',
+      uid: 'g-1@google.com',
+      rrule: null,
+    });
+    expect(input.start_utc).toBe('2026-09-18T07:00:00.000Z');
+  });
+
+  it('maps transparency: transparent to free', () => {
+    const input = mapGoogleEventToInput(
+      { ...timedGoogleEvent, transparency: 'transparent' },
+      'cal-1',
+      CAL_TZ,
+    );
+    expect(input.busy_status).toBe('free');
+  });
+
+  it('reads a bare date as local midnight in the calendar zone (ADR-008)', () => {
+    const input = mapGoogleEventToInput(allDayGoogleEvent, 'cal-1', CAL_TZ);
+    expect(input.all_day).toBe(true);
+    expect(input.tz).toBe(CAL_TZ);
+    // 1 Nov 2026 in Europe/Zagreb is CET (+1): local midnight is 31 Oct 23:00Z.
+    expect(input.start_utc).toBe('2026-10-31T23:00:00.000Z');
+    expect(input.end_utc).toBe('2026-11-01T23:00:00.000Z');
+  });
+
+  it('takes the first RRULE line and ignores EXRULE/RDATE', () => {
+    const input = mapGoogleEventToInput(
+      {
+        ...timedGoogleEvent,
+        recurrence: ['RRULE:FREQ=WEEKLY;BYDAY=MO', 'EXDATE:20261005T090000Z'],
+      },
+      'cal-1',
+      CAL_TZ,
+    );
+    expect(input.rrule).toBe('FREQ=WEEKLY;BYDAY=MO');
+  });
+
+  it('defaults a missing summary to an empty title', () => {
+    const input = mapGoogleEventToInput(
+      { ...timedGoogleEvent, summary: undefined },
+      'cal-1',
+      CAL_TZ,
+    );
+    expect(input.title).toBe('');
+  });
+});
+
+describe('mapStoredEventToGoogleWrite', () => {
+  it('maps a timed event back with its own tz', () => {
+    const write = mapStoredEventToGoogleWrite({
+      id: 'ev-1',
+      calendar_id: 'cal-1',
+      title: 'Standup',
+      start_utc: '2026-09-18T07:00:00.000Z',
+      end_utc: '2026-09-18T07:15:00.000Z',
+      tz: CAL_TZ,
+      all_day: false,
+      rrule: null,
+      location: null,
+      notes: null,
+      url: null,
+      busy_status: 'busy',
+      alerts: [],
+      alarm: false,
+    });
+    expect(write.start).toEqual({ dateTime: '2026-09-18T07:00:00.000Z', timeZone: CAL_TZ });
+    expect(write.transparency).toBe('opaque');
+  });
+
+  it('writes an all-day event as a bare date in its own tz', () => {
+    const write = mapStoredEventToGoogleWrite({
+      id: 'ev-2',
+      calendar_id: 'cal-1',
+      title: 'Holiday',
+      start_utc: '2026-10-31T23:00:00.000Z',
+      end_utc: '2026-11-01T23:00:00.000Z',
+      tz: CAL_TZ,
+      all_day: true,
+      rrule: null,
+      location: null,
+      notes: null,
+      url: null,
+      busy_status: 'free',
+      alerts: [],
+      alarm: false,
+    });
+    expect(write.start).toEqual({ date: '2026-11-01' });
+    expect(write.end).toEqual({ date: '2026-11-02' });
+    expect(write.transparency).toBe('transparent');
+  });
+});
+
+describe('isSingleOccurrenceException', () => {
+  it('is true only when recurringEventId is set', () => {
+    expect(isSingleOccurrenceException(timedGoogleEvent)).toBe(false);
+    expect(isSingleOccurrenceException({ ...timedGoogleEvent, recurringEventId: 'g-0' })).toBe(
+      true,
+    );
+  });
+});
+
+describe('pullCalendar', () => {
+  it('creates local rows for new masters and persists the sync token', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse(200, { items: [timedGoogleEvent], nextSyncToken: 'sync-1' }),
+        ),
+    );
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    const onSyncToken = vi.fn().mockResolvedValue(undefined);
+
+    const summary = await pullCalendar('access-1', syncCalendar, CAL_TZ, eventStore, onSyncToken);
+    expect(summary).toEqual<PullSummary>({
+      created: 1,
+      updated: 0,
+      deleted: 0,
+      skippedInstances: 0,
+    });
+    expect(onSyncToken).toHaveBeenCalledWith('sync-1');
+
+    const events = await eventStore.listEvents({
+      from: '2026-01-01T00:00:00Z',
+      to: '2027-01-01T00:00:00Z',
+      calendarId: 'cal-1',
+    });
+    expect(events).toHaveLength(1);
+    expect(events[0]).toMatchObject({
+      title: 'Standup',
+      uid: 'g-1@google.com',
+      provider_event_id: 'g-1',
+      etag: '"etag-1"',
+    });
+  });
+
+  it('skips a single-occurrence exception rather than mapping it', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse(200, {
+          items: [{ ...timedGoogleEvent, id: 'g-instance', recurringEventId: 'g-1' }],
+          nextSyncToken: 'sync-1',
+        }),
+      ),
+    );
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    const summary = await pullCalendar('access-1', syncCalendar, CAL_TZ, eventStore, vi.fn());
+    expect(summary).toEqual<PullSummary>({
+      created: 0,
+      updated: 0,
+      deleted: 0,
+      skippedInstances: 1,
+    });
+  });
+
+  it('updates the linked local row on a second sync of the same event', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse(200, { items: [timedGoogleEvent], nextSyncToken: 'sync-1' }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(200, {
+          items: [{ ...timedGoogleEvent, summary: 'Standup (renamed)', etag: '"etag-2"' }],
+          nextSyncToken: 'sync-2',
+        }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+
+    await pullCalendar('access-1', syncCalendar, CAL_TZ, eventStore, vi.fn());
+    const second = await pullCalendar(
+      'access-1',
+      { ...syncCalendar, sync_token: 'sync-1' },
+      CAL_TZ,
+      eventStore,
+      vi.fn(),
+    );
+    expect(second).toEqual<PullSummary>({
+      created: 0,
+      updated: 1,
+      deleted: 0,
+      skippedInstances: 0,
+    });
+
+    const events = await eventStore.listEvents({
+      from: '2026-01-01T00:00:00Z',
+      to: '2027-01-01T00:00:00Z',
+      calendarId: 'cal-1',
+    });
+    expect(events).toHaveLength(1);
+    expect(events[0]!.title).toBe('Standup (renamed)');
+    expect(events[0]!.etag).toBe('"etag-2"');
+  });
+
+  it('adopts a local row sharing a uid (an earlier ICS import) instead of duplicating it', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse(200, { items: [timedGoogleEvent], nextSyncToken: 'sync-1' }),
+        ),
+    );
+    const eventStore = createInMemoryEventStore(seedCalendars, [
+      {
+        id: 'local-imported',
+        calendar_id: 'cal-1',
+        title: 'Standup (from ICS)',
+        start_utc: '2026-09-18T07:00:00.000Z',
+        end_utc: '2026-09-18T07:15:00.000Z',
+        tz: CAL_TZ,
+        all_day: false,
+        rrule: null,
+        location: null,
+        busy_status: 'busy',
+      },
+    ]);
+    // The in-memory store's seed path doesn't carry uid — patch it on directly to simulate an
+    // earlier ICS import that already set it (ADR-009 decision 2).
+    await eventStore.updateEvent('local-imported', { uid: 'g-1@google.com' });
+
+    const summary = await pullCalendar('access-1', syncCalendar, CAL_TZ, eventStore, vi.fn());
+    expect(summary).toEqual<PullSummary>({
+      created: 0,
+      updated: 1,
+      deleted: 0,
+      skippedInstances: 0,
+    });
+
+    const events = await eventStore.listEvents({
+      from: '2026-01-01T00:00:00Z',
+      to: '2027-01-01T00:00:00Z',
+      calendarId: 'cal-1',
+    });
+    expect(events).toHaveLength(1);
+    expect(events[0]!.id).toBe('local-imported');
+    expect(events[0]!.provider_event_id).toBe('g-1');
+    expect(events[0]!.title).toBe('Standup');
+  });
+
+  it('deletes the local row when a linked event comes back cancelled', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse(200, { items: [timedGoogleEvent], nextSyncToken: 'sync-1' }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(200, {
+          items: [{ ...timedGoogleEvent, status: 'cancelled' as const }],
+          nextSyncToken: 'sync-2',
+        }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+
+    await pullCalendar('access-1', syncCalendar, CAL_TZ, eventStore, vi.fn());
+    const second = await pullCalendar(
+      'access-1',
+      { ...syncCalendar, sync_token: 'sync-1' },
+      CAL_TZ,
+      eventStore,
+      vi.fn(),
+    );
+    expect(second).toEqual<PullSummary>({
+      created: 0,
+      updated: 0,
+      deleted: 1,
+      skippedInstances: 0,
+    });
+    const events = await eventStore.listEvents({
+      from: '2026-01-01T00:00:00Z',
+      to: '2027-01-01T00:00:00Z',
+      calendarId: 'cal-1',
+    });
+    expect(events).toHaveLength(0);
+  });
+
+  it('falls back to a full sync when the stored sync token has expired (410)', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('', { status: 410 }))
+      .mockResolvedValueOnce(
+        jsonResponse(200, { items: [timedGoogleEvent], nextSyncToken: 'sync-fresh' }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    const onSyncToken = vi.fn().mockResolvedValue(undefined);
+
+    const summary = await pullCalendar(
+      'access-1',
+      { ...syncCalendar, sync_token: 'stale' },
+      CAL_TZ,
+      eventStore,
+      onSyncToken,
+    );
+    expect(summary.created).toBe(1);
+    expect(onSyncToken).toHaveBeenCalledWith('sync-fresh');
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('pushCalendar', () => {
+  it('does nothing for a read-only mirrored calendar', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    const summary = await pushCalendar(
+      'access-1',
+      { ...syncCalendar, writable: false },
+      eventStore,
+      vi.fn(),
+    );
+    expect(summary).toEqual({ pushed: 0, providerWon: 0 });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('inserts a brand-new local event and adopts the id/uid/etag Google assigns', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(200, timedGoogleEvent)));
+    const eventStore = createInMemoryEventStore(seedCalendars, [
+      {
+        id: 'local-new',
+        calendar_id: 'cal-1',
+        title: 'New locally',
+        start_utc: '2026-09-18T07:00:00.000Z',
+        end_utc: '2026-09-18T07:15:00.000Z',
+        tz: CAL_TZ,
+        all_day: false,
+        rrule: null,
+        location: null,
+        busy_status: 'busy',
+      },
+    ]);
+    const onPushed = vi.fn().mockResolvedValue(undefined);
+
+    const summary = await pushCalendar('access-1', syncCalendar, eventStore, onPushed);
+    expect(summary).toEqual({ pushed: 1, providerWon: 0 });
+    expect(onPushed).toHaveBeenCalled();
+
+    const [event] = await eventStore.listEvents({
+      from: '2026-01-01T00:00:00Z',
+      to: '2027-01-01T00:00:00Z',
+      calendarId: 'cal-1',
+    });
+    expect(event).toMatchObject({
+      provider_event_id: 'g-1',
+      uid: 'g-1@google.com',
+      etag: '"etag-1"',
+    });
+  });
+
+  it('patches an already-linked event with If-Match, storing the new etag', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(jsonResponse(200, { ...timedGoogleEvent, etag: '"etag-new"' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const eventStore = createInMemoryEventStore(seedCalendars, [
+      {
+        id: 'local-linked',
+        calendar_id: 'cal-1',
+        title: 'Already synced',
+        start_utc: '2026-09-18T07:00:00.000Z',
+        end_utc: '2026-09-18T07:15:00.000Z',
+        tz: CAL_TZ,
+        all_day: false,
+        rrule: null,
+        location: null,
+        busy_status: 'busy',
+      },
+    ]);
+    await eventStore.updateEvent('local-linked', { provider_event_id: 'g-1', etag: '"etag-old"' });
+
+    const summary = await pushCalendar('access-1', syncCalendar, eventStore, vi.fn());
+    expect(summary).toEqual({ pushed: 1, providerWon: 0 });
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect((init.headers as Record<string, string>)['if-match']).toBe('"etag-old"');
+
+    const [event] = await eventStore.listEvents({
+      from: '2026-01-01T00:00:00Z',
+      to: '2027-01-01T00:00:00Z',
+      calendarId: 'cal-1',
+    });
+    expect(event!.etag).toBe('"etag-new"');
+  });
+
+  it('on a 412, pulls the provider copy fresh and overwrites the local row (provider wins)', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('', { status: 412 }))
+      .mockResolvedValueOnce(jsonResponse(200, { ...timedGoogleEvent, summary: 'Provider won' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const eventStore = createInMemoryEventStore(seedCalendars, [
+      {
+        id: 'local-linked',
+        calendar_id: 'cal-1',
+        title: 'Stale local title',
+        start_utc: '2026-09-18T07:00:00.000Z',
+        end_utc: '2026-09-18T07:15:00.000Z',
+        tz: CAL_TZ,
+        all_day: false,
+        rrule: null,
+        location: null,
+        busy_status: 'busy',
+      },
+    ]);
+    await eventStore.updateEvent('local-linked', { provider_event_id: 'g-1', etag: '"etag-old"' });
+
+    const summary = await pushCalendar('access-1', syncCalendar, eventStore, vi.fn());
+    expect(summary).toEqual({ pushed: 0, providerWon: 1 });
+
+    const [event] = await eventStore.listEvents({
+      from: '2026-01-01T00:00:00Z',
+      to: '2027-01-01T00:00:00Z',
+      calendarId: 'cal-1',
+    });
+    expect(event!.title).toBe('Provider won');
+  });
+
+  it('leaves an event untouched when it has not changed since the last push sweep', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    // Every write this store sees is stamped '2020-01-01' (simulating 0007's trigger) — well
+    // before the calendar's own pushed_at, so nothing here should look locally-changed.
+    const eventStore = createInMemoryEventStore(
+      seedCalendars,
+      [
+        {
+          id: 'local-unchanged',
+          calendar_id: 'cal-1',
+          title: 'Unchanged',
+          start_utc: '2026-09-18T07:00:00.000Z',
+          end_utc: '2026-09-18T07:15:00.000Z',
+          tz: CAL_TZ,
+          all_day: false,
+          rrule: null,
+          location: null,
+          busy_status: 'busy',
+        },
+      ],
+      () => new Date('2020-01-01T00:00:00.000Z'),
+    );
+    await eventStore.updateEvent('local-unchanged', { provider_event_id: 'g-1', etag: '"etag-1"' });
+
+    const summary = await pushCalendar(
+      'access-1',
+      { ...syncCalendar, pushed_at: '2026-01-01T00:00:00.000Z' },
+      eventStore,
+      vi.fn(),
+    );
+    expect(summary).toEqual({ pushed: 0, providerWon: 0 });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});

@@ -9,7 +9,7 @@ import {
 
 const CALENDAR_COLUMNS = 'id, owner_id, source, name, colour, visible, writable';
 const EVENT_COLUMNS =
-  'id, calendar_id, title, start_utc, end_utc, tz, all_day, rrule, location, notes, url, busy_status, alerts, alarm';
+  'id, calendar_id, title, start_utc, end_utc, tz, all_day, rrule, location, notes, url, busy_status, alerts, alarm, uid, etag, provider_event_id, updated_at';
 
 /** Postgres error codes RLS/constraints raise that this store treats as "not your calendar". */
 const CALENDAR_REJECTED_CODES = new Set([

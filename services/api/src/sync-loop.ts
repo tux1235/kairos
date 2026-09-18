@@ -1,0 +1,93 @@
+/**
+ * #157's automatic sync — a plain `setInterval` inside `services/api`'s own process, run under
+ * the Supabase service-role key (RLS's one deliberate, narrow exception here: every user-facing
+ * route still goes through a caller's own token and RLS as usual). This is a stated stand-in for
+ * a real worker/queue: single-process, no distributed lock, and every connection's calendars run
+ * one after another rather than in parallel. It's what gets "edits propagate both ways within 60
+ * seconds" (P3's exit criterion) without new infra — flagged as debt in PROJECT.md, not presented
+ * as the production answer.
+ *
+ * All-day events pull using `'UTC'` as the calendar's zone rather than the connecting user's own
+ * `home_tz` (unlike `app.ts`'s manual `/v1/connections/:id/sync`, which has an authenticated
+ * request to read a profile from) — a stated simplification, not a silent one; see PROJECT.md.
+ */
+import {
+  createSupabaseConnectionStore,
+  createSupabaseEventStore,
+  type ConnectionStore,
+  type ProviderTokens,
+} from '@kairos/db';
+import {
+  pullCalendar,
+  pushCalendar,
+  refreshGoogleAccessToken,
+  type GoogleOAuthConfig,
+} from '@kairos/integrations';
+
+export interface SyncLoopOptions {
+  supabaseUrl: string;
+  supabaseServiceRoleKey: string;
+  tokenEncryptionKey: string;
+  googleOAuth: GoogleOAuthConfig;
+  /** Default: 30 seconds — comfortably under P3's 60-second exit criterion. */
+  intervalMs?: number;
+  onError?: (error: unknown) => void;
+}
+
+async function ensureFreshTokens(
+  config: GoogleOAuthConfig,
+  store: ConnectionStore,
+  tokens: ProviderTokens,
+): Promise<ProviderTokens> {
+  if (Date.parse(tokens.expiresAt) > Date.now() + 60_000) return tokens;
+  const refreshed = await refreshGoogleAccessToken(config, tokens.refreshToken);
+  const updated: ProviderTokens = { ...tokens, ...refreshed };
+  await store.upsertGoogleConnection(updated);
+  return updated;
+}
+
+/** One sweep: every active Google connection, every one of its calendars, pull then push.
+ * Exported on its own (not just the interval wrapper) so a test — or a future real worker/cron —
+ * can call one sweep without waiting on a timer. */
+export async function runSyncSweep(options: SyncLoopOptions): Promise<void> {
+  const connectionStore = createSupabaseConnectionStore(
+    options.supabaseUrl,
+    options.supabaseServiceRoleKey,
+    options.supabaseServiceRoleKey,
+    options.tokenEncryptionKey,
+  );
+  const eventStore = createSupabaseEventStore(
+    options.supabaseUrl,
+    options.supabaseServiceRoleKey,
+    options.supabaseServiceRoleKey,
+  );
+
+  const connections = await connectionStore.listActiveGoogleConnections();
+  for (const connection of connections) {
+    try {
+      const tokens = await connectionStore.getConnectionTokens(connection.id);
+      if (tokens === null) continue;
+      const fresh = await ensureFreshTokens(options.googleOAuth, connectionStore, tokens);
+      const calendars = await connectionStore.listSyncCalendars(connection.id);
+      for (const calendar of calendars) {
+        await pullCalendar(fresh.accessToken, calendar, 'UTC', eventStore, (token) =>
+          connectionStore.setCalendarSyncToken(calendar.id, token),
+        );
+        await pushCalendar(fresh.accessToken, calendar, eventStore, (pushedAt) =>
+          connectionStore.setCalendarPushedAt(calendar.id, pushedAt),
+        );
+      }
+    } catch (err) {
+      // One connection's failure (a revoked grant, a transient Google outage) must not stop the
+      // sweep from reaching everyone else's.
+      options.onError?.(err);
+    }
+  }
+}
+
+/** Starts the interval and returns a stop function — `main.ts` calls this once at boot and never
+ * needs the handle again outside tests. */
+export function startSyncLoop(options: SyncLoopOptions): () => void {
+  const timer = setInterval(() => void runSyncSweep(options), options.intervalMs ?? 30_000);
+  return () => clearInterval(timer);
+}

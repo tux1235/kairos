@@ -1,0 +1,330 @@
+/**
+ * #157's pull/push engine — series masters only (timed, all-day, recurring-via-RRULE). A
+ * single-occurrence exception (a Google event carrying `recurringEventId`) is skipped, counted,
+ * and left for the follow-up issue: `packages/db` has no `event_exception` store/REST path at
+ * all yet (see PROJECT.md), and Google's own `instances()` mapping on top of that is a second
+ * large piece of work in its own right — mirrors how #159 already split VALARM from the
+ * RECURRENCE-ID/override half.
+ *
+ * The mapping follows ADR-008: a bare `date` becomes local midnight in the *calendar's* own zone
+ * (never the viewer's), `dateTime`+`timeZone` is a zoned instant, and `transparency` carries
+ * `busy_status` (Google has no third state for our `tentative` — both `busy` and `tentative`
+ * become `opaque`, a stated, accepted lossy edge rather than an invented one). `groupByUid`
+ * (`packages/core`, ADR-009) adopts a local row an earlier ICS import already created under the
+ * same `uid` instead of duplicating it.
+ *
+ * Google's own event `reminders` are not mapped either direction — `alerts`/`alarm` stay empty
+ * across this boundary. That mapping is its own product decision, the same size of decision
+ * ADR-008 was for VALARM, and is named here as debt rather than guessed at.
+ */
+import { instantToZoned, zonedToInstant } from '@kairos/core';
+import { groupByUid, type IdentifiableEvent } from '@kairos/core';
+import type { EventInput, EventStore, StoredEvent, SyncCalendar } from '@kairos/db';
+import {
+  PreconditionFailedError,
+  SyncTokenExpiredError,
+  deleteGoogleEvent,
+  getGoogleEvent,
+  insertGoogleEvent,
+  listGoogleEvents,
+  patchGoogleEvent,
+  type GoogleEvent,
+  type GoogleEventDateTime,
+  type GoogleEventWrite,
+} from './google-client.js';
+
+function pad(value: number, width: number): string {
+  return String(value).padStart(width, '0');
+}
+
+function parseGoogleDateTime(
+  dt: GoogleEventDateTime,
+  calendarTz: string,
+): { instantMs: number; tz: string; allDay: boolean } {
+  if (dt.date !== undefined) {
+    const [year, month, day] = dt.date.split('-').map(Number) as [number, number, number];
+    return {
+      instantMs: zonedToInstant({ year, month, day, hour: 0, minute: 0, second: 0 }, calendarTz),
+      tz: calendarTz,
+      allDay: true,
+    };
+  }
+  if (dt.dateTime === undefined) throw new Error('Google event has neither date nor dateTime');
+  return { instantMs: Date.parse(dt.dateTime), tz: dt.timeZone ?? calendarTz, allDay: false };
+}
+
+function toGoogleDateTime(instantIso: string, tz: string, allDay: boolean): GoogleEventDateTime {
+  if (!allDay) return { dateTime: instantIso, timeZone: tz };
+  const { year, month, day } = instantToZoned(Date.parse(instantIso), tz);
+  return { date: `${pad(year, 4)}-${pad(month, 2)}-${pad(day, 2)}` };
+}
+
+function firstRruleLine(recurrence: string[] | undefined): string | null {
+  const line = recurrence?.find((entry) => entry.toUpperCase().startsWith('RRULE:'));
+  return line ? line.slice('RRULE:'.length) : null;
+}
+
+/** A single-occurrence exception — Google sets this on both a detached override and a cancelled
+ * instance. Neither is mapped in this slice (see the file header). */
+export function isSingleOccurrenceException(event: GoogleEvent): boolean {
+  return event.recurringEventId !== undefined;
+}
+
+export function mapGoogleEventToInput(
+  event: GoogleEvent,
+  calendarId: string,
+  calendarTz: string,
+): EventInput {
+  const start = parseGoogleDateTime(event.start, calendarTz);
+  const end = parseGoogleDateTime(event.end, calendarTz);
+  return {
+    calendar_id: calendarId,
+    title: event.summary ?? '',
+    start_utc: new Date(start.instantMs).toISOString(),
+    end_utc: new Date(end.instantMs).toISOString(),
+    tz: start.tz,
+    all_day: start.allDay,
+    rrule: firstRruleLine(event.recurrence),
+    location: event.location ?? null,
+    notes: event.description ?? null,
+    url: null,
+    busy_status: event.transparency === 'transparent' ? 'free' : 'busy',
+    alerts: [],
+    alarm: false,
+    uid: event.iCalUID,
+  };
+}
+
+export function mapStoredEventToGoogleWrite(event: StoredEvent): GoogleEventWrite {
+  return {
+    summary: event.title,
+    location: event.location,
+    description: event.notes,
+    start: toGoogleDateTime(event.start_utc, event.tz, event.all_day),
+    end: toGoogleDateTime(event.end_utc, event.tz, event.all_day),
+    recurrence: event.rrule !== null ? [`RRULE:${event.rrule}`] : undefined,
+    // Kairos's 'tentative' has no Google transparency equivalent; it lands as opaque alongside
+    // 'busy' rather than inventing a third state Google doesn't have.
+    transparency: event.busy_status === 'free' ? 'transparent' : 'opaque',
+  };
+}
+
+// A wide, fixed bound standing in for "every event this calendar could plausibly hold" —
+// EventStore only exposes range-bounded queries, the same reason app.ts's ICS export range does
+// this (see its own comment). A recurring event's own end_utc doesn't bound it anyway
+// (overlapsRange treats rrule !== null as always-in-range).
+const ALL_EVENTS_RANGE = { from: '1900-01-01T00:00:00.000Z', to: '2200-01-01T00:00:00.000Z' };
+
+export interface PullSummary {
+  created: number;
+  updated: number;
+  deleted: number;
+  /** Single-occurrence exceptions seen and left alone — see the file header. */
+  skippedInstances: number;
+}
+
+/**
+ * Pulls one calendar: incremental if `calendar.sync_token` is set, full otherwise or after a
+ * `410` mid-sync forces one. Matches an incoming event first by `provider_event_id` (already
+ * linked from an earlier sync), then by `uid` via `groupByUid` against every local, unlinked
+ * event in this calendar (adopts a row an earlier ICS import created instead of duplicating it),
+ * and only then creates a new row. Persists the new `nextSyncToken` either way.
+ */
+export async function pullCalendar(
+  accessToken: string,
+  calendar: SyncCalendar,
+  calendarTz: string,
+  eventStore: EventStore,
+  onSyncToken: (token: string) => Promise<void>,
+): Promise<PullSummary> {
+  let events: GoogleEvent[];
+  let nextSyncToken: string;
+  try {
+    const result = await listGoogleEvents(accessToken, calendar.provider_calendar_id, {
+      syncToken: calendar.sync_token ?? undefined,
+    });
+    events = result.events;
+    nextSyncToken = result.nextSyncToken;
+  } catch (err) {
+    if (!(err instanceof SyncTokenExpiredError)) throw err;
+    const result = await listGoogleEvents(accessToken, calendar.provider_calendar_id);
+    events = result.events;
+    nextSyncToken = result.nextSyncToken;
+  }
+
+  const localEvents = await eventStore.listEvents({ ...ALL_EVENTS_RANGE, calendarId: calendar.id });
+  const byProviderEventId = new Map(
+    localEvents
+      .filter((event) => event.provider_event_id != null)
+      .map((event) => [event.provider_event_id as string, event]),
+  );
+
+  const instances = events.filter(isSingleOccurrenceException);
+  const masters = events.filter((event) => !isSingleOccurrenceException(event));
+  const incomingNew = masters.filter(
+    (event) => event.status !== 'cancelled' && !byProviderEventId.has(event.id),
+  );
+
+  // Adopt a local row (typically ICS-imported) sharing a uid with a not-yet-linked incoming
+  // event, rather than creating a duplicate (ADR-009).
+  interface Candidate extends IdentifiableEvent {
+    kind: 'local' | 'google';
+    googleEvent?: GoogleEvent;
+    localEvent?: StoredEvent;
+  }
+  const candidates: Candidate[] = [
+    ...localEvents
+      .filter((event) => event.provider_event_id == null)
+      .map((event) => ({
+        id: event.id,
+        uid: event.uid ?? null,
+        kind: 'local' as const,
+        localEvent: event,
+      })),
+    ...incomingNew.map((event) => ({
+      id: `google:${event.id}`,
+      uid: event.iCalUID,
+      kind: 'google' as const,
+      googleEvent: event,
+    })),
+  ];
+  const adoptionByGoogleId = new Map<string, StoredEvent>();
+  for (const group of groupByUid(candidates)) {
+    const localMember = group.find((c) => c.kind === 'local');
+    const googleMember = group.find((c) => c.kind === 'google');
+    if (localMember?.localEvent && googleMember?.googleEvent) {
+      adoptionByGoogleId.set(googleMember.googleEvent.id, localMember.localEvent);
+    }
+  }
+
+  let created = 0;
+  let updated = 0;
+  let deleted = 0;
+
+  for (const event of masters) {
+    if (event.status === 'cancelled') {
+      const existing = byProviderEventId.get(event.id);
+      if (existing) {
+        await eventStore.deleteEvent(existing.id);
+        deleted++;
+      }
+      continue;
+    }
+
+    const input = mapGoogleEventToInput(event, calendar.id, calendarTz);
+    const existing = byProviderEventId.get(event.id);
+    if (existing) {
+      await eventStore.updateEvent(existing.id, { ...input, etag: event.etag });
+      updated++;
+      continue;
+    }
+
+    const adopted = adoptionByGoogleId.get(event.id);
+    if (adopted) {
+      await eventStore.updateEvent(adopted.id, {
+        ...input,
+        etag: event.etag,
+        provider_event_id: event.id,
+      });
+      updated++;
+      continue;
+    }
+
+    await eventStore.createEvent({ ...input, etag: event.etag, provider_event_id: event.id });
+    created++;
+  }
+
+  await onSyncToken(nextSyncToken);
+  return { created, updated, deleted, skippedInstances: instances.length };
+}
+
+export interface PushSummary {
+  pushed: number;
+  providerWon: number;
+}
+
+/** A local event is eligible once it belongs to a Google calendar; `updated_at === undefined`
+ * (the in-memory dev store, which doesn't simulate the DB trigger) is treated as always eligible
+ * — the safe default, matching how a never-synced calendar's `pushed_at` of `null` does. */
+function needsPush(event: StoredEvent, pushedAt: string | null): boolean {
+  if (event.updated_at === undefined) return true;
+  if (pushedAt === null) return true;
+  return Date.parse(event.updated_at) > Date.parse(pushedAt);
+}
+
+/**
+ * Pushes every local, writable event in `calendar` that changed since `calendar.pushed_at`. A
+ * brand-new local event (`provider_event_id` unset) is inserted; Google assigns its `id`/
+ * `iCalUID`, adopted back onto the row. An already-linked event is patched with `If-Match: etag`;
+ * a `412` means the provider's copy moved since we last read it (SSD §6.6: the provider wins) —
+ * this pulls that one event fresh and overwrites the local row rather than retrying the write.
+ * The user-facing notice for a provider win is Dev A's (#157's acceptance criteria says so).
+ */
+export async function pushCalendar(
+  accessToken: string,
+  calendar: SyncCalendar,
+  eventStore: EventStore,
+  onPushed: (pushedAt: string) => Promise<void>,
+  now: () => Date = () => new Date(),
+): Promise<PushSummary> {
+  if (!calendar.writable) return { pushed: 0, providerWon: 0 };
+
+  const localEvents = await eventStore.listEvents({ ...ALL_EVENTS_RANGE, calendarId: calendar.id });
+  let pushed = 0;
+  let providerWon = 0;
+
+  for (const event of localEvents.filter((candidate) => needsPush(candidate, calendar.pushed_at))) {
+    const write = mapStoredEventToGoogleWrite(event);
+
+    if (event.provider_event_id == null) {
+      const created = await insertGoogleEvent(accessToken, calendar.provider_calendar_id, write);
+      await eventStore.updateEvent(event.id, {
+        uid: created.iCalUID,
+        etag: created.etag,
+        provider_event_id: created.id,
+      });
+      pushed++;
+      continue;
+    }
+
+    try {
+      const result = await patchGoogleEvent(
+        accessToken,
+        calendar.provider_calendar_id,
+        event.provider_event_id,
+        event.etag ?? '*',
+        write,
+      );
+      await eventStore.updateEvent(event.id, { etag: result.etag });
+      pushed++;
+    } catch (err) {
+      if (!(err instanceof PreconditionFailedError)) throw err;
+      const fresh = await getGoogleEvent(
+        accessToken,
+        calendar.provider_calendar_id,
+        event.provider_event_id,
+      );
+      const input = mapGoogleEventToInput(fresh, calendar.id, event.tz);
+      await eventStore.updateEvent(event.id, { ...input, etag: fresh.etag });
+      providerWon++;
+    }
+  }
+
+  await onPushed(now().toISOString());
+  return { pushed, providerWon };
+}
+
+/** Deletes one event on Google's side. `services/api`'s `DELETE /v1/events/:id` doesn't call this
+ * yet — a local delete has no tombstone to sweep (the row is simply gone), and propagating it
+ * needs the deleting request to know which connection's OAuth token owns that event's calendar, a
+ * cross-cutting lookup #157's masters-only slice doesn't wire up this session. Left as a named
+ * gap in PROJECT.md rather than silently accepted: today, deleting a locally-created, Google-
+ * linked event removes the Kairos row but leaves the Google event standing until the next pull
+ * re-imports it as "new". */
+export async function deletePushedEvent(
+  accessToken: string,
+  calendar: SyncCalendar,
+  providerEventId: string,
+): Promise<void> {
+  await deleteGoogleEvent(accessToken, calendar.provider_calendar_id, providerEventId);
+}

@@ -1,0 +1,157 @@
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
+import { buildApp } from '../src/app.js';
+
+function jsonResponse(status: number, body: unknown): Response {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'content-type': 'application/json' },
+  });
+}
+
+const googleOAuth = {
+  clientId: 'client-id',
+  clientSecret: 'client-secret',
+  redirectUri: 'http://127.0.0.1:3001/v1/connections/google/callback',
+};
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe('/v1/connections without Google configured', () => {
+  const app = buildApp({ solverUrl: 'http://127.0.0.1:1' });
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('GET lists no connections in dev mode', async () => {
+    const response = await app.inject({ method: 'GET', url: '/v1/connections' });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().data).toEqual([]);
+  });
+
+  it('POST .../google/start answers 502 — Google is not configured', async () => {
+    const response = await app.inject({ method: 'POST', url: '/v1/connections/google/start' });
+    expect(response.statusCode).toBe(502);
+  });
+});
+
+describe('/v1/connections with Google configured (dev store)', () => {
+  const app = buildApp({ solverUrl: 'http://127.0.0.1:1', googleOAuth });
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('POST .../google/start returns a consent URL carrying a state', async () => {
+    const response = await app.inject({ method: 'POST', url: '/v1/connections/google/start' });
+    expect(response.statusCode).toBe(200);
+    const url = new URL(response.json().data.url as string);
+    expect(url.origin + url.pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth');
+    expect(url.searchParams.get('state')).toBeTruthy();
+  });
+
+  it('GET .../google/callback rejects a missing code or state', async () => {
+    const missingState = await app.inject({
+      method: 'GET',
+      url: '/v1/connections/google/callback?code=abc',
+    });
+    expect(missingState.statusCode).toBe(400);
+
+    const missingCode = await app.inject({
+      method: 'GET',
+      url: '/v1/connections/google/callback?state=abc',
+    });
+    expect(missingCode.statusCode).toBe(400);
+  });
+
+  it('GET .../google/callback rejects an unknown or already-spent state', async () => {
+    const response = await app.inject({
+      method: 'GET',
+      url: '/v1/connections/google/callback?code=abc&state=never-issued',
+    });
+    expect(response.statusCode).toBe(400);
+  });
+
+  it('a full connect flow: start, callback, then the connection and its calendar are visible', async () => {
+    const started = await app.inject({ method: 'POST', url: '/v1/connections/google/start' });
+    const state = new URL(started.json().data.url as string).searchParams.get('state')!;
+
+    const fetchMock = vi
+      .fn()
+      // Token exchange
+      .mockResolvedValueOnce(
+        jsonResponse(200, {
+          access_token: 'access-1',
+          refresh_token: 'refresh-1',
+          expires_in: 3600,
+        }),
+      )
+      // calendarList.list
+      .mockResolvedValueOnce(
+        jsonResponse(200, { items: [{ id: 'primary', summary: 'Work', accessRole: 'owner' }] }),
+      )
+      // events.list — the initial full sync the callback kicks off
+      .mockResolvedValueOnce(jsonResponse(200, { items: [], nextSyncToken: 'sync-1' }))
+      // pushCalendar's own sweep — nothing local yet, but it still runs
+      .mockResolvedValue(jsonResponse(200, { items: [], nextSyncToken: 'sync-1' }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const callback = await app.inject({
+      method: 'GET',
+      url: `/v1/connections/google/callback?code=auth-code&state=${state}`,
+    });
+    expect(callback.statusCode).toBe(200);
+    expect(callback.json().data).toMatchObject({ provider: 'google', status: 'active' });
+
+    const listed = await app.inject({ method: 'GET', url: '/v1/connections' });
+    expect(listed.json().data).toHaveLength(1);
+  });
+
+  it('the same state cannot be replayed against a second callback', async () => {
+    const started = await app.inject({ method: 'POST', url: '/v1/connections/google/start' });
+    const state = new URL(started.json().data.url as string).searchParams.get('state')!;
+
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          jsonResponse(200, {
+            access_token: 'access-1',
+            refresh_token: 'refresh-1',
+            expires_in: 3600,
+          }),
+        )
+        // A fresh Response per call — reusing one instance across multiple fetch()es throws
+        // "Body has already been read" on the second read.
+        .mockImplementation(() =>
+          Promise.resolve(jsonResponse(200, { items: [], nextSyncToken: 'sync-1' })),
+        ),
+    );
+
+    const first = await app.inject({
+      method: 'GET',
+      url: `/v1/connections/google/callback?code=auth-code&state=${state}`,
+    });
+    expect(first.statusCode).toBe(200);
+
+    const replay = await app.inject({
+      method: 'GET',
+      url: `/v1/connections/google/callback?code=auth-code&state=${state}`,
+    });
+    expect(replay.statusCode).toBe(400);
+  });
+
+  it('DELETE revokes a connection and answers 404 for an unknown one', async () => {
+    const unknown = await app.inject({ method: 'DELETE', url: '/v1/connections/does-not-exist' });
+    expect(unknown.statusCode).toBe(404);
+  });
+
+  it('POST .../sync answers 404 for an unknown connection', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/connections/does-not-exist/sync',
+    });
+    expect(response.statusCode).toBe(404);
+  });
+});

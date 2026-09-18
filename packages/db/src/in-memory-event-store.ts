@@ -15,16 +15,32 @@ import {
  * to write during P1 without a live Postgres project or auth; nothing survives a process
  * restart. `createSupabaseEventStore` is the persistent, RLS-enforced replacement, used once
  * `SUPABASE_URL`/`SUPABASE_ANON_KEY` are set (see `services/api`'s `buildApp`).
+ *
+ * `updated_at` is simulated here the same way 0007's `event_set_updated_at` trigger behaves live
+ * — set on creation, bumped on every update — so #157's push sweep (`needsPush`, which compares
+ * it against `calendar.pushed_at`) has something real to test against in this store too, not just
+ * against Postgres.
  */
 export function createInMemoryEventStore(
   calendars: SeedCalendar[],
   events: SeedEvent[],
+  now: () => Date = () => new Date(),
 ): EventStore {
   const calendarIds = new Set(calendars.map((calendar) => calendar.id));
   const store = new Map<string, StoredEvent>(
     events.map((event) => [
       event.id,
-      { ...event, notes: null, url: null, alerts: [], alarm: false },
+      {
+        ...event,
+        notes: null,
+        url: null,
+        alerts: [],
+        alarm: false,
+        uid: null,
+        etag: null,
+        provider_event_id: null,
+        updated_at: now().toISOString(),
+      },
     ]),
   );
 
@@ -44,7 +60,7 @@ export function createInMemoryEventStore(
 
     async createEvent(input: EventInput) {
       if (!calendarIds.has(input.calendar_id)) return { ok: false, error: 'invalid_calendar' };
-      const saved: StoredEvent = { ...input, id: randomUUID() };
+      const saved: StoredEvent = { ...input, id: randomUUID(), updated_at: now().toISOString() };
       store.set(saved.id, saved);
       return { ok: true, value: saved };
     },
@@ -52,7 +68,7 @@ export function createInMemoryEventStore(
     async updateEvent(id, patch) {
       const existing = store.get(id);
       if (!existing) return { ok: false, error: 'not_found' };
-      const saved: StoredEvent = { ...existing, ...patch };
+      const saved: StoredEvent = { ...existing, ...patch, updated_at: now().toISOString() };
       if (Date.parse(saved.end_utc) < Date.parse(saved.start_utc)) {
         return { ok: false, error: 'invalid_range' };
       }
