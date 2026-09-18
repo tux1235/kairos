@@ -416,8 +416,9 @@ kairos/
 
 ### 8.4 CI/CD
 
-- **On every pull request:** typecheck, lint, unit tests for changed packages (Turborepo affected-graph), `packages/core` recurrence golden-file suite, and an OpenAPI diff that fails the build on an unannounced breaking change.
+- **On every pull request** that changes more than Markdown (a Markdown-only one checks its formatting alone; ADR-011): typecheck, lint, unit tests for changed packages (Turborepo affected-graph), `packages/core` recurrence golden-file suite, and an OpenAPI diff that fails the build on an unannounced breaking change.
 - **On merge to `main`:** build web preview deployment, run Detox/Maestro end-to-end suite on one iOS and one Android simulator, publish an Expo preview build.
+- **Weekly:** the pull-request suite again on `main`, plus migration drift (ADR-011).
 - **Nightly:** solver benchmark suite against the synthetic school and club fixtures, with results posted to the repository as an artefact — performance regressions in a solver are invisible without this.
 - **Release:** tag on `main` → EAS Build → TestFlight and Play internal track → promote manually. Over-the-air updates for JavaScript-only fixes between store releases.
 

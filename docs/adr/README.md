@@ -6,18 +6,19 @@ part of the record.
 
 `PROJECT.md` links here; decisions do not live in `PROJECT.md` itself (SSD §11.1).
 
-| ADR                                             | Decision                                             | Status   |
-| ----------------------------------------------- | ---------------------------------------------------- | -------- |
-| [001](ADR-001-react-native-expo.md)             | React Native + Expo for the client                   | Accepted |
-| [002](ADR-002-powersync-offline-sync.md)        | PowerSync over Postgres for offline-first sync       | Accepted |
-| [003](ADR-003-p0-defers-client-scaffolding.md)  | P0 defers `expo init` to P1; P0 exit only partly met | Closed   |
-| [004](ADR-004-web-is-the-expo-router-target.md) | `apps/web` is the Expo Router web target, not an app | Accepted |
-| [005](ADR-005-fr10-moves-to-p3.md)              | FR-10 import/export moves from P2 to P3              | Accepted |
-| [006](ADR-006-fr11-13-14-phases.md)             | FR-13 in P3, FR-14 in P5, FR-11 in P6                | Accepted |
-| [007](ADR-007-email-password-sign-in.md)        | FR-1 gains email + password sign-in                  | Accepted |
-| [008](ADR-008-event-wire-semantics.md)          | All-day, overrides and reminders on the event row    | Accepted |
-| [009](ADR-009-cross-provider-event-identity.md) | iCalendar UID is the cross-provider identity key     | Accepted |
-| [010](ADR-010-event-colour-and-tags.md)         | Per-event colour and tags as columns on `event`      | Accepted |
+| ADR                                             | Decision                                              | Status   |
+| ----------------------------------------------- | ----------------------------------------------------- | -------- |
+| [001](ADR-001-react-native-expo.md)             | React Native + Expo for the client                    | Accepted |
+| [002](ADR-002-powersync-offline-sync.md)        | PowerSync over Postgres for offline-first sync        | Accepted |
+| [003](ADR-003-p0-defers-client-scaffolding.md)  | P0 defers `expo init` to P1; P0 exit only partly met  | Closed   |
+| [004](ADR-004-web-is-the-expo-router-target.md) | `apps/web` is the Expo Router web target, not an app  | Accepted |
+| [005](ADR-005-fr10-moves-to-p3.md)              | FR-10 import/export moves from P2 to P3               | Accepted |
+| [006](ADR-006-fr11-13-14-phases.md)             | FR-13 in P3, FR-14 in P5, FR-11 in P6                 | Accepted |
+| [007](ADR-007-email-password-sign-in.md)        | FR-1 gains email + password sign-in                   | Accepted |
+| [008](ADR-008-event-wire-semantics.md)          | All-day, overrides and reminders on the event row     | Accepted |
+| [009](ADR-009-cross-provider-event-identity.md) | iCalendar UID is the cross-provider identity key      | Accepted |
+| [010](ADR-010-event-colour-and-tags.md)         | Per-event colour and tags as columns on `event`       | Accepted |
+| [011](ADR-011-ci-minutes.md)                    | CI skips Markdown-only PRs; `main` re-verified weekly | Accepted |
 
 ## Writing one
 

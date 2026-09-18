@@ -145,6 +145,12 @@ Google` through the browser, `Sync now`, `Disconnect` behind a sheet, and `reaut
 **Branch protection is unavailable:** GitHub offers it for private repos only on a paid plan, so
 the frozen-surface rule stays a manual check until the plan changes (Open decisions).
 
+**Actions minutes are scarce too** (free plan, 2,000 a month; ~200 went on 2026-09-18). Since
+ADR-011, a Markdown-only PR runs only `docs.yml`'s Prettier check, and `ci.yml` re-verifies `main`
+weekly (Monday 06:00 UTC, or by hand via `workflow_dispatch`) instead of on every merge. Batch
+`PROJECT.md`-only updates into one PR where you can. GitHub Pro ($4 a month) would add 1,000 minutes
+and branch protection both.
+
 ---
 
 ## Open decisions needing all three

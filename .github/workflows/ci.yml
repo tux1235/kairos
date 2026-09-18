@@ -2,10 +2,16 @@ name: CI
 
 # SSD §8.4: on every pull request — typecheck, lint, unit tests for changed packages via the
 # Turborepo affected graph, and the packages/core golden-file suite.
+#
+# ADR-011: a pull request that changes only Markdown skips this workflow (docs.yml checks its
+# formatting instead), and main is not re-verified on every merge — squash merge puts exactly the
+# tested tree on main — but once a week instead, which is also when migration drift is checked.
 on:
   pull_request:
-  push:
-    branches: [main]
+    paths-ignore: ['**.md']
+  schedule:
+    - cron: '0 6 * * 1'
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -53,7 +59,7 @@ jobs:
     name: migration drift (packages/db, #75)
     runs-on: ubuntu-latest
     # Live-database drift only means something on main, not on an unmerged PR.
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request'
     steps:
       - uses: actions/checkout@v4
 
