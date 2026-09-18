@@ -136,11 +136,11 @@ export function boardInstant(row: EventRow, homeZone: string): (ms: number) => n
  * silently omitting an event is bad; drawing it at 1970 is worse, and the caller reports the
  * count rather than swallowing it.
  *
- * `colour` comes from the owning `calendar` row, not the event: `0001_init.sql` puts colour on
- * the calendar, and FR-4's colour-coding is per-calendar. The caller supplies it because it has
- * the calendar in hand and this function will not query. The event's own colour, where it has
- * chosen one (`0006`, ADR-010), is `ownColour` beside it rather than in its place. `homeZone` is
- * the zone the board is drawn in (`boardInstant`).
+ * `colour` is the owning `calendar` row's, which the caller supplies because it has the calendar
+ * in hand and this function will not query. It is what the event is **drawn** in unless the event
+ * chose its own (`0006`, ADR-010), which replaces it; the choice itself stays on `ownColour`, so
+ * an event that has not chosen follows its calendar when that changes colour. `homeZone` is the
+ * zone the board is drawn in (`boardInstant`).
  */
 export function toStoredEvent(row: EventRow, colour: string, homeZone: string): StoredEvent | null {
   const startMs = parseInstant(row.start_utc);
@@ -154,7 +154,10 @@ export function toStoredEvent(row: EventRow, colour: string, homeZone: string): 
     startMs: read(startMs),
     endMs: read(endMs),
     allDay: row.all_day === 1,
-    colour,
+    // An own colour replaces its calendar's, which is what `colour` means everywhere else on the
+    // board (`EventEditor`'s `ownColour ?? zeroColour`). Drawing the calendar's here instead put a
+    // coloured event in the editor with its colour and on the board without it.
+    colour: row.colour ?? colour,
     location: row.location ?? '',
     notes: row.notes ?? '',
     alerts: parseAlerts(row.alerts ?? null),
