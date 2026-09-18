@@ -72,6 +72,45 @@ describe('POST /v1/events (dev store, Supabase unconfigured)', () => {
     expect(response.statusCode).toBe(400);
     expect(response.json().code).toBe('invalid_calendar');
   });
+
+  it('defaults alerts to [] and alarm to false when neither is sent (ADR-008)', async () => {
+    const response = await app.inject({ method: 'POST', url: '/v1/events', payload: draft() });
+    expect(response.json().data).toMatchObject({ alerts: [], alarm: false });
+  });
+
+  it('creates an event carrying alerts and the alarm flag', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/events',
+      payload: draft({ alerts: [30, 10, 0], alarm: true }),
+    });
+    expect(response.statusCode).toBe(201);
+    expect(response.json().data).toMatchObject({ alerts: [30, 10, 0], alarm: true });
+  });
+
+  it('rejects alerts that is not an array of numbers', () => {
+    return Promise.all(
+      [{ alerts: 'soon' }, { alerts: [15, null] }, { alerts: [15, 'x'] }].map(async (bad) => {
+        const response = await app.inject({
+          method: 'POST',
+          url: '/v1/events',
+          payload: draft(bad),
+        });
+        expect(response.statusCode).toBe(400);
+        expect(response.json().code).toBe('validation_error');
+      }),
+    );
+  });
+
+  it('rejects an alarm that is not a boolean', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/events',
+      payload: draft({ alarm: 'yes' }),
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json().code).toBe('validation_error');
+  });
 });
 
 describe('PATCH /v1/events/:id', () => {
@@ -143,6 +182,32 @@ describe('PATCH /v1/events/:id', () => {
     });
     expect(response.statusCode).toBe(400);
     expect(response.json().code).toBe('invalid_range');
+  });
+
+  it('patches alerts and the alarm flag', async () => {
+    const created = await app.inject({ method: 'POST', url: '/v1/events', payload: draft() });
+    const { id } = created.json().data;
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/v1/events/${id}`,
+      payload: { alerts: [60], alarm: true },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().data).toMatchObject({ alerts: [60], alarm: true });
+  });
+
+  it('rejects a patch with a null element inside alerts', async () => {
+    const created = await app.inject({ method: 'POST', url: '/v1/events', payload: draft() });
+    const { id } = created.json().data;
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/v1/events/${id}`,
+      payload: { alerts: [15, null] },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json().code).toBe('validation_error');
   });
 });
 

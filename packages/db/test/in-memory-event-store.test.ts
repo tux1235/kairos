@@ -18,6 +18,8 @@ function draft(overrides: Partial<EventInput> = {}): EventInput {
     notes: null,
     url: null,
     busy_status: 'busy',
+    alerts: [],
+    alarm: false,
     ...overrides,
   };
 }
