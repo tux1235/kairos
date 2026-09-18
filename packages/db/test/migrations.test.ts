@@ -226,3 +226,30 @@ describe('reminders and overrides on the event row (0005, ADR-008)', () => {
     expect(sql).toMatch(/override_payload <> '\{\}'::jsonb/);
   });
 });
+
+describe('event identity, colour and tags (0006, ADR-009/ADR-010)', () => {
+  const sql = read('0006_event_uid_colour_tags.sql').toLowerCase();
+
+  it('adds a nullable uid, additive and unchanged for existing rows', () => {
+    expect(sql).toMatch(/alter table event\s+add column uid\s+text,/);
+  });
+
+  it('adds colour with the same hex check calendar.colour already has', () => {
+    expect(sql).toMatch(/add column colour text check \(colour ~ '\^#\[0-9a-fa-f\]\{6\}\$'\)/);
+    // Nullable — no "not null" beside it, unlike calendar.colour's own not-null default.
+    expect(sql).not.toMatch(/colour text not null/);
+  });
+
+  it('adds tags, not null, empty by default — not a tag table (ADR-010 decision 2)', () => {
+    expect(sql).toMatch(/add column tags\s+text\[\] not null default '\{\}'/);
+  });
+
+  it('rejects a null or empty-string element inside tags, not just a null array', () => {
+    // Mirrors 0005's event_alerts_no_nulls technique, plus a second check for the empty-string
+    // case ADR-010 also refuses ("the server refuses only a null or empty tag") that a plain
+    // not-null array constraint would still let through.
+    expect(sql).toMatch(/add constraint event_tags_no_null_or_empty/);
+    expect(sql).toMatch(/array_position\(tags, null\) is null/);
+    expect(sql).toMatch(/array_position\(tags, ''\) is null/);
+  });
+});
