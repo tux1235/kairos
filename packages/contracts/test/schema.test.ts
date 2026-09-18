@@ -195,6 +195,34 @@ describe('openapi.yaml', () => {
       expect(props).not.toContain('tags');
     });
   });
+
+  describe('Google connection surface (#157)', () => {
+    const schemas = spec.components.schemas;
+
+    it('exposes the connect/callback/list/disconnect/sync paths', () => {
+      expect(Object.keys(spec.paths)).toEqual(
+        expect.arrayContaining([
+          '/v1/connections',
+          '/v1/connections/google/start',
+          '/v1/connections/google/callback',
+          '/v1/connections/{id}',
+          '/v1/connections/{id}/sync',
+        ]),
+      );
+    });
+
+    it('AccountConnection never carries tokens or a sync token (SSD §12.2)', () => {
+      const props = Object.keys(schemas.AccountConnection?.properties ?? {});
+      expect(props).toEqual(expect.arrayContaining(['id', 'provider', 'status', 'created_at']));
+      expect(props).not.toContain('tokens');
+      expect(props).not.toContain('sync_token');
+    });
+
+    it('does not put uid on the Event schema — ADR-009: "not user-facing"', () => {
+      const props = Object.keys(schemas.Event?.properties ?? {});
+      expect(props).not.toContain('uid');
+    });
+  });
 });
 
 interface JsonSchemaObject {
