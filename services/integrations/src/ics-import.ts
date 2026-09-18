@@ -16,6 +16,11 @@
  * reason) per event it cannot place and returns everything else. FR-10 is data entering the
  * user's calendar — "9 of 10 events imported, one skipped because X" is a better failure than
  * the whole import silently producing nothing.
+ *
+ * `VALARM`s (ADR-008/#159) are read into `alerts`/`alarm` the same way `ics-export.ts` writes
+ * them — a relative `TRIGGER` duration per alert, `alarm` true if any is `ACTION:AUDIO`. Unlike a
+ * bad `VEVENT`, a `TRIGGER` this file cannot parse is dropped, not a reason to skip the event: a
+ * reminder is not load-bearing the way `DTSTART` is.
  */
 import { zonedToInstant, parseRRule, type ZonedFields } from '@kairos/core';
 import type { EventInput } from '@kairos/db';
@@ -79,6 +84,31 @@ function splitVevents(lines: ParsedLine[]): ParsedLine[][] {
     }
   }
   return vevents;
+}
+
+/** Pulls nested `BEGIN:<name>...END:<name>` blocks (`VALARM`) out of a `VEVENT`'s lines, so a
+ * property inside one (`DESCRIPTION`, say) is never mistaken for the same-named property on the
+ * event itself. */
+function splitNestedComponent(
+  lines: ParsedLine[],
+  componentName: string,
+): { nested: ParsedLine[][]; rest: ParsedLine[] } {
+  const nested: ParsedLine[][] = [];
+  const rest: ParsedLine[] = [];
+  let current: ParsedLine[] | null = null;
+  for (const line of lines) {
+    if (line.name === 'BEGIN' && line.value === componentName) {
+      current = [];
+    } else if (line.name === 'END' && line.value === componentName) {
+      if (current) nested.push(current);
+      current = null;
+    } else if (current) {
+      current.push(line);
+    } else {
+      rest.push(line);
+    }
+  }
+  return { nested, rest };
 }
 
 /** Reverses `escapeIcsText` — backslash-escaped `\\ ; , n N`. */
@@ -158,6 +188,45 @@ function busyStatusFrom(byName: Map<string, ParsedLine>): EventInput['busy_statu
   return 'busy';
 }
 
+const TRIGGER_DURATION = /^([+-]?)P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/;
+
+/** RFC 5545 §3.3.6 duration → whole minutes, signed the same way `TRIGGER` is (negative before
+ * the anchor). `null` for anything not expressible as one (no match, or all-zero with no `T`). */
+function parseTriggerMinutes(value: string): number | null {
+  const match = TRIGGER_DURATION.exec(value);
+  if (!match) return null;
+  const sign = match[1] === '-' ? -1 : 1;
+  const [, , weeks, days, hours, minutes, seconds] = match;
+  const totalMinutes =
+    Number(weeks ?? 0) * 7 * 1440 +
+    Number(days ?? 0) * 1440 +
+    Number(hours ?? 0) * 60 +
+    Number(minutes ?? 0) +
+    Number(seconds ?? 0) / 60;
+  return sign * totalMinutes;
+}
+
+/** `VALARM`s → `alerts`/`alarm` (ADR-008/#159), the reverse of `ics-export.ts`'s `valarmLines`.
+ * `alarm` is one flag per event, not one per alert — true if any `VALARM` is `ACTION:AUDIO`.
+ * A `TRIGGER` this file cannot parse (an absolute `VALUE=DATE-TIME` trigger, or an unrecognised
+ * duration) is skipped rather than failing the whole `VEVENT`: a reminder is not load-bearing the
+ * way `DTSTART` is. */
+function alertsFromValarms(valarms: ParsedLine[][]): { alerts: number[]; alarm: boolean } {
+  const alerts: number[] = [];
+  let alarm = false;
+  for (const valarm of valarms) {
+    const byName = firstByName(valarm);
+    const trigger = byName.get('TRIGGER');
+    if (!trigger || trigger.params.VALUE === 'DATE-TIME') continue;
+    const offsetMinutes = parseTriggerMinutes(trigger.value);
+    if (offsetMinutes === null) continue;
+    const minutesBeforeStart = -offsetMinutes === 0 ? 0 : -offsetMinutes;
+    alerts.push(minutesBeforeStart);
+    if (byName.get('ACTION')?.value.toUpperCase() === 'AUDIO') alarm = true;
+  }
+  return { alerts, alarm };
+}
+
 function firstByName(group: ParsedLine[]): Map<string, ParsedLine> {
   const byName = new Map<string, ParsedLine>();
   for (const line of group) {
@@ -180,7 +249,8 @@ export function icsToEvents(ics: string, calendarId: string, defaultTz: string):
   const skipped: SkippedVevent[] = [];
 
   for (const group of splitVevents(lines)) {
-    const byName = firstByName(group);
+    const { nested: valarms, rest } = splitNestedComponent(group, 'VALARM');
+    const byName = firstByName(rest);
     const uid = byName.get('UID')?.value ?? null;
 
     try {
@@ -203,6 +273,7 @@ export function icsToEvents(ics: string, calendarId: string, defaultTz: string):
       const location = byName.get('LOCATION');
       const notes = byName.get('DESCRIPTION');
       const url = byName.get('URL');
+      const { alerts, alarm } = alertsFromValarms(valarms);
 
       events.push({
         calendar_id: calendarId,
@@ -216,6 +287,8 @@ export function icsToEvents(ics: string, calendarId: string, defaultTz: string):
         notes: notes ? unescapeIcsText(notes.value) : null,
         url: url ? url.value : null,
         busy_status: busyStatusFrom(byName),
+        alerts,
+        alarm,
       });
     } catch (err) {
       skipped.push({ uid, reason: err instanceof Error ? err.message : String(err) });

@@ -13,6 +13,11 @@ export interface EventInput {
   notes: string | null;
   url: string | null;
   busy_status: 'busy' | 'free' | 'tentative';
+  /** ADR-008: signed minutes before `start_utc`, matching packages/ui's alerts.ts. No element is
+   * ever null (0005_reminders_and_overrides.sql's `event_alerts_no_nulls` check). */
+  alerts: number[];
+  /** ADR-008. Android-only; the client ignores it elsewhere. */
+  alarm: boolean;
 }
 
 /** A partial update. `calendar_id` is deliberately not patchable — moving an event between

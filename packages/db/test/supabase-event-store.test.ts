@@ -81,6 +81,8 @@ function draft(calendarId: string) {
     notes: null,
     url: null,
     busy_status: 'busy' as const,
+    alerts: [],
+    alarm: false,
   };
 }
 

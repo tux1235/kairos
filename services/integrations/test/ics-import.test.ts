@@ -27,6 +27,8 @@ function storedEvent(overrides: Partial<StoredEvent> = {}): StoredEvent {
     notes: null,
     url: null,
     busy_status: 'busy',
+    alerts: [],
+    alarm: false,
     ...overrides,
   };
 }
@@ -166,6 +168,101 @@ describe('icsToEvents', () => {
       ].join('\r\n'),
     ]);
     expect(icsToEvents(ics, CAL, TZ).events[0]!.busy_status).toBe(busyStatus);
+  });
+
+  it('reads VALARMs back into alerts, DISPLAY mapping to no alarm', () => {
+    const ics = vcalendar([
+      [
+        'BEGIN:VEVENT',
+        'UID:e8@kairos.app',
+        'DTSTART:20260910T130000Z',
+        'DTEND:20260910T134500Z',
+        'SUMMARY:Reminded',
+        'BEGIN:VALARM',
+        'ACTION:DISPLAY',
+        'TRIGGER:-PT15M',
+        'DESCRIPTION:Reminded',
+        'END:VALARM',
+        'BEGIN:VALARM',
+        'ACTION:DISPLAY',
+        'TRIGGER:PT0M',
+        'DESCRIPTION:Reminded',
+        'END:VALARM',
+        'END:VEVENT',
+      ].join('\r\n'),
+    ]);
+    const event = icsToEvents(ics, CAL, TZ).events[0]!;
+    expect(event.alerts).toEqual([15, 0]);
+    expect(event.alarm).toBe(false);
+  });
+
+  it('reads an ACTION:AUDIO VALARM as the alarm flag', () => {
+    const ics = vcalendar([
+      [
+        'BEGIN:VEVENT',
+        'UID:e9@kairos.app',
+        'DTSTART:20260910T130000Z',
+        'DTEND:20260910T134500Z',
+        'SUMMARY:Alarmed',
+        'BEGIN:VALARM',
+        'ACTION:AUDIO',
+        'TRIGGER:-PT10M',
+        'END:VALARM',
+        'END:VEVENT',
+      ].join('\r\n'),
+    ]);
+    const event = icsToEvents(ics, CAL, TZ).events[0]!;
+    expect(event.alerts).toEqual([10]);
+    expect(event.alarm).toBe(true);
+  });
+
+  it('ignores a VALARM with an absolute (VALUE=DATE-TIME) trigger rather than failing the event', () => {
+    const ics = vcalendar([
+      [
+        'BEGIN:VEVENT',
+        'UID:e10@kairos.app',
+        'DTSTART:20260910T130000Z',
+        'DTEND:20260910T134500Z',
+        'SUMMARY:Absolute trigger',
+        'BEGIN:VALARM',
+        'ACTION:DISPLAY',
+        'TRIGGER;VALUE=DATE-TIME:20260910T120000Z',
+        'DESCRIPTION:x',
+        'END:VALARM',
+        'END:VEVENT',
+      ].join('\r\n'),
+    ]);
+    const { events, skipped } = icsToEvents(ics, CAL, TZ);
+    expect(skipped).toEqual([]);
+    expect(events[0]!.alerts).toEqual([]);
+  });
+
+  it("a VALARM's own DESCRIPTION is never mistaken for the event's (nesting is respected)", () => {
+    const ics = vcalendar([
+      [
+        'BEGIN:VEVENT',
+        'UID:e11@kairos.app',
+        'DTSTART:20260910T130000Z',
+        'DTEND:20260910T134500Z',
+        'SUMMARY:No notes of its own',
+        'BEGIN:VALARM',
+        'ACTION:DISPLAY',
+        'TRIGGER:-PT5M',
+        'DESCRIPTION:This belongs to the alarm, not the event',
+        'END:VALARM',
+        'END:VEVENT',
+      ].join('\r\n'),
+    ]);
+    expect(icsToEvents(ics, CAL, TZ).events[0]!.notes).toBeNull();
+  });
+
+  it('round-trips alerts and the alarm flag through export and back', () => {
+    const ics = vcalendar([
+      eventToVevent(storedEvent({ id: 'e12', alerts: [30, 0, -15], alarm: true }), NOW),
+    ]);
+    const event = icsToEvents(ics, CAL, TZ).events[0]!;
+    expect(event.alerts).toEqual([30, 0, -15]);
+    expect(event.alarm).toBe(true);
   });
 
   it('passes a valid RRULE through verbatim', () => {

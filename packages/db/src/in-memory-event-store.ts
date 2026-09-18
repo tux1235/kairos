@@ -22,7 +22,10 @@ export function createInMemoryEventStore(
 ): EventStore {
   const calendarIds = new Set(calendars.map((calendar) => calendar.id));
   const store = new Map<string, StoredEvent>(
-    events.map((event) => [event.id, { ...event, notes: null, url: null }]),
+    events.map((event) => [
+      event.id,
+      { ...event, notes: null, url: null, alerts: [], alarm: false },
+    ]),
   );
 
   return {

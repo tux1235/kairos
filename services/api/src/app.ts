@@ -74,6 +74,12 @@ async function checkDatabase(
 
 const BUSY_STATUSES = new Set(['busy', 'free', 'tentative']);
 
+/** ADR-008: no null element (0005's `event_alerts_no_nulls` check) — mirrored here so a bad
+ * request gets a 400 instead of falling through to the database's constraint violation. */
+function isValidAlerts(value: unknown): value is number[] {
+  return Array.isArray(value) && value.every((entry) => Number.isFinite(entry));
+}
+
 function bearerToken(header: string | undefined): string | undefined {
   const match = header === undefined ? null : /^Bearer\s+(.+)$/i.exec(header);
   return match?.[1];
@@ -118,6 +124,13 @@ function validateEventInput(body: unknown): ValidationResult<EventInput> {
   if (b.url !== undefined && b.url !== null && typeof b.url !== 'string') {
     return { ok: false, error: '`url` must be a string or null' };
   }
+  const alerts = b.alerts ?? [];
+  if (!isValidAlerts(alerts)) {
+    return { ok: false, error: '`alerts` must be an array of numbers' };
+  }
+  if (b.alarm !== undefined && typeof b.alarm !== 'boolean') {
+    return { ok: false, error: '`alarm` must be a boolean' };
+  }
 
   return {
     ok: true,
@@ -133,6 +146,8 @@ function validateEventInput(body: unknown): ValidationResult<EventInput> {
       notes: typeof b.notes === 'string' ? b.notes : null,
       url: typeof b.url === 'string' ? b.url : null,
       busy_status: busyStatus as EventInput['busy_status'],
+      alerts,
+      alarm: typeof b.alarm === 'boolean' ? b.alarm : false,
     },
   };
 }
@@ -204,6 +219,16 @@ function validateEventPatch(body: unknown): ValidationResult<EventPatch> {
       return { ok: false, error: '`busy_status` must be one of busy, free, tentative' };
     }
     patch.busy_status = b.busy_status as EventInput['busy_status'];
+  }
+  if ('alerts' in b) {
+    if (!isValidAlerts(b.alerts)) {
+      return { ok: false, error: '`alerts` must be an array of numbers' };
+    }
+    patch.alerts = b.alerts;
+  }
+  if ('alarm' in b) {
+    if (typeof b.alarm !== 'boolean') return { ok: false, error: '`alarm` must be a boolean' };
+    patch.alarm = b.alarm;
   }
 
   return { ok: true, value: patch };

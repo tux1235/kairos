@@ -18,6 +18,8 @@ function event(overrides: Partial<StoredEvent> = {}): StoredEvent {
     notes: null,
     url: null,
     busy_status: 'busy',
+    alerts: [],
+    alarm: false,
     ...overrides,
   };
 }
@@ -99,6 +101,35 @@ describe('eventToVevent', () => {
     const ls = lines(eventToVevent(event({ busy_status: busyStatus }), NOW));
     expect(ls).toContain(transp);
     expect(ls).toContain(status);
+  });
+
+  it('emits no VALARM when there are no alerts', () => {
+    const ls = lines(eventToVevent(event(), NOW));
+    expect(ls.some((l) => l === 'BEGIN:VALARM')).toBe(false);
+  });
+
+  it('emits one VALARM per alert, TRIGGER the signed offset before DTSTART', () => {
+    const ls = lines(eventToVevent(event({ alerts: [15, 0, -30] }), NOW));
+    expect(ls).toContain('TRIGGER:-PT15M');
+    expect(ls).toContain('TRIGGER:PT0M');
+    expect(ls).toContain('TRIGGER:PT30M'); // -30 = 30 minutes after start
+    expect(ls.filter((l) => l === 'BEGIN:VALARM')).toHaveLength(3);
+  });
+
+  it('uses ACTION:DISPLAY with a DESCRIPTION when the event carries no alarm', () => {
+    const ls = lines(eventToVevent(event({ alerts: [10] }), NOW));
+    expect(ls).toContain('ACTION:DISPLAY');
+    expect(ls).toContain(`DESCRIPTION:${event().title}`);
+    expect(ls).not.toContain('ACTION:AUDIO');
+  });
+
+  it('uses ACTION:AUDIO with no DESCRIPTION when the event carries the alarm flag', () => {
+    const ls = lines(eventToVevent(event({ alerts: [10], alarm: true }), NOW));
+    expect(ls).toContain('ACTION:AUDIO');
+    expect(ls).not.toContain('ACTION:DISPLAY');
+    const valarmStart = ls.indexOf('BEGIN:VALARM');
+    const valarmEnd = ls.indexOf('END:VALARM');
+    expect(ls.slice(valarmStart, valarmEnd).some((l) => l.startsWith('DESCRIPTION'))).toBe(false);
   });
 
   it('folds a content line longer than 75 octets, continuation lines leading with one space', () => {

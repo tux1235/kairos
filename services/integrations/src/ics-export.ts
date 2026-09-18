@@ -76,6 +76,40 @@ function busyStatusLines(busyStatus: StoredEvent['busy_status']): string[] {
   return ['TRANSP:OPAQUE', 'STATUS:CONFIRMED'];
 }
 
+/**
+ * `alerts.ts`' signed minutes-before-start as an RFC 5545 `TRIGGER` duration, relative to
+ * `DTSTART` (the property's default — no `VALUE=DATE-TIME`/`RELATED` param needed). The sign
+ * flips: `alerts` is positive *before* the start, `TRIGGER` is negative *before* it.
+ */
+function triggerDuration(minutesBeforeStart: number): string {
+  const offset = -minutesBeforeStart;
+  const sign = offset < 0 ? '-' : '';
+  const abs = Math.abs(offset);
+  const days = Math.floor(abs / 1440);
+  const hours = Math.floor((abs % 1440) / 60);
+  const minutes = abs % 60;
+  const dayPart = days > 0 ? `${days}D` : '';
+  const timePart =
+    hours > 0 || minutes > 0
+      ? `T${hours > 0 ? `${hours}H` : ''}${minutes > 0 ? `${minutes}M` : ''}`
+      : '';
+  return `${sign}P${dayPart}${timePart || (dayPart ? '' : 'T0M')}`;
+}
+
+/** One `VALARM` per alert (ADR-008/#159): `ACTION` is the event's, not each alert's own — an
+ * event has one `alarm` flag, not one per alert. `DISPLAY` requires `DESCRIPTION` (RFC 5545
+ * §3.8.6.3); `AUDIO` does not. */
+function valarmLines(event: StoredEvent): string[] {
+  const action = event.alarm ? 'AUDIO' : 'DISPLAY';
+  return event.alerts.flatMap((minutes) => [
+    'BEGIN:VALARM',
+    contentLine('ACTION', action),
+    contentLine('TRIGGER', triggerDuration(minutes)),
+    ...(action === 'DISPLAY' ? [contentLine('DESCRIPTION', escapeIcsText(event.title))] : []),
+    'END:VALARM',
+  ]);
+}
+
 /** One `StoredEvent` as one `VEVENT` — a series master, same as the row it comes from. */
 export function eventToVevent(event: StoredEvent, now: Date = new Date()): string {
   const lines: string[] = ['BEGIN:VEVENT', contentLine('UID', `${event.id}@kairos.app`)];
@@ -105,6 +139,7 @@ export function eventToVevent(event: StoredEvent, now: Date = new Date()): strin
   // import did) — passthrough, not re-derived.
   if (event.rrule !== null) lines.push(contentLine('RRULE', event.rrule));
   lines.push(...busyStatusLines(event.busy_status));
+  lines.push(...valarmLines(event));
 
   lines.push('END:VEVENT');
   return lines.join('\r\n');
