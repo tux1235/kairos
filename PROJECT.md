@@ -33,7 +33,8 @@ build waits until more P3 features have landed** (owner, 2026-09-16; #163).
 
 **Carried over from P2 (none gated the exit):** ADR-002's amendment (the store/AsyncStorage split,
 #69) is proposed, not signed. Every migration through `0005` is recorded in `schema_migrations`
-(#162's backfill, 2026-09-17), and `0006` with them since 2026-09-18, so `migrate:status` should report no drift.
+(#162's backfill, 2026-09-17), `0006` with them since 2026-09-18, and `0007` applied live the same day (owner, during #165's device
+pass; `migrate:status` reported nothing pending), so there should be no drift.
 
 ---
 
@@ -82,7 +83,12 @@ Google` through the browser, `Sync now`, `Disconnect` behind a sheet, and `reaut
    notices (a provider win, a superseded change) need #210; a failed account only shows once #209
    sets the status; two Google accounts need #211; the browser closing by itself needs #212. **The
    device pass** (a real Google account through `/v1/connections`, which is also #157's first live
-   run) is the owner's next step. Then **#72**
+   run) **passed 2026-09-18 on `kairos-pixel-7`, with the phone as the second device**: connect,
+   the Google calendars and events on both devices, a pull after `Sync now`, and Disconnect behind
+   its sheet all worked on a real account, and an event's own colour and tag crossed between the
+   devices both ways (#214's last check; `0006` is live). A Kairos edit does not reach Google yet (#215, Dev B),
+   and every `Sync now` says "Google didn't sync" until that is fixed. A time two hours out
+   turned out to be the Google test account set to GMT, not a bug. Then **#72**
    (import/export, after #159) and **#163** (the iOS build and device pass, once more P3 features
    have landed; Sign in with Apple is decided there).
 
@@ -97,8 +103,10 @@ Google` through the browser, `Sync now`, `Disconnect` behind a sheet, and `reaut
    interval loop) is merged (2026-09-18). **Single-occurrence exceptions are
    out of scope here** — counted and left alone, split to **#205**, which needs its own
    `event_exception` data layer first (the same gap #159's override half already hit).
-   `google-client.ts`'s HTTP shapes are unverified against a live account — next step is the
-   user's own OAuth app + test account. `uid` still has no index — fine for #157's own per-calendar
+   **First live run 2026-09-18 (#165's device pass):** connect and pull work on a real account;
+   **push never succeeds (#215)**: the first sync patches every pulled event back to Google, a
+   Gmail-created event refuses the patch with a `400`, and that one refusal blocks the push for
+   the whole calendar, with the error swallowed. `uid` still has no index — fine for #157's own per-calendar
    lookups (it scans one calendar's already-fetched rows, not a global query), but worth revisiting
    if a future cross-calendar dedup needs one.
 2. **#205** — the `event_exception` data layer (store + REST) #157's exceptions and #159's
@@ -112,7 +120,8 @@ Google` through the browser, `Sync now`, `Disconnect` behind a sheet, and `reaut
    `reauth_required`/`error`; #210 `providerWon` is counted and dropped, so NFR-9's notice has
    nothing to read (contract); #211 a second Google account overwrites the first, and a connection
    has no address (contract); #212 the OAuth callback answers the browser with JSON, and
-   disconnect leaves the calendars on the board.
+   disconnect leaves the calendars on the board. **#215 (from the device pass):** push to Google
+   never succeeds; fix it before #209, since the sync loop will fail the same way every 30s.
 5. **The `colour`/`tags` REST-layer gap `0006` left open** (found independently by two sessions
    2026-09-18, reviewing #198 and adding #157's `uid`). `EVENT_COLUMNS`, `EventInput`/
    `StoredEvent` and `POST`/`PATCH /v1/events` still don't carry `colour`/`tags` — #188's contract
@@ -201,8 +210,8 @@ not carry `colour`/`tags` yet (Platform's next-issues list). `openapi.yaml` also
 `AccountConnection` and `/v1/connections*` (#157, [PR #204](https://github.com/tux1235/kairos/pull/204),
 merged); `0007_google_connection.sql` adds `calendar.provider_calendar_id`/`sync_token`/
 `pushed_at` and `event.provider_event_id`, plus the `event_set_updated_at` trigger #157's push
-sweep needs (#157, [PR #203](https://github.com/tux1235/kairos/pull/203), merged) — not yet
-confirmed applied live (unlike `0006`, no `migrate:status` check recorded for it in this file yet).
+sweep needs (#157, [PR #203](https://github.com/tux1235/kairos/pull/203), merged) — **applied live
+2026-09-18** (owner, `migrate:status` before and after).
 P2's, pruned at the boundary (details in each PR): `0002`/`0003` RLS and the
 participant trigger (#39, live), `openapi.yaml`'s event writes (#17, #38, #63), `GET /v1/me`
 (#57), the ICS endpoints (#70, merged unreviewed — see Open decisions), and
@@ -298,12 +307,6 @@ entry, or confirmation it's the identical root cause.
 
 **Correctness and product gaps**
 
-- **Signing in carries an event's own colour and tags — fixed on the client, not yet live**
-  (#164, ADR-010). #200 gave the synced store both columns, and the sign-in handover writes through
-  it, so a signed-out phone's colour and tags now reach the account; `synced-calendar.test.tsx`
-  pins the handover down (2026-09-18). **Left:** confirm `0006` is applied live (`migrate:status`,
-  Dev B) — until it is, the columns do not exist in the Supabase project.
-
 - **`packages/db`'s REST-facing `EventStore` still has no `colour`/`tags` (#164's other half).**
   `EventInput`/`StoredEvent`, `services/api`'s validation and the Supabase column lists never
   picked up `0006`'s `colour`/`tags` columns — the same class of gap #197 already fixed once for
@@ -318,9 +321,8 @@ entry, or confirmation it's the identical root cause.
   debt:**
   - Single-occurrence exceptions (`recurringEventId`) are counted and left alone — split to
     **#205**, blocked on `packages/db` having no `event_exception` store/REST path at all.
-  - `google-client.ts`'s HTTP shapes are unverified against a live Google account — written from
-    the documented Calendar API v3, same honesty this repo already applies to anything unwitnessed
-    on a device. The user has an OAuth app and test account; the live pass is the next step.
+  - `google-client.ts`'s HTTP shapes were first run live on 2026-09-18: OAuth, `calendarList`
+    and `events.list` work; `events.patch` fails in practice (#215).
   - Token encryption (`token-crypto.ts`, AES-256-GCM keyed by `KAIROS_TOKEN_ENCRYPTION_KEY`) is a
     stated stand-in for SSD §12.2's "managed KMS key" — no KMS exists in `infra/` yet.
   - The automatic sync loop (`sync-loop.ts`) is a plain `setInterval` inside `services/api`'s own
