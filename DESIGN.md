@@ -298,8 +298,10 @@ product decision, not a locale one — the locale still chooses the digits and t
   the exception because an unboxed one gave no sign of where to type (see Fields and text entry). **Rows have no fixed height**, because Dynamic Type is a commitment and a pinned row
   is the first thing to break under it. A row discloses its picker but does not **hold** it — see
   the docked plane under Sheet.
-- **Settings is an index of four sections, each a screen of its own** (owner, 2026-09-16):
-  Calendar, Notifications, System, Account, in the order a person comes looking. The index is a
+- **Settings is an index of five sections, each a screen of its own** (owner, 2026-09-16;
+  Accounts added for #165, 2026-09-18): Calendar, Accounts, Notifications, System, Account, in the
+  order a person comes looking. Accounts reads a failed connection on the index itself
+  (`Google needs attention`), so it is seen without opening the section. The index is a
   `LinkList`, not `Field` rows: a caps name over a reading in the cord is how a _value you change_
   reads here, and the first index built that way did not look like somewhere to press into (owner,
   same day). A link row is the whole-row target, the place in `heading` with its state in muted

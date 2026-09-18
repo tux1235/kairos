@@ -758,6 +758,16 @@ describe('the calendars on this device', () => {
     ]);
   });
 
+  it('says which connected account a mirrored calendar comes from (#165)', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    await db.execute('UPDATE calendar SET account_connection_id = ? WHERE id = ?', ['a1', 'c1']);
+    await seedCalendar('c2', '#10B981');
+
+    const calendars = await readCalendars(db);
+    expect(calendars.find((it) => it.id === 'c1')?.connectionId).toBe('a1');
+    expect(calendars.find((it) => it.id === 'c2')?.connectionId).toBeUndefined();
+  });
+
   it('draws every event in the colour its calendar is changed to', async () => {
     await seedCalendar('c1', '#3B82F6');
     await saveSyncedEvent(db, draft(), 'c1', 'Europe/Zagreb');

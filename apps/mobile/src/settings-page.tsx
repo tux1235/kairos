@@ -94,6 +94,9 @@ export const settingsStyles = StyleSheet.create({
   // long, and the way out of the account is the part that must stay reachable.
   account: { flexShrink: 1 },
   note: { paddingBottom: spacing.sm },
+  // A sentence standing for a section's state (Accounts, #165), and the one control under it.
+  lead: { paddingVertical: spacing.md },
+  actions: { flexDirection: 'row', paddingTop: spacing.sm },
 });
 
 const styles = StyleSheet.create({

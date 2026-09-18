@@ -11,6 +11,7 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import SettingsIndex from '../app/settings/index';
+import { AccountsProvider } from '../src/accounts';
 import CalendarSettings from '../app/settings/calendar';
 import NotificationSettings from '../app/settings/notifications';
 import SystemSettings from '../app/settings/system';
@@ -44,16 +45,24 @@ function liveCell(group: string): string {
 describe('the index', () => {
   beforeEach(resetNavigation);
 
+  /** The index as the Settings stack mounts it, under the accounts it reads (#165). */
+  const Index = () => (
+    <AccountsProvider>
+      <SettingsIndex />
+    </AccountsProvider>
+  );
+
   /** A section row: its name, then the reading it opens on. */
   function section(name: string): HTMLElement {
     return screen.getByRole('button', { name: new RegExp('^' + name + ', ') });
   }
 
-  it('lists the four sections in the order a person comes looking, and nothing else', () => {
-    renderScreen(<SettingsIndex />);
+  it('lists the five sections in the order a person comes looking, and nothing else', () => {
+    renderScreen(<Index />);
 
     expect(screen.getAllByRole('button').map((row) => row.getAttribute('aria-label'))).toEqual([
       'Calendar, Monday · 09:00 – 17:00',
+      'Accounts, Not in this build',
       'Notifications, Not allowed yet',
       'System, Light · Europe/Zagreb',
       'Account, Not in this build',
@@ -62,7 +71,7 @@ describe('the index', () => {
 
   it('reads each section’s state rather than describing it', () => {
     renderScreen(
-      <SettingsIndex />,
+      <Index />,
       1280,
       { ...DEFAULT_SETTINGS, weekStartsOn: 0, workingHours: { startHour: 7, endHour: 15 } },
       'denied',
@@ -73,15 +82,17 @@ describe('the index', () => {
   });
 
   it('opens the section a row names', () => {
-    renderScreen(<SettingsIndex />);
+    renderScreen(<Index />);
 
     fireEvent.click(section('Calendar'));
+    fireEvent.click(section('Accounts'));
     fireEvent.click(section('Notifications'));
     fireEvent.click(section('System'));
     fireEvent.click(section('Account'));
 
     expect(navigation().push.mock.calls.map(([href]) => href)).toEqual([
       '/settings/calendar',
+      '/settings/accounts',
       '/settings/notifications',
       '/settings/system',
       '/settings/account',

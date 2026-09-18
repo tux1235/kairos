@@ -310,12 +310,14 @@ export async function readCalendars(db: AbstractPowerSyncDatabase): Promise<Cale
     name: string | null;
     colour: string | null;
     visible: number | null;
-  }>('SELECT id, name, colour, visible FROM calendar ORDER BY name, id');
+    account_connection_id: string | null;
+  }>('SELECT id, name, colour, visible, account_connection_id FROM calendar ORDER BY name, id');
   return rows.map((row) => ({
     id: row.id,
     name: row.name ?? '',
     colour: row.colour ?? UNREPLICATED_COLOUR,
     visible: row.visible !== 0,
+    ...(row.account_connection_id === null ? {} : { connectionId: row.account_connection_id }),
   }));
 }
 
