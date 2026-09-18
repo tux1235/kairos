@@ -1,0 +1,16 @@
+name: Docs
+
+# ADR-011: a pull request that changes only Markdown skips CI, so this checks the one thing such a
+# change can break — its formatting (a prettier table drift reached main once, 01e8efd). No
+# install: Prettier alone, pinned to the workspace's version, with the repo's own config.
+on:
+  pull_request:
+    paths: ['**.md']
+
+jobs:
+  format:
+    name: markdown format
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: npx --yes prettier@3.9.6 --check "**/*.md"
