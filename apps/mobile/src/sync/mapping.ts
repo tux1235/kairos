@@ -8,6 +8,7 @@
  * rather than something only a device can prove.
  */
 import { instantToZoned, zonedToInstant } from '@kairos/core';
+import { normaliseTags } from '@kairos/ui';
 import type { OccurrenceOverride, OccurrencePatch, StoredEvent } from '../calendar-store';
 
 /** One replicated `event` row, as SQLite hands it back. Every column may be null (0001 allows). */
@@ -25,6 +26,10 @@ export interface EventRow {
   /** JSON array text (`0005`). Absent on a row that replicated before the column existed. */
   alerts?: string | null;
   alarm?: number | null;
+  /** The event's own colour (`0006`), or null for its calendar's. Absent the same way. */
+  colour?: string | null;
+  /** JSON array text (`0006`), `text[]` being an array like `alerts`. Absent the same way. */
+  tags?: string | null;
 }
 
 /**
@@ -81,6 +86,26 @@ export function parseAlerts(value: string | null): number[] {
 }
 
 /**
+ * The tags on this row, as an event keeps them (ADR-010).
+ *
+ * The same JSON text `parseAlerts` reads, and the same trade on damage: the tags are lost, the
+ * event is not. `normaliseTags` because the column's own rule is only that no tag is null or
+ * empty — ADR-010 leaves trimmed and unique-ignoring-case to the client, so a row written by
+ * another client can hold spellings this board does not, and reading is where they are made
+ * to hold.
+ */
+export function parseTags(value: string | null): string[] {
+  if (value === null) return [];
+  try {
+    const parsed: unknown = JSON.parse(value);
+    if (!Array.isArray(parsed)) return [];
+    return normaliseTags(parsed.filter((entry): entry is string => typeof entry === 'string'));
+  } catch {
+    return [];
+  }
+}
+
+/**
  * How an instant on this row reads on the board, which works in the home zone.
  *
  * **ADR-008 decision 1: an all-day event's dates are read in its own `tz`.** It is stored as
@@ -113,8 +138,9 @@ export function boardInstant(row: EventRow, homeZone: string): (ms: number) => n
  *
  * `colour` comes from the owning `calendar` row, not the event: `0001_init.sql` puts colour on
  * the calendar, and FR-4's colour-coding is per-calendar. The caller supplies it because it has
- * the calendar in hand and this function will not query. `homeZone` is the zone the board is
- * drawn in (`boardInstant`).
+ * the calendar in hand and this function will not query. The event's own colour, where it has
+ * chosen one (`0006`, ADR-010), is `ownColour` beside it rather than in its place. `homeZone` is
+ * the zone the board is drawn in (`boardInstant`).
  */
 export function toStoredEvent(row: EventRow, colour: string, homeZone: string): StoredEvent | null {
   const startMs = parseInstant(row.start_utc);
@@ -133,10 +159,10 @@ export function toStoredEvent(row: EventRow, colour: string, homeZone: string): 
     notes: row.notes ?? '',
     alerts: parseAlerts(row.alerts ?? null),
     alarm: row.alarm === 1,
-    // ADR-010's `colour` and `tags` columns are not on the row until #189 is live, so a synced
-    // event has neither yet: its calendar's colour, and no tags.
-    ownColour: null,
-    tags: [],
+    // FR-13's own colour and tags (ADR-010, `0006`). Absent on a row that replicated before the
+    // columns existed, which reads as the calendar's colour and no tags — what it meant then.
+    ownColour: row.colour ?? null,
+    tags: parseTags(row.tags ?? null),
     // Empty and absent both mean an event that happens once.
     rrule: row.rrule === undefined || row.rrule === null || row.rrule === '' ? null : row.rrule,
   };
@@ -270,6 +296,10 @@ export interface EventWrite {
   /** JSON array text, as the column holds it on the device. */
   alerts: string;
   alarm: number;
+  /** The event's own colour, or null for its calendar's (ADR-010). */
+  colour: string | null;
+  /** JSON array text, like `alerts` — `tags` is `text[]` (ADR-010). */
+  tags: string;
 }
 
 /**
@@ -282,7 +312,8 @@ export interface EventWrite {
  *
  * `rrule` is the Repeat row's (#115), written as the event carries it — which, for a rule the row
  * cannot express, is exactly as it was read. The reminders are the event's own since `0005`
- * (ADR-008), so they are written with it. `url`, `busy_status`, `etag` and both timestamps are
+ * (ADR-008), so they are written with it, and so are its colour and tags since `0006` (ADR-010) —
+ * both the series', never one occurrence's. `url`, `busy_status`, `etag` and both timestamps are
  * left to their `0001` defaults or to whatever already replicated: this client must not
  * overwrite a provider's `etag` with a blank.
  */
@@ -300,5 +331,7 @@ export function toEventWrite(event: StoredEvent, calendarId: string, tz: string)
     rrule: event.rrule,
     alerts: JSON.stringify(event.alerts),
     alarm: event.alarm ? 1 : 0,
+    colour: event.ownColour,
+    tags: JSON.stringify(event.tags),
   };
 }
