@@ -432,13 +432,34 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     if (tokens === null) throw new Error('Connection has no tokens');
     const fresh = await ensureFreshGoogleTokens(connectionStore, tokens);
     const calendars = await connectionStore.listSyncCalendars(connectionId);
-    for (const calendar of calendars) {
-      await pullCalendar(fresh.accessToken, calendar, calendarTz, eventStore, (token) =>
-        connectionStore.setCalendarSyncToken(calendar.id, token),
+    for (let calendar of calendars) {
+      const pullResult = await pullCalendar(
+        fresh.accessToken,
+        calendar,
+        calendarTz,
+        eventStore,
+        (token) => connectionStore.setCalendarSyncToken(calendar.id, token),
       );
-      await pushCalendar(fresh.accessToken, calendar, eventStore, (pushedAt) =>
-        connectionStore.setCalendarPushedAt(calendar.id, pushedAt),
+      // The very first sync for this calendar: seed `pushed_at` to now, right after the pull
+      // wrote every row, so none of what was just pulled gets patched straight back to Google
+      // (#215's cause 1 — `pushCalendar` only pushes a row whose `updated_at` is newer than this).
+      if (calendar.pushed_at === null) {
+        const seededAt = new Date().toISOString();
+        await connectionStore.setCalendarPushedAt(calendar.id, seededAt);
+        calendar = { ...calendar, pushed_at: seededAt };
+      }
+      const pushResult = await pushCalendar(
+        fresh.accessToken,
+        calendar,
+        eventStore,
+        (pushedAt) => connectionStore.setCalendarPushedAt(calendar.id, pushedAt),
+        pullResult.readOnlyProviderEventIds,
       );
+      if (pushResult.failed > 0) {
+        app.log.error(
+          `syncOneConnection: ${pushResult.failed} event(s) failed to push for calendar ${calendar.id} (connection ${connectionId})`,
+        );
+      }
     }
     return calendars.length;
   }

@@ -175,6 +175,10 @@ export interface GoogleEvent {
    * `recurrence`. #157's masters-only slice does not map these — `google-sync.ts` skips them,
    * they're the follow-up issue's (see PROJECT.md). */
   recurringEventId?: string;
+  /** 'default' | 'outOfOffice' | 'focusTime' | 'workingLocation' | 'fromGmail' | 'birthday'.
+   * Google only allows a handful of fields (colour, reminders) to be patched on `fromGmail` and
+   * `birthday` events — `google-sync.ts`'s `isReadOnlyForApps` reads this to skip them (#215). */
+  eventType?: string;
 }
 
 export interface ListGoogleEventsResult {

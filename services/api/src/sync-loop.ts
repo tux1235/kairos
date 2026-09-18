@@ -69,13 +69,35 @@ export async function runSyncSweep(options: SyncLoopOptions): Promise<void> {
       if (tokens === null) continue;
       const fresh = await ensureFreshTokens(options.googleOAuth, connectionStore, tokens);
       const calendars = await connectionStore.listSyncCalendars(connection.id);
-      for (const calendar of calendars) {
-        await pullCalendar(fresh.accessToken, calendar, 'UTC', eventStore, (token) =>
-          connectionStore.setCalendarSyncToken(calendar.id, token),
+      for (let calendar of calendars) {
+        const pullResult = await pullCalendar(
+          fresh.accessToken,
+          calendar,
+          'UTC',
+          eventStore,
+          (token) => connectionStore.setCalendarSyncToken(calendar.id, token),
         );
-        await pushCalendar(fresh.accessToken, calendar, eventStore, (pushedAt) =>
-          connectionStore.setCalendarPushedAt(calendar.id, pushedAt),
+        // Same seeding as app.ts's manual sync route (#215's cause 1): a calendar's first pull
+        // through this loop must not have every row it just wrote patched straight back out.
+        if (calendar.pushed_at === null) {
+          const seededAt = new Date().toISOString();
+          await connectionStore.setCalendarPushedAt(calendar.id, seededAt);
+          calendar = { ...calendar, pushed_at: seededAt };
+        }
+        const pushResult = await pushCalendar(
+          fresh.accessToken,
+          calendar,
+          eventStore,
+          (pushedAt) => connectionStore.setCalendarPushedAt(calendar.id, pushedAt),
+          pullResult.readOnlyProviderEventIds,
         );
+        if (pushResult.failed > 0) {
+          options.onError?.(
+            new Error(
+              `sync loop: ${pushResult.failed} event(s) failed to push for calendar ${calendar.id} (connection ${connection.id})`,
+            ),
+          );
+        }
       }
     } catch (err) {
       // One connection's failure (a revoked grant, a transient Google outage) must not stop the

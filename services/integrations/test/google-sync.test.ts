@@ -1,12 +1,14 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createInMemoryEventStore, type SeedCalendar } from '@kairos/db';
 import {
+  isReadOnlyForApps,
   isSingleOccurrenceException,
   mapGoogleEventToInput,
   mapStoredEventToGoogleWrite,
   pullCalendar,
   pushCalendar,
   type PullSummary,
+  type PushSummary,
 } from '../src/google-sync.js';
 import type { GoogleEvent } from '../src/google-client.js';
 
@@ -178,6 +180,15 @@ describe('isSingleOccurrenceException', () => {
   });
 });
 
+describe('isReadOnlyForApps', () => {
+  it('is true for fromGmail and birthday, false for a normal or default event', () => {
+    expect(isReadOnlyForApps(timedGoogleEvent)).toBe(false);
+    expect(isReadOnlyForApps({ ...timedGoogleEvent, eventType: 'default' })).toBe(false);
+    expect(isReadOnlyForApps({ ...timedGoogleEvent, eventType: 'fromGmail' })).toBe(true);
+    expect(isReadOnlyForApps({ ...timedGoogleEvent, eventType: 'birthday' })).toBe(true);
+  });
+});
+
 describe('pullCalendar', () => {
   it('creates local rows for new masters and persists the sync token', async () => {
     vi.stubGlobal(
@@ -197,6 +208,7 @@ describe('pullCalendar', () => {
       updated: 0,
       deleted: 0,
       skippedInstances: 0,
+      readOnlyProviderEventIds: new Set(),
     });
     expect(onSyncToken).toHaveBeenCalledWith('sync-1');
 
@@ -231,6 +243,7 @@ describe('pullCalendar', () => {
       updated: 0,
       deleted: 0,
       skippedInstances: 1,
+      readOnlyProviderEventIds: new Set(),
     });
   });
 
@@ -262,6 +275,7 @@ describe('pullCalendar', () => {
       updated: 1,
       deleted: 0,
       skippedInstances: 0,
+      readOnlyProviderEventIds: new Set(),
     });
 
     const events = await eventStore.listEvents({
@@ -307,6 +321,7 @@ describe('pullCalendar', () => {
       updated: 1,
       deleted: 0,
       skippedInstances: 0,
+      readOnlyProviderEventIds: new Set(),
     });
 
     const events = await eventStore.listEvents({
@@ -348,6 +363,7 @@ describe('pullCalendar', () => {
       updated: 0,
       deleted: 1,
       skippedInstances: 0,
+      readOnlyProviderEventIds: new Set(),
     });
     const events = await eventStore.listEvents({
       from: '2026-01-01T00:00:00Z',
@@ -379,6 +395,28 @@ describe('pullCalendar', () => {
     expect(onSyncToken).toHaveBeenCalledWith('sync-fresh');
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
+
+  it('collects a Gmail-derived or birthday master as read-only rather than skipping it (#215)', async () => {
+    const gmailEvent: GoogleEvent = {
+      ...timedGoogleEvent,
+      id: 'g-gmail',
+      iCalUID: 'g-gmail@google.com',
+      eventType: 'fromGmail',
+    };
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse(200, { items: [gmailEvent, timedGoogleEvent], nextSyncToken: 'sync-1' }),
+        ),
+    );
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+
+    const summary = await pullCalendar('access-1', syncCalendar, CAL_TZ, eventStore, vi.fn());
+    expect(summary.created).toBe(2);
+    expect(summary.readOnlyProviderEventIds).toEqual(new Set(['g-gmail']));
+  });
 });
 
 describe('pushCalendar', () => {
@@ -392,7 +430,12 @@ describe('pushCalendar', () => {
       eventStore,
       vi.fn(),
     );
-    expect(summary).toEqual({ pushed: 0, providerWon: 0 });
+    expect(summary).toEqual<PushSummary>({
+      pushed: 0,
+      providerWon: 0,
+      skippedReadOnly: 0,
+      failed: 0,
+    });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -415,7 +458,12 @@ describe('pushCalendar', () => {
     const onPushed = vi.fn().mockResolvedValue(undefined);
 
     const summary = await pushCalendar('access-1', syncCalendar, eventStore, onPushed);
-    expect(summary).toEqual({ pushed: 1, providerWon: 0 });
+    expect(summary).toEqual<PushSummary>({
+      pushed: 1,
+      providerWon: 0,
+      skippedReadOnly: 0,
+      failed: 0,
+    });
     expect(onPushed).toHaveBeenCalled();
 
     const [event] = await eventStore.listEvents({
@@ -452,7 +500,12 @@ describe('pushCalendar', () => {
     await eventStore.updateEvent('local-linked', { provider_event_id: 'g-1', etag: '"etag-old"' });
 
     const summary = await pushCalendar('access-1', syncCalendar, eventStore, vi.fn());
-    expect(summary).toEqual({ pushed: 1, providerWon: 0 });
+    expect(summary).toEqual<PushSummary>({
+      pushed: 1,
+      providerWon: 0,
+      skippedReadOnly: 0,
+      failed: 0,
+    });
     const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect((init.headers as Record<string, string>)['if-match']).toBe('"etag-old"');
 
@@ -487,7 +540,12 @@ describe('pushCalendar', () => {
     await eventStore.updateEvent('local-linked', { provider_event_id: 'g-1', etag: '"etag-old"' });
 
     const summary = await pushCalendar('access-1', syncCalendar, eventStore, vi.fn());
-    expect(summary).toEqual({ pushed: 0, providerWon: 1 });
+    expect(summary).toEqual<PushSummary>({
+      pushed: 0,
+      providerWon: 1,
+      skippedReadOnly: 0,
+      failed: 0,
+    });
 
     const [event] = await eventStore.listEvents({
       from: '2026-01-01T00:00:00Z',
@@ -528,7 +586,100 @@ describe('pushCalendar', () => {
       eventStore,
       vi.fn(),
     );
-    expect(summary).toEqual({ pushed: 0, providerWon: 0 });
+    expect(summary).toEqual<PushSummary>({
+      pushed: 0,
+      providerWon: 0,
+      skippedReadOnly: 0,
+      failed: 0,
+    });
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('skips a read-only-for-apps event without attempting to patch it (#215)', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const eventStore = createInMemoryEventStore(seedCalendars, [
+      {
+        id: 'local-from-gmail',
+        calendar_id: 'cal-1',
+        title: 'Flight to Vienna',
+        start_utc: '2026-09-18T07:00:00.000Z',
+        end_utc: '2026-09-18T07:15:00.000Z',
+        tz: CAL_TZ,
+        all_day: false,
+        rrule: null,
+        location: null,
+        busy_status: 'busy',
+      },
+    ]);
+    await eventStore.updateEvent('local-from-gmail', {
+      provider_event_id: 'g-gmail',
+      etag: '"etag-1"',
+    });
+
+    const summary = await pushCalendar(
+      'access-1',
+      syncCalendar,
+      eventStore,
+      vi.fn(),
+      new Set(['g-gmail']),
+    );
+    expect(summary).toEqual<PushSummary>({
+      pushed: 0,
+      providerWon: 0,
+      skippedReadOnly: 1,
+      failed: 0,
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('logs and counts a refused event rather than throwing, and still pushes the rest (#215)', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: 'Bad Request' }), { status: 400 }),
+      )
+      .mockResolvedValueOnce(jsonResponse(200, timedGoogleEvent));
+    vi.stubGlobal('fetch', fetchMock);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const eventStore = createInMemoryEventStore(seedCalendars, [
+      {
+        id: 'local-refused',
+        calendar_id: 'cal-1',
+        title: 'Refused',
+        start_utc: '2026-09-18T07:00:00.000Z',
+        end_utc: '2026-09-18T07:15:00.000Z',
+        tz: CAL_TZ,
+        all_day: false,
+        rrule: null,
+        location: null,
+        busy_status: 'busy',
+      },
+      {
+        id: 'local-fine',
+        calendar_id: 'cal-1',
+        title: 'New locally',
+        start_utc: '2026-09-18T07:00:00.000Z',
+        end_utc: '2026-09-18T07:15:00.000Z',
+        tz: CAL_TZ,
+        all_day: false,
+        rrule: null,
+        location: null,
+        busy_status: 'busy',
+      },
+    ]);
+    await eventStore.updateEvent('local-refused', { provider_event_id: 'g-refused', etag: '"e"' });
+
+    const onPushed = vi.fn().mockResolvedValue(undefined);
+    const summary = await pushCalendar('access-1', syncCalendar, eventStore, onPushed);
+    expect(summary).toEqual<PushSummary>({
+      pushed: 1,
+      providerWon: 0,
+      skippedReadOnly: 0,
+      failed: 1,
+    });
+    expect(onPushed).toHaveBeenCalled();
+    expect(console.error).toHaveBeenCalledWith(expect.stringContaining('local-refused'));
+    vi.restoreAllMocks();
   });
 });

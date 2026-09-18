@@ -155,3 +155,54 @@ describe('/v1/connections with Google configured (dev store)', () => {
     expect(response.statusCode).toBe(404);
   });
 });
+
+describe('the initial sync does not push a just-pulled event back to Google (#215)', () => {
+  const app = buildApp({ solverUrl: 'http://127.0.0.1:1', googleOAuth });
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('connects an account whose calendar already has an event on Google', async () => {
+    const started = await app.inject({ method: 'POST', url: '/v1/connections/google/start' });
+    const state = new URL(started.json().data.url as string).searchParams.get('state')!;
+
+    const existingGoogleEvent = {
+      id: 'g-existing',
+      iCalUID: 'g-existing@google.com',
+      etag: '"etag-1"',
+      status: 'confirmed' as const,
+      summary: 'Already on Google',
+      start: { dateTime: '2026-09-18T09:00:00+02:00', timeZone: 'Europe/Zagreb' },
+      end: { dateTime: '2026-09-18T09:15:00+02:00', timeZone: 'Europe/Zagreb' },
+    };
+
+    const fetchMock = vi
+      .fn()
+      // Token exchange
+      .mockResolvedValueOnce(
+        jsonResponse(200, {
+          access_token: 'access-1',
+          refresh_token: 'refresh-1',
+          expires_in: 3600,
+        }),
+      )
+      // calendarList.list
+      .mockResolvedValueOnce(
+        jsonResponse(200, { items: [{ id: 'primary', summary: 'Work', accessRole: 'owner' }] }),
+      )
+      // events.list — the initial full pull, which already has one event on Google's side
+      .mockResolvedValueOnce(
+        jsonResponse(200, { items: [existingGoogleEvent], nextSyncToken: 'sync-1' }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const callback = await app.inject({
+      method: 'GET',
+      url: `/v1/connections/google/callback?code=auth-code&state=${state}`,
+    });
+    expect(callback.statusCode).toBe(200);
+    // Before #215's fix, the push half of the same sync immediately patched this event straight
+    // back to Google (a 4th fetch call) even though nothing in Kairos had touched it yet.
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+  });
+});
