@@ -21,10 +21,16 @@ vi.mock('@kairos/db', async (importOriginal) => {
   };
 });
 
-const pullCalendarMock = vi
+const pullCalendarMock = vi.fn().mockResolvedValue({
+  created: 0,
+  updated: 0,
+  deleted: 0,
+  skippedInstances: 0,
+  readOnlyProviderEventIds: new Set<string>(),
+});
+const pushCalendarMock = vi
   .fn()
-  .mockResolvedValue({ created: 0, updated: 0, deleted: 0, skippedInstances: 0 });
-const pushCalendarMock = vi.fn().mockResolvedValue({ pushed: 0, providerWon: 0 });
+  .mockResolvedValue({ pushed: 0, providerWon: 0, skippedReadOnly: 0, failed: 0 });
 const refreshGoogleAccessTokenMock = vi.fn();
 
 vi.mock('@kairos/integrations', async (importOriginal) => {

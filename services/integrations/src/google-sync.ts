@@ -70,6 +70,13 @@ export function isSingleOccurrenceException(event: GoogleEvent): boolean {
   return event.recurringEventId !== undefined;
 }
 
+/** Google only lets an app patch a handful of cosmetic fields (colour, reminders) on a
+ * Gmail-derived or birthday event — everything `mapStoredEventToGoogleWrite` sends is refused
+ * with a `400` (#215). Treated as read-only here rather than attempted and refused every sync. */
+export function isReadOnlyForApps(event: GoogleEvent): boolean {
+  return event.eventType === 'fromGmail' || event.eventType === 'birthday';
+}
+
 export function mapGoogleEventToInput(
   event: GoogleEvent,
   calendarId: string,
@@ -121,6 +128,10 @@ export interface PullSummary {
   deleted: number;
   /** Single-occurrence exceptions seen and left alone — see the file header. */
   skippedInstances: number;
+  /** `provider_event_id` of every master this pull saw that Google marks read-only for apps
+   * (`fromGmail`, `birthday` — see `isReadOnlyForApps`). Threaded into the same sync's
+   * `pushCalendar` call so it never attempts to patch them back (#215). */
+  readOnlyProviderEventIds: Set<string>;
 }
 
 /**
@@ -161,6 +172,11 @@ export async function pullCalendar(
 
   const instances = events.filter(isSingleOccurrenceException);
   const masters = events.filter((event) => !isSingleOccurrenceException(event));
+  const readOnlyProviderEventIds = new Set(
+    masters
+      .filter((event) => event.status !== 'cancelled' && isReadOnlyForApps(event))
+      .map((event) => event.id),
+  );
   const incomingNew = masters.filter(
     (event) => event.status !== 'cancelled' && !byProviderEventId.has(event.id),
   );
@@ -235,12 +251,24 @@ export async function pullCalendar(
   }
 
   await onSyncToken(nextSyncToken);
-  return { created, updated, deleted, skippedInstances: instances.length };
+  return {
+    created,
+    updated,
+    deleted,
+    skippedInstances: instances.length,
+    readOnlyProviderEventIds,
+  };
 }
 
 export interface PushSummary {
   pushed: number;
   providerWon: number;
+  /** Read-only-for-apps events (`readOnlyProviderEventIds`) never attempted (#215). */
+  skippedReadOnly: number;
+  /** Refused by Google for a reason other than a stale etag (a `400`, say) — logged with the
+   * event id and left for the next sweep rather than blocking every other event in the calendar
+   * (#215's cause 3). */
+  failed: number;
 }
 
 /** A local event is eligible once it belongs to a Google calendar; `updated_at === undefined`
@@ -259,59 +287,84 @@ function needsPush(event: StoredEvent, pushedAt: string | null): boolean {
  * a `412` means the provider's copy moved since we last read it (SSD §6.6: the provider wins) —
  * this pulls that one event fresh and overwrites the local row rather than retrying the write.
  * The user-facing notice for a provider win is Dev A's (#157's acceptance criteria says so).
+ *
+ * `readOnlyProviderEventIds` (typically the same sync's own `pullCalendar` result) is skipped
+ * outright — Google refuses a real write to these every time (#215's cause 2). Any other refusal
+ * is caught per event, logged, and counted rather than thrown: one event Google won't take must
+ * not block every other event in the calendar, or leave `pushed_at` stuck replaying the same
+ * failure on every sweep (#215's cause 3).
  */
 export async function pushCalendar(
   accessToken: string,
   calendar: SyncCalendar,
   eventStore: EventStore,
   onPushed: (pushedAt: string) => Promise<void>,
+  readOnlyProviderEventIds: Set<string> = new Set(),
   now: () => Date = () => new Date(),
 ): Promise<PushSummary> {
-  if (!calendar.writable) return { pushed: 0, providerWon: 0 };
+  if (!calendar.writable) return { pushed: 0, providerWon: 0, skippedReadOnly: 0, failed: 0 };
 
   const localEvents = await eventStore.listEvents({ ...ALL_EVENTS_RANGE, calendarId: calendar.id });
   let pushed = 0;
   let providerWon = 0;
+  let skippedReadOnly = 0;
+  let failed = 0;
 
   for (const event of localEvents.filter((candidate) => needsPush(candidate, calendar.pushed_at))) {
-    const write = mapStoredEventToGoogleWrite(event);
-
-    if (event.provider_event_id == null) {
-      const created = await insertGoogleEvent(accessToken, calendar.provider_calendar_id, write);
-      await eventStore.updateEvent(event.id, {
-        uid: created.iCalUID,
-        etag: created.etag,
-        provider_event_id: created.id,
-      });
-      pushed++;
+    if (event.provider_event_id != null && readOnlyProviderEventIds.has(event.provider_event_id)) {
+      skippedReadOnly++;
       continue;
     }
 
     try {
-      const result = await patchGoogleEvent(
-        accessToken,
-        calendar.provider_calendar_id,
-        event.provider_event_id,
-        event.etag ?? '*',
-        write,
-      );
-      await eventStore.updateEvent(event.id, { etag: result.etag });
-      pushed++;
+      const write = mapStoredEventToGoogleWrite(event);
+
+      if (event.provider_event_id == null) {
+        const created = await insertGoogleEvent(accessToken, calendar.provider_calendar_id, write);
+        await eventStore.updateEvent(event.id, {
+          uid: created.iCalUID,
+          etag: created.etag,
+          provider_event_id: created.id,
+        });
+        pushed++;
+        continue;
+      }
+
+      try {
+        const result = await patchGoogleEvent(
+          accessToken,
+          calendar.provider_calendar_id,
+          event.provider_event_id,
+          event.etag ?? '*',
+          write,
+        );
+        await eventStore.updateEvent(event.id, { etag: result.etag });
+        pushed++;
+      } catch (err) {
+        if (!(err instanceof PreconditionFailedError)) throw err;
+        const fresh = await getGoogleEvent(
+          accessToken,
+          calendar.provider_calendar_id,
+          event.provider_event_id,
+        );
+        const input = mapGoogleEventToInput(fresh, calendar.id, event.tz);
+        await eventStore.updateEvent(event.id, { ...input, etag: fresh.etag });
+        providerWon++;
+      }
     } catch (err) {
-      if (!(err instanceof PreconditionFailedError)) throw err;
-      const fresh = await getGoogleEvent(
-        accessToken,
-        calendar.provider_calendar_id,
-        event.provider_event_id,
+      failed++;
+      // #215: the caller (services/api) has no logger of its own yet, and a swallowed error here
+      // is exactly what made this hard to diagnose live.
+      console.error(
+        `google-sync pushCalendar: calendar ${calendar.id} refused event ${event.id} ` +
+          `(provider_event_id=${event.provider_event_id ?? 'new'}): ` +
+          (err instanceof Error ? err.message : String(err)),
       );
-      const input = mapGoogleEventToInput(fresh, calendar.id, event.tz);
-      await eventStore.updateEvent(event.id, { ...input, etag: fresh.etag });
-      providerWon++;
     }
   }
 
   await onPushed(now().toISOString());
-  return { pushed, providerWon };
+  return { pushed, providerWon, skippedReadOnly, failed };
 }
 
 /** Deletes one event on Google's side. `services/api`'s `DELETE /v1/events/:id` doesn't call this

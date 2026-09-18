@@ -40,6 +40,19 @@ describe('eventToVevent', () => {
     expect(ls).toContain('DTSTAMP:20260910T120000Z');
   });
 
+  it('exports the stored uid verbatim when one is set, instead of deriving one from the row id', () => {
+    // ADR-009 decision 2: an event carrying a cross-provider uid (an earlier ICS import, or
+    // #157's Google sync) must round-trip with that same identity, not a fresh kairos.app one.
+    const ls = lines(eventToVevent(event({ uid: 'abc123@google.com' }), NOW));
+    expect(ls).toContain('UID:abc123@google.com');
+    expect(ls.find((line) => line.startsWith('UID:'))).not.toContain('@kairos.app');
+  });
+
+  it('falls back to deriving a uid from the row id when none is stored', () => {
+    const ls = lines(eventToVevent(event({ uid: null }), NOW));
+    expect(ls).toContain('UID:00000000-0000-4000-8000-000000000201@kairos.app');
+  });
+
   it('carries a timed event in local wall-clock time with a TZID, not a bare UTC instant', () => {
     // 13:00Z on 10 Sep 2026 is 15:00 in Europe/Zagreb (CEST, +2) — a naive Z-suffixed DTSTART
     // would read 13:00 in every reader's calendar, which is the wrong time in the zone the event

@@ -112,7 +112,11 @@ function valarmLines(event: StoredEvent): string[] {
 
 /** One `StoredEvent` as one `VEVENT` — a series master, same as the row it comes from. */
 export function eventToVevent(event: StoredEvent, now: Date = new Date()): string {
-  const lines: string[] = ['BEGIN:VEVENT', contentLine('UID', `${event.id}@kairos.app`)];
+  // ADR-009 decision 2: an event that already has a cross-provider uid (an earlier ICS import or
+  // #157's Google sync) round-trips with that same identity instead of a fresh one derived from
+  // the local row id — ics-import.ts has kept the parsed UID since #157; this is the other half.
+  const uid = event.uid ?? `${event.id}@kairos.app`;
+  const lines: string[] = ['BEGIN:VEVENT', contentLine('UID', uid)];
 
   if (event.all_day) {
     const start = instantToZoned(Date.parse(event.start_utc), event.tz);
