@@ -18,6 +18,20 @@ export interface EventInput {
   alerts: number[];
   /** ADR-008. Android-only; the client ignores it elsewhere. */
   alarm: boolean;
+  /** ADR-009's cross-provider identity key (the iCalendar UID). Optional/`null` for a purely
+   * local event that has never been exported, invited, or synced from a provider. Not on the
+   * public contract (openapi.yaml) — ADR-009: "not user-facing" — so `services/api`'s request
+   * validation never reads it off a client body; only ICS import and #157's provider sync set
+   * it. Omitted (rather than explicitly `null`) lets the column's own DB default apply. */
+  uid?: string | null;
+  /** Provider concurrency token (0001_init.sql's comment: "Providers are mirrored, not owned",
+   * SSD §6.6). Set only by #157's sync engine on a row it created or pulled; `null` for a purely
+   * local event. Never on the public contract — `services/api`'s `toPublicEvent` strips it. */
+  etag?: string | null;
+  /** The provider's own event id (0007_google_connection.sql) — how #157 addresses this row for
+   * an update/delete, distinct from `uid`'s cross-provider identity role (ADR-009). Never on the
+   * public contract. */
+  provider_event_id?: string | null;
 }
 
 /** A partial update. `calendar_id` is deliberately not patchable — moving an event between
@@ -26,6 +40,10 @@ export type EventPatch = Partial<Omit<EventInput, 'calendar_id'>>;
 
 export interface StoredEvent extends EventInput {
   id: string;
+  /** Never in a write payload — DB-managed (0007's `event_set_updated_at` trigger). #157's push
+   * sweep compares this against `calendar.pushed_at` to find locally-changed rows; optional
+   * because the in-memory dev store doesn't simulate the trigger's clock. */
+  updated_at?: string;
 }
 
 export interface EventRange {

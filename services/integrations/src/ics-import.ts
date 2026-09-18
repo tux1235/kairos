@@ -289,6 +289,9 @@ export function icsToEvents(ics: string, calendarId: string, defaultTz: string):
         busy_status: busyStatusFrom(byName),
         alerts,
         alarm,
+        // ADR-009 decision 2: the parsed UID stops being discarded — it's the cross-provider
+        // identity key `groupByUid` (packages/core) and #157's provider sync key off.
+        uid,
       });
     } catch (err) {
       skipped.push({ uid, reason: err instanceof Error ? err.message : String(err) });

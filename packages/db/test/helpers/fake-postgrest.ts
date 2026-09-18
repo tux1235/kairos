@@ -21,6 +21,7 @@ export interface FakePostgrest {
   calendars: Row[];
   events: Row[];
   users: Row[];
+  connections: Row[];
   close(): Promise<void>;
 }
 
@@ -30,12 +31,24 @@ export function makeTestToken(sub: string): string {
   return `${header}.${payload}.`;
 }
 
-function decodeSub(authHeader: string | undefined): string | undefined {
+/** Stands in for a Supabase service-role key: `role: 'service_role'` is what real Postgres RLS
+ * policies (`0002_rls_policies.sql`) check to bypass `auth.uid()` scoping entirely — the
+ * background sync loop's one deliberate, narrow exception (#157, `services/api`'s `main.ts`). */
+export function makeServiceRoleToken(): string {
+  const header = Buffer.from(JSON.stringify({ alg: 'none' })).toString('base64url');
+  const payload = Buffer.from(JSON.stringify({ role: 'service_role' })).toString('base64url');
+  return `${header}.${payload}.`;
+}
+
+function decodeClaims(authHeader: string | undefined): { sub?: string; role?: string } | undefined {
   const token = authHeader?.replace(/^Bearer\s+/i, '');
   const payload = token?.split('.')[1];
   if (!payload) return undefined;
   try {
-    return (JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as { sub?: string }).sub;
+    return JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+      sub?: string;
+      role?: string;
+    };
   } catch {
     return undefined;
   }
@@ -52,10 +65,12 @@ export async function startFakePostgrest(
   seedCalendars: Row[],
   seedEvents: Row[],
   seedUsers: Row[] = [],
+  seedConnections: Row[] = [],
 ): Promise<FakePostgrest> {
   const calendars = seedCalendars.map((row) => ({ ...row }));
   const events = seedEvents.map((row) => ({ ...row }));
   const users = seedUsers.map((row) => ({ ...row }));
+  const connections = seedConnections.map((row) => ({ ...row }));
 
   const ownsCalendar = (calendarId: unknown, sub: string) =>
     calendars.some((row) => row.id === calendarId && row.owner_id === sub);
@@ -64,7 +79,9 @@ export async function startFakePostgrest(
     void (async () => {
       const url = new URL(req.url ?? '/', 'http://localhost');
       const table = url.pathname.replace('/rest/v1/', '');
-      const sub = decodeSub(req.headers.authorization);
+      const claims = decodeClaims(req.headers.authorization);
+      const sub = claims?.sub;
+      const isServiceRole = claims?.role === 'service_role';
       const single = (req.headers.accept ?? '').includes('vnd.pgrst.object+json');
       const body = await readBody(req);
 
@@ -73,19 +90,33 @@ export async function startFakePostgrest(
         res.end(payload === undefined ? '' : JSON.stringify(payload));
       };
 
-      if (!sub) return respond(401, { message: 'missing bearer token' });
+      if (!sub && !isServiceRole) return respond(401, { message: 'missing bearer token' });
 
       const eqFilters = [...url.searchParams]
         .map(([key, value]) => [key, /^eq\.(.*)$/.exec(value)?.[1]] as const)
         .filter((pair): pair is [string, string] => pair[1] !== undefined);
 
-      const rows = table === 'calendar' ? calendars : table === 'app_user' ? users : events;
-      const scoped =
+      const rows =
         table === 'calendar'
+          ? calendars
+          : table === 'app_user'
+            ? users
+            : table === 'account_connection'
+              ? connections
+              : events;
+      // The service role bypasses row ownership entirely — real Postgres RLS grants it that way
+      // (`0002_rls_policies.sql`'s policies all key off `auth.uid()`, which service-role calls
+      // never carry), and it's exactly what the background sync loop needs to see every user's
+      // connections, not just one caller's.
+      const scoped = isServiceRole
+        ? rows
+        : table === 'calendar'
           ? calendars.filter((row) => row.owner_id === sub)
           : table === 'app_user'
             ? users.filter((row) => row.id === sub)
-            : events.filter((row) => ownsCalendar(row.calendar_id, sub));
+            : table === 'account_connection'
+              ? connections.filter((row) => row.user_id === sub)
+              : events.filter((row) => ownsCalendar(row.calendar_id, sub ?? ''));
       const matching = (candidates: Row[]) =>
         candidates.filter((row) => eqFilters.every(([key, value]) => String(row[key]) === value));
 
@@ -93,9 +124,10 @@ export async function startFakePostgrest(
 
       if (req.method === 'POST') {
         const input = (Array.isArray(body) ? body[0] : body) as Record<string, unknown>;
-        if (table === 'event' && !ownsCalendar(input.calendar_id, sub)) {
+        if (table === 'event' && !isServiceRole && !ownsCalendar(input.calendar_id, sub!)) {
           return respond(403, { code: '42501', message: 'row-level security violation' });
         }
+        if (table === 'account_connection' && !isServiceRole) input.user_id = sub;
         const row: Row = { id: `generated-${rows.length + 1}`, ...input } as Row;
         rows.push(row);
         return respond(201, single ? row : [row]);
@@ -140,6 +172,7 @@ export async function startFakePostgrest(
     calendars,
     events,
     users,
+    connections,
     close: () => new Promise((resolve, reject) => server.close((e) => (e ? reject(e) : resolve()))),
   };
 }

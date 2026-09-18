@@ -373,8 +373,16 @@ describe('icsToEvents', () => {
     const { events, skipped } = icsToEvents(ics, CAL, TZ);
     expect(skipped).toEqual([]);
     expect(events).toHaveLength(2);
-    expect(events.map((e) => ({ ...e, calendar_id: undefined }))).toEqual(
-      originals.map(({ id: _id, ...rest }) => ({ ...rest, calendar_id: undefined })),
+    // ADR-009: ics-export.ts still derives a UID from event.id (`${id}@kairos.app`) rather than
+    // writing a stored one, and ics-import.ts now keeps it instead of discarding it (decision 2)
+    // — so the re-imported event carries a uid the pre-export original never had.
+    expect(events.map((e) => ({ ...e, calendar_id: undefined, uid: undefined }))).toEqual(
+      originals.map(({ id: _id, ...rest }) => ({
+        ...rest,
+        calendar_id: undefined,
+        uid: undefined,
+      })),
     );
+    expect(events.map((e) => e.uid)).toEqual(originals.map((o) => `${o.id}@kairos.app`));
   });
 });

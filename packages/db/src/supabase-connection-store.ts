@@ -1,0 +1,199 @@
+import { createClient } from '@supabase/supabase-js';
+import { decryptTokens, encryptTokens } from './token-crypto.js';
+import type {
+  AccountConnection,
+  ConnectionStore,
+  NewProviderCalendar,
+  ProviderTokens,
+  SyncCalendar,
+} from './connection-store.js';
+
+const CONNECTION_COLUMNS = 'id, provider, status, created_at';
+const CALENDAR_COLUMNS =
+  'id, account_connection_id, provider_calendar_id, name, colour, writable, sync_token, pushed_at';
+
+/** `account_connection.tokens`/`calendar` insert policies (`0002_rls_policies.sql`) check
+ * `user_id = auth.uid()`/`owner_id = auth.uid()` — Postgres verifies the JWT and is the actual
+ * authority; this just needs *a* value to put in the insert for that check to compare against.
+ * An unverified decode is safe here the same way the fake PostgREST test double's is (see its own
+ * comment): a wrong or spoofed `sub` only ever produces a rejected insert, never a written row. */
+function subjectFromToken(accessToken: string): string | undefined {
+  try {
+    const payload = accessToken.split('.')[1];
+    if (!payload) return undefined;
+    const claims = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8')) as {
+      sub?: string;
+    };
+    return claims.sub;
+  } catch {
+    return undefined;
+  }
+}
+
+/** Postgres's default `bytea_output` is `hex`, which PostgREST mirrors on the wire: a `\x`
+ * prefix followed by hex digits, both reading and writing. */
+function encodeBytea(base64Ciphertext: string): string {
+  return '\\x' + Buffer.from(base64Ciphertext, 'base64').toString('hex');
+}
+
+function decodeBytea(pgHex: string): string {
+  const hex = pgHex.startsWith('\\x') ? pgHex.slice(2) : pgHex;
+  return Buffer.from(hex, 'hex').toString('base64');
+}
+
+/**
+ * A Supabase-backed connection store, scoped to one caller's access token — same shape as
+ * `createSupabaseEventStore`. Pass a service-role key (and that key again as `accessToken`,
+ * Supabase's own convention for a service-role JWT) instead of the anon key + a user's token to
+ * get the background sync loop's cross-user view (`listActiveGoogleConnections`) — RLS is what
+ * makes that distinction, not this file (see `connection-store.ts`'s own doc comment).
+ */
+export function createSupabaseConnectionStore(
+  url: string,
+  key: string,
+  accessToken: string,
+  encryptionKey: string,
+): ConnectionStore {
+  const client = createClient(url, key, {
+    global: { headers: { Authorization: `Bearer ${accessToken}` } },
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+
+  return {
+    async listConnections() {
+      const { data, error } = await client.from('account_connection').select(CONNECTION_COLUMNS);
+      if (error) throw new Error(error.message);
+      return (data ?? []) as AccountConnection[];
+    },
+
+    async listActiveGoogleConnections() {
+      const { data, error } = await client
+        .from('account_connection')
+        .select(CONNECTION_COLUMNS)
+        .eq('provider', 'google')
+        .eq('status', 'active');
+      if (error) throw new Error(error.message);
+      return (data ?? []) as AccountConnection[];
+    },
+
+    async upsertGoogleConnection(tokens: ProviderTokens) {
+      const encrypted = encodeBytea(encryptTokens(JSON.stringify(tokens), encryptionKey));
+      const { data: existing, error: findError } = await client
+        .from('account_connection')
+        .select('id')
+        .eq('provider', 'google');
+      if (findError) throw new Error(findError.message);
+      const existingId = (existing ?? [])[0]?.id as string | undefined;
+
+      if (existingId !== undefined) {
+        const { data, error } = await client
+          .from('account_connection')
+          .update({ tokens: encrypted, status: 'active' })
+          .eq('id', existingId)
+          .select(CONNECTION_COLUMNS)
+          .single();
+        if (error) throw new Error(error.message);
+        return data as AccountConnection;
+      }
+
+      const { data, error } = await client
+        .from('account_connection')
+        .insert({
+          provider: 'google',
+          tokens: encrypted,
+          status: 'active',
+          user_id: subjectFromToken(accessToken),
+        })
+        .select(CONNECTION_COLUMNS)
+        .single();
+      if (error) throw new Error(error.message);
+      return data as AccountConnection;
+    },
+
+    async setConnectionStatus(id, status) {
+      const { data, error } = await client
+        .from('account_connection')
+        .update({ status })
+        .eq('id', id)
+        .select('id');
+      if (error) throw new Error(error.message);
+      if (!data || data.length === 0) return { ok: false, error: 'not_found' };
+      return { ok: true, value: undefined };
+    },
+
+    async getConnectionTokens(id) {
+      const { data, error } = await client.from('account_connection').select('tokens').eq('id', id);
+      if (error) throw new Error(error.message);
+      const row = (data ?? [])[0] as { tokens: string | null } | undefined;
+      if (!row?.tokens) return null;
+      return JSON.parse(decryptTokens(decodeBytea(row.tokens), encryptionKey)) as ProviderTokens;
+    },
+
+    async upsertGoogleCalendars(connectionId, newCalendars: NewProviderCalendar[]) {
+      const saved: SyncCalendar[] = [];
+      for (const input of newCalendars) {
+        const { data: existing, error: findError } = await client
+          .from('calendar')
+          .select(CALENDAR_COLUMNS)
+          .eq('account_connection_id', connectionId)
+          .eq('provider_calendar_id', input.providerCalendarId);
+        if (findError) throw new Error(findError.message);
+        const existingRow = (existing ?? [])[0] as { id: string } | undefined;
+
+        if (existingRow !== undefined) {
+          const { data, error } = await client
+            .from('calendar')
+            .update({ name: input.name })
+            .eq('id', existingRow.id)
+            .select(CALENDAR_COLUMNS)
+            .single();
+          if (error) throw new Error(error.message);
+          saved.push(data as SyncCalendar);
+          continue;
+        }
+
+        const { data, error } = await client
+          .from('calendar')
+          .insert({
+            account_connection_id: connectionId,
+            provider_calendar_id: input.providerCalendarId,
+            source: 'google',
+            name: input.name,
+            colour: input.colour ?? '#3B82F6',
+            writable: input.writable ?? true,
+            owner_id: subjectFromToken(accessToken),
+          })
+          .select(CALENDAR_COLUMNS)
+          .single();
+        if (error) throw new Error(error.message);
+        saved.push(data as SyncCalendar);
+      }
+      return saved;
+    },
+
+    async listSyncCalendars(connectionId) {
+      const { data, error } = await client
+        .from('calendar')
+        .select(CALENDAR_COLUMNS)
+        .eq('account_connection_id', connectionId);
+      if (error) throw new Error(error.message);
+      return (data ?? []) as SyncCalendar[];
+    },
+
+    async setCalendarSyncToken(calendarId, token) {
+      const { error } = await client
+        .from('calendar')
+        .update({ sync_token: token })
+        .eq('id', calendarId);
+      if (error) throw new Error(error.message);
+    },
+
+    async setCalendarPushedAt(calendarId, pushedAt) {
+      const { error } = await client
+        .from('calendar')
+        .update({ pushed_at: pushedAt })
+        .eq('id', calendarId);
+      if (error) throw new Error(error.message);
+    },
+  };
+}

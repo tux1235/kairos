@@ -6,3 +6,7 @@ export * from './user-store.js';
 export * from './in-memory-user-store.js';
 export * from './migrations-dir.js';
 export * from './migration-runner.js';
+export * from './connection-store.js';
+export * from './in-memory-connection-store.js';
+export * from './supabase-connection-store.js';
+export * from './token-crypto.js';

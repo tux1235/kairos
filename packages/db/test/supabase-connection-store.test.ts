@@ -1,0 +1,174 @@
+import { randomBytes } from 'node:crypto';
+import { afterEach, describe, expect, it } from 'vitest';
+import { createSupabaseConnectionStore } from '../src/supabase-connection-store.js';
+import {
+  startFakePostgrest,
+  makeTestToken,
+  makeServiceRoleToken,
+  type FakePostgrest,
+} from './helpers/fake-postgrest.js';
+
+const userA = 'user-a';
+const userB = 'user-b';
+const ENCRYPTION_KEY = randomBytes(32).toString('base64');
+
+let fake: FakePostgrest | undefined;
+
+afterEach(async () => {
+  await fake?.close();
+  fake = undefined;
+});
+
+describe('createSupabaseConnectionStore', () => {
+  it("only lists the caller's own connections — RLS scoping, not a client-side filter", async () => {
+    fake = await startFakePostgrest(
+      [],
+      [],
+      [],
+      [
+        { id: 'conn-a', user_id: userA, provider: 'google', status: 'active', created_at: 'now' },
+        { id: 'conn-b', user_id: userB, provider: 'google', status: 'active', created_at: 'now' },
+      ],
+    );
+    const store = createSupabaseConnectionStore(
+      fake.url,
+      'anon-key',
+      makeTestToken(userA),
+      ENCRYPTION_KEY,
+    );
+    expect((await store.listConnections()).map((c) => c.id)).toEqual(['conn-a']);
+  });
+
+  it('a new Google connection carries the caller as user_id, satisfying the insert with-check', async () => {
+    fake = await startFakePostgrest([], [], [], []);
+    const store = createSupabaseConnectionStore(
+      fake.url,
+      'anon-key',
+      makeTestToken(userA),
+      ENCRYPTION_KEY,
+    );
+    const connection = await store.upsertGoogleConnection({
+      accessToken: 'access-1',
+      refreshToken: 'refresh-1',
+      expiresAt: '2026-09-19T00:00:00Z',
+    });
+    expect(connection.provider).toBe('google');
+    expect(fake.connections[0]!.user_id).toBe(userA);
+  });
+
+  it('encrypts tokens before they reach the wire and decrypts them back on read', async () => {
+    fake = await startFakePostgrest([], [], [], []);
+    const store = createSupabaseConnectionStore(
+      fake.url,
+      'anon-key',
+      makeTestToken(userA),
+      ENCRYPTION_KEY,
+    );
+    const tokens = {
+      accessToken: 'ya29.secret',
+      refreshToken: '1//secret',
+      expiresAt: '2026-09-19T00:00:00Z',
+    };
+    const connection = await store.upsertGoogleConnection(tokens);
+
+    const stored = fake.connections[0]!.tokens as string;
+    expect(stored).not.toContain('secret');
+    expect(stored.startsWith('\\x')).toBe(true);
+
+    expect(await store.getConnectionTokens(connection.id)).toEqual(tokens);
+  });
+
+  it('reconnecting the same provider updates the existing row rather than creating a second one', async () => {
+    fake = await startFakePostgrest([], [], [], []);
+    const store = createSupabaseConnectionStore(
+      fake.url,
+      'anon-key',
+      makeTestToken(userA),
+      ENCRYPTION_KEY,
+    );
+    await store.upsertGoogleConnection({
+      accessToken: 'first',
+      refreshToken: 'r',
+      expiresAt: '2026-09-19T00:00:00Z',
+    });
+    await store.upsertGoogleConnection({
+      accessToken: 'second',
+      refreshToken: 'r',
+      expiresAt: '2026-09-19T00:00:00Z',
+    });
+    expect(fake.connections).toHaveLength(1);
+  });
+
+  it("the service role sees every user's active Google connections, not just one caller's", async () => {
+    fake = await startFakePostgrest(
+      [],
+      [],
+      [],
+      [
+        { id: 'conn-a', user_id: userA, provider: 'google', status: 'active', created_at: 'now' },
+        { id: 'conn-b', user_id: userB, provider: 'google', status: 'active', created_at: 'now' },
+        { id: 'conn-c', user_id: userB, provider: 'google', status: 'revoked', created_at: 'now' },
+      ],
+    );
+    const serviceToken = makeServiceRoleToken();
+    const store = createSupabaseConnectionStore(
+      fake.url,
+      serviceToken,
+      serviceToken,
+      ENCRYPTION_KEY,
+    );
+    const active = await store.listActiveGoogleConnections();
+    expect(active.map((c) => c.id).sort()).toEqual(['conn-a', 'conn-b']);
+  });
+
+  it('creates a mirrored calendar carrying the caller as owner_id, satisfying calendar_all_own', async () => {
+    fake = await startFakePostgrest(
+      [],
+      [],
+      [],
+      [{ id: 'conn-a', user_id: userA, provider: 'google', status: 'active', created_at: 'now' }],
+    );
+    const store = createSupabaseConnectionStore(
+      fake.url,
+      'anon-key',
+      makeTestToken(userA),
+      ENCRYPTION_KEY,
+    );
+    const [calendar] = await store.upsertGoogleCalendars('conn-a', [
+      { providerCalendarId: 'primary', name: 'Work' },
+    ]);
+    expect(calendar!.name).toBe('Work');
+    expect(fake.calendars[0]!.owner_id).toBe(userA);
+    expect(fake.calendars[0]!.source).toBe('google');
+  });
+
+  it('persists a sync token onto its calendar', async () => {
+    fake = await startFakePostgrest(
+      [
+        {
+          id: 'cal-a',
+          owner_id: userA,
+          account_connection_id: 'conn-a',
+          provider_calendar_id: 'primary',
+          source: 'google',
+          name: 'Work',
+          colour: '#111111',
+          visible: true,
+          writable: true,
+          sync_token: null,
+        },
+      ],
+      [],
+      [],
+      [{ id: 'conn-a', user_id: userA, provider: 'google', status: 'active', created_at: 'now' }],
+    );
+    const store = createSupabaseConnectionStore(
+      fake.url,
+      'anon-key',
+      makeTestToken(userA),
+      ENCRYPTION_KEY,
+    );
+    await store.setCalendarSyncToken('cal-a', 'token-abc');
+    expect(fake.calendars[0]!.sync_token).toBe('token-abc');
+  });
+});

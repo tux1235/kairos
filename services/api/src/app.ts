@@ -1,18 +1,35 @@
+import { randomUUID } from 'node:crypto';
 import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
 import {
   createInMemoryEventStore,
   createSupabaseEventStore,
   createInMemoryUserStore,
   createSupabaseUserStore,
+  createInMemoryConnectionStore,
+  createSupabaseConnectionStore,
   seedCalendars,
   seedEvents,
   seedUser,
+  type ConnectionStore,
   type EventInput,
   type EventPatch,
   type EventStore,
+  type ProviderTokens,
+  type StoredEvent,
   type UserStore,
 } from '@kairos/db';
-import { calendarToIcs, icsToEvents, type SkippedVevent } from '@kairos/integrations';
+import {
+  calendarToIcs,
+  icsToEvents,
+  exchangeGoogleCode,
+  getGoogleAuthUrl,
+  listGoogleCalendars,
+  pullCalendar,
+  pushCalendar,
+  refreshGoogleAccessToken,
+  type GoogleOAuthConfig,
+  type SkippedVevent,
+} from '@kairos/integrations';
 import type { SolveRequest, ValidateResult } from '@kairos/contracts';
 
 export interface BuildOptions {
@@ -22,6 +39,13 @@ export interface BuildOptions {
    * unset means fall back to the in-memory dev store (see `buildApp`). */
   supabaseUrl?: string;
   supabaseAnonKey?: string;
+  /** Google OAuth client (#157). Unset means `/v1/connections/google/*` answer 502 — same
+   * "not configured yet" shape `checkDatabase` already uses for an unset Supabase project. */
+  googleOAuth?: GoogleOAuthConfig;
+  /** Base64, 32 bytes — encrypts `account_connection.tokens` at rest (`token-crypto.ts`, a
+   * stated stand-in for SSD §12.2's "managed KMS key"; see PROJECT.md's debt register). Required
+   * for `/v1/connections/*` once a Supabase project is configured. */
+  tokenEncryptionKey?: string;
   logger?: boolean;
 }
 
@@ -252,11 +276,37 @@ function validateIcsImportBody(body: unknown): ValidationResult<string> {
 // one before 1900 or after 2200. PROJECT.md's debt register carries the note.
 const ICS_EXPORT_RANGE = { from: '1900-01-01T00:00:00.000Z', to: '2200-01-01T00:00:00.000Z' };
 
+/** `uid` (ADR-009: "not user-facing"), `etag`/`provider_event_id`/`updated_at` (#157) exist on the
+ * row so the sync engine can address, dedupe against and detect local changes for a provider, but
+ * none of the four are on `openapi.yaml`'s `Event` schema — strip them before any event reaches a
+ * response body. */
+function toPublicEvent({
+  uid: _uid,
+  etag: _etag,
+  provider_event_id: _providerEventId,
+  updated_at: _updatedAt,
+  ...publicEvent
+}: StoredEvent): Omit<StoredEvent, 'uid' | 'etag' | 'provider_event_id' | 'updated_at'> {
+  return publicEvent;
+}
+
 export function buildApp(options: BuildOptions = {}): FastifyInstance {
   const app = Fastify({ logger: options.logger ?? false });
   const solverUrl = options.solverUrl ?? process.env.KAIROS_SOLVER_URL ?? 'http://127.0.0.1:8000';
   const supabaseUrl = options.supabaseUrl ?? process.env.SUPABASE_URL;
   const supabaseAnonKey = options.supabaseAnonKey ?? process.env.SUPABASE_ANON_KEY;
+  const googleOAuth: GoogleOAuthConfig | undefined =
+    options.googleOAuth ??
+    (process.env.GOOGLE_OAUTH_CLIENT_ID &&
+    process.env.GOOGLE_OAUTH_CLIENT_SECRET &&
+    process.env.GOOGLE_OAUTH_REDIRECT_URI
+      ? {
+          clientId: process.env.GOOGLE_OAUTH_CLIENT_ID,
+          clientSecret: process.env.GOOGLE_OAUTH_CLIENT_SECRET,
+          redirectUri: process.env.GOOGLE_OAUTH_REDIRECT_URI,
+        }
+      : undefined);
+  const tokenEncryptionKey = options.tokenEncryptionKey ?? process.env.KAIROS_TOKEN_ENCRYPTION_KEY;
   // The dev-mode data layer: in-memory, unauthenticated, seeded from @kairos/db's fixtures.
   // Used whenever Supabase isn't configured — local dev and most of this file's own tests.
   const devStore = createInMemoryEventStore(seedCalendars, seedEvents);
@@ -280,6 +330,117 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     const token = bearerToken(request.headers.authorization);
     if (token === undefined) return undefined;
     return createSupabaseUserStore(supabaseUrl, supabaseAnonKey, token);
+  }
+
+  const devConnectionStore = createInMemoryConnectionStore();
+
+  // Dev mode (no Supabase configured) ignores auth entirely for every other store here — a
+  // request with no Authorization header still reaches the shared dev store (see
+  // events-write.test.ts). The connect flow still needs *some* token-shaped value to key
+  // `state` by, so it stands in with a fixed placeholder rather than requiring a bearer header
+  // dev mode otherwise never asks for.
+  function callerToken(request: FastifyRequest): string | undefined {
+    const token = bearerToken(request.headers.authorization);
+    if (token !== undefined) return token;
+    return supabaseUrl === undefined || supabaseAnonKey === undefined ? 'dev' : undefined;
+  }
+
+  // Same selection rule as storeFor/userStoreFor. `connectionStoreForToken` exists alongside this
+  // because the OAuth callback (`GET /v1/connections/google/callback`) is a plain browser
+  // redirect — it carries no Authorization header at all, only `state` (see
+  // `consumePendingConnectionState`), which resolves back to the caller's own access token.
+  function connectionStoreFor(request: FastifyRequest): ConnectionStore | undefined {
+    const token = callerToken(request);
+    if (token === undefined) return undefined;
+    return connectionStoreForToken(token);
+  }
+
+  function connectionStoreForToken(accessToken: string): ConnectionStore | undefined {
+    if (supabaseUrl === undefined || supabaseAnonKey === undefined) return devConnectionStore;
+    if (tokenEncryptionKey === undefined) return undefined;
+    return createSupabaseConnectionStore(
+      supabaseUrl,
+      supabaseAnonKey,
+      accessToken,
+      tokenEncryptionKey,
+    );
+  }
+
+  // `POST /v1/connections/google/start` has the caller's bearer token (an ordinary authenticated
+  // API call); the browser then leaves for Google's consent screen and comes back on
+  // `GET .../callback` with no headers of our choosing, only `state`. Rather than round-tripping
+  // the live access token through a URL that also passes through Google's own redirect chain and
+  // logs, `state` is a random, short-lived, server-side correlation id — a small in-process map,
+  // the same single-instance stand-in class as `main.ts`'s interval loop (PROJECT.md's debt
+  // register carries both).
+  const pendingConnections = new Map<string, { accessToken: string; expiresAt: number }>();
+  const PENDING_CONNECTION_TTL_MS = 10 * 60 * 1000;
+
+  function createPendingConnectionState(accessToken: string): string {
+    const state = randomUUID();
+    pendingConnections.set(state, {
+      accessToken,
+      expiresAt: Date.now() + PENDING_CONNECTION_TTL_MS,
+    });
+    return state;
+  }
+
+  function consumePendingConnectionState(state: string): string | undefined {
+    const entry = pendingConnections.get(state);
+    pendingConnections.delete(state);
+    if (entry === undefined || entry.expiresAt < Date.now()) return undefined;
+    return entry.accessToken;
+  }
+
+  // Refreshes and persists a Google access token when it's expired or about to be (a minute of
+  // slack for the request itself). `store.upsertGoogleConnection` already updates-in-place for an
+  // existing provider row, so this doesn't need its own "update tokens" method.
+  async function ensureFreshGoogleTokens(
+    store: ConnectionStore,
+    tokens: ProviderTokens,
+  ): Promise<ProviderTokens> {
+    if (googleOAuth === undefined) return tokens;
+    if (Date.parse(tokens.expiresAt) > Date.now() + 60_000) return tokens;
+    const refreshed = await refreshGoogleAccessToken(googleOAuth, tokens.refreshToken);
+    const updated: ProviderTokens = { ...tokens, ...refreshed };
+    await store.upsertGoogleConnection(updated);
+    return updated;
+  }
+
+  // ADR-008's all-day mapping needs "the calendar's own zone", which `calendar` has no column
+  // for (SSD §6.4 doesn't give it one). The ICS import route already faces the identical gap and
+  // resolves it the same way: the connecting/syncing user's own `home_tz`, falling back to 'UTC'
+  // rather than blocking the sync on a missing profile.
+  async function homeTzFor(request: FastifyRequest): Promise<string> {
+    try {
+      const result = await userStoreFor(request)?.getCurrentUser();
+      if (result?.ok) return result.value.home_tz;
+    } catch {
+      // fall through to 'UTC'
+    }
+    return 'UTC';
+  }
+
+  async function syncOneConnection(
+    connectionStore: ConnectionStore,
+    connectionId: string,
+    eventStore: EventStore,
+    calendarTz: string,
+  ): Promise<number> {
+    if (googleOAuth === undefined) throw new Error('Google OAuth is not configured');
+    const tokens = await connectionStore.getConnectionTokens(connectionId);
+    if (tokens === null) throw new Error('Connection has no tokens');
+    const fresh = await ensureFreshGoogleTokens(connectionStore, tokens);
+    const calendars = await connectionStore.listSyncCalendars(connectionId);
+    for (const calendar of calendars) {
+      await pullCalendar(fresh.accessToken, calendar, calendarTz, eventStore, (token) =>
+        connectionStore.setCalendarSyncToken(calendar.id, token),
+      );
+      await pushCalendar(fresh.accessToken, calendar, eventStore, (pushedAt) =>
+        connectionStore.setCalendarPushedAt(calendar.id, pushedAt),
+      );
+    }
+    return calendars.length;
   }
 
   app.get('/health', async () => {
@@ -379,7 +540,7 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
         const failed: SkippedVevent[] = [...skipped];
         for (const input of events) {
           const result = await store.createEvent(input);
-          if (result.ok) imported.push(result.value);
+          if (result.ok) imported.push(toPublicEvent(result.value));
           else failed.push({ uid: null, reason: `Could not create: ${result.error}` });
         }
 
@@ -421,7 +582,7 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       try {
         // Not undefined: the checks above already returned 400 for that case.
         const data = await store.listEvents({ from: from!, to: to!, calendarId });
-        return { data };
+        return { data: data.map(toPublicEvent) };
       } catch {
         return reply.code(502).send(problem('Database unavailable', 502));
       }
@@ -451,7 +612,7 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
             ),
           );
       }
-      return reply.code(201).send({ data: result.value });
+      return reply.code(201).send({ data: toPublicEvent(result.value) });
     } catch {
       return reply.code(502).send(problem('Database unavailable', 502));
     }
@@ -483,7 +644,7 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
         }
         return reply.code(404).send(problem('Not found', 404));
       }
-      return { data: result.value };
+      return { data: toPublicEvent(result.value) };
     } catch {
       return reply.code(502).send(problem('Database unavailable', 502));
     }
@@ -499,6 +660,130 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       return reply.code(204).send();
     } catch {
       return reply.code(502).send(problem('Database unavailable', 502));
+    }
+  });
+
+  app.get('/v1/connections', async (request, reply) => {
+    const store = connectionStoreFor(request);
+    if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+
+    try {
+      return { data: await store.listConnections() };
+    } catch {
+      return reply.code(502).send(problem('Database unavailable', 502));
+    }
+  });
+
+  app.post('/v1/connections/google/start', async (request, reply) => {
+    const token = callerToken(request);
+    if (!token) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+    if (!googleOAuth) {
+      return reply.code(502).send(problem('Google is not configured', 502));
+    }
+
+    const state = createPendingConnectionState(token);
+    return { data: { url: getGoogleAuthUrl(googleOAuth, state) } };
+  });
+
+  app.get<{ Querystring: { code?: string; state?: string } }>(
+    '/v1/connections/google/callback',
+    async (request, reply) => {
+      const { code, state } = request.query;
+      if (!code || !state) {
+        return reply
+          .code(400)
+          .send(
+            problem('Invalid callback', 400, '`code` and `state` are required', 'validation_error'),
+          );
+      }
+      if (!googleOAuth) {
+        return reply.code(502).send(problem('Google is not configured', 502));
+      }
+
+      const accessToken = consumePendingConnectionState(state);
+      if (!accessToken) {
+        return reply
+          .code(400)
+          .send(problem('Invalid callback', 400, 'Unknown or expired state', 'validation_error'));
+      }
+      const connectionStore = connectionStoreForToken(accessToken);
+      if (!connectionStore) return reply.code(502).send(problem('Database unavailable', 502));
+
+      try {
+        const tokens = await exchangeGoogleCode(googleOAuth, code);
+        const connection = await connectionStore.upsertGoogleConnection(tokens);
+
+        const googleCalendars = await listGoogleCalendars(tokens.accessToken);
+        await connectionStore.upsertGoogleCalendars(
+          connection.id,
+          googleCalendars.map((calendar) => ({
+            providerCalendarId: calendar.id,
+            name: calendar.summary,
+            writable: calendar.accessRole === 'owner' || calendar.accessRole === 'writer',
+          })),
+        );
+
+        // The initial full sync (#157's own acceptance criterion), not just the connection row —
+        // a fake bearer-authenticated request object isn't available here, so `home_tz` falls
+        // back to 'UTC' the same way `homeTzFor` does for a missing profile; the interval loop
+        // and the manual `/sync` endpoint both redo this with the real value shortly after.
+        const eventStore =
+          supabaseUrl && supabaseAnonKey
+            ? createSupabaseEventStore(supabaseUrl, supabaseAnonKey, accessToken)
+            : devStore;
+        await syncOneConnection(connectionStore, connection.id, eventStore, 'UTC');
+
+        return { data: connection };
+      } catch (err) {
+        return reply
+          .code(502)
+          .send(
+            problem(
+              'Google connection failed',
+              502,
+              err instanceof Error ? err.message : String(err),
+            ),
+          );
+      }
+    },
+  );
+
+  app.delete<{ Params: { id: string } }>('/v1/connections/:id', async (request, reply) => {
+    const store = connectionStoreFor(request);
+    if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+
+    try {
+      const result = await store.setConnectionStatus(request.params.id, 'revoked');
+      if (!result.ok) return reply.code(404).send(problem('Not found', 404));
+      return reply.code(204).send();
+    } catch {
+      return reply.code(502).send(problem('Database unavailable', 502));
+    }
+  });
+
+  app.post<{ Params: { id: string } }>('/v1/connections/:id/sync', async (request, reply) => {
+    const connectionStore = connectionStoreFor(request);
+    const eventStore = storeFor(request);
+    if (!connectionStore || !eventStore) {
+      return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+    }
+    if (!googleOAuth) {
+      return reply.code(502).send(problem('Google is not configured', 502));
+    }
+
+    try {
+      const tokens = await connectionStore.getConnectionTokens(request.params.id);
+      if (tokens === null) return reply.code(404).send(problem('Not found', 404));
+      const calendarTz = await homeTzFor(request);
+      const calendars = await syncOneConnection(
+        connectionStore,
+        request.params.id,
+        eventStore,
+        calendarTz,
+      );
+      return { data: { calendars } };
+    } catch {
+      return reply.code(502).send(problem('Sync failed', 502));
     }
   });
 
