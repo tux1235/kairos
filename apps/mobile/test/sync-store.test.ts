@@ -102,7 +102,7 @@ describe('reading the device calendar', () => {
         startMs: Date.UTC(2026, 8, 11, 9, 0),
         endMs: Date.UTC(2026, 8, 11, 9, 15),
         allDay: false,
-        // The owning calendar's colour, not the event's — 0001 puts colour on the calendar.
+        // The owning calendar's, this event not having chosen a colour of its own (ADR-010).
         colour: '#10B981',
         location: 'Kitchen',
         notes: 'bring the board',
@@ -154,7 +154,35 @@ describe('reading the device calendar', () => {
 
     expect(events[0]?.ownColour).toBe('#16A34A');
     expect(events[0]?.tags).toEqual(['Exam', 'Maths']);
-    expect(events[0]?.colour).toBe('#3B82F6');
+    // Drawn in its own colour, not the calendar's it belongs to.
+    expect(events[0]?.colour).toBe('#16A34A');
+  });
+
+  it("draws each event in its own colour, and the rest in their calendar's (ADR-010)", async () => {
+    // The bug this is here for: a coloured event read back in its calendar's colour instead,
+    // so a colour set on one phone was in the editor on the other but never on the board.
+    await seedCalendar('c1', '#3B82F6');
+    for (const [id, colour] of [
+      ['own', '#16A34A'],
+      ['inherits', null],
+    ] as const) {
+      await seedEvent({
+        id,
+        calendar_id: 'c1',
+        title: id,
+        start_utc: '2026-09-11T09:00:00Z',
+        end_utc: '2026-09-11T10:00:00Z',
+        tz: 'Europe/Zagreb',
+        colour,
+      });
+    }
+
+    const { events } = await readSyncedEvents(db, 'Europe/Zagreb');
+
+    expect(events.map((it) => [it.id, it.colour])).toEqual([
+      ['own', '#16A34A'],
+      ['inherits', '#3B82F6'],
+    ]);
   });
 
   it('keeps an event whose calendar has not replicated yet, rather than hiding it', async () => {

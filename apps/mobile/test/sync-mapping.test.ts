@@ -141,14 +141,14 @@ describe('toStoredEvent', () => {
     expect(toStoredEvent(row({ rrule: '' }), '#3B82F6', HOME)?.rrule).toBeNull();
   });
 
-  it('takes colour from the calendar, not the event', () => {
-    // 0001_init.sql puts colour on `calendar`; FR-4 colour-codes per calendar, not per event.
+  it('takes colour from the calendar when the event has not chosen its own', () => {
+    // 0001_init.sql puts colour on `calendar` and FR-4 colour-codes per calendar; ADR-010's
+    // per-event colour is the exception, and this row has not taken it.
     expect(toStoredEvent(row(), '#10B981', HOME)?.colour).toBe('#10B981');
   });
 
   it("carries the event's own colour and tags onto it (ADR-010, 0006)", () => {
-    // `tags` is `text[]` in Postgres, so it replicates as JSON text the way `alerts` does; the
-    // event's own colour is drawn in place of its calendar's, which stays on `colour`.
+    // `tags` is `text[]` in Postgres, so it replicates as JSON text the way `alerts` does.
     const event = toStoredEvent(
       row({ colour: '#16A34A', tags: '["Exam","Maths"]' }),
       '#3B82F6',
@@ -156,7 +156,16 @@ describe('toStoredEvent', () => {
     );
     expect(event?.ownColour).toBe('#16A34A');
     expect(event?.tags).toEqual(['Exam', 'Maths']);
-    expect(event?.colour).toBe('#3B82F6');
+  });
+
+  it("draws the event's own colour in place of its calendar's (ADR-010)", () => {
+    // **`colour` is what the board draws and an own colour replaces the calendar's** — the same
+    // `ownColour ?? calendarColour` the editor keeps (`EventEditor.tsx`) and the device's own
+    // calendar stores. Read the calendar's here and a coloured event is drawn in its calendar's
+    // colour on every device but the one that set it, which is the whole of FR-13's per-event half.
+    expect(toStoredEvent(row({ colour: '#16A34A' }), '#3B82F6', HOME)?.colour).toBe('#16A34A');
+    // And with no colour of its own, its calendar's, which is what `null` in the column means.
+    expect(toStoredEvent(row(), '#3B82F6', HOME)?.colour).toBe('#3B82F6');
   });
 
   it('has no own colour and no tags on a row that replicated before 0006', () => {
@@ -421,7 +430,14 @@ describe('toEventWrite', () => {
   });
 
   it('survives a round trip carrying its own colour and tags (ADR-010)', () => {
-    const own: StoredEvent = { ...event, ownColour: '#16A34A', tags: ['Exam', 'Maths'] };
+    // `colour` matches `ownColour` because that is what an event with its own colour looks like
+    // everywhere else — the editor writes both together (`ownColour ?? zeroColour`).
+    const own: StoredEvent = {
+      ...event,
+      ownColour: '#16A34A',
+      colour: '#16A34A',
+      tags: ['Exam', 'Maths'],
+    };
     const write = toEventWrite(own, 'c1', 'Europe/Zagreb');
     expect(toStoredEvent(write, '#3B82F6', HOME)).toEqual({ ...own, calendarId: 'c1' });
   });
