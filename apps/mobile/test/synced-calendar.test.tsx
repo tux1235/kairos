@@ -465,6 +465,8 @@ describe('the events somebody typed before they had an account', () => {
           notes: '',
           alerts: [-10],
           alarm: false,
+          ownColour: '#E11D48',
+          tags: ['Exam'],
         },
       ]),
     );
@@ -499,6 +501,21 @@ describe('the events somebody typed before they had an account', () => {
     await mount();
 
     expect(store.events[0]?.alerts).toEqual([-10]);
+  });
+
+  it('bring their own colour and tags with them, onto the row the account receives (ADR-010)', async () => {
+    await seedCalendar();
+    seedLocal();
+
+    await mount();
+
+    const [row] = await database.getAll<{ colour: string | null; tags: string }>(
+      'SELECT colour, tags FROM event',
+    );
+    expect(row?.colour).toBe('#E11D48');
+    expect(JSON.parse(row?.tags ?? '[]')).toEqual(['Exam']);
+    expect(store.events[0]?.ownColour).toBe('#E11D48');
+    expect(store.events[0]?.tags).toEqual(['Exam']);
   });
 
   it('leave the local store empty, so the next launch does not copy them again', async () => {

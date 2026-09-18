@@ -237,7 +237,7 @@ green 2026-09-18 except `apps/mobile`'s pre-existing OneDrive module-resolution 
 (24) re-measured 2026-09-18** for #157 (+27/+35/+13/+3): `token-crypto.ts`, the connection stores
 (both implementations), the 0007 migration; `google-client.ts` (mocked `fetch`) and
 `google-sync.ts`'s mapping/pull/push; the `/v1/connections*` routes and `sync-loop.ts`; the
-connections surface in `openapi.yaml`. **`apps/mobile` re-measured at 529 and `packages/ui` at 585 on 2026-09-18** (#165's Accounts section; 495 and 577 after its conflict strip; 484 and 567 after #164's colour and tags in the editor and views; 478 and 549 after its model; the table had held `packages/ui` at a stale 447, and mobile was 471 after #153's "This event" override); the history below explains the older counts —
+connections surface in `openapi.yaml`. **`apps/mobile` re-measured at 530 and `packages/ui` at 585 on 2026-09-18** (530 after the sign-in handover's colour-and-tags test; 529 after #165's Accounts section; 495 and 577 after its conflict strip; 484 and 567 after #164's colour and tags in the editor and views; 478 and 549 after its model; the table had held `packages/ui` at a stale 447, and mobile was 471 after #153's "This event" override); the history below explains the older counts —
 **merged from three branches, not re-run**: Dev B resolved #86 (OTP sign-in), #87 (connection,
 already on `main`) and #89 (`home_tz`) against `main` 2026-09-11 and could not re-run
 `apps/mobile`'s suite to confirm the arithmetic (the OneDrive checkout breaks its module
@@ -298,13 +298,11 @@ entry, or confirmation it's the identical root cause.
 
 **Correctness and product gaps**
 
-- **⚠️ Signing in drops an event's own colour and tags** (#164, ADR-010). A signed-out phone can
-  now set both, and the sign-in handover copies events into SQLite without them, because `event`
-  has no such columns until #189 is live — then empties the device's copy. The events arrive in
-  their calendar's colour with no tags. The editor hides both rows on an account's calendar, so
-  nothing else loses them; the fix is the synced slice (read, write and hand over both) once #189
-  is applied. **#189 (0006) is merged** — still needs the fix picked up on the client (Dev A) and
-  confirmation it's applied live (`migrate:status`).
+- **Signing in carries an event's own colour and tags — fixed on the client, not yet live**
+  (#164, ADR-010). #200 gave the synced store both columns, and the sign-in handover writes through
+  it, so a signed-out phone's colour and tags now reach the account; `synced-calendar.test.tsx`
+  pins the handover down (2026-09-18). **Left:** confirm `0006` is applied live (`migrate:status`,
+  Dev B) — until it is, the columns do not exist in the Supabase project.
 
 - **`packages/db`'s REST-facing `EventStore` still has no `colour`/`tags` (#164's other half).**
   `EventInput`/`StoredEvent`, `services/api`'s validation and the Supabase column lists never
