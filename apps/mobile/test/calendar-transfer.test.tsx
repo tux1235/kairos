@@ -1,0 +1,277 @@
+// @vitest-environment jsdom
+/**
+ * Settings → Calendar's import and export (#72, FR-10), wired to the server and the files.
+ *
+ * What is pinned down: nothing goes to the server until a calendar is chosen, a transfer that
+ * loses changes to single occurrences waits for the press that accepts it, an export ends in the
+ * share sheet with the server's own file, and an import's result — reasons included — is stated.
+ * What the sheet says in each step is `packages/ui`'s `transfer-sheet.test.tsx`.
+ *
+ * **The calendar store is stood in for**, because only a signed-in phone has calendars and the
+ * real one behind that is PowerSync's (`synced-calendar.test.tsx`). The rest — the session, the
+ * server, the picker, the files and the share sheet — is the app's own code over the harness's
+ * stubs.
+ */
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import CalendarSettings from '../app/settings/calendar';
+import type { Calendar, CalendarStore, DataSource, StoredEvent } from '../src/calendar-store';
+import type * as CalendarStoreModule from '../src/calendar-store';
+import { renderScreen } from './screen';
+import { documentPickerState } from './expo-document-picker';
+import { fileSystemState } from './expo-file-system';
+import { sharingState } from './expo-sharing';
+
+const fakeStore = vi.hoisted(() => ({
+  source: 'synced' as DataSource,
+  calendars: [] as Calendar[],
+  events: [] as StoredEvent[],
+}));
+
+vi.mock('../src/calendar-store', async (importOriginal) => {
+  const original = await importOriginal<typeof CalendarStoreModule>();
+  return {
+    ...original,
+    useCalendarStore: (): CalendarStore =>
+      ({
+        ...original.useCalendarStore(),
+        source: fakeStore.source,
+        calendars: fakeStore.calendars,
+        events: fakeStore.events,
+      }) as CalendarStore,
+  };
+});
+
+const API_URL = 'http://api.test';
+const USER = { id: '2b2f0c9e-6a0e-4c1f-9f2e-6e0a3d5b7c11', email: 'dev@kairos.app' };
+const PERSONAL: Calendar = { id: 'c1', name: 'Personal', colour: '#1A4FD6', visible: true };
+const WORK: Calendar = { id: 'c2', name: 'Work', colour: '#2E7D32', visible: true };
+const ICS = 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n';
+
+function fakeSupabase(): SupabaseClient {
+  const session = { access_token: 'token-1', refresh_token: 'r', expires_at: 1, user: USER };
+  return {
+    auth: {
+      onAuthStateChange(callback: (event: string, next: typeof session) => void) {
+        callback('INITIAL_SESSION', session);
+        return { data: { subscription: { unsubscribe: () => {} } } };
+      },
+      startAutoRefresh: async () => {},
+      stopAutoRefresh: async () => {},
+      getSession: async () => ({ data: { session }, error: null }),
+    },
+    from: () => ({ upsert: async () => ({ error: null }) }),
+    rpc: async () => ({ data: false, error: null }),
+  } as unknown as SupabaseClient;
+}
+
+/** `services/api`'s two FR-10 routes, and what they were asked. */
+const server = {
+  status: 200,
+  imported: 0,
+  skipped: [] as { uid: string | null; reason: string }[],
+  requests: [] as { method: string; path: string; body?: string }[],
+};
+
+function stubApi() {
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string, init: RequestInit = {}) => {
+      const url = new URL(input);
+      const method = init.method ?? 'GET';
+      if (url.pathname.startsWith('/v1/calendars/')) {
+        server.requests.push({ method, path: url.pathname, body: init.body as string });
+        if (server.status !== 200) return new Response(null, { status: server.status });
+        if (url.pathname.endsWith('/ics')) return new Response(ICS, { status: 200 });
+        return Response.json({
+          data: {
+            imported: Array.from({ length: server.imported }, () => ({})),
+            skipped: server.skipped,
+          },
+        });
+      }
+      // `/v1/me`, which AuthProvider reads on sign-in.
+      return Response.json({ data: { ...USER, display_name: null, home_tz: 'UTC', tier: 'free' } });
+    }),
+  );
+}
+
+async function renderCalendar() {
+  renderScreen(
+    <CalendarSettings />,
+    390,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    false,
+    fakeSupabase(),
+  );
+  await act(async () => {});
+}
+
+async function press(name: string) {
+  fireEvent.click(screen.getByRole('button', { name }));
+  await act(async () => {});
+}
+
+function pickFile(name: string, text: string) {
+  fileSystemState.files.set('file:///picked/' + name, text);
+  documentPickerState.answer = {
+    canceled: false,
+    assets: [{ uri: 'file:///picked/' + name, name }],
+  };
+}
+
+function series(id: string, calendarId: string, extra: Partial<StoredEvent> = {}): StoredEvent {
+  return {
+    id,
+    calendarId,
+    title: id,
+    startMs: 0,
+    endMs: 3_600_000,
+    allDay: false,
+    colour: '#1A4FD6',
+    location: '',
+    notes: '',
+    alerts: [],
+    alarm: false,
+    ownColour: null,
+    tags: [],
+    rrule: 'FREQ=WEEKLY',
+    ...extra,
+  } as StoredEvent;
+}
+
+beforeEach(() => {
+  process.env.EXPO_PUBLIC_API_URL = API_URL;
+  fakeStore.source = 'synced';
+  fakeStore.calendars = [PERSONAL, WORK];
+  fakeStore.events = [];
+  server.status = 200;
+  server.imported = 0;
+  server.skipped = [];
+  server.requests = [];
+  documentPickerState.reset();
+  fileSystemState.reset();
+  sharingState.reset();
+  stubApi();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  delete process.env.EXPO_PUBLIC_API_URL;
+});
+
+describe('where import and export are offered', () => {
+  it('is under a signed-in account’s calendars', async () => {
+    await renderCalendar();
+    expect(screen.getByRole('button', { name: 'Import a file' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Export a calendar' })).toBeTruthy();
+  });
+
+  it('is not offered on a phone keeping an account’s calendars after signing out', async () => {
+    fakeStore.source = 'held';
+    await renderCalendar();
+    expect(screen.queryByRole('button', { name: 'Import a file' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Export a calendar' })).toBeNull();
+  });
+});
+
+describe('export', () => {
+  it('asks which calendar, then shares the server’s file named after it', async () => {
+    await renderCalendar();
+    await press('Export a calendar');
+    expect(server.requests).toEqual([]);
+
+    await press('Export, Work');
+    expect(server.requests).toEqual([{ method: 'GET', path: '/v1/calendars/c2/ics' }]);
+    expect(sharingState.shared).toHaveLength(1);
+    expect(sharingState.shared[0]?.url).toBe('file:///cache/Work.ics');
+    expect(sharingState.shared[0]?.options).toMatchObject({ mimeType: 'text/calendar' });
+    expect(fileSystemState.files.get('file:///cache/Work.ics')).toBe(ICS);
+    expect(screen.queryByText(/Which calendar/)).toBeNull();
+  });
+
+  it('exports the only calendar without asking which', async () => {
+    fakeStore.calendars = [WORK];
+    await renderCalendar();
+    await press('Export a calendar');
+    expect(server.requests).toEqual([{ method: 'GET', path: '/v1/calendars/c2/ics' }]);
+    expect(sharingState.shared).toHaveLength(1);
+  });
+
+  it('says what the file leaves out, and exports only on the press that accepts it', async () => {
+    fakeStore.events = [
+      series('a', 'c2', { exdates: [1] }),
+      series('b', 'c1', { overrides: [{ at: 2, patch: {} }] }),
+    ];
+    await renderCalendar();
+    await press('Export a calendar');
+    await press('Export, Work');
+
+    expect(screen.getByText(/Work has 1 cancelled occurrence\./)).toBeTruthy();
+    expect(server.requests).toEqual([]);
+    await press('Export Work');
+    expect(sharingState.shared).toHaveLength(1);
+  });
+
+  it('states a failure, shares nothing, and tries again on the press', async () => {
+    server.status = 502;
+    await renderCalendar();
+    await press('Export a calendar');
+    await press('Export, Personal');
+
+    expect(screen.getByText(/nothing was exported/)).toBeTruthy();
+    expect(sharingState.shared).toEqual([]);
+    server.status = 200;
+    await press('Try again');
+    expect(sharingState.shared).toHaveLength(1);
+  });
+});
+
+describe('import', () => {
+  it('does nothing when the picker is closed with no file', async () => {
+    await renderCalendar();
+    await press('Import a file');
+    expect(documentPickerState.opened).toEqual([
+      { type: 'text/calendar', copyToCacheDirectory: true },
+    ]);
+    expect(screen.queryByText(/Which calendar/)).toBeNull();
+  });
+
+  it('sends the picked file into the chosen calendar and reports what came in', async () => {
+    pickFile('term.ics', ICS);
+    server.imported = 41;
+    server.skipped = [{ uid: 'x', reason: 'missing DTEND' }];
+    await renderCalendar();
+    await press('Import a file');
+    expect(screen.getByText('term.ics')).toBeTruthy();
+
+    await press('Import into, Work');
+    expect(server.requests).toEqual([
+      { method: 'POST', path: '/v1/calendars/c2/import', body: JSON.stringify({ ics: ICS }) },
+    ]);
+    expect(screen.getByText('41 events imported into Work.')).toBeTruthy();
+    expect(screen.getByText('missing DTEND')).toBeTruthy();
+    await press('Done');
+    expect(screen.queryByText(/imported into Work/)).toBeNull();
+  });
+
+  it('warns about a file’s moved and cancelled occurrences before sending it (#223)', async () => {
+    pickFile(
+      'google.ics',
+      'BEGIN:VEVENT\r\nEXDATE:20260901T090000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nRECURRENCE-ID:20260908T090000Z\r\nEND:VEVENT\r\n',
+    );
+    await renderCalendar();
+    await press('Import a file');
+    await press('Import into, Personal');
+
+    expect(screen.getByText(/moved ones will show twice/)).toBeTruthy();
+    expect(server.requests).toEqual([]);
+    await press('Import into Personal');
+    expect(server.requests).toHaveLength(1);
+  });
+});

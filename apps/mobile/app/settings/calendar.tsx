@@ -1,19 +1,23 @@
 import { useState } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
+  Button,
   CalendarColourSheet,
   CalendarList,
   Field,
   Segmented,
   Switch,
   Text,
+  TransferSheet,
   WorkingHoursPicker,
   formatWorkingHours,
+  spacing,
   useColour,
 } from '@kairos/ui';
 import { useSettings } from '../../src/calendar-settings';
 import { useCalendarStore } from '../../src/calendar-store';
+import { useCalendarTransfer } from '../../src/calendar-transfer';
 import { SettingsPage, WEEK_START_OPTIONS, settingsStyles } from '../../src/settings-page';
 
 /**
@@ -24,6 +28,11 @@ import { SettingsPage, WEEK_START_OPTIONS, settingsStyles } from '../../src/sett
  * target have the device's own calendar and no calendar rows (`CalendarStore.calendars`), so there
  * is nothing to colour or hide, and a group saying so would be a row about a feature they cannot
  * use (owner, 2026-09-16).
+ *
+ * **Import and export sit under the calendars (#72, FR-10)**, as two buttons rather than a fourth
+ * control on every row, which at 390dp has no room for one. Both go through the server, so they
+ * are offered only while signed in — not on a phone keeping an account's calendars after signing
+ * out (`held`), which has the rows and no session to send.
  *
  * **What is not here.** Month density is a setting and lives on the view plane under Month — one
  * stored value with one disclosure, beside the control that chooses the view it belongs to.
@@ -40,6 +49,8 @@ export default function CalendarSettings() {
   // The wheels are a sheet rather than rows on this screen: two 220dp columns parked on a
   // settings list would push everything under them off a phone.
   const [pickingHours, setPickingHours] = useState(false);
+  const transfer = useCalendarTransfer();
+  const signedIn = store.source === 'synced' || store.source === 'waiting';
 
   return (
     <SettingsPage
@@ -61,6 +72,19 @@ export default function CalendarSettings() {
             }}
             onDismiss={() => setColouring(null)}
             bottomInset={insets.bottom}
+          />
+          <TransferSheet
+            visible={transfer.flow !== null}
+            direction={transfer.flow?.direction ?? 'export'}
+            fileName={transfer.flow?.file?.name}
+            calendars={store.calendars}
+            step={transfer.flow?.step ?? { kind: 'choose' }}
+            onChoose={transfer.choose}
+            onConfirm={transfer.proceed}
+            onRetry={transfer.proceed}
+            onDismiss={transfer.dismiss}
+            bottomInset={insets.bottom}
+            topInset={insets.top}
           />
         </>
       }
@@ -121,6 +145,27 @@ export default function CalendarSettings() {
           </Text>
         </View>
       ) : null}
+
+      {store.calendars.length > 0 && signedIn ? (
+        <View style={[settingsStyles.group, { borderTopColor: colour.border }]}>
+          <Text variant="body" tone="muted" style={settingsStyles.lead}>
+            Move events in and out as .ics files, the format every calendar app reads.
+          </Text>
+          <View style={styles.transfer}>
+            <Button
+              label="Import a file"
+              variant="quiet"
+              onPress={() => void transfer.startImport()}
+            />
+            <Button label="Export a calendar" variant="quiet" onPress={transfer.startExport} />
+          </View>
+        </View>
+      ) : null}
     </SettingsPage>
   );
 }
+
+const styles = StyleSheet.create({
+  // `settingsStyles.lead` already puts a step of air under the sentence.
+  transfer: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingBottom: spacing.md },
+});
