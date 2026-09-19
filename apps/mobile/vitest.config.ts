@@ -2,10 +2,11 @@ import { defineConfig } from 'vitest/config';
 
 /**
  * The screen harness for `apps/mobile`, mirroring `packages/ui`'s: screens render through
- * `react-native-web`, the same path the app's web target already takes (ADR-004). Seven packages
+ * `react-native-web`, the same path the app's web target already takes (ADR-004). Ten packages
  * are stubbed — `test/safe-area-context.tsx`, `test/expo-router.tsx`,
  * `test/expo-notifications.ts`, `test/alarm-channel.ts`, `test/expo-secure-store.ts`,
- * `test/expo-linking.ts` and `test/expo-web-browser.ts` — for much the same reason: the first two are loaded through Node
+ * `test/expo-linking.ts`, `test/expo-web-browser.ts` and the three file modules #72 brought
+ * (`test/expo-document-picker.ts`, `test/expo-file-system.ts`, `test/expo-sharing.ts`) — for much the same reason: the first two are loaded through Node
  * before any Vite transform reaches them, and the rest are native modules whose work does
  * nothing at all in a browser, which is indistinguishable from never being called — or, in the
  * case of the Keychain and the system browser, throws outright. Each stub substitutes
@@ -52,6 +53,18 @@ export default defineConfig({
       {
         find: /^expo-web-browser$/,
         replacement: new URL('./test/expo-web-browser.ts', import.meta.url).pathname,
+      },
+      {
+        find: /^expo-document-picker$/,
+        replacement: new URL('./test/expo-document-picker.ts', import.meta.url).pathname,
+      },
+      {
+        find: /^expo-file-system$/,
+        replacement: new URL('./test/expo-file-system.ts', import.meta.url).pathname,
+      },
+      {
+        find: /^expo-sharing$/,
+        replacement: new URL('./test/expo-sharing.ts', import.meta.url).pathname,
       },
       // The one alias that substitutes a *real* implementation rather than a stub. `@powersync/node`
       // and `@powersync/react-native` are both thin drivers over the same `@powersync/common@2.2.1`

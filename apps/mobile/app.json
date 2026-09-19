@@ -37,7 +37,8 @@
       "./plugins/with-exact-alarm-max-sdk",
       "expo-secure-store",
       "expo-web-browser",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true
