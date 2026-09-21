@@ -539,13 +539,24 @@ describe('pushCalendar', () => {
     ]);
     await eventStore.updateEvent('local-linked', { provider_event_id: 'g-1', etag: '"etag-old"' });
 
-    const summary = await pushCalendar('access-1', syncCalendar, eventStore, vi.fn());
+    // #210/ADR-012: the caller's chance to persist the win somewhere the client can read.
+    const onProviderWon = vi.fn().mockResolvedValue(undefined);
+    const summary = await pushCalendar(
+      'access-1',
+      syncCalendar,
+      eventStore,
+      vi.fn(),
+      undefined,
+      undefined,
+      onProviderWon,
+    );
     expect(summary).toEqual<PushSummary>({
       pushed: 0,
       providerWon: 1,
       skippedReadOnly: 0,
       failed: 0,
     });
+    expect(onProviderWon).toHaveBeenCalledWith('local-linked');
 
     const [event] = await eventStore.listEvents({
       from: '2026-01-01T00:00:00Z',
@@ -553,6 +564,33 @@ describe('pushCalendar', () => {
       calendarId: 'cal-1',
     });
     expect(event!.title).toBe('Provider won');
+  });
+
+  it('providerWon does not throw when onProviderWon is omitted', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('', { status: 412 }))
+      .mockResolvedValueOnce(jsonResponse(200, timedGoogleEvent));
+    vi.stubGlobal('fetch', fetchMock);
+    const eventStore = createInMemoryEventStore(seedCalendars, [
+      {
+        id: 'local-linked',
+        calendar_id: 'cal-1',
+        title: 'Stale local title',
+        start_utc: '2026-09-18T07:00:00.000Z',
+        end_utc: '2026-09-18T07:15:00.000Z',
+        tz: CAL_TZ,
+        all_day: false,
+        rrule: null,
+        location: null,
+        busy_status: 'busy',
+      },
+    ]);
+    await eventStore.updateEvent('local-linked', { provider_event_id: 'g-1', etag: '"etag-old"' });
+
+    await expect(
+      pushCalendar('access-1', syncCalendar, eventStore, vi.fn()),
+    ).resolves.toMatchObject({ providerWon: 1 });
   });
 
   it('leaves an event untouched when it has not changed since the last push sweep', async () => {

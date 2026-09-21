@@ -219,4 +219,30 @@ describe('createSupabaseConnectionStore', () => {
     await store.setCalendarSyncToken('cal-a', 'token-abc');
     expect(fake.calendars[0]!.sync_token).toBe('token-abc');
   });
+
+  it('#210: records a provider win and lists it back, RLS-scoped through event -> calendar', async () => {
+    fake = await startFakePostgrest(
+      [{ id: 'cal-a', owner_id: userA, account_connection_id: 'conn-a', source: 'google' }],
+      [{ id: 'event-a', calendar_id: 'cal-a', title: 'Standup' }],
+      [],
+      [{ id: 'conn-a', user_id: userA, provider: 'google', status: 'active', created_at: 'now' }],
+    );
+    const store = createSupabaseConnectionStore(
+      fake.url,
+      'anon-key',
+      makeTestToken(userA),
+      ENCRYPTION_KEY,
+    );
+    await store.recordProviderWon('conn-a', 'event-a');
+    expect(fake.syncConflicts).toHaveLength(1);
+    expect(fake.syncConflicts[0]).toMatchObject({
+      event_id: 'event-a',
+      account_connection_id: 'conn-a',
+      reason: 'provider_won',
+    });
+
+    const conflicts = await store.listSyncConflicts('conn-a');
+    expect(conflicts).toHaveLength(1);
+    expect(conflicts[0]).toMatchObject({ event_id: 'event-a', reason: 'provider_won' });
+  });
 });

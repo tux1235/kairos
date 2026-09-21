@@ -6,11 +6,13 @@ import type {
   NewProviderCalendar,
   ProviderTokens,
   SyncCalendar,
+  SyncConflict,
 } from './connection-store.js';
 
 const CONNECTION_COLUMNS = 'id, provider, status, account_email, created_at';
 const CALENDAR_COLUMNS =
   'id, account_connection_id, provider_calendar_id, name, colour, writable, sync_token, pushed_at';
+const SYNC_CONFLICT_COLUMNS = 'id, event_id, account_connection_id, reason, occurred_at';
 
 /** `account_connection.tokens`/`calendar` insert policies (`0002_rls_policies.sql`) check
  * `user_id = auth.uid()`/`owner_id = auth.uid()` — Postgres verifies the JWT and is the actual
@@ -205,6 +207,24 @@ export function createSupabaseConnectionStore(
         .update({ pushed_at: pushedAt })
         .eq('id', calendarId);
       if (error) throw new Error(error.message);
+    },
+
+    async recordProviderWon(connectionId, eventId) {
+      const { error } = await client.from('sync_conflict').insert({
+        event_id: eventId,
+        account_connection_id: connectionId,
+        reason: 'provider_won',
+      });
+      if (error) throw new Error(error.message);
+    },
+
+    async listSyncConflicts(connectionId) {
+      const { data, error } = await client
+        .from('sync_conflict')
+        .select(SYNC_CONFLICT_COLUMNS)
+        .eq('account_connection_id', connectionId);
+      if (error) throw new Error(error.message);
+      return (data ?? []) as SyncConflict[];
     },
   };
 }

@@ -293,6 +293,10 @@ function needsPush(event: StoredEvent, pushedAt: string | null): boolean {
  * is caught per event, logged, and counted rather than thrown: one event Google won't take must
  * not block every other event in the calendar, or leave `pushed_at` stuck replaying the same
  * failure on every sweep (#215's cause 3).
+ *
+ * `onProviderWon` (#210/ADR-012) is called with the local event's own id once a provider win is
+ * adopted — the caller's chance to persist it somewhere the client can read (a durable record,
+ * not just this function's returned count, which a caller with nobody watching would lose).
  */
 export async function pushCalendar(
   accessToken: string,
@@ -301,6 +305,7 @@ export async function pushCalendar(
   onPushed: (pushedAt: string) => Promise<void>,
   readOnlyProviderEventIds: Set<string> = new Set(),
   now: () => Date = () => new Date(),
+  onProviderWon?: (eventId: string) => Promise<void>,
 ): Promise<PushSummary> {
   if (!calendar.writable) return { pushed: 0, providerWon: 0, skippedReadOnly: 0, failed: 0 };
 
@@ -350,6 +355,7 @@ export async function pushCalendar(
         const input = mapGoogleEventToInput(fresh, calendar.id, event.tz);
         await eventStore.updateEvent(event.id, { ...input, etag: fresh.etag });
         providerWon++;
+        await onProviderWon?.(event.id);
       }
     } catch (err) {
       failed++;

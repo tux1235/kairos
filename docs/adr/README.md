@@ -19,6 +19,7 @@ part of the record.
 | [009](ADR-009-cross-provider-event-identity.md) | iCalendar UID is the cross-provider identity key      | Accepted |
 | [010](ADR-010-event-colour-and-tags.md)         | Per-event colour and tags as columns on `event`       | Accepted |
 | [011](ADR-011-ci-minutes.md)                    | CI skips Markdown-only PRs; `main` re-verified weekly | Accepted |
+| [012](ADR-012-sync-conflict-record.md)          | `sync_conflict` table, replicated, for a provider win | Accepted |
 
 ## Writing one
 

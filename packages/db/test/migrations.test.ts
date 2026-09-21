@@ -301,3 +301,29 @@ describe('Google account identity (0008, #211)', () => {
     expect(sql).toMatch(/unique \(user_id, provider, account_email\)/);
   });
 });
+
+describe('sync_conflict (0009, #210/ADR-012)', () => {
+  const sql = read('0009_sync_conflict.sql').toLowerCase();
+
+  it('creates one row per provider win, scoped to an event and a connection', () => {
+    expect(sql).toMatch(/create table sync_conflict/);
+    expect(sql).toMatch(/event_id\s+uuid not null references event \(id\) on delete cascade/);
+    expect(sql).toMatch(
+      /account_connection_id\s+uuid not null references account_connection \(id\) on delete cascade/,
+    );
+    expect(sql).toMatch(/occurred_at\s+timestamptz not null default now\(\)/);
+  });
+
+  it("only ever writes 'provider_won' today, though the column could widen later", () => {
+    expect(sql).toMatch(/reason\s+text not null default 'provider_won'/);
+    expect(sql).toMatch(/check \(reason in \('provider_won'\)\)/);
+  });
+
+  it('enables row level security, scoped through event -> calendar like event_exception', () => {
+    expect(sql).toMatch(/alter table sync_conflict enable row level security/);
+    expect(sql).toMatch(/create policy \w+ on sync_conflict/);
+    expect(sql).toMatch(
+      /where event\.id = sync_conflict\.event_id and calendar\.owner_id = auth\.uid\(\)/,
+    );
+  });
+});

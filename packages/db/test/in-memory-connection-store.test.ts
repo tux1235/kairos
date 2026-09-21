@@ -115,4 +115,25 @@ describe('createInMemoryConnectionStore', () => {
     const [reread] = await store.listSyncCalendars(connection.id);
     expect(reread!.sync_token).toBe('token-abc');
   });
+
+  it('#210: records a provider win and lists it back, scoped to its connection', async () => {
+    const store = createInMemoryConnectionStore();
+    const connection = await store.upsertGoogleConnection(tokens, 'me@gmail.com');
+    const other = await store.upsertGoogleConnection(
+      { ...tokens, accessToken: 'access-2' },
+      'other@gmail.com',
+    );
+
+    await store.recordProviderWon(connection.id, 'event-1');
+    await store.recordProviderWon(other.id, 'event-2');
+
+    const mine = await store.listSyncConflicts(connection.id);
+    expect(mine).toHaveLength(1);
+    expect(mine[0]).toMatchObject({
+      event_id: 'event-1',
+      account_connection_id: connection.id,
+      reason: 'provider_won',
+    });
+    expect(await store.listSyncConflicts(other.id)).toHaveLength(1);
+  });
 });

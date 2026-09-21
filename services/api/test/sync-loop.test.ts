@@ -11,6 +11,7 @@ const connectionStoreMock = {
   upsertGoogleConnection: vi.fn(),
   updateConnectionTokens: vi.fn().mockResolvedValue(undefined),
   setConnectionStatus: vi.fn().mockResolvedValue(undefined),
+  recordProviderWon: vi.fn().mockResolvedValue(undefined),
 };
 const eventStoreMock = { listEvents: vi.fn().mockResolvedValue([]) };
 
@@ -190,6 +191,34 @@ describe('runSyncSweep', () => {
       'conn-1',
       'reauth_required',
     );
+  });
+
+  it('#210: threads pushCalendar a callback that records a provider win against this connection', async () => {
+    connectionStoreMock.listActiveGoogleConnections.mockResolvedValue([
+      { id: 'conn-1', provider: 'google', status: 'active', created_at: 'now' },
+    ]);
+    connectionStoreMock.getConnectionTokens.mockResolvedValue(activeTokens);
+    connectionStoreMock.listSyncCalendars.mockResolvedValue([
+      {
+        id: 'cal-1',
+        account_connection_id: 'conn-1',
+        provider_calendar_id: 'primary',
+        name: 'Work',
+        colour: '#fff',
+        writable: true,
+        sync_token: null,
+        pushed_at: null,
+      },
+    ]);
+    pushCalendarMock.mockImplementationOnce(async (...args: unknown[]) => {
+      const onProviderWon = args[6] as ((eventId: string) => Promise<void>) | undefined;
+      await onProviderWon?.('event-1');
+      return { pushed: 0, providerWon: 1, skippedReadOnly: 0, failed: 0 };
+    });
+
+    await runSyncSweep(options);
+
+    expect(connectionStoreMock.recordProviderWon).toHaveBeenCalledWith('conn-1', 'event-1');
   });
 
   it('#209: any other repeated failure sets error, not reauth_required', async () => {

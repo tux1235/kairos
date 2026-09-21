@@ -64,3 +64,13 @@ streams:
         JOIN calendar ON calendar.id = event.calendar_id
         WHERE calendar.owner_id = auth.user_id()
         )
+
+      # #210/ADR-012: a provider-win record, scoped the same three-tables-deep way as
+      # event_exception/participant above — no REST endpoint carries this, the client reads it
+      # straight off this stream for #165's NFR-9 notice.
+      - SELECT * FROM sync_conflict
+        WHERE event_id IN (
+        SELECT event.id FROM event
+        JOIN calendar ON calendar.id = event.calendar_id
+        WHERE calendar.owner_id = auth.user_id()
+        )
