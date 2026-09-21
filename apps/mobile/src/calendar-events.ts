@@ -34,6 +34,7 @@ import { watchRefusals } from './sync/refusal';
 import { acknowledgeWins, unseenWins } from './provider-wins';
 import {
   clearSyncedEvents,
+  createSyncedCalendar,
   defaultCalendarId,
   moveLocalReminders,
   readCalendars,
@@ -303,6 +304,9 @@ export function useCalendarEvents(): CalendarStore {
         ownColour: draft.ownColour,
         tags: normaliseTags(draft.tags),
         rrule: draft.rrule,
+        // The draft carries `null` for "whichever the store picks"; `StoredEvent` says the same
+        // thing by leaving the key off, so the two are bridged here rather than widened.
+        ...(draft.calendarId === null ? {} : { calendarId: draft.calendarId }),
       };
       // Unreachable in practice: with no calendar this hook hands back either the local store or a
       // store that is not ready yet (below), and neither lets a screen open the editor on this
@@ -323,8 +327,12 @@ export function useCalendarEvents(): CalendarStore {
         if (index === -1) return [...current, next];
         return current.map((event, at) => (at === index ? next : event));
       });
+      // #236: the editor can name a calendar, and an event already in one keeps it. `calendarId`
+      // is only the fallback for an event that never had one — a first create before the editor
+      // learned which calendars exist.
+      const target = saved.calendarId ?? calendarId;
       const write = (): Promise<boolean> =>
-        saveSyncedEvent(powerSync(), saved, calendarId, tz, exdates, overrides).then(
+        saveSyncedEvent(powerSync(), saved, target, tz, exdates, overrides).then(
           () => true,
           () => false,
         );
@@ -371,6 +379,27 @@ export function useCalendarEvents(): CalendarStore {
     [report, clear],
   );
 
+  const createCalendar = useCallback(
+    (name: string, colour: string) => {
+      if (userId === null) return;
+      const id = randomUUID();
+      // Optimistic like `updateCalendar`, and in `readCalendars`' own order so the new row does
+      // not jump when the subscription re-reads it.
+      setCalendars((current) =>
+        [...current, { id, name, colour, visible: true, writable: true }].sort(
+          (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
+        ),
+      );
+      const write = (): Promise<boolean> =>
+        createSyncedCalendar(powerSync(), { id, ownerId: userId, name, colour }).then(
+          () => true,
+          () => false,
+        );
+      void write().then((ok) => (ok ? clear('events') : report('events', write)));
+    },
+    [userId, report, clear],
+  );
+
   const find = useCallback((id: string) => events?.find((event) => event.id === id), [events]);
 
   // Until it is known whether a signed-out device holds an account's calendar, nothing is drawn:
@@ -382,6 +411,7 @@ export function useCalendarEvents(): CalendarStore {
       events: EMPTY,
       calendars: NO_CALENDARS,
       updateCalendar,
+      createCalendar,
       save,
       remove,
       clear: clearAll,
@@ -396,6 +426,7 @@ export function useCalendarEvents(): CalendarStore {
     events: events ?? EMPTY,
     calendars,
     updateCalendar,
+    createCalendar,
     save,
     remove,
     clear: clearAll,

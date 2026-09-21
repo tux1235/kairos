@@ -12,6 +12,7 @@ import { Text } from '../components/Text';
 import { useColour } from '../theme';
 import { calendarColourName, radius, spacing } from '../tokens';
 import { AlertList } from './AlertList';
+import { CalendarChoiceList } from './CalendarChoiceList';
 import { CALENDAR_COLOUR, EventColourList } from './EventColourList';
 import { TagList } from './TagList';
 import { RepeatList } from './RepeatList';
@@ -42,7 +43,20 @@ import type { EventDraft } from './event-draft';
  * `save` and `delete` are the question of which occurrences (#116), not a row's picker.
  */
 type OpenRow =
-  'day' | 'start' | 'end' | 'repeat' | 'alerts' | 'colour' | 'tags' | 'save' | 'delete' | null;
+  | 'day'
+  | 'start'
+  | 'end'
+  | 'repeat'
+  | 'alerts'
+  | 'calendar'
+  | 'colour'
+  | 'tags'
+  | 'save'
+  | 'delete'
+  | null;
+
+/** One array rather than a fresh `[]` per render, so a memo over the prop is not defeated. */
+const NO_CALENDARS: readonly { id: string; name: string; colour: string }[] = [];
 
 /** What the plane asks when Save or Delete applies to a repeating event (#116). */
 const SCOPE_QUESTION = { save: 'Save changes to', delete: 'Delete' } as const;
@@ -60,6 +74,7 @@ const PICKER_NAME = {
   end: 'End time',
   repeat: 'Repeat',
   alerts: 'Alerts',
+  calendar: 'Calendar',
   colour: 'Colour',
   tags: 'Tags',
 } as const;
@@ -164,6 +179,18 @@ export interface EventEditorProps {
    */
   canColourAndTag?: boolean;
   /**
+   * The calendars this event may be put in (#236, FR-2), in the order Settings lists them.
+   *
+   * **Only writable ones belong here.** A mirrored calendar the provider lets us read refuses the
+   * write at its end, and an editor that offered one would take the choice and lose the event on
+   * the next push — the silent failure NFR-9 forbids. The caller filters, because only the store
+   * knows which is which.
+   *
+   * Empty (the bench, the tests, a device with no account) leaves the row out altogether rather
+   * than drawing a picker with nothing in it.
+   */
+  calendars?: readonly { id: string; name: string; colour: string }[];
+  /**
    * The colour of the calendar the event is in — what `Calendar colour` draws, and what the
    * event is drawn in again when it is chosen. Defaults to the colour the draft opened in.
    */
@@ -231,6 +258,7 @@ export function EventEditor({
   onAskedToBeTold,
   onOpenNotificationSettings,
   canColourAndTag = true,
+  calendars = NO_CALENDARS,
   calendarColour,
   knownTags = [],
   clashes = [],
@@ -316,6 +344,13 @@ export function EventEditor({
   const colourValue =
     draft.ownColour === null ? CALENDAR_COLOUR : (calendarColourName(draft.ownColour) ?? 'Custom');
   const tagsValue = draft.tags.length === 0 ? 'None' : draft.tags.join(', ');
+
+  // #236. A new event carries no calendar until one is chosen, and the store's own default is
+  // not the editor's to name — so the row reads `Default` rather than guessing a calendar it
+  // would then be wrong about. An event already in one always resolves, unless its calendar has
+  // not replicated yet, which reads the same way for the same reason.
+  const chosenCalendar = calendars.find((it) => it.id === draft.calendarId);
+  const calendarValue = chosenCalendar?.name ?? 'Default';
 
   /**
    * Save or Delete: at once when there is one answer, and by asking on the plane when there are
@@ -457,6 +492,13 @@ export function EventEditor({
                 value={endTime(draft, timeZone)}
                 onChange={(time) => onChange(setEndTime(draft, time, timeZone))}
                 locale={locale}
+              />
+            ) : showing === 'calendar' ? (
+              <CalendarChoiceList
+                label={PICKER_NAME.calendar}
+                calendars={calendars}
+                value={draft.calendarId}
+                onChange={(calendarId) => onChange({ ...draft, calendarId })}
               />
             ) : showing === 'colour' ? (
               <EventColourList
@@ -687,26 +729,46 @@ export function EventEditor({
           tags answer neither "when" nor "what happens there" but "what kind of thing is this" —
           and the world separates by rule rather than by heading. Both disclose the docked plane
           like Repeat and Alerts. Absent where they cannot be kept (`canColourAndTag`). */}
-      {canColourAndTag ? (
+      {canColourAndTag || calendars.length > 0 ? (
         <View style={[styles.group, { borderTopColor: colour.border }]}>
-          <Field label="Colour">
-            <Disclosure
-              name={PICKER_NAME.colour}
-              value={colourValue}
-              swatch={draft.ownColour ?? zeroColour}
-              open={showing === 'colour'}
-              onPress={() => setOpen(showing === 'colour' ? null : 'colour')}
-            />
-          </Field>
+          {/* **Above Colour, because Colour's zero defers to it.** `Calendar colour` is the
+              reading on the row below; naming the calendar immediately before it is what makes
+              that zero legible, rather than a colour whose owner is off screen. Absent when
+              there is nothing to choose between. */}
+          {calendars.length > 0 ? (
+            <Field label="Calendar" last={!canColourAndTag}>
+              <Disclosure
+                name={PICKER_NAME.calendar}
+                value={calendarValue}
+                swatch={chosenCalendar?.colour}
+                open={showing === 'calendar'}
+                onPress={() => setOpen(showing === 'calendar' ? null : 'calendar')}
+              />
+            </Field>
+          ) : null}
 
-          <Field label="Tags" last>
-            <Disclosure
-              name={PICKER_NAME.tags}
-              value={tagsValue}
-              open={showing === 'tags'}
-              onPress={() => setOpen(showing === 'tags' ? null : 'tags')}
-            />
-          </Field>
+          {canColourAndTag ? (
+            <>
+              <Field label="Colour">
+                <Disclosure
+                  name={PICKER_NAME.colour}
+                  value={colourValue}
+                  swatch={draft.ownColour ?? zeroColour}
+                  open={showing === 'colour'}
+                  onPress={() => setOpen(showing === 'colour' ? null : 'colour')}
+                />
+              </Field>
+
+              <Field label="Tags" last>
+                <Disclosure
+                  name={PICKER_NAME.tags}
+                  value={tagsValue}
+                  open={showing === 'tags'}
+                  onPress={() => setOpen(showing === 'tags' ? null : 'tags')}
+                />
+              </Field>
+            </>
+          ) : null}
         </View>
       ) : null}
 
