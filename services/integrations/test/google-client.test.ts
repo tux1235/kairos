@@ -12,6 +12,7 @@ import {
   listGoogleEvents,
   patchGoogleEvent,
   refreshGoogleAccessToken,
+  revokeGoogleToken,
   type GoogleEvent,
 } from '../src/google-client.js';
 
@@ -224,5 +225,26 @@ describe('deleteGoogleEvent', () => {
   it('throws on an unexpected status', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 500 })));
     await expect(deleteGoogleEvent('access-1', 'primary', 'evt-1')).rejects.toThrow();
+  });
+});
+
+describe('revokeGoogleToken (#212)', () => {
+  it('posts the token to the revoke endpoint', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response('', { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+    await expect(revokeGoogleToken('access-1')).resolves.toBeUndefined();
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://oauth2.googleapis.com/revoke');
+    expect(new URLSearchParams(init.body as string).get('token')).toBe('access-1');
+  });
+
+  it('treats 400 as success — a token Google already considers invalid is the outcome wanted', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 400 })));
+    await expect(revokeGoogleToken('access-1')).resolves.toBeUndefined();
+  });
+
+  it('throws on an unexpected status', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('', { status: 500 })));
+    await expect(revokeGoogleToken('access-1')).rejects.toThrow();
   });
 });

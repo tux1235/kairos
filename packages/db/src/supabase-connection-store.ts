@@ -226,5 +226,21 @@ export function createSupabaseConnectionStore(
       if (error) throw new Error(error.message);
       return (data ?? []) as SyncConflict[];
     },
+
+    async clearConnectionTokens(id) {
+      const { error } = await client
+        .from('account_connection')
+        .update({ tokens: null })
+        .eq('id', id);
+      if (error) throw new Error(error.message);
+    },
+
+    async deleteConnectionCalendars(connectionId) {
+      const { error } = await client
+        .from('calendar')
+        .delete()
+        .eq('account_connection_id', connectionId);
+      if (error) throw new Error(error.message);
+    },
   };
 }

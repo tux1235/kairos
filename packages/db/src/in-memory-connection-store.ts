@@ -114,5 +114,15 @@ export function createInMemoryConnectionStore(): ConnectionStore {
     async listSyncConflicts(connectionId) {
       return [...syncConflicts.values()].filter((c) => c.account_connection_id === connectionId);
     },
+
+    async clearConnectionTokens(id) {
+      tokens.delete(id);
+    },
+
+    async deleteConnectionCalendars(connectionId) {
+      for (const [id, calendar] of calendars) {
+        if (calendar.account_connection_id === connectionId) calendars.delete(id);
+      }
+    },
   };
 }
