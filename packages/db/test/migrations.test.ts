@@ -285,3 +285,19 @@ describe('Google connection addressing and sync state (0007, #157)', () => {
     expect(sql).toMatch(/where provider_event_id is not null/);
   });
 });
+
+describe('Google account identity (0008, #211)', () => {
+  const sql = read('0008_google_account_identity.sql').toLowerCase();
+
+  it('adds a nullable account_email to account_connection', () => {
+    expect(sql).toMatch(/alter table account_connection\s+add column account_email text;/);
+  });
+
+  it("replaces the per-provider uniqueness with one scoped to the account's own address", () => {
+    expect(sql).toMatch(
+      /alter table account_connection\s+drop constraint account_connection_user_id_provider_key;/,
+    );
+    expect(sql).toMatch(/add constraint account_connection_user_provider_email_key/);
+    expect(sql).toMatch(/unique \(user_id, provider, account_email\)/);
+  });
+});

@@ -27,18 +27,25 @@ export function createInMemoryConnectionStore(): ConnectionStore {
       );
     },
 
-    async upsertGoogleConnection(providerTokens: ProviderTokens) {
-      const existing = [...connections.values()].find((c) => c.provider === 'google');
+    async upsertGoogleConnection(providerTokens: ProviderTokens, accountEmail: string) {
+      const existing = [...connections.values()].find(
+        (c) => c.provider === 'google' && c.account_email === accountEmail,
+      );
       const connection: AccountConnection = existing ?? {
         id: randomUUID(),
         provider: 'google',
         status: 'active',
+        account_email: accountEmail,
         created_at: new Date().toISOString(),
       };
       connection.status = 'active';
       connections.set(connection.id, connection);
       tokens.set(connection.id, providerTokens);
       return connection;
+    },
+
+    async updateConnectionTokens(id, providerTokens) {
+      tokens.set(id, providerTokens);
     },
 
     async setConnectionStatus(id, status) {

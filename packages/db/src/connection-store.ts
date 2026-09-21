@@ -4,6 +4,9 @@ export interface AccountConnection {
   id: string;
   provider: 'google' | 'microsoft' | 'caldav';
   status: 'active' | 'reauth_required' | 'revoked' | 'error';
+  /** The provider account's own display address (0008, #211) — for Google, its primary
+   * calendar's id. `null` until #158 gives a non-Google provider its own way to key one. */
+  account_email: string | null;
   created_at: string;
 }
 
@@ -57,7 +60,13 @@ export type ConnectionResult<T> = { ok: true; value: T } | { ok: false; error: '
 export interface ConnectionStore {
   listConnections(): Promise<AccountConnection[]>;
   listActiveGoogleConnections(): Promise<AccountConnection[]>;
-  upsertGoogleConnection(tokens: ProviderTokens): Promise<AccountConnection>;
+  /** Finds or creates the row for *this* Google account (`accountEmail`, #211) — not just any
+   * Google row the caller happens to have. Always sets `status: 'active'`. */
+  upsertGoogleConnection(tokens: ProviderTokens, accountEmail: string): Promise<AccountConnection>;
+  /** Updates an already-known connection's stored tokens (a refresh) without touching
+   * `account_email` or looking one up — the counterpart `upsertGoogleConnection` doesn't cover
+   * once a connection can no longer be found by "the caller's one Google row" alone (#211). */
+  updateConnectionTokens(id: string, tokens: ProviderTokens): Promise<void>;
   setConnectionStatus(
     id: string,
     status: AccountConnection['status'],

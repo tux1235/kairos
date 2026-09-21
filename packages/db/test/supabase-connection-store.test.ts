@@ -47,12 +47,16 @@ describe('createSupabaseConnectionStore', () => {
       makeTestToken(userA),
       ENCRYPTION_KEY,
     );
-    const connection = await store.upsertGoogleConnection({
-      accessToken: 'access-1',
-      refreshToken: 'refresh-1',
-      expiresAt: '2026-09-19T00:00:00Z',
-    });
+    const connection = await store.upsertGoogleConnection(
+      {
+        accessToken: 'access-1',
+        refreshToken: 'refresh-1',
+        expiresAt: '2026-09-19T00:00:00Z',
+      },
+      'me@gmail.com',
+    );
     expect(connection.provider).toBe('google');
+    expect(connection.account_email).toBe('me@gmail.com');
     expect(fake.connections[0]!.user_id).toBe(userA);
   });
 
@@ -69,7 +73,7 @@ describe('createSupabaseConnectionStore', () => {
       refreshToken: '1//secret',
       expiresAt: '2026-09-19T00:00:00Z',
     };
-    const connection = await store.upsertGoogleConnection(tokens);
+    const connection = await store.upsertGoogleConnection(tokens, 'me@gmail.com');
 
     const stored = fake.connections[0]!.tokens as string;
     expect(stored).not.toContain('secret');
@@ -78,7 +82,7 @@ describe('createSupabaseConnectionStore', () => {
     expect(await store.getConnectionTokens(connection.id)).toEqual(tokens);
   });
 
-  it('reconnecting the same provider updates the existing row rather than creating a second one', async () => {
+  it('reconnecting the same account updates the existing row rather than creating a second one', async () => {
     fake = await startFakePostgrest([], [], [], []);
     const store = createSupabaseConnectionStore(
       fake.url,
@@ -86,17 +90,61 @@ describe('createSupabaseConnectionStore', () => {
       makeTestToken(userA),
       ENCRYPTION_KEY,
     );
-    await store.upsertGoogleConnection({
-      accessToken: 'first',
-      refreshToken: 'r',
-      expiresAt: '2026-09-19T00:00:00Z',
-    });
-    await store.upsertGoogleConnection({
-      accessToken: 'second',
-      refreshToken: 'r',
-      expiresAt: '2026-09-19T00:00:00Z',
-    });
+    await store.upsertGoogleConnection(
+      { accessToken: 'first', refreshToken: 'r', expiresAt: '2026-09-19T00:00:00Z' },
+      'me@gmail.com',
+    );
+    await store.upsertGoogleConnection(
+      { accessToken: 'second', refreshToken: 'r', expiresAt: '2026-09-19T00:00:00Z' },
+      'me@gmail.com',
+    );
     expect(fake.connections).toHaveLength(1);
+  });
+
+  it('#211: a second Google account creates a second connection rather than overwriting the first', async () => {
+    fake = await startFakePostgrest([], [], [], []);
+    const store = createSupabaseConnectionStore(
+      fake.url,
+      'anon-key',
+      makeTestToken(userA),
+      ENCRYPTION_KEY,
+    );
+    await store.upsertGoogleConnection(
+      { accessToken: 'first', refreshToken: 'r', expiresAt: '2026-09-19T00:00:00Z' },
+      'work@gmail.com',
+    );
+    await store.upsertGoogleConnection(
+      { accessToken: 'second', refreshToken: 'r', expiresAt: '2026-09-19T00:00:00Z' },
+      'personal@gmail.com',
+    );
+    expect(fake.connections).toHaveLength(2);
+    expect(fake.connections.map((c) => c.account_email).sort()).toEqual([
+      'personal@gmail.com',
+      'work@gmail.com',
+    ]);
+  });
+
+  it('updateConnectionTokens persists a refresh without touching account_email', async () => {
+    fake = await startFakePostgrest([], [], [], []);
+    const store = createSupabaseConnectionStore(
+      fake.url,
+      'anon-key',
+      makeTestToken(userA),
+      ENCRYPTION_KEY,
+    );
+    const connection = await store.upsertGoogleConnection(
+      { accessToken: 'first', refreshToken: 'r', expiresAt: '2026-09-19T00:00:00Z' },
+      'me@gmail.com',
+    );
+    await store.updateConnectionTokens(connection.id, {
+      accessToken: 'refreshed',
+      refreshToken: 'r',
+      expiresAt: '2026-09-20T00:00:00Z',
+    });
+    expect(await store.getConnectionTokens(connection.id)).toMatchObject({
+      accessToken: 'refreshed',
+    });
+    expect(fake.connections[0]!.account_email).toBe('me@gmail.com');
   });
 
   it("the service role sees every user's active Google connections, not just one caller's", async () => {

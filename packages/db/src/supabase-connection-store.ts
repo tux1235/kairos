@@ -8,7 +8,7 @@ import type {
   SyncCalendar,
 } from './connection-store.js';
 
-const CONNECTION_COLUMNS = 'id, provider, status, created_at';
+const CONNECTION_COLUMNS = 'id, provider, status, account_email, created_at';
 const CALENDAR_COLUMNS =
   'id, account_connection_id, provider_calendar_id, name, colour, writable, sync_token, pushed_at';
 
@@ -76,12 +76,13 @@ export function createSupabaseConnectionStore(
       return (data ?? []) as AccountConnection[];
     },
 
-    async upsertGoogleConnection(tokens: ProviderTokens) {
+    async upsertGoogleConnection(tokens: ProviderTokens, accountEmail: string) {
       const encrypted = encodeBytea(encryptTokens(JSON.stringify(tokens), encryptionKey));
       const { data: existing, error: findError } = await client
         .from('account_connection')
         .select('id')
-        .eq('provider', 'google');
+        .eq('provider', 'google')
+        .eq('account_email', accountEmail);
       if (findError) throw new Error(findError.message);
       const existingId = (existing ?? [])[0]?.id as string | undefined;
 
@@ -102,12 +103,22 @@ export function createSupabaseConnectionStore(
           provider: 'google',
           tokens: encrypted,
           status: 'active',
+          account_email: accountEmail,
           user_id: subjectFromToken(accessToken),
         })
         .select(CONNECTION_COLUMNS)
         .single();
       if (error) throw new Error(error.message);
       return data as AccountConnection;
+    },
+
+    async updateConnectionTokens(id, tokens) {
+      const encrypted = encodeBytea(encryptTokens(JSON.stringify(tokens), encryptionKey));
+      const { error } = await client
+        .from('account_connection')
+        .update({ tokens: encrypted })
+        .eq('id', id);
+      if (error) throw new Error(error.message);
     },
 
     async setConnectionStatus(id, status) {

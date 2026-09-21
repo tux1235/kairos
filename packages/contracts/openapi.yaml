@@ -515,7 +515,7 @@ components:
 
     AccountConnection:
       description: |
-        Mirrors `account_connection` (0001_init.sql), minus `tokens` and the provider sync
+        Mirrors `account_connection` (0001_init.sql, 0008), minus `tokens` and the provider sync
         state — never sent to the client (SSD §12.2), and not something a caller needs to render
         an account list (#165) or a settings row.
       type: object
@@ -528,6 +528,13 @@ components:
         status:
           type: string
           enum: [active, reauth_required, revoked, error]
+        account_email:
+          type: [string, 'null']
+          description: |
+            The provider account's own display address (0008, #211) — for Google, its primary
+            calendar's id. `null` until a non-Google provider (#158) gives one its own way to
+            key one. Two connections with the same `provider` are two different accounts,
+            distinguished by this field — #165's account list is what needs it.
         created_at: { type: string, format: date-time }
 
     Event:

@@ -9,6 +9,7 @@ const connectionStoreMock = {
   setCalendarSyncToken: vi.fn().mockResolvedValue(undefined),
   setCalendarPushedAt: vi.fn().mockResolvedValue(undefined),
   upsertGoogleConnection: vi.fn(),
+  updateConnectionTokens: vi.fn().mockResolvedValue(undefined),
   setConnectionStatus: vi.fn().mockResolvedValue(undefined),
 };
 const eventStoreMock = { listEvents: vi.fn().mockResolvedValue([]) };
@@ -138,7 +139,11 @@ describe('runSyncSweep', () => {
     await runSyncSweep(options);
 
     expect(refreshGoogleAccessTokenMock).toHaveBeenCalled();
-    expect(connectionStoreMock.upsertGoogleConnection).toHaveBeenCalledWith(
+    // #211: a refresh persists against the connection by id (updateConnectionTokens), not by
+    // re-finding "the caller's Google row" (upsertGoogleConnection) — the latter now needs an
+    // account to key by, which a refresh doesn't have and shouldn't need.
+    expect(connectionStoreMock.updateConnectionTokens).toHaveBeenCalledWith(
+      'conn-1',
       expect.objectContaining({ accessToken: 'access-2', refreshToken: 'refresh-1' }),
     );
     expect(pullCalendarMock.mock.calls[0]![0]).toBe('access-2');
@@ -177,9 +182,7 @@ describe('runSyncSweep', () => {
     connectionStoreMock.listActiveGoogleConnections.mockResolvedValue([
       { id: 'conn-1', provider: 'google', status: 'active', created_at: 'now' },
     ]);
-    connectionStoreMock.getConnectionTokens.mockRejectedValue(
-      new GoogleAuthError('401 revoked'),
-    );
+    connectionStoreMock.getConnectionTokens.mockRejectedValue(new GoogleAuthError('401 revoked'));
 
     await runSyncSweep({ ...options, onError: vi.fn() });
 

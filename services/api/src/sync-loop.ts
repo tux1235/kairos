@@ -35,15 +35,19 @@ export interface SyncLoopOptions {
   onError?: (error: unknown) => void;
 }
 
+// #211: updates the already-known connection by id rather than `upsertGoogleConnection`, which
+// since #211 looks a connection up by account — a refresh has no account to rediscover, only
+// tokens to persist against the connection this sweep already has.
 async function ensureFreshTokens(
   config: GoogleOAuthConfig,
   store: ConnectionStore,
+  connectionId: string,
   tokens: ProviderTokens,
 ): Promise<ProviderTokens> {
   if (Date.parse(tokens.expiresAt) > Date.now() + 60_000) return tokens;
   const refreshed = await refreshGoogleAccessToken(config, tokens.refreshToken);
   const updated: ProviderTokens = { ...tokens, ...refreshed };
-  await store.upsertGoogleConnection(updated);
+  await store.updateConnectionTokens(connectionId, updated);
   return updated;
 }
 
@@ -68,7 +72,12 @@ export async function runSyncSweep(options: SyncLoopOptions): Promise<void> {
     try {
       const tokens = await connectionStore.getConnectionTokens(connection.id);
       if (tokens === null) continue;
-      const fresh = await ensureFreshTokens(options.googleOAuth, connectionStore, tokens);
+      const fresh = await ensureFreshTokens(
+        options.googleOAuth,
+        connectionStore,
+        connection.id,
+        tokens,
+      );
       const calendars = await connectionStore.listSyncCalendars(connection.id);
       for (let calendar of calendars) {
         const pullResult = await pullCalendar(
