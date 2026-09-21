@@ -22,6 +22,7 @@ export interface FakePostgrest {
   events: Row[];
   users: Row[];
   connections: Row[];
+  syncConflicts: Row[];
   close(): Promise<void>;
 }
 
@@ -66,14 +67,22 @@ export async function startFakePostgrest(
   seedEvents: Row[],
   seedUsers: Row[] = [],
   seedConnections: Row[] = [],
+  seedSyncConflicts: Row[] = [],
 ): Promise<FakePostgrest> {
   const calendars = seedCalendars.map((row) => ({ ...row }));
   const events = seedEvents.map((row) => ({ ...row }));
   const users = seedUsers.map((row) => ({ ...row }));
   const connections = seedConnections.map((row) => ({ ...row }));
+  const syncConflicts = seedSyncConflicts.map((row) => ({ ...row }));
 
   const ownsCalendar = (calendarId: unknown, sub: string) =>
     calendars.some((row) => row.id === calendarId && row.owner_id === sub);
+  // sync_conflict is scoped through event -> calendar, same as event/event_exception/
+  // participant — see 0009_sync_conflict.sql's RLS policy.
+  const ownsEvent = (eventId: unknown, sub: string) => {
+    const event = events.find((row) => row.id === eventId);
+    return event !== undefined && ownsCalendar(event.calendar_id, sub);
+  };
 
   const server = createServer((req, res) => {
     void (async () => {
@@ -103,7 +112,9 @@ export async function startFakePostgrest(
             ? users
             : table === 'account_connection'
               ? connections
-              : events;
+              : table === 'sync_conflict'
+                ? syncConflicts
+                : events;
       // The service role bypasses row ownership entirely — real Postgres RLS grants it that way
       // (`0002_rls_policies.sql`'s policies all key off `auth.uid()`, which service-role calls
       // never carry), and it's exactly what the background sync loop needs to see every user's
@@ -116,7 +127,9 @@ export async function startFakePostgrest(
             ? users.filter((row) => row.id === sub)
             : table === 'account_connection'
               ? connections.filter((row) => row.user_id === sub)
-              : events.filter((row) => ownsCalendar(row.calendar_id, sub ?? ''));
+              : table === 'sync_conflict'
+                ? syncConflicts.filter((row) => ownsEvent(row.event_id, sub ?? ''))
+                : events.filter((row) => ownsCalendar(row.calendar_id, sub ?? ''));
       const matching = (candidates: Row[]) =>
         candidates.filter((row) => eqFilters.every(([key, value]) => String(row[key]) === value));
 
@@ -173,6 +186,7 @@ export async function startFakePostgrest(
     events,
     users,
     connections,
+    syncConflicts,
     close: () => new Promise((resolve, reject) => server.close((e) => (e ? reject(e) : resolve()))),
   };
 }

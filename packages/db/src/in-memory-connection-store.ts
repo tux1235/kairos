@@ -5,6 +5,7 @@ import type {
   NewProviderCalendar,
   ProviderTokens,
   SyncCalendar,
+  SyncConflict,
 } from './connection-store.js';
 
 /** In-process connection store, mirroring `createInMemoryEventStore` — the local-dev/test
@@ -15,6 +16,7 @@ export function createInMemoryConnectionStore(): ConnectionStore {
   const connections = new Map<string, AccountConnection>();
   const tokens = new Map<string, ProviderTokens>();
   const calendars = new Map<string, SyncCalendar>();
+  const syncConflicts = new Map<string, SyncConflict>();
 
   return {
     async listConnections() {
@@ -96,6 +98,21 @@ export function createInMemoryConnectionStore(): ConnectionStore {
     async setCalendarPushedAt(calendarId, pushedAt) {
       const calendar = calendars.get(calendarId);
       if (calendar) calendar.pushed_at = pushedAt;
+    },
+
+    async recordProviderWon(connectionId, eventId) {
+      const id = randomUUID();
+      syncConflicts.set(id, {
+        id,
+        event_id: eventId,
+        account_connection_id: connectionId,
+        reason: 'provider_won',
+        occurred_at: new Date().toISOString(),
+      });
+    },
+
+    async listSyncConflicts(connectionId) {
+      return [...syncConflicts.values()].filter((c) => c.account_connection_id === connectionId);
     },
   };
 }

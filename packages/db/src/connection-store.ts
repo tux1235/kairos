@@ -41,6 +41,17 @@ export interface NewProviderCalendar {
   writable?: boolean;
 }
 
+/** Mirrors `sync_conflict` (0009, #210/ADR-012) — one row per provider win, replicated to the
+ * client via PowerSync (infra/powersync/sync-streams.yaml), never over REST (ADR-012 decision 2).
+ * `reason` only ever carries `'provider_won'` today; see the ADR for why the column stays open. */
+export interface SyncConflict {
+  id: string;
+  event_id: string;
+  account_connection_id: string;
+  reason: 'provider_won';
+  occurred_at: string;
+}
+
 export type ConnectionResult<T> = { ok: true; value: T } | { ok: false; error: 'not_found' };
 
 /**
@@ -80,4 +91,10 @@ export interface ConnectionStore {
   listSyncCalendars(connectionId: string): Promise<SyncCalendar[]>;
   setCalendarSyncToken(calendarId: string, token: string | null): Promise<void>;
   setCalendarPushedAt(calendarId: string, pushedAt: string): Promise<void>;
+  /** #210/ADR-012: persists one provider win — `pushCalendar`'s `onProviderWon` callback, wired
+   * by every caller (services/api's manual sync route, sync-loop.ts's automatic sweep). */
+  recordProviderWon(connectionId: string, eventId: string): Promise<void>;
+  /** Read path for tests and any future caller that isn't the client's own PowerSync
+   * subscription (ADR-012 decision 2 — the client reads the replicated table directly). */
+  listSyncConflicts(connectionId: string): Promise<SyncConflict[]>;
 }

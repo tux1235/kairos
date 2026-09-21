@@ -100,6 +100,8 @@ export async function runSyncSweep(options: SyncLoopOptions): Promise<void> {
           eventStore,
           (pushedAt) => connectionStore.setCalendarPushedAt(calendar.id, pushedAt),
           pullResult.readOnlyProviderEventIds,
+          undefined,
+          (eventId) => connectionStore.recordProviderWon(connection.id, eventId),
         );
         if (pushResult.failed > 0) {
           options.onError?.(

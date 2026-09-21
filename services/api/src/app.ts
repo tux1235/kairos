@@ -457,6 +457,8 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
         eventStore,
         (pushedAt) => connectionStore.setCalendarPushedAt(calendar.id, pushedAt),
         pullResult.readOnlyProviderEventIds,
+        undefined,
+        (eventId) => connectionStore.recordProviderWon(connectionId, eventId),
       );
       if (pushResult.failed > 0) {
         app.log.error(
