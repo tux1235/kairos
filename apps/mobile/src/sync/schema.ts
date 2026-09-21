@@ -110,6 +110,28 @@ const participant = new Table({
 });
 
 /**
+ * A provider overwrote this device's copy of an event (#210, ADR-012, `0009_sync_conflict.sql`).
+ *
+ * **Read-only here.** Every row is written server-side by `pushCalendar`'s `412` branch; the
+ * client only ever states what it finds, which is why nothing in `event-store.ts` inserts into
+ * it. It replicates on the same `owned_calendar` stream as `event_exception` and `participant`,
+ * scoped three tables deep — there is no REST surface to read it any other way (ADR-012
+ * decision 2).
+ *
+ * `account_connection_id` is mirrored because `0009` has it, not because anything reads it:
+ * `account_connection` itself never reaches the client (see this file's header), so the id
+ * resolves to nothing here and the notice names the *event* rather than the provider.
+ */
+const sync_conflict = new Table({
+  event_id: column.text,
+  account_connection_id: column.text,
+  /** `'provider_won'` and nothing else today — `0009`'s check constraint, left widenable. */
+  reason: column.text,
+  /** Postgres-spelled `timestamptz` text, so it goes through `parseInstant` and never a sort. */
+  occurred_at: column.text,
+});
+
+/**
  * **Retired: nothing reads or writes it except the move that empties it.**
  *
  * Until `0005` gave `event` its `alerts` and `alarm` columns, reminders lived here, local-only,
@@ -135,14 +157,19 @@ export const schema = new Schema({
   event,
   event_exception,
   participant,
+  sync_conflict,
   event_local,
 });
 
-/** The five tables PowerSync replicates, in `0001_init.sql` order. `event_local` never was. */
+/**
+ * The tables PowerSync replicates, in migration order — `0001_init.sql`'s five, then `0009`'s
+ * `sync_conflict`. `event_local` never was.
+ */
 export const SYNCED_TABLES = [
   'app_user',
   'calendar',
   'event',
   'event_exception',
   'participant',
+  'sync_conflict',
 ] as const;

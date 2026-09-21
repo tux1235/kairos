@@ -31,6 +31,7 @@ import { useNotices } from './notices';
 import { powerSync } from './sync/system';
 import { createConnector, syncEndpoint } from './sync/connector';
 import { watchRefusals } from './sync/refusal';
+import { acknowledgeWins, unseenWins } from './provider-wins';
 import {
   clearSyncedEvents,
   defaultCalendarId,
@@ -46,14 +47,19 @@ import {
 const EMPTY: StoredEvent[] = [];
 const NO_CALENDARS: Calendar[] = [];
 
-/** The tables a change to which means the board is out of date — local writes and replication alike. */
-const WATCHED = ['event', 'calendar', 'event_exception'];
+/**
+ * The tables a change to which means the board is out of date — local writes and replication
+ * alike. `sync_conflict` changes nothing the board draws, but it is read on the same pass: it
+ * only ever arrives by replication, and the sentence it produces is about events that are on
+ * this list anyway (#210).
+ */
+const WATCHED = ['event', 'calendar', 'event_exception', 'sync_conflict'];
 
 export function useCalendarEvents(): CalendarStore {
   const local = useLocalCalendarEvents();
   const { status, userId, client } = useAuth();
   const tz = useHomeTimeZone();
-  const { report, clear } = useNotices();
+  const { report, clear, reportWins } = useNotices();
   // A session always carries a user id, so the second clause is an invariant rather than a case
   // worth handling — it is here because it makes `userId` non-null below without an assertion.
   const syncing = status === 'signed-in' && userId !== null;
@@ -192,6 +198,8 @@ export function useCalendarEvents(): CalendarStore {
       setEvents(null);
       setCalendars(NO_CALENDARS);
       setCalendarId(null);
+      // A sentence about this account's calendar has no reader once there is no account.
+      reportWins(null);
       return;
     }
     const db = powerSync();
@@ -211,6 +219,19 @@ export function useCalendarEvents(): CalendarStore {
       // a first sign-in. The account's own id is that same value (`ensureDefaultCalendar` derives
       // it), so creating an event in that window works rather than failing on a race.
       setCalendarId((await defaultCalendarId(db)) ?? userId);
+      // What a provider overwrote since the reader was last told (#210, NFR-9, SSD §6.6). Read
+      // on this pass rather than in a subscription of its own because a win's sentence names an
+      // event, and this is the pass that has just re-read the events — a separate watcher would
+      // state a title the board had not caught up with yet.
+      //
+      // **Last, and its failure swallowed**, so it changes nothing about the board's own reads:
+      // every await above is a query against a database the effect's cleanup may already have
+      // closed, and adding one in the middle of them turned a rare race into a reliable one. A
+      // read that cannot be made says nothing — the rows are durable, and the next change to the
+      // table asks again.
+      const wins = await unseenWins(db).catch(() => null);
+      if (cancelled) return;
+      reportWins(wins === null ? null : { ...wins, acknowledge: () => void acknowledgeWins(db) });
     };
     // Reminders this phone kept to itself before `0005` go onto their events first (ADR-008), so
     // the first read already has them. A failed move leaves the sidecar for the next launch.
@@ -222,7 +243,7 @@ export function useCalendarEvents(): CalendarStore {
       cancelled = true;
       dispose();
     };
-  }, [synced, syncing, userId, tz]);
+  }, [synced, syncing, userId, tz, reportWins]);
 
   /**
    * Move the signed-out calendar into the account, once.
