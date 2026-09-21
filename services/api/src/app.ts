@@ -27,6 +27,7 @@ import {
   pullCalendar,
   pushCalendar,
   refreshGoogleAccessToken,
+  GoogleAuthError,
   type GoogleOAuthConfig,
   type SkippedVevent,
 } from '@kairos/integrations';
@@ -802,8 +803,16 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
         eventStore,
         calendarTz,
       );
+      // #209: mirrors the automatic loop's own success/failure status write — a manual "sync
+      // now" that reaches the caller as 200 must also clear whatever status an earlier failure
+      // left on the row, not just tell this one caller it worked.
+      await connectionStore.setConnectionStatus(request.params.id, 'active');
       return { data: { calendars } };
-    } catch {
+    } catch (err) {
+      await connectionStore.setConnectionStatus(
+        request.params.id,
+        err instanceof GoogleAuthError ? 'reauth_required' : 'error',
+      );
       return reply.code(502).send(problem('Sync failed', 502));
     }
   });

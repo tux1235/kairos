@@ -154,6 +154,35 @@ describe('/v1/connections with Google configured (dev store)', () => {
     });
     expect(response.statusCode).toBe(404);
   });
+
+  it('#209: a manual sync that fails with a rejected grant marks the connection reauth_required', async () => {
+    const started = await app.inject({ method: 'POST', url: '/v1/connections/google/start' });
+    const state = new URL(started.json().data.url as string).searchParams.get('state')!;
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          jsonResponse(200, { access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 3600 }),
+        )
+        .mockResolvedValueOnce(
+          jsonResponse(200, { items: [{ id: 'primary', summary: 'Work', accessRole: 'owner' }] }),
+        )
+        .mockResolvedValue(jsonResponse(200, { items: [], nextSyncToken: 'sync-1' })),
+    );
+    const callback = await app.inject({
+      method: 'GET',
+      url: `/v1/connections/google/callback?code=auth-code&state=${state}`,
+    });
+    const connectionId = callback.json().data.id as string;
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('nope', { status: 401 })));
+    const sync = await app.inject({ method: 'POST', url: `/v1/connections/${connectionId}/sync` });
+    expect(sync.statusCode).toBe(502);
+
+    const listed = await app.inject({ method: 'GET', url: '/v1/connections' });
+    expect(listed.json().data[0]).toMatchObject({ id: connectionId, status: 'reauth_required' });
+  });
 });
 
 describe('the initial sync does not push a just-pulled event back to Google (#215)', () => {

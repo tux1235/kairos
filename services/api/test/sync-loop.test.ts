@@ -9,6 +9,7 @@ const connectionStoreMock = {
   setCalendarSyncToken: vi.fn().mockResolvedValue(undefined),
   setCalendarPushedAt: vi.fn().mockResolvedValue(undefined),
   upsertGoogleConnection: vi.fn(),
+  setConnectionStatus: vi.fn().mockResolvedValue(undefined),
 };
 const eventStoreMock = { listEvents: vi.fn().mockResolvedValue([]) };
 
@@ -44,6 +45,12 @@ vi.mock('@kairos/integrations', async (importOriginal) => {
 });
 
 const { runSyncSweep } = await import('../src/sync-loop.js');
+// A dynamic import, not a static one: `@kairos/integrations` is mocked above, and a static
+// import of it here would force that module (and the `pullCalendarMock` etc. its factory
+// closes over) to evaluate before those `const`s are initialised — a TDZ error, not a mocking
+// one. `actual`'s `GoogleAuthError` passes through the mock factory's `...actual` spread
+// unchanged, so this is the same class `sync-loop.ts` checks `instanceof` against.
+const { GoogleAuthError } = await import('@kairos/integrations');
 
 const options = {
   supabaseUrl: 'https://example.supabase.co',
@@ -152,5 +159,44 @@ describe('runSyncSweep', () => {
 
     expect(onError).toHaveBeenCalledTimes(1);
     expect(connectionStoreMock.getConnectionTokens).toHaveBeenCalledTimes(2);
+  });
+
+  it('#209: a sweep that completes without throwing marks the connection active', async () => {
+    connectionStoreMock.listActiveGoogleConnections.mockResolvedValue([
+      { id: 'conn-1', provider: 'google', status: 'active', created_at: 'now' },
+    ]);
+    connectionStoreMock.getConnectionTokens.mockResolvedValue(activeTokens);
+    connectionStoreMock.listSyncCalendars.mockResolvedValue([]);
+
+    await runSyncSweep(options);
+
+    expect(connectionStoreMock.setConnectionStatus).toHaveBeenCalledWith('conn-1', 'active');
+  });
+
+  it('#209: a GoogleAuthError sets reauth_required — the grant itself is gone', async () => {
+    connectionStoreMock.listActiveGoogleConnections.mockResolvedValue([
+      { id: 'conn-1', provider: 'google', status: 'active', created_at: 'now' },
+    ]);
+    connectionStoreMock.getConnectionTokens.mockRejectedValue(
+      new GoogleAuthError('401 revoked'),
+    );
+
+    await runSyncSweep({ ...options, onError: vi.fn() });
+
+    expect(connectionStoreMock.setConnectionStatus).toHaveBeenCalledWith(
+      'conn-1',
+      'reauth_required',
+    );
+  });
+
+  it('#209: any other repeated failure sets error, not reauth_required', async () => {
+    connectionStoreMock.listActiveGoogleConnections.mockResolvedValue([
+      { id: 'conn-1', provider: 'google', status: 'active', created_at: 'now' },
+    ]);
+    connectionStoreMock.getConnectionTokens.mockRejectedValue(new Error('transient outage'));
+
+    await runSyncSweep({ ...options, onError: vi.fn() });
+
+    expect(connectionStoreMock.setConnectionStatus).toHaveBeenCalledWith('conn-1', 'error');
   });
 });
