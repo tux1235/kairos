@@ -6,6 +6,7 @@ import {
   CalendarColourSheet,
   CalendarList,
   Field,
+  NewCalendarSheet,
   Segmented,
   Switch,
   Text,
@@ -49,6 +50,9 @@ export default function CalendarSettings() {
   // The wheels are a sheet rather than rows on this screen: two 220dp columns parked on a
   // settings list would push everything under them off a phone.
   const [pickingHours, setPickingHours] = useState(false);
+  // #236: making a calendar is a sheet, not a row, because it asks two things at once and a
+  // settings list has room for neither a text field nor the palette.
+  const [naming, setNaming] = useState(false);
   const transfer = useCalendarTransfer();
   const signedIn = store.source === 'synced' || store.source === 'waiting';
 
@@ -72,6 +76,17 @@ export default function CalendarSettings() {
             }}
             onDismiss={() => setColouring(null)}
             bottomInset={insets.bottom}
+          />
+          <NewCalendarSheet
+            visible={naming}
+            existingNames={store.calendars.map((it) => it.name)}
+            onCreate={(name, hex) => {
+              store.createCalendar(name, hex);
+              setNaming(false);
+            }}
+            onDismiss={() => setNaming(false)}
+            bottomInset={insets.bottom}
+            topInset={insets.top}
           />
           <TransferSheet
             visible={transfer.flow !== null}
@@ -129,20 +144,37 @@ export default function CalendarSettings() {
         </Text>
       </View>
 
-      {store.calendars.length > 0 ? (
+      {store.calendars.length > 0 || signedIn ? (
         <View style={[settingsStyles.group, { borderTopColor: colour.border }]}>
-          <CalendarList
-            calendars={store.calendars}
-            onOpenColour={setColouring}
-            onVisibleChange={(id, visible) => store.updateCalendar(id, { visible })}
-          />
-          {/* Hiding tidies the board; it does not silence anything, and that is the one thing
-              about it nobody could guess (owner, 2026-09-16). */}
-          <Text variant="caption" tone="muted" style={settingsStyles.note}>
-            {allHidden
-              ? 'Every calendar is hidden, so the board is empty. Their alerts still arrive.'
-              : 'Hidden calendars leave the board and search, and still send their alerts.'}
-          </Text>
+          {store.calendars.length > 0 ? (
+            <>
+              <CalendarList
+                calendars={store.calendars}
+                onOpenColour={setColouring}
+                onVisibleChange={(id, visible) => store.updateCalendar(id, { visible })}
+              />
+              {/* Hiding tidies the board; it does not silence anything, and that is the one thing
+                  about it nobody could guess (owner, 2026-09-16). */}
+              <Text variant="caption" tone="muted" style={settingsStyles.note}>
+                {allHidden
+                  ? 'Every calendar is hidden, so the board is empty. Their alerts still arrive.'
+                  : 'Hidden calendars leave the board and search, and still send their alerts.'}
+              </Text>
+            </>
+          ) : (
+            <Text variant="body" tone="muted" style={settingsStyles.lead}>
+              This account has no calendars yet. Make one, or connect an account in Accounts.
+            </Text>
+          )}
+
+          {/* **Under the list it acts on** (#236, FR-2), as a button rather than a row, because a
+              row inside `CalendarList` would be the one row in it that is not a calendar. Signed
+              in only: a calendar is an account's row, and a signed-out phone has none to add to. */}
+          {signedIn ? (
+            <View style={styles.transfer}>
+              <Button label="New calendar" variant="quiet" onPress={() => setNaming(true)} />
+            </View>
+          ) : null}
         </View>
       ) : null}
 

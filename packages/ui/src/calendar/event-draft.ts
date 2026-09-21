@@ -67,6 +67,14 @@ export interface EventDraft {
   /** The names it is filed under (ADR-010), kept as `normaliseTags` leaves them once saved. */
   tags: string[];
   /**
+   * The calendar it belongs to (#236, FR-2), or `null` to let the store choose its default.
+   *
+   * `null` is the only honest opening value for a new event: the editor is handed the calendars
+   * to offer, but which one a device falls back to is `defaultCalendarId`'s answer, not the
+   * draft's. An existing event always carries the calendar it is already in.
+   */
+  calendarId: string | null;
+  /**
    * When to be told (FR-6), as signed minutes before `startMs` — `alerts.ts` owns the unit.
    *
    * Sorted, unique, and possibly empty. Which offsets are *offered* depends on `allDay`, and
@@ -120,6 +128,7 @@ export function draftAtSlot(
     colour,
     ownColour: null,
     tags: [],
+    calendarId: null,
     // The default alert times FR-15 stores, which is the only place a new event's alerts can
     // come from: the caller reads the settings, the draft is handed the answer.
     alerts: [...alerts],
@@ -143,6 +152,7 @@ export function draftFromEvent(
   rrule: string | null = null,
   ownColour: string | null = null,
   tags: readonly string[] = [],
+  calendarId: string | null = null,
 ): EventDraft {
   return {
     id: event.id,
@@ -155,6 +165,7 @@ export function draftFromEvent(
     colour: event.colour,
     ownColour,
     tags: [...tags],
+    calendarId,
     alerts: [...alerts],
     alarm,
     rrule,

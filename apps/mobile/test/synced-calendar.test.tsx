@@ -111,6 +111,7 @@ function draft() {
     ownColour: null,
     tags: [],
     rrule: null,
+    calendarId: null,
   };
 }
 
@@ -284,7 +285,7 @@ describe('the calendar a signed-in device reads', () => {
     const week = Date.UTC(2026, 8, 18, 9);
 
     await act(async () => {
-      store.save({ ...series, id: 'e1' }, undefined, [
+      store.save({ ...series, id: 'e1', calendarId: series.calendarId ?? null }, undefined, [
         { at: week, patch: { title: 'Guest lecture' } },
       ]);
     });
@@ -316,6 +317,7 @@ describe('the calendar a signed-in device reads', () => {
         ownColour: null,
         tags: [],
         rrule: null,
+        calendarId: null,
       });
     });
     await settle();
@@ -344,6 +346,7 @@ describe('the calendar a signed-in device reads', () => {
         ownColour: null,
         tags: [],
         rrule: null,
+        calendarId: null,
       });
     });
     await settle();
@@ -359,7 +362,7 @@ describe('the account’s calendars (FR-13)', () => {
     await mount();
 
     expect(store.calendars).toEqual([
-      { id: USER.id, name: 'Personal', colour: '#3B82F6', visible: true },
+      { id: USER.id, name: 'Personal', colour: '#3B82F6', visible: true, writable: true },
     ]);
   });
 

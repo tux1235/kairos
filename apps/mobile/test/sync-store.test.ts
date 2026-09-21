@@ -14,6 +14,7 @@ import { PowerSyncDatabase } from '@powersync/react-native';
 import type { AbstractPowerSyncDatabase } from '@powersync/react-native';
 import { schema } from '../src/sync/schema';
 import {
+  createSyncedCalendar,
   defaultCalendarId,
   moveLocalReminders,
   readCalendars,
@@ -394,6 +395,29 @@ describe('writing to the device calendar', () => {
     expect(edited?.colour).toBe('#10B981');
   });
 
+  it('moves an event to the calendar it now names (#236)', async () => {
+    // The other half of #179: an event that *names* a calendar is being moved deliberately, and
+    // the editor is the thing that names it. Without this the picker would take the choice and
+    // leave the event where it was.
+    await seedCalendar('c1', '#3B82F6');
+    await seedCalendar('c2', '#10B981');
+    await seedEvent({
+      id: 'e1',
+      calendar_id: 'c2',
+      title: 'Standup',
+      start_utc: '2026-09-11T09:00:00Z',
+      end_utc: '2026-09-11T09:15:00Z',
+      tz: 'Europe/Zagreb',
+    });
+
+    await saveSyncedEvent(db, draft({ calendarId: 'c1' }), 'c1', 'Europe/Zagreb');
+
+    const [moved] = (await readSyncedEvents(db, 'Europe/Zagreb')).events;
+    expect(moved?.calendarId).toBe('c1');
+    // And it is drawn in its new calendar's colour, having no colour of its own.
+    expect(moved?.colour).toBe('#3B82F6');
+  });
+
   it('writes the alerts and the alarm onto the row, so they reach the account (ADR-008)', async () => {
     await seedCalendar('c1', '#3B82F6');
 
@@ -743,6 +767,76 @@ describe('which calendar a new event belongs to', () => {
     await seedCalendar('c1', '#3B82F6');
     await expect(defaultCalendarId(db)).resolves.toBe('c1');
   });
+
+  it('is the first calendar Settings lists, which is by name (#236)', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    await db.execute('UPDATE calendar SET name = ? WHERE id = ?', ['Work', 'c1']);
+    await seedCalendar('c2', '#10B981');
+    await db.execute('UPDATE calendar SET name = ? WHERE id = ?', ['Admin', 'c2']);
+
+    // `c1` is the lower id and would have won under the old `ORDER BY id`; `Admin` is what the
+    // reader sees at the top of the list.
+    await expect(defaultCalendarId(db)).resolves.toBe('c2');
+  });
+
+  it('skips a calendar the provider will not let us write to (#236)', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    await db.execute('UPDATE calendar SET name = ?, writable = 0 WHERE id = ?', ['Admin', 'c1']);
+    await seedCalendar('c2', '#10B981');
+    await db.execute('UPDATE calendar SET name = ? WHERE id = ?', ['Work', 'c2']);
+
+    await expect(defaultCalendarId(db)).resolves.toBe('c2');
+  });
+
+  it('takes a calendar whose writability has not replicated yet, rather than refusing it', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    await db.execute('UPDATE calendar SET writable = NULL WHERE id = ?', ['c1']);
+
+    await expect(defaultCalendarId(db)).resolves.toBe('c1');
+  });
+});
+
+/** Making a calendar of this device's own (#236, FR-2). */
+describe('creating a calendar', () => {
+  it('writes it as a local calendar the board can draw at once', async () => {
+    await createSyncedCalendar(db, {
+      id: 'new-1',
+      ownerId: 'user-1',
+      name: 'Reading group',
+      colour: '#C026D3',
+    });
+
+    await expect(readCalendars(db)).resolves.toEqual([
+      { id: 'new-1', name: 'Reading group', colour: '#C026D3', visible: true, writable: true },
+    ]);
+  });
+
+  it('marks it `local`, so nothing mistakes it for a mirrored calendar', async () => {
+    await createSyncedCalendar(db, {
+      id: 'new-1',
+      ownerId: 'user-1',
+      name: 'Reading group',
+      colour: '#C026D3',
+    });
+
+    const row = await db.get<{ source: string; owner_id: string }>(
+      'SELECT source, owner_id FROM calendar WHERE id = ?',
+      ['new-1'],
+    );
+    // `owner_id` is what `0002_rls_policies.sql`'s `calendar_all_own` checks on the way up.
+    expect(row).toEqual({ source: 'local', owner_id: 'user-1' });
+  });
+
+  it('can be the calendar a new event then goes to', async () => {
+    await createSyncedCalendar(db, {
+      id: 'new-1',
+      ownerId: 'user-1',
+      name: 'Admin',
+      colour: '#C026D3',
+    });
+
+    await expect(defaultCalendarId(db)).resolves.toBe('new-1');
+  });
 });
 
 /** Per-calendar colour and visibility (FR-13), on the columns `0001_init.sql` already has. */
@@ -753,8 +847,8 @@ describe('the calendars on this device', () => {
     await seedCalendar('c1', '#3B82F6');
 
     await expect(readCalendars(db)).resolves.toEqual([
-      { id: 'c1', name: 'Personal', colour: '#3B82F6', visible: true },
-      { id: 'c2', name: 'Work', colour: '#10B981', visible: false },
+      { id: 'c1', name: 'Personal', colour: '#3B82F6', visible: true, writable: true },
+      { id: 'c2', name: 'Work', colour: '#10B981', visible: false, writable: true },
     ]);
   });
 
@@ -815,7 +909,7 @@ describe('the calendars on this device', () => {
     await updateSyncedCalendar(db, 'c1', { colour: '#F59E0B' });
 
     await expect(readCalendars(db)).resolves.toEqual([
-      { id: 'c1', name: 'Personal', colour: '#F59E0B', visible: false },
+      { id: 'c1', name: 'Personal', colour: '#F59E0B', visible: false, writable: true },
     ]);
   });
 });

@@ -45,8 +45,20 @@ vi.mock('../src/calendar-store', async (importOriginal) => {
 
 const API_URL = 'http://api.test';
 const USER = { id: '2b2f0c9e-6a0e-4c1f-9f2e-6e0a3d5b7c11', email: 'dev@kairos.app' };
-const PERSONAL: Calendar = { id: 'c1', name: 'Personal', colour: '#1A4FD6', visible: true };
-const WORK: Calendar = { id: 'c2', name: 'Work', colour: '#2E7D32', visible: true };
+const PERSONAL: Calendar = {
+  id: 'c1',
+  name: 'Personal',
+  colour: '#1A4FD6',
+  visible: true,
+  writable: true,
+};
+const WORK: Calendar = {
+  id: 'c2',
+  name: 'Work',
+  colour: '#2E7D32',
+  visible: true,
+  writable: true,
+};
 const ICS = 'BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nUID:a\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n';
 
 function fakeSupabase(): SupabaseClient {

@@ -146,6 +146,7 @@ export function useLocalCalendarEvents(): CalendarStore {
     // A device's own calendar has no calendar rows, so there is nothing to colour or hide (FR-13).
     calendars: NO_CALENDARS,
     updateCalendar: ignoreCalendarChange,
+    createCalendar: ignoreCalendarChange,
     save,
     remove,
     clear: clearAll,

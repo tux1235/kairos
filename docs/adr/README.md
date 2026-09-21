@@ -20,6 +20,7 @@ part of the record.
 | [010](ADR-010-event-colour-and-tags.md)         | Per-event colour and tags as columns on `event`       | Accepted |
 | [011](ADR-011-ci-minutes.md)                    | CI skips Markdown-only PRs; `main` re-verified weekly | Accepted |
 | [012](ADR-012-sync-conflict-record.md)          | `sync_conflict` table, replicated, for a provider win | Accepted |
+| [013](ADR-013-calendar-membership.md)           | Calendars are made in the app; an event names its own | Accepted |
 
 ## Writing one
 

@@ -159,13 +159,22 @@ export async function saveSyncedEvent(
         ],
       );
     } else {
+      // **`calendar_id` moves only when the event names one** (#236, and #179 before it).
+      //
+      // `calendarId` here is a fallback — the calendar a *new* event would go to — so writing it
+      // on every update is #179's bug: it moved a second calendar's event into the first on any
+      // edit. Since #236 the editor names the calendar, and an event that names one is being
+      // moved deliberately; one that does not is being edited with the fallback in hand, and its
+      // column is left exactly where it was.
+      const moving = event.calendarId !== undefined;
       await tx.execute(
         `UPDATE event
-            SET title = ?, start_utc = ?, end_utc = ?, tz = ?,
+            SET ${moving ? 'calendar_id = ?,' : ''} title = ?, start_utc = ?, end_utc = ?, tz = ?,
                 all_day = ?, location = ?, notes = ?, rrule = ?, alerts = ?, alarm = ?,
                 colour = ?, tags = ?
           WHERE id = ?`,
         [
+          ...(moving ? [event.calendarId] : []),
           row.title,
           row.start_utc,
           row.end_utc,
@@ -310,15 +319,41 @@ export async function readCalendars(db: AbstractPowerSyncDatabase): Promise<Cale
     name: string | null;
     colour: string | null;
     visible: number | null;
+    writable: number | null;
     account_connection_id: string | null;
-  }>('SELECT id, name, colour, visible, account_connection_id FROM calendar ORDER BY name, id');
+  }>(
+    'SELECT id, name, colour, visible, writable, account_connection_id FROM calendar ORDER BY name, id',
+  );
   return rows.map((row) => ({
     id: row.id,
     name: row.name ?? '',
     colour: row.colour ?? UNREPLICATED_COLOUR,
     visible: row.visible !== 0,
+    // Like `visible`, a null reads as `0001_init.sql`'s default rather than as "read-only": a
+    // calendar that has not finished replicating must not silently stop accepting events.
+    writable: row.writable !== 0,
     ...(row.account_connection_id === null ? {} : { connectionId: row.account_connection_id }),
   }));
+}
+
+/**
+ * A calendar of this device's own making (#236, FR-2).
+ *
+ * Written straight to PowerSync's table, like `updateSyncedCalendar`: the upload connector is
+ * table-agnostic and `0002_rls_policies.sql`'s `calendar_all_own` already admits an insert whose
+ * `owner_id` is the caller, so this needs no endpoint and no migration. `source` is set here
+ * rather than left to the column default, because the local row is what the board reads until
+ * the insert comes back down the replication stream.
+ */
+export async function createSyncedCalendar(
+  db: AbstractPowerSyncDatabase,
+  calendar: { id: string; ownerId: string; name: string; colour: string },
+): Promise<void> {
+  await db.execute(
+    'INSERT INTO calendar (id, owner_id, source, name, colour, visible, writable) ' +
+      "VALUES (?, ?, 'local', ?, ?, 1, 1)",
+    [calendar.id, calendar.ownerId, calendar.name, calendar.colour],
+  );
 }
 
 /**
@@ -347,15 +382,21 @@ export async function updateSyncedCalendar(
 }
 
 /**
- * The calendar a newly created event belongs to, or `null` if none has replicated.
+ * The calendar a newly created event belongs to when the editor names none, or `null` if none
+ * has replicated.
  *
- * `event.calendar_id` is `NOT NULL` in `0001_init.sql`, so this is the one thing a create needs
- * that the editor cannot supply. **Ordered by id rather than left to SQLite**, so a device with
- * several calendars puts every new event in the same one across launches instead of wherever the
- * query planner happened to look first. Picking a calendar properly is FR-9's multi-calendar UI,
- * which is P3; this is the smallest honest answer until then.
+ * `event.calendar_id` is `NOT NULL` in `0001_init.sql`, so a create always needs one. Since #236
+ * the editor can choose, and this is only the opening value: **the first calendar Settings
+ * lists**, which is `readCalendars`' own `ORDER BY name, id`. It was `ORDER BY id` — the lowest
+ * uuid, which is arbitrary and matched nothing the reader could see.
+ *
+ * A read-only calendar is skipped: a mirrored Google calendar with `writable = false` refuses
+ * the event at the provider, and defaulting into one would fail the first push with nothing on
+ * screen having said so.
  */
 export async function defaultCalendarId(db: AbstractPowerSyncDatabase): Promise<string | null> {
-  const row = await db.getOptional<{ id: string }>('SELECT id FROM calendar ORDER BY id LIMIT 1');
+  const row = await db.getOptional<{ id: string }>(
+    'SELECT id FROM calendar WHERE writable IS NULL OR writable != 0 ORDER BY name, id LIMIT 1',
+  );
   return row?.id ?? null;
 }

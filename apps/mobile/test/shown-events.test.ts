@@ -28,7 +28,7 @@ function event(id: string, calendarId?: string): StoredEvent {
 }
 
 function calendar(id: string, visible: boolean): Calendar {
-  return { id, name: id, colour: '#3B82F6', visible };
+  return { id, name: id, colour: '#3B82F6', visible, writable: true };
 }
 
 describe('shownEvents', () => {

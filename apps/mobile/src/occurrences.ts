@@ -116,6 +116,9 @@ export function openEvent(
       // The series' own, never an occurrence's (ADR-010 decision 3).
       stored?.ownColour ?? null,
       stored?.tags,
+      // #236: the calendar it is already in, so the editor's row reads it rather than `Default`
+      // and a save that changed nothing cannot move the event.
+      stored?.calendarId ?? null,
     ),
     occurrenceStartMs: occurrence === null || stored === undefined ? null : occurrence.startMs,
   };
@@ -394,6 +397,7 @@ function storedDraft(event: StoredEvent): EventDraft {
     event.rrule,
     event.ownColour,
     event.tags,
+    event.calendarId ?? null,
   );
 }
 

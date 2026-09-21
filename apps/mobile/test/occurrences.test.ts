@@ -428,6 +428,7 @@ describe('editing or deleting one occurrence', () => {
       const saved: StoredEvent = {
         ...draft,
         id,
+        calendarId: draft.calendarId ?? undefined,
         exdates: exdates ?? existing?.exdates ?? [],
         overrides: overrides ?? existing?.overrides ?? [],
       };

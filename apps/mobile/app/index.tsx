@@ -75,6 +75,12 @@ export default function CalendarScreen() {
   // Offered on the editor's Tags plane, from every event rather than the shown ones: a hidden
   // calendar's tags are still the words this person files things under (FR-13).
   const knownTags = useMemo(() => tagsIn(store.events), [store.events]);
+  // #236. Memoised because it is a prop on the editor: a fresh array per render would defeat the
+  // sheet's own memo on every keystroke in the title.
+  const writableCalendars = useMemo(
+    () => store.calendars.filter((it) => it.writable),
+    [store.calendars],
+  );
   // FR-15's three: which day a week starts on, whether the month carries week numbers, and when
   // the working day begins. The board reads them; the Settings screen writes them.
   const settings = useSettings();
@@ -351,6 +357,9 @@ export default function CalendarScreen() {
         onAskedToBeTold={reminders.request}
         onOpenNotificationSettings={reminders.openNotificationSettings}
         calendarColour={NEW_EVENT_COLOUR}
+        // #236: only the writable ones. A mirrored calendar the provider lets us read would
+        // refuse the event at its end, and offering it would take the choice and lose the write.
+        calendars={writableCalendars}
         knownTags={knownTags}
         clashes={clashes}
         bottomInset={insets.bottom}

@@ -45,6 +45,12 @@ export default function SearchScreen() {
   const homeTimeZone = useHomeTimeZone();
   // The board's own offer (`app/index.tsx`), so both editors suggest the same tags.
   const knownTags = useMemo(() => tagsIn(store.events), [store.events]);
+  // #236. Memoised because it is a prop on the editor: a fresh array per render would defeat the
+  // sheet's own memo on every keystroke in the title.
+  const writableCalendars = useMemo(
+    () => store.calendars.filter((it) => it.writable),
+    [store.calendars],
+  );
   const [query, setQuery] = useState('');
   const [draft, setDraft] = useState<EventDraft | null>(null);
   // See the board: which occurrence of a repeating event the draft was opened on (FR-5).
@@ -112,6 +118,9 @@ export default function SearchScreen() {
         onAskedToBeTold={reminders.request}
         onOpenNotificationSettings={reminders.openNotificationSettings}
         calendarColour={NEW_EVENT_COLOUR}
+        // #236: only the writable ones. A mirrored calendar the provider lets us read would
+        // refuse the event at its end, and offering it would take the choice and lose the write.
+        calendars={writableCalendars}
         knownTags={knownTags}
         clashes={clashes}
         bottomInset={insets.bottom}

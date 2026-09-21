@@ -80,6 +80,11 @@ export interface Calendar {
   colour: string;
   /** Whether the views draw its events. Its reminders fire either way. */
   visible: boolean;
+  /**
+   * Whether events may be written to it (#236). False for a mirrored calendar the provider only
+   * lets us read — the editor does not offer one as a target.
+   */
+  writable: boolean;
   /** The connected account it mirrors (#165), absent for the account's own calendars. */
   connectionId?: string;
 }
@@ -107,6 +112,14 @@ export interface CalendarStore {
   calendars: Calendar[];
   /** Change a calendar's colour or whether the views draw it. Queued for the account like any write. */
   updateCalendar: (id: string, change: Partial<Pick<Calendar, 'colour' | 'visible'>>) => void;
+  /**
+   * Make a calendar of this account's own (#236, FR-2). Queued like any other write; the
+   * subscription replaces the optimistic row with what SQLite holds a moment later.
+   *
+   * A signed-out device has no calendar rows at all, so this does nothing there — Settings only
+   * offers it when signed in, the same condition import/export is under.
+   */
+  createCalendar: (name: string, colour: string) => void;
   /**
    * Returns the saved event, so a caller can keep editing the thing it just created.
    *
