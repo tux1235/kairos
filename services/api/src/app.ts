@@ -27,6 +27,7 @@ import {
   pullCalendar,
   pushCalendar,
   refreshGoogleAccessToken,
+  revokeGoogleToken,
   GoogleAuthError,
   type GoogleOAuthConfig,
   type SkippedVevent,
@@ -47,6 +48,11 @@ export interface BuildOptions {
    * stated stand-in for SSD §12.2's "managed KMS key"; see PROJECT.md's debt register). Required
    * for `/v1/connections/*` once a Supabase project is configured. */
   tokenEncryptionKey?: string;
+  /** #212: the URL prefixes `POST /v1/connections/google/start`'s `redirect_to` is allowed to
+   * carry — an open-redirect guard, the same shape Supabase's own auth service uses for its
+   * `redirectTo`. Defaults to the app's own deep-link schemes: `kairos://` (a store build) and
+   * `exp://` (a dev client). */
+  oauthRedirectAllowlist?: string[];
   logger?: boolean;
 }
 
@@ -308,6 +314,10 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
         }
       : undefined);
   const tokenEncryptionKey = options.tokenEncryptionKey ?? process.env.KAIROS_TOKEN_ENCRYPTION_KEY;
+  const oauthRedirectAllowlist = options.oauthRedirectAllowlist ??
+    process.env.KAIROS_OAUTH_REDIRECT_ALLOWLIST?.split(',')
+      .map((entry) => entry.trim())
+      .filter((entry) => entry.length > 0) ?? ['kairos://', 'exp://'];
   // The dev-mode data layer: in-memory, unauthenticated, seeded from @kairos/db's fixtures.
   // Used whenever Supabase isn't configured — local dev and most of this file's own tests.
   const devStore = createInMemoryEventStore(seedCalendars, seedEvents);
@@ -374,23 +384,39 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
   // logs, `state` is a random, short-lived, server-side correlation id — a small in-process map,
   // the same single-instance stand-in class as `main.ts`'s interval loop (PROJECT.md's debt
   // register carries both).
-  const pendingConnections = new Map<string, { accessToken: string; expiresAt: number }>();
+  interface PendingConnection {
+    accessToken: string;
+    expiresAt: number;
+    /** #212: where the callback sends the browser once it's done, so an in-app browser
+     * (`openAuthSessionAsync`) closes itself instead of leaving the user looking at raw JSON.
+     * Unset means the callback answers JSON as before — the pre-#212 behaviour, still exercised
+     * by anything that doesn't pass one. */
+    redirectTo?: string;
+  }
+  const pendingConnections = new Map<string, PendingConnection>();
   const PENDING_CONNECTION_TTL_MS = 10 * 60 * 1000;
 
-  function createPendingConnectionState(accessToken: string): string {
+  function createPendingConnectionState(accessToken: string, redirectTo?: string): string {
     const state = randomUUID();
     pendingConnections.set(state, {
       accessToken,
       expiresAt: Date.now() + PENDING_CONNECTION_TTL_MS,
+      redirectTo,
     });
     return state;
   }
 
-  function consumePendingConnectionState(state: string): string | undefined {
+  function consumePendingConnectionState(state: string): PendingConnection | undefined {
     const entry = pendingConnections.get(state);
     pendingConnections.delete(state);
     if (entry === undefined || entry.expiresAt < Date.now()) return undefined;
-    return entry.accessToken;
+    return entry;
+  }
+
+  // #212: an open-redirect guard — `redirect_to` may only be one of the app's own deep-link
+  // targets, never an arbitrary URL the callback would then 302 a browser to.
+  function isAllowedRedirect(url: string): boolean {
+    return oauthRedirectAllowlist.some((prefix) => url.startsWith(prefix));
   }
 
   // Refreshes and persists a Google access token when it's expired or about to be (a minute of
@@ -700,16 +726,33 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     }
   });
 
-  app.post('/v1/connections/google/start', async (request, reply) => {
-    const token = callerToken(request);
-    if (!token) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
-    if (!googleOAuth) {
-      return reply.code(502).send(problem('Google is not configured', 502));
-    }
+  app.post<{ Body: { redirect_to?: string } | undefined }>(
+    '/v1/connections/google/start',
+    async (request, reply) => {
+      const token = callerToken(request);
+      if (!token) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+      if (!googleOAuth) {
+        return reply.code(502).send(problem('Google is not configured', 502));
+      }
 
-    const state = createPendingConnectionState(token);
-    return { data: { url: getGoogleAuthUrl(googleOAuth, state) } };
-  });
+      const redirectTo = request.body?.redirect_to;
+      if (redirectTo !== undefined && !isAllowedRedirect(redirectTo)) {
+        return reply
+          .code(400)
+          .send(
+            problem(
+              'Invalid redirect',
+              400,
+              '`redirect_to` is not an allowed target',
+              'validation_error',
+            ),
+          );
+      }
+
+      const state = createPendingConnectionState(token, redirectTo);
+      return { data: { url: getGoogleAuthUrl(googleOAuth, state) } };
+    },
+  );
 
   app.get<{ Querystring: { code?: string; state?: string } }>(
     '/v1/connections/google/callback',
@@ -726,14 +769,25 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
         return reply.code(502).send(problem('Google is not configured', 502));
       }
 
-      const accessToken = consumePendingConnectionState(state);
-      if (!accessToken) {
+      const pending = consumePendingConnectionState(state);
+      if (!pending) {
         return reply
           .code(400)
           .send(problem('Invalid callback', 400, 'Unknown or expired state', 'validation_error'));
       }
+      const { accessToken, redirectTo } = pending;
+      // #212: once `state` names a redirect target, the browser is the thing to answer from here
+      // on — a phone's `openAuthSessionAsync` only closes itself once the browser reaches that
+      // target, so every remaining exit from this handler goes through `finish` instead of a
+      // plain JSON reply.
+      function finish(outcome: 'connected' | 'failed', body: unknown, status = 200) {
+        if (redirectTo === undefined) return reply.code(status).send(body);
+        return reply.redirect(`${redirectTo}?status=${outcome}`);
+      }
       const connectionStore = connectionStoreForToken(accessToken);
-      if (!connectionStore) return reply.code(502).send(problem('Database unavailable', 502));
+      if (!connectionStore) {
+        return finish('failed', problem('Database unavailable', 502), 502);
+      }
 
       try {
         const tokens = await exchangeGoogleCode(googleOAuth, code);
@@ -768,17 +822,17 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
             : devStore;
         await syncOneConnection(connectionStore, connection.id, eventStore, 'UTC');
 
-        return { data: connection };
+        return finish('connected', { data: connection });
       } catch (err) {
-        return reply
-          .code(502)
-          .send(
-            problem(
-              'Google connection failed',
-              502,
-              err instanceof Error ? err.message : String(err),
-            ),
-          );
+        return finish(
+          'failed',
+          problem(
+            'Google connection failed',
+            502,
+            err instanceof Error ? err.message : String(err),
+          ),
+          502,
+        );
       }
     },
   );
@@ -790,6 +844,27 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     try {
       const result = await store.setConnectionStatus(request.params.id, 'revoked');
       if (!result.ok) return reply.code(404).send(problem('Not found', 404));
+
+      // #212: disconnect used to only flip `status` — the tokens kept working at Google and the
+      // mirrored calendars stayed on the board. A revoke failure (already revoked, a transient
+      // Google outage) is logged and doesn't block the rest: the connection is `revoked` in
+      // Kairos either way, and the tokens are cleared either way.
+      const tokens = await store.getConnectionTokens(request.params.id);
+      if (tokens && googleOAuth) {
+        try {
+          await revokeGoogleToken(tokens.accessToken);
+        } catch (err) {
+          app.log.error(
+            `disconnect: Google token revoke failed for connection ${request.params.id}: ` +
+              (err instanceof Error ? err.message : String(err)),
+          );
+        }
+      }
+      await store.clearConnectionTokens(request.params.id);
+      // The product decision (#212, recorded on the issue): delete the mirrored calendars rather
+      // than keep them read-only — "disconnected" means the board stops drawing that account.
+      await store.deleteConnectionCalendars(request.params.id);
+
       return reply.code(204).send();
     } catch {
       return reply.code(502).send(problem('Database unavailable', 502));

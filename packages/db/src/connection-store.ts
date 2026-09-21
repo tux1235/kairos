@@ -97,4 +97,12 @@ export interface ConnectionStore {
   /** Read path for tests and any future caller that isn't the client's own PowerSync
    * subscription (ADR-012 decision 2 — the client reads the replicated table directly). */
   listSyncConflicts(connectionId: string): Promise<SyncConflict[]>;
+  /** #212: clears the encrypted-at-rest tokens once a disconnect has revoked their standing at
+   * the provider — a revoked connection should carry nothing left to leak or reuse. */
+  clearConnectionTokens(id: string): Promise<void>;
+  /** #212: removes every calendar this connection mirrors — the existing calendar -> event ->
+   * event_exception/participant cascade (0001_init.sql) takes their events with them. The
+   * `account_connection` row itself and its `revoked` status are untouched, so the connection's
+   * own history (and #165's account list) still has a row to show. */
+  deleteConnectionCalendars(connectionId: string): Promise<void>;
 }

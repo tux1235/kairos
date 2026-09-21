@@ -312,3 +312,18 @@ export async function deleteGoogleEvent(
   if (response.status === 404 || response.status === 410 || response.status === 204) return;
   if (!response.ok) return throwForStatus(response, 'Google events.delete');
 }
+
+/** #212: revokes the standing of a token at Google — the counterpart to `exchangeGoogleCode`
+ * that disconnecting an account needs (previously, only `status` was flipped locally; the tokens
+ * kept working at Google until they happened to expire). Either token works — Google's own
+ * revoke endpoint needs no client id/secret, unlike every other call in this file. A token
+ * Google already considers invalid answers `400`, which is the outcome the caller wanted anyway. */
+export async function revokeGoogleToken(token: string): Promise<void> {
+  const response = await fetch('https://oauth2.googleapis.com/revoke', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ token }),
+  });
+  if (response.status === 400 || response.ok) return;
+  return throwForStatus(response, 'Google token revoke');
+}

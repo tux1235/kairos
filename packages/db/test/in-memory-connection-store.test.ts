@@ -136,4 +136,28 @@ describe('createInMemoryConnectionStore', () => {
     });
     expect(await store.listSyncConflicts(other.id)).toHaveLength(1);
   });
+
+  it('#212: clearConnectionTokens removes the stored tokens without touching the connection row', async () => {
+    const store = createInMemoryConnectionStore();
+    const connection = await store.upsertGoogleConnection(tokens, 'me@gmail.com');
+    await store.clearConnectionTokens(connection.id);
+    expect(await store.getConnectionTokens(connection.id)).toBeNull();
+    expect(await store.listConnections()).toHaveLength(1);
+  });
+
+  it("#212: deleteConnectionCalendars removes this connection's calendars, not another's", async () => {
+    const store = createInMemoryConnectionStore();
+    const mine = await store.upsertGoogleConnection(tokens, 'me@gmail.com');
+    const other = await store.upsertGoogleConnection(
+      { ...tokens, accessToken: 'access-2' },
+      'other@gmail.com',
+    );
+    await store.upsertGoogleCalendars(mine.id, [{ providerCalendarId: 'primary', name: 'Work' }]);
+    await store.upsertGoogleCalendars(other.id, [{ providerCalendarId: 'primary', name: 'Other' }]);
+
+    await store.deleteConnectionCalendars(mine.id);
+
+    expect(await store.listSyncCalendars(mine.id)).toEqual([]);
+    expect(await store.listSyncCalendars(other.id)).toHaveLength(1);
+  });
 });

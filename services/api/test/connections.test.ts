@@ -202,6 +202,110 @@ describe('/v1/connections with Google configured (dev store)', () => {
     expect(unknown.statusCode).toBe(404);
   });
 
+  it('#212: POST .../google/start rejects a redirect_to outside the allowlist', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/connections/google/start',
+      payload: { redirect_to: 'https://evil.example/steal' },
+    });
+    expect(response.statusCode).toBe(400);
+  });
+
+  it('#212: an allowed redirect_to makes the callback 302 the browser instead of answering JSON', async () => {
+    const started = await app.inject({
+      method: 'POST',
+      url: '/v1/connections/google/start',
+      payload: { redirect_to: 'kairos://settings/accounts' },
+    });
+    expect(started.statusCode).toBe(200);
+    const state = new URL(started.json().data.url as string).searchParams.get('state')!;
+
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          jsonResponse(200, { access_token: 'a', refresh_token: 'r', expires_in: 3600 }),
+        )
+        .mockResolvedValueOnce(
+          jsonResponse(200, {
+            items: [
+              { id: 'redirect-212@gmail.com', summary: 'Work', accessRole: 'owner', primary: true },
+            ],
+          }),
+        )
+        .mockResolvedValue(jsonResponse(200, { items: [], nextSyncToken: 'sync-1' })),
+    );
+
+    const callback = await app.inject({
+      method: 'GET',
+      url: `/v1/connections/google/callback?code=auth-code&state=${state}`,
+    });
+    expect(callback.statusCode).toBe(302);
+    expect(callback.headers.location).toBe('kairos://settings/accounts?status=connected');
+  });
+
+  it('#212: a failed connect still redirects, with status=failed', async () => {
+    const started = await app.inject({
+      method: 'POST',
+      url: '/v1/connections/google/start',
+      payload: { redirect_to: 'kairos://settings/accounts' },
+    });
+    const state = new URL(started.json().data.url as string).searchParams.get('state')!;
+
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('nope', { status: 500 })));
+
+    const callback = await app.inject({
+      method: 'GET',
+      url: `/v1/connections/google/callback?code=auth-code&state=${state}`,
+    });
+    expect(callback.statusCode).toBe(302);
+    expect(callback.headers.location).toBe('kairos://settings/accounts?status=failed');
+  });
+
+  it('#212: DELETE revokes the token at Google before clearing it locally', async () => {
+    const started = await app.inject({ method: 'POST', url: '/v1/connections/google/start' });
+    const state = new URL(started.json().data.url as string).searchParams.get('state')!;
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          jsonResponse(200, { access_token: 'access-212', refresh_token: 'r', expires_in: 3600 }),
+        )
+        .mockResolvedValueOnce(
+          jsonResponse(200, {
+            items: [
+              {
+                id: 'disconnect-212@gmail.com',
+                summary: 'Work',
+                accessRole: 'owner',
+                primary: true,
+              },
+            ],
+          }),
+        )
+        .mockResolvedValue(jsonResponse(200, { items: [], nextSyncToken: 'sync-1' })),
+    );
+    const callback = await app.inject({
+      method: 'GET',
+      url: `/v1/connections/google/callback?code=auth-code&state=${state}`,
+    });
+    const connectionId = callback.json().data.id as string;
+
+    const revokeMock = vi.fn().mockResolvedValue(new Response('', { status: 200 }));
+    vi.stubGlobal('fetch', revokeMock);
+    const deleted = await app.inject({
+      method: 'DELETE',
+      url: `/v1/connections/${connectionId}`,
+    });
+    expect(deleted.statusCode).toBe(204);
+    expect(revokeMock).toHaveBeenCalledTimes(1);
+    const [url, init] = revokeMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toBe('https://oauth2.googleapis.com/revoke');
+    expect(new URLSearchParams(init.body as string).get('token')).toBe('access-212');
+  });
+
   it('POST .../sync answers 404 for an unknown connection', async () => {
     const response = await app.inject({
       method: 'POST',

@@ -322,6 +322,22 @@ paths:
         Returns the Google consent screen URL for the client to open; `state` binds the eventual
         callback back to the caller so `GET /v1/connections/google/callback` knows whose
         `account_connection` to upsert. No Kairos-side row is created by this call alone.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                redirect_to:
+                  type: string
+                  description: |
+                    #212: where the callback sends the browser once it's done, so a phone's
+                    in-app browser (`openAuthSessionAsync`) closes itself instead of leaving the
+                    user looking at raw JSON. Validated against a server-side allow-list (the
+                    app's own deep-link schemes) — an unrecognised target is a `400`, the same
+                    open-redirect guard Supabase's own `redirectTo` uses. Omitted means the
+                    callback answers JSON as before.
       responses:
         '200':
           description: OK
@@ -336,6 +352,7 @@ paths:
                     required: [url]
                     properties:
                       url: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
   /v1/connections/google/callback:
@@ -348,6 +365,12 @@ paths:
         `account_connection`, discovers their Google calendars and creates/updates a mirrored
         `calendar` row (`source: google`) for each. A separate concern from Dev A's existing
         Supabase sign-in callback — this connects a *calendar*, it does not sign anyone in.
+
+        #212: when `start` carried a `redirect_to`, this answers with a `302` to
+        `{redirect_to}?status=connected` (or `?status=failed` on any error past this point)
+        instead of the `200`/`error` JSON bodies below — those remain the shape for a caller that
+        didn't pass one. A `400` for a missing/invalid/replayed `code`/`state` is JSON either way:
+        with no `redirect_to` on record yet, there is nowhere to send the browser.
       parameters:
         - name: code
           in: query
@@ -359,7 +382,7 @@ paths:
           schema: { type: string }
       responses:
         '200':
-          description: OK
+          description: OK (no `redirect_to` was given to `start`)
           content:
             application/json:
               schema:
@@ -367,6 +390,8 @@ paths:
                 required: [data]
                 properties:
                   data: { $ref: '#/components/schemas/AccountConnection' }
+        '302':
+          description: Redirects to `{redirect_to}?status=connected|failed` (#212)
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
@@ -376,7 +401,12 @@ paths:
       tags: [connections]
       operationId: deleteConnection
       summary: Disconnect an external calendar account (#157)
-      description: Revokes the stored tokens' standing and marks the connection `revoked`.
+      description: |
+        Marks the connection `revoked`, revokes the tokens' standing at the provider (best
+        effort — a revoke failure is logged, not fatal, since the connection is `revoked` in
+        Kairos either way), clears the stored tokens, and removes every calendar this connection
+        mirrors (#212 — the product decision recorded on the issue: disconnect means the board
+        stops drawing that account, not a read-only leftover).
       parameters:
         - name: id
           in: path
