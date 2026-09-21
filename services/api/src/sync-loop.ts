@@ -18,6 +18,7 @@ import {
   type ProviderTokens,
 } from '@kairos/db';
 import {
+  GoogleAuthError,
   pullCalendar,
   pushCalendar,
   refreshGoogleAccessToken,
@@ -99,9 +100,23 @@ export async function runSyncSweep(options: SyncLoopOptions): Promise<void> {
           );
         }
       }
+      // #209: a sweep that reaches the end without throwing is what "the connection is fine"
+      // means here — clears a status an earlier failed sweep left behind (`error`; not
+      // `reauth_required`, see below) so it doesn't linger once whatever caused it clears up.
+      await connectionStore.setConnectionStatus(connection.id, 'active');
     } catch (err) {
       // One connection's failure (a revoked grant, a transient Google outage) must not stop the
-      // sweep from reaching everyone else's.
+      // sweep from reaching everyone else's. #209: the failure is surfaced on the connection
+      // itself rather than only logged — `GoogleAuthError` (401, or a refresh Google rejected
+      // outright) means the grant itself is gone and reconnecting is the only way out
+      // (`reauth_required`); anything else (a transient outage, a refused write) is `error`,
+      // which the next successful sweep clears. `listActiveGoogleConnections` only returns
+      // `active` rows, so a connection set to either status here is left alone by the sweep after
+      // this one — "the loop stops trying it until it is reconnected" (#209's first criterion).
+      await connectionStore.setConnectionStatus(
+        connection.id,
+        err instanceof GoogleAuthError ? 'reauth_required' : 'error',
+      );
       options.onError?.(err);
     }
   }
