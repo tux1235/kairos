@@ -198,7 +198,13 @@ check the skip path by hand.
    not done here. `uid` still has no index — fine for #157's own per-calendar
    lookups (it scans one calendar's already-fetched rows, not a global query), but worth revisiting
    if a future cross-calendar dedup needs one.
-2. **#205** — the `event_exception` data layer (store + REST) #157's exceptions and #159's
+2. **#205**, and **#223** with it — the two halves of "an occurrence changed one at a time
+   survives a transfer", both re-confirmed live by **#72's device pass, 2026-09-21**: an exported
+   `.ics` contained no `RECURRENCE-ID` and no `EXDATE` at all, and re-importing it duplicated
+   every event. **#72 shipped and closed around this**, stating each loss before it happens (the
+   owner's warn-and-go-on call of 2026-09-19) — `apps/mobile/src/ics-transfer.ts`'s
+   `exportLosses`/`importLosses` and `TransferSheet`'s sentences come out when these land, and
+   not before. #205 is the data layer (store + REST) #157's exceptions and #159's
    overrides both need, then the Google `instances()` mapping on top of it.
 3. **#159** — ICS `VALARM` and overrides. **VALARM half done, [PR #197](https://github.com/tux1235/kairos/pull/197),
    merged**: export writes one per alert, import reads them back, round-tripped. **The
@@ -217,8 +223,22 @@ check the skip path by hand.
    account creates a second connection instead of overwriting the first, and `AccountConnection` gains `account_email` (migration `0008`);
    #212 `POST .../google/start` takes `redirect_to` so the phone's browser closes itself, and
    disconnect now revokes at Google, clears the tokens and deletes the mirrored calendars.
-   **`0008` and `0009` are merged but not yet applied live** — next session needs Supabase
-   credentials to run `migrate:apply`, then a device pass on all four.
+   **`0008` and `0009` are applied live** (owner, 2026-09-21; `migrate:status` reports nothing
+   pending), which unblocked #165's remaining checks — **and surfaced three issues of its own,
+   all Dev B's and none yet started:**
+   - **#233 — the one that is actively wrong.** `0008` adds `account_email` without backfilling
+     it, and `upsertGoogleConnection` matches on `.eq('account_email', …)`, which never matches
+     NULL. So the first reconnect after the migration **duplicates every pre-`0008` connection**.
+     Observed on the owner's account, which is still carrying the duplicate — read it as this
+     bug, not as #211's check failing.
+   - **#234** — the connection endpoints' bare `catch {}` reported a missing column as "Database
+     unavailable", and a missing `GOOGLE_OAUTH_*` as "Google can't be reached". Neither names its
+     cause; between them they cost about an hour of a session. Response time tells them apart — a
+     config refusal is instant, a real Supabase round trip is 100ms+.
+   - **#235** — provider calendars are discovered only at connect (`listGoogleCalendars` runs in
+     the OAuth callback; `syncOneConnection` uses the stored list), so a calendar made in Google
+     afterwards needs a **destructive** disconnect/reconnect to appear — and #212's disconnect
+     deletes the mirrored calendars on the way out.
 5. **The `colour`/`tags` REST-layer gap `0006` left open** (found independently by two sessions
    2026-09-18, reviewing #198 and adding #157's `uid`). `EVENT_COLUMNS`, `EventInput`/
    `StoredEvent` and `POST`/`PATCH /v1/events` still don't carry `colour`/`tags` — #188's contract
