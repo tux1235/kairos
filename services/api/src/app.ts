@@ -394,17 +394,19 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
   }
 
   // Refreshes and persists a Google access token when it's expired or about to be (a minute of
-  // slack for the request itself). `store.upsertGoogleConnection` already updates-in-place for an
-  // existing provider row, so this doesn't need its own "update tokens" method.
+  // slack for the request itself). Updates the already-known connection by id
+  // (`updateConnectionTokens`) rather than `upsertGoogleConnection` — since #211, the latter
+  // looks a connection up *by account*, which a token refresh has no reason to do again.
   async function ensureFreshGoogleTokens(
     store: ConnectionStore,
+    connectionId: string,
     tokens: ProviderTokens,
   ): Promise<ProviderTokens> {
     if (googleOAuth === undefined) return tokens;
     if (Date.parse(tokens.expiresAt) > Date.now() + 60_000) return tokens;
     const refreshed = await refreshGoogleAccessToken(googleOAuth, tokens.refreshToken);
     const updated: ProviderTokens = { ...tokens, ...refreshed };
-    await store.upsertGoogleConnection(updated);
+    await store.updateConnectionTokens(connectionId, updated);
     return updated;
   }
 
@@ -431,7 +433,7 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     if (googleOAuth === undefined) throw new Error('Google OAuth is not configured');
     const tokens = await connectionStore.getConnectionTokens(connectionId);
     if (tokens === null) throw new Error('Connection has no tokens');
-    const fresh = await ensureFreshGoogleTokens(connectionStore, tokens);
+    const fresh = await ensureFreshGoogleTokens(connectionStore, connectionId, tokens);
     const calendars = await connectionStore.listSyncCalendars(connectionId);
     for (let calendar of calendars) {
       const pullResult = await pullCalendar(
@@ -733,9 +735,18 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
 
       try {
         const tokens = await exchangeGoogleCode(googleOAuth, code);
-        const connection = await connectionStore.upsertGoogleConnection(tokens);
 
+        // #211: the account this connection is *for*, so a second Google account creates a
+        // second row instead of overwriting the first. The Calendar API documents the primary
+        // calendar's own id as the authenticated user's email address — already fetched below,
+        // no extra scope or call needed.
         const googleCalendars = await listGoogleCalendars(tokens.accessToken);
+        const primaryCalendar = googleCalendars.find((calendar) => calendar.primary);
+        if (!primaryCalendar) {
+          throw new Error('Google calendarList had no primary calendar to identify the account by');
+        }
+        const connection = await connectionStore.upsertGoogleConnection(tokens, primaryCalendar.id);
+
         await connectionStore.upsertGoogleCalendars(
           connection.id,
           googleCalendars.map((calendar) => ({

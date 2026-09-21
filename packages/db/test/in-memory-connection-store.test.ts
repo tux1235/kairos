@@ -16,23 +16,55 @@ describe('createInMemoryConnectionStore', () => {
 
   it('creates a Google connection and lists it as active', async () => {
     const store = createInMemoryConnectionStore();
-    const connection = await store.upsertGoogleConnection(tokens);
+    const connection = await store.upsertGoogleConnection(tokens, 'me@gmail.com');
     expect(connection.provider).toBe('google');
     expect(connection.status).toBe('active');
+    expect(connection.account_email).toBe('me@gmail.com');
     expect(await store.listConnections()).toEqual([connection]);
     expect(await store.listActiveGoogleConnections()).toEqual([connection]);
   });
 
-  it('reconnecting the same provider updates the existing row rather than creating a second one', async () => {
+  it('reconnecting the same account updates the existing row rather than creating a second one', async () => {
     const store = createInMemoryConnectionStore();
-    const first = await store.upsertGoogleConnection(tokens);
-    const second = await store.upsertGoogleConnection({ ...tokens, accessToken: 'access-2' });
+    const first = await store.upsertGoogleConnection(tokens, 'me@gmail.com');
+    const second = await store.upsertGoogleConnection(
+      { ...tokens, accessToken: 'access-2' },
+      'me@gmail.com',
+    );
     expect(second.id).toBe(first.id);
     expect(await store.listConnections()).toHaveLength(1);
     expect(await store.getConnectionTokens(first.id)).toEqual({
       ...tokens,
       accessToken: 'access-2',
     });
+  });
+
+  it('#211: a second Google account creates a second connection rather than overwriting the first', async () => {
+    const store = createInMemoryConnectionStore();
+    const first = await store.upsertGoogleConnection(tokens, 'work@gmail.com');
+    const second = await store.upsertGoogleConnection(
+      { ...tokens, accessToken: 'access-2' },
+      'personal@gmail.com',
+    );
+    expect(second.id).not.toBe(first.id);
+    expect(await store.listConnections()).toHaveLength(2);
+    expect(await store.getConnectionTokens(first.id)).toEqual(tokens);
+    expect(await store.getConnectionTokens(second.id)).toEqual({
+      ...tokens,
+      accessToken: 'access-2',
+    });
+  });
+
+  it('updateConnectionTokens persists a refresh against the connection by id, not by account', async () => {
+    const store = createInMemoryConnectionStore();
+    const connection = await store.upsertGoogleConnection(tokens, 'me@gmail.com');
+    await store.updateConnectionTokens(connection.id, { ...tokens, accessToken: 'refreshed' });
+    expect(await store.getConnectionTokens(connection.id)).toEqual({
+      ...tokens,
+      accessToken: 'refreshed',
+    });
+    // The connection's own identity is untouched by a refresh.
+    expect((await store.listConnections())[0]!.account_email).toBe('me@gmail.com');
   });
 
   it('setConnectionStatus reports not_found for an unknown id', async () => {
@@ -45,7 +77,7 @@ describe('createInMemoryConnectionStore', () => {
 
   it('a revoked connection drops out of listActiveGoogleConnections but stays in listConnections', async () => {
     const store = createInMemoryConnectionStore();
-    const connection = await store.upsertGoogleConnection(tokens);
+    const connection = await store.upsertGoogleConnection(tokens, 'me@gmail.com');
     await store.setConnectionStatus(connection.id, 'revoked');
     expect(await store.listActiveGoogleConnections()).toEqual([]);
     expect(await store.listConnections()).toHaveLength(1);
@@ -58,7 +90,7 @@ describe('createInMemoryConnectionStore', () => {
 
   it('upserts calendars for a connection, keyed on provider_calendar_id', async () => {
     const store = createInMemoryConnectionStore();
-    const connection = await store.upsertGoogleConnection(tokens);
+    const connection = await store.upsertGoogleConnection(tokens, 'me@gmail.com');
     const first = await store.upsertGoogleCalendars(connection.id, [
       { providerCalendarId: 'primary', name: 'Work' },
     ]);
@@ -75,7 +107,7 @@ describe('createInMemoryConnectionStore', () => {
 
   it('persists a sync token onto its calendar', async () => {
     const store = createInMemoryConnectionStore();
-    const connection = await store.upsertGoogleConnection(tokens);
+    const connection = await store.upsertGoogleConnection(tokens, 'me@gmail.com');
     const [calendar] = await store.upsertGoogleCalendars(connection.id, [
       { providerCalendarId: 'primary', name: 'Work' },
     ]);

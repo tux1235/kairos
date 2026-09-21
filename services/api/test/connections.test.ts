@@ -88,7 +88,9 @@ describe('/v1/connections with Google configured (dev store)', () => {
       )
       // calendarList.list
       .mockResolvedValueOnce(
-        jsonResponse(200, { items: [{ id: 'primary', summary: 'Work', accessRole: 'owner' }] }),
+        jsonResponse(200, {
+          items: [{ id: 'me@gmail.com', summary: 'Work', accessRole: 'owner', primary: true }],
+        }),
       )
       // events.list — the initial full sync the callback kicks off
       .mockResolvedValueOnce(jsonResponse(200, { items: [], nextSyncToken: 'sync-1' }))
@@ -101,10 +103,58 @@ describe('/v1/connections with Google configured (dev store)', () => {
       url: `/v1/connections/google/callback?code=auth-code&state=${state}`,
     });
     expect(callback.statusCode).toBe(200);
-    expect(callback.json().data).toMatchObject({ provider: 'google', status: 'active' });
+    expect(callback.json().data).toMatchObject({
+      provider: 'google',
+      status: 'active',
+      account_email: 'me@gmail.com',
+    });
 
     const listed = await app.inject({ method: 'GET', url: '/v1/connections' });
     expect(listed.json().data).toHaveLength(1);
+  });
+
+  it('#211: connecting a second Google account creates a second connection, not an overwrite', async () => {
+    async function connect(email: string, accessToken: string) {
+      const started = await app.inject({ method: 'POST', url: '/v1/connections/google/start' });
+      const state = new URL(started.json().data.url as string).searchParams.get('state')!;
+      vi.stubGlobal(
+        'fetch',
+        vi
+          .fn()
+          .mockResolvedValueOnce(
+            jsonResponse(200, { access_token: accessToken, refresh_token: 'r', expires_in: 3600 }),
+          )
+          .mockResolvedValueOnce(
+            jsonResponse(200, {
+              items: [{ id: email, summary: 'Work', accessRole: 'owner', primary: true }],
+            }),
+          )
+          .mockResolvedValue(jsonResponse(200, { items: [], nextSyncToken: 'sync-1' })),
+      );
+      return app.inject({
+        method: 'GET',
+        url: `/v1/connections/google/callback?code=auth-code&state=${state}`,
+      });
+    }
+
+    // Distinct emails from every other connection this describe block's shared app/store
+    // accumulates across tests — the assertions below only need these two to both survive as
+    // their own rows, not that the store holds nothing else.
+    const first = await connect('work-211@gmail.com', 'access-work');
+    const second = await connect('personal-211@gmail.com', 'access-personal');
+    expect(first.statusCode).toBe(200);
+    expect(second.statusCode).toBe(200);
+    expect(first.json().data.id).not.toBe(second.json().data.id);
+
+    const listed = await app.inject({ method: 'GET', url: '/v1/connections' });
+    const byEmail = new Map(
+      (listed.json().data as Array<{ id: string; account_email: string }>).map((c) => [
+        c.account_email,
+        c.id,
+      ]),
+    );
+    expect(byEmail.get('work-211@gmail.com')).toBe(first.json().data.id);
+    expect(byEmail.get('personal-211@gmail.com')).toBe(second.json().data.id);
   });
 
   it('the same state cannot be replayed against a second callback', async () => {
@@ -120,6 +170,11 @@ describe('/v1/connections with Google configured (dev store)', () => {
             access_token: 'access-1',
             refresh_token: 'refresh-1',
             expires_in: 3600,
+          }),
+        )
+        .mockResolvedValueOnce(
+          jsonResponse(200, {
+            items: [{ id: 'me@gmail.com', summary: 'Work', accessRole: 'owner', primary: true }],
           }),
         )
         // A fresh Response per call — reusing one instance across multiple fetch()es throws
@@ -163,10 +218,16 @@ describe('/v1/connections with Google configured (dev store)', () => {
       vi
         .fn()
         .mockResolvedValueOnce(
-          jsonResponse(200, { access_token: 'access-1', refresh_token: 'refresh-1', expires_in: 3600 }),
+          jsonResponse(200, {
+            access_token: 'access-1',
+            refresh_token: 'refresh-1',
+            expires_in: 3600,
+          }),
         )
         .mockResolvedValueOnce(
-          jsonResponse(200, { items: [{ id: 'primary', summary: 'Work', accessRole: 'owner' }] }),
+          jsonResponse(200, {
+            items: [{ id: 'me@gmail.com', summary: 'Work', accessRole: 'owner', primary: true }],
+          }),
         )
         .mockResolvedValue(jsonResponse(200, { items: [], nextSyncToken: 'sync-1' })),
     );
@@ -217,7 +278,9 @@ describe('the initial sync does not push a just-pulled event back to Google (#21
       )
       // calendarList.list
       .mockResolvedValueOnce(
-        jsonResponse(200, { items: [{ id: 'primary', summary: 'Work', accessRole: 'owner' }] }),
+        jsonResponse(200, {
+          items: [{ id: 'me@gmail.com', summary: 'Work', accessRole: 'owner', primary: true }],
+        }),
       )
       // events.list — the initial full pull, which already has one event on Google's side
       .mockResolvedValueOnce(
