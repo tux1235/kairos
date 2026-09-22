@@ -189,7 +189,18 @@ export interface EventEditorProps {
    * Empty (the bench, the tests, a device with no account) leaves the row out altogether rather
    * than drawing a picker with nothing in it.
    */
-  calendars?: readonly { id: string; name: string; colour: string }[];
+  calendars?: readonly { id: string; name: string; colour: string; account?: string | null }[];
+  /**
+   * The calendar the store would save a new event to if none is chosen (#248) — `defaultCalendarId`
+   * in `apps/mobile`, which is the first writable calendar by name.
+   *
+   * The editor cannot work this out: it is handed the calendars to offer, but which one a device
+   * falls back to is the store's answer. Without it the row read the literal word `Default` and
+   * the picker highlighted nothing, so a new event's calendar was on screen nowhere — and the
+   * event landed in a real calendar all the same. `null` while the rows have not replicated yet,
+   * which is the one case that word is still the honest reading.
+   */
+  defaultCalendarId?: string | null;
   /**
    * The colour of the calendar the event is in — what `Calendar colour` draws, and what the
    * event is drawn in again when it is chosen. Defaults to the colour the draft opened in.
@@ -259,6 +270,7 @@ export function EventEditor({
   onOpenNotificationSettings,
   canColourAndTag = true,
   calendars = NO_CALENDARS,
+  defaultCalendarId = null,
   calendarColour,
   knownTags = [],
   clashes = [],
@@ -345,12 +357,23 @@ export function EventEditor({
     draft.ownColour === null ? CALENDAR_COLOUR : (calendarColourName(draft.ownColour) ?? 'Custom');
   const tagsValue = draft.tags.length === 0 ? 'None' : draft.tags.join(', ');
 
-  // #236. A new event carries no calendar until one is chosen, and the store's own default is
-  // not the editor's to name — so the row reads `Default` rather than guessing a calendar it
-  // would then be wrong about. An event already in one always resolves, unless its calendar has
-  // not replicated yet, which reads the same way for the same reason.
-  const chosenCalendar = calendars.find((it) => it.id === draft.calendarId);
+  // #236, then #248. A new event carries no calendar on the draft until one is chosen — `null` is
+  // still the only honest value there, because the store is what resolves it. But the store now
+  // says which calendar that would be, so the row names it and the picker highlights it, exactly
+  // as they do for an event already in one. `Default` survives for the case that word was always
+  // right about: nothing has replicated yet, or the calendar has gone from the list, and naming
+  // one would be a guess the save would then contradict.
+  const shownCalendarId = draft.calendarId ?? defaultCalendarId;
+  const chosenCalendar = calendars.find((it) => it.id === shownCalendarId);
   const calendarValue = chosenCalendar?.name ?? 'Default';
+  // #250: the reading is one line and truncates, so two accounts' `Work` would be cut to the same
+  // string. The account goes to the ear instead, where nothing is lost; the picker draws it.
+  const calendarSpoken =
+    chosenCalendar !== undefined &&
+    chosenCalendar.account != null &&
+    calendars.filter((it) => it.name === chosenCalendar.name).length > 1
+      ? `${chosenCalendar.name}, ${chosenCalendar.account}`
+      : calendarValue;
 
   /**
    * Save or Delete: at once when there is one answer, and by asking on the plane when there are
@@ -497,7 +520,7 @@ export function EventEditor({
               <CalendarChoiceList
                 label={PICKER_NAME.calendar}
                 calendars={calendars}
-                value={draft.calendarId}
+                value={shownCalendarId}
                 onChange={(calendarId) => onChange({ ...draft, calendarId })}
               />
             ) : showing === 'colour' ? (
@@ -740,6 +763,7 @@ export function EventEditor({
               <Disclosure
                 name={PICKER_NAME.calendar}
                 value={calendarValue}
+                spokenValue={calendarSpoken}
                 swatch={chosenCalendar?.colour}
                 open={showing === 'calendar'}
                 onPress={() => setOpen(showing === 'calendar' ? null : 'calendar')}

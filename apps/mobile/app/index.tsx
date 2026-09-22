@@ -40,6 +40,8 @@ import { clashesWith } from '../src/conflicts';
 import { useHomeTimeZone } from '../src/home-time-zone';
 import { useSettings } from '../src/calendar-settings';
 import { NEW_EVENT_COLOUR, shownEvents, useCalendarStore } from '../src/calendar-store';
+import { useAccounts } from '../src/accounts';
+import { calendarAccount } from '../src/calendar-accounts';
 import { useReminders } from '../src/reminder-scheduler';
 import {
   applyPlan,
@@ -77,9 +79,17 @@ export default function CalendarScreen() {
   const knownTags = useMemo(() => tagsIn(store.events), [store.events]);
   // #236. Memoised because it is a prop on the editor: a fresh array per render would defeat the
   // sheet's own memo on every keystroke in the title.
+  //
+  // #250: each one carries the account it came from, which the picker draws **only** where two
+  // calendars share a name. That is why the accounts are read on the board at all — a replicated
+  // calendar row carries `account_connection_id` and no address to go with it.
+  const accounts = useAccounts();
   const writableCalendars = useMemo(
-    () => store.calendars.filter((it) => it.writable),
-    [store.calendars],
+    () =>
+      store.calendars
+        .filter((it) => it.writable)
+        .map((it) => ({ ...it, account: calendarAccount(it, accounts.accounts) })),
+    [store.calendars, accounts.accounts],
   );
   // FR-15's three: which day a week starts on, whether the month carries week numbers, and when
   // the working day begins. The board reads them; the Settings screen writes them.
@@ -360,6 +370,9 @@ export default function CalendarScreen() {
         // #236: only the writable ones. A mirrored calendar the provider lets us read would
         // refuse the event at its end, and offering it would take the choice and lose the write.
         calendars={writableCalendars}
+        // #248: which of them a save would fall back to, so a new event's row names it instead of
+        // reading `Default` while the event goes somewhere the screen never said.
+        defaultCalendarId={store.defaultCalendarId}
         knownTags={knownTags}
         clashes={clashes}
         bottomInset={insets.bottom}

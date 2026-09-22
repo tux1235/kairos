@@ -11,7 +11,6 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import AccountsSettings from '../app/settings/accounts';
 import SettingsIndex from '../app/settings/index';
-import { AccountsProvider } from '../src/accounts';
 import type { AccountConnection } from '../src/connections';
 import { renderScreen } from './screen';
 import { webBrowserState } from './expo-web-browser';
@@ -105,16 +104,7 @@ function stubApi() {
 }
 
 async function renderAccounts(signedIn = true, ui = <AccountsSettings />) {
-  renderScreen(
-    <AccountsProvider>{ui}</AccountsProvider>,
-    390,
-    undefined,
-    undefined,
-    undefined,
-    undefined,
-    false,
-    fakeSupabase(signedIn),
-  );
+  renderScreen(ui, 390, undefined, undefined, undefined, undefined, false, fakeSupabase(signedIn));
   await act(async () => {});
 }
 

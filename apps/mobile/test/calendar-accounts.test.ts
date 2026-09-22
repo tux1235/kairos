@@ -1,0 +1,47 @@
+/**
+ * Where a calendar came from, in words (#250, FR-2, NFR-6).
+ *
+ * The client never sees `account_connection` — it carries OAuth tokens and is deliberately left
+ * out of every sync stream (`infra/powersync/sync-streams.yaml`). All a replicated calendar row
+ * carries is `account_connection_id`, which is a uuid and not something to put on screen. The
+ * addresses come from `/v1/connections`, which is why this is a join the client has to make.
+ */
+import { describe, expect, it } from 'vitest';
+import type { AccountListItem } from '@kairos/ui';
+import { calendarAccount } from '../src/calendar-accounts';
+
+const ACCOUNTS: AccountListItem[] = [
+  { id: 'a1', provider: 'google', status: 'active', email: 'maya@gmail.com', calendars: [] },
+  {
+    id: 'a2',
+    provider: 'google',
+    status: 'active',
+    email: 'maya.work@company.com',
+    calendars: [],
+  },
+  { id: 'a3', provider: 'caldav', status: 'active', email: null, calendars: [] },
+];
+
+describe('calendarAccount', () => {
+  it('names a mirrored calendar by the address its account is signed in as', () => {
+    expect(calendarAccount({ connectionId: 'a2' }, ACCOUNTS)).toBe('maya.work@company.com');
+  });
+
+  it('calls the account’s own calendar Kairos, which is where it lives and nowhere else', () => {
+    expect(calendarAccount({}, ACCOUNTS)).toBe('Kairos');
+  });
+
+  // The same fallback `AccountList` takes: a connection made before `0008` carries no address,
+  // and a provider like CalDAV has none of its own to give (#158).
+  it('falls back to the provider for an account with no address', () => {
+    expect(calendarAccount({ connectionId: 'a3' }, ACCOUNTS)).toBe('CalDAV');
+  });
+
+  // Signed out, or before `/v1/connections` has answered. Saying `Kairos` would be a lie — the
+  // calendar plainly belongs to an account — and inventing a provider would be a guess. Nothing
+  // is drawn until the answer arrives, and then it is.
+  it('says nothing about a connection it has not been told about yet', () => {
+    expect(calendarAccount({ connectionId: 'a9' }, ACCOUNTS)).toBeNull();
+    expect(calendarAccount({ connectionId: 'a1' }, [])).toBeNull();
+  });
+});

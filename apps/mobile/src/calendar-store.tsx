@@ -110,6 +110,16 @@ export interface CalendarStore {
   events: StoredEvent[];
   /** The account's calendars, by name. Empty for a device's own calendar, which has no rows. */
   calendars: Calendar[];
+  /**
+   * The calendar a new event goes to when the editor names none (#248).
+   *
+   * The editor is handed the calendars to offer, but not which one a save would fall back to —
+   * so its `Calendar` row read the literal word `Default` and its picker highlighted nothing,
+   * while the event landed in a real calendar all the same. This is that calendar, so the two
+   * surfaces can say it. `null` until the rows replicate, and on a device with no calendar rows
+   * at all, where the row is not drawn anyway.
+   */
+  defaultCalendarId: string | null;
   /** Change a calendar's colour or whether the views draw it. Queued for the account like any write. */
   updateCalendar: (id: string, change: Partial<Pick<Calendar, 'colour' | 'visible'>>) => void;
   /**

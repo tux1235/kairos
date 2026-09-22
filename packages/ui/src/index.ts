@@ -43,6 +43,7 @@ export * from './calendar/wheel-options';
 export * from './calendar/working-hours';
 export * from './calendar/alerts';
 export * from './calendar/clashes';
+export * from './calendar/calendar-names';
 export * from './calendar/repeat';
 export * from './calendar/tags';
 export * from './calendar/WorkingHoursPicker';

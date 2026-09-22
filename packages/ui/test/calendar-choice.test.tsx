@@ -10,6 +10,7 @@ import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderBoard, rgb } from './board';
 import { CalendarChoiceList } from '../src/calendar/CalendarChoiceList';
+import type { CalendarChoiceListProps } from '../src/calendar/CalendarChoiceList';
 import { EventEditor } from '../src/calendar/EventEditor';
 import { draftAtSlot, draftFromEvent } from '../src/calendar/event-draft';
 import type { EventDraft } from '../src/calendar/event-draft';
@@ -23,6 +24,13 @@ const SEP_10 = Date.UTC(2026, 8, 9, 22);
 const PERSONAL = { id: 'c1', name: 'Personal', colour: '#3B82F6' };
 const WORK = { id: 'c2', name: 'Work', colour: '#15803D' };
 const CALENDARS = [PERSONAL, WORK];
+
+/** #250: the same name in two connected accounts — the case a colour mark cannot answer. */
+const TWO_WORKS = [
+  { id: 'c1', name: 'Work', colour: '#3B82F6', account: 'maya@gmail.com' },
+  { id: 'c2', name: 'Work', colour: '#15803D', account: 'maya.work@company.com' },
+  { id: 'c3', name: 'Birthdays', colour: '#B7791F', account: 'maya@gmail.com' },
+];
 
 function open(draft: EventDraft | null, overrides: Record<string, unknown> = {}) {
   const props = {
@@ -48,11 +56,15 @@ const newDraft = () => draftAtSlot(SEP_10, 15 * 60, '#3B82F6');
 const draftIn = (calendarId: string | null) => ({ ...newDraft(), calendarId });
 
 describe('the calendar choice list', () => {
-  function list(value: string | null, onChange = vi.fn()) {
+  function list(
+    value: string | null,
+    onChange = vi.fn(),
+    calendars: CalendarChoiceListProps['calendars'] = CALENDARS,
+  ) {
     renderBoard(
       <CalendarChoiceList
         label="Calendar"
-        calendars={CALENDARS}
+        calendars={calendars}
         value={value}
         onChange={onChange}
       />,
@@ -100,6 +112,55 @@ describe('the calendar choice list', () => {
     const row = screen.getByRole('radio', { name: 'Calendar, Work' });
     expect(row.style.backgroundColor).not.toBe(rgb(WORK.colour));
   });
+
+  // #250, found on a device: two calendars named `matijat2004@gmail.com` drew as two adjacent,
+  // identical rows with two identical accessible names. The mark is a colour, not a name (NFR-6).
+  it('says which account a repeated name belongs to, in words and to the ear', () => {
+    list(null, vi.fn(), TWO_WORKS);
+
+    expect(screen.getByRole('radio', { name: 'Calendar, Work, maya@gmail.com' })).toBeTruthy();
+    expect(
+      screen.getByRole('radio', { name: 'Calendar, Work, maya.work@company.com' }),
+    ).toBeTruthy();
+    // Both readings are on screen, not only in the accessible name.
+    expect(screen.getByText('maya@gmail.com')).toBeTruthy();
+    expect(screen.getByText('maya.work@company.com')).toBeTruthy();
+  });
+
+  it('leaves a calendar whose name is its own unqualified', () => {
+    list(null, vi.fn(), TWO_WORKS);
+
+    // `Birthdays` is in an account too, and says nothing about it: nine redundant lines to
+    // disambiguate two is the noise this rule exists to avoid.
+    expect(screen.getByRole('radio', { name: 'Calendar, Birthdays' })).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: /Birthdays, / })).toBeNull();
+  });
+
+  it('still reports the right calendar when two carry one name', () => {
+    const onChange = list(null, vi.fn(), TWO_WORKS);
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Calendar, Work, maya.work@company.com' }));
+    expect(onChange).toHaveBeenCalledWith('c2');
+  });
+
+  it('qualifies the chosen row too, rather than losing the reading under the wash', () => {
+    list('c1', vi.fn(), TWO_WORKS);
+
+    const row = screen.getByRole('radio', { name: 'Calendar, Work, maya@gmail.com' });
+    expect(row.getAttribute('aria-checked')).toBe('true');
+    expect(screen.getByText('maya@gmail.com')).toBeTruthy();
+  });
+
+  it('says nothing about an account it was given none for', () => {
+    list(null, vi.fn(), [
+      { id: 'c1', name: 'Work', colour: '#3B82F6' },
+      { id: 'c2', name: 'Work', colour: '#15803D' },
+    ]);
+
+    // Two rows, one name, nothing to tell them apart — the honest reading is the bare name rather
+    // than an invented one. The caller is what knows where a calendar came from.
+    expect(screen.getAllByRole('radio', { name: 'Calendar, Work' })).toHaveLength(2);
+  });
 });
 
 describe('the editor’s Calendar row', () => {
@@ -108,9 +169,48 @@ describe('the editor’s Calendar row', () => {
     expect(reading('Calendar', 'Work')).toBeTruthy();
   });
 
-  it('reads Default before one is chosen, rather than naming a calendar it cannot know', () => {
+  // #248, found on a device: the row read the literal word `Default` and the picker highlighted
+  // no row, so nothing on screen said where a new event would actually go. It went to `Book club`,
+  // the alphabetically-first writable calendar — correct, and impossible to predict from the UI.
+  it('names the calendar a new event will go to, rather than the word Default', () => {
+    open(draftIn(null), { defaultCalendarId: 'c1' });
+    expect(reading('Calendar', 'Personal')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Calendar, Default' })).toBeNull();
+  });
+
+  it('highlights that calendar in the picker, as it already does for an existing event', () => {
+    open(draftIn(null), { defaultCalendarId: 'c1' });
+
+    fireEvent.click(reading('Calendar', 'Personal'));
+    expect(
+      screen.getByRole('radio', { name: 'Calendar, Personal' }).getAttribute('aria-checked'),
+    ).toBe('true');
+  });
+
+  it('draws that calendar’s own mark on the row, not the one below it', () => {
+    open(draftIn(null), { defaultCalendarId: 'c2' });
+    expect(reading('Calendar', 'Work')).toBeTruthy();
+  });
+
+  it('reads Default only while the store has not said which calendar it would pick', () => {
+    // `defaultCalendarId` is null for the second or two before the calendar rows replicate down.
+    // Naming a calendar there would be guessing, and it would be wrong as often as not.
     open(draftIn(null));
     expect(reading('Calendar', 'Default')).toBeTruthy();
+  });
+
+  it('reads Default rather than a calendar that has gone from the list', () => {
+    open(draftIn(null), { defaultCalendarId: 'gone' });
+    expect(reading('Calendar', 'Default')).toBeTruthy();
+  });
+
+  it('lets an explicit choice override the default it opened on', () => {
+    const props = open(draftIn(null), { defaultCalendarId: 'c1' });
+
+    fireEvent.click(reading('Calendar', 'Personal'));
+    fireEvent.click(screen.getByRole('radio', { name: 'Calendar, Work' }));
+
+    expect(props.onChange).toHaveBeenCalledWith(expect.objectContaining({ calendarId: 'c2' }));
   });
 
   it('puts the chosen calendar on the draft', () => {
@@ -120,6 +220,18 @@ describe('the editor’s Calendar row', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Calendar, Work' }));
 
     expect(props.onChange).toHaveBeenCalledWith(expect.objectContaining({ calendarId: 'c2' }));
+  });
+
+  // Pressing the row the default already highlights leaves the draft alone rather than writing
+  // the same id onto it: the store resolves `null` to that very calendar, so there is nothing to
+  // record, and a draft that changed would be an edit the person did not make.
+  it('says nothing when the row the default highlights is pressed', () => {
+    const props = open(draftIn(null), { defaultCalendarId: 'c1' });
+
+    fireEvent.click(reading('Calendar', 'Personal'));
+    fireEvent.click(screen.getByRole('radio', { name: 'Calendar, Personal' }));
+
+    expect(props.onChange).not.toHaveBeenCalled();
   });
 
   it('opens one picker at a time, so the sheet stays a form', () => {
@@ -138,10 +250,25 @@ describe('the editor’s Calendar row', () => {
   });
 
   it('keeps the calendar offered where this store cannot keep colour and tags', () => {
-    open(draftIn(null), { canColourAndTag: false });
+    open(draftIn(null), { canColourAndTag: false, defaultCalendarId: 'c1' });
 
-    expect(reading('Calendar', 'Default')).toBeTruthy();
+    expect(reading('Calendar', 'Personal')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /^Colour, / })).toBeNull();
+  });
+
+  // #250 on the row itself. The reading is one line and truncates, so appending the account to
+  // what is drawn would cut off the only part that distinguishes it. `spokenValue` is where it
+  // goes — the ear gets the whole thing, and the picker beneath draws it in full.
+  it('names the account to the ear when the calendar it reads shares its name', () => {
+    open(draftIn('c2'), { calendars: TWO_WORKS });
+
+    expect(reading('Calendar', 'Work, maya.work@company.com')).toBeTruthy();
+    expect(screen.getByText('Work')).toBeTruthy();
+  });
+
+  it('leaves the reading alone when the calendar’s name is its own', () => {
+    open(draftIn('c3'), { calendars: TWO_WORKS });
+    expect(reading('Calendar', 'Birthdays')).toBeTruthy();
   });
 
   it('carries an existing event’s calendar into the draft it opens on', () => {

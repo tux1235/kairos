@@ -651,6 +651,22 @@ chip's leading edge; the name in body text, wrapping; the colour's **name** as a
 look pressable on the Android dev build (owner, 2026-09-16); and a switch, `Show Personal`. Hidden is the switch and the name in muted ink. The caption says the one thing nobody
 could guess: `Hidden calendars leave the board and search, and still send their alerts.`
 
+**A name two calendars share is not a name** (#250). Two connected accounts each with a `Work`
+drew as two identical rows — and, worse, as two identical `Show Work` switches and two identical
+colour buttons, which is `Disconnect Google` twice, the defect `AccountList` already answers by
+leading with the account's address. Such a row gains a second line underneath the name saying which
+account it belongs to — the address, the provider where an account has no address, or `Kairos` for
+one the account holds itself — in muted body, the way `LinkList` puts a reading under a section.
+**Every control on the row carries it too**, in the accessible name: a row whose reading is
+unambiguous and whose controls are not has only moved the problem one step. The colour mark is not
+one of these channels; a colour is not a name (NFR-6).
+
+**Only a repeated name earns that line.** `Google` under all ten of an account's calendars says
+nothing nine times to answer a question about two, and the editor's picker — which draws the same
+rule from the same helper (`repeatedNames`) — is a plane somebody chooses quickly on. The one case
+it cannot answer is two calendars with one name **inside one account**, which the provider allows
+and which nothing on the wire tells apart.
+
 **The sheet** is titled `COLOUR`, reads `Personal · Blue` in words, and lays the palette out in
 five even columns: 26dp discs in 44dp `radio` targets, the chosen one wearing a 2dp collar in the
 cord, the ring that marks today. A press applies at once, so the board behind is already redrawn,
@@ -666,6 +682,14 @@ neither "when" nor "what happens there" but "what kind of thing this is". Both r
 docked plane like Repeat and Alerts. The Colour row's reading is the colour's **name** in the cord
 (`Calendar colour`, `Green`, `Custom`) with a 14dp swatch before it — a swatch carries no type, and
 the word beside it is the state (NFR-6). The Tags row reads the tags themselves, or `None`.
+
+**The Calendar plane has no zero and no unhighlighted state** (#236, then #248). The row reads the
+calendar the event is in, and for a new event the calendar it _will_ be in — the editor is told
+which one the store would fall back to, and highlights it exactly as it highlights an existing
+event's. It used to read the literal word `Default` and highlight nothing, so a new event's
+calendar was on screen nowhere while the event landed in a real calendar all the same. `Default`
+survives for the one case it was always right about: nothing has replicated yet, so naming a
+calendar would be a guess the save would then contradict.
 
 **The Colour plane is the palette with a zero.** `Calendar colour` is a row in `RepeatList`'s group
 above the ten discs, loaded when the event has no colour of its own, with a disc showing which colour

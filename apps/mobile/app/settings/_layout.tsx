@@ -1,6 +1,5 @@
 import { Stack } from 'expo-router';
 import { useColour } from '@kairos/ui';
-import { AccountsProvider } from '../../src/accounts';
 
 /**
  * The Settings tab is a stack: an index of five sections, each opening a screen of its own.
@@ -14,12 +13,12 @@ export const unstable_settings = { initialRouteName: 'index' };
 
 export default function SettingsLayout() {
   const colour = useColour();
-  // Accounts is read by the index and by its own section, so the list is held once for both.
+  // The accounts are held once for the whole app, in `app/_layout.tsx`: since #250 the board's
+  // event editor names the account a calendar came from, so the list is no longer Settings' alone.
+  // A second provider here would shadow it, and the two halves would hold two lists.
   return (
-    <AccountsProvider>
-      <Stack
-        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colour.background } }}
-      />
-    </AccountsProvider>
+    <Stack
+      screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colour.background } }}
+    />
   );
 }

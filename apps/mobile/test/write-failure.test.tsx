@@ -20,6 +20,7 @@ import CalendarScreen from '../app/index';
 import CalendarSettings from '../app/settings/calendar';
 import { SettingsProvider } from '../src/calendar-settings';
 import { CalendarStoreProvider } from '../src/calendar-store';
+import { AccountsProvider } from '../src/accounts';
 import { RemindersProvider } from '../src/reminder-scheduler';
 import { NoticeHost, NoticeProvider, useNotices } from '../src/notices';
 import { HomeTimeZoneProvider } from '../src/home-time-zone';
@@ -83,10 +84,13 @@ function App({ screen: which = 'calendar' }: { screen?: 'calendar' | 'settings' 
             <NoticeProvider>
               <SettingsProvider>
                 <CalendarStoreProvider>
-                  <RemindersProvider>
-                    {which === 'calendar' ? <CalendarScreen /> : <CalendarSettings />}
-                    <NoticeHost />
-                  </RemindersProvider>
+                  {/* Where the shell puts it since #250. No project, so it asks nothing. */}
+                  <AccountsProvider>
+                    <RemindersProvider>
+                      {which === 'calendar' ? <CalendarScreen /> : <CalendarSettings />}
+                      <NoticeHost />
+                    </RemindersProvider>
+                  </AccountsProvider>
                 </CalendarStoreProvider>
               </SettingsProvider>
             </NoticeProvider>

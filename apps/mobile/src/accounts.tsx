@@ -130,9 +130,23 @@ export function AccountsProvider({ children }: { children: ReactNode }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
 
+  /**
+   * The bearer for a request, or `null` when there is nobody to make one for.
+   *
+   * **A failed read is a `null`, not a rejection.** `getSession` goes to the device's own storage,
+   * and every caller here starts it from an effect or a press handler that cannot await it — so a
+   * rejection has nowhere to go and escapes the process, which is #244's defect exactly. It
+   * mattered less while this provider lived in the Settings stack; since #250 it is above the
+   * board, so the failure would reach every screen there is. No token means no request, which is
+   * the same answer a signed-out device gives and the one every caller already handles.
+   */
   const token = useCallback(async (): Promise<string | null> => {
-    const session = await auth.client?.auth.getSession();
-    return session?.data.session?.access_token ?? null;
+    try {
+      const session = await auth.client?.auth.getSession();
+      return session?.data.session?.access_token ?? null;
+    } catch {
+      return null;
+    }
   }, [auth.client]);
 
   /** Reads the list and returns it, so an action can compare before and after. */

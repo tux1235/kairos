@@ -21,6 +21,7 @@ import CalendarSettings from '../app/settings/calendar';
 import NotificationSettings from '../app/settings/notifications';
 import { SettingsProvider } from '../src/calendar-settings';
 import { CalendarStoreProvider } from '../src/calendar-store';
+import { AccountsProvider } from '../src/accounts';
 import { RemindersProvider } from '../src/reminder-scheduler';
 import { NoticeProvider } from '../src/notices';
 import { HomeTimeZoneProvider } from '../src/home-time-zone';
@@ -70,11 +71,15 @@ function App() {
             <NoticeProvider>
               <SettingsProvider>
                 <CalendarStoreProvider>
-                  <RemindersProvider>
-                    <CalendarScreen />
-                    <CalendarSettings />
-                    <NotificationSettings />
-                  </RemindersProvider>
+                  {/* Where the shell puts it since #250: the board's editor names the account a
+                      calendar came from. With no project it asks the server nothing. */}
+                  <AccountsProvider>
+                    <RemindersProvider>
+                      <CalendarScreen />
+                      <CalendarSettings />
+                      <NotificationSettings />
+                    </RemindersProvider>
+                  </AccountsProvider>
                 </CalendarStoreProvider>
               </SettingsProvider>
             </NoticeProvider>
