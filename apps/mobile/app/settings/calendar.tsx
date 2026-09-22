@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -18,6 +18,8 @@ import {
 } from '@kairos/ui';
 import { useSettings } from '../../src/calendar-settings';
 import { useCalendarStore } from '../../src/calendar-store';
+import { useAccounts } from '../../src/accounts';
+import { calendarAccount } from '../../src/calendar-accounts';
 import { useCalendarTransfer } from '../../src/calendar-transfer';
 import { SettingsPage, WEEK_START_OPTIONS, settingsStyles } from '../../src/settings-page';
 
@@ -47,6 +49,14 @@ export default function CalendarSettings() {
   const [colouring, setColouring] = useState<string | null>(null);
   const colouringCalendar = store.calendars.find((it) => it.id === colouring) ?? null;
   const allHidden = store.calendars.length > 0 && store.calendars.every((it) => !it.visible);
+  // #250: each calendar carries the account it came from, which the list draws — and puts on the
+  // row's own controls — **only** where two calendars share a name. Two `Show Work` switches and
+  // two identical colour buttons are `Disconnect Google` twice, the defect #211 fixed on Accounts.
+  const accounts = useAccounts();
+  const named = useMemo(
+    () => store.calendars.map((it) => ({ ...it, account: calendarAccount(it, accounts.accounts) })),
+    [store.calendars, accounts.accounts],
+  );
   // The wheels are a sheet rather than rows on this screen: two 220dp columns parked on a
   // settings list would push everything under them off a phone.
   const [pickingHours, setPickingHours] = useState(false);
@@ -149,7 +159,7 @@ export default function CalendarSettings() {
           {store.calendars.length > 0 ? (
             <>
               <CalendarList
-                calendars={store.calendars}
+                calendars={named}
                 onOpenColour={setColouring}
                 onVisibleChange={(id, visible) => store.updateCalendar(id, { visible })}
               />

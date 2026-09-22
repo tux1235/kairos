@@ -9,6 +9,7 @@ import { CalendarStoreProvider } from '../src/calendar-store';
 import { RemindersProvider } from '../src/reminder-scheduler';
 import { HomeTimeZoneProvider } from '../src/home-time-zone';
 import { AuthProvider } from '../src/auth/session';
+import { AccountsProvider } from '../src/accounts';
 import { NoticeHost, NoticeProvider } from '../src/notices';
 
 /**
@@ -28,6 +29,13 @@ import { NoticeHost, NoticeProvider } from '../src/notices';
  * screens showing the same calendar. Each of the three gates its children on a storage read, so
  * they land one after another rather than at once — three reads on a cold start that is loading
  * a bundle anyway, against a board that would otherwise be drawn on the wrong Monday first.
+ *
+ * `AccountsProvider` sits **inside `CalendarStoreProvider` and above the tabs** (#250). It was in
+ * the Settings stack, which was right while the connected accounts were only a Settings screen —
+ * but a calendar row carries `account_connection_id` and nothing else about its account, so
+ * naming the account a calendar came from needs `/v1/connections` wherever a calendar is drawn,
+ * and the event editor is on the board. Inside the calendar store because it reads that store's
+ * calendars; it gates nothing and asks the server nothing at all until somebody is signed in.
  *
  * `RemindersProvider` sits inside the calendar it schedules from (FR-6) and **gates nothing**:
  * it is the one provider here whose answer the board does not need. A missing alert is a
@@ -65,9 +73,11 @@ export default function RootLayout() {
             <AppearanceProvider>
               <SettingsProvider>
                 <CalendarStoreProvider>
-                  <RemindersProvider>
-                    <Shell />
-                  </RemindersProvider>
+                  <AccountsProvider>
+                    <RemindersProvider>
+                      <Shell />
+                    </RemindersProvider>
+                  </AccountsProvider>
                 </CalendarStoreProvider>
               </SettingsProvider>
             </AppearanceProvider>

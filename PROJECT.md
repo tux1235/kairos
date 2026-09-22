@@ -26,6 +26,11 @@ lost events. The phase also carries FR-10 (ICS import/export and feeds), FR-8 (i
 **Migrations.** Everything through **`0009` is applied live**; `migrate:status` reports nothing
 pending. `0008`/`0009` went live 2026-09-21 (owner).
 
+**Accounts above the board.** `AccountsProvider` moved from the Settings stack to
+`app/_layout.tsx` (#250): a replicated `calendar` row carries `account_connection_id` and no
+address, and `account_connection` is in no sync stream, so naming the account a calendar came from
+needs `/v1/connections` wherever a calendar is drawn — and the event editor is on the board.
+
 **Builds.** Android `development` build **`c472057c`** (2026-09-19, at `eb5791d`) — dev client,
 JS from Metro, so a reload picks up `main`. **Installed on `kairos-pixel-7` only. The phone still
 has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
@@ -36,11 +41,11 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
 
 ## Where each stream stands
 
-| Stream     | Dev | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
-| ---------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | A   | **P2 done.** P3: **#164** (FR-13 colour/tags), **#72** (ICS import/export), **#236** (create a calendar, choose an event's), **#237** (`redirect_to` + `account_email` wired), **#244** (uncaught `refresh()`) and **#251** (a failed sync no longer offers a retry that cannot work) are all closed, and **#236's and #237's device passes passed 2026-09-22**. **#165 is the only P3 issue still open on this stream, and it is open on one thing: #253.** Everything else in it — Accounts, connect and disconnect, each account's sync state, a failed account, two accounts told apart, the clash strip — passed on hardware. |
-| Platform   | B   | **P2 done.** `0001`–`0009` live with RLS; PowerSync over WebSocket; `/v1/me`; ICS endpoints. **#157's series-master sync is on `main`** and verified against a live account. **#209–#212** (failed-sync state, provider-win recording, second Google account + `0008`, `redirect_to` + destructive disconnect) and **#233–#235** (duplicate connections, unmasked errors, calendar rediscovery) are all closed. **#253 is new, and is what #165 waits on. #257 is new too** — a failed sync carries no `code`, so the client cannot tell a credentials failure from an outage.                                                     |
-| Scheduling | C   | **P2 done**, test-first and fully covered. P3 backlog merged 2026-09-17: ADR-008 wire semantics (#172), free/busy `busyStatus` (#173), ADR-009 `groupByUid` (#174), RRULE-aware `detectSeriesConflicts` (#175), ADR-010 `colour`/`tags` (#188). **Nothing open.** `computeBusyIntervals` feeds the solver at P4 (#31).                                                                                                                                                                                                                                                                                                             |
+| Stream     | Dev | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| ---------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | A   | **P2 done.** P3: **#164** (FR-13 colour/tags), **#72** (ICS import/export), **#236** (create a calendar, choose an event's), **#237** (`redirect_to` + `account_email` wired), **#244** (uncaught `refresh()`), **#251** (a failed sync no longer offers a retry that cannot work), **#248** (a new event's row names the calendar it will go to) and **#250** (two calendars sharing a name say which account each is in) are all closed, and **#236's and #237's device passes passed 2026-09-22**. **#165 is the only P3 issue still open on this stream, and it is open on one thing: #253.** Everything else in it — Accounts, connect and disconnect, each account's sync state, a failed account, two accounts told apart, the clash strip — passed on hardware. |
+| Platform   | B   | **P2 done.** `0001`–`0009` live with RLS; PowerSync over WebSocket; `/v1/me`; ICS endpoints. **#157's series-master sync is on `main`** and verified against a live account. **#209–#212** (failed-sync state, provider-win recording, second Google account + `0008`, `redirect_to` + destructive disconnect) and **#233–#235** (duplicate connections, unmasked errors, calendar rediscovery) are all closed. **#253 is new, and is what #165 waits on. #257 is new too** — a failed sync carries no `code`, so the client cannot tell a credentials failure from an outage.                                                                                                                                                                                          |
+| Scheduling | C   | **P2 done**, test-first and fully covered. P3 backlog merged 2026-09-17: ADR-008 wire semantics (#172), free/busy `busyStatus` (#173), ADR-009 `groupByUid` (#174), RRULE-aware `detectSeriesConflicts` (#175), ADR-010 `colour`/`tags` (#188). **Nothing open.** `computeBusyIntervals` feeds the solver at P4 (#31).                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 ---
 
@@ -48,12 +53,13 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
 
 **Client (Dev A)**
 
-1. **#248** — a new event's `Calendar` row reads `Default` and names nothing.
-2. **#250** — two calendars with the same name read identically, including to a screen reader.
-3. **#252** — intermittent stale colour after a calendar move. Wants a failing test first.
+1. **#252** — intermittent stale colour after a calendar move. Wants a failing test first.
+2. **#163** — the iOS build and pass. One build would carry #164, #165, #72, #236, #248, #250 and
+   #251 together, and it is the only way any of them is seen on iOS.
+3. **#239** — blocked on the product decision below, not on code.
 
-Then: **#163** (the iOS build and pass; one build would carry #164, #165, #72, #236 and #251
-together), **#239** (blocked on the product decision below), **#241** (needs all three).
+Then: **#241** (needs all three). **#250 left one case open**: two calendars with one name _inside_
+one account, which Google allows and which nothing on the wire tells apart.
 
 **Platform (Dev B)**
 

@@ -143,8 +143,10 @@ export function useLocalCalendarEvents(): CalendarStore {
     ready: events !== null,
     source: 'device',
     events: events ?? EMPTY,
-    // A device's own calendar has no calendar rows, so there is nothing to colour or hide (FR-13).
+    // A device's own calendar has no calendar rows, so there is nothing to colour or hide (FR-13),
+    // nothing to choose between, and so no default to name (#248).
     calendars: NO_CALENDARS,
+    defaultCalendarId: null,
     updateCalendar: ignoreCalendarChange,
     createCalendar: ignoreCalendarChange,
     save,

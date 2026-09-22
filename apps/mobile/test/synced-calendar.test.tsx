@@ -404,6 +404,53 @@ describe('the account’s calendars (FR-13)', () => {
     ]);
   });
 
+  // #248: the store already resolved this id to decide where a `save` with no calendar would go;
+  // it just never said which, so the editor's row read `Default` and its picker highlighted
+  // nothing while the event went to a real calendar all the same.
+  it('name the one a new event would go to, so the editor can say it (#248)', async () => {
+    await seedCalendar();
+    await mount();
+
+    expect(store.defaultCalendarId).toBe(USER.id);
+  });
+
+  it('pick that one by name, not by whichever uuid sorts first', async () => {
+    // `Personal` under the account's own id, plus one that sorts before it by name and after it
+    // by id. `defaultCalendarId` orders by name, which is the order Settings lists them in.
+    await seedCalendar();
+    await database.execute(
+      'INSERT INTO calendar (id, owner_id, name, colour, visible) VALUES (?,?,?,?,1)',
+      ['ffffffff-0000-4000-8000-000000000001', USER.id, 'Book club', '#15803D'],
+    );
+    await mount();
+
+    expect(store.defaultCalendarId).toBe('ffffffff-0000-4000-8000-000000000001');
+  });
+
+  it('name what a save would use, which is the account’s own id before a row has arrived', async () => {
+    // No calendar rows at all: `defaultCalendarId` has nothing to answer with, and the store
+    // falls back to the account's own id, which is the one `ensureDefaultCalendar` derives. That
+    // is what a `save` in this window actually writes, so it is what the editor is told.
+    await mount();
+
+    expect(store.defaultCalendarId).toBe(USER.id);
+  });
+
+  it('leaves the editor reading Default when that id is a calendar it may not write to', async () => {
+    await database.execute(
+      'INSERT INTO calendar (id, owner_id, name, colour, visible, writable) VALUES (?,?,?,?,1,0)',
+      [USER.id, USER.id, 'Holidays in Croatia', '#B7791F'],
+    );
+    await mount();
+
+    // The store still names the id a save would use — that is its job, and #236 left the
+    // read-only case alone. What protects the reader is the other half: the editor is handed
+    // only the writable calendars (#236), so this id is not among them and the row reads
+    // `Default` rather than naming a calendar the provider would refuse the event from.
+    expect(store.defaultCalendarId).toBe(USER.id);
+    expect(store.calendars.filter((it) => it.writable)).toEqual([]);
+  });
+
   it('redraw their events in a new colour, and queue it for the account', async () => {
     await seedCalendar();
     await database.execute(

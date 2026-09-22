@@ -72,6 +72,8 @@ function fakeSupabase(signedIn = false, hasPassword: boolean | 'missing' = false
       },
       startAutoRefresh: async () => {},
       stopAutoRefresh: async () => {},
+      // #250 put the accounts above the board, so every screen reads them — including this one.
+      getSession: async () => ({ data: { session }, error: null }),
       async signInWithOtp(args: { email: string }) {
         calls.otp.push(args.email);
         return { data: {}, error: null };

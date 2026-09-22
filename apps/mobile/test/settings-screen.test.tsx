@@ -11,7 +11,6 @@
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import SettingsIndex from '../app/settings/index';
-import { AccountsProvider } from '../src/accounts';
 import CalendarSettings from '../app/settings/calendar';
 import NotificationSettings from '../app/settings/notifications';
 import SystemSettings from '../app/settings/system';
@@ -45,12 +44,8 @@ function liveCell(group: string): string {
 describe('the index', () => {
   beforeEach(resetNavigation);
 
-  /** The index as the Settings stack mounts it, under the accounts it reads (#165). */
-  const Index = () => (
-    <AccountsProvider>
-      <SettingsIndex />
-    </AccountsProvider>
-  );
+  /** The index, under the accounts it reads (#165) — which `renderScreen` now mounts (#250). */
+  const Index = () => <SettingsIndex />;
 
   /** A section row: its name, then the reading it opens on. */
   function section(name: string): HTMLElement {

@@ -425,6 +425,7 @@ export function useCalendarEvents(): CalendarStore {
       source: 'device',
       events: EMPTY,
       calendars: NO_CALENDARS,
+      defaultCalendarId: null,
       updateCalendar,
       createCalendar,
       save,
@@ -440,6 +441,8 @@ export function useCalendarEvents(): CalendarStore {
     source,
     events: events ?? EMPTY,
     calendars,
+    // #248: the id `save` would use for a draft carrying none, so the editor can name it.
+    defaultCalendarId: calendarId,
     updateCalendar,
     createCalendar,
     save,

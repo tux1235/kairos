@@ -4,12 +4,18 @@ import { Switch } from '../components/Switch';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
 import { calendarColourName, spacing } from '../tokens';
+import { repeatedNames } from './calendar-names';
 
 export interface CalendarListItem {
   id: string;
   name: string;
   colour: string;
   visible: boolean;
+  /**
+   * Where it came from, in words — the address of the connected account it mirrors, or what the
+   * caller calls its own (#250). Read **only** where two calendars share a name.
+   */
+  account?: string | null;
 }
 
 export interface CalendarListProps {
@@ -39,14 +45,26 @@ export interface CalendarListProps {
  * **Hidden is two channels**: the switch's position and `aria-checked`, and the name going to
  * muted ink, the slack a member takes when it is carrying nothing. The mark keeps its colour —
  * a hidden calendar still has one, and it comes back in it.
+ *
+ * **A name two calendars share is not a name** (#250). Two connected accounts each with a `Work`
+ * drew as two identical rows — and, worse here than in the editor's picker, as two identical
+ * `Show Work` switches and two identical colour buttons. That is `Disconnect Google` twice, the
+ * defect #211 fixed on `AccountList`, one screen over. Such a row says which account it belongs
+ * to under its name, and **every control on it carries that too**, because a row whose reading
+ * is unambiguous and whose controls are not has only moved the problem. Only a repeated name
+ * earns it: a line under all ten of an account's calendars answers nothing.
  */
 export function CalendarList({ calendars, onOpenColour, onVisibleChange }: CalendarListProps) {
   const colour = useColour();
+  const repeated = repeatedNames(calendars);
 
   return (
     <View>
       {calendars.map((calendar, index) => {
         const colourName = calendarColourName(calendar.colour) ?? 'Custom';
+        const account = repeated.has(calendar.name) ? (calendar.account ?? null) : null;
+        // What every control on this row calls the calendar it acts on.
+        const named = account === null ? calendar.name : `${calendar.name}, ${account}`;
         return (
           <View
             key={calendar.id}
@@ -60,22 +78,25 @@ export function CalendarList({ calendars, onOpenColour, onVisibleChange }: Calen
           >
             <View style={styles.identity}>
               <View style={[styles.mark, { backgroundColor: calendar.colour }]} />
-              <Text
-                variant="body"
-                tone={calendar.visible ? 'default' : 'muted'}
-                style={styles.name}
-              >
-                {calendar.name}
-              </Text>
+              <View style={styles.name}>
+                <Text variant="body" tone={calendar.visible ? 'default' : 'muted'}>
+                  {calendar.name}
+                </Text>
+                {account === null ? null : (
+                  <Text variant="body" tone="muted">
+                    {account}
+                  </Text>
+                )}
+              </View>
             </View>
             <Button
               label={colourName}
               variant="quiet"
-              accessibilityLabel={`${calendar.name}, colour ${colourName}`}
+              accessibilityLabel={`${named}, colour ${colourName}`}
               onPress={() => onOpenColour(calendar.id)}
             />
             <Switch
-              label={`Show ${calendar.name}`}
+              label={`Show ${named}`}
               value={calendar.visible}
               onChange={(visible) => onVisibleChange(calendar.id, visible)}
             />

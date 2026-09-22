@@ -5,6 +5,7 @@ import { ThemeProvider } from '@kairos/ui';
 import { SettingsProvider } from '../src/calendar-settings';
 import { DEFAULT_SETTINGS } from '../src/settings-storage';
 import { CalendarStoreProvider } from '../src/calendar-store';
+import { AccountsProvider } from '../src/accounts';
 import { RemindersProvider } from '../src/reminder-scheduler';
 import { NoticeHost, NoticeProvider } from '../src/notices';
 import { HomeTimeZoneProvider } from '../src/home-time-zone';
@@ -42,6 +43,10 @@ const FIXTURE_TIME_ZONE = 'Europe/Zagreb';
  * itself a suite would draw whichever week is current on the machine running it. Zagreb is
  * chosen because it is the zone the fixtures were written in, so the assertions that predate
  * this provider still mean what they meant.
+ *
+ * `AccountsProvider` sits inside the calendar store, where the shell puts it (#250): the board's
+ * event editor names the account a calendar came from, so it is no longer Settings' alone. With
+ * no project it asks the server nothing, which is every test here but the ones about accounts.
  *
  * `RemindersProvider` is given its permission for the same reason, and defaults to the answer a
  * phone that has never been asked gives — so the Settings screen's Allow button is what a test
@@ -82,17 +87,19 @@ export function renderScreen(
             <NoticeProvider>
               <SettingsProvider initial={settings}>
                 <CalendarStoreProvider>
-                  <RemindersProvider
-                    initialPermission={permission}
-                    canOpenAlarmSettings={canOpenAlarmSettings}
-                    deliversAlarms={deliversAlarms}
-                  >
-                    {ui}
-                    {/* The shell draws it below every route, and it draws nothing until
-                        something is reported or said — so every screen gets it, the way every
-                        screen has it, and no test that is not about the strip sees a change. */}
-                    <NoticeHost />
-                  </RemindersProvider>
+                  <AccountsProvider>
+                    <RemindersProvider
+                      initialPermission={permission}
+                      canOpenAlarmSettings={canOpenAlarmSettings}
+                      deliversAlarms={deliversAlarms}
+                    >
+                      {ui}
+                      {/* The shell draws it below every route, and it draws nothing until
+                          something is reported or said — so every screen gets it, the way every
+                          screen has it, and no test that is not about the strip sees a change. */}
+                      <NoticeHost />
+                    </RemindersProvider>
+                  </AccountsProvider>
                 </CalendarStoreProvider>
               </SettingsProvider>
             </NoticeProvider>

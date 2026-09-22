@@ -103,6 +103,9 @@ function stubApi() {
           },
         });
       }
+      // #250: the accounts sit above the board now, so a signed-in screen asks for them here too.
+      // This suite is about import and export; it has no connected accounts and says so.
+      if (url.pathname === '/v1/connections') return Response.json({ data: [] });
       // `/v1/me`, which AuthProvider reads on sign-in.
       return Response.json({ data: { ...USER, display_name: null, home_tz: 'UTC', tier: 'free' } });
     }),
