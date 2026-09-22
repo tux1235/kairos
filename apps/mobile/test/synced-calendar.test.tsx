@@ -202,6 +202,44 @@ afterEach(async () => {
 });
 
 describe('the calendar a signed-in device reads', () => {
+  /**
+   * #244: `refresh` is started from two places that cannot await it — the change subscription and
+   * the first read after the reminder handover — so until this was fixed a rejection from any of
+   * its reads escaped as an unhandled rejection. It failed nothing: every test still passed, and
+   * the suite exited 1 with `Vitest caught 1 unhandled error`, which is the worst shape a failure
+   * can take because the pass count looks green.
+   *
+   * The real trigger is teardown — `afterEach` closes the database while a subscription callback
+   * is still reading — which is timing, and timing is not a test. A read that refuses is the same
+   * thing arrived at on purpose.
+   */
+  it('swallows a read its database refused, rather than letting it escape (#244)', async () => {
+    await seedCalendar();
+    await mount();
+
+    const escaped: unknown[] = [];
+    const record = (reason: unknown): void => {
+      escaped.push(reason);
+    };
+    process.on('unhandledRejection', record);
+    try {
+      const closed = (): never => {
+        throw new Error('Called operation on closed remote');
+      };
+      database.getAll = vi.fn(closed) as unknown as PowerSyncDatabase['getAll'];
+      database.getOptional = vi.fn(closed) as unknown as PowerSyncDatabase['getOptional'];
+
+      // Anything on a watched table: the subscription fires, and every read in the pass it starts
+      // is answered by a database that will not answer.
+      await database.execute('UPDATE calendar SET name = ? WHERE id = ?', ['Renamed', USER.id]);
+      await settle();
+    } finally {
+      process.off('unhandledRejection', record);
+    }
+
+    expect(escaped).toEqual([]);
+  });
+
   it('is SQLite, not AsyncStorage', async () => {
     await seedCalendar();
     await database.execute(
