@@ -111,7 +111,7 @@ describe('startGoogleConnection', () => {
 describe('disconnectConnection', () => {
   it('deletes the connection by id', async () => {
     const fetchMock = stubApi(204);
-    expect(await disconnectConnection(TOKEN, 'c 1')).toBe(true);
+    expect(await disconnectConnection(TOKEN, 'c 1')).toEqual({ ok: true });
     const { url, init } = lastRequest(fetchMock);
     expect(url).toBe(`${API_URL}/v1/connections/c%201`);
     expect(init.method).toBe('DELETE');
@@ -119,22 +119,92 @@ describe('disconnectConnection', () => {
 
   it('reports a refusal', async () => {
     stubApi(404, { title: 'Not found' });
-    expect(await disconnectConnection(TOKEN, 'c1')).toBe(false);
+    expect(await disconnectConnection(TOKEN, 'c1')).toEqual({
+      ok: false,
+      cause: 'gone',
+      detail: null,
+    });
   });
 });
 
 describe('syncConnection', () => {
   it('asks for a sync now and reports success', async () => {
     const fetchMock = stubApi(200, { data: { calendars: 2 } });
-    expect(await syncConnection(TOKEN, 'c1')).toBe(true);
+    expect(await syncConnection(TOKEN, 'c1')).toEqual({ ok: true });
     const { url, init } = lastRequest(fetchMock);
     expect(url).toBe(`${API_URL}/v1/connections/c1/sync`);
     expect(init.method).toBe('POST');
   });
 
-  it('reports a failed sync', async () => {
+  // #251: the whole point. #234 put the cause in `detail` and this module used to drop it on the
+  // floor, leaving the screen one fixed sentence for every failure there is.
+  it('carries the server’s detail back instead of a bare failure', async () => {
+    stubApi(502, { title: 'Sync failed', status: 502, detail: 'invalid_grant' });
+    expect(await syncConnection(TOKEN, 'c1')).toEqual({
+      ok: false,
+      cause: 'refused',
+      detail: 'invalid_grant',
+    });
+  });
+
+  it('tells a server that explained itself apart from one that said nothing', async () => {
     stubApi(502, { title: 'Sync failed' });
-    expect(await syncConnection(TOKEN, 'c1')).toBe(false);
+    expect(await syncConnection(TOKEN, 'c1')).toEqual({
+      ok: false,
+      cause: 'refused',
+      detail: null,
+    });
+  });
+
+  it('names a server that cannot sync Google at all — no retry supplies its configuration', async () => {
+    stubApi(502, { title: 'Google is not configured', status: 502 });
+    expect(await syncConnection(TOKEN, 'c1')).toEqual({
+      ok: false,
+      cause: 'not-configured',
+      detail: null,
+    });
+  });
+
+  it('names a connection the server no longer has, which connecting again is the way back from', async () => {
+    stubApi(404, { title: 'Not found' });
+    expect(await syncConnection(TOKEN, 'c1')).toEqual({
+      ok: false,
+      cause: 'gone',
+      detail: null,
+    });
+  });
+
+  it('is unreachable when nothing answers, or when there is no API to ask', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('Network request failed');
+      }),
+    );
+    expect(await syncConnection(TOKEN, 'c1')).toEqual({
+      ok: false,
+      cause: 'unreachable',
+      detail: null,
+    });
+
+    delete process.env.EXPO_PUBLIC_API_URL;
+    expect(await syncConnection(TOKEN, 'c1')).toEqual({
+      ok: false,
+      cause: 'unreachable',
+      detail: null,
+    });
+  });
+
+  it('survives a failure whose body is not the problem shape at all', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => new Response('<html>502 Bad Gateway</html>', { status: 502 })),
+    );
+    expect(await syncConnection(TOKEN, 'c1')).toEqual({
+      ok: false,
+      cause: 'refused',
+      detail: null,
+    });
   });
 });
 

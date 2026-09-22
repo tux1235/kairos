@@ -84,23 +84,80 @@ export async function startGoogleConnection(
   }
 }
 
-/** `true` when the server marked it disconnected. */
-export async function disconnectConnection(token: string, id: string): Promise<boolean> {
+/**
+ * Why an account action did not work, as far as the wire lets us tell (#251).
+ *
+ * These four exist because they have **different ways out**, not to enumerate failures: only
+ * `unreachable` is the one "try again in a moment" is right about.
+ */
+export type FailureCause =
+  /** Nothing answered — no API in this build, or the request never landed. A blip; retry. */
+  | 'unreachable'
+  /** The server has no such connection any more (404). Connecting again is the way back. */
+  | 'gone'
+  /** This server cannot talk to Google at all. Nothing the person does on this screen helps. */
+  | 'not-configured'
+  /** The server answered and refused. Not a blip, but not a cause we can name either. */
+  | 'refused';
+
+/**
+ * What an account action did, and what the server said when it didn't (#251).
+ *
+ * This used to be a bare `boolean`. #234 had already put the real cause in the problem response's
+ * `detail` — a missing `KAIROS_TOKEN_ENCRYPTION_KEY` names itself, a rejected grant says so — and
+ * this module dropped every word of it, leaving `accounts.tsx` one fixed sentence for every
+ * failure there is. On a device that sentence was "try again in a moment" for a failure no retry
+ * could clear.
+ */
+export type ActionResult = { ok: true } | { ok: false; cause: FailureCause; detail: string | null };
+
+/** `{ ok: true }` when the server marked it disconnected. */
+export async function disconnectConnection(token: string, id: string): Promise<ActionResult> {
   return send(`/v1/connections/${encodeURIComponent(id)}`, token, 'DELETE');
 }
 
-/** `true` when a pull-then-push ran to the end. */
-export async function syncConnection(token: string, id: string): Promise<boolean> {
+/** `{ ok: true }` when a pull-then-push ran to the end. */
+export async function syncConnection(token: string, id: string): Promise<ActionResult> {
   return send(`/v1/connections/${encodeURIComponent(id)}/sync`, token, 'POST');
 }
 
-async function send(path: string, token: string, method: string): Promise<boolean> {
-  if (!configured()) return false;
+async function send(path: string, token: string, method: string): Promise<ActionResult> {
+  if (!configured()) return { ok: false, cause: 'unreachable', detail: null };
+  let response: Response;
   try {
-    return (await apiFetch(path, token, { method })).ok;
+    response = await apiFetch(path, token, { method });
   } catch {
-    return false;
+    return { ok: false, cause: 'unreachable', detail: null };
   }
+  if (response.ok) return { ok: true };
+
+  // A failure body is not guaranteed to be the problem shape: `204`/empty, or a proxy's own HTML
+  // in front of a server that never answered. Neither is a reason to lose the failure itself.
+  let problem: { title?: unknown; detail?: unknown } = {};
+  try {
+    problem = (await response.json()) as typeof problem;
+  } catch {
+    problem = {};
+  }
+  const title = typeof problem.title === 'string' ? problem.title : null;
+  const detail = typeof problem.detail === 'string' ? problem.detail : null;
+  return { ok: false, cause: causeOf(response.status, title), detail };
+}
+
+/**
+ * Matching on `title` rather than `detail` is deliberate: the titles below are `services/api`'s
+ * own — `problem('Google is not configured', …)`, `problem('Kairos is not configured', …)` — where
+ * `detail` is whatever threw, which is a library's words and a library's to change.
+ *
+ * **Nothing here tries to read the cause out of `detail`.** A wrong `KAIROS_TOKEN_ENCRYPTION_KEY`
+ * surfaces as OpenSSL's "unable to authenticate data", and pinning Kairos's copy to that string
+ * would couple this file to Node's crypto internals. Telling a credentials failure from a
+ * transient one is the server's to say — #257 asks Dev B for a `code` on the problem.
+ */
+function causeOf(status: number, title: string | null): FailureCause {
+  if (status === 404) return 'gone';
+  if (title !== null && title.endsWith('is not configured')) return 'not-configured';
+  return 'refused';
 }
 
 /**

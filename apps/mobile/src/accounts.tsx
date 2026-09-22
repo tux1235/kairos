@@ -29,8 +29,61 @@ import {
   startGoogleConnection,
   syncConnection,
   type AccountConnection,
+  type ActionResult,
+  type FailureCause,
 } from './connections';
 import { useNotices } from './notices';
+
+/** A failed action, and what the list said about the account straight afterwards (#251). */
+interface Outcome {
+  cause: FailureCause;
+  detail: string | null;
+  /** The verdict the server wrote on the connection itself as the action failed (#209). */
+  status: AccountConnection['status'] | null;
+}
+
+/**
+ * What a failed `Sync now` says (#251).
+ *
+ * "Try again in a moment" used to be the only sentence there was. On a device it was advice that
+ * pointed away from the fix: the sync failed on the account's stored credentials, so every retry
+ * failed the same way, and reconnecting cleared it at once. A blip and a refusal are not the same
+ * failure and do not have the same way out, so they no longer get the same sentence.
+ *
+ * **The server's `detail` never reaches the screen.** It is `err.message` from whatever threw —
+ * a library's words, not Kairos's. What it carries here is its *presence*: a server that
+ * explained itself is not a server that timed out, and that alone is enough to stop promising a
+ * retry will help. Naming the cause outright needs the server to classify it (#257).
+ */
+function syncFailure(name: string, { cause, detail, status }: Outcome): string {
+  // The one cause the server does name today: it writes `reauth_required` as the sync fails
+  // (#209), and the row's own Reconnect button is the way out this sentence points at.
+  if (status === 'reauth_required') {
+    return `Google has signed ${name} out. Reconnect it to start syncing again.`;
+  }
+  if (cause === 'gone') return `Kairos no longer has ${name}. Connect the account again.`;
+  if (cause === 'not-configured') {
+    return 'This copy of Kairos can’t sync with Google. Nothing on your side will fix it.';
+  }
+  if (cause === 'refused' && detail !== null) {
+    return `${name} didn’t sync. If it happens again, reconnect the account.`;
+  }
+  // A refusal the server did not explain is indistinguishable from a blip, and a blip is what
+  // "try again" is right about. Keeping this sentence for it is the point, not an oversight.
+  return `${name} didn’t sync. Try again in a moment.`;
+}
+
+/**
+ * What a failed `Disconnect` says (#251).
+ *
+ * Only one of its failures has a way out that isn't waiting: a `404` means Kairos has no such
+ * connection to revoke, and no amount of retrying makes one. Everything else it can fail on is a
+ * database that was briefly unavailable, which is exactly what "try again" is for.
+ */
+function disconnectFailure(name: string, { cause }: Outcome): string {
+  if (cause === 'gone') return `Kairos has no record of ${name} to disconnect.`;
+  return `${name} couldn’t be disconnected. Try again in a moment.`;
+}
 
 /**
  * `signed-out` and `unavailable` are the account's; `unconfigured` is a build with no API;
@@ -144,19 +197,34 @@ export function AccountsProvider({ children }: { children: ReactNode }) {
   }, [connections, notices, read, token]);
 
   const act = useCallback(
-    async (id: string, run: (bearer: string) => Promise<boolean>, refused: string) => {
+    async (
+      id: string,
+      run: (bearer: string) => Promise<ActionResult>,
+      say: (outcome: Outcome) => string,
+    ) => {
       const bearer = await token();
       if (bearer === null) return;
       setFailure(null);
       setBusy(id);
       try {
-        if (!(await run(bearer))) setFailure(refused);
-        await read();
+        const result = await run(bearer);
+        // Read before saying anything: a failed sync makes the server write its own verdict on
+        // the connection (#209), and that verdict is the one cause it names outright (#251).
+        const after = await read();
+        if (!result.ok) {
+          setFailure(
+            say({
+              cause: result.cause,
+              detail: result.detail,
+              status: (after ?? connections).find((it) => it.id === id)?.status ?? null,
+            }),
+          );
+        }
       } finally {
         setBusy(null);
       }
     },
-    [read, token],
+    [connections, read, token],
   );
 
   /** What a failure sentence calls the account: its address, or its provider when it has none. */
@@ -176,7 +244,7 @@ export function AccountsProvider({ children }: { children: ReactNode }) {
       act(
         id,
         (bearer) => syncConnection(bearer, id),
-        `${nameOf(id)} didn’t sync. Try again in a moment.`,
+        (outcome) => syncFailure(nameOf(id), outcome),
       ),
     [act, nameOf],
   );
@@ -186,7 +254,7 @@ export function AccountsProvider({ children }: { children: ReactNode }) {
       act(
         id,
         (bearer) => disconnectConnection(bearer, id),
-        `${nameOf(id)} couldn’t be disconnected. Try again in a moment.`,
+        (outcome) => disconnectFailure(nameOf(id), outcome),
       ),
     [act, nameOf],
   );
