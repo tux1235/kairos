@@ -22,6 +22,7 @@ const GOOGLE: AccountConnection = {
   id: 'a1',
   provider: 'google',
   status: 'active',
+  account_email: 'maya@gmail.com',
   created_at: '2026-09-18T10:00:00Z',
 };
 
@@ -52,6 +53,10 @@ const server = {
   syncStatus: 200,
   /** What the list becomes once the browser has been to Google and back. */
   afterConnect: null as AccountConnection[] | null,
+  /** #212: `400` when the server does not recognise the `redirect_to` it was handed. */
+  startStatus: 200,
+  /** The `redirect_to` the app asked the callback to send the browser to (#212). */
+  startedWith: null as string | null,
   requests: [] as string[],
 };
 
@@ -67,6 +72,14 @@ function stubApi() {
         return Response.json({ data: server.connections });
       }
       if (url.pathname === '/v1/connections/google/start') {
+        server.startedWith =
+          (JSON.parse(String(init.body ?? '{}')) as { redirect_to?: string }).redirect_to ?? null;
+        if (server.startStatus !== 200) {
+          return Response.json(
+            { title: 'Invalid redirect', code: 'validation_error' },
+            { status: server.startStatus },
+          );
+        }
         if (server.afterConnect !== null) server.connections = server.afterConnect;
         return Response.json({ data: { url: 'https://accounts.google.test/consent' } });
       }
@@ -101,6 +114,8 @@ beforeEach(() => {
   server.listStatus = 200;
   server.syncStatus = 200;
   server.afterConnect = null;
+  server.startStatus = 200;
+  server.startedWith = null;
   server.requests = [];
   webBrowserState.reset();
   stubApi();
@@ -138,7 +153,7 @@ describe('Settings → Accounts', () => {
     server.listStatus = 200;
     server.connections = [GOOGLE];
     await act(async () => fireEvent.click(button('Try again')));
-    expect(await screen.findByText('Google')).toBeTruthy();
+    expect(await screen.findByText('maya@gmail.com')).toBeTruthy();
   });
 
   it('connects Google through the browser and says so when the account arrives', async () => {
@@ -149,8 +164,48 @@ describe('Settings → Accounts', () => {
 
     expect(webBrowserState.opened[0]?.url).toBe('https://accounts.google.test/consent');
     await waitFor(() => expect(screen.getByText(/Google connected/)).toBeTruthy());
-    // One Google account for now (#211): no second button to overwrite the first with.
-    expect(screen.queryByRole('button', { name: 'Connect Google' })).toBeNull();
+  });
+
+  it('asks the callback to send the browser back to the app, so it closes itself (#212)', async () => {
+    await renderAccounts();
+
+    await act(async () => fireEvent.click(button('Connect Google')));
+
+    // The same deep link handed to `openAuthSessionAsync` — a different one would leave the
+    // browser open on the callback's own JSON, which is the bug this closes.
+    expect(server.startedWith).toMatch(/^kairos:\/\//);
+    expect(webBrowserState.opened[0]?.redirect).toBe(server.startedWith);
+  });
+
+  it('names an account by the address it is signed in as, and offers to add another', async () => {
+    server.connections = [GOOGLE];
+    await renderAccounts();
+
+    expect(screen.getByText('maya@gmail.com')).toBeTruthy();
+    expect(screen.getByText('Google · No calendars yet')).toBeTruthy();
+    expect(button('Add another Google account')).toBeTruthy();
+  });
+
+  it('lists a second Google account beside the first instead of replacing it (#211)', async () => {
+    server.connections = [GOOGLE];
+    server.afterConnect = [GOOGLE, { ...GOOGLE, id: 'a2', account_email: 'maya.work@company.com' }];
+    await renderAccounts();
+
+    await act(async () => fireEvent.click(button('Add another Google account')));
+
+    await waitFor(() => expect(screen.getByText('maya.work@company.com')).toBeTruthy());
+    expect(screen.getByText('maya@gmail.com')).toBeTruthy();
+    // The whole point of the address: two rows whose controls are not two identical names.
+    expect(button('Disconnect maya@gmail.com')).toBeTruthy();
+    expect(button('Disconnect maya.work@company.com')).toBeTruthy();
+  });
+
+  it('renders a connection made before the migration by its provider, not an empty line', async () => {
+    server.connections = [{ ...GOOGLE, account_email: null }];
+    await renderAccounts();
+
+    expect(screen.getByText('Google')).toBeTruthy();
+    expect(screen.getByText('No calendars yet')).toBeTruthy();
   });
 
   it('says nothing when the browser comes back without an account', async () => {
@@ -159,28 +214,55 @@ describe('Settings → Accounts', () => {
     await act(async () => fireEvent.click(button('Connect Google')));
 
     expect(screen.queryByText(/Google connected/)).toBeNull();
+    expect(screen.queryByText(/didn’t finish connecting/)).toBeNull();
     expect(button('Connect Google')).toBeTruthy();
   });
 
-  it('states a failed sync in words', async () => {
+  it('states a connection the callback itself refused, rather than staying silent (NFR-9)', async () => {
+    webBrowserState.answer = {
+      type: 'success',
+      url: 'kairos://settings/accounts?status=failed',
+    };
+    await renderAccounts();
+
+    await act(async () => fireEvent.click(button('Connect Google')));
+
+    expect(
+      screen.getByText('Google didn’t finish connecting. Try again in a moment.'),
+    ).toBeTruthy();
+  });
+
+  it('tells a refused redirect apart from Google being unreachable', async () => {
+    server.startStatus = 400;
+    await renderAccounts();
+
+    await act(async () => fireEvent.click(button('Connect Google')));
+
+    expect(screen.getByText(/doesn’t recognise it/)).toBeTruthy();
+    expect(screen.queryByText(/can’t be reached from Kairos/)).toBeNull();
+    expect(webBrowserState.opened).toEqual([]);
+  });
+
+  it('states a failed sync in words, naming the account it failed on', async () => {
     server.connections = [GOOGLE];
     server.syncStatus = 502;
     await renderAccounts();
 
-    await act(async () => fireEvent.click(button('Sync Google now')));
+    await act(async () => fireEvent.click(button('Sync maya@gmail.com now')));
 
-    expect(screen.getByText('Google didn’t sync. Try again in a moment.')).toBeTruthy();
+    expect(screen.getByText('maya@gmail.com didn’t sync. Try again in a moment.')).toBeTruthy();
   });
 
   it('disconnects only after the sheet is confirmed, and the account leaves the list', async () => {
     server.connections = [GOOGLE];
     await renderAccounts();
 
-    fireEvent.click(button('Disconnect Google'));
+    fireEvent.click(button('Disconnect maya@gmail.com'));
     expect(server.requests).not.toContain('DELETE /v1/connections/a1');
+    // #212 deletes the mirrored calendars — the sheet must not promise they stay.
+    expect(screen.getByText(/the calendars it brought are removed from your board/)).toBeTruthy();
 
-    const confirm = screen.getAllByRole('button', { name: 'Disconnect Google' }).at(-1)!;
-    await act(async () => fireEvent.click(confirm));
+    await act(async () => fireEvent.click(button('Disconnect Google')));
 
     expect(server.requests).toContain('DELETE /v1/connections/a1');
     await waitFor(() => expect(button('Connect Google')).toBeTruthy());

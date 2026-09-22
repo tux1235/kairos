@@ -2,10 +2,11 @@
  * The account's external calendar connections (#165, FR-2) — `/v1/connections*` in
  * `openapi.yaml`, built by #157.
  *
- * **What a connection can say is only what the contract carries:** its provider and a status.
- * Which address it is signed in as (#211), when it last synced, and whether the provider won a
- * conflict (#210) are not on the wire yet, so nothing here pretends to know them. A connection's
- * own calendars do replicate (`calendar.account_connection_id`), which is how Settings names it.
+ * **What a connection can say is only what the contract carries:** its provider, a status, and
+ * since `0008` the address it is signed in as (#211). When it last synced, and whether the
+ * provider won a conflict (#210), are not on the wire, so nothing here pretends to know them. A
+ * connection's own calendars do replicate (`calendar.account_connection_id`), which is the other
+ * half of how Settings names it.
  */
 import { apiFetch } from './auth/api';
 
@@ -17,6 +18,12 @@ export interface AccountConnection {
   id: string;
   provider: 'google' | 'microsoft' | 'caldav';
   status: 'active' | 'reauth_required' | 'revoked' | 'error';
+  /**
+   * The provider account's own address (`0008`, #211) — for Google, its primary calendar's id.
+   * Optional as well as nullable: a row written before `0008` carries `null`, and a server
+   * older than #211 does not send the field at all.
+   */
+  account_email?: string | null;
   created_at: string;
 }
 
@@ -27,7 +34,10 @@ export type ConnectionsResult =
   | { ok: false; reason: 'unavailable' };
 
 export type StartResult =
-  { ok: true; url: string } | { ok: false; reason: 'unconfigured' | 'unavailable' };
+  | { ok: true; url: string }
+  /** The server refused the `redirect_to` we asked it to send the browser back to (#212). */
+  | { ok: false; reason: 'rejected' }
+  | { ok: false; reason: 'unconfigured' | 'unavailable' };
 
 function configured(): boolean {
   return process.env.EXPO_PUBLIC_API_URL !== undefined;
@@ -45,11 +55,27 @@ export async function listConnections(token: string): Promise<ConnectionsResult>
   }
 }
 
-/** The Google consent screen to open. The server answers the browser's return itself. */
-export async function startGoogleConnection(token: string): Promise<StartResult> {
+/**
+ * The Google consent screen to open.
+ *
+ * `redirectTo` is where the callback sends the browser once it is done (#212) — the same deep
+ * link the caller hands `openAuthSessionAsync`, so the in-app browser closes itself instead of
+ * leaving the person looking at raw JSON. The server checks it against its own allow-list and
+ * answers `400` for anything else; that is a build talking to a server that does not know this
+ * app's scheme, not an outage, so it gets its own reason rather than "Google can't be reached".
+ */
+export async function startGoogleConnection(
+  token: string,
+  redirectTo: string,
+): Promise<StartResult> {
   if (!configured()) return { ok: false, reason: 'unconfigured' };
   try {
-    const response = await apiFetch('/v1/connections/google/start', token, { method: 'POST' });
+    const response = await apiFetch('/v1/connections/google/start', token, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ redirect_to: redirectTo }),
+    });
+    if (response.status === 400) return { ok: false, reason: 'rejected' };
     if (!response.ok) return { ok: false, reason: 'unavailable' };
     const body = (await response.json()) as { data: { url: string } };
     return { ok: true, url: body.data.url };

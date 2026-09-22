@@ -707,6 +707,45 @@ ends `It cannot be undone.` There is no undo: the confirmation is the protection
 strip would have to hold 46 deletions against a sync queue that has already sent them. Afterwards
 the shell strip says `Deleted 46 events.` in the quiet configuration.
 
+### AccountList and DisconnectSheet
+
+**A row leads with the address the account is signed in as**, not with its provider (#211/#237).
+Two Google accounts drawn as `Google` and `Google` name neither, and telling them apart is the
+whole reason the address reached the client. So the heading is `maya@gmail.com`, and the provider
+folds into the muted reading below it as the first of the things the account brings, on the same
+`·` the calendars already use: `Google · Work · Birthdays`. The provider is still stated — a
+person has to know what kind of account it is, and NFR-6 forbids leaning on anything a colour
+carries alone — it is just no longer the thing doing the distinguishing.
+
+**A connection with no address falls back to its provider and drops it from the reading**, which
+is exactly the row this was before the address existed: `Google` over `Work · Birthdays`. That is
+the pre-`0008` row and the provider that gives no address of its own (#158), and neither should
+render a blank line where a name goes. An account with nothing yet reads `Google · No calendars
+yet`.
+
+**A failed account replaces the reading, not the heading.** The address stays where it is and the
+muted line becomes `Sign in again to keep syncing` or `Last sync failed` in danger ink, with the
+controls changing to the way out. What went wrong is the thing that changed, so it is the thing
+that moves.
+
+**Every control names its account by that same address** — `Disconnect maya@gmail.com` to a
+screen reader, `Disconnect` on screen. Two rows of identically-named buttons is the failure this
+is written against, and it is the one a screen reader hits hardest.
+
+**`Add another Google account` is `quiet`; the first `Connect Google` is loaded.** With nothing
+connected, connecting is the screen's only work and takes the loaded member. With an account
+already listed, the screen's work is the accounts above it, and a second loaded button would
+argue with them for the same weight. The lead sentence explaining what connecting Google is for
+goes at the same time: it is an answer to a question only the empty screen asks.
+
+**`DisconnectSheet` names the provider in its title and the account in its sentence.** A long
+address in a 22px title wraps or truncates, and truncating the one word saying which account is
+going is the worst place in the sheet to lose it; the sentence has the room. The sentence says
+the calendars are **removed from the board**, because #212 made disconnecting delete them rather
+than leave them unsynced — the sentence that promised they would stay was written before the
+server stopped keeping them, and a promise about losing events off the board is the part a reader
+is actually weighing.
+
 ### Notice
 
 A strip that says what just happened and offers the one action that answers it: a sentence, a

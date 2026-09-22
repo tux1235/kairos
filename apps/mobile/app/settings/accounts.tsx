@@ -14,9 +14,13 @@ import { SettingsPage, settingsStyles } from '../../src/settings-page';
  * be read each get a sentence of their own, because an empty list would read as "you have no
  * accounts" in all three — the silent failure NFR-9 exists to forbid.
  *
- * **`Connect Google` is offered once.** The server keeps one Google connection per person and a
- * second would overwrite the first (#211), so while one is connected the button is not there to
- * be pressed into that. Outlook and iCloud are not drawn at all until something stands behind them.
+ * **A second Google account is offered, not prevented.** It used to be: the server kept one
+ * connection per person and a second overwrote the first, so the button was hidden while one was
+ * connected. #211 made a second account a second connection, and the rows name themselves by
+ * address, so the reason to hide it is gone — what changes with one already connected is the
+ * reading, which stops explaining what connecting Google is for and offers to add another, and
+ * the weight, which steps down to `quiet` because the screen's primary work is now the accounts
+ * above it. Outlook and iCloud are not drawn at all until something stands behind them.
  */
 export default function AccountsSettings() {
   const colour = useColour();
@@ -34,6 +38,7 @@ export default function AccountsSettings() {
         <DisconnectSheet
           visible={disconnectingAccount !== null}
           provider={disconnectingAccount?.provider ?? 'google'}
+          email={disconnectingAccount?.email ?? null}
           onConfirm={() => {
             if (disconnecting !== null) void accounts.disconnect(disconnecting);
             setDisconnecting(null);
@@ -92,25 +97,26 @@ export default function AccountsSettings() {
               {accounts.failure}
             </Text>
           ) : null}
-          {!hasGoogle ? (
-            <View
-              style={[
-                settingsStyles.group,
-                accounts.accounts.length > 0 && { borderTopColor: colour.border },
-              ]}
-            >
+          <View
+            style={[
+              settingsStyles.group,
+              accounts.accounts.length > 0 && { borderTopColor: colour.border },
+            ]}
+          >
+            {!hasGoogle ? (
               <Text variant="body" tone="muted" style={settingsStyles.lead}>
                 Your Google calendars, merged into this board. Changes go both ways.
               </Text>
-              <View style={settingsStyles.actions}>
-                <Button
-                  label="Connect Google"
-                  disabled={accounts.busy === 'connect'}
-                  onPress={() => void accounts.connectGoogle()}
-                />
-              </View>
+            ) : null}
+            <View style={settingsStyles.actions}>
+              <Button
+                label={hasGoogle ? 'Add another Google account' : 'Connect Google'}
+                variant={hasGoogle ? 'quiet' : undefined}
+                disabled={accounts.busy === 'connect'}
+                onPress={() => void accounts.connectGoogle()}
+              />
             </View>
-          ) : null}
+          </View>
         </>
       ) : null}
     </SettingsPage>
