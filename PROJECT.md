@@ -8,446 +8,133 @@
 > **It records _state_, not history.** Git holds the history. **Do not add a session block on
 > top — edit the sections below to say what is true now**, and delete a section the moment it
 > stops being true. Everything above `# Reference` stays under ~150 lines (CLAUDE.md §0).
-> Last pruned: 2026-09-18 (still over the ~150-line budget — a real prune is due).
+> Last pruned: **2026-09-22** — 453 lines down to this. The P2 narrative, the closed P2
+> device-pass checklist and the per-PR history came out; all of it is in git.
 
 ---
 
 ## Current phase
 
-**P3 — External calendars** (SSD §10), **started 2026-09-16**, signed off by all three developers.
-
-**P2 exit is met** (owner, 2026-09-16): the dogfood week ran on both builds (Android and iOS), and
-every feature merged since was tested on an Android dev build. The device pass is clean — run 6 closed
-the last boxes, including the two-phone checks and the refused-connection notice (checklist in
-Reference). The P2 story is in git history and in the per-PR descriptions; it is pruned from here.
+**P3 — External calendars** (SSD §10), **started 2026-09-16**, signed off by all three.
+**P2 exit was met 2026-09-16** (owner): dogfood week on both builds, device pass clean.
 
 **P3 exit** (SSD §10): a user with Google, Outlook and iCloud accounts sees one coherent merged
-calendar, edits propagate both ways within 60 seconds, and a two-week soak test shows no duplicate
-or lost events. Per SSD §10 P3 and ADR-005/006, the phase also carries FR-10 (ICS import/export
-and feed subscription), FR-8 (iTIP invitations) and FR-13 (calendar/event colour and tags).
+calendar, edits propagate both ways within 60 seconds, and a two-week soak shows no duplicate or
+lost events. The phase also carries FR-10 (ICS import/export and feeds), FR-8 (iTIP) and FR-13
+(colour and tags), per ADR-005/006.
 
-**Builds.** Android: `development` build `c472057c` (2026-09-19, at `eb5791d` — the first with
-#72's three file modules; dev client, JS from Metro on this PC; reload to pick up `main`). Installed
-on `kairos-pixel-7` only — **the phone still has `49d11fd3`, which crashes into `Cannot find native
-module 'ExpoDocumentPicker'` on today's `main`; install `c472057c` on it first** (EAS build page). iOS: TestFlight build 13 (`0848f658`, at `82d7f66`) predates the demo-calendar
-removal, the boxed text fields, Clear calendar, the year wheel and Change password — **the next iOS
-build waits until more P3 features have landed** (owner, 2026-09-16; #163).
+**Migrations.** Everything through **`0009` is applied live**; `migrate:status` reports nothing
+pending. `0008`/`0009` went live 2026-09-21 (owner).
 
-**Carried over from P2 (none gated the exit):** ADR-002's amendment (the store/AsyncStorage split,
-#69) is proposed, not signed. Every migration through `0005` is recorded in `schema_migrations`
-(#162's backfill, 2026-09-17), `0006` with them since 2026-09-18, and `0007` applied live the same day (owner, during #165's device
-pass), and **`0008`/`0009` applied live 2026-09-21** (owner, during #72's attempted pass);
-`migrate:status` reports nothing pending, so there should be no drift. Applying `0008`
-reintroduced the duplicate connection it was written to prevent — **#233, fixed in code
-2026-09-22** (no new migration: `upsertGoogleConnection` now finds and backfills a lone
-pre-`0008` NULL-`account_email` row on reconnect instead of only matching by email).
+**Builds.** Android `development` build **`c472057c`** (2026-09-19, at `eb5791d`) — dev client,
+JS from Metro, so a reload picks up `main`. **Installed on `kairos-pixel-7` only. The phone still
+has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
+'ExpoDocumentPicker'` — install `c472057c` before using it.** iOS: TestFlight build 13
+(`0848f658`) is far behind; the next iOS build waits for more P3 features (#163).
 
 ---
 
 ## Where each stream stands
 
-| Stream     | Owner | Status                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | Blocked by                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ---------- | ----- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | Dev A | **P2 done.** Six views, editor, search, reminders and alarm, settings (incl. Clear calendar), offline and sync, auth (link, code, Google, password), through Impeccable (DESIGN.md). **P3: #164 closed 2026-09-18** — FR-13 whole: per-calendar colour and visibility, the Settings split into four sections, and per-event colour and tags in the editor, the views, search and sync. **#165 in progress:** the conflict strip, and Settings → Accounts (connect Google, sync now, disconnect, each account's state, a failed one named on the index) are built, and its device pass passed 2026-09-18 except for pushing to Google (#215) — **retested live 2026-09-19 on `kairos-pixel-7` after #221 and passed**: a Kairos edit reached Google after `Sync now`, `Sync now` no longer reports a failure, and a read-only (Gmail/birthday) event did not block the rest. **The NFR-9 provider-win notice is built, 2026-09-21** — the client mirrors `0009`'s `sync_conflict`, reads it off the existing `owned_calendar` stream, and states it in `Notice`'s `quiet` configuration behind a write failure and ahead of `say`; "seen" is a device-local watermark, which ADR-012 leaves to the client. NFR-9's superseded-pending-change half stays unbuilt and named, per ADR-012 decision 4. A failed account, a second Google account, and the connect/disconnect flow finishing on its own are unblocked too (#209/#211/#212, merged 2026-09-21) — nothing left on Dev B's side for #165, and everything remaining on it is a device pass gated on `0008`/`0009` being applied live. **#72 closed 2026-09-21** (import/export in Settings → Calendar, merged as #224) — **its device pass passed in full** on dev build `c472057c`: export, import, recurrence, reminders, a DST-crossing series, a malformed `VEVENT` skipped with its reason, and an unreachable server stated in place. Occurrence-level change is not carried and is stated before it happens (#205/#223, Dev B); iOS unverified (#163). **#236 built and merged 2026-09-21** (ADR-013): creating a calendar and choosing an event's, FR-2's missing half — the pass that went looking for it found the app could do neither. Its other side is **#239** — a calendar still cannot be deleted, which needs a product decision about the events inside before it can be built. **#237 closed 2026-09-22** — the client halves of #211/#212 are wired: `startGoogleConnection` sends `redirect_to` so the in-app browser closes itself, a refused redirect is told apart from an outage, `?status=failed` is stated instead of passing in silence, and every row and control names its account by `account_email` (falling back to the provider where there is none). The one-Google-account guard is lifted — #211 made a second account a second connection, so the reason to hide the button was gone. It also corrected `DisconnectSheet`, which still promised the mirrored calendars would stay on the board after #212 made disconnect delete them. **Its device pass passed 2026-09-22** (#248 and #252 found alongside). **#244 closed 2026-09-22** — the uncaught `refresh()` that exited the mobile suite 1 with every test passing; both call sites now swallow a read the database refused, with a deterministic regression test. **Open on this stream: #239.**                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   | **#153 is done** — the four ADR-008 client criteria merged (#184, #185, #186 and the "This event" override), and the two-phone check passed on 2026-09-17 (an Android phone and a `kairos-pixel-7` emulator, one account). **#164's device pass passed on both devices, 2026-09-18** (owner; phone + `kairos-pixel-7`, one account). It found one bug, fixed in #202: colour and tags synced and showed in the editor on both devices, but the board drew every event in its calendar's colour — `toStoredEvent` read the calendar's into `colour` instead of letting an own colour replace it, against the `ownColour ?? calendarColour` the editor and the local store both keep. Apple Sign-In has a declared capability and no handler. |
-| Platform   | Dev B | **P2 done.** Schema `0001`–`0007` live with RLS; PowerSync live over WebSocket; `/v1/me`; ICS codecs and endpoints (#61, #70); `has_password()` (`0004`, live 2026-09-16). `0005` (alerts/alarm) applied by Dev A 2026-09-17 ([PR #178](https://github.com/tux1235/kairos/pull/178)); `0006` (`uid`/`colour`/`tags`, ADR-009/ADR-010) applied by Dev A 2026-09-18 ([PR #198](https://github.com/tux1235/kairos/pull/198), #189 — merged with no review recorded on the PR, see Open decisions); `0007` (Google connection sync state, #157, [PR #203](https://github.com/tux1235/kairos/pull/203)) applied by Dev A 2026-09-18 during #165's device pass; `migrate:status` reports nothing pending. [PR #197](https://github.com/tux1235/kairos/pull/197) (alerts/alarm REST wiring + VALARM round-trip) merged 2026-09-18, also with no review recorded. **#157 (Google Calendar two-way sync) — the OAuth-app/test-account blocker is gone.** Split three ways mirroring the ADR-008 lineage: **`0007_google_connection.sql`** ([PR #203](https://github.com/tux1235/kairos/pull/203)) and the **`/v1/connections*` contract** ([PR #204](https://github.com/tux1235/kairos/pull/204)) are both merged; [PR #206](https://github.com/tux1235/kairos/pull/206) (OAuth flow, token encryption, `google-client.ts`, `google-sync.ts`'s pull/push, `sync-loop.ts`'s interval loop) is merged too (2026-09-18) — #157's series-masters wiring is on `main`. Series masters only — single-occurrence exceptions counted and left alone, split to **#205**. `google-client.ts`'s first live run (2026-09-18): connect and pull work, push fails. **#215 fixed in code 2026-09-18** — `pushed_at` is now seeded right after the first pull so nothing just-pulled bounces straight back, a Gmail-derived/birthday event is skipped instead of refused every sync, and one event's refusal is now logged and skipped rather than throwing and blocking the rest of the calendar (details in Known problems/debt). **Verified against a live account 2026-09-19** (owner, #165's retest on `kairos-pixel-7`): a Kairos edit reached Google, `Sync now` reported no failure, and a read-only event did not block the rest. **The REST-layer `colour`/`tags` gap two sessions found independently today is still open** (Platform's next-issues list). **#209, #210, #211 and #212 merged 2026-09-21** (PRs #227–#230, assistant session, frozen-surface sign-off relayed by the owner — same pattern as #188/#194): a failed sync now sets `reauth_required`/`error` instead of staying silently `active` (#209); a provider win is recorded in a new `sync_conflict` table, replicated via PowerSync, no REST (#210, **ADR-012**); a second Google account creates a second connection instead of overwriting the first, and `AccountConnection` gains `account_email` (#211, migration `0008`); `POST .../google/start` takes `redirect_to` so the phone's in-app browser closes itself, and disconnect now revokes at Google, clears the tokens and deletes the mirrored calendars (#212). **`0008` and `0009` are merged to `main` but not yet applied live** — no Supabase credentials were available in the session that wrote them; `migrate:apply` still needs to run against the real project, the same gap `0007` had before #165's device pass closed it. **Applied live 2026-09-21** (owner, during #72's attempted pass; `migrate:status` reports nothing pending) — applying `0008` surfaced **#233, #234 and #235, all three fixed 2026-09-22** (assistant session, Dev B stream, no contract/migration touched): **#233** — `upsertGoogleConnection` matched `.eq('account_email', …)`, which can never match the NULL a pre-`0008` row still carries, so the first reconnect after the migration duplicated it; it now falls back to the lone legacy NULL-`account_email` row for that provider and backfills it on reconnect instead of inserting a second one (`packages/db/src/supabase-connection-store.ts`). Its own test exposed a second, pre-existing gap in the fake-PostgREST double: `PATCH` ignored `.single()` and always answered with an array, silently breaking any assertion reading `.id` off an updated row — fixed alongside it (`test/helpers/fake-postgrest.ts`). **#234** — the connection endpoints' bare `catch {}` reported a missing column exactly like a real outage; `GET /v1/connections`, `DELETE /v1/connections/:id`, `POST .../:id/sync` and the callback's config-vs-outage split now surface the underlying error's own message. **#235** — a calendar made in Google after connect needed a destructive disconnect/reconnect to appear; `syncOneConnection` now rediscovers and re-mirrors the account's calendars on every sync, not just at connect (a `discoverCalendars` flag, default `true`; `false` only on the callback's own call, which just discovered them a few lines up), wired into the manual "Sync now" route. **`sync-loop.ts`'s own separate 30-second interval implementation does not call it yet** — a periodic rediscovery there is a real Google-quota cost this session didn't decide to spend, left open and named rather than guessed at (CLAUDE.md §4/§6). 2 new tests (`packages/db` +1, `services/api` +1); full `test`/`typecheck`/`lint`/`format` green on both packages. | Branch protection needs a paid GitHub plan; the Google Cloud project may move to a company account (a migration, not a blocker). #157's three PRs (#203, #204, #206) are merged, and its first live run (2026-09-18, #165's device pass) showed connect and pull working and push failing (#215, fixed in code the same day and verified live 2026-09-19). **#209–#235 are all closed** (2026-09-21/22) — nothing left blocking #165's device pass on Dev B's side; #157's own remaining gap is still single-occurrence exceptions (#205, needs its own `event_exception` data layer).                                                                                                                                                      |
-| Scheduling | Dev C | **P2 done**, test-first and fully covered: conflict detection, free/busy, the FR-12 parser. `detectConflicts` surfaces in P3 (conflict banners), `computeBusyIntervals` feeds the solver in P4 (#31). **P3 backlog merged 2026-09-17:** ADR-008 in `openapi.yaml` (#172, alerts/alarm, `EventOverride`, the all-day rule); free/busy reads `busyStatus`, all-day included (#173); ADR-009 and `groupByUid`, UID as the cross-provider identity (#174); `detectSeriesConflicts`, RRULE-aware conflicts for #165's banners (#175); ADR-010's `colour`/`tags` on `Event`/`EventInput`/`EventPatch`, `EventOverride` untouched (#188, [PR #194](https://github.com/tux1235/kairos/pull/194)) — #189 (Dev B) merged on top of it; #164 (Dev A) closed 2026-09-18, using both.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 | Nothing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-
-**Dev A = `matija-tusek`, Dev B = `marko-majstorovic`, Dev C = `ercegbojega`** (added as a
-collaborator on `tux1235/kairos`, 2026-09-16). **`tux1235`, the repo owner, is Dev A too** — the
-same person as `matija-tusek` (owner, 2026-09-17), so a review from either account is Dev A's
-signature. Before this, Dev C had no GitHub account and the
-owner signed frozen-surface changes in person, recorded in the PR by hand (as #57 and #146 do) —
-that history stands; #151 onward should show Dev C's own review on the PR instead. **#172 did
-not quite:** Dev B's sign-off was relayed by Dev A, not given as a GitHub review (recorded on the PR).
-**#194 (#188) further from the pattern:** both Dev A's and Dev B's sign-off were relayed by the
-owner in the assistant session and merged by the owner by hand — neither is a GitHub review, and
-no sign-off comment landed on the PR itself (the harness refused to post one as a self-approval
-risk). It also merged as a merge commit, not the squash the conventions call for — one more thing
-to watch for on a manual merge. Worth a real review from both on the next frozen-surface PR.
+| Stream     | Dev | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ---------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | A   | **P2 done.** P3: **#164** (FR-13 colour/tags), **#72** (ICS import/export), **#236** (create a calendar, choose an event's), **#237** (`redirect_to` + `account_email` wired) and **#244** (uncaught `refresh()`) are all closed, and **#236's and #237's device passes passed 2026-09-22**. **#165 is the only P3 issue still open on this stream, and it is open on one thing: #253.** Everything else in it — Accounts, connect and disconnect, each account's sync state, a failed account, two accounts told apart, the clash strip — passed on hardware. |
+| Platform   | B   | **P2 done.** `0001`–`0009` live with RLS; PowerSync over WebSocket; `/v1/me`; ICS endpoints. **#157's series-master sync is on `main`** and verified against a live account. **#209–#212** (failed-sync state, provider-win recording, second Google account + `0008`, `redirect_to` + destructive disconnect) and **#233–#235** (duplicate connections, unmasked errors, calendar rediscovery) are all closed. **#253 is new, and is what #165 waits on.**                                                                                                    |
+| Scheduling | C   | **P2 done**, test-first and fully covered. P3 backlog merged 2026-09-17: ADR-008 wire semantics (#172), free/busy `busyStatus` (#173), ADR-009 `groupByUid` (#174), RRULE-aware `detectSeriesConflicts` (#175), ADR-010 `colour`/`tags` (#188). **Nothing open.** `computeBusyIntervals` feeds the solver at P4 (#31).                                                                                                                                                                                                                                         |
 
 ---
 
 ## Next 3 issues per stream (ordered — start at the top)
 
-_All on GitHub (`phase:P3`, one `stream:` label each), created 2026-09-16._
-
 **Client (Dev A)**
 
-~~**#164**~~ **closed 2026-09-18** — FR-13's per-calendar and per-event colour and tags, verified
-on two devices (phone + `kairos-pixel-7`, one account). Its last criterion, colour mapped to each
-provider's own (ADR-010 decision 4), is **carried to #157 and #158** and recorded on both: there is
-no provider connected to map to yet. `packages/db`'s `EventStore` still has no `colour`/`tags` on
-the REST side (found independently by two sessions 2026-09-18; PROJECT.md's debt register).
+1. **#251** — the client drops #234's error `detail` and tells people to retry a failure that
+   retrying cannot fix. NFR-9, small, and proven on hardware.
+2. **#248** — a new event's `Calendar` row reads `Default` and names nothing.
+3. **#250** — two calendars with the same name read identically, including to a screen reader.
 
-**The device pass ran on 2026-09-22** (emulator `kairos-pixel-7`, dev build off `main` at
-`7234911`, `services/api` in the owner's window, two live Google accounts). **#236, #237 and
-#165's remaining checks all ran.** Everything #237 and #236 shipped passed on hardware; #165
-passed every check but one, and that one is a real defect (#253).
-
-**Passed:** the in-app browser closes itself after consent and the app states
-"Google connected" (#212); `redirect_to` is accepted — a dev build's `Linking.createURL` resolves
-to `kairos://<metro-host>/...` and clears the server's `kairos://` allow-list; every row and
-control names its account by address, including with **two accounts connected side by side**
-(`tuxotrik@gmail.com` and `matijat2004@gmail.com`, #211/#237); `DisconnectSheet`'s corrected
-sentence is live and true; a reconnect does not duplicate the connection (#233); a failed sync is
-stated in danger ink and in words, never silently (#209); the clash strip reads
-"Overlaps Book club evening, 09:00 – 09:30." (#165/#156); and all five of #236's criteria —
-creating a calendar, surviving a restart, naming and changing an event's calendar, a deliberate
-name-ordered default, and read-only mirrored calendars kept out of the picker.
-
-**Failed: the provider-win notice (#253).** Editing one event in Kairos and the same event in
-Google, then syncing, ends with the provider's version on the board and **no `sync_conflict` row
-and nothing said**. The cause is not the client half, which is built and unit-tested:
-`syncOneConnection` pulls before it pushes, so the pull overwrites the local row before
-`pushCalendar`'s 412 handler — the only caller of `recordProviderWon` — can see a clash. #165's
-"a provider that wins a conflict is stated" criterion is therefore **not met in practice**, and
-#165 stays open on that alone.
-
-**Found on the way:** #248 (a new event's `Calendar` row says `Default` and names nothing),
-#250 (two calendars with the same name are indistinguishable — a normal two-account case, not
-leftover state), #251 (the client drops the server's `detail` from #234 and offers a retry that
-cannot fix a token failure — this is the question PROJECT.md left open for this pass, and the
-answer is that it shows it nowhere), #252 (the board can keep an event's old calendar colour
-after a move until a restart; intermittent, 1 in 4). **#249 was filed and closed the same day** —
-three calendars looked stranded by a vanished connection, and connecting the second account
-revealed the connection was a pre-`0008` row with a NULL `account_email` that #233's fallback
-then backfilled. **#246 was closed as a duplicate of #220**, which was already open for the same
-`updated_at` millisecond flake.
-
-**Reading the device's own SQLite is the way to settle these** — `adb exec-out run-as
-app.kairos.client cat databases/kairos.sqlite`, **and its `-wal` alongside it**, or the copy reads
-minutes stale and invents bugs that are not there (it did, twice, during this pass).
-
-Setup, corrected: `emulator -avd kairos-pixel-7 -no-boot-anim` (**`-scale` is ignored from
-emulator v31 on**, and `adb shell wm size` resizes the _guest_, not the host window — shrink the
-window in the AVD's own `config.ini`: `hw.lcd.width=432`, `hw.lcd.height=960`,
-`hw.lcd.density=168`, then cold-boot with `-no-snapshot-load`), `adb reverse` 8081 and 3001,
-`pnpm --filter @kairos/mobile dev`,
-and `services/api` in the owner's own window with `start`. **That window needs all six env vars**
-— `SUPABASE_URL`, `SUPABASE_ANON_KEY`, the three `GOOGLE_OAUTH_*`, and
-`KAIROS_TOKEN_ENCRYPTION_KEY`; a missing `GOOGLE_OAUTH_*` reads as "Google can't be reached" and a
-missing anything else as "Kairos can't reach your accounts", neither of which names the cause —
-**#234, the server side fixed 2026-09-22**: the connection endpoints now put the real cause in the
-response's `detail` (a missing `KAIROS_TOKEN_ENCRYPTION_KEY` now says so by name, and a thrown
-error's own message rides along instead of a fixed "Database unavailable" string). Whether the
-client shows that `detail` anywhere is Dev A's — still worth a look next device pass.
-
-~~**#72**~~ **closed 2026-09-21** — FR-10's client half, and the first P3 client issue to pass a
-device pass end to end. Settings → Calendar's `Import a file` / `Export a calendar` went through
-`TransferSheet`: the export is a well-formed `.ics` (CRLF, `TZID` per `DTSTART`/`DTEND`, `RRULE`,
-a `VALARM` per alert), recurrence and reminders both survive the round trip, a September weekly
-series still draws at its local time in November (Europe/Zagreb turns 2026-10-25), a malformed
-`VEVENT` is skipped with its own reason while the rest of the file imports, a calendar with no
-events says so, and an unreachable server is stated inside the sheet rather than on a new surface.
-**What it does not carry is occurrence-level change** — an export writes series masters only
-(**#205**) and an import reads neither `EXDATE` nor `RECURRENCE-ID` and dedups by nothing
-(**#223**), so re-importing into a calendar duplicates it. Both are Dev B's, both were stated to
-the user before the transfer, and that warn-and-go-on rule is the owner's call of 2026-09-19 — the
-warnings come out when #205/#223 land. **Unverified on iOS** (#163): the share sheet opens as the
-transfer sheet closes.
-**The emulator cannot complete a round trip unaided** — its share sheet offers only Drive. Bridge
-it: `adb exec-out run-as app.kairos.client cat cache/<Name>.ics > out.ics`, then `adb push out.ics
-/sdcard/Download/`. Use `exec-out`, **not** `adb shell cat`, which inserts CR and breaks RFC
-5545's CRLF; from Git Bash prefix the push with `MSYS_NO_PATHCONV=1` or the `/sdcard` path is
-rewritten. The same trick hands the app a deliberately malformed file, which is the only way to
-check the skip path by hand.
-
-1. **#165** — multi-account UI, sync status, conflict banners. **Everything buildable is merged**
-   (the conflict strip; Settings → Accounts; Google connect, pull, Disconnect, and push retested
-   live 2026-09-19 after #221) — **and the NFR-9 provider-win notice with it, 2026-09-21**: the
-   client mirrors `0009`'s `sync_conflict`, reads it off the existing `owned_calendar` stream
-   (`sync/conflict-store.ts`), and `NoticeHost` states "Your change to “X” was replaced by the
-   provider’s version" in `Notice`'s existing `quiet` configuration — third in the one slot,
-   behind a write failure and ahead of `say`. "Seen" is a **device-local watermark**
-   (`provider-wins.ts`, `kairos.provider-wins.v1`), which ADR-012 leaves to the client on
-   purpose; a device with no watermark takes one from the clock and says nothing, so a fresh
-   sign-in does not open on months of conflicts another phone already read. 28 tests.
-   **NFR-9's other half — a superseded pending change — is deliberately not built**: ADR-012
-   decision 4 records that nothing in the sync engine detects it, and inventing a detector is
-   scope this issue did not ask for (CLAUDE.md §4). Say so rather than tick it.
-   **The device pass ran 2026-09-22 and #165 is down to one thing.** A failed account (#209), two
-   Google accounts (#211), the browser closing by itself (#212) and the clash strip all passed on
-   hardware. **The provider-win notice did not fire and cannot** — see #253: the notice's client
-   half is correct and is simply never given a row, because `syncOneConnection` pulls before it
-   pushes and only `pushCalendar`'s 412 path calls `recordProviderWon`. #165 should not close
-   until #253 does. (The Google test account is set to GMT — a time two hours out is that, not a
-   bug.)
-2. **#236** — **built and merged 2026-09-21.** FR-2's missing half, found when #72's pass had
-   nowhere to import to: the app could neither create a calendar nor say which one an event was
-   in (every event went to `SELECT id FROM calendar ORDER BY id LIMIT 1`). **ADR-013** records the
-   scope decision — the owner took it as a spec gap, not a bug — and SSD §5.1's FR-2 is amended in
-   the same PR. Settings → Calendar gains `New calendar` (name and colour in one sheet); the
-   editor gains a `Calendar` row above `Colour`, offering writable calendars only. No endpoint, no
-   migration, no contract change: the upload connector is table-agnostic and `calendar_all_own`
-   already admits an owner's insert. It also fixed two silent losses on the way — `saveSyncedEvent`
-   never wrote `calendar_id` on an update (so a move would have done nothing; now written only
-   when the event names a calendar, keeping #179's protection), and `defaultCalendarId` now orders
-   by name and skips read-only calendars. **Its device pass passed on 2026-09-22**, all five
-   criteria: a calendar created with a name and colour survived a restart, the editor names and
-   changes an event's calendar, an untouched new event landed in the alphabetically-first
-   _writable_ calendar (so the new ordering is live), and the two read-only Google mirrors were
-   kept out of the picker. Two findings came with it — **#248** (a new event's row reads `Default`
-   and names nothing, and the picker highlights no row until one is chosen) and **#252** (the
-   board kept the old calendar's colour after a move until a restart; 1 in 4, storage was correct
-   throughout).
-3. ~~**#237**~~ **closed 2026-09-22** — the client halves of #211/#212. `startGoogleConnection`
-   now posts `redirect_to` (the same deep link handed to `openAuthSessionAsync`), so the callback
-   302s the in-app browser home and it closes itself; a `400` on that redirect is told apart from
-   an outage, because a server that does not know this build's scheme is not Google being
-   unreachable; and `?status=failed` on the way back is stated rather than passing in silence,
-   which the old code could not do — it could not tell a refusal from someone closing the browser,
-   and said so in its own comment. Every row and control names its account by `account_email`
-   (`accountName`, falling back to the provider on a pre-`0008` row or a provider that gives none
-   — #158), which is the whole point of the field. **The one-Google-account guard is lifted**: it
-   existed because a second connection used to overwrite the first, and #211 ended that, so
-   `Add another Google account` is offered as a `quiet` control beside the accounts already
-   listed. Through Impeccable per CLAUDE.md §5; `DESIGN.md` gains the `AccountList` section it
-   never had. **It also corrected a false sentence**: `DisconnectSheet` promised the mirrored
-   calendars would stay on the board, which stopped being true when #212's server half made
-   disconnect call `deleteConnectionCalendars`. 11 new tests. **Its device pass passed in full on 2026-09-22**, on the same screen as #236's and
-   #165's: the in-app browser closed itself and the app said "Google connected", a second Google
-   account connected beside the first and the two rows are told apart by their addresses, every
-   control's accessible name carries its account (`Sync matijat2004@gmail.com now`), and the
-   corrected `DisconnectSheet` sentence is on screen and true.
-4. ~~**#244**~~ **closed 2026-09-22** — the uncaught `refresh()`. Both call sites that start it
-   could not await it (`db.onChange`, and the `.then(refresh)` after the reminder handover, whose
-   `.catch` guarded only `moveLocalReminders`), so a rejection from any of its reads escaped the
-   process. Both now go through one `start()` that swallows, for the reason the file already gave
-   for `unseenWins`: the rows are durable and the next change asks again. A genuine read failure is
-   swallowed with it and that is recorded, not glossed — stating one needs the fourth
-   `NoticeSource` the same function already named and deferred, and an unhandled rejection was
-   never telling anybody anyway. The regression test forces a read to refuse rather than racing a
-   teardown, so it is deterministic. **10 consecutive suite runs exit 0**, which is the criterion,
-   since every test passed on the failing runs and only the exit status showed it.
-5. **#239** — a calendar can be made but not deleted (#236's other side, found the moment the
-   first throwaway calendar existed). **Blocked on a product decision**, not on code: what happens
-   to the events inside — refuse while it holds any, delete them with it naming the count the way
-   `ClearCalendarSheet` does, or move them to another calendar chosen in the same sheet. A
-   mirrored calendar probably should not be deletable locally at all (it would resurrect on the
-   next connect, or diverge — #235/#212). ADR-013 named the gap deliberately rather than
-   inventing an answer (CLAUDE.md §4).
-6. **#241** — **a spec question, not client work yet**, found closing #72: both halves of FR-10 go
-   through `services/api`, so import and export are the one part of the app that needs the
-   network — and NFR-2 says "every read and write works with the network disabled". Nothing is
-   broken (the failure is graceful and says so), but it is an unstated exception. Three options
-   on the issue: carve FR-10 out of NFR-2 and say why, move the codecs somewhere the client can
-   reach offline, or export offline and leave import on the server. **All three developers**, then
-   an ADR.
-7. **#163** — the iOS build and device pass; Sign in with Apple is decided there. Now worth doing:
-   one iOS build carries #164, #165, #72 and #236 together.
-
-**From the 2026-09-22 device pass, in the order they are worth taking:** **#251** (the client
-shows none of #234's `detail`, and tells people to retry a failure retrying cannot fix — NFR-9,
-and small), **#248** (a new event's calendar is never named), **#250** (two same-named calendars
-read identically, including to a screen reader), **#252** (the intermittent stale colour — wants a
-failing test before a fix). **#253 is Dev B's** and is what #165 is now waiting on.
+Then: **#252** (intermittent stale colour after a calendar move — wants a failing test first),
+**#239** (blocked on the product decision below), **#241** (needs all three), **#163** (the iOS
+build and pass; one build would carry #164, #165, #72 and #236 together).
 
 **Platform (Dev B)**
 
-1. **#157** — Google two-way sync. **Series masters built 2026-09-18**, split three ways (the
-   ADR-008 lineage's own pattern): **`0007_google_connection.sql`** ([PR #203](https://github.com/tux1235/kairos/pull/203) —
-   `provider_calendar_id`/`sync_token`/`pushed_at` on `calendar`, `provider_event_id` on `event`)
-   and the **`/v1/connections*` contract** ([PR #204](https://github.com/tux1235/kairos/pull/204))
-   are both merged; [PR #206](https://github.com/tux1235/kairos/pull/206) (OAuth connect flow,
-   encrypted token storage, `google-client.ts`, `google-sync.ts`'s pull/push, `sync-loop.ts`'s
-   interval loop) is merged (2026-09-18). **Single-occurrence exceptions are
-   out of scope here** — counted and left alone, split to **#205**, which needs its own
-   `event_exception` data layer first (the same gap #159's override half already hit).
-   **First live run 2026-09-18 (#165's device pass):** connect and pull work on a real account;
-   push never succeeded (**#215, fixed in code 2026-09-18**, same session): `pushCalendar` now
-   seeds `calendar.pushed_at` right after the first pull, before ever pushing, so a calendar's
-   very first sync patches nothing back to Google; `pullCalendar` returns the `provider_event_id`s
-   of any master Google marks `eventType: 'fromGmail'`/`'birthday'` (`isReadOnlyForApps`,
-   `google-client.ts`'s `GoogleEvent.eventType`) and `pushCalendar` skips them outright instead of
-   attempting and refusing every sync; and a refusal for any other event is now caught per event,
-   logged (`console.error`, event id + Google's error) and counted (`PushSummary.failed`) rather
-   than thrown, so it no longer blocks every other event in the calendar or leaves `pushed_at`
-   stuck replaying the same failure forever. `services/api`'s manual sync route and `sync-loop.ts`
-   both thread the pull's read-only set into the push and log a non-zero `failed` count. New
-   regression test in `services/api/test/connections.test.ts` reproduces the exact device-pass
-   shape (a calendar with one pre-existing Google event, first connect). **Verified against a
-   live account 2026-09-19** (#165's retest: the edit reached Google, no failure reported, a
-   read-only event did not block the rest). **Known gap, stated not silent:** the read-only skip is only as good as the
-   ids `pullCalendar` saw in the _same_ sync cycle — an `eventType` isn't persisted anywhere
-   (no schema change), so a `fromGmail`/`birthday` event edited in Kairos on a sync where Google's
-   incremental page didn't return it again would still be attempted and refused once more; the
-   per-event catch means that refusal is logged and skipped, not blocking, but not silently
-   prevented either. Persisting `eventType` needs a `packages/db` migration — CLAUDE.md §2 sign-off,
-   not done here. `uid` still has no index — fine for #157's own per-calendar
-   lookups (it scans one calendar's already-fetched rows, not a global query), but worth revisiting
-   if a future cross-calendar dedup needs one.
-2. **#205**, and **#223** with it — the two halves of "an occurrence changed one at a time
-   survives a transfer", both re-confirmed live by **#72's device pass, 2026-09-21**: an exported
-   `.ics` contained no `RECURRENCE-ID` and no `EXDATE` at all, and re-importing it duplicated
-   every event. **#72 shipped and closed around this**, stating each loss before it happens (the
-   owner's warn-and-go-on call of 2026-09-19) — `apps/mobile/src/ics-transfer.ts`'s
-   `exportLosses`/`importLosses` and `TransferSheet`'s sentences come out when these land, and
-   not before. #205 is the data layer (store + REST) #157's exceptions and #159's
-   overrides both need, then the Google `instances()` mapping on top of it.
-3. **#159** — ICS `VALARM` and overrides. **VALARM half done, [PR #197](https://github.com/tux1235/kairos/pull/197),
-   merged**: export writes one per alert, import reads them back, round-tripped. **The
-   RECURRENCE-ID/override half waits on #205** for the same `event_exception` data layer —
-   re-checked 2026-09-21 (a session working #209–#212), still true, deliberately not started:
-   #205 needs its own `packages/db` migration and wasn't part of that session's ask, so building
-   it to unblock #159 would have been unrequested scope (CLAUDE.md §4). Then
-   **#158** (Outlook, iCloud), **#160** (ICS feeds), **#161** (iTIP). API types from
-   `openapi.yaml` still need an issue.
-4. ~~**#209–#212**~~ **closed 2026-09-21**, found building #165's Accounts (2026-09-18), fixed in
-   an assistant session (PRs #227–#230; frozen-surface sign-off on #210/#211/#212 relayed by the
-   owner, same pattern as #188/#194): #209 a failed sync now sets `reauth_required`/`error`
-   instead of leaving the row silently `active`; #210 a provider win is persisted to a new
-   `sync_conflict` table, replicated via PowerSync, no REST (**ADR-012**) — #165's notice UI
-   against it is **built (Dev A, 2026-09-21), device pass pending**; #211 a second Google
-   account creates a second connection instead of overwriting the first, and `AccountConnection` gains `account_email` (migration `0008`);
-   #212 `POST .../google/start` takes `redirect_to` so the phone's browser closes itself, and
-   disconnect now revokes at Google, clears the tokens and deletes the mirrored calendars.
-   **`0008` and `0009` are applied live** (owner, 2026-09-21; `migrate:status` reports nothing
-   pending), which unblocked #165's remaining checks — **and surfaced three issues of its own,
-   all three closed 2026-09-22 (assistant session, Dev B stream):**
-   - ~~**#233**~~ **— the one that was actively wrong.** `0008` added `account_email` without
-     backfilling it, and `upsertGoogleConnection` matched on `.eq('account_email', …)`, which
-     never matches NULL, so the first reconnect after the migration duplicated every pre-`0008`
-     connection. Fixed without a new migration: a lookup that finds no exact-email match now
-     falls back to the lone pre-`0008` row (NULL `account_email`, at most one per user before
-     #211) and backfills it on reconnect instead of inserting a second row. The owner's account
-     still carries the duplicate this bug produced live — cleaning that up is a one-time data fix,
-     separate from the code fix, and not done here (no Supabase credentials in this session).
-   - ~~**#234**~~ — the connection endpoints' bare `catch {}` reported a missing column as
-     "Database unavailable", naming no cause. `GET /v1/connections`, `DELETE /v1/connections/:id`,
-     `POST .../:id/sync` and the callback's own "store not configured" branch now all surface the
-     underlying error's message instead of a fixed generic string.
-   - ~~**#235**~~ — provider calendars were discovered only at connect (`listGoogleCalendars` ran
-     once, in the OAuth callback), so a calendar made in Google afterwards needed a destructive
-     disconnect/reconnect to appear. `syncOneConnection` now rediscovers and re-mirrors calendars
-     on every sync (`discoverCalendars`, default `true`; the callback's own call passes `false`,
-     since it just discovered them), reached through the manual "Sync now" route. **Deliberately
-     not done:** `sync-loop.ts`'s separate automatic 30-second sweep still discovers only via
-     whatever it already has — adding a live Google API call to every unattended cycle is a real
-     quota cost, and this session didn't have the standing to decide that trade-off alone
-     (CLAUDE.md §4/§6). Needs a word from the team, then the same change mirrored there.
-5. **The `colour`/`tags` REST-layer gap `0006` left open** (found independently by two sessions
-   2026-09-18, reviewing #198 and adding #157's `uid`). `EVENT_COLUMNS`, `EventInput`/
-   `StoredEvent` and `POST`/`PATCH /v1/events` still don't carry `colour`/`tags` — #188's contract
-   is still untrue there, the same way `alerts` was until #197. Wiring them needs the checks
-   mirrored in `validateEventInput`/`validateEventPatch` as `isValidAlerts` mirrors `0005`'s —
-   otherwise `supabase-event-store.ts`'s blanket `23514 → invalid_range` answers
-   `PATCH {"colour":"green"}` with a start/end error, and `POST` 500s. **`ics-import.ts` no longer
-   discards the parsed `UID`** (#157/#206 picks up ADR-009 decision 2) — **`ics-export.ts` fixed to
-   match, 2026-09-18**: `eventToVevent` exports the stored `uid` verbatim when one is set (an
-   earlier import, or #157's Google sync) and only falls back to deriving one from `event.id` when
-   there is none, so a re-exported event keeps its cross-provider identity (ADR-009 decision 2)
-   instead of getting a fresh `@kairos.app` one every export.
-6. **#160 (ICS feed subscription) — groundwork only, 2026-09-18.** New
-   `services/integrations/src/ics-feed.ts`: `fetchIcsFeed` (conditional `If-None-Match`/
-   `If-Modified-Since`, `webcal://`→`https://`, never throws — a `4xx`/network failure comes back
-   as `{ status: 'error' }` so a caller can keep the last good events per #160's third criterion)
-   and `diffIcsFeed` (a fresh parse against the `uid`s seen on the last good refresh — masters
-   only, `RECURRENCE-ID` waits on #205 the same as #157/#159 — returns creates/updates/deletes plus
-   the usual per-`VEVENT` skip list). Fully unit-tested (10 cases), **not wired to anything**: no
-   subscribe endpoint, and nowhere to persist a feed's URL/`ETag`/`Last-Modified`/last-error
-   (`calendar` has no columns for any of them) — both `openapi.yaml` and a `packages/db` migration,
-   which CLAUDE.md §2 reserves to all three developers' sign-off and was not sought this session.
-   Next: get that sign-off, add the migration and the subscribe endpoint, then wire this module to
-   a periodic sweep (mirroring `sync-loop.ts`'s shape).
+1. **#253** — **a provider win is never recorded, so the NFR-9 notice cannot fire.**
+   `syncOneConnection` pulls before it pushes and only `pushCalendar`'s 412 path calls
+   `recordProviderWon`, so the pull destroys the evidence first. **This is what keeps #165 open.**
+2. **#220** — the `in-memory-event-store` `updated_at` flake. It reds **any** stream's PR at
+   random, so it costs more time than its size suggests.
+3. **#205** — Google single-occurrence exceptions (`recurringEventId`) and the `event_exception`
+   data layer they need. **#223** (ICS import ignores `EXDATE`/`RECURRENCE-ID`) rides with it.
+
+Also open: the REST layer still does not carry `colour`/`tags`, and `sync-loop.ts` does not call
+#235's rediscovery — a real Google-quota decision, left named rather than guessed.
 
 **Scheduling (Dev C)**
 
-**The P3 backlog (#151, #154, #155, #156) is merged. #188 (ADR-010 in the contract) is merged too**
-([PR #194](https://github.com/tux1235/kairos/pull/194)), and #189 (Dev B) on top of it — **nothing left to start**.
-
-1. **All-day occurrences across DST** (needs an issue): `series-conflicts.ts` gives every
-   occurrence the same `durationMs`, so a busy all-day series in a DST zone is an hour off in
-   `computeBusyIntervals` on changeover days (ADR-008 says midnight to midnight in `tz`). Noted on #175.
-2. **P4 prep** — the CP-SAT model (#31), which P3 ↔ P4 overlap allows (SSD §10.1).
-
-**Branch protection is unavailable:** GitHub offers it for private repos only on a paid plan, so
-the frozen-surface rule stays a manual check until the plan changes (Open decisions).
-
-**Actions minutes are scarce too** (free plan, 2,000 a month; ~200 went on 2026-09-18). Since
-ADR-011, a Markdown-only PR runs only `docs.yml`'s Prettier check, and `ci.yml` re-verifies `main`
-weekly (Monday 06:00 UTC, or by hand via `workflow_dispatch`) instead of on every merge. Batch
-`PROJECT.md`-only updates into one PR where you can. GitHub Pro ($4 a month) would add 1,000 minutes
-and branch protection both.
+Nothing open. Next work is P4's solver integration (#31).
 
 ---
 
 ## Open decisions needing all three
 
-- **SSD §7's Dev B P2 line names client-only work (the client sync schema, local event CRUD through
-  sync) that CLAUDE.md §1 reserves to `apps/mobile` — Dev A's directory alone.** Resolved
-  practically for 2026-09-10: Dev B built only what's legitimately Dev B's (ICS import,
-  PowerSync's server-side sync streams) and opened
-  [#69](https://github.com/tux1235/kairos/issues/69) for the client half rather than crossing the
-  seam. Worth a team word on whether SSD §7 itself should be reworded so this doesn't have to be
-  re-decided next time a roadmap line spans two streams.
 - **⚠️ Enforce the frozen-surface rule or drop it — 1 for 5, and the one that passed left no
-  record.** Four merges skipped the check outright: `0002`, #17's `openapi.yaml`, and **#63 and
-  #70, both merged 2026-09-10 with zero reviews on the PR**. Nothing was wrong with any of them;
-  nobody looked. **#39 is the exception and the encouraging one** — Dev C genuinely re-reviewed a
-  migration before it merged. **But GitHub shows no review on it either**, because Dev C has no
-  account and signs in person, so a reader auditing this repo cannot tell #39 apart from the four
-  that skipped. That is two different problems: **branch protection** fixes the four (turning it
-  on for `packages/contracts` and `packages/db/migrations` is the only thing that makes the rule
-  true rather than aspirational — and for a private repo it needs a paid GitHub plan), and **recording Dev C's sign-off on the PR itself** — as #57
-  did, and #39 did not — fixes the fifth. Neither is expensive; both are still undone.
-- **⚠️ The typeface for _Tension_.** The build falls through to the platform sans — SF / Roboto /
-  browser default, three faces where `PRODUCT.md` commits to one design language. Self-hosting is
-  a licensing commitment for the whole team. **The largest single thing between the client and its
-  craft ceiling**, and the one item the Impeccable finish review left at `fix`.
+  record.** Four merges skipped the check (`0002`, #17, #63, #70). **#39 is the exception** — Dev C
+  genuinely re-reviewed a migration — **but GitHub shows no review on it either**, because Dev C
+  has no account and signs in person. Two fixes, both undone: **branch protection** on
+  `packages/contracts` and `packages/db/migrations` (needs a paid GitHub plan for a private repo),
+  and **recording Dev C's sign-off on the PR itself**, as #57 did and #39 did not.
+- **⚠️ The typeface for _Tension_.** The build falls through to the platform sans — three faces
+  where `PRODUCT.md` commits to one design language. Self-hosting is a licensing commitment for
+  the whole team. **The largest single thing between the client and its craft ceiling**, and the
+  one item the Impeccable finish review left at `fix`.
 - **⚠️ Ratify or reverse `.claude/settings.json` — Dev A decided it alone.** It declares the
   `pbakaus/impeccable` marketplace and enables the plugin, so B and C are prompted to trust a
-  third-party plugin bringing 2 hooks and 4 agents into their sessions. Opt out per-person in
-  `.claude/settings.local.json`. No version pin is possible — the marketplace tracks `main`.
-- **Which phase takes FR-6's other three clauses**, and who owns them. They are named
-  requirements, not backlog fodder, and two are arguably not Dev A's: a geocoder is a service, and
-  the daily push is the notification service the SSD already gives Dev B at P5.
-- **Whether iOS applies for Apple's critical-alert entitlement**, which is the only supported way
-  an alarm sounds there. Until somebody decides, **iOS has no alarm at all** — the owner's call on
-  2026-09-10 was to remove the option rather than offer one the platform ignores (alerts are
-  enough for now). The flag survives on events that carry it; only the control is gone.
+  third-party plugin bringing 2 hooks and 4 agents into their sessions. No version pin is possible.
+- **#239 — what happens to the events inside a deleted calendar.** Refuse while it holds any,
+  delete them with it naming the count, or move them to a calendar chosen in the same sheet. A
+  mirrored calendar probably should not be locally deletable at all. **Blocks #239; not code.**
+- **#241 — FR-10 needs the network, and NFR-2 says every read and write works without it.** Carve
+  FR-10 out of NFR-2 and say why, move the codecs client-side, or export offline and import on the
+  server. Then an ADR.
+- **Which phase takes FR-6's other three clauses**, and who owns them — a geocoder is a service,
+  and the daily push is Dev B's P5 notification service.
+- **Whether iOS applies for Apple's critical-alert entitlement.** Until somebody decides, **iOS has
+  no alarm at all**; the flag survives on events, only the control is gone.
 - **Reconcile the two working-hours models** — the DB's per-weekday arrays against `packages/ui`'s
   single range — before `working_hours` returns to the `User` schema. Needs an issue.
-- **Ratify ADR-001, ADR-002, ADR-004.** ADR-004 commits the team to one component tree.
+- **Ratify ADR-001, ADR-002 and ADR-004** (ADR-004 commits the team to one component tree);
+  ADR-002's amendment, the store/AsyncStorage split (#69), is proposed and not signed.
 - **Was SDK 57 chosen, or is it what the scaffold produced?** Either answer deserves an ADR.
-- Find one real school / club / team as the P4 validation partner (week one).
-- Record the part-time effort multiplier against the SSD's ~23 focused weeks.
-- Keep the hand-rolled `Intl` time layer, or adopt Temporal / Luxon.
+- Find one real school / club / team as the P4 validation partner; record the part-time effort
+  multiplier against the SSD's ~23 focused weeks; keep the hand-rolled `Intl` layer or adopt
+  Temporal / Luxon.
 
 ---
 
 ## Contract changes since last phase boundary
 
-**P3:** `openapi.yaml` gains ADR-008's wire semantics — `alerts`/`alarm` on `Event`,
-`EventInput` and `EventPatch`, `EventOverride`, the all-day rule on `all_day` (#172; Dev A and C
-on the PR, Dev B relayed). `0005_reminders_and_overrides.sql` ([PR #178](https://github.com/tux1235/kairos/pull/178), #152;
-signed by all three, merged and applied live 2026-09-17) is what makes that contract true
-in the database — `alerts`/`alarm` on `event` with no null elements, and a check that an
-`event_exception` row is cancelled or carries a non-empty override object. Additive.
-`openapi.yaml` also gains ADR-010's `colour` (nullable hex) and `tags` (string array, default
-`[]`) on `Event`, `EventInput` and `EventPatch` — `EventOverride` untouched, decision 3 ([PR #194](https://github.com/tux1235/kairos/pull/194), #188;
-Dev A and Dev B relayed by the owner, merged 2026-09-17). **`0006_event_uid_colour_tags.sql`
-([PR #198](https://github.com/tux1235/kairos/pull/198), #189; merged 2026-09-18, no review recorded
-on the PR) is what makes it true in the database** — `event.uid` (ADR-009 decision 2, nullable),
-`event.colour` with `calendar.colour`'s hex check, and `event.tags text[] not null default '{}'`
-refusing a null or empty element. Additive, and **applied live 2026-09-18.** The REST layer does
-not carry `colour`/`tags` yet (Platform's next-issues list). `openapi.yaml` also gains
-`AccountConnection` and `/v1/connections*` (#157, [PR #204](https://github.com/tux1235/kairos/pull/204),
-merged); `0007_google_connection.sql` adds `calendar.provider_calendar_id`/`sync_token`/
-`pushed_at` and `event.provider_event_id`, plus the `event_set_updated_at` trigger #157's push
-sweep needs (#157, [PR #203](https://github.com/tux1235/kairos/pull/203), merged) — **applied live
-2026-09-18** (owner, `migrate:status` before and after). `AccountConnection` gains `account_email`
-(nullable) and `POST /v1/connections/google/start` gains an optional `redirect_to` (#211/#212,
-[PR #228](https://github.com/tux1235/kairos/pull/228)/[PR #230](https://github.com/tux1235/kairos/pull/230);
-sign-off relayed by the owner in the assistant session, 2026-09-21). **`0008_google_account_identity.sql`
-(#211) rekeys `account_connection` on `(user_id, provider, account_email)` instead of
-`(user_id, provider)`** and **`0009_sync_conflict.sql` (#210, ADR-012) adds the `sync_conflict`
-table** (RLS via `event` → `calendar`, replicated over PowerSync, no REST surface) — both merged
-2026-09-21, **neither applied live yet** (no Supabase credentials in that session;
-`migrate:apply` is next).
-P2's, pruned at the boundary (details in each PR): `0002`/`0003` RLS and the
-participant trigger (#39, live), `openapi.yaml`'s event writes (#17, #38, #63), `GET /v1/me`
-(#57), the ICS endpoints (#70, merged unreviewed — see Open decisions), and
-`0004_has_password.sql` (#146, signed off by all three, applied live 2026-09-16).
+**Every P3 contract and migration change below is merged _and_ applied live** (`migrate:status`
+reports nothing pending). Per-PR detail is in the PRs; this records only what the surfaces say now.
+
+`openapi.yaml` carries ADR-008's wire semantics (`alerts`/`alarm`, `EventOverride`, the all-day
+rule — #172), ADR-010's `colour` and `tags` on `Event`/`EventInput`/`EventPatch` with
+`EventOverride` untouched (#188), and `AccountConnection` + `/v1/connections*` (#157). Since
+2026-09-21 `AccountConnection` also has **`account_email`** (nullable), and
+`POST /v1/connections/google/start` an optional **`redirect_to`** (#211/#212).
+
+Migrations, all additive: **`0005`** reminders and overrides (#152), **`0006`** `event.uid`,
+`colour` and `tags` (#189), **`0007`** Google connection sync state (#157), **`0008`** rekeys
+`account_connection` on `(user_id, provider, account_email)` (#211), and **`0009`** adds the
+`sync_conflict` table — RLS via `event` → `calendar`, replicated over PowerSync, no REST surface
+(#210, ADR-012).
+
+**Sign-off is uneven, and that is a known problem rather than an oversight** — see Open decisions.
+#198 and #197 merged with no review recorded; #211/#212's sign-off was relayed by the owner.
+
+**The REST layer still does not carry `colour`/`tags`** (Dev B's list).
+
+P2's contract changes were pruned at the boundary and live in git.
 
 ---
 
@@ -644,11 +331,6 @@ title: 'Renamed' }`, and `created.value` carries `updated_at` while `updateEvent
   `createConsoleLogger({ minLevel: LogLevels.debug })`, `minLevel` not `minimumLevel`. **On RN
   0.86 its debug/info lines go through `console.log`, which never reaches Metro** — route them
   through `console.warn` to see them (how #98 was traced).
-- **A refused sign-in link said nothing to the person holding it (#92). Fixed with #95, merged
-  (2026-09-13), through Impeccable:** a link now lands on Settings, a session closes the sign-in
-  sheet by any route with the Account row as the confirmation, and a refused link or failed
-  exchange reopens the sheet with the reason (`/settings?signIn=refused`). The owner chose the
-  sheet over a shell strip. **Nobody has been through either path on a device yet.**
 - **⚠️ #69's sync client has never talked to a PowerSync instance.** `connect()` is now called
   (`calendar-events.ts`), but every test in it runs against a local SQLite through
   `@powersync/node` with the socket stubbed — which proves the schema, the queries, the handover
@@ -1030,298 +712,6 @@ title: 'Renamed' }`, and `created.value` carries `updated_at` while `updateEvent
   responder, so the whole class of pointer bug is automatable. The recipe:
   `pnpm --filter @kairos/mobile build:web`, serve `dist` statically, drive headless Chrome over
   CDP. Assigning `scrollTop` instead passes on a scroller no gesture can reach.
-
----
-
-## The device pass — Dev A's P2 checklist (closed: P2 exit met 2026-09-16)
-
-> **Run 1: 2026-09-09, EAS development build, Android.** Sections **3, 4 and 6 came back clean**
-> and are struck through below. Section 1 produced the exact-alarm defect, section 5 produced a
-> failing NFR-1 number, and section 2 was never reached.
->
-> **Run 2: 2026-09-09, second EAS development build, Galaxy S24 / Android 16 (One UI).**
-> **Section 2 is through in full and most of section 1 with it** — alerts now fire on time and
-> all of them, so the exact-alarm fix is **verified**. **The alarm itself failed**: it rang with
-> the notification chime, its channel screen offered notification tones, and Do Not Disturb
-> silenced it.
->
-> **Run 3: 2026-09-10, owner-reported. NFR-1 passes and sections 3, 4 and 6 are ticked.**
-> Cold start is **under the 2s target** and view switching holds **60fps on the 40-appointment
-> day** — so the ~5s figure was the development build's, exactly as suspected, and NFR-1 is no
-> longer a defect. The numbers came off the **`preview`** build, which is the fair
-> measurement — and which means **`#54` and `#55` are confirmed too**, since no non-dev-client
-> build had ever completed in this repo before. **Section 2 is parked** (a storage failure cannot be
-> provoked without a throwaway build). **The alarm is still the one open defect**, and the
-> owner changed what it should do rather than asking for the current design to be re-verified,
-> and **the redirection is now built** — see _The alarm, redirected and rebuilt_ below.
->
-> **Run 4 is what is owed now**, and it needs a build: the alarm is native and the channel
-> id changed again. Section 1 carries its lines.
->
-> **Run 5: 2026-09-12, build `f26e6d2d` (development/Android, `main` at `2d951c3`).** The first
-> run that reached the account and the calendar it syncs. **All three sign-in routes work** — the
-> magic link, the 8-digit code and Google all end signed in with the right address — and section
-> 0 is through. **What it found is that replication only goes one way, and why**: PowerSync
-> rejects every session token with `PSYNC_S2101` on a loop
-> ([#94](https://github.com/tux1235/kairos/issues/94)), so writes reach Postgres through
-> PostgREST while nothing ever comes down. Three of section 7's boxes are blocked behind that one
-> defect rather than failing on their own. Two client defects came with it —
-> [#95](https://github.com/tux1235/kairos/issues/95) (the sheet stays open and says nothing) and
-> [#96](https://github.com/tux1235/kairos/issues/96) (the keyboard covers the sheet) — plus
-> [#97](https://github.com/tux1235/kairos/issues/97) on the alarm.
->
-> **Run 6: 2026-09-16, owner, Android dev client at `main` and iOS TestFlight.** Everything that
-> needs one phone passed on **both platforms**: section 5's looping wheels and the year wheel,
-> the sign-in strip, the notification-permission flow, the alarm on/off vibration and the single
-> `Event alerts` row (Android), a password set from Settings on a link account, the back-up line
-> still leaving the working morning on screen, code autofill into the slots, the Google chooser
-> after sign-out, no WebCrypto or require-cycle warning, a weekly repeat; and on a `main` build,
-> live sync down, airplane mode, the second sign-in handover and the whole shared-phone sequence.
-> **The rest passed later that day (owner): two phones at once, a password account and a repeating
-> event on a second phone, and the refused-connection notice.** The pass is clean.
-
-**This list exists because its absence has already cost a pass.** The appearance-persistence line
-was never written down before the 2026-09-03 run, so the one thing it needed — a force-quit —
-was not done, and the native storage backend is still unobserved. **Anything below that is not
-checked off with a sentence saying what was seen does not count as passed.** Add a line here the
-moment something becomes device-only, not when the pass is being planned.
-
-Everything here is Android, and **the pass is not "clean on both" whatever the result** — nothing
-in this repo has ever been compiled for iOS. The enrolment blocker is gone (confirmed active
-2026-09-10); what stands between here and an iOS pass is `eas credentials` and then a first build,
-which is Dev A's work rather than a wait. **An iOS pass will need its own lines**, and section 1's
-are not reusable: there are no channels there, and by design **no alarm control at all**.
-
-### 0. Before the pass can start
-
-- [x] **A rebuild — and note the profile.** A `preview` or release build needs the
-      `eas-build-post-install` hook that builds `@kairos/core`; without it the JS bundle phase
-      fails outright (debt register). A `development` build skips that phase altogether, which is
-      why the first two passes never met it. **A `preview` build has since been made and run
-      (owner, before run 5)** — the hook holds. Sign-in did not work on it, but that build
-      predates #92, so it says nothing about the callback route.
-- [x] **EAS `development` rebuild** — `f26e6d2d-6362-46a5-b6cf-9c217f679ef8`, building 2026-09-12
-      off `main` at `2d951c3`. Non-negotiable because `expo-notifications`, `op-sqlite` and
-      `expo-crypto` are native modules: a shelf build cannot deliver an alert or open the synced
-      store at all. Day to day Metro hot-reloads; only native changes need a rebuild. **The JS it
-      runs is this machine's**, so what the pass exercises is whatever `main` is checked out
-      here — and `apps/mobile/.env` is what configures it.
-- [x] **Seeded and read on run 5** — the 40-appointment day, back-to-back blocks and all-day
-      events, all of which drew and behaved correctly. SSD §7.3's awkward cases are where the
-      interesting defects have always been; none of them is in the board.
-
-### ~~1. FR-6 reminders~~ — **closed on run 4 (2026-09-10), by the owner**
-
-- [x] **A notification actually arrives**, on time — run 2, after the exact-alarm permissions.
-- [x] **Every alert on an event fires, and on the minute.** Run 2: all of them.
-- [x] The permission prompt appears, and refusing it degrades rather than breaks.
-- [x] **The Android channel** as it reads in the system settings app.
-- [x] Editing an event **re-lays** its alerts; deleting it cancels them.
-- [x] **The alarm.** Run 4: _"alarms are working fine now… Vibration and sound work well."_
-- [x] **Do Not Disturb.** Run 4: DND silences both sound and vibration, and **the owner accepts
-      that as correct behaviour.** So `bypassDnd` and its special-access grant are **not** being
-      pursued — this is now a decision taken, not an open question, and the run-2 finding that
-      One UI ignores `USAGE_ALARM` under DND stands as recorded rather than as something to fix.
-- [x] **The notification icon.** Android draws its own default. **Accepted by the owner on
-      2026-09-10** — it reads fine on the alert, and this box is closed rather than carried into
-      the dogfood.
-
-> ⚠️ **One thing does not reconcile, and it is recorded rather than resolved.** The build on
-> `main` since #60 sets the alarm channel's sound to `null` on `event-alarms-v3`, so a correctly
-> built binary **cannot play a tone**. Run 4 reports one. The likeliest explanation by far is that
-> the phone was carrying the pre-#60 `preview`, in which case **the silent alarm has still never
-> been observed** — but the owner has closed the section and that is their call, so it is closed.
-> **What this costs:** if a tone is playing on a current build, `AlarmChannelModule.kt` is not
-> doing what its own tests and doc comment say, and the first person to notice will be a
-> dogfooder. Cheap to settle — one look at Settings → Notifications → `Event alarms` on the
-> dogfood build, which will be made anyway.
->
-> **Run 5 (2026-09-12): the alarm works — "vibration and sound work well" — and the owner ticks
-> it.** What run 5 adds is that in practice the alarm's only distinct behaviour is the vibration,
-> which turns this from a discrepancy to chase into a question about whether the feature earns
-> its place at all: [#97](https://github.com/tux1235/kairos/issues/97). Settle the tone only if
-> the alarm stays.
-
-> **The `USAGE_ALARM` question is now live.** DND ignoring it was the last thing the attribute
-> might have bought, and the owner has accepted DND silence. `audioAttributes` is the **only**
-> reason `apps/mobile/modules/alarm-channel` is a native module — `expo-notifications` can set a
-> null sound from JavaScript but omits `audioAttributes` from `NotificationChannelInput`. If the
-> attribute now buys nothing observable, **the whole directory can go and
-> `setNotificationChannelAsync` can do the rest.** Not urgent, and not to be done on a hunch: it
-> still routes the channel to the alarm volume stream rather than the notification one, which is
-> worth one check on the dogfood build before deleting anything.
->
-> **Run 5 folded this into [#97](https://github.com/tux1235/kairos/issues/97), and the owner
-> decided it on 2026-09-13: the alarm stays, as the editor's switch alone.** On means the phone
-> vibrates; off means an alert makes only its sound, because the alert channel is now
-> `event-alerts-v2` with vibration off (`event-alerts` is deleted). The Settings `Alarm` row is
-> gone, which also removes the part a denied permission made unreachable. **UI only, by the owner's
-> instruction:** `modules/alarm-channel`, `openAlarmSettings` and the `alarm` flag all stay.
-> **Device pass:** an alert with Alarm off sounds and does not vibrate, with Alarm on it vibrates,
-> and Settings → Notifications shows one `Event alerts` row.
-
-### 2. NFR-9 and the FR-12 undo — **run 2 saw it; one line is still unwitnessed**
-
-- [x] **The undo strip** on the editor sheet after a sentence is read — run 2: appears, restores
-      the rows, goes away when the draft moves on.
-- [x] **The failure strip — closed as a test, not as a sighting (2026-09-10).** The device pass
-      was retired: the failure it provokes needs ~20,000 events or a filled 256 GB volume, and the
-      behaviour was already covered in jsdom. The one real gap — which sentence wins when two
-      stores fail at once — is now a test in `write-failure.test.tsx`. See the note below for what
-      stays unwitnessed and why that is accepted.
-- [x] **The search-screen offset** — run 2 looked and judged it fine. The strip floats ~58dp above
-      the bottom edge on the search screen, where the tab bar stands down; it does not read as
-      broken, so the host-asks-the-bar fix stays unbuilt.
-- [x] Both strips on the **night bench** as well as the day one — run 2.
-
-**Why this box is closed rather than run, 2026-09-10.** The recipe that stood here filled the
-phone's storage over `adb` to make `AsyncStorage.setItem` raise for real. Three things retired it.
-
-**The failure is vanishingly rare.** A `StoredEvent` encodes to roughly 200–400 bytes and
-recurring events are stored as series masters, so AsyncStorage's 6 MB ceiling is about **20,000
-events** — six or seven years at eight events a day. Filling a 256 GB S24 to provoke the other
-route means writing a quarter-terabyte of zeroes. Neither happens in a dogfood week.
-
-**NFR-9 is not what this box was closing.** The requirement reads _"99.5% API availability target.
-**Sync** failures must be visible and retryable, never silent"_ — sync, not storage. There is no
-API call and no sync engine in `apps/mobile`, so NFR-9 cannot be judged in either direction yet.
-The strip is an early stand-in, and the debt register already says so: sync is "the second caller
-NFR-9 names, and it reports through the same `NoticeProvider`." **NFR-9's real exam arrives with
-[#69](https://github.com/tux1235/kairos/issues/69)**, alongside NFR-2's, where a failed write is
-routine rather than freakish — airplane mode, a tunnel, an expired token.
-
-**The logic was already covered.** `apps/mobile/test/write-failure.test.tsx` had seven tests
-through the real `catch` path, including the one that matters most — _"writes what the store holds
-now, not the payload that failed"_, the retry-resurrects-deleted-data bug. The genuine gap was the
-**priority order with two failures outstanding at once**, which no screen can provoke (the board
-reads the settings, the Settings screen writes them) and which no test covered. **That gap is now
-closed by a test rather than by a finger:** _"states the costliest of two outstanding failures, not
-the first to arrive"_, verified to fail when `ORDER` is inverted. Eight tests green.
-
-**What remains unwitnessed, and is accepted:** that `AsyncStorage.setItem` genuinely raises when
-SQLite hits `setMaximumSize`. Everything downstream of the `catch` is proven; the trigger is
-inferred from the AsyncStorage source (`ReactDatabaseSupplier`, `BuildConfig.AsyncStorage_db_size`
-defaulting to 6 MB, no override in this repo). Not worth a device pass to settle.
-
-### ~~3. Measured but never seen~~ — clear on run 1 (2026-09-09)
-
-- [x] **The week-number gutter.** 26dp fixed against seven flexed columns leaves a **52dp cell at
-      390dp** instead of 55dp, and a test pins both numbers. jsdom lays nothing out, so how a 52dp
-      cell reads with a collar, a date and a chip in it is a device question.
-- [x] **The working-hours sheet** — two 220dp wheel columns side by side on a 390dp phone.
-- [x] **The alert list** — eight 44dp rows capped at a wheel's 220dp, scrolling.
-- [x] **The month view's press state.** The 2dp `borderStrong` rule inset over the cell is covered
-      by 7 behavioural tests and has never been looked at once.
-
-### ~~4. Fixed on evidence, not yet re-witnessed~~ — clear on run 1 (2026-09-09)
-
-- [x] **The docked picker plane (#30).** Measured at 0dp stranded over CDP, but the defect it
-      closes was found on hardware. Two things need a finger: **spin the wheel** (its
-      `nestedScrollEnabled` half is the Android-specific part), and **press system Back with a
-      picker open** — it must leave the picker, not the sheet.
-- [x] **Force-quit, then relaunch, and check the appearance choice survived.** The browser reload
-      proved the logic; the native AsyncStorage backend is what is unobserved. This is the line
-      that was missed last time.
-- [x] **NFR-2 persistence generally.** It is now exercisable and has never been exercised: the
-      calendar, its alerts, the appearance choice and the settings across a real relaunch.
-
-### 5. Measured targets that have never been measured (NFR-1)
-
-- [x] **Cold start** — run 1 measured **~5s against a 2s target**, and view switching was
-      visibly slow. **On a development build**, which is not what NFR-1 is written for, so the
-      number that counts has still not been taken.
-- [x] **The same two numbers on a build that counts** — run 3: **cold start under 2s**, against
-      the ~5s the development build reported. The three storage reads that gate the cold start
-      one behind another (appearance, then settings, then the calendar) cost less than the
-      budget after all, so none of them needs unpicking. Measured on the **`preview`** build, which is the fair
-      one — and the first non-dev-client build this repo has ever completed, so it confirms
-      `#54` and `#55` into the bargain.
-- [x] **60fps** view switching and scrolling — run 3, on the 40-appointment day rather than the
-      seed.
-- [x] **The clock wheels still spin at 60fps now their ends join** — run 6, both platforms (2026-09-15): a looping column
-      is its options over and over, so the minute wheel mounts 180 rows where it mounted 60 and
-      the hour wheel 120 where it mounted 24. Open the editor's start and end pickers, flick each
-      column hard, and watch that `59` runs into `00` with no seam and no stutter. Run 3's numbers
-      predate this.
-
-### ~~6. Never covered by anything, here or in CI~~ — clear on run 1 (2026-09-09)
-
-- [x] **Dynamic Type at large sizes.** Rows have no fixed height by design; this is where that
-      promise is tested. The month grid and the time grid are where it will break first.
-- [x] A **40-appointment day under a real finger**, including the 44dp touch band on short blocks
-      and the picker sheet that asks which of two stacked blocks was meant.
-- [x] The two **knowingly sub-44dp targets** (an inert month chip, a 24dp all-day chip) as they
-      actually feel, which is the evidence the deferred "+2 more" band needs.
-
-### 7. The account, and the calendar it syncs — run 5 reached it, and it is half through
-
-**Signing in is done, and sync is live since #98's WebSocket fix.** All three routes end in a
-session with the right address; #94 was fixed in two gates (JWKS URI, then audience). What is left
-is [#117](https://github.com/tux1235/kairos/issues/117): the same witnesses on a `main` build, a
-concurrent edit, the shared-phone sequence, and the refused-connection notice on a device.
-
-- [x] **A magic link tapped on the phone ends on the board, signed in** — run 5, and the first
-      time this has worked on any target: before #92 there was no route to land on. Settings shows
-      the account with the right address. **Two things came with it**: the sheet stays open and
-      nothing says it worked ([#95](https://github.com/tux1235/kairos/issues/95)), and the
-      PowerSync 401 begins and repeats from that moment (#94). **A refused link is still
-      unwitnessed** and still says nothing (debt register).
-- [x] **The emailed code** (#86) — run 5: signs in, and the code is **8 digits**, confirming on
-      hardware what the live `curl` run found. Same two companions as the link: the sheet stays
-      open (#95) and the 401s begin (#94). The keyboard covering the sheet while the address is
-      typed is [#96](https://github.com/tux1235/kairos/issues/96).
-- [x] **Google** — run 5: works, the first thing to go through the provider since it was turned
-      on 2026-09-11. It comes back through `kairos://auth/callback`, which #80 allowlisted. The
-      401s follow it too (#94).
-- [x] **A sign-in that worked says so** — run 6, both platforms (#95, 2026-09-15): the strip above the tab bar reads
-      `Signed in as <address>` after each of the three routes, `Dismiss` takes it away, and a
-      sign-out takes it away if it is still showing. jsdom-tested; never seen on a phone. Needs a
-      build newer than `a8dcaf1e`.
-- [x] **Turning an alert or the alarm on is what asks for notifications** — run 6, both
-      platforms (#97, 2026-09-15). On a
-      phone that has **never been asked**: the first alert raises the OS prompt and a second one
-      does not. With notifications **denied**: the alert rows and the Alarm switch are all still
-      there, the editor's strip reads `This phone won't deliver alerts for Kairos…` with
-      `Open settings`, and — the part only a device can show — granting it on that screen and
-      coming back clears the strip **without a restart** (the permission is re-read on resume).
-- [x] **Replication, both ways, live** (#69, NFR-2). **Up**: an event made on the phone is in
-      Postgres with the right columns — `start_utc` `2026-09-12 12:00:00+00` for a 14:00 Europe/Zagreb
-      event, `tz` beside it, SSD §6.4 holding on hardware. **Down**: a row inserted server-side arrived
-      on the board **without a restart** once #98's WebSocket transport was in — witnessed by the owner
-      2026-09-13 on the integration build (`integration/p2-device-pass`), and **on `main` builds,
-      Android and iOS, run 6** (#117 item 2).
-- [x] **Airplane mode** (criterion 3). Reading and writing offline is fine, and the queued writes
-      **drained when the network came back**, and Settings' Data source row flipped between `Synced with
-your account` and `Waiting to sync` — the owner, 2026-09-13, integration build; `main` builds,
-      Android and iOS, run 6.
-- [x] **Token refresh** (#117 item 3): a session left open past the hourly JWT expiry kept syncing
-      — the owner, 2026-09-13, integration build.
-- [x] **A refused connection is stated** — run 6, owner (#117 item 1, NFR-9): the `connection` notice after a
-      `PSYNC_S21…` refusal survives a retry with fresh credentials. jsdom-tested; not yet seen on a
-      device — it needs the instance to refuse the token (e.g. a wrong audience on a staging instance).
-- [x] **A conflicting concurrent edit** — run 6, owner, two phones (criterion 4, #117 item 4): the same event edited on two
-      phones; last write wins and both boards agree.
-- [x] **The sign-in handover** — **run 6: a second sign-in refills the board**, both platforms, so
-      the empty board below was #98. Run 5: **passes on the way in.** Events typed before signing in
-      moved into the account and the 46-event fixture did not. **Signing in a second time left the
-      board empty** — sign-out clears the replicated tables by design, and the re-download that
-      refills them needs a live connection, so this is most likely #98. **Re-test once #98 is fixed;
-      if it survives that, it is a defect in its own right.**
-- [x] **Sign-out on a shared phone** — run 6, the whole sequence on `main` builds, both platforms
-      (#117 item 5, rewritten for #106/#111): signing out **keeps**
-      the board and Settings reads `This device` with the last account's caption; signing back in
-      as the same account picks it up unchanged; **a different account's sign-in replaces it** (and
-      states any queued writes it drops). #106 and #111 were device-confirmed individually; this
-      box wants the whole sequence on a `main` build.
-
-### Exit
-
-**The pass is clean when every box above carries a sentence saying what was seen.** If it is,
-Dev A's P2 is done — and P2 itself still turns on the dogfood criterion (SSD §10: Kairos as a
-daily calendar for a week, NFR-1/NFR-2 met on a mid-range Android), not on this list.
-
-**Met 2026-09-16 (owner):** the pass is clean after run 6, and the dogfood week ran on both builds.
-All three developers signed off starting P3.
 
 ---
 
