@@ -51,6 +51,10 @@ const server = {
   connections: [] as AccountConnection[],
   listStatus: 200,
   syncStatus: 200,
+  /** #251: the problem body a failed sync answers with — `detail` is what #234 put there. */
+  syncBody: null as unknown,
+  /** #209: the verdict the server writes on the connection itself when a sync fails. */
+  afterSync: null as AccountConnection[] | null,
   /** What the list becomes once the browser has been to Google and back. */
   afterConnect: null as AccountConnection[] | null,
   /** #212: `400` when the server does not recognise the `redirect_to` it was handed. */
@@ -83,7 +87,13 @@ function stubApi() {
         if (server.afterConnect !== null) server.connections = server.afterConnect;
         return Response.json({ data: { url: 'https://accounts.google.test/consent' } });
       }
-      if (url.pathname.endsWith('/sync')) return new Response(null, { status: server.syncStatus });
+      if (url.pathname.endsWith('/sync')) {
+        if (server.afterSync !== null) server.connections = server.afterSync;
+        if (server.syncBody !== null) {
+          return Response.json(server.syncBody, { status: server.syncStatus });
+        }
+        return new Response(null, { status: server.syncStatus });
+      }
       if (method === 'DELETE') {
         server.connections = server.connections.map((it) => ({ ...it, status: 'revoked' }));
         return new Response(null, { status: 204 });
@@ -113,6 +123,8 @@ beforeEach(() => {
   server.connections = [];
   server.listStatus = 200;
   server.syncStatus = 200;
+  server.syncBody = null;
+  server.afterSync = null;
   server.afterConnect = null;
   server.startStatus = 200;
   server.startedWith = null;
@@ -250,7 +262,53 @@ describe('Settings → Accounts', () => {
 
     await act(async () => fireEvent.click(button('Sync maya@gmail.com now')));
 
+    // #251 keeps this sentence for exactly this case: a server that failed without explaining
+    // itself is indistinguishable from a blip, and a blip is what "try again" is right about.
     expect(screen.getByText('maya@gmail.com didn’t sync. Try again in a moment.')).toBeTruthy();
+  });
+
+  // #251, found on a device: `Sync now` failed twice against a healthy server and the app said
+  // "try again in a moment" both times. Retrying could not work — the stored tokens were the
+  // cause, and reconnecting cleared it at once. The advice pointed away from the fix.
+  it('stops offering a retry for a failure the server explained, and points at the fix', async () => {
+    server.connections = [GOOGLE];
+    server.syncStatus = 502;
+    server.syncBody = { title: 'Sync failed', status: 502, detail: 'invalid_grant' };
+    await renderAccounts();
+
+    await act(async () => fireEvent.click(button('Sync maya@gmail.com now')));
+
+    expect(screen.getByText(/reconnect the account/)).toBeTruthy();
+    expect(screen.queryByText(/Try again in a moment/)).toBeNull();
+    // The server's own words are never on screen: `detail` is whatever threw, not Kairos's copy.
+    expect(screen.queryByText(/invalid_grant/)).toBeNull();
+  });
+
+  it('says the grant itself is gone when the server marks the account for re-auth (#209)', async () => {
+    server.connections = [GOOGLE];
+    server.syncStatus = 502;
+    server.syncBody = { title: 'Sync failed', status: 502, detail: '401 Invalid Credentials' };
+    server.afterSync = [{ ...GOOGLE, status: 'reauth_required' }];
+    await renderAccounts();
+
+    await act(async () => fireEvent.click(button('Sync maya@gmail.com now')));
+
+    expect(screen.getByText(/Google has signed maya@gmail.com out/)).toBeTruthy();
+    expect(screen.queryByText(/Try again in a moment/)).toBeNull();
+    // And the row itself offers the way out the sentence names.
+    expect(button('Reconnect maya@gmail.com')).toBeTruthy();
+  });
+
+  it('names a server that cannot sync Google at all, rather than blaming the account', async () => {
+    server.connections = [GOOGLE];
+    server.syncStatus = 502;
+    server.syncBody = { title: 'Google is not configured', status: 502 };
+    await renderAccounts();
+
+    await act(async () => fireEvent.click(button('Sync maya@gmail.com now')));
+
+    expect(screen.getByText(/can’t sync with Google/)).toBeTruthy();
+    expect(screen.queryByText(/Try again in a moment/)).toBeNull();
   });
 
   it('disconnects only after the sheet is confirmed, and the account leaves the list', async () => {

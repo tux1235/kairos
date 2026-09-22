@@ -36,11 +36,11 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
 
 ## Where each stream stands
 
-| Stream     | Dev | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| ---------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | A   | **P2 done.** P3: **#164** (FR-13 colour/tags), **#72** (ICS import/export), **#236** (create a calendar, choose an event's), **#237** (`redirect_to` + `account_email` wired) and **#244** (uncaught `refresh()`) are all closed, and **#236's and #237's device passes passed 2026-09-22**. **#165 is the only P3 issue still open on this stream, and it is open on one thing: #253.** Everything else in it — Accounts, connect and disconnect, each account's sync state, a failed account, two accounts told apart, the clash strip — passed on hardware. |
-| Platform   | B   | **P2 done.** `0001`–`0009` live with RLS; PowerSync over WebSocket; `/v1/me`; ICS endpoints. **#157's series-master sync is on `main`** and verified against a live account. **#209–#212** (failed-sync state, provider-win recording, second Google account + `0008`, `redirect_to` + destructive disconnect) and **#233–#235** (duplicate connections, unmasked errors, calendar rediscovery) are all closed. **#253 is new, and is what #165 waits on.**                                                                                                    |
-| Scheduling | C   | **P2 done**, test-first and fully covered. P3 backlog merged 2026-09-17: ADR-008 wire semantics (#172), free/busy `busyStatus` (#173), ADR-009 `groupByUid` (#174), RRULE-aware `detectSeriesConflicts` (#175), ADR-010 `colour`/`tags` (#188). **Nothing open.** `computeBusyIntervals` feeds the solver at P4 (#31).                                                                                                                                                                                                                                         |
+| Stream     | Dev | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| ---------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | A   | **P2 done.** P3: **#164** (FR-13 colour/tags), **#72** (ICS import/export), **#236** (create a calendar, choose an event's), **#237** (`redirect_to` + `account_email` wired), **#244** (uncaught `refresh()`) and **#251** (a failed sync no longer offers a retry that cannot work) are all closed, and **#236's and #237's device passes passed 2026-09-22**. **#165 is the only P3 issue still open on this stream, and it is open on one thing: #253.** Everything else in it — Accounts, connect and disconnect, each account's sync state, a failed account, two accounts told apart, the clash strip — passed on hardware. |
+| Platform   | B   | **P2 done.** `0001`–`0009` live with RLS; PowerSync over WebSocket; `/v1/me`; ICS endpoints. **#157's series-master sync is on `main`** and verified against a live account. **#209–#212** (failed-sync state, provider-win recording, second Google account + `0008`, `redirect_to` + destructive disconnect) and **#233–#235** (duplicate connections, unmasked errors, calendar rediscovery) are all closed. **#253 is new, and is what #165 waits on. #257 is new too** — a failed sync carries no `code`, so the client cannot tell a credentials failure from an outage.                                                     |
+| Scheduling | C   | **P2 done**, test-first and fully covered. P3 backlog merged 2026-09-17: ADR-008 wire semantics (#172), free/busy `busyStatus` (#173), ADR-009 `groupByUid` (#174), RRULE-aware `detectSeriesConflicts` (#175), ADR-010 `colour`/`tags` (#188). **Nothing open.** `computeBusyIntervals` feeds the solver at P4 (#31).                                                                                                                                                                                                                                                                                                             |
 
 ---
 
@@ -48,14 +48,12 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
 
 **Client (Dev A)**
 
-1. **#251** — the client drops #234's error `detail` and tells people to retry a failure that
-   retrying cannot fix. NFR-9, small, and proven on hardware.
-2. **#248** — a new event's `Calendar` row reads `Default` and names nothing.
-3. **#250** — two calendars with the same name read identically, including to a screen reader.
+1. **#248** — a new event's `Calendar` row reads `Default` and names nothing.
+2. **#250** — two calendars with the same name read identically, including to a screen reader.
+3. **#252** — intermittent stale colour after a calendar move. Wants a failing test first.
 
-Then: **#252** (intermittent stale colour after a calendar move — wants a failing test first),
-**#239** (blocked on the product decision below), **#241** (needs all three), **#163** (the iOS
-build and pass; one build would carry #164, #165, #72 and #236 together).
+Then: **#163** (the iOS build and pass; one build would carry #164, #165, #72, #236 and #251
+together), **#239** (blocked on the product decision below), **#241** (needs all three).
 
 **Platform (Dev B)**
 
@@ -67,8 +65,10 @@ build and pass; one build would carry #164, #165, #72 and #236 together).
 3. **#205** — Google single-occurrence exceptions (`recurringEventId`) and the `event_exception`
    data layer they need. **#223** (ICS import ignores `EXDATE`/`RECURRENCE-ID`) rides with it.
 
-Also open: the REST layer still does not carry `colour`/`tags`, and `sync-loop.ts` does not call
-#235's rediscovery — a real Google-quota decision, left named rather than guessed.
+Also open: **#257** (a sync failure needs a `code` telling credentials from an outage — one value
+on `Problem.code`, so all three sign it), the REST layer still does not carry `colour`/`tags`, and
+`sync-loop.ts` does not call #235's rediscovery — a real Google-quota decision, left named rather
+than guessed.
 
 **Scheduling (Dev C)**
 
