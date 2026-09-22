@@ -303,6 +303,27 @@ export function useCalendarEvents(): CalendarStore {
     })();
   }, [syncing, calendarId, tz]);
 
+  /**
+   * What the board draws this event in, resolved the way the re-read will resolve it (#252).
+   *
+   * `readSyncedEvents` joins `calendar` and takes `event.colour ?? calendar.colour`, where
+   * `event.colour` is the event's *own* colour and is NULL for one that follows its calendar.
+   * The draft hands `save` something different: the colour the editor **opened** on. For an
+   * event moved to another calendar those are not the same thing, so the optimistic row carried
+   * the colour of the calendar it had just left, and the board drew it until the subscription's
+   * re-read landed. On a device, once, that read did not repair it and the event stayed the
+   * wrong colour until a force-stop — a board confidently drawing the wrong thing, with nothing
+   * saying so (NFR-9), which is the family #202 came from.
+   *
+   * A calendar that has not replicated yet leaves the draft's own colour standing, which is the
+   * same fallback the read makes (`UNREPLICATED_COLOUR`) and is what it was before this.
+   */
+  const drawnColour = useCallback(
+    (event: StoredEvent, target: string): string =>
+      event.ownColour ?? calendars.find((it) => it.id === target)?.colour ?? event.colour,
+    [calendars],
+  );
+
   const save = useCallback(
     (
       draft: EventDraft,
@@ -327,34 +348,43 @@ export function useCalendarEvents(): CalendarStore {
       // store that is not ready yet (below), and neither lets a screen open the editor on this
       // `save`. It is a guard rather than a case.
       if (calendarId === null) return saved;
+      // #236: the editor can name a calendar, and an event already in one keeps it. `calendarId`
+      // is only the fallback for an event that never had one — a first create before the editor
+      // learned which calendars exist.
+      const target = saved.calendarId ?? calendarId;
+      // The row the board holds, which is `saved` with its colour resolved the way the re-read
+      // will resolve it. `saveSyncedEvent` writes `ownColour`, not this, so the two never
+      // disagree about what lands in SQLite.
+      const shown: StoredEvent = { ...saved, colour: drawnColour(saved, target) };
       // Optimistic, so the editor closes onto a board that already has the event. The
-      // subscription above replaces this with what SQLite actually holds a moment later.
+      // subscription above replaces this with what SQLite actually holds a moment later —
+      // **and this row has to be what that read will produce**, or the board draws something
+      // wrong for as long as the gap lasts, and forever if the read never comes (#252).
       setEvents((current) => {
         if (current === null) return current;
-        const index = current.findIndex((event) => event.id === saved.id);
+        const index = current.findIndex((event) => event.id === shown.id);
         const kept = exdates ?? current[index]?.exdates;
         const changed = overrides ?? current[index]?.overrides;
         const next = {
-          ...saved,
+          ...shown,
           ...(kept === undefined ? {} : { exdates: [...kept] }),
           ...(changed === undefined ? {} : { overrides: [...changed] }),
         };
         if (index === -1) return [...current, next];
         return current.map((event, at) => (at === index ? next : event));
       });
-      // #236: the editor can name a calendar, and an event already in one keeps it. `calendarId`
-      // is only the fallback for an event that never had one — a first create before the editor
-      // learned which calendars exist.
-      const target = saved.calendarId ?? calendarId;
       const write = (): Promise<boolean> =>
         saveSyncedEvent(powerSync(), saved, target, tz, exdates, overrides).then(
           () => true,
           () => false,
         );
       void write().then((ok) => (ok ? clear('events') : report('events', write)));
-      return saved;
+      // The board's row rather than the draft's: the doc above promises a caller can keep
+      // editing what it just saved, and handing back a colour the board does not draw is the
+      // same defect one call further on.
+      return shown;
     },
-    [calendarId, tz, report, clear],
+    [calendarId, tz, report, clear, drawnColour],
   );
 
   const remove = useCallback(
@@ -384,6 +414,21 @@ export function useCalendarEvents(): CalendarStore {
     (id: string, change: Partial<Pick<Calendar, 'colour' | 'visible'>>) => {
       // Optimistic like `save`; the subscription re-reads the calendar and its events' colour.
       setCalendars((current) => current.map((it) => (it.id === id ? { ...it, ...change } : it)));
+      // #252 on this path. Re-reading "the calendar *and its events' colour*" is what this used
+      // to rely on, and that is the read that may not come — so the events are moved here too,
+      // and the pass that follows confirms rather than repairs. Only the ones following this
+      // calendar: an own colour replaces its calendar's everywhere else on the board.
+      const recoloured = change.colour;
+      if (recoloured !== undefined) {
+        setEvents(
+          (current) =>
+            current?.map((event) =>
+              event.calendarId === id && event.ownColour === null
+                ? { ...event, colour: recoloured }
+                : event,
+            ) ?? current,
+        );
+      }
       const write = (): Promise<boolean> =>
         updateSyncedCalendar(powerSync(), id, change).then(
           () => true,

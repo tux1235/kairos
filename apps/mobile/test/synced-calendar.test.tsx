@@ -394,6 +394,138 @@ describe('the calendar a signed-in device reads', () => {
   });
 });
 
+/**
+ * #252: an event moved between calendars kept drawing in the old one's colour until a relaunch.
+ *
+ * The board draws `ownColour ?? its calendar's`, which is how `readSyncedEvents` resolves it. The
+ * editor hands `save` the colour it *opened* on, so a moved event's optimistic row carried the
+ * colour of the calendar it had just left — and the board drew that until the subscription's
+ * re-read replaced it. Usually milliseconds; on a device once in four attempts, never.
+ *
+ * **Every assertion here is made before `settle()`**, which is the interleaving the issue asks
+ * for: it is the optimistic row under test, not what the re-read repairs it to.
+ */
+describe('an event moved to another calendar (#252)', () => {
+  const VIOLET = '#8B5CF6';
+  const GOLD = '#B7791F';
+  const OTHER = 'ffffffff-0000-4000-8000-000000000001';
+
+  /** Two calendars in two colours, and one event following the first's. */
+  async function seedTwo(): Promise<void> {
+    await database.execute(
+      'INSERT INTO calendar (id, owner_id, name, colour, visible) VALUES (?,?,?,?,1)',
+      [USER.id, USER.id, 'Book club', VIOLET],
+    );
+    await database.execute(
+      'INSERT INTO calendar (id, owner_id, name, colour, visible) VALUES (?,?,?,?,1)',
+      [OTHER, USER.id, 'Personal', GOLD],
+    );
+    await database.execute(
+      `INSERT INTO event (id, calendar_id, title, start_utc, end_utc, tz, colour)
+       VALUES (?,?,?,?,?,?,NULL)`,
+      [
+        '22222222-2222-4222-8222-222222222222',
+        USER.id,
+        'Book club evening',
+        '2026-09-11T17:00:00Z',
+        '2026-09-11T19:00:00Z',
+        ZONE,
+      ],
+    );
+  }
+
+  /** The editor's draft for that event, as `draftFromEvent` builds it: the colour it opened on. */
+  function move(to: string | null, ownColour: string | null = null) {
+    return {
+      id: '22222222-2222-4222-8222-222222222222',
+      title: 'Book club evening',
+      startMs: Date.UTC(2026, 8, 11, 17, 0),
+      endMs: Date.UTC(2026, 8, 11, 19, 0),
+      allDay: false,
+      // What the board drew it in when the sheet opened — the calendar it is about to leave.
+      colour: VIOLET,
+      location: '',
+      notes: '',
+      alerts: [],
+      alarm: false,
+      ownColour,
+      tags: [],
+      rrule: null,
+      calendarId: to,
+    };
+  }
+
+  it('draws in its new calendar’s colour at once, not after a re-read', async () => {
+    await seedTwo();
+    await mount();
+    expect(store.events[0]?.colour).toBe(VIOLET);
+
+    await act(async () => {
+      store.save(move(OTHER));
+    });
+
+    // Before `settle()`: this is the optimistic row, which is the one that was wrong.
+    expect(store.events[0]?.colour).toBe(GOLD);
+  });
+
+  it('is still that colour once the re-read has landed, so the two agree', async () => {
+    await seedTwo();
+    await mount();
+
+    await act(async () => {
+      store.save(move(OTHER));
+    });
+    await settle();
+
+    expect(store.events[0]?.colour).toBe(GOLD);
+    // And the write is what makes it so: the column stays NULL, meaning "follow the calendar".
+    const [row] = await database.getAll<{ calendar_id: string; colour: string | null }>(
+      'SELECT calendar_id, colour FROM event',
+    );
+    expect(row?.calendar_id).toBe(OTHER);
+    expect(row?.colour).toBeNull();
+  });
+
+  it('leaves an event that chose its own colour in that colour', async () => {
+    await seedTwo();
+    await mount();
+
+    await act(async () => {
+      store.save(move(OTHER, '#DC2626'));
+    });
+
+    // An own colour replaces its calendar's, which is what `colour` means everywhere on the
+    // board. Moving the event must not take it away.
+    expect(store.events[0]?.colour).toBe('#DC2626');
+  });
+
+  // The sibling path: the calendar keeps its events and changes its own colour instead.
+  it('redraws a calendar’s events when the calendar itself changes colour, at once', async () => {
+    await seedTwo();
+    await mount();
+    expect(store.events[0]?.colour).toBe(VIOLET);
+
+    await act(async () => {
+      store.updateCalendar(USER.id, { colour: GOLD });
+    });
+
+    expect(store.events[0]?.colour).toBe(GOLD);
+  });
+
+  it('keeps the colour it opened on when the draft names no calendar at all', async () => {
+    await seedTwo();
+    await mount();
+
+    await act(async () => {
+      // An ordinary edit on an event whose calendar the editor never learned: `save` leaves the
+      // `calendar_id` column alone (#179/#236), so the drawn colour must stay put too.
+      store.save({ ...move(null), title: 'Renamed' });
+    });
+
+    expect(store.events[0]?.colour).toBe(VIOLET);
+  });
+});
+
 describe('the account’s calendars (FR-13)', () => {
   it('are listed for Settings to show', async () => {
     await seedCalendar();
