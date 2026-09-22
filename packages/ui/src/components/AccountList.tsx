@@ -12,6 +12,12 @@ export interface AccountListItem {
   id: string;
   provider: AccountProvider;
   status: AccountStatus;
+  /**
+   * The address the account is signed in as (`0008`, #211). `null` on a connection made before
+   * that migration, and on a provider with no address of its own to give (#158) — the row falls
+   * back to naming it by its provider, which is what it did before this existed.
+   */
+  email: string | null;
   /** The names of the calendars it mirrors, in the order Settings lists them. */
   calendars: readonly string[];
 }
@@ -38,12 +44,24 @@ const FAILURE: Record<Exclude<AccountStatus, 'active'>, string> = {
 };
 
 /**
+ * What to call this account in a sentence or on a control: the address it is signed in as, and
+ * its provider's name only when there is no address. Two accounts on one provider are the case
+ * this exists for — `Disconnect Google` twice names neither of them (#211).
+ */
+export function accountName(account: Pick<AccountListItem, 'provider' | 'email'>): string {
+  return account.email ?? PROVIDER_NAME[account.provider];
+}
+
+/**
  * The connected calendar accounts (#165, FR-2): each one, what it brings, and whether it works.
  *
- * **An account is named by its provider and its calendars**, because that is all anyone knows
- * about it yet: the contract has no address to show (#211), and `Work · Birthdays` is what a
- * person recognises an account by anyway. The calendars are their own words, so they are body
- * text in muted ink, never tracked caps.
+ * **An account leads with the address it is signed in as** (#211), because with two accounts on
+ * one provider that is the only thing telling them apart — `Google` twice names neither. The
+ * provider then folds into the reading under it as the first of the things the account brings,
+ * on the same `·` the calendars already use: `Google · Work · Birthdays`. An account with no
+ * address (a connection older than `0008`, or a provider that gives none) leads with its
+ * provider instead and drops it from the reading, which is exactly the row this was before.
+ * The calendars are their own words, so they are body text in muted ink, never tracked caps.
  *
  * **A failed account replaces that reading with what went wrong**, in `danger` ink and in words,
  * and its controls change to the way out: an account that needs signing in again offers
@@ -68,14 +86,16 @@ export function AccountList({
   return (
     <View>
       {accounts.map((account, index) => {
-        const name = PROVIDER_NAME[account.provider];
+        const name = accountName(account);
         const held = busy === account.id;
+        const brings =
+          account.calendars.length > 0 ? account.calendars.join(' · ') : 'No calendars yet';
         const reading =
-          account.status === 'active'
-            ? account.calendars.length > 0
-              ? account.calendars.join(' · ')
-              : 'No calendars yet'
-            : FAILURE[account.status];
+          account.status !== 'active'
+            ? FAILURE[account.status]
+            : account.email === null
+              ? brings
+              : `${PROVIDER_NAME[account.provider]} · ${brings}`;
         return (
           <View
             key={account.id}

@@ -6,16 +6,20 @@
  * asking the server twice.
  *
  * **Connecting goes out through the browser and comes back to a refetch.** The server finishes the
- * OAuth round trip itself and answers the browser, not the app (#212), so there is no redirect to
- * wait for: whatever the browser comes back with, the list is read again and compared. An account
- * that is newly active is said; one that is not says nothing, because backing out of the browser
- * is a decision and not a failure — the same rule sign-in keeps (`auth/session.tsx`).
+ * OAuth round trip itself, then sends the browser to the deep link we asked it for (#212), which
+ * is what closes the in-app browser; whatever it comes back with, the list is read again and
+ * compared. An account that is newly active is said.
+ *
+ * **A back-out and a refusal are not the same thing.** The callback's `?status=failed` is the
+ * provider or the server saying it did not work, and that is stated (NFR-9). Coming back with no
+ * status at all is someone closing the browser, which is a decision, not a failure, and says
+ * nothing — the same rule sign-in keeps (`auth/session.tsx`).
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
-import { PROVIDER_NAME, type AccountListItem } from '@kairos/ui';
+import { accountName, type AccountListItem } from '@kairos/ui';
 import { useAuth } from './auth/session';
 import { useCalendarStore } from './calendar-store';
 import {
@@ -49,6 +53,18 @@ export interface AccountsStore {
 }
 
 const AccountsContext = createContext<AccountsStore | null>(null);
+
+/**
+ * What the callback put on the deep link it sent the browser back to (#212) — `connected`,
+ * `failed`, or nothing at all when the person closed the browser themselves.
+ *
+ * Read with a regex rather than `URL`: React Native's own `URL` does not parse a custom scheme's
+ * query, and this is one parameter on a link Kairos asked for itself.
+ */
+function returnedStatus(result: { type: string; url?: string }): string | null {
+  if (result.type !== 'success' || result.url === undefined) return null;
+  return /[?&]status=([^&#]+)/.exec(result.url)?.[1] ?? null;
+}
 
 export function AccountsProvider({ children }: { children: ReactNode }) {
   const auth = useAuth();
@@ -103,17 +119,25 @@ export function AccountsProvider({ children }: { children: ReactNode }) {
       const activeBefore = new Set(
         connections.filter((it) => it.status === 'active').map((it) => it.id),
       );
-      const started = await startGoogleConnection(bearer);
+      const returnTo = Linking.createURL('/settings/accounts');
+      const started = await startGoogleConnection(bearer, returnTo);
       if (!started.ok) {
-        setFailure('Google can’t be reached from Kairos right now. Try again in a moment.');
+        setFailure(
+          started.reason === 'rejected'
+            ? 'This copy of Kairos can’t finish signing in to Google. The server doesn’t recognise it.'
+            : 'Google can’t be reached from Kairos right now. Try again in a moment.',
+        );
         return;
       }
-      await WebBrowser.openAuthSessionAsync(started.url, Linking.createURL('/settings/accounts'));
+      const result = await WebBrowser.openAuthSessionAsync(started.url, returnTo);
       const after = await read();
       const connected = after?.some(
         (it) => it.provider === 'google' && it.status === 'active' && !activeBefore.has(it.id),
       );
       if (connected) notices.say('Google connected. Its calendars will appear shortly.');
+      else if (returnedStatus(result) === 'failed') {
+        setFailure('Google didn’t finish connecting. Try again in a moment.');
+      }
     } finally {
       setBusy(null);
     }
@@ -135,10 +159,14 @@ export function AccountsProvider({ children }: { children: ReactNode }) {
     [read, token],
   );
 
+  /** What a failure sentence calls the account: its address, or its provider when it has none. */
   const nameOf = useCallback(
     (id: string) => {
-      const provider = connections.find((it) => it.id === id)?.provider ?? 'google';
-      return PROVIDER_NAME[provider];
+      const connection = connections.find((it) => it.id === id);
+      return accountName({
+        provider: connection?.provider ?? 'google',
+        email: connection?.account_email ?? null,
+      });
     },
     [connections],
   );
@@ -169,6 +197,9 @@ export function AccountsProvider({ children }: { children: ReactNode }) {
         id: connection.id,
         provider: connection.provider,
         status: connection.status as AccountListItem['status'],
+        // `null` for a row written before `0008`, and for a provider that has no address of its
+        // own to give (#158). The list says what it can either way.
+        email: connection.account_email ?? null,
         calendars: store.calendars
           .filter((calendar) => calendar.connectionId === connection.id)
           .map((calendar) => calendar.name),

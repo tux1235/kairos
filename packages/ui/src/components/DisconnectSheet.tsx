@@ -9,6 +9,11 @@ export interface DisconnectSheetProps {
   visible: boolean;
   /** The provider of the account being disconnected. The action and the sentence name it. */
   provider: AccountProvider;
+  /**
+   * The address that account is signed in as, when it has one (#211). The sentence opens with
+   * it, because with two accounts on one provider the title alone does not say which is going.
+   */
+  email: string | null;
   onConfirm: () => void;
   onDismiss: () => void;
   bottomInset?: number;
@@ -18,20 +23,27 @@ export interface DisconnectSheetProps {
 /**
  * The confirmation in front of disconnecting a calendar account (#165).
  *
- * **The sentence says only what is true today.** Disconnecting stops the sync; the calendars it
- * brought stay on the board, no longer updated, because the server keeps them (#212). When that
- * changes, this sentence changes with it. Nothing is deleted at the provider either way, and that
- * is the part a reader worries about, so it is said.
+ * **The sentence says only what is true today**, and what is true changed under it: #212 made
+ * disconnecting delete the calendars the account brought rather than leave them on the board
+ * unsynced (`deleteConnectionCalendars`, the product decision recorded on the issue). This says
+ * so. Losing events off the board is precisely what a reader is weighing here, and the sentence
+ * that promised they would stay was written before the server stopped keeping them.
+ *
+ * **The title names the provider; the sentence names the account.** A long address in a 22px
+ * title is a line that wraps or truncates, and truncating the one word that says which account
+ * is going is the worst place in the sheet to lose. The sentence has the room.
  */
 export function DisconnectSheet({
   visible,
   provider,
+  email,
   onConfirm,
   onDismiss,
   bottomInset,
   topInset,
 }: DisconnectSheetProps) {
   const name = PROVIDER_NAME[provider];
+  const subject = email === null ? `This ${name} account` : email;
   return (
     <Sheet
       visible={visible}
@@ -47,7 +59,7 @@ export function DisconnectSheet({
       }
     >
       <Text variant="body" style={styles.sentence}>
-        {`Kairos stops syncing with this ${name} account. Its calendars stay on your board but no longer update, and nothing is deleted from ${name}.`}
+        {`${subject} stops syncing with Kairos, and the calendars it brought are removed from your board. Nothing is deleted from ${name} — connect it again to bring them back.`}
       </Text>
     </Sheet>
   );

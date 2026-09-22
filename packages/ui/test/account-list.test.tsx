@@ -20,6 +20,7 @@ const GOOGLE: AccountListItem = {
   id: 'a1',
   provider: 'google',
   status: 'active',
+  email: 'maya@gmail.com',
   calendars: ['Work', 'Birthdays'],
 };
 
@@ -37,26 +38,47 @@ function renderList(overrides: Partial<AccountListProps> = {}) {
 }
 
 describe('AccountList', () => {
-  it('names an account by its provider and the calendars it brings', () => {
+  it('leads with the address it is signed in as, then what it brings', () => {
     renderList();
+
+    expect(screen.getByText('maya@gmail.com')).toBeTruthy();
+    expect(screen.getByText('Google · Work · Birthdays')).toBeTruthy();
+  });
+
+  it('falls back to the provider when the connection carries no address', () => {
+    renderList({ accounts: [{ ...GOOGLE, email: null }] });
 
     expect(screen.getByText('Google')).toBeTruthy();
     expect(screen.getByText('Work · Birthdays')).toBeTruthy();
   });
 
+  it('tells two accounts on one provider apart, on the row and on every control', () => {
+    renderList({
+      accounts: [
+        GOOGLE,
+        { ...GOOGLE, id: 'a2', email: 'maya.work@company.com', calendars: ['Rota'] },
+      ],
+    });
+
+    expect(screen.getByText('maya@gmail.com')).toBeTruthy();
+    expect(screen.getByText('maya.work@company.com')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Disconnect maya@gmail.com' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Disconnect maya.work@company.com' })).toBeTruthy();
+  });
+
   it('says so when an account has brought no calendars yet', () => {
     renderList({ accounts: [{ ...GOOGLE, calendars: [] }] });
 
-    expect(screen.getByText('No calendars yet')).toBeTruthy();
+    expect(screen.getByText('Google · No calendars yet')).toBeTruthy();
   });
 
   it('syncs and disconnects the account it names', () => {
     const props = renderList();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Sync Google now' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sync maya@gmail.com now' }));
     expect(props.onSync).toHaveBeenCalledWith('a1');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Disconnect Google' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Disconnect maya@gmail.com' }));
     expect(props.onDisconnect).toHaveBeenCalledWith('a1');
   });
 
@@ -65,9 +87,9 @@ describe('AccountList', () => {
 
     const reading = screen.getByText('Sign in again to keep syncing');
     expect(getComputedStyle(reading).color).toBe(rgb(day.danger));
-    expect(screen.queryByRole('button', { name: 'Sync Google now' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Sync maya@gmail.com now' })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Reconnect Google' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Reconnect maya@gmail.com' }));
     expect(props.onReconnect).toHaveBeenCalledWith('a1');
   });
 
@@ -75,14 +97,14 @@ describe('AccountList', () => {
     const props = renderList({ accounts: [{ ...GOOGLE, status: 'error' }] });
 
     expect(screen.getByText('Last sync failed')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Sync Google now' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sync maya@gmail.com now' }));
     expect(props.onSync).toHaveBeenCalledWith('a1');
   });
 
   it('holds the account being worked on still, so it is not pressed twice', () => {
     renderList({ busy: 'a1' });
 
-    const sync = screen.getByRole('button', { name: 'Sync Google now' });
+    const sync = screen.getByRole('button', { name: 'Sync maya@gmail.com now' });
     expect(sync.getAttribute('aria-disabled')).toBe('true');
   });
 });
@@ -102,10 +124,23 @@ describe('DisconnectSheet', () => {
     const onConfirm = vi.fn();
     const onDismiss = vi.fn();
     renderBoard(
-      <DisconnectSheet provider="google" onConfirm={onConfirm} onDismiss={onDismiss} visible />,
+      <DisconnectSheet
+        provider="google"
+        email="maya@gmail.com"
+        onConfirm={onConfirm}
+        onDismiss={onDismiss}
+        visible
+      />,
     );
 
-    expect(screen.getByText(/stops syncing with this Google account/)).toBeTruthy();
+    // #212 deletes the mirrored calendars; the sentence that promised they would stay was
+    // written before the server stopped keeping them.
+    expect(
+      screen.getByText(
+        /maya@gmail\.com stops syncing with Kairos, and the calendars it brought are removed/,
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText(/Nothing is deleted from Google/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onConfirm).not.toHaveBeenCalled();
 

@@ -15,6 +15,7 @@ const GOOGLE: AccountConnection = {
   id: 'c1',
   provider: 'google',
   status: 'active',
+  account_email: 'maya@gmail.com',
   created_at: '2026-09-18T10:00:00Z',
 };
 
@@ -75,20 +76,35 @@ describe('listConnections', () => {
 });
 
 describe('startGoogleConnection', () => {
-  it('returns the consent URL to open', async () => {
+  const RETURN_TO = 'kairos://settings/accounts';
+
+  it('returns the consent URL to open, and tells the server where to send the browser back', async () => {
     const fetchMock = stubApi(200, { data: { url: 'https://accounts.google.com/o/oauth2/x' } });
-    expect(await startGoogleConnection(TOKEN)).toEqual({
+    expect(await startGoogleConnection(TOKEN, RETURN_TO)).toEqual({
       ok: true,
       url: 'https://accounts.google.com/o/oauth2/x',
     });
     const { url, init } = lastRequest(fetchMock);
     expect(url).toBe(`${API_URL}/v1/connections/google/start`);
     expect(init.method).toBe('POST');
+    // #212: without this the callback answers raw JSON and the in-app browser never closes.
+    expect(JSON.parse(init.body as string)).toEqual({ redirect_to: RETURN_TO });
   });
 
   it('is unavailable when the server has no Google client', async () => {
     stubApi(502, { title: 'Google is not configured' });
-    expect(await startGoogleConnection(TOKEN)).toEqual({ ok: false, reason: 'unavailable' });
+    expect(await startGoogleConnection(TOKEN, RETURN_TO)).toEqual({
+      ok: false,
+      reason: 'unavailable',
+    });
+  });
+
+  it('tells a refused redirect apart from an outage, so it is not read as one', async () => {
+    stubApi(400, { title: 'Invalid redirect', code: 'validation_error' });
+    expect(await startGoogleConnection(TOKEN, 'https://evil.test/')).toEqual({
+      ok: false,
+      reason: 'rejected',
+    });
   });
 });
 
