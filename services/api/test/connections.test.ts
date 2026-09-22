@@ -348,6 +348,65 @@ describe('/v1/connections with Google configured (dev store)', () => {
     const listed = await app.inject({ method: 'GET', url: '/v1/connections' });
     expect(listed.json().data[0]).toMatchObject({ id: connectionId, status: 'reauth_required' });
   });
+
+  it('#235: a manual sync rediscovers calendars, mirroring one made in Google after connect', async () => {
+    const started = await app.inject({ method: 'POST', url: '/v1/connections/google/start' });
+    const state = new URL(started.json().data.url as string).searchParams.get('state')!;
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          jsonResponse(200, {
+            access_token: 'access-235',
+            refresh_token: 'refresh-235',
+            expires_in: 3600,
+          }),
+        )
+        .mockResolvedValueOnce(
+          jsonResponse(200, {
+            items: [
+              { id: 'sync235@gmail.com', summary: 'Work', accessRole: 'owner', primary: true },
+            ],
+          }),
+        )
+        .mockResolvedValue(jsonResponse(200, { items: [], nextSyncToken: 'sync-1' })),
+    );
+    const callback = await app.inject({
+      method: 'GET',
+      url: `/v1/connections/google/callback?code=auth-code&state=${state}`,
+    });
+    const connectionId = callback.json().data.id as string;
+
+    // Google's own calendarList now carries a second calendar, made after the connect above —
+    // #235 says this should appear on the next sync, with no destructive disconnect/reconnect.
+    // A fresh Response per call: `pullCalendar` reads two calendars' worth of the catch-all
+    // below, and reusing one Response instance across multiple fetch()es throws "Body has
+    // already been read" on the second (see the state-replay test above for the same note).
+    const syncFetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse(200, {
+          items: [
+            { id: 'sync235@gmail.com', summary: 'Work', accessRole: 'owner', primary: true },
+            { id: 'personal-235', summary: 'Personal', accessRole: 'owner' },
+          ],
+        }),
+      )
+      .mockImplementation(() =>
+        Promise.resolve(jsonResponse(200, { items: [], nextSyncToken: 'sync-2' })),
+      );
+    vi.stubGlobal('fetch', syncFetchMock);
+
+    const sync = await app.inject({ method: 'POST', url: `/v1/connections/${connectionId}/sync` });
+    expect(sync.statusCode).toBe(200);
+    expect(sync.json().data.calendars).toBe(2);
+    // calendarList.list (rediscovery) first, then one events.list pull per mirrored calendar —
+    // neither has a local event to push, so pushCalendar adds no fetch call of its own.
+    expect(syncFetchMock).toHaveBeenCalledTimes(3);
+    const [discoveryUrl] = syncFetchMock.mock.calls[0] as [string];
+    expect(discoveryUrl).toContain('/users/me/calendarList');
+  });
 });
 
 describe('the initial sync does not push a just-pulled event back to Google (#215)', () => {

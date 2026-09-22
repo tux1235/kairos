@@ -101,6 +101,37 @@ describe('createSupabaseConnectionStore', () => {
     expect(fake.connections).toHaveLength(1);
   });
 
+  it('#233: reconnecting a pre-0008 connection (account_email still null) backfills the existing row rather than duplicating it', async () => {
+    fake = await startFakePostgrest(
+      [],
+      [],
+      [],
+      [
+        {
+          id: 'conn-legacy',
+          user_id: userA,
+          provider: 'google',
+          status: 'active',
+          account_email: null,
+          created_at: 'now',
+        },
+      ],
+    );
+    const store = createSupabaseConnectionStore(
+      fake.url,
+      'anon-key',
+      makeTestToken(userA),
+      ENCRYPTION_KEY,
+    );
+    const connection = await store.upsertGoogleConnection(
+      { accessToken: 'second', refreshToken: 'r', expiresAt: '2026-09-19T00:00:00Z' },
+      'me@gmail.com',
+    );
+    expect(connection.id).toBe('conn-legacy');
+    expect(fake.connections).toHaveLength(1);
+    expect(fake.connections[0]!.account_email).toBe('me@gmail.com');
+  });
+
   it('#211: a second Google account creates a second connection rather than overwriting the first', async () => {
     fake = await startFakePostgrest([], [], [], []);
     const store = createSupabaseConnectionStore(

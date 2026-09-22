@@ -104,6 +104,12 @@ export async function startFakePostgrest(
       const eqFilters = [...url.searchParams]
         .map(([key, value]) => [key, /^eq\.(.*)$/.exec(value)?.[1]] as const)
         .filter((pair): pair is [string, string] => pair[1] !== undefined);
+      // `.is(col, null)` — PostgREST's own spelling for `IS NULL`/`IS NOT NULL`, which `eq.`
+      // can never express (SQL: `NULL = x` is never true). #233's fix relies on this to find a
+      // pre-`0008` connection row whose `account_email` was never backfilled.
+      const isFilters = [...url.searchParams]
+        .map(([key, value]) => [key, /^is\.(.*)$/.exec(value)?.[1]] as const)
+        .filter((pair): pair is [string, string] => pair[1] !== undefined);
 
       const rows =
         table === 'calendar'
@@ -131,7 +137,15 @@ export async function startFakePostgrest(
                 ? syncConflicts.filter((row) => ownsEvent(row.event_id, sub ?? ''))
                 : events.filter((row) => ownsCalendar(row.calendar_id, sub ?? ''));
       const matching = (candidates: Row[]) =>
-        candidates.filter((row) => eqFilters.every(([key, value]) => String(row[key]) === value));
+        candidates.filter(
+          (row) =>
+            eqFilters.every(([key, value]) => String(row[key]) === value) &&
+            isFilters.every(([key, value]) =>
+              value === 'null'
+                ? row[key] === null || row[key] === undefined
+                : String(row[key]) === value,
+            ),
+        );
 
       if (req.method === 'GET') return respond(200, matching(scoped));
 
@@ -162,7 +176,11 @@ export async function startFakePostgrest(
           }
         }
         for (const row of matched) Object.assign(row, body as Record<string, unknown>);
-        return respond(200, matched);
+        // Mirrors POST's own single/array split above — real PostgREST answers a `.single()`
+        // caller with one object, not a one-element array, and `supabase-js` parses the body
+        // accordingly. Nothing here needed it before #233's fix exercised the update-existing
+        // path with an assertion that reads `.id` straight off the result.
+        return respond(200, single ? matched[0] : matched);
       }
 
       if (req.method === 'DELETE') {

@@ -450,16 +450,42 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     return 'UTC';
   }
 
+  // #235: `NewProviderCalendar[]` from Google's own `calendarList.list` shape — shared between
+  // the initial connect (`GET .../google/callback`) and every later sync's own rediscovery, so
+  // both mirror a calendar the same way.
+  function toNewProviderCalendars(
+    googleCalendars: Awaited<ReturnType<typeof listGoogleCalendars>>,
+  ): { providerCalendarId: string; name: string; writable: boolean }[] {
+    return googleCalendars.map((calendar) => ({
+      providerCalendarId: calendar.id,
+      name: calendar.summary,
+      writable: calendar.accessRole === 'owner' || calendar.accessRole === 'writer',
+    }));
+  }
+
   async function syncOneConnection(
     connectionStore: ConnectionStore,
     connectionId: string,
     eventStore: EventStore,
     calendarTz: string,
+    // #235: provider calendars were previously discovered only at connect time
+    // (`listGoogleCalendars` ran once, in the OAuth callback), so a calendar made in Google
+    // afterwards needed a destructive disconnect/reconnect to appear. `false` on the callback's
+    // own call below, which just discovered them a few lines up — every other caller (manual
+    // "Sync now", the automatic loop) wants the default and rediscovers on every sync instead.
+    discoverCalendars = true,
   ): Promise<number> {
     if (googleOAuth === undefined) throw new Error('Google OAuth is not configured');
     const tokens = await connectionStore.getConnectionTokens(connectionId);
     if (tokens === null) throw new Error('Connection has no tokens');
     const fresh = await ensureFreshGoogleTokens(connectionStore, connectionId, tokens);
+    if (discoverCalendars) {
+      const googleCalendars = await listGoogleCalendars(fresh.accessToken);
+      await connectionStore.upsertGoogleCalendars(
+        connectionId,
+        toNewProviderCalendars(googleCalendars),
+      );
+    }
     const calendars = await connectionStore.listSyncCalendars(connectionId);
     for (let calendar of calendars) {
       const pullResult = await pullCalendar(
@@ -721,8 +747,15 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
 
     try {
       return { data: await store.listConnections() };
-    } catch {
-      return reply.code(502).send(problem('Database unavailable', 502));
+    } catch (err) {
+      // #234: a bare `catch {}` here answered a missing column exactly like a real outage — a
+      // schema drift and a down database both read as "Database unavailable" with nothing to
+      // tell them apart, which cost a session about an hour chasing the wrong cause.
+      return reply
+        .code(502)
+        .send(
+          problem('Database unavailable', 502, err instanceof Error ? err.message : String(err)),
+        );
     }
   });
 
@@ -786,7 +819,14 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       }
       const connectionStore = connectionStoreForToken(accessToken);
       if (!connectionStore) {
-        return finish('failed', problem('Database unavailable', 502), 502);
+        // #234: this is never a database outage — `connectionStoreForToken` only returns
+        // undefined here because `tokenEncryptionKey` (`KAIROS_TOKEN_ENCRYPTION_KEY`) is unset,
+        // a config problem the old "Database unavailable" text actively misnamed.
+        return finish(
+          'failed',
+          problem('Kairos is not configured', 502, 'KAIROS_TOKEN_ENCRYPTION_KEY is not set'),
+          502,
+        );
       }
 
       try {
@@ -805,22 +845,20 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
 
         await connectionStore.upsertGoogleCalendars(
           connection.id,
-          googleCalendars.map((calendar) => ({
-            providerCalendarId: calendar.id,
-            name: calendar.summary,
-            writable: calendar.accessRole === 'owner' || calendar.accessRole === 'writer',
-          })),
+          toNewProviderCalendars(googleCalendars),
         );
 
         // The initial full sync (#157's own acceptance criterion), not just the connection row —
         // a fake bearer-authenticated request object isn't available here, so `home_tz` falls
         // back to 'UTC' the same way `homeTzFor` does for a missing profile; the interval loop
         // and the manual `/sync` endpoint both redo this with the real value shortly after.
+        // `discoverCalendars: false` — the calendars were just discovered and mirrored above;
+        // syncing again this same request would only repeat the same Google API call.
         const eventStore =
           supabaseUrl && supabaseAnonKey
             ? createSupabaseEventStore(supabaseUrl, supabaseAnonKey, accessToken)
             : devStore;
-        await syncOneConnection(connectionStore, connection.id, eventStore, 'UTC');
+        await syncOneConnection(connectionStore, connection.id, eventStore, 'UTC', false);
 
         return finish('connected', { data: connection });
       } catch (err) {
@@ -866,8 +904,13 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       await store.deleteConnectionCalendars(request.params.id);
 
       return reply.code(204).send();
-    } catch {
-      return reply.code(502).send(problem('Database unavailable', 502));
+    } catch (err) {
+      // #234: see the matching comment on GET /v1/connections — same bare catch, same masking.
+      return reply
+        .code(502)
+        .send(
+          problem('Database unavailable', 502, err instanceof Error ? err.message : String(err)),
+        );
     }
   });
 
@@ -901,7 +944,11 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
         request.params.id,
         err instanceof GoogleAuthError ? 'reauth_required' : 'error',
       );
-      return reply.code(502).send(problem('Sync failed', 502));
+      // #234: same masking as the bare catches above — this one already had `err` in scope but
+      // was dropping it on the floor instead of naming it.
+      return reply
+        .code(502)
+        .send(problem('Sync failed', 502, err instanceof Error ? err.message : String(err)));
     }
   });
 

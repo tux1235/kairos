@@ -86,12 +86,28 @@ export function createSupabaseConnectionStore(
         .eq('provider', 'google')
         .eq('account_email', accountEmail);
       if (findError) throw new Error(findError.message);
-      const existingId = (existing ?? [])[0]?.id as string | undefined;
+      let existingId = (existing ?? [])[0]?.id as string | undefined;
+
+      // #233: `0008_google_account_identity.sql` added `account_email` without backfilling it,
+      // so a connection made before that migration still carries `account_email: null` —
+      // `.eq('account_email', accountEmail)` above can never match NULL (SQL, not a PostgREST
+      // quirk), so the first reconnect after the migration found no row and inserted a
+      // duplicate. Before #211, a user had at most one Google connection, so a lone NULL row
+      // here is that legacy connection: reuse and backfill it instead of creating a second one.
+      if (existingId === undefined) {
+        const { data: legacy, error: legacyError } = await client
+          .from('account_connection')
+          .select('id')
+          .eq('provider', 'google')
+          .is('account_email', null);
+        if (legacyError) throw new Error(legacyError.message);
+        existingId = (legacy ?? [])[0]?.id as string | undefined;
+      }
 
       if (existingId !== undefined) {
         const { data, error } = await client
           .from('account_connection')
-          .update({ tokens: encrypted, status: 'active' })
+          .update({ tokens: encrypted, status: 'active', account_email: accountEmail })
           .eq('id', existingId)
           .select(CONNECTION_COLUMNS)
           .single();
