@@ -234,12 +234,27 @@ export function useCalendarEvents(): CalendarStore {
       if (cancelled) return;
       reportWins(wins === null ? null : { ...wins, acknowledge: () => void acknowledgeWins(db) });
     };
+    /**
+     * `refresh` is started from two places that cannot await it — the subscription below and the
+     * first read after the handover — so a rejection from any of its reads has nowhere to go and
+     * escapes the process (#244). It is swallowed here for the same reason `unseenWins` is
+     * swallowed above: every await in the pass is a query against a database this effect's own
+     * cleanup may already have closed, the rows are durable, and the next change to the table
+     * asks again.
+     *
+     * **A read that genuinely failed is swallowed with it**, which is not the same judgement.
+     * Nothing on screen can state it yet — that wants the fourth `NoticeSource` the pass above
+     * already named and deferred, since "a read did not arrive" needs different words and no
+     * Retry — and an unhandled rejection was never the thing telling anybody either. What it
+     * did instead was exit the test run 1 with every test passing, which is why it is going.
+     */
+    const start = (): void => void refresh().catch(() => undefined);
     // Reminders this phone kept to itself before `0005` go onto their events first (ADR-008), so
     // the first read already has them. A failed move leaves the sidecar for the next launch.
     void moveLocalReminders(db)
       .catch(() => undefined)
-      .then(refresh);
-    const dispose = db.onChange({ onChange: () => void refresh() }, { tables: WATCHED });
+      .then(start);
+    const dispose = db.onChange({ onChange: start }, { tables: WATCHED });
     return () => {
       cancelled = true;
       dispose();
