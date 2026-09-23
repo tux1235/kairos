@@ -548,7 +548,17 @@ form exists for — `Sign in with password`, `Create account`, `Continue with th
 `Set password and sign in`. The ways round sit beneath it as `plain` buttons, side by side and
 wrapping on a narrow phone: `Forgot password?` and `Email me a code` on the sign-in side.
 Google stays a quiet outline below a hairline on both sides, so switching never hides a way in and
-the plate never lands on a provider. The caption shrank to one sentence:
+the plate never lands on a provider. **On an iPhone, Apple's button sits first under that hairline**
+(#163, owner 2026-09-23), at Google's 44dp height with end caps, reading `Continue with Apple`. The
+App Store asks for Apple as an equal option wherever Google is offered, and no smaller. It is
+**Apple's own native control**, not one drawn in this world, which puts Apple's logo in a product
+with no icon set. That is the one glyph the platform requires, and the only exception to the rule.
+It is white with an outline on the day bench, the equal of Google's quiet outline, and solid white
+on the night bench, the only style Apple allows on a dark ground, so at night it outweighs Google.
+`packages/ui` depends on nothing native, so the sheet takes it as an `apple` slot the app fills
+(`apps/mobile/src/auth/apple-button.tsx`) only where Apple is available. Android, the web and an
+old iPhone draw Google alone. The native control cannot be drawn disabled, so a press while
+another way in is working is ignored rather than shown as unavailable. The caption shrank to one sentence:
 `Without an account, the calendar stays on this device.` The password row ends in a quiet
 `Show`/`Hide` (`PasswordField`), a word rather than an eye because this world has no icon set.
 
@@ -1321,6 +1331,7 @@ text worked out at the moment it fires, which a local notification cannot do.
   is stated.
 - **Don't** introduce an icon set. A destination is never carried by a glyph; the pager's two
   chevrons are direction, not destination, and they are the exception that defines the rule.
+  Apple's logo on its own sign-in button is the platform's, not ours (SignInSheet).
 - **Don't** restore anything from _Station Time_ — not the departure-board yellow, not the station
   red, not `radius` 3/6/10, not the stepper, not a 12-hour reading.
 

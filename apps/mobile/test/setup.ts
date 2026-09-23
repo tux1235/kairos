@@ -3,6 +3,7 @@ import { notificationState } from './expo-notifications';
 import { secureStoreState } from './expo-secure-store';
 import { linkingState } from './expo-linking';
 import { webBrowserState } from './expo-web-browser';
+import { appleState } from './expo-apple-authentication';
 
 /**
  * A fresh device for every test.
@@ -26,4 +27,5 @@ beforeEach(() => {
   secureStoreState.reset();
   linkingState.reset();
   webBrowserState.reset();
+  appleState.reset();
 });

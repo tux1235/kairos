@@ -111,6 +111,29 @@ describe('SignInSheet', () => {
     expect(props.onDismiss).toHaveBeenCalledTimes(2);
   });
 
+  // #163. Apple's button is Apple's — a native control the app draws and `packages/ui` never
+  // imports — so the sheet takes it as a slot and owns only where it goes: first among the
+  // providers, on both sides, and nowhere at all when the caller has none to give.
+  it('puts Apple first among the providers, on both sides, when the app hands it one', () => {
+    const apple = <button type="button">Continue with Apple</button>;
+    for (const route of ['signin', 'create'] as const) {
+      renderSheet({ route, apple });
+
+      const names = screen.getAllByRole('button').map((it) => it.textContent ?? '');
+      const at = names.indexOf('Continue with Apple');
+      expect(at).toBeGreaterThanOrEqual(0);
+      expect(at).toBeLessThan(names.findIndex((it) => it.includes('Continue with Google')));
+      cleanup();
+    }
+  });
+
+  it('draws Google alone where there is no Apple — Android, the web, an old iPhone', () => {
+    renderSheet();
+
+    expect(button('Continue with Google')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Continue with Apple' })).toBeNull();
+  });
+
   it('sets the address as an address, not as a sentence', () => {
     renderSheet();
 

@@ -11,6 +11,7 @@
  * The fake is a Supabase client rather than a mocked module because the interesting behaviour is
  * ours, not theirs: which call we make, what we hand it, and what we do with what comes back.
  */
+import { createHash } from 'node:crypto';
 import { act, cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -20,6 +21,7 @@ import AuthCallback from '../app/auth/callback';
 import { linkingState } from './expo-linking';
 import { navigation, resetNavigation } from './expo-router';
 import { webBrowserState } from './expo-web-browser';
+import { AppleAuthenticationScope, CancelledError, appleState } from './expo-apple-authentication';
 
 const API_URL = 'https://api.kairos.test';
 const USER = { id: '2b2f0c9e-6a0e-4c1f-9f2e-6e0a3d5b7c11', email: 'dev@kairos.app' };
@@ -53,6 +55,7 @@ function fakeSupabase(stored: ReturnType<typeof sessionFor> | null = null) {
       options?: { redirectTo?: string; queryParams?: Record<string, string> };
     }[],
     exchanged: [] as string[],
+    idTokens: [] as { provider: string; token: string; nonce?: string }[],
     verified: [] as { email: string; token: string; type: string }[],
     upserts: [] as { table: string; values: Record<string, unknown>; options?: unknown }[],
     signOuts: 0,
@@ -65,6 +68,7 @@ function fakeSupabase(stored: ReturnType<typeof sessionFor> | null = null) {
   const failures: {
     otp?: string;
     exchange?: string;
+    idToken?: string;
     upsert?: string;
     verify?: string;
     password?: { message: string; code: string };
@@ -108,6 +112,15 @@ function fakeSupabase(stored: ReturnType<typeof sessionFor> | null = null) {
           return { data: {}, error: { message: failures.exchange } };
         }
         session = sessionFor(`token-for-${code}`);
+        emit();
+        return { data: { session }, error: null };
+      },
+      async signInWithIdToken(args: { provider: string; token: string; nonce?: string }) {
+        calls.idTokens.push(args);
+        if (failures.idToken !== undefined) {
+          return { data: {}, error: { message: failures.idToken } };
+        }
+        session = sessionFor(`token-for-${args.token}`);
         emit();
         return { data: { session }, error: null };
       },
@@ -345,6 +358,117 @@ describe('signing in with Google', () => {
     expect(attempt).toEqual({ ok: false, error: null });
     expect(store.error).toBeNull();
     expect(project.calls.exchanged).toEqual([]);
+  });
+});
+
+/**
+ * Sign in with Apple (#163, FR-1), which the App Store requires once Google is offered.
+ *
+ * Native, not a browser: Apple's own sheet hands back an identity token, and Supabase turns it
+ * into a session. The nonce is what stops a token lifted from somewhere else being replayed
+ * here — Apple is given its SHA-256 and signs that into the token, Supabase is given the nonce
+ * itself and checks the two agree. Swapping them is a sign-in that fails on every real device and
+ * passes against any fake that does not look.
+ */
+describe('signing in with Apple', () => {
+  const sha256 = (text: string) => createHash('sha256').update(text).digest('hex');
+
+  it('hands Apple the nonce’s hash and Supabase the nonce, and comes back signed in', async () => {
+    const project = fakeSupabase();
+    await mount(project.client);
+
+    const attempt = await act(async () => store.signInWithApple());
+
+    const nonce = project.calls.idTokens[0]?.nonce ?? '';
+    expect(nonce).not.toBe('');
+    expect(appleState.requests[0]?.nonce).toBe(sha256(nonce));
+    expect(project.calls.idTokens).toEqual([{ provider: 'apple', token: 'apple-id-token', nonce }]);
+    expect(attempt).toEqual({ ok: true });
+    expect(store.status).toBe('signed-in');
+  });
+
+  it('asks for the address, which the account row cannot be made without', async () => {
+    await mount(fakeSupabase().client);
+
+    await act(async () => store.signInWithApple());
+
+    expect(appleState.requests[0]?.requestedScopes).toContain(AppleAuthenticationScope.EMAIL);
+  });
+
+  it('uses a fresh nonce every time', async () => {
+    const project = fakeSupabase();
+    await mount(project.client);
+
+    await act(async () => store.signInWithApple());
+    await act(async () => store.signOut());
+    await act(async () => store.signInWithApple());
+
+    expect(project.calls.idTokens[0]?.nonce).not.toBe(project.calls.idTokens[1]?.nonce);
+  });
+
+  it('says nothing when Apple’s sheet is cancelled', async () => {
+    const project = fakeSupabase();
+    appleState.answer = new CancelledError('The user canceled the authorization attempt');
+    await mount(project.client);
+
+    const attempt = await act(async () => store.signInWithApple());
+
+    expect(attempt).toEqual({ ok: false, error: null });
+    expect(store.error).toBeNull();
+    expect(project.calls.idTokens).toEqual([]);
+  });
+
+  it('states a sign-in Apple could not complete', async () => {
+    appleState.answer = new Error('The authorization attempt failed for an unknown reason');
+    await mount(fakeSupabase().client);
+
+    const attempt = await act(async () => store.signInWithApple());
+
+    expect(attempt).toEqual({
+      ok: false,
+      error: 'The authorization attempt failed for an unknown reason',
+    });
+    expect(store.error).toBe('The authorization attempt failed for an unknown reason');
+  });
+
+  it('states an answer with no identity token, rather than sending Supabase nothing', async () => {
+    const project = fakeSupabase();
+    appleState.answer = { user: 'apple-user', identityToken: null, email: null };
+    await mount(project.client);
+
+    const attempt = await act(async () => store.signInWithApple());
+
+    expect(attempt).toEqual({ ok: false, error: 'Apple did not return a sign-in token.' });
+    expect(project.calls.idTokens).toEqual([]);
+  });
+
+  it('states what Supabase refused', async () => {
+    const project = fakeSupabase();
+    project.failures.idToken = 'Provider apple is not enabled';
+    await mount(project.client);
+
+    const attempt = await act(async () => store.signInWithApple());
+
+    expect(attempt).toEqual({ ok: false, error: 'Provider apple is not enabled' });
+    expect(store.status).toBe('signed-out');
+  });
+
+  it('says whether this device offers it, so no screen draws a way in that cannot work', async () => {
+    await mount(fakeSupabase().client);
+    await waitFor(() => expect(store.appleAvailable).toBe(true));
+  });
+
+  it('is not offered where Apple is not — Android, the web, an old iPhone', async () => {
+    appleState.available = false;
+    await mount(fakeSupabase().client);
+
+    expect(store.appleAvailable).toBe(false);
+  });
+
+  it('is not offered in a build with nowhere to sign in to', async () => {
+    await mount(null);
+
+    expect(store.appleAvailable).toBe(false);
   });
 });
 

@@ -13,6 +13,7 @@ import {
 } from '@kairos/ui';
 import type { ClearReach, SignInMail, SignInRoute } from '@kairos/ui';
 import { useAuth } from '../../src/auth/session';
+import { AppleButton } from '../../src/auth/apple-button';
 import { useCalendarStore } from '../../src/calendar-store';
 import type { DataSource } from '../../src/calendar-store';
 import { useNotices } from '../../src/notices';
@@ -158,6 +159,17 @@ export default function AccountSettings() {
               setMailSent(null);
               void auth.signInWithGoogle();
             }}
+            apple={
+              auth.appleAvailable ? (
+                <AppleButton
+                  busy={auth.busy}
+                  onPress={() => {
+                    setMailSent(null);
+                    void auth.signInWithApple();
+                  }}
+                />
+              ) : undefined
+            }
             sent={mailSent}
             busy={auth.busy}
             error={auth.error}

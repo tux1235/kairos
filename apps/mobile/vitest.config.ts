@@ -55,6 +55,10 @@ export default defineConfig({
         replacement: new URL('./test/expo-web-browser.ts', import.meta.url).pathname,
       },
       {
+        find: /^expo-apple-authentication$/,
+        replacement: new URL('./test/expo-apple-authentication.ts', import.meta.url).pathname,
+      },
+      {
         find: /^expo-document-picker$/,
         replacement: new URL('./test/expo-document-picker.ts', import.meta.url).pathname,
       },
