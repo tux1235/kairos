@@ -292,6 +292,10 @@ export function icsToEvents(ics: string, calendarId: string, defaultTz: string):
         // ADR-009 decision 2: the parsed UID stops being discarded — it's the cross-provider
         // identity key `groupByUid` (packages/core) and #157's provider sync key off.
         uid,
+        // ADR-010: nothing in a VEVENT maps to Kairos's own colour/tags — every imported event
+        // starts with the calendar's colour and no tags, same as one created by hand.
+        colour: null,
+        tags: [],
       });
     } catch (err) {
       skipped.push({ uid, reason: err instanceof Error ? err.message : String(err) });

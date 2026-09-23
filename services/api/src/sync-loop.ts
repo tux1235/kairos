@@ -86,6 +86,7 @@ export async function runSyncSweep(options: SyncLoopOptions): Promise<void> {
           'UTC',
           eventStore,
           (token) => connectionStore.setCalendarSyncToken(calendar.id, token),
+          (eventId) => connectionStore.recordProviderWon(connection.id, eventId),
         );
         // Same seeding as app.ts's manual sync route (#215's cause 1): a calendar's first pull
         // through this loop must not have every row it just wrote patched straight back out.

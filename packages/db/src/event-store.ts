@@ -18,6 +18,11 @@ export interface EventInput {
   alerts: number[];
   /** ADR-008. Android-only; the client ignores it elsewhere. */
   alarm: boolean;
+  /** ADR-010. `null` means the event is drawn in its calendar's colour instead
+   * (0006_event_uid_colour_tags.sql's `colour` column, same hex check as `calendar.colour`). */
+  colour: string | null;
+  /** ADR-010. No element is ever null or empty (0006's `event_tags_no_null_or_empty` check). */
+  tags: string[];
   /** ADR-009's cross-provider identity key (the iCalendar UID). Optional/`null` for a purely
    * local event that has never been exported, invited, or synced from a provider. Not on the
    * public contract (openapi.yaml) — ADR-009: "not user-facing" — so `services/api`'s request

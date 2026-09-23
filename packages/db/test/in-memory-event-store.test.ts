@@ -20,6 +20,8 @@ function draft(overrides: Partial<EventInput> = {}): EventInput {
     busy_status: 'busy',
     alerts: [],
     alarm: false,
+    colour: null,
+    tags: [],
     ...overrides,
   };
 }
@@ -66,7 +68,22 @@ describe('createInMemoryEventStore', () => {
     const created = await store.createEvent(draft());
     if (!created.ok) throw new Error('unreachable');
     const updated = await store.updateEvent(created.value.id, { title: 'Renamed' });
-    expect(updated).toEqual({ ok: true, value: { ...created.value, title: 'Renamed' } });
+    if (!updated.ok) throw new Error('unreachable');
+    // #220: `updated_at` is stamped fresh on every update, so it and `created.value.updated_at`
+    // can legitimately land in the same millisecond or a later one — never compare it for
+    // equality against the pre-update value. Assert everything else in place and only that this
+    // one field moved forward.
+    expect(updated.value).toEqual({
+      ...created.value,
+      title: 'Renamed',
+      updated_at: updated.value.updated_at,
+    });
+    if (created.value.updated_at === undefined || updated.value.updated_at === undefined) {
+      throw new Error('unreachable — createEvent/updateEvent always stamp updated_at');
+    }
+    expect(Date.parse(updated.value.updated_at)).toBeGreaterThanOrEqual(
+      Date.parse(created.value.updated_at),
+    );
   });
 
   it('reports not_found when updating an id that does not exist', async () => {
