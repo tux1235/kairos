@@ -20,6 +20,8 @@ function event(overrides: Partial<StoredEvent> = {}): StoredEvent {
     busy_status: 'busy',
     alerts: [],
     alarm: false,
+    colour: null,
+    tags: [],
     ...overrides,
   };
 }

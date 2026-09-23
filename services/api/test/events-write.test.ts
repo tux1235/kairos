@@ -111,6 +111,49 @@ describe('POST /v1/events (dev store, Supabase unconfigured)', () => {
     expect(response.statusCode).toBe(400);
     expect(response.json().code).toBe('validation_error');
   });
+
+  it('defaults colour to null and tags to [] when neither is sent (ADR-010)', async () => {
+    const response = await app.inject({ method: 'POST', url: '/v1/events', payload: draft() });
+    expect(response.json().data).toMatchObject({ colour: null, tags: [] });
+  });
+
+  it('creates an event carrying its own colour and tags', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/events',
+      payload: draft({ colour: '#10B981', tags: ['work', 'urgent'] }),
+    });
+    expect(response.statusCode).toBe(201);
+    expect(response.json().data).toMatchObject({ colour: '#10B981', tags: ['work', 'urgent'] });
+  });
+
+  it('rejects a colour that is not a 6-digit hex string', () => {
+    return Promise.all(
+      [{ colour: 'red' }, { colour: '#fff' }, { colour: 123 }].map(async (bad) => {
+        const response = await app.inject({
+          method: 'POST',
+          url: '/v1/events',
+          payload: draft(bad),
+        });
+        expect(response.statusCode).toBe(400);
+        expect(response.json().code).toBe('validation_error');
+      }),
+    );
+  });
+
+  it('rejects tags that is not an array of non-empty strings (ADR-010: "refuses only a null or empty tag")', () => {
+    return Promise.all(
+      [{ tags: 'work' }, { tags: [null] }, { tags: [''] }].map(async (bad) => {
+        const response = await app.inject({
+          method: 'POST',
+          url: '/v1/events',
+          payload: draft(bad),
+        });
+        expect(response.statusCode).toBe(400);
+        expect(response.json().code).toBe('validation_error');
+      }),
+    );
+  });
 });
 
 describe('PATCH /v1/events/:id', () => {
@@ -205,6 +248,62 @@ describe('PATCH /v1/events/:id', () => {
       method: 'PATCH',
       url: `/v1/events/${id}`,
       payload: { alerts: [15, null] },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json().code).toBe('validation_error');
+  });
+
+  it('patches colour and tags', async () => {
+    const created = await app.inject({ method: 'POST', url: '/v1/events', payload: draft() });
+    const { id } = created.json().data;
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/v1/events/${id}`,
+      payload: { colour: '#EF4444', tags: ['personal'] },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().data).toMatchObject({ colour: '#EF4444', tags: ['personal'] });
+  });
+
+  it('patches colour back to null — an event drawn in its calendar colour again (ADR-010)', async () => {
+    const created = await app.inject({
+      method: 'POST',
+      url: '/v1/events',
+      payload: draft({ colour: '#EF4444' }),
+    });
+    const { id } = created.json().data;
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/v1/events/${id}`,
+      payload: { colour: null },
+    });
+    expect(response.statusCode).toBe(200);
+    expect(response.json().data.colour).toBeNull();
+  });
+
+  it('rejects a patch with a malformed colour', async () => {
+    const created = await app.inject({ method: 'POST', url: '/v1/events', payload: draft() });
+    const { id } = created.json().data;
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/v1/events/${id}`,
+      payload: { colour: 'blue' },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json().code).toBe('validation_error');
+  });
+
+  it('rejects a patch with a null element inside tags', async () => {
+    const created = await app.inject({ method: 'POST', url: '/v1/events', payload: draft() });
+    const { id } = created.json().data;
+
+    const response = await app.inject({
+      method: 'PATCH',
+      url: `/v1/events/${id}`,
+      payload: { tags: ['work', null] },
     });
     expect(response.statusCode).toBe(400);
     expect(response.json().code).toBe('validation_error');

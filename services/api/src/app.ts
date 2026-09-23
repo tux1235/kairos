@@ -111,6 +111,17 @@ function isValidAlerts(value: unknown): value is number[] {
   return Array.isArray(value) && value.every((entry) => Number.isFinite(entry));
 }
 
+/** ADR-010: same hex check as `calendar.colour` (0001_init.sql) and event's own `colour` column
+ * (0006_event_uid_colour_tags.sql's `event_colour_check`). */
+const HEX_COLOUR = /^#[0-9a-fA-F]{6}$/;
+
+/** ADR-010: "the server refuses only a null or empty tag" — mirrors 0006's
+ * `event_tags_no_null_or_empty` check so a bad request gets a 400 rather than a constraint
+ * violation. */
+function isValidTags(value: unknown): value is string[] {
+  return Array.isArray(value) && value.every((entry) => typeof entry === 'string' && entry !== '');
+}
+
 function bearerToken(header: string | undefined): string | undefined {
   const match = header === undefined ? null : /^Bearer\s+(.+)$/i.exec(header);
   return match?.[1];
@@ -162,6 +173,13 @@ function validateEventInput(body: unknown): ValidationResult<EventInput> {
   if (b.alarm !== undefined && typeof b.alarm !== 'boolean') {
     return { ok: false, error: '`alarm` must be a boolean' };
   }
+  if (b.colour !== undefined && b.colour !== null && !HEX_COLOUR.test(b.colour as string)) {
+    return { ok: false, error: '`colour` must be a 6-digit hex string or null' };
+  }
+  const tags = b.tags ?? [];
+  if (!isValidTags(tags)) {
+    return { ok: false, error: '`tags` must be an array of non-empty strings' };
+  }
 
   return {
     ok: true,
@@ -179,6 +197,8 @@ function validateEventInput(body: unknown): ValidationResult<EventInput> {
       busy_status: busyStatus as EventInput['busy_status'],
       alerts,
       alarm: typeof b.alarm === 'boolean' ? b.alarm : false,
+      colour: typeof b.colour === 'string' ? b.colour : null,
+      tags,
     },
   };
 }
@@ -260,6 +280,18 @@ function validateEventPatch(body: unknown): ValidationResult<EventPatch> {
   if ('alarm' in b) {
     if (typeof b.alarm !== 'boolean') return { ok: false, error: '`alarm` must be a boolean' };
     patch.alarm = b.alarm;
+  }
+  if ('colour' in b) {
+    if (b.colour !== null && !HEX_COLOUR.test(b.colour as string)) {
+      return { ok: false, error: '`colour` must be a 6-digit hex string or null' };
+    }
+    patch.colour = b.colour as string | null;
+  }
+  if ('tags' in b) {
+    if (!isValidTags(b.tags)) {
+      return { ok: false, error: '`tags` must be an array of non-empty strings' };
+    }
+    patch.tags = b.tags;
   }
 
   return { ok: true, value: patch };
@@ -494,6 +526,7 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
         calendarTz,
         eventStore,
         (token) => connectionStore.setCalendarSyncToken(calendar.id, token),
+        (eventId) => connectionStore.recordProviderWon(connectionId, eventId),
       );
       // The very first sync for this calendar: seed `pushed_at` to now, right after the pull
       // wrote every row, so none of what was just pulled gets patched straight back to Google
@@ -750,7 +783,13 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     } catch (err) {
       // #234: a bare `catch {}` here answered a missing column exactly like a real outage — a
       // schema drift and a down database both read as "Database unavailable" with nothing to
-      // tell them apart, which cost a session about an hour chasing the wrong cause.
+      // tell them apart, which cost a session about an hour chasing the wrong cause. The
+      // `detail` on the response helps whoever is holding the phone; this line is for whoever
+      // is reading the server's own output.
+      app.log.error(
+        `GET /v1/connections failed (request ${request.id}): ` +
+          (err instanceof Error ? err.message : String(err)),
+      );
       return reply
         .code(502)
         .send(
@@ -906,6 +945,10 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       return reply.code(204).send();
     } catch (err) {
       // #234: see the matching comment on GET /v1/connections — same bare catch, same masking.
+      app.log.error(
+        `DELETE /v1/connections/${request.params.id} failed (request ${request.id}): ` +
+          (err instanceof Error ? err.message : String(err)),
+      );
       return reply
         .code(502)
         .send(
@@ -946,6 +989,10 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       );
       // #234: same masking as the bare catches above — this one already had `err` in scope but
       // was dropping it on the floor instead of naming it.
+      app.log.error(
+        `POST /v1/connections/${request.params.id}/sync failed (request ${request.id}): ` +
+          (err instanceof Error ? err.message : String(err)),
+      );
       return reply
         .code(502)
         .send(problem('Sync failed', 502, err instanceof Error ? err.message : String(err)));

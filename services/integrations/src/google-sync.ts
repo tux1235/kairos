@@ -77,11 +77,16 @@ export function isReadOnlyForApps(event: GoogleEvent): boolean {
   return event.eventType === 'fromGmail' || event.eventType === 'birthday';
 }
 
+/** `colour`/`tags` (ADR-010) are deliberately absent: Google carries no equivalent, and this
+ * return value is spread straight into both a create (a brand-new local row, where the caller
+ * adds its own `colour`/`tags` defaults below) and an update (an existing row, where omitting
+ * the keys — rather than resetting them to `null`/`[]` — is what keeps a user's own colour and
+ * tags on a mirrored event from being wiped out on every pull). */
 export function mapGoogleEventToInput(
   event: GoogleEvent,
   calendarId: string,
   calendarTz: string,
-): EventInput {
+): Omit<EventInput, 'colour' | 'tags'> {
   const start = parseGoogleDateTime(event.start, calendarTz);
   const end = parseGoogleDateTime(event.end, calendarTz);
   return {
@@ -128,6 +133,11 @@ export interface PullSummary {
   deleted: number;
   /** Single-occurrence exceptions seen and left alone — see the file header. */
   skippedInstances: number;
+  /** An existing local row was locally edited since `calendar.pushed_at` and the pull is about to
+   * overwrite it with the provider's version (#253) — the provider-win case pull-then-push loses
+   * before `pushCalendar`'s own 412 handler ever runs, because the pull already destroyed the
+   * evidence a clash existed. */
+  providerWon: number;
   /** `provider_event_id` of every master this pull saw that Google marks read-only for apps
    * (`fromGmail`, `birthday` — see `isReadOnlyForApps`). Threaded into the same sync's
    * `pushCalendar` call so it never attempts to patch them back (#215). */
@@ -147,6 +157,7 @@ export async function pullCalendar(
   calendarTz: string,
   eventStore: EventStore,
   onSyncToken: (token: string) => Promise<void>,
+  onProviderWon?: (eventId: string) => Promise<void>,
 ): Promise<PullSummary> {
   let events: GoogleEvent[];
   let nextSyncToken: string;
@@ -216,6 +227,7 @@ export async function pullCalendar(
   let created = 0;
   let updated = 0;
   let deleted = 0;
+  let providerWon = 0;
 
   for (const event of masters) {
     if (event.status === 'cancelled') {
@@ -230,6 +242,13 @@ export async function pullCalendar(
     const input = mapGoogleEventToInput(event, calendar.id, calendarTz);
     const existing = byProviderEventId.get(event.id);
     if (existing) {
+      // #253: the local row changed since it was last pushed, and this pull is about to
+      // overwrite it with the provider's version — the provider wins (SSD §6.6), and unlike the
+      // 412 path this is the only place left that ever sees the local edit to record it.
+      if (needsPush(existing, calendar.pushed_at)) {
+        providerWon++;
+        await onProviderWon?.(existing.id);
+      }
       await eventStore.updateEvent(existing.id, { ...input, etag: event.etag });
       updated++;
       continue;
@@ -246,7 +265,16 @@ export async function pullCalendar(
       continue;
     }
 
-    await eventStore.createEvent({ ...input, etag: event.etag, provider_event_id: event.id });
+    // A brand-new local row: no colour override yet and no tags, same as any other new event
+    // (ADR-010) — see mapGoogleEventToInput's own comment for why an existing row's update
+    // above doesn't set these at all.
+    await eventStore.createEvent({
+      ...input,
+      etag: event.etag,
+      provider_event_id: event.id,
+      colour: null,
+      tags: [],
+    });
     created++;
   }
 
@@ -256,6 +284,7 @@ export async function pullCalendar(
     updated,
     deleted,
     skippedInstances: instances.length,
+    providerWon,
     readOnlyProviderEventIds,
   };
 }

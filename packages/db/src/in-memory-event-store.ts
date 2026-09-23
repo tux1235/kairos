@@ -36,6 +36,8 @@ export function createInMemoryEventStore(
         url: null,
         alerts: [],
         alarm: false,
+        colour: null,
+        tags: [],
         uid: null,
         etag: null,
         provider_event_id: null,

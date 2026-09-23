@@ -143,6 +143,8 @@ describe('mapStoredEventToGoogleWrite', () => {
       busy_status: 'busy',
       alerts: [],
       alarm: false,
+      colour: null,
+      tags: [],
     });
     expect(write.start).toEqual({ dateTime: '2026-09-18T07:00:00.000Z', timeZone: CAL_TZ });
     expect(write.transparency).toBe('opaque');
@@ -164,6 +166,8 @@ describe('mapStoredEventToGoogleWrite', () => {
       busy_status: 'free',
       alerts: [],
       alarm: false,
+      colour: null,
+      tags: [],
     });
     expect(write.start).toEqual({ date: '2026-11-01' });
     expect(write.end).toEqual({ date: '2026-11-02' });
@@ -208,6 +212,7 @@ describe('pullCalendar', () => {
       updated: 0,
       deleted: 0,
       skippedInstances: 0,
+      providerWon: 0,
       readOnlyProviderEventIds: new Set(),
     });
     expect(onSyncToken).toHaveBeenCalledWith('sync-1');
@@ -243,6 +248,7 @@ describe('pullCalendar', () => {
       updated: 0,
       deleted: 0,
       skippedInstances: 1,
+      providerWon: 0,
       readOnlyProviderEventIds: new Set(),
     });
   });
@@ -263,9 +269,12 @@ describe('pullCalendar', () => {
     const eventStore = createInMemoryEventStore(seedCalendars, []);
 
     await pullCalendar('access-1', syncCalendar, CAL_TZ, eventStore, vi.fn());
+    // Mirrors app.ts seeding pushed_at right after the first pull (#215): nothing local has
+    // changed since, so the second pull's update is an ordinary remote change, not a conflict.
+    const pushedAt = new Date().toISOString();
     const second = await pullCalendar(
       'access-1',
-      { ...syncCalendar, sync_token: 'sync-1' },
+      { ...syncCalendar, sync_token: 'sync-1', pushed_at: pushedAt },
       CAL_TZ,
       eventStore,
       vi.fn(),
@@ -275,6 +284,7 @@ describe('pullCalendar', () => {
       updated: 1,
       deleted: 0,
       skippedInstances: 0,
+      providerWon: 0,
       readOnlyProviderEventIds: new Set(),
     });
 
@@ -286,6 +296,70 @@ describe('pullCalendar', () => {
     expect(events).toHaveLength(1);
     expect(events[0]!.title).toBe('Standup (renamed)');
     expect(events[0]!.etag).toBe('"etag-2"');
+  });
+
+  it('records a provider win when the pull is about to overwrite a row edited locally since pushed_at (#253)', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse(200, { items: [timedGoogleEvent], nextSyncToken: 'sync-1' }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(200, {
+          items: [{ ...timedGoogleEvent, summary: 'Standup (from Google)', etag: '"etag-2"' }],
+          nextSyncToken: 'sync-2',
+        }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    // A controlled clock, not the real one (#220's lesson): `needsPush` compares millisecond
+    // timestamps, and a real clock can legitimately stamp `pushedAt` and the local edit in the
+    // same millisecond, making the test flaky rather than wrong.
+    let clock = Date.parse('2026-09-18T06:00:00.000Z');
+    const now = () => new Date(clock);
+    const eventStore = createInMemoryEventStore(seedCalendars, [], now);
+
+    await pullCalendar('access-1', syncCalendar, CAL_TZ, eventStore, vi.fn());
+    clock += 1000;
+    const pushedAt = new Date(clock).toISOString();
+    const [linked] = await eventStore.listEvents({
+      from: '2026-01-01T00:00:00Z',
+      to: '2027-01-01T00:00:00Z',
+      calendarId: 'cal-1',
+    });
+    // The local edit lands after pushed_at — exactly what a rename in Kairos between two syncs
+    // looks like — and is never pushed before the next pull runs.
+    clock += 1000;
+    await eventStore.updateEvent(linked!.id, { title: 'Standup (from Kairos)' });
+
+    const onProviderWon = vi.fn().mockResolvedValue(undefined);
+    const second = await pullCalendar(
+      'access-1',
+      { ...syncCalendar, sync_token: 'sync-1', pushed_at: pushedAt },
+      CAL_TZ,
+      eventStore,
+      vi.fn(),
+      onProviderWon,
+    );
+
+    expect(second).toEqual<PullSummary>({
+      created: 0,
+      updated: 1,
+      deleted: 0,
+      skippedInstances: 0,
+      providerWon: 1,
+      readOnlyProviderEventIds: new Set(),
+    });
+    expect(onProviderWon).toHaveBeenCalledWith(linked!.id);
+    expect(onProviderWon).toHaveBeenCalledTimes(1);
+
+    // The provider's version is what ends up on the row — the agreed rule (SSD §6.6) — and this
+    // is the case the 412 path in pushCalendar never sees, because pull already overwrote it.
+    const [after] = await eventStore.listEvents({
+      from: '2026-01-01T00:00:00Z',
+      to: '2027-01-01T00:00:00Z',
+      calendarId: 'cal-1',
+    });
+    expect(after!.title).toBe('Standup (from Google)');
   });
 
   it('adopts a local row sharing a uid (an earlier ICS import) instead of duplicating it', async () => {
@@ -321,6 +395,7 @@ describe('pullCalendar', () => {
       updated: 1,
       deleted: 0,
       skippedInstances: 0,
+      providerWon: 0,
       readOnlyProviderEventIds: new Set(),
     });
 
@@ -363,6 +438,7 @@ describe('pullCalendar', () => {
       updated: 0,
       deleted: 1,
       skippedInstances: 0,
+      providerWon: 0,
       readOnlyProviderEventIds: new Set(),
     });
     const events = await eventStore.listEvents({

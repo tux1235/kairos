@@ -83,6 +83,8 @@ function draft(calendarId: string) {
     busy_status: 'busy' as const,
     alerts: [],
     alarm: false,
+    colour: null,
+    tags: [],
   };
 }
 
