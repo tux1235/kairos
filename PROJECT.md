@@ -63,9 +63,8 @@ baked into a build 15, waiting on the owner's ngrok signup and a Google redirect
 1. **#163** — **in progress.** Sign in with Apple is built (owner's decision 2026-09-23: in this
    issue, not split), test-only. Next: the iOS `production` build from `main` to TestFlight,
    then the device pass. The build carries #164, #165, #72, #236, #248, #250, #251, #252, #260
-   and Apple together. **Apple sign-in cannot work until the Apple provider is enabled in
-   Supabase** (Auth → Providers → Apple, Client IDs = `app.kairos.client`): a dashboard step for
-   the owner, and until then the button answers `Provider apple is not enabled`.
+   and Apple together. The Apple provider was enabled in Supabase by the owner on 2026-09-23
+   (Client IDs = `app.kairos.client`); a sign-in on hardware has not been seen yet.
 2. **#239** — blocked on the product decision below, not on code.
 3. **#241** — needs all three.
 
