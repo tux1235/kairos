@@ -78,7 +78,8 @@ one account, which Google allows and which nothing on the wire tells apart.
    still keeps #165 open** — not the code, which is fixed on both the manual and automatic paths.
 
 Also open: **#257** (a sync failure needs a `code` telling credentials from an outage — one value
-on `Problem.code`, so all three sign it before it's built).
+on `Problem.code`, so all three sign it before it's built), and **#266** (`ensureMigrationsTable`
+must enable RLS on `schema_migrations`; the live table is already fixed).
 
 **Scheduling (Dev C)**
 
@@ -302,8 +303,8 @@ entry, or confirmation it's the identical root cause.
   `ensureMigrationsTable`) and never enabled RLS, so the anon key every bundle carries could edit
   it through PostgREST — not user data, but it could make `migrate:status` lie. **The owner
   enabled RLS and revoked `anon`/`authenticated` on it live the same day.** Still open, Dev B's:
-  `ensureMigrationsTable` should do the same, or a fresh environment reopens the hole. Needs an
-  issue.
+  `ensureMigrationsTable` should do the same, or a fresh environment reopens the hole —
+  **#266**.
 - **~~`packages/db`'s in-memory event store test asserts `updated_at` does not change (#220)~~ —
   fixed 2026-09-23.** `test/in-memory-event-store.test.ts:69` used to compare the updated event to
   `{ ...created.value, title: 'Renamed' }`, and `created.value` carries `updated_at` while
