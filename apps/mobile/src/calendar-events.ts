@@ -22,6 +22,7 @@ import { randomUUID } from 'expo-crypto';
 import { SyncStreamConnectionMethod } from '@powersync/react-native';
 import { normaliseTags, toEvent } from '@kairos/ui';
 import type { EventDraft } from '@kairos/ui';
+import { deletableCalendars } from './calendar-store';
 import type { Calendar, CalendarStore, OccurrenceOverride, StoredEvent } from './calendar-store';
 import { useLocalCalendarEvents } from './local-calendar-events';
 import { readEvents, writeEvents } from './event-storage';
@@ -35,6 +36,7 @@ import { acknowledgeWins, unseenWins } from './provider-wins';
 import {
   clearSyncedEvents,
   createSyncedCalendar,
+  deleteSyncedCalendar,
   defaultCalendarId,
   moveLocalReminders,
   readCalendars,
@@ -350,12 +352,23 @@ export function useCalendarEvents(): CalendarStore {
       if (calendarId === null) return saved;
       // #236: the editor can name a calendar, and an event already in one keeps it. `calendarId`
       // is only the fallback for an event that never had one — a first create before the editor
-      // learned which calendars exist.
-      const target = saved.calendarId ?? calendarId;
+      // learned which calendars exist. **Or for one whose calendar has since been deleted** (#239),
+      // here or on another device while the editor was open: a row naming it would be refused on
+      // upload, which is the draft lost. Only once the calendars are known, so a first read that
+      // has not landed does not move an event out of a calendar that is still there.
+      const gone =
+        saved.calendarId !== undefined &&
+        calendars.length > 0 &&
+        !calendars.some((it) => it.id === saved.calendarId);
+      const target = gone ? calendarId : (saved.calendarId ?? calendarId);
       // The row the board holds, which is `saved` with its colour resolved the way the re-read
       // will resolve it. `saveSyncedEvent` writes `ownColour`, not this, so the two never
       // disagree about what lands in SQLite.
-      const shown: StoredEvent = { ...saved, colour: drawnColour(saved, target) };
+      const shown: StoredEvent = {
+        ...saved,
+        ...(gone ? { calendarId: target } : {}),
+        colour: drawnColour(saved, target),
+      };
       // Optimistic, so the editor closes onto a board that already has the event. The
       // subscription above replaces this with what SQLite actually holds a moment later —
       // **and this row has to be what that read will produce**, or the board draws something
@@ -384,7 +397,7 @@ export function useCalendarEvents(): CalendarStore {
       // same defect one call further on.
       return shown;
     },
-    [calendarId, tz, report, clear, drawnColour],
+    [calendarId, calendars, tz, report, clear, drawnColour],
   );
 
   const remove = useCallback(
@@ -460,6 +473,22 @@ export function useCalendarEvents(): CalendarStore {
     [userId, report, clear],
   );
 
+  const deleteCalendar = useCallback(
+    (id: string) => {
+      if (!deletableCalendars(calendars, userId).some((it) => it.id === id)) return;
+      // Optimistic like `clearAll`: the calendar and its events leave the board together.
+      setCalendars((current) => current.filter((it) => it.id !== id));
+      setEvents((current) => current?.filter((event) => event.calendarId !== id) ?? current);
+      const write = (): Promise<boolean> =>
+        deleteSyncedCalendar(powerSync(), id).then(
+          () => true,
+          () => false,
+        );
+      void write().then((ok) => (ok ? clear('events') : report('events', write)));
+    },
+    [calendars, userId, report, clear],
+  );
+
   const find = useCallback((id: string) => events?.find((event) => event.id === id), [events]);
 
   // Until it is known whether a signed-out device holds an account's calendar, nothing is drawn:
@@ -473,6 +502,7 @@ export function useCalendarEvents(): CalendarStore {
       defaultCalendarId: null,
       updateCalendar,
       createCalendar,
+      deleteCalendar,
       save,
       remove,
       clear: clearAll,
@@ -490,6 +520,7 @@ export function useCalendarEvents(): CalendarStore {
     defaultCalendarId: calendarId,
     updateCalendar,
     createCalendar,
+    deleteCalendar,
     save,
     remove,
     clear: clearAll,

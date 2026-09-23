@@ -23,7 +23,7 @@ import { HomeTimeZoneProvider } from '../src/home-time-zone';
 import { NoticeProvider, useNotices } from '../src/notices';
 import type { NoticeStore } from '../src/notices';
 import { AuthProvider } from '../src/auth/session';
-import { CalendarStoreProvider, useCalendarStore } from '../src/calendar-store';
+import { CalendarStoreProvider, deletableCalendars, useCalendarStore } from '../src/calendar-store';
 import type { CalendarStore } from '../src/calendar-store';
 import { EVENTS_KEY } from '../src/event-storage';
 import { schema } from '../src/sync/schema';
@@ -642,6 +642,101 @@ describe('clearing the calendar, signed in', () => {
     // Deleted through PowerSync's queue rather than around it, so the account loses them too.
     const queued = await database.getAll<{ data: string }>('SELECT data FROM ps_crud');
     expect(queued.filter((row) => row.data.includes('"op":"DELETE"'))).toHaveLength(2);
+  });
+});
+
+describe('deleting a calendar, signed in (#239)', () => {
+  const TEST = 'ffffffff-0000-4000-8000-000000000002';
+
+  /** The account's own Personal, and a calendar somebody made, holding one event each. */
+  async function seedMade(): Promise<void> {
+    await seedCalendar();
+    await database.execute(
+      "INSERT INTO calendar (id, owner_id, source, name, colour, visible) VALUES (?,?,'local',?,?,1)",
+      [TEST, USER.id, 'Test', '#C026D3'],
+    );
+    for (const [id, calendar] of [
+      ['e1', USER.id],
+      ['e2', TEST],
+    ]) {
+      await database.execute(
+        'INSERT INTO event (id, calendar_id, title, start_utc, end_utc, tz) VALUES (?,?,?,?,?,?)',
+        [id, calendar, id, '2026-09-11T09:00:00Z', '2026-09-11T10:00:00Z', ZONE],
+      );
+    }
+  }
+
+  it('takes the calendar and its events off the board at once, and keeps them off', async () => {
+    await seedMade();
+    await mount();
+
+    await act(async () => {
+      store.deleteCalendar(TEST);
+    });
+    // Before `settle()`: the optimistic pass, so the sheet closes onto a board without them.
+    expect(store.calendars.map((it) => it.id)).toEqual([USER.id]);
+    expect(store.events.map((event) => event.id)).toEqual(['e1']);
+
+    await settle();
+    expect(store.calendars.map((it) => it.id)).toEqual([USER.id]);
+    expect(store.events.map((event) => event.id)).toEqual(['e1']);
+    const queued = await database.getAll<{ data: string }>('SELECT data FROM ps_crud');
+    expect(queued.filter((row) => row.data.includes('"op":"DELETE"'))).toHaveLength(2);
+  });
+
+  it('will not delete the account’s own Personal, which sign-in would only make again', async () => {
+    await seedMade();
+    await mount();
+
+    expect(deletableCalendars(store.calendars, USER.id).map((it) => it.id)).toEqual([TEST]);
+    await act(async () => {
+      store.deleteCalendar(USER.id);
+    });
+    await settle();
+
+    expect(store.calendars.map((it) => it.id)).toContain(USER.id);
+    expect(store.events.map((event) => event.id)).toContain('e1');
+  });
+
+  it('will not delete a mirrored calendar, which leaves with its account', async () => {
+    await seedMade();
+    await database.execute('UPDATE calendar SET account_connection_id = ? WHERE id = ?', [
+      'a1',
+      TEST,
+    ]);
+    await mount();
+
+    expect(deletableCalendars(store.calendars, USER.id)).toEqual([]);
+    await act(async () => {
+      store.deleteCalendar(TEST);
+    });
+    await settle();
+
+    expect(store.calendars.map((it) => it.id)).toContain(TEST);
+  });
+
+  it('saves a draft still naming the deleted calendar into the default one, not nowhere', async () => {
+    // The editor was open on an event in Test when Test went — here, or on another device.
+    // Writing it to a calendar that no longer exists is a row the account refuses on upload,
+    // which is the draft lost; the default calendar is where a draft naming none goes anyway.
+    await seedMade();
+    await mount();
+    await act(async () => {
+      store.deleteCalendar(TEST);
+    });
+    await settle();
+
+    await act(async () => {
+      store.save({ ...draft(), calendarId: TEST });
+    });
+    // The optimistic row already says where it went, so it agrees with the re-read (#252).
+    expect(store.events.find((event) => event.title === 'Lunch')?.calendarId).toBe(USER.id);
+    await settle();
+
+    const rows = await database.getAll<{ title: string; calendar_id: string }>(
+      "SELECT title, calendar_id FROM event WHERE title = 'Lunch'",
+    );
+    expect(rows).toEqual([{ title: 'Lunch', calendar_id: USER.id }]);
   });
 });
 

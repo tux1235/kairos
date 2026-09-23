@@ -357,6 +357,30 @@ export async function createSyncedCalendar(
 }
 
 /**
+ * Delete a calendar of this account's own, and every event in it (#239, FR-2).
+ *
+ * The events are deleted here rather than left to `0001_init.sql`'s cascade, because the cascade
+ * runs upstream: until it replicates back, this device would still hold — and draw — events whose
+ * calendar is gone. Events first, then the calendar, in one transaction, so the queue carries them
+ * up in the order the foreign key wants. **A mirrored calendar is left alone**: it leaves with its
+ * account (#212), and deleting it here would diverge from the provider or come back on a rediscovery.
+ */
+export async function deleteSyncedCalendar(
+  db: AbstractPowerSyncDatabase,
+  id: string,
+): Promise<void> {
+  await db.writeTransaction(async (tx) => {
+    const own = await tx.getOptional(
+      'SELECT id FROM calendar WHERE id = ? AND account_connection_id IS NULL',
+      [id],
+    );
+    if (own === null) return;
+    await tx.execute('DELETE FROM event WHERE calendar_id = ?', [id]);
+    await tx.execute('DELETE FROM calendar WHERE id = ?', [id]);
+  });
+}
+
+/**
  * Change a calendar's colour or visibility, and only the column asked for.
  *
  * Through PowerSync's own table, so the change is queued and reaches the account like an event

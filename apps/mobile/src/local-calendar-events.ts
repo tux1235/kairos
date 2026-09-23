@@ -149,6 +149,7 @@ export function useLocalCalendarEvents(): CalendarStore {
     defaultCalendarId: null,
     updateCalendar: ignoreCalendarChange,
     createCalendar: ignoreCalendarChange,
+    deleteCalendar: ignoreCalendarChange,
     save,
     remove,
     clear: clearAll,

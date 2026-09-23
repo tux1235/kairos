@@ -5,6 +5,7 @@ import {
   Button,
   CalendarColourSheet,
   CalendarList,
+  DeleteCalendarSheet,
   Field,
   NewCalendarSheet,
   Segmented,
@@ -13,11 +14,13 @@ import {
   TransferSheet,
   WorkingHoursPicker,
   formatWorkingHours,
+  keptCalendarsNote,
   spacing,
   useColour,
 } from '@kairos/ui';
 import { useSettings } from '../../src/calendar-settings';
-import { useCalendarStore } from '../../src/calendar-store';
+import { deletableCalendars, useCalendarStore } from '../../src/calendar-store';
+import { useAuth } from '../../src/auth/session';
 import { useAccounts } from '../../src/accounts';
 import { calendarAccount } from '../../src/calendar-accounts';
 import { useCalendarTransfer } from '../../src/calendar-transfer';
@@ -63,6 +66,22 @@ export default function CalendarSettings() {
   // #236: making a calendar is a sheet, not a row, because it asks two things at once and a
   // settings list has room for neither a text field nor the palette.
   const [naming, setNaming] = useState(false);
+  // #239: only a calendar somebody made can go, and the sheet names how many events go with it.
+  // What is not offered is said — here when nothing can go, in the sheet when something can.
+  const { userId } = useAuth();
+  const [deleting, setDeleting] = useState(false);
+  const deletable = useMemo(
+    () =>
+      deletableCalendars(named, userId).map((it) => ({
+        ...it,
+        count: store.events.filter((event) => event.calendarId === it.id).length,
+      })),
+    [named, userId, store.events],
+  );
+  const kept = keptCalendarsNote(
+    store.calendars.find((it) => it.id === userId)?.name ?? null,
+    store.calendars.some((it) => it.connectionId !== undefined),
+  );
   const transfer = useCalendarTransfer();
   const signedIn = store.source === 'synced' || store.source === 'waiting';
 
@@ -95,6 +114,18 @@ export default function CalendarSettings() {
               setNaming(false);
             }}
             onDismiss={() => setNaming(false)}
+            bottomInset={insets.bottom}
+            topInset={insets.top}
+          />
+          <DeleteCalendarSheet
+            visible={deleting}
+            calendars={deletable}
+            note={kept}
+            onDelete={(id) => {
+              store.deleteCalendar(id);
+              setDeleting(false);
+            }}
+            onDismiss={() => setDeleting(false)}
             bottomInset={insets.bottom}
             topInset={insets.top}
           />
@@ -181,9 +212,23 @@ export default function CalendarSettings() {
               row inside `CalendarList` would be the one row in it that is not a calendar. Signed
               in only: a calendar is an account's row, and a signed-out phone has none to add to. */}
           {signedIn ? (
-            <View style={styles.transfer}>
-              <Button label="New calendar" variant="quiet" onPress={() => setNaming(true)} />
-            </View>
+            <>
+              <View style={styles.transfer}>
+                <Button label="New calendar" variant="quiet" onPress={() => setNaming(true)} />
+                {deletable.length > 0 ? (
+                  <Button
+                    label="Delete a calendar"
+                    variant="quiet"
+                    onPress={() => setDeleting(true)}
+                  />
+                ) : null}
+              </View>
+              {deletable.length === 0 && kept !== null ? (
+                <Text variant="caption" tone="muted" style={styles.kept}>
+                  {`A calendar you make can be deleted here. ${kept}`}
+                </Text>
+              ) : null}
+            </>
           ) : null}
         </View>
       ) : null}
@@ -210,4 +255,6 @@ export default function CalendarSettings() {
 const styles = StyleSheet.create({
   // `settingsStyles.lead` already puts a step of air under the sentence.
   transfer: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingBottom: spacing.md },
+  // Under the button it explains the absence of, closing the group the way a note does.
+  kept: { paddingBottom: spacing.md },
 });
