@@ -117,7 +117,11 @@ export default function SearchScreen() {
         notifying={reminders.permission}
         onAskedToBeTold={reminders.request}
         onOpenNotificationSettings={reminders.openNotificationSettings}
-        calendarColour={NEW_EVENT_COLOUR}
+        // #260: the editor draws a writable calendar's colour itself. This is for the rest — a
+        // mirrored one it is not offered, and a signed-out device's own calendar, which is Blue.
+        calendarColour={
+          store.calendars.find((it) => it.id === draft?.calendarId)?.colour ?? NEW_EVENT_COLOUR
+        }
         // #236: only the writable ones. A mirrored calendar the provider lets us read would
         // refuse the event at its end, and offering it would take the choice and lose the write.
         calendars={writableCalendars}
