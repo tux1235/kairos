@@ -72,11 +72,15 @@ free plan shows ngrok's warning page on the OAuth return — tap **Visit Site** 
    build 15 differs from 14 only in that URL, so the emulator proves it without spending a build.
    Apple asks share-or-hide only
    on the first authorisation; to see it again, revoke Kairos in iOS Settings → Sign in with Apple.
-2. **#239** — blocked on the product decision below, not on code.
+2. **#239 — built, device pass pending.** A calendar the user made can be deleted with its events
+   (owner's decision, ADR-013's 2026-09-23 amendment): `Delete a calendar` beside `New calendar`,
+   a sheet that names the count. Personal and mirrored calendars are not offered, and the screen
+   says why. Test-only so far — check on a device that a second one stops drawing it.
 3. **#241** — needs all three.
 
-Then: **#250 left one case open**: two calendars with one name _inside_
-one account, which Google allows and which nothing on the wire tells apart.
+**#250's last case is a known limit, not a bug** (owner, 2026-09-23): two calendars with one name
+_inside_ one Google account look alike. Google allows it and draws them alike itself, and nothing
+the phone receives tells them apart. Revisit only if a user trips on it.
 
 **Platform (Dev B)**
 
@@ -84,7 +88,7 @@ one account, which Google allows and which nothing on the wire tells apart.
    data layer they need. **#223** (ICS import ignores `EXDATE`/`RECURRENCE-ID`) rides with it. A
    new table, so it needs a migration — bring it to all three before writing `0010`.
 2. **#235's two remaining criteria** — a calendar removed at the provider (probably wants
-   answering alongside #239, the same question for a locally-made one), and whether the automatic
+   answering the way #239 did for a locally-made one: it goes with its events), and whether the automatic
    sweep should rediscover too (a Google-quota cost, named on the issue rather than guessed).
 3. **A device/live pass on #253's fix** — re-run the exact steps its issue describes (rename in
    Kairos, rename the same event in Google, `Sync now`) against a live account and confirm both
@@ -116,9 +120,6 @@ Nothing open. Next work is P4's solver integration (#31).
 - **⚠️ Ratify or reverse `.claude/settings.json` — Dev A decided it alone.** It declares the
   `pbakaus/impeccable` marketplace and enables the plugin, so B and C are prompted to trust a
   third-party plugin bringing 2 hooks and 4 agents into their sessions. No version pin is possible.
-- **#239 — what happens to the events inside a deleted calendar.** Refuse while it holds any,
-  delete them with it naming the count, or move them to a calendar chosen in the same sheet. A
-  mirrored calendar probably should not be locally deletable at all. **Blocks #239; not code.**
 - **#241 — FR-10 needs the network, and NFR-2 says every read and write works without it.** Carve
   FR-10 out of NFR-2 and say why, move the codecs client-side, or export offline and import on the
   server. Then an ADR.

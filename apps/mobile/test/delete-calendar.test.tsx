@@ -1,0 +1,158 @@
+// @vitest-environment jsdom
+/**
+ * Settings → Calendar's `Delete a calendar` (#239, FR-2), wired to the store.
+ *
+ * What is pinned down: only a calendar somebody made is offered, what is not offered is said, and
+ * the press that deletes names the count and reaches the store. What the sheet says in each state
+ * is `packages/ui`'s `delete-calendar-sheet.test.tsx`; what deleting does to the device is
+ * `synced-calendar.test.tsx`'s.
+ */
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import CalendarSettings from '../app/settings/calendar';
+import type { Calendar, CalendarStore, StoredEvent } from '../src/calendar-store';
+import type * as CalendarStoreModule from '../src/calendar-store';
+import { renderScreen } from './screen';
+
+const USER = { id: '2b2f0c9e-6a0e-4c1f-9f2e-6e0a3d5b7c11', email: 'dev@kairos.app' };
+
+const fakeStore = vi.hoisted(() => ({
+  calendars: [] as Calendar[],
+  events: [] as StoredEvent[],
+  deleteCalendar: (() => {}) as (id: string) => void,
+}));
+
+vi.mock('../src/calendar-store', async (importOriginal) => {
+  const original = await importOriginal<typeof CalendarStoreModule>();
+  return {
+    ...original,
+    useCalendarStore: (): CalendarStore =>
+      ({
+        ...original.useCalendarStore(),
+        source: 'synced',
+        calendars: fakeStore.calendars,
+        events: fakeStore.events,
+        deleteCalendar: fakeStore.deleteCalendar,
+      }) as CalendarStore,
+  };
+});
+
+/** The account's own, under the account's id — what `ensureDefaultCalendar` makes. */
+const PERSONAL: Calendar = {
+  id: USER.id,
+  name: 'Personal',
+  colour: '#1A4FD6',
+  visible: true,
+  writable: true,
+};
+const TEST: Calendar = { id: 'c2', name: 'Test', colour: '#C026D3', visible: true, writable: true };
+const GOOGLE: Calendar = {
+  id: 'c3',
+  name: 'Holidays',
+  colour: '#B7791F',
+  visible: true,
+  writable: false,
+  connectionId: 'a1',
+};
+
+function event(id: string, calendarId: string): StoredEvent {
+  return {
+    id,
+    calendarId,
+    title: id,
+    startMs: 0,
+    endMs: 3_600_000,
+    allDay: false,
+    colour: '#1A4FD6',
+    location: '',
+    notes: '',
+    alerts: [],
+    alarm: false,
+    ownColour: null,
+    tags: [],
+    rrule: null,
+  };
+}
+
+function fakeSupabase(): SupabaseClient {
+  const session = { access_token: 'token-1', refresh_token: 'r', expires_at: 1, user: USER };
+  return {
+    auth: {
+      onAuthStateChange(callback: (event: string, next: typeof session) => void) {
+        callback('INITIAL_SESSION', session);
+        return { data: { subscription: { unsubscribe: () => {} } } };
+      },
+      startAutoRefresh: async () => {},
+      stopAutoRefresh: async () => {},
+      getSession: async () => ({ data: { session }, error: null }),
+    },
+    from: () => ({ upsert: async () => ({ error: null }) }),
+    rpc: async () => ({ data: false, error: null }),
+  } as unknown as SupabaseClient;
+}
+
+async function renderCalendar() {
+  renderScreen(
+    <CalendarSettings />,
+    390,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    false,
+    fakeSupabase(),
+  );
+  await act(async () => {});
+}
+
+beforeEach(() => {
+  vi.stubEnv('EXPO_PUBLIC_API_URL', 'http://api.test');
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (input: string) => {
+      if (new URL(input).pathname === '/v1/connections') return Response.json({ data: [] });
+      return Response.json({ data: { ...USER, display_name: null, home_tz: 'UTC', tier: 'free' } });
+    }),
+  );
+  fakeStore.deleteCalendar = vi.fn();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllEnvs();
+  vi.unstubAllGlobals();
+});
+
+describe('deleting a calendar from Settings (#239)', () => {
+  it('offers only a calendar somebody made, and deletes it with its events on the named press', async () => {
+    fakeStore.calendars = [PERSONAL, TEST, GOOGLE];
+    fakeStore.events = [event('e1', TEST.id), event('e2', TEST.id), event('e3', PERSONAL.id)];
+    await renderCalendar();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete a calendar' }));
+    await act(async () => {});
+
+    expect(screen.getByRole('radio', { name: 'Calendar, Test' })).toBeTruthy();
+    expect(screen.queryByRole('radio', { name: 'Calendar, Personal' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'Calendar, Holidays' })).toBeNull();
+    expect(screen.getByText(/Personal is your account’s own calendar, so it stays\./)).toBeTruthy();
+    expect(screen.getByText(/leave with it: disconnect it in Accounts\./)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('radio', { name: 'Calendar, Test' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Test and 2 events' }));
+    await act(async () => {});
+
+    expect(fakeStore.deleteCalendar).toHaveBeenCalledWith(TEST.id);
+    expect(screen.queryByRole('button', { name: 'Delete Test and 2 events' })).toBeNull();
+  });
+
+  it('offers nothing when nothing can go, and says why instead of just leaving it out', async () => {
+    fakeStore.calendars = [PERSONAL, GOOGLE];
+    fakeStore.events = [];
+    await renderCalendar();
+
+    expect(screen.queryByRole('button', { name: 'Delete a calendar' })).toBeNull();
+    expect(screen.getByText(/Personal is your account’s own calendar, so it stays\./)).toBeTruthy();
+  });
+});

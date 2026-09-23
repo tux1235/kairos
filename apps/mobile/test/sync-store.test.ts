@@ -15,6 +15,7 @@ import type { AbstractPowerSyncDatabase } from '@powersync/react-native';
 import { schema } from '../src/sync/schema';
 import {
   createSyncedCalendar,
+  deleteSyncedCalendar,
   defaultCalendarId,
   moveLocalReminders,
   readCalendars,
@@ -911,5 +912,68 @@ describe('the calendars on this device', () => {
     await expect(readCalendars(db)).resolves.toEqual([
       { id: 'c1', name: 'Personal', colour: '#F59E0B', visible: false, writable: true },
     ]);
+  });
+});
+
+/** Deleting a calendar of this account's own (#239, FR-2): it takes its events with it. */
+describe('deleting a calendar', () => {
+  it('removes the calendar and every event in it, and nothing else', async () => {
+    await createSyncedCalendar(db, {
+      id: 'mine',
+      ownerId: 'user-1',
+      name: 'Test',
+      colour: '#C026D3',
+    });
+    await seedCalendar('other', '#3B82F6');
+    await saveSyncedEvent(db, draft({ id: 'e1' }), 'mine', 'Europe/Zagreb');
+    await saveSyncedEvent(db, draft({ id: 'e2' }), 'mine', 'Europe/Zagreb');
+    await saveSyncedEvent(db, draft({ id: 'e3' }), 'other', 'Europe/Zagreb');
+
+    await deleteSyncedCalendar(db, 'mine');
+
+    expect((await readCalendars(db)).map((it) => it.id)).toEqual(['other']);
+    expect((await readSyncedEvents(db, 'Europe/Zagreb')).events.map((event) => event.id)).toEqual([
+      'e3',
+    ]);
+  });
+
+  it('queues the events before the calendar, in one transaction, so the account agrees', async () => {
+    await createSyncedCalendar(db, {
+      id: 'mine',
+      ownerId: 'user-1',
+      name: 'Test',
+      colour: '#C026D3',
+    });
+    await saveSyncedEvent(db, draft({ id: 'e1' }), 'mine', 'Europe/Zagreb');
+    // Drain what the setup queued, so only the deletion is left to read.
+    for (
+      let next = await db.getNextCrudTransaction();
+      next;
+      next = await db.getNextCrudTransaction()
+    ) {
+      await next.complete();
+    }
+
+    await deleteSyncedCalendar(db, 'mine');
+
+    const queued = await db.getNextCrudTransaction();
+    expect(queued?.crud.map((op) => [op.op, op.table, op.id])).toEqual([
+      ['DELETE', 'event', 'e1'],
+      ['DELETE', 'calendar', 'mine'],
+    ]);
+  });
+
+  it('will not delete a mirrored calendar, which leaves with its account instead', async () => {
+    await seedCalendar('google', '#3B82F6');
+    await db.execute('UPDATE calendar SET account_connection_id = ? WHERE id = ?', [
+      'a1',
+      'google',
+    ]);
+    await saveSyncedEvent(db, draft({ id: 'e1' }), 'google', 'Europe/Zagreb');
+
+    await deleteSyncedCalendar(db, 'google');
+
+    expect((await readCalendars(db)).map((it) => it.id)).toEqual(['google']);
+    expect((await readSyncedEvents(db, 'Europe/Zagreb')).events).toHaveLength(1);
   });
 });

@@ -115,7 +115,30 @@ would want a container group of its own.
 - **Deleting or renaming a calendar.** Not built and not specified. Renaming is a one-column
   update the store could already do; deleting has to answer what happens to the events in it,
   which is a product question nobody has asked yet. Named here rather than invented (CLAUDE.md
-  §4).
+  §4). **Deleting was answered on 2026-09-23 — see the amendment below.** Renaming still is not.
+
+## Amendment 2026-09-23 — deleting a calendar (#239)
+
+The owner's decision, relayed on #239: **a deleted calendar takes its events with it**, and the
+confirmation names the count (`Delete Test and 3 events`), the rule `ClearCalendarSheet` set.
+Refusing while it held events was rejected because there is no way to empty one calendar; moving
+the events elsewhere was rejected as the most to build for the rarest need.
+
+1. **Only a calendar the user made is deletable** — `deletableCalendars` in `calendar-store.tsx`.
+   Not a mirrored one, which leaves with its account (#212) and would otherwise come back on a
+   rediscovery or diverge from the provider. **Not the account's own Personal** either: its id is
+   the account's, and `ensureDefaultCalendar` upserts it on every sign-in and token refresh, so a
+   delete would only empty it and bring it back. The screen says both, rather than leaving the
+   rows out with no explanation.
+2. **Client-side and replicated, like creating one** — decision 2 above holds unchanged.
+   `calendar_all_own` already admits the owner's delete. The events are deleted on the device in the
+   same transaction, events first, rather than left to `0001_init.sql`'s cascade, which runs
+   upstream and would leave them drawn here until it replicated back.
+3. **A draft naming a calendar that has since gone is saved to the default calendar** rather than
+   written to a calendar the account would refuse on upload, which would lose it.
+4. **Choose, then confirm, in one sheet** (`DeleteCalendarSheet`), opened by `Delete a calendar`
+   beside `New calendar`. Shaped through Impeccable; the list rows were left at their three controls.
+
 - **A "Default" row in the picker.** Rejected: "whichever the store picks" is not a choice a
   reader can hold, and an event on a calendar they cannot name is the thing this row exists to
   fix. Until one is chosen the row reads `Default` and no row is selected.

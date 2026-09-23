@@ -103,6 +103,21 @@ export function shownEvents(events: StoredEvent[], calendars: readonly Calendar[
   return events.filter((event) => event.calendarId === undefined || !hidden.has(event.calendarId));
 }
 
+/**
+ * The calendars a person may delete from here (#239): the ones they made.
+ *
+ * **Not a mirrored calendar**, which leaves with its account (#212) — deleting it here would come
+ * back on the next discovery or diverge from the provider. **Not the account's own Personal**,
+ * whose id is the account's (`ensureDefaultCalendar`): sign-in upserts it again on every session
+ * and token refresh, so deleting it would only empty it and bring it back.
+ */
+export function deletableCalendars(
+  calendars: readonly Calendar[],
+  accountId: string | null,
+): Calendar[] {
+  return calendars.filter((it) => it.connectionId === undefined && it.id !== accountId);
+}
+
 export interface CalendarStore {
   /** `false` until the device's copy has been read. Nothing may be saved before it is true. */
   ready: boolean;
@@ -130,6 +145,12 @@ export interface CalendarStore {
    * offers it when signed in, the same condition import/export is under.
    */
   createCalendar: (name: string, colour: string) => void;
+  /**
+   * Delete a calendar and every event in it (#239, FR-2). Settings asks first and names the count;
+   * this does not. Only a calendar `deletableCalendars` offers is deleted — anything else is left
+   * alone rather than refused, because nothing on screen can ask for it.
+   */
+  deleteCalendar: (id: string) => void;
   /**
    * Returns the saved event, so a caller can keep editing the thing it just created.
    *
