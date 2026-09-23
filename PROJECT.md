@@ -43,8 +43,12 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
 'ExpoDocumentPicker'` — install `c472057c` before using it.** iOS: **build 14** (`799b3131`,
 2026-09-23, at `871351c`, Sign in with Apple included) is on TestFlight and installed. **It has no API:** the `production`
 EAS environment sets no `EXPO_PUBLIC_API_URL`, so Accounts, Google connect, `Sync now` and ICS
-are hidden on it. Proposed fix: a stable ngrok domain in front of the laptop's `services/api`,
-baked into a build 15, waiting on the owner's ngrok signup and a Google redirect URI (#163).
+are hidden on it. **Fixed for build 15 (not yet built):** the `production` EAS environment now
+sets `EXPO_PUBLIC_API_URL=https://imply-theater-phonebook.ngrok-free.dev` (2026-09-23), a static
+ngrok domain in front of the laptop's `services/api` on `127.0.0.1:3001`. The Google OAuth client
+carries its `/v1/connections/google/callback` as a redirect URI and `/health` answers through it.
+Build 15 works only while the API and `ngrok http --url=<domain> 3001` both run on the laptop, and the
+free plan shows ngrok's warning page on the OAuth return — tap **Visit Site** (#163).
 
 ---
 
@@ -63,8 +67,10 @@ baked into a build 15, waiting on the owner's ngrok signup and a Google redirect
 **Client (Dev A)**
 
 1. **#163** — **in progress.** Build 14's pass is done (above). Left: the **(API)** boxes —
-   #165's accounts, #251, #72 — on a build 15 that carries `EXPO_PUBLIC_API_URL`. Waiting on the
-   owner's ngrok static domain and its Google OAuth redirect URI. Apple asks share-or-hide only
+   #165's accounts, #251, #72 — on a build 15 that carries `EXPO_PUBLIC_API_URL` (now set in EAS). Before
+   building, rehearse those boxes on `kairos-pixel-7` with `.env` pointed at the ngrok domain —
+   build 15 differs from 14 only in that URL, so the emulator proves it without spending a build.
+   Apple asks share-or-hide only
    on the first authorisation; to see it again, revoke Kairos in iOS Settings → Sign in with Apple.
 2. **#239** — blocked on the product decision below, not on code.
 3. **#241** — needs all three.
