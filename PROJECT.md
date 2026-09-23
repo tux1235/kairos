@@ -37,8 +37,12 @@ emulator was torn down first. Each PR says how to check it by hand; #163 closes 
 **Builds.** Android `development` build **`c472057c`** (2026-09-19, at `eb5791d`) — dev client,
 JS from Metro, so a reload picks up `main`. **Installed on `kairos-pixel-7` only. The phone still
 has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
-'ExpoDocumentPicker'` — install `c472057c` before using it.** iOS: TestFlight build 13
-(`0848f658`) is far behind; the next iOS build waits for more P3 features (#163).
+'ExpoDocumentPicker'` — install `c472057c` before using it.** iOS: **build 14** (`799b3131`,
+2026-09-23, at `871351c`, Sign in with Apple included) finished on EAS and was auto-submitted to
+TestFlight. Whether the submission landed is unconfirmed. **It has no API:** the `production`
+EAS environment sets no `EXPO_PUBLIC_API_URL`, so Accounts, Google connect, `Sync now` and ICS
+are hidden on it. Proposed fix: a stable ngrok domain in front of the laptop's `services/api`,
+baked into a build 15, waiting on the owner's ngrok signup and a Google redirect URI (#163).
 
 ---
 
