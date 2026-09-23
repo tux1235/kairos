@@ -288,3 +288,78 @@ describe('the editor’s Calendar row', () => {
     expect(newDraft().calendarId).toBeNull();
   });
 });
+
+/**
+ * #260: `Calendar colour` draws the colour of the calendar the event is in.
+ *
+ * It drew a constant — Blue, whatever the calendar — so neither calendar here is Blue, and the
+ * draft opens in Blue the way a new one does, so a constant cannot pass for the right answer.
+ */
+describe('the editor’s Calendar colour', () => {
+  const VIOLET = { id: 'c1', name: 'Reading', colour: '#8B5CF6' };
+  const TEAL = { id: 'c2', name: 'Swimming', colour: '#0D9488' };
+  const TWO_COLOURS = [VIOLET, TEAL];
+
+  /** Every colour filled inside a control — its swatch, on the row or on the plane's zero. */
+  function drawn(control: HTMLElement): string[] {
+    return Array.from(
+      control.querySelectorAll<HTMLElement>('div'),
+      (it) => it.style.backgroundColor,
+    );
+  }
+
+  const colourRow = () => reading('Colour', 'Calendar colour');
+  const zero = () => screen.getByRole('radio', { name: 'Colour, Calendar colour' });
+
+  it('draws the calendar an existing event is in, on the row and on the plane', () => {
+    open(draftIn('c2'), { calendars: TWO_COLOURS });
+
+    expect(drawn(colourRow())).toContain(rgb(TEAL.colour));
+    fireEvent.click(colourRow());
+    expect(drawn(zero())).toContain(rgb(TEAL.colour));
+    expect(drawn(zero())).not.toContain(rgb('#3B82F6'));
+  });
+
+  it('draws the calendar a new event will go to', () => {
+    open(draftIn(null), { calendars: TWO_COLOURS, defaultCalendarId: 'c2' });
+
+    expect(drawn(colourRow())).toContain(rgb(TEAL.colour));
+    fireEvent.click(colourRow());
+    expect(drawn(zero())).toContain(rgb(TEAL.colour));
+  });
+
+  it('puts the event back in that calendar’s colour, not a constant', () => {
+    const GREEN = '#15803D';
+    const props = open(
+      { ...draftIn('c2'), ownColour: GREEN, colour: GREEN },
+      { calendars: TWO_COLOURS },
+    );
+
+    fireEvent.click(reading('Colour', 'Green'));
+    fireEvent.click(zero());
+
+    expect(props.onChange).toHaveBeenCalledWith(
+      expect.objectContaining({ ownColour: null, colour: TEAL.colour }),
+    );
+  });
+
+  it('follows the calendar when another is chosen, while the event has no colour of its own', () => {
+    const props = open(draftIn('c2'), { calendars: TWO_COLOURS });
+
+    fireEvent.click(reading('Calendar', 'Swimming'));
+    fireEvent.click(screen.getByRole('radio', { name: 'Calendar, Reading' }));
+    cleanup();
+    const moved = props.onChange.mock.calls[0]?.[0] as EventDraft;
+    open(moved, { calendars: TWO_COLOURS });
+
+    expect(drawn(colourRow())).toContain(rgb(VIOLET.colour));
+    fireEvent.click(colourRow());
+    expect(drawn(zero())).toContain(rgb(VIOLET.colour));
+  });
+
+  it('falls back to the colour the draft opened in for a calendar it was not given', () => {
+    open({ ...draftIn('elsewhere'), colour: '#DB2777' }, { calendars: TWO_COLOURS });
+
+    expect(drawn(colourRow())).toContain(rgb('#DB2777'));
+  });
+});

@@ -202,8 +202,9 @@ export interface EventEditorProps {
    */
   defaultCalendarId?: string | null;
   /**
-   * The colour of the calendar the event is in — what `Calendar colour` draws, and what the
-   * event is drawn in again when it is chosen. Defaults to the colour the draft opened in.
+   * What `Calendar colour` draws, and what the event is drawn in again when it is chosen, for an
+   * event whose calendar is not among `calendars` — one that is, draws its own (#260). Defaults to
+   * the colour the draft opened in.
    */
   calendarColour?: string;
   /** The tags the calendar already uses, offered on the Tags plane (`tagsIn`). */
@@ -350,13 +351,6 @@ export function EventEditor({
   const repeatValue = describeRepeat(repeatOf(draft.rrule), draft.startMs, repeatReading);
   // An existing event that repeats is a series. A new one has nothing yet to be ambiguous about.
   const editingSeries = draft.id !== null && draft.rrule !== null;
-  // What the zero puts the event back in. An event opened already in a colour of its own was drawn
-  // in that, so only a caller that knows the calendar can say what the calendar's colour is.
-  const zeroColour = calendarColour ?? (draft.ownColour === null ? draft.colour : draft.ownColour);
-  const colourValue =
-    draft.ownColour === null ? CALENDAR_COLOUR : (calendarColourName(draft.ownColour) ?? 'Custom');
-  const tagsValue = draft.tags.length === 0 ? 'None' : draft.tags.join(', ');
-
   // #236, then #248. A new event carries no calendar on the draft until one is chosen — `null` is
   // still the only honest value there, because the store is what resolves it. But the store now
   // says which calendar that would be, so the row names it and the picker highlights it, exactly
@@ -365,6 +359,18 @@ export function EventEditor({
   // one would be a guess the save would then contradict.
   const shownCalendarId = draft.calendarId ?? defaultCalendarId;
   const chosenCalendar = calendars.find((it) => it.id === shownCalendarId);
+
+  // What the zero puts the event back in: the colour of the calendar it is in (#260), which moves
+  // when another is chosen. Only for a calendar the editor was not given does it fall back — to
+  // the caller's word, then to the colour the draft opened in, since an event opened already in a
+  // colour of its own was drawn in that and says nothing about its calendar's.
+  const zeroColour =
+    chosenCalendar?.colour ??
+    calendarColour ??
+    (draft.ownColour === null ? draft.colour : draft.ownColour);
+  const colourValue =
+    draft.ownColour === null ? CALENDAR_COLOUR : (calendarColourName(draft.ownColour) ?? 'Custom');
+  const tagsValue = draft.tags.length === 0 ? 'None' : draft.tags.join(', ');
   const calendarValue = chosenCalendar?.name ?? 'Default';
   // #250: the reading is one line and truncates, so two accounts' `Work` would be cut to the same
   // string. The account goes to the ear instead, where nothing is lost; the picker draws it.

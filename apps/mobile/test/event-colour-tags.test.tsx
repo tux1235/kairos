@@ -12,16 +12,25 @@ import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CalendarScreen from '../app/index';
 import { EVENTS_KEY, parseStoredEvents } from '../src/event-storage';
-import type { DataSource } from '../src/calendar-store';
+import type { Calendar, DataSource } from '../src/calendar-store';
 import { renderScreenReady } from './screen';
 
 /** Which source the store says it is. The device's own calendar unless a test says otherwise. */
 const source = vi.hoisted(() => ({ current: 'device' as DataSource }));
+/** The account's calendars, where a test has some; the device's own store has none. */
+const accountCalendars = vi.hoisted(() => ({ current: null as Calendar[] | null }));
 
 vi.mock('../src/calendar-events', async () => {
   const { useLocalCalendarEvents } = await import('../src/local-calendar-events');
   return {
-    useCalendarEvents: () => ({ ...useLocalCalendarEvents(), source: source.current }),
+    useCalendarEvents: () => {
+      const local = useLocalCalendarEvents();
+      return {
+        ...local,
+        source: source.current,
+        calendars: accountCalendars.current ?? local.calendars,
+      };
+    },
   };
 });
 
@@ -61,6 +70,7 @@ beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
   source.current = 'device';
+  accountCalendars.current = null;
 });
 
 afterEach(() => {
@@ -147,5 +157,27 @@ describe('on an account’s calendar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(stored()[0]).toMatchObject({ ownColour: GREEN });
+  });
+
+  // #260: a mirrored calendar the provider only lets us read is not offered on the Calendar plane,
+  // so the editor cannot find its colour itself — the screen hands it over instead of Blue.
+  it('draws a calendar it may not write to in that calendar’s own colour', async () => {
+    const VIOLET = '#8B5CF6';
+    source.current = 'synced';
+    accountCalendars.current = [
+      { id: 'holidays', name: 'Holidays', colour: VIOLET, visible: true, writable: false },
+    ] as Calendar[];
+    seed([{ title: 'Paper 2', calendarId: 'holidays', colour: VIOLET }]);
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    fireEvent.click(screen.getByRole('button', { name: /^Paper 2/ }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Colour, Calendar colour' }));
+    const zero = screen.getByRole('radio', { name: 'Colour, Calendar colour' });
+    const drawn = Array.from(
+      zero.querySelectorAll<HTMLElement>('div'),
+      (it) => it.style.backgroundColor,
+    );
+
+    expect(drawn).toContain('rgb(139, 92, 246)');
   });
 });
