@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Button } from './Button';
 import { CodeField } from './CodeField';
@@ -60,6 +61,12 @@ export interface SignInSheetProps {
   /** Redeem `code` for a session: a sign-in mail's, or a new account's confirmation. */
   onVerifyCode: () => void;
   onGoogle: () => void;
+  /**
+   * Sign in with Apple's button (#163), drawn by the app — Apple's own native control, which
+   * `packages/ui` does not import. Left out wherever Apple is not offered (Android, the web, an old
+   * iPhone), and the providers are Google alone.
+   */
+  apple?: ReactNode;
   sent: SignInMail | null;
   /** A mail is being sent, a browser is open, or a code or password is being checked. */
   busy: boolean;
@@ -106,6 +113,7 @@ export function SignInSheet({
   onSendLink,
   onVerifyCode,
   onGoogle,
+  apple,
   sent,
   busy,
   error = null,
@@ -259,8 +267,10 @@ export function SignInSheet({
         </>
       )}
 
-      {/* A hairline, because Google is another way to the same place, not a different answer. */}
-      <View style={[styles.google, { borderTopColor: colour.border }]}>
+      {/* A hairline, because the providers are another way to the same place, not a different
+          answer. Apple first, at Google's size: the App Store asks for it as an equal option. */}
+      <View style={[styles.providers, { borderTopColor: colour.border }]}>
+        {apple}
         <Button label="Continue with Google" variant="quiet" disabled={busy} onPress={onGoogle} />
       </View>
 
@@ -329,6 +339,11 @@ const styles = StyleSheet.create({
     columnGap: spacing.sm,
     paddingTop: spacing.xs,
   },
-  google: { borderTopWidth: 1, marginTop: spacing.md, paddingTop: spacing.md },
+  providers: {
+    borderTopWidth: 1,
+    marginTop: spacing.md,
+    paddingTop: spacing.md,
+    gap: spacing.sm,
+  },
   note: { paddingTop: spacing.md },
 });

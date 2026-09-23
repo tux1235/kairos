@@ -32,6 +32,8 @@ import { AppState } from 'react-native';
 import { router } from 'expo-router';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
+import * as AppleAuthentication from 'expo-apple-authentication';
+import { CryptoDigestAlgorithm, digest, getRandomValues } from 'expo-crypto';
 import type { Session, SupabaseClient, User } from '@supabase/supabase-js';
 import { deviceTimeZone } from '../device-time-zone';
 import { authCodeFromUrl, authErrorFromUrl, isAuthPopup, redirectUrl } from './callback';
@@ -95,6 +97,13 @@ export interface AuthStore {
   verifyEmailCode: (email: string, code: string) => Promise<AuthAttempt>;
   /** Opens Google in a browser and comes back. `ok` means there is a session now. */
   signInWithGoogle: () => Promise<AuthAttempt>;
+  /**
+   * Whether this device offers Sign in with Apple (#163): iOS only, and only with a project to
+   * sign in to. A screen draws the way in only while this is `true`.
+   */
+  appleAvailable: boolean;
+  /** Shows Apple's own sheet and comes back. `ok` means there is a session now. */
+  signInWithApple: () => Promise<AuthAttempt>;
   /** Email and password (ADR-007). `ok` means there is a session now. */
   signInWithPassword: (email: string, password: string) => Promise<AuthAttempt>;
   /**
@@ -472,6 +481,83 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
     }
   }, [client]);
 
+  /** Asked once: whether the device has Apple's sheet does not change while the app runs. */
+  const [appleAvailable, setAppleAvailable] = useState(false);
+  useEffect(() => {
+    if (client === null) return;
+    let cancelled = false;
+    void AppleAuthentication.isAvailableAsync().then(
+      (available) => {
+        if (!cancelled) setAppleAvailable(available);
+      },
+      () => {},
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [client]);
+
+  /**
+   * Sign in with Apple (#163, FR-1): Apple's own sheet, not a browser, so there is no redirect to
+   * catch — it hands back an identity token and Supabase makes the session from that.
+   *
+   * **The nonce goes to the two of them differently, and that is the point of it.** Apple is given
+   * its SHA-256 and signs that into the token; Supabase is given the nonce itself, hashes it, and
+   * refuses a token whose claim does not match — so a token lifted from another sign-in cannot be
+   * replayed here. Fresh every attempt.
+   *
+   * Apple returns the address only on an account's first sign-in, and the token carries it every
+   * time, which is what Supabase reads — so `ensureAccountRow` gets one either way, a private
+   * relay address if the person chose to hide theirs.
+   */
+  const signInWithApple = useCallback(async (): Promise<AuthAttempt> => {
+    if (client === null) return { ok: false, error: UNAVAILABLE };
+    setError(null);
+    setBusy(true);
+    try {
+      const nonce = hex(getRandomValues(new Uint8Array(32)));
+      const hashed = hex(
+        new Uint8Array(await digest(CryptoDigestAlgorithm.SHA256, new TextEncoder().encode(nonce))),
+      );
+
+      let token: string | null;
+      try {
+        const credential = await AppleAuthentication.signInAsync({
+          requestedScopes: [
+            AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+            AppleAuthentication.AppleAuthenticationScope.EMAIL,
+          ],
+          nonce: hashed,
+        });
+        token = credential.identityToken;
+      } catch (failure) {
+        // Cancelled is a decision, not a failure, and nothing is said — as with Google's browser.
+        if ((failure as { code?: string }).code === 'ERR_REQUEST_CANCELED') {
+          return { ok: false, error: null };
+        }
+        const message = (failure as Error).message;
+        setError(message);
+        return { ok: false, error: message };
+      }
+      if (token === null) {
+        const refused = 'Apple did not return a sign-in token.';
+        setError(refused);
+        return { ok: false, error: refused };
+      }
+
+      const { error: failure } = await client.auth.signInWithIdToken({
+        provider: 'apple',
+        token,
+        nonce,
+      });
+      if (failure === null) return { ok: true };
+      setError(failure.message);
+      return { ok: false, error: failure.message };
+    } finally {
+      setBusy(false);
+    }
+  }, [client]);
+
   /**
    * One password attempt: clear the last failure, stand the sheet down, and state whatever
    * `work` refuses with. The five password routes differ only in `work`.
@@ -593,6 +679,8 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
       signInWithEmail,
       verifyEmailCode,
       signInWithGoogle,
+      appleAvailable,
+      signInWithApple,
       signInWithPassword,
       createAccount,
       sendPasswordReset,
@@ -612,6 +700,8 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
       signInWithEmail,
       verifyEmailCode,
       signInWithGoogle,
+      appleAvailable,
+      signInWithApple,
       signInWithPassword,
       createAccount,
       sendPasswordReset,
@@ -638,6 +728,11 @@ async function readHasPassword(client: SupabaseClient): Promise<boolean | null> 
   } catch {
     return null;
   }
+}
+
+/** Lower-case hex, the form both Apple's nonce and Supabase's comparison of it expect. */
+function hex(bytes: Uint8Array): string {
+  return Array.from(bytes, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 /** The session. Throws outside the provider: there is no sensible signed-out default to invent. */

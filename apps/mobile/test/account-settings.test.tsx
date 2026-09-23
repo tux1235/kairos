@@ -17,6 +17,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import AccountSettings from '../app/settings/account';
 import { renderScreen } from './screen';
 import { webBrowserState } from './expo-web-browser';
+import { appleState } from './expo-apple-authentication';
 import { linkingState } from './expo-linking';
 import { navigation, resetNavigation } from './expo-router';
 
@@ -54,6 +55,7 @@ function fakeSupabase(signedIn = false, hasPassword: boolean | 'missing' = false
     otp: [] as string[],
     verified: [] as { email: string; token: string; type: string }[],
     oauth: 0,
+    apple: 0,
     signOuts: 0,
     passwordSignIns: [] as { email: string; password: string }[],
     signUps: [] as string[],
@@ -89,6 +91,11 @@ function fakeSupabase(signedIn = false, hasPassword: boolean | 'missing' = false
         return { data: { url: 'https://accounts.google.test/o/oauth2/auth' }, error: null };
       },
       async exchangeCodeForSession() {
+        arrive();
+        return { data: {}, error: null };
+      },
+      async signInWithIdToken() {
+        calls.apple += 1;
         arrive();
         return { data: {}, error: null };
       },
@@ -286,6 +293,35 @@ describe('the sign-in sheet', () => {
     await waitFor(() => expect(project.calls.oauth).toBe(1));
     // The sheet stays where it was, with nothing said about a decision the person took.
     expect(emailInput()).toBeTruthy();
+  });
+
+  // #163: the App Store asks for Apple as an equal of Google, so it is on the sheet wherever the
+  // device offers it — first, and without an address, the same as Google.
+  it('offers Apple first where the device has it, and signs in with it', async () => {
+    const project = fakeSupabase();
+    renderSettings(project.client);
+
+    fireEvent.click(button('Sign in'));
+    const apple = await screen.findByRole('button', { name: 'Continue with Apple' });
+    const names = screen.getAllByRole('button').map((it) => it.textContent ?? '');
+    expect(names.indexOf('Continue with Apple')).toBeLessThan(
+      names.findIndex((it) => it.includes('Continue with Google')),
+    );
+
+    fireEvent.click(apple);
+
+    await waitFor(() => expect(project.calls.apple).toBe(1));
+  });
+
+  it('draws no Apple button where the device has none', async () => {
+    appleState.available = false;
+    renderSettings(fakeSupabase().client);
+
+    fireEvent.click(button('Sign in'));
+    await act(async () => {});
+
+    expect(screen.queryByRole('button', { name: 'Continue with Apple' })).toBeNull();
+    expect(button('Continue with Google')).toBeTruthy();
   });
 
   it('keeps the address when the sheet is dismissed and opened again', () => {
