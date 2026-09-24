@@ -154,6 +154,7 @@ export async function runSyncSweep(
           pullResult.readOnlyProviderEventIds,
           undefined,
           (eventId) => connectionStore.recordProviderWon(connection.id, eventId),
+          pullResult.pulledIds,
         );
         if (pushResult.failed > 0) {
           options.onError?.(

@@ -137,3 +137,72 @@ describe('createInMemoryEventStore', () => {
     expect(await store.deleteEvent('missing-id')).toEqual({ ok: false, error: 'not_found' });
   });
 });
+
+describe('createInMemoryEventStore exceptions (#205)', () => {
+  async function series() {
+    const store = createInMemoryEventStore(seedCalendars, []);
+    const created = await store.createEvent(draft({ rrule: 'FREQ=WEEKLY' }));
+    if (!created.ok) throw new Error('seed failed');
+    return { store, eventId: created.value.id };
+  }
+
+  it('upserts one row per (event_id, recurrence_id) and lists it back', async () => {
+    const { store, eventId } = await series();
+    const first = await store.upsertException({
+      event_id: eventId,
+      recurrence_id: '2026-09-27T09:00:00.000Z',
+      cancelled: false,
+      override_payload: { title: 'Moved' },
+    });
+    // Same occurrence, spelled the way Postgres returns a timestamptz: still the same row.
+    const second = await store.upsertException({
+      event_id: eventId,
+      recurrence_id: '2026-09-27T09:00:00+00:00',
+      cancelled: true,
+      override_payload: null,
+      provider_event_id: 'g-1_20260927T090000Z',
+    });
+    expect(first.ok && second.ok && first.value.id === second.value.id).toBe(true);
+
+    const listed = await store.listExceptions([eventId]);
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toMatchObject({
+      cancelled: true,
+      override_payload: null,
+      provider_event_id: 'g-1_20260927T090000Z',
+    });
+  });
+
+  it('refuses a row that is cancelled and carries an override, or neither (0005)', async () => {
+    const { store, eventId } = await series();
+    await expect(
+      store.upsertException({
+        event_id: eventId,
+        recurrence_id: '2026-09-27T09:00:00.000Z',
+        cancelled: false,
+        override_payload: {},
+      }),
+    ).rejects.toThrow(/cancelled xor override/);
+  });
+
+  it('deletes an exception, and a deleted series takes its exceptions with it', async () => {
+    const { store, eventId } = await series();
+    const saved = await store.upsertException({
+      event_id: eventId,
+      recurrence_id: '2026-09-27T09:00:00.000Z',
+      cancelled: true,
+      override_payload: null,
+    });
+    await store.upsertException({
+      event_id: eventId,
+      recurrence_id: '2026-10-04T09:00:00.000Z',
+      cancelled: true,
+      override_payload: null,
+    });
+    expect(saved.ok && (await store.deleteException(saved.value.id)).ok).toBe(true);
+    expect(await store.listExceptions([eventId])).toHaveLength(1);
+
+    await store.deleteEvent(eventId);
+    expect(await store.listExceptions([eventId])).toEqual([]);
+  });
+});

@@ -159,3 +159,43 @@ describe('createSupabaseEventStore', () => {
     expect(await store.deleteEvent('ev-b')).toEqual({ ok: false, error: 'not_found' });
   });
 });
+
+describe('createSupabaseEventStore exceptions (#205)', () => {
+  it("upserts, lists and deletes exceptions, and never sees another user's", async () => {
+    await setUp();
+    fake!.exceptions.push({
+      id: 'ex-b',
+      event_id: 'ev-b',
+      recurrence_id: '2026-09-17T11:00:00+00:00',
+      cancelled: true,
+      override_payload: null,
+    });
+    const store = createSupabaseEventStore(fake!.url, 'anon-key', makeTestToken(userA));
+
+    const created = await store.upsertException({
+      event_id: 'ev-a',
+      recurrence_id: '2026-09-17T10:00:00.000Z',
+      cancelled: false,
+      override_payload: { title: 'Moved' },
+    });
+    expect(created.ok).toBe(true);
+    // Postgres hands a timestamptz back as `+00:00`; the same occurrence must update in place.
+    fake!.exceptions[1]!.recurrence_id = '2026-09-17T10:00:00+00:00';
+    const replaced = await store.upsertException({
+      event_id: 'ev-a',
+      recurrence_id: '2026-09-17T10:00:00.000Z',
+      cancelled: true,
+      override_payload: null,
+    });
+    expect(replaced.ok && created.ok && replaced.value.id === created.value.id).toBe(true);
+
+    const listed = await store.listExceptions(['ev-a', 'ev-b']);
+    expect(listed.map((row) => row.event_id)).toEqual(['ev-a']);
+    expect(listed[0]!.recurrence_id).toBe('2026-09-17T10:00:00.000Z');
+    expect(listed[0]!.cancelled).toBe(true);
+
+    expect((await store.deleteException(listed[0]!.id)).ok).toBe(true);
+    expect((await store.deleteException('ex-b')).ok).toBe(false);
+    expect(fake!.exceptions.map((row) => row.id)).toEqual(['ex-b']);
+  });
+});

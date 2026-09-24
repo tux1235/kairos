@@ -183,9 +183,10 @@ export interface GoogleEvent {
   recurrence?: string[];
   transparency?: 'opaque' | 'transparent';
   /** Set on a single-occurrence exception (a detached override or cancellation) instead of
-   * `recurrence`. #157's masters-only slice does not map these — `google-sync.ts` skips them,
-   * they're the follow-up issue's (see PROJECT.md). */
+   * `recurrence` — the series' own `id`. #205 maps these onto `event_exception`. */
   recurringEventId?: string;
+  /** On an exception: where the series would have put this occurrence (its RECURRENCE-ID). */
+  originalStartTime?: GoogleEventDateTime;
   /** 'default' | 'outOfOffice' | 'focusTime' | 'workingLocation' | 'fromGmail' | 'birthday'.
    * Google only allows a handful of fields (colour, reminders) to be patched on `fromGmail` and
    * `birthday` events — `google-sync.ts`'s `isReadOnlyForApps` reads this to skip them (#215). */
@@ -264,6 +265,32 @@ export interface GoogleEventWrite {
   end: GoogleEventDateTime;
   recurrence?: string[];
   transparency?: 'opaque' | 'transparent';
+  /** Only ever sent as `'cancelled'`, to cancel one occurrence of a series (#205). */
+  status?: 'cancelled';
+}
+
+/** #205: the one instance of a series that the series itself would start at `originalStart` — a
+ * bare date for an all-day series, an RFC 3339 instant otherwise. How a locally made exception
+ * learns the instance `id` and `etag` it must patch. `showDeleted` so an already-cancelled
+ * occurrence is still found. */
+export async function getGoogleInstance(
+  accessToken: string,
+  calendarId: string,
+  seriesId: string,
+  originalStart: string,
+): Promise<GoogleEvent> {
+  const params = new URLSearchParams({ originalStart, showDeleted: 'true' });
+  const response = await fetch(
+    `${CALENDAR_API_BASE}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(seriesId)}/instances?${params.toString()}`,
+    { headers: authHeader(accessToken) },
+  );
+  if (!response.ok) return throwForStatus(response, 'Google events.instances');
+  const body = (await response.json()) as { items?: GoogleEvent[] };
+  const instance = body.items?.[0];
+  if (instance === undefined) {
+    throw new Error(`Google events.instances: no occurrence of ${seriesId} at ${originalStart}`);
+  }
+  return instance;
 }
 
 export async function insertGoogleEvent(

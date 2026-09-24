@@ -5,11 +5,20 @@ import {
   type EventInput,
   type EventStore,
   type StoredEvent,
+  type StoredException,
 } from './event-store.js';
 
 const CALENDAR_COLUMNS = 'id, owner_id, source, name, colour, visible, writable';
 const EVENT_COLUMNS =
   'id, calendar_id, title, start_utc, end_utc, tz, all_day, rrule, location, notes, url, busy_status, alerts, alarm, colour, tags, uid, etag, provider_event_id, updated_at';
+
+const EXCEPTION_COLUMNS =
+  'id, event_id, recurrence_id, cancelled, override_payload, provider_event_id, etag, updated_at';
+
+/** Postgres spells a `timestamptz` `2026-09-17T10:00:00+00:00`; everything else here uses ISO. */
+function normaliseException(row: StoredException): StoredException {
+  return { ...row, recurrence_id: new Date(Date.parse(row.recurrence_id)).toISOString() };
+}
 
 /** Postgres error codes RLS/constraints raise that this store treats as "not your calendar". */
 const CALENDAR_REJECTED_CODES = new Set([
@@ -41,6 +50,16 @@ export function createSupabaseEventStore(
     global: { headers: { Authorization: `Bearer ${accessToken}` } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
+
+  async function listExceptions(eventIds: string[]): Promise<StoredException[]> {
+    if (eventIds.length === 0) return [];
+    const { data, error } = await client
+      .from('event_exception')
+      .select(EXCEPTION_COLUMNS)
+      .in('event_id', eventIds);
+    if (error) throw new Error(error.message);
+    return ((data ?? []) as StoredException[]).map(normaliseException);
+  }
 
   return {
     async listCalendars() {
@@ -90,6 +109,43 @@ export function createSupabaseEventStore(
 
     async deleteEvent(id) {
       const { data, error } = await client.from('event').delete().eq('id', id).select('id');
+      if (error) throw new Error(error.message);
+      if (!data || data.length === 0) return { ok: false, error: 'not_found' };
+      return { ok: true, value: undefined };
+    },
+
+    listExceptions,
+
+    async upsertException(input) {
+      // Matched in code rather than with `.eq('recurrence_id', …)`: the instant is the key, and
+      // two spellings of one instant must find the same row.
+      const at = Date.parse(input.recurrence_id);
+      const existing = (await listExceptions([input.event_id])).find(
+        (row) => Date.parse(row.recurrence_id) === at,
+      );
+      const row: Record<string, unknown> = { ...input, recurrence_id: new Date(at).toISOString() };
+      const { data, error } =
+        existing === undefined
+          ? await client.from('event_exception').insert(row).select(EXCEPTION_COLUMNS).single()
+          : await client
+              .from('event_exception')
+              .update(row)
+              .eq('id', existing.id)
+              .select(EXCEPTION_COLUMNS)
+              .single();
+      if (error) {
+        if (CALENDAR_REJECTED_CODES.has(error.code)) return { ok: false, error: 'not_found' };
+        throw new Error(error.message);
+      }
+      return { ok: true, value: normaliseException(data as StoredException) };
+    },
+
+    async deleteException(id) {
+      const { data, error } = await client
+        .from('event_exception')
+        .delete()
+        .eq('id', id)
+        .select('id');
       if (error) throw new Error(error.message);
       if (!data || data.length === 0) return { ok: false, error: 'not_found' };
       return { ok: true, value: undefined };

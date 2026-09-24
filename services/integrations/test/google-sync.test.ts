@@ -212,8 +212,10 @@ describe('pullCalendar', () => {
       updated: 0,
       deleted: 0,
       skippedInstances: 0,
+      exceptions: 0,
       providerWon: 0,
       readOnlyProviderEventIds: new Set(),
+      pulledIds: expect.any(Set),
     });
     expect(onSyncToken).toHaveBeenCalledWith('sync-1');
 
@@ -248,8 +250,10 @@ describe('pullCalendar', () => {
       updated: 0,
       deleted: 0,
       skippedInstances: 1,
+      exceptions: 0,
       providerWon: 0,
       readOnlyProviderEventIds: new Set(),
+      pulledIds: expect.any(Set),
     });
   });
 
@@ -284,8 +288,10 @@ describe('pullCalendar', () => {
       updated: 1,
       deleted: 0,
       skippedInstances: 0,
+      exceptions: 0,
       providerWon: 0,
       readOnlyProviderEventIds: new Set(),
+      pulledIds: expect.any(Set),
     });
 
     const events = await eventStore.listEvents({
@@ -346,8 +352,10 @@ describe('pullCalendar', () => {
       updated: 1,
       deleted: 0,
       skippedInstances: 0,
+      exceptions: 0,
       providerWon: 1,
       readOnlyProviderEventIds: new Set(),
+      pulledIds: expect.any(Set),
     });
     expect(onProviderWon).toHaveBeenCalledWith(linked!.id);
     expect(onProviderWon).toHaveBeenCalledTimes(1);
@@ -395,8 +403,10 @@ describe('pullCalendar', () => {
       updated: 1,
       deleted: 0,
       skippedInstances: 0,
+      exceptions: 0,
       providerWon: 0,
       readOnlyProviderEventIds: new Set(),
+      pulledIds: expect.any(Set),
     });
 
     const events = await eventStore.listEvents({
@@ -438,8 +448,10 @@ describe('pullCalendar', () => {
       updated: 0,
       deleted: 1,
       skippedInstances: 0,
+      exceptions: 0,
       providerWon: 0,
       readOnlyProviderEventIds: new Set(),
+      pulledIds: expect.any(Set),
     });
     const events = await eventStore.listEvents({
       from: '2026-01-01T00:00:00Z',
@@ -795,5 +807,259 @@ describe('pushCalendar', () => {
     expect(onPushed).toHaveBeenCalled();
     expect(console.error).toHaveBeenCalledWith(expect.stringContaining('local-refused'));
     vi.restoreAllMocks();
+  });
+});
+
+// #205: a Google single-occurrence exception (an instance carrying `recurringEventId`) maps onto
+// the local series' `event_exception` row, keyed by `originalStartTime` (RECURRENCE-ID).
+describe('single-occurrence exceptions (#205)', () => {
+  const weeklyMaster: GoogleEvent = {
+    ...timedGoogleEvent,
+    id: 'g-series',
+    iCalUID: 'g-series@google.com',
+    recurrence: ['RRULE:FREQ=WEEKLY'],
+  };
+  const secondWeek = { dateTime: '2026-09-25T09:00:00+02:00', timeZone: CAL_TZ };
+  const movedInstance: GoogleEvent = {
+    ...timedGoogleEvent,
+    id: 'g-series_20260925T070000Z',
+    etag: '"etag-instance"',
+    recurringEventId: 'g-series',
+    originalStartTime: secondWeek,
+    summary: 'Standup (moved)',
+    start: { dateTime: '2026-09-25T11:00:00+02:00', timeZone: CAL_TZ },
+    end: { dateTime: '2026-09-25T11:15:00+02:00', timeZone: CAL_TZ },
+  };
+  const cancelledInstance: GoogleEvent = {
+    id: 'g-series_20261002T070000Z',
+    iCalUID: 'g-series@google.com',
+    etag: '"etag-cancelled"',
+    status: 'cancelled',
+    recurringEventId: 'g-series',
+    originalStartTime: { dateTime: '2026-10-02T09:00:00+02:00', timeZone: CAL_TZ },
+    start: { dateTime: '2026-10-02T09:00:00+02:00', timeZone: CAL_TZ },
+    end: { dateTime: '2026-10-02T09:15:00+02:00', timeZone: CAL_TZ },
+  };
+
+  async function seriesIds(eventStore: ReturnType<typeof createInMemoryEventStore>) {
+    const events = await eventStore.listEvents({
+      from: '2026-01-01T00:00:00Z',
+      to: '2027-01-01T00:00:00Z',
+      calendarId: 'cal-1',
+    });
+    return events.map((event) => event.id);
+  }
+
+  async function linkedSeries(eventStore: ReturnType<typeof createInMemoryEventStore>) {
+    const master = await eventStore.createEvent({
+      ...mapGoogleEventToInput(weeklyMaster, 'cal-1', CAL_TZ),
+      provider_event_id: 'g-series',
+      etag: '"etag-series"',
+      colour: null,
+      tags: [],
+    });
+    if (!master.ok) throw new Error('seed failed');
+    return master.value.id;
+  }
+
+  const aMinuteAgo = () => new Date(Date.now() - 60_000).toISOString();
+
+  it('pulls a moved and a cancelled occurrence onto the series as exceptions', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse(200, {
+          items: [weeklyMaster, movedInstance, cancelledInstance],
+          nextSyncToken: 'sync-1',
+        }),
+      ),
+    );
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    const summary = await pullCalendar('access-1', syncCalendar, CAL_TZ, eventStore, vi.fn());
+    expect(summary).toMatchObject({ created: 1, skippedInstances: 0, exceptions: 2 });
+
+    const exceptions = await eventStore.listExceptions(await seriesIds(eventStore));
+    const moved = exceptions.find((row) => !row.cancelled);
+    expect(moved).toMatchObject({
+      recurrence_id: '2026-09-25T07:00:00.000Z',
+      provider_event_id: 'g-series_20260925T070000Z',
+      etag: '"etag-instance"',
+      override_payload: {
+        title: 'Standup (moved)',
+        start_utc: '2026-09-25T09:00:00.000Z',
+        end_utc: '2026-09-25T09:15:00.000Z',
+      },
+    });
+    // Only the fields that differ from the series (ADR-008 decision 3) — location is inherited.
+    expect(moved!.override_payload).not.toHaveProperty('location');
+    expect(exceptions.find((row) => row.cancelled)).toMatchObject({
+      recurrence_id: '2026-10-02T07:00:00.000Z',
+      override_payload: null,
+    });
+  });
+
+  it('stores nothing for an instance that differs from its series in nothing Kairos keeps', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse(200, {
+          items: [
+            weeklyMaster,
+            {
+              ...movedInstance,
+              summary: weeklyMaster.summary,
+              start: secondWeek,
+              end: { dateTime: '2026-09-25T09:15:00+02:00', timeZone: CAL_TZ },
+            },
+          ],
+          nextSyncToken: 'sync-1',
+        }),
+      ),
+    );
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    await pullCalendar('access-1', syncCalendar, CAL_TZ, eventStore, vi.fn());
+    expect(await eventStore.listExceptions(await seriesIds(eventStore))).toEqual([]);
+  });
+
+  it('pushes a local override: finds the instance by originalStart, then patches it with If-Match', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(200, { items: [{ ...movedInstance, etag: '"e1"' }] }))
+      .mockResolvedValueOnce(jsonResponse(200, { ...movedInstance, etag: '"e2"' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    const masterId = await linkedSeries(eventStore);
+    await eventStore.upsertException({
+      event_id: masterId,
+      recurrence_id: '2026-09-25T07:00:00.000Z',
+      cancelled: false,
+      override_payload: { title: 'Moved in Kairos', start_utc: '2026-09-25T09:00:00.000Z' },
+    });
+
+    const summary = await pushCalendar(
+      'access-1',
+      { ...syncCalendar, pushed_at: aMinuteAgo() },
+      eventStore,
+      vi.fn(),
+      undefined,
+      undefined,
+      undefined,
+      new Set([masterId]),
+    );
+    expect(summary.pushed).toBe(1);
+
+    const [instancesUrl] = fetchMock.mock.calls[0] as [string];
+    expect(instancesUrl).toContain('/events/g-series/instances');
+    expect(new URL(instancesUrl).searchParams.get('originalStart')).toBe(
+      '2026-09-25T07:00:00.000Z',
+    );
+    const [patchUrl, init] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect(patchUrl).toContain('/events/g-series_20260925T070000Z');
+    expect((init.headers as Record<string, string>)['if-match']).toBe('"e1"');
+    const body = JSON.parse(init.body as string) as Record<string, unknown>;
+    expect(body).toMatchObject({
+      summary: 'Moved in Kairos',
+      start: { dateTime: '2026-09-25T09:00:00.000Z', timeZone: CAL_TZ },
+      // The series' own 15 minutes, carried over to the moved start.
+      end: { dateTime: '2026-09-25T09:15:00.000Z', timeZone: CAL_TZ },
+    });
+    expect(body).not.toHaveProperty('recurrence');
+
+    const [stored] = await eventStore.listExceptions([masterId]);
+    expect(stored).toMatchObject({ provider_event_id: 'g-series_20260925T070000Z', etag: '"e2"' });
+  });
+
+  it('pushes a local cancellation as status cancelled', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, cancelledInstance));
+    vi.stubGlobal('fetch', fetchMock);
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    const masterId = await linkedSeries(eventStore);
+    await eventStore.upsertException({
+      event_id: masterId,
+      recurrence_id: '2026-10-02T07:00:00.000Z',
+      cancelled: true,
+      override_payload: null,
+      provider_event_id: 'g-series_20261002T070000Z',
+      etag: '"etag-old"',
+    });
+
+    await pushCalendar(
+      'access-1',
+      { ...syncCalendar, pushed_at: aMinuteAgo() },
+      eventStore,
+      vi.fn(),
+      undefined,
+      undefined,
+      undefined,
+      new Set([masterId]),
+    );
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(url).toContain('/events/g-series_20261002T070000Z');
+    expect(JSON.parse(init.body as string)).toEqual({ status: 'cancelled' });
+  });
+
+  it('on a 412 for an occurrence, the provider wins and the win is recorded against the series', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(new Response('', { status: 412 }))
+      .mockResolvedValueOnce(jsonResponse(200, { ...movedInstance, summary: 'Google won' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    const masterId = await linkedSeries(eventStore);
+    await eventStore.upsertException({
+      event_id: masterId,
+      recurrence_id: '2026-09-25T07:00:00.000Z',
+      cancelled: false,
+      override_payload: { title: 'Kairos lost' },
+      provider_event_id: 'g-series_20260925T070000Z',
+      etag: '"stale"',
+    });
+    const onProviderWon = vi.fn().mockResolvedValue(undefined);
+
+    const summary = await pushCalendar(
+      'access-1',
+      { ...syncCalendar, pushed_at: aMinuteAgo() },
+      eventStore,
+      vi.fn(),
+      undefined,
+      undefined,
+      onProviderWon,
+      new Set([masterId]),
+    );
+    expect(summary.providerWon).toBe(1);
+    expect(onProviderWon).toHaveBeenCalledWith(masterId);
+    const [stored] = await eventStore.listExceptions([masterId]);
+    expect(stored!.override_payload).toMatchObject({ title: 'Google won' });
+  });
+});
+
+// A row the pull just wrote is newer than `pushed_at`, so without this the same sync would patch
+// it straight back to Google, which reports that patch as a change on the next pull, and so on.
+describe('push skips what the same sync just pulled', () => {
+  it('does not patch a row the pull wrote', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(jsonResponse(200, { items: [timedGoogleEvent], nextSyncToken: 's-1' })),
+    );
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    const pulled = await pullCalendar('access-1', syncCalendar, CAL_TZ, eventStore, vi.fn());
+    expect(pulled.pulledIds.size).toBe(1);
+
+    const pushFetch = vi.fn();
+    vi.stubGlobal('fetch', pushFetch);
+    const summary = await pushCalendar(
+      'access-1',
+      { ...syncCalendar, pushed_at: new Date(Date.now() - 60_000).toISOString() },
+      eventStore,
+      vi.fn(),
+      pulled.readOnlyProviderEventIds,
+      undefined,
+      undefined,
+      pulled.pulledIds,
+    );
+    expect(summary.pushed).toBe(0);
+    expect(pushFetch).not.toHaveBeenCalled();
   });
 });

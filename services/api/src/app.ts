@@ -532,6 +532,7 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
         pullResult.readOnlyProviderEventIds,
         undefined,
         (eventId) => connectionStore.recordProviderWon(connectionId, eventId),
+        pullResult.pulledIds,
       );
       if (pushResult.failed > 0) {
         app.log.error(

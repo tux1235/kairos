@@ -4,8 +4,19 @@ import {
   overlapsRange,
   type EventInput,
   type EventStore,
+  type ExceptionInput,
   type StoredEvent,
+  type StoredException,
 } from './event-store.js';
+
+/** 0005's `event_exception_cancelled_xor_override`, which Postgres enforces live. */
+function assertCancelledXorOverride(input: ExceptionInput): void {
+  const hasOverride =
+    input.override_payload !== null && Object.keys(input.override_payload).length > 0;
+  if (input.cancelled === hasOverride) {
+    throw new Error('event_exception must be cancelled xor override (0005)');
+  }
+}
 
 /**
  * An in-process event store, seeded from `@kairos/db`'s fixture data.
@@ -46,6 +57,8 @@ export function createInMemoryEventStore(
     ]),
   );
 
+  const exceptions = new Map<string, StoredException>();
+
   return {
     async listCalendars() {
       return calendars;
@@ -81,6 +94,38 @@ export function createInMemoryEventStore(
     async deleteEvent(id) {
       if (!store.has(id)) return { ok: false, error: 'not_found' };
       store.delete(id);
+      // `on delete cascade`, as 0001 declares it.
+      for (const [exceptionId, exception] of exceptions) {
+        if (exception.event_id === id) exceptions.delete(exceptionId);
+      }
+      return { ok: true, value: undefined };
+    },
+
+    async listExceptions(eventIds) {
+      const wanted = new Set(eventIds);
+      return [...exceptions.values()].filter((exception) => wanted.has(exception.event_id));
+    },
+
+    async upsertException(input) {
+      assertCancelledXorOverride(input);
+      if (!store.has(input.event_id)) return { ok: false, error: 'not_found' };
+      const at = Date.parse(input.recurrence_id);
+      const existing = [...exceptions.values()].find(
+        (exception) =>
+          exception.event_id === input.event_id && Date.parse(exception.recurrence_id) === at,
+      );
+      const saved: StoredException = {
+        ...input,
+        recurrence_id: new Date(at).toISOString(),
+        id: existing?.id ?? randomUUID(),
+        updated_at: now().toISOString(),
+      };
+      exceptions.set(saved.id, saved);
+      return { ok: true, value: saved };
+    },
+
+    async deleteException(id) {
+      if (!exceptions.delete(id)) return { ok: false, error: 'not_found' };
       return { ok: true, value: undefined };
     },
   };

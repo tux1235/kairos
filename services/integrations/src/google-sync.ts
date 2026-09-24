@@ -1,10 +1,11 @@
 /**
- * #157's pull/push engine — series masters only (timed, all-day, recurring-via-RRULE). A
- * single-occurrence exception (a Google event carrying `recurringEventId`) is skipped, counted,
- * and left for the follow-up issue: `packages/db` has no `event_exception` store/REST path at
- * all yet (see PROJECT.md), and Google's own `instances()` mapping on top of that is a second
- * large piece of work in its own right — mirrors how #159 already split VALARM from the
- * RECURRENCE-ID/override half.
+ * #157's pull/push engine: series masters (timed, all-day, recurring-via-RRULE) and, since #205,
+ * their single-occurrence exceptions. A Google instance carrying `recurringEventId` becomes an
+ * `event_exception` row on its local series, keyed by `originalStartTime` (RECURRENCE-ID):
+ * cancelled, or carrying only the fields that differ from the series (ADR-008 decision 3). A
+ * local exception goes up by patching that one instance, found by `originalStart` the first time.
+ * An instance whose series is not here (a read-only master never mirrored, say) is still skipped
+ * and counted.
  *
  * The mapping follows ADR-008: a bare `date` becomes local midnight in the *calendar's* own zone
  * (never the viewer's), `dateTime`+`timeZone` is a zoned instant, and `transparency` carries
@@ -19,12 +20,21 @@
  */
 import { instantToZoned, zonedToInstant } from '@kairos/core';
 import { groupByUid, type IdentifiableEvent } from '@kairos/core';
-import type { EventInput, EventStore, StoredEvent, SyncCalendar } from '@kairos/db';
+import type {
+  EventInput,
+  EventOverride,
+  EventStore,
+  ExceptionInput,
+  StoredEvent,
+  StoredException,
+  SyncCalendar,
+} from '@kairos/db';
 import {
   PreconditionFailedError,
   SyncTokenExpiredError,
   deleteGoogleEvent,
   getGoogleEvent,
+  getGoogleInstance,
   insertGoogleEvent,
   listGoogleEvents,
   patchGoogleEvent,
@@ -65,7 +75,7 @@ function firstRruleLine(recurrence: string[] | undefined): string | null {
 }
 
 /** A single-occurrence exception — Google sets this on both a detached override and a cancelled
- * instance. Neither is mapped in this slice (see the file header). */
+ * instance (#205 maps both). */
 export function isSingleOccurrenceException(event: GoogleEvent): boolean {
   return event.recurringEventId !== undefined;
 }
@@ -121,6 +131,94 @@ export function mapStoredEventToGoogleWrite(event: StoredEvent): GoogleEventWrit
   };
 }
 
+// The fields an occurrence may carry on its own besides its time (ADR-008's `EventOverride`,
+// less `url`/`alerts`/`alarm`, which Google does not carry per occurrence).
+const OVERRIDE_FIELDS = ['title', 'tz', 'all_day', 'location', 'notes', 'busy_status'] as const;
+
+function instanceRecurrenceId(instance: GoogleEvent, calendarTz: string): string | null {
+  if (instance.originalStartTime === undefined) return null;
+  const { instantMs } = parseGoogleDateTime(instance.originalStartTime, calendarTz);
+  return new Date(instantMs).toISOString();
+}
+
+/**
+ * #205: one Google instance as an `event_exception` on its local series. `null` when the instance
+ * differs from its series in nothing Kairos keeps (Google makes an instance for an attendee's
+ * reply, too) — there is nothing to store, and an empty override breaks 0005's check.
+ */
+export function mapGoogleInstanceToException(
+  instance: GoogleEvent,
+  series: StoredEvent,
+  calendarTz: string,
+): ExceptionInput | null {
+  const recurrenceId = instanceRecurrenceId(instance, calendarTz);
+  if (recurrenceId === null) return null;
+  const addressing = {
+    event_id: series.id,
+    recurrence_id: recurrenceId,
+    provider_event_id: instance.id,
+    etag: instance.etag,
+  };
+  if (instance.status === 'cancelled') {
+    return { ...addressing, cancelled: true, override_payload: null };
+  }
+
+  const occurrence = mapGoogleEventToInput(instance, series.calendar_id, calendarTz);
+  const override: EventOverride = {};
+  for (const field of OVERRIDE_FIELDS) {
+    if (occurrence[field] !== series[field])
+      Object.assign(override, { [field]: occurrence[field] });
+  }
+  const startMs = Date.parse(occurrence.start_utc);
+  const seriesDurationMs = Date.parse(series.end_utc) - Date.parse(series.start_utc);
+  if (
+    startMs !== Date.parse(recurrenceId) ||
+    Date.parse(occurrence.end_utc) - startMs !== seriesDurationMs
+  ) {
+    override.start_utc = occurrence.start_utc;
+    override.end_utc = occurrence.end_utc;
+  }
+  if (Object.keys(override).length === 0) return null;
+  return { ...addressing, cancelled: false, override_payload: override };
+}
+
+/** #205: the write for one occurrence — its series, with the override on top, never repeating. A
+ * moved start without its own end keeps the series' duration. */
+export function mapOccurrenceToGoogleWrite(
+  series: StoredEvent,
+  exception: StoredException,
+): Partial<GoogleEventWrite> {
+  if (exception.cancelled) return { status: 'cancelled' };
+  const override = exception.override_payload;
+  const durationMs = Date.parse(series.end_utc) - Date.parse(series.start_utc);
+  const startUtc = override.start_utc ?? exception.recurrence_id;
+  const endUtc = override.end_utc ?? new Date(Date.parse(startUtc) + durationMs).toISOString();
+  return mapStoredEventToGoogleWrite({
+    ...series,
+    ...override,
+    start_utc: startUtc,
+    end_utc: endUtc,
+    rrule: null,
+  });
+}
+
+/** `events.instances`' `originalStart`: a bare date for an all-day series, the instant otherwise. */
+function originalStartFor(series: StoredEvent, recurrenceId: string): string {
+  return toGoogleDateTime(recurrenceId, series.tz, series.all_day).date ?? recurrenceId;
+}
+
+function toExceptionInput(row: StoredException): ExceptionInput {
+  const addressing = {
+    event_id: row.event_id,
+    recurrence_id: row.recurrence_id,
+    provider_event_id: row.provider_event_id,
+    etag: row.etag,
+  };
+  return row.cancelled
+    ? { ...addressing, cancelled: true, override_payload: null }
+    : { ...addressing, cancelled: false, override_payload: row.override_payload };
+}
+
 // A wide, fixed bound standing in for "every event this calendar could plausibly hold" —
 // EventStore only exposes range-bounded queries, the same reason app.ts's ICS export range does
 // this (see its own comment). A recurring event's own end_utc doesn't bound it anyway
@@ -131,8 +229,10 @@ export interface PullSummary {
   created: number;
   updated: number;
   deleted: number;
-  /** Single-occurrence exceptions seen and left alone — see the file header. */
+  /** Single-occurrence exceptions whose series is not here, left alone — see the file header. */
   skippedInstances: number;
+  /** `event_exception` rows this pull wrote or removed (#205). */
+  exceptions: number;
   /** An existing local row was locally edited since `calendar.pushed_at` and the pull is about to
    * overwrite it with the provider's version (#253) — the provider-win case pull-then-push loses
    * before `pushCalendar`'s own 412 handler ever runs, because the pull already destroyed the
@@ -142,6 +242,11 @@ export interface PullSummary {
    * (`fromGmail`, `birthday` — see `isReadOnlyForApps`). Threaded into the same sync's
    * `pushCalendar` call so it never attempts to patch them back (#215). */
   readOnlyProviderEventIds: Set<string>;
+  /** Local ids of every event and exception row this pull wrote. Their `updated_at` is now newer
+   * than `pushed_at`, so the same sync's `pushCalendar` must skip them, or it patches the
+   * provider's own change straight back — which the provider then reports as a change on the
+   * next pull, and so on. */
+  pulledIds: Set<string>;
 }
 
 /**
@@ -228,12 +333,24 @@ export async function pullCalendar(
   let updated = 0;
   let deleted = 0;
   let providerWon = 0;
+  const pulledIds = new Set<string>();
+  // Keeps `byProviderEventId` current as masters are written, so the exceptions pass below
+  // diffs each instance against its series as it now stands.
+  const wrote = (
+    providerEventId: string,
+    result: Awaited<ReturnType<EventStore['createEvent']>>,
+  ) => {
+    if (!result.ok) return;
+    byProviderEventId.set(providerEventId, result.value);
+    pulledIds.add(result.value.id);
+  };
 
   for (const event of masters) {
     if (event.status === 'cancelled') {
       const existing = byProviderEventId.get(event.id);
       if (existing) {
         await eventStore.deleteEvent(existing.id);
+        byProviderEventId.delete(event.id);
         deleted++;
       }
       continue;
@@ -249,18 +366,21 @@ export async function pullCalendar(
         providerWon++;
         await onProviderWon?.(existing.id);
       }
-      await eventStore.updateEvent(existing.id, { ...input, etag: event.etag });
+      wrote(event.id, await eventStore.updateEvent(existing.id, { ...input, etag: event.etag }));
       updated++;
       continue;
     }
 
     const adopted = adoptionByGoogleId.get(event.id);
     if (adopted) {
-      await eventStore.updateEvent(adopted.id, {
-        ...input,
-        etag: event.etag,
-        provider_event_id: event.id,
-      });
+      wrote(
+        event.id,
+        await eventStore.updateEvent(adopted.id, {
+          ...input,
+          etag: event.etag,
+          provider_event_id: event.id,
+        }),
+      );
       updated++;
       continue;
     }
@@ -268,14 +388,57 @@ export async function pullCalendar(
     // A brand-new local row: no colour override yet and no tags, same as any other new event
     // (ADR-010) — see mapGoogleEventToInput's own comment for why an existing row's update
     // above doesn't set these at all.
-    await eventStore.createEvent({
-      ...input,
-      etag: event.etag,
-      provider_event_id: event.id,
-      colour: null,
-      tags: [],
-    });
+    wrote(
+      event.id,
+      await eventStore.createEvent({
+        ...input,
+        etag: event.etag,
+        provider_event_id: event.id,
+        colour: null,
+        tags: [],
+      }),
+    );
     created++;
+  }
+
+  // #205: each instance onto its series' `event_exception` row.
+  let exceptions = 0;
+  let skippedInstances = 0;
+  const seriesIds = [
+    ...new Set(
+      instances
+        .map((instance) => byProviderEventId.get(instance.recurringEventId as string)?.id)
+        .filter((id): id is string => id !== undefined),
+    ),
+  ];
+  const localExceptions = await eventStore.listExceptions(seriesIds);
+  for (const instance of instances) {
+    const series = byProviderEventId.get(instance.recurringEventId as string);
+    const recurrenceId = instanceRecurrenceId(instance, calendarTz);
+    if (series === undefined || recurrenceId === null) {
+      skippedInstances++;
+      continue;
+    }
+    const existing = localExceptions.find(
+      (row) =>
+        row.event_id === series.id && Date.parse(row.recurrence_id) === Date.parse(recurrenceId),
+    );
+    // #253's rule, for one occurrence: a local change since the last push loses to Google's.
+    if (existing !== undefined && needsPush(existing, calendar.pushed_at)) {
+      providerWon++;
+      await onProviderWon?.(series.id);
+    }
+    const mapped = mapGoogleInstanceToException(instance, series, calendarTz);
+    if (mapped === null) {
+      if (existing !== undefined) {
+        await eventStore.deleteException(existing.id);
+        exceptions++;
+      }
+      continue;
+    }
+    const saved = await eventStore.upsertException(mapped);
+    if (saved.ok) pulledIds.add(saved.value.id);
+    exceptions++;
   }
 
   await onSyncToken(nextSyncToken);
@@ -283,9 +446,11 @@ export async function pullCalendar(
     created,
     updated,
     deleted,
-    skippedInstances: instances.length,
+    skippedInstances,
+    exceptions,
     providerWon,
     readOnlyProviderEventIds,
+    pulledIds,
   };
 }
 
@@ -303,7 +468,7 @@ export interface PushSummary {
 /** A local event is eligible once it belongs to a Google calendar; `updated_at === undefined`
  * (the in-memory dev store, which doesn't simulate the DB trigger) is treated as always eligible
  * — the safe default, matching how a never-synced calendar's `pushed_at` of `null` does. */
-function needsPush(event: StoredEvent, pushedAt: string | null): boolean {
+function needsPush(event: { updated_at?: string }, pushedAt: string | null): boolean {
   if (event.updated_at === undefined) return true;
   if (pushedAt === null) return true;
   return Date.parse(event.updated_at) > Date.parse(pushedAt);
@@ -335,6 +500,8 @@ export async function pushCalendar(
   readOnlyProviderEventIds: Set<string> = new Set(),
   now: () => Date = () => new Date(),
   onProviderWon?: (eventId: string) => Promise<void>,
+  // The same sync's `pullCalendar(...).pulledIds` — see its own comment.
+  pulledIds: Set<string> = new Set(),
 ): Promise<PushSummary> {
   if (!calendar.writable) return { pushed: 0, providerWon: 0, skippedReadOnly: 0, failed: 0 };
 
@@ -344,7 +511,10 @@ export async function pushCalendar(
   let skippedReadOnly = 0;
   let failed = 0;
 
-  for (const event of localEvents.filter((candidate) => needsPush(candidate, calendar.pushed_at))) {
+  const changed = localEvents.filter(
+    (candidate) => !pulledIds.has(candidate.id) && needsPush(candidate, calendar.pushed_at),
+  );
+  for (const event of changed) {
     if (event.provider_event_id != null && readOnlyProviderEventIds.has(event.provider_event_id)) {
       skippedReadOnly++;
       continue;
@@ -393,6 +563,70 @@ export async function pushCalendar(
       console.error(
         `google-sync pushCalendar: calendar ${calendar.id} refused event ${event.id} ` +
           `(provider_event_id=${event.provider_event_id ?? 'new'}): ` +
+          (err instanceof Error ? err.message : String(err)),
+      );
+    }
+  }
+
+  // #205: a local exception goes up by patching its one Google instance. Only a series already on
+  // Google has instances to patch; a brand-new local series went up whole in the loop above, and
+  // its exceptions follow on the next sweep once it has a `provider_event_id`.
+  const seriesById = new Map(
+    localEvents
+      .filter(
+        (event) =>
+          event.rrule !== null &&
+          event.provider_event_id != null &&
+          !readOnlyProviderEventIds.has(event.provider_event_id),
+      )
+      .map((event) => [event.id, event]),
+  );
+  const changedExceptions = (await eventStore.listExceptions([...seriesById.keys()])).filter(
+    (exception) => !pulledIds.has(exception.id) && needsPush(exception, calendar.pushed_at),
+  );
+  for (const exception of changedExceptions) {
+    const series = seriesById.get(exception.event_id) as StoredEvent;
+    try {
+      let instanceId = exception.provider_event_id ?? null;
+      let etag = exception.etag ?? null;
+      if (instanceId === null) {
+        const instance = await getGoogleInstance(
+          accessToken,
+          calendar.provider_calendar_id,
+          series.provider_event_id as string,
+          originalStartFor(series, exception.recurrence_id),
+        );
+        instanceId = instance.id;
+        etag = instance.etag;
+      }
+      try {
+        const result = await patchGoogleEvent(
+          accessToken,
+          calendar.provider_calendar_id,
+          instanceId,
+          etag ?? '*',
+          mapOccurrenceToGoogleWrite(series, exception),
+        );
+        await eventStore.upsertException({
+          ...toExceptionInput(exception),
+          provider_event_id: instanceId,
+          etag: result.etag,
+        });
+        pushed++;
+      } catch (err) {
+        if (!(err instanceof PreconditionFailedError)) throw err;
+        const fresh = await getGoogleEvent(accessToken, calendar.provider_calendar_id, instanceId);
+        const mapped = mapGoogleInstanceToException(fresh, series, series.tz);
+        if (mapped === null) await eventStore.deleteException(exception.id);
+        else await eventStore.upsertException(mapped);
+        providerWon++;
+        await onProviderWon?.(series.id);
+      }
+    } catch (err) {
+      failed++;
+      console.error(
+        `google-sync pushCalendar: calendar ${calendar.id} refused occurrence ` +
+          `${exception.recurrence_id} of event ${series.id}: ` +
           (err instanceof Error ? err.message : String(err)),
       );
     }

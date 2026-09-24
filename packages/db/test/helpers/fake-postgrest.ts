@@ -23,6 +23,7 @@ export interface FakePostgrest {
   users: Row[];
   connections: Row[];
   syncConflicts: Row[];
+  exceptions: Row[];
   close(): Promise<void>;
 }
 
@@ -68,12 +69,14 @@ export async function startFakePostgrest(
   seedUsers: Row[] = [],
   seedConnections: Row[] = [],
   seedSyncConflicts: Row[] = [],
+  seedExceptions: Row[] = [],
 ): Promise<FakePostgrest> {
   const calendars = seedCalendars.map((row) => ({ ...row }));
   const events = seedEvents.map((row) => ({ ...row }));
   const users = seedUsers.map((row) => ({ ...row }));
   const connections = seedConnections.map((row) => ({ ...row }));
   const syncConflicts = seedSyncConflicts.map((row) => ({ ...row }));
+  const exceptions = seedExceptions.map((row) => ({ ...row }));
 
   const ownsCalendar = (calendarId: unknown, sub: string) =>
     calendars.some((row) => row.id === calendarId && row.owner_id === sub);
@@ -110,6 +113,11 @@ export async function startFakePostgrest(
       const isFilters = [...url.searchParams]
         .map(([key, value]) => [key, /^is\.(.*)$/.exec(value)?.[1]] as const)
         .filter((pair): pair is [string, string] => pair[1] !== undefined);
+      // `.in(col, [...])` — #205 lists the exceptions of several series at once.
+      const inFilters = [...url.searchParams]
+        .map(([key, value]) => [key, /^in\.\((.*)\)$/.exec(value)?.[1]] as const)
+        .filter((pair): pair is [string, string] => pair[1] !== undefined)
+        .map(([key, list]) => [key, list.split(',').map((v) => v.replace(/^"|"$/g, ''))] as const);
 
       const rows =
         table === 'calendar'
@@ -120,7 +128,9 @@ export async function startFakePostgrest(
               ? connections
               : table === 'sync_conflict'
                 ? syncConflicts
-                : events;
+                : table === 'event_exception'
+                  ? exceptions
+                  : events;
       // The service role bypasses row ownership entirely — real Postgres RLS grants it that way
       // (`0002_rls_policies.sql`'s policies all key off `auth.uid()`, which service-role calls
       // never carry), and it's exactly what the background sync loop needs to see every user's
@@ -135,11 +145,14 @@ export async function startFakePostgrest(
               ? connections.filter((row) => row.user_id === sub)
               : table === 'sync_conflict'
                 ? syncConflicts.filter((row) => ownsEvent(row.event_id, sub ?? ''))
-                : events.filter((row) => ownsCalendar(row.calendar_id, sub ?? ''));
+                : table === 'event_exception'
+                  ? exceptions.filter((row) => ownsEvent(row.event_id, sub ?? ''))
+                  : events.filter((row) => ownsCalendar(row.calendar_id, sub ?? ''));
       const matching = (candidates: Row[]) =>
         candidates.filter(
           (row) =>
             eqFilters.every(([key, value]) => String(row[key]) === value) &&
+            inFilters.every(([key, values]) => values.includes(String(row[key]))) &&
             isFilters.every(([key, value]) =>
               value === 'null'
                 ? row[key] === null || row[key] === undefined
@@ -155,6 +168,9 @@ export async function startFakePostgrest(
           return respond(403, { code: '42501', message: 'row-level security violation' });
         }
         if (table === 'account_connection' && !isServiceRole) input.user_id = sub;
+        if (table === 'event_exception' && !isServiceRole && !ownsEvent(input.event_id, sub!)) {
+          return respond(403, { code: '42501', message: 'row-level security violation' });
+        }
         const row: Row = { id: `generated-${rows.length + 1}`, ...input } as Row;
         rows.push(row);
         return respond(201, single ? row : [row]);
@@ -205,6 +221,7 @@ export async function startFakePostgrest(
     users,
     connections,
     syncConflicts,
+    exceptions,
     close: () => new Promise((resolve, reject) => server.close((e) => (e ? reject(e) : resolve()))),
   };
 }
