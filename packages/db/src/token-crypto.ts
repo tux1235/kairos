@@ -34,13 +34,25 @@ export function encryptTokens(plaintext: string, base64Key: string): string {
   return Buffer.concat([iv, authTag, ciphertext]).toString('base64');
 }
 
+/** #257: stored tokens that cannot be decrypted — a changed `KAIROS_TOKEN_ENCRYPTION_KEY`, or a
+ * damaged value. No retry fixes it; reconnecting the account writes fresh ones. */
+export class TokenDecryptError extends Error {
+  override name = 'TokenDecryptError';
+}
+
 export function decryptTokens(encoded: string, base64Key: string): string {
   const key = loadKey(base64Key);
   const raw = Buffer.from(encoded, 'base64');
   const iv = raw.subarray(0, IV_LENGTH);
   const authTag = raw.subarray(IV_LENGTH, IV_LENGTH + AUTH_TAG_LENGTH);
   const ciphertext = raw.subarray(IV_LENGTH + AUTH_TAG_LENGTH);
-  const decipher = createDecipheriv(ALGORITHM, key, iv);
-  decipher.setAuthTag(authTag);
-  return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
+  try {
+    const decipher = createDecipheriv(ALGORITHM, key, iv);
+    decipher.setAuthTag(authTag);
+    return Buffer.concat([decipher.update(ciphertext), decipher.final()]).toString('utf8');
+  } catch (error) {
+    throw new TokenDecryptError(error instanceof Error ? error.message : String(error), {
+      cause: error,
+    });
+  }
 }

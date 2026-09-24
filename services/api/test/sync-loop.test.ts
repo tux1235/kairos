@@ -198,6 +198,21 @@ describe('runSyncSweep', () => {
     );
   });
 
+  it('#257: tokens that no longer decrypt also set reauth_required — same way out', async () => {
+    const { TokenDecryptError } = await import('@kairos/db');
+    connectionStoreMock.listActiveGoogleConnections.mockResolvedValue([
+      { id: 'conn-1', provider: 'google', status: 'active', created_at: 'now' },
+    ]);
+    connectionStoreMock.getConnectionTokens.mockRejectedValue(new TokenDecryptError('bad tag'));
+
+    await runSyncSweep({ ...options, onError: vi.fn() });
+
+    expect(connectionStoreMock.setConnectionStatus).toHaveBeenCalledWith(
+      'conn-1',
+      'reauth_required',
+    );
+  });
+
   it('#210: threads pushCalendar a callback that records a provider win against this connection', async () => {
     connectionStoreMock.listActiveGoogleConnections.mockResolvedValue([
       { id: 'conn-1', provider: 'google', status: 'active', created_at: 'now' },

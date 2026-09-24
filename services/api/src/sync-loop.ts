@@ -14,6 +14,7 @@
 import {
   createSupabaseConnectionStore,
   createSupabaseEventStore,
+  TokenDecryptError,
   type ConnectionStore,
   type ProviderTokens,
 } from '@kairos/db';
@@ -50,6 +51,12 @@ async function ensureFreshTokens(
   const updated: ProviderTokens = { ...tokens, ...refreshed };
   await store.updateConnectionTokens(connectionId, updated);
   return updated;
+}
+
+/** #257: a failure only reconnecting can fix — Google rejected the grant, or the stored tokens no
+ * longer decrypt. Same way out, so the same connection status and the same `Problem.code`. */
+export function isCredentialFailure(err: unknown): boolean {
+  return err instanceof GoogleAuthError || err instanceof TokenDecryptError;
 }
 
 /** #235 criterion 3 (owner, 2026-09-24): how often the sweep re-reads a connection's calendar
@@ -171,7 +178,7 @@ export async function runSyncSweep(
       // this one — "the loop stops trying it until it is reconnected" (#209's first criterion).
       await connectionStore.setConnectionStatus(
         connection.id,
-        err instanceof GoogleAuthError ? 'reauth_required' : 'error',
+        isCredentialFailure(err) ? 'reauth_required' : 'error',
       );
       options.onError?.(err);
     }

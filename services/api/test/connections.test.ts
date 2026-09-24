@@ -344,6 +344,8 @@ describe('/v1/connections with Google configured (dev store)', () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('nope', { status: 401 })));
     const sync = await app.inject({ method: 'POST', url: `/v1/connections/${connectionId}/sync` });
     expect(sync.statusCode).toBe(502);
+    // #257: the client branches on this, not on `detail`.
+    expect(sync.json().code).toBe('reauth_required');
 
     const listed = await app.inject({ method: 'GET', url: '/v1/connections' });
     expect(listed.json().data[0]).toMatchObject({ id: connectionId, status: 'reauth_required' });

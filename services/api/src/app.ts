@@ -28,12 +28,15 @@ import {
   pushCalendar,
   refreshGoogleAccessToken,
   revokeGoogleToken,
-  GoogleAuthError,
   type GoogleOAuthConfig,
   type SkippedVevent,
 } from '@kairos/integrations';
 import type { SolveRequest, ValidateResult } from '@kairos/contracts';
-import { discoverGoogleCalendars, toNewProviderCalendars } from './sync-loop.js';
+import {
+  discoverGoogleCalendars,
+  isCredentialFailure,
+  toNewProviderCalendars,
+} from './sync-loop.js';
 
 export interface BuildOptions {
   /** Base URL of the solver service. Requests are proxied, never re-implemented here. */
@@ -61,7 +64,7 @@ export const API_VERSION = '0.1.0';
 
 /** Only where one status covers more than one cause a client must handle differently — see the
  * `code` property's description in `openapi.yaml` (Dev A's #17 review finding 3). */
-type ProblemCode = 'validation_error' | 'invalid_calendar' | 'invalid_range';
+type ProblemCode = 'validation_error' | 'invalid_calendar' | 'invalid_range' | 'reauth_required';
 
 function problem(title: string, status: number, detail?: string, code?: ProblemCode) {
   return {
@@ -970,7 +973,7 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     } catch (err) {
       await connectionStore.setConnectionStatus(
         request.params.id,
-        err instanceof GoogleAuthError ? 'reauth_required' : 'error',
+        isCredentialFailure(err) ? 'reauth_required' : 'error',
       );
       // #234: same masking as the bare catches above — this one already had `err` in scope but
       // was dropping it on the floor instead of naming it.
@@ -978,9 +981,17 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
         `POST /v1/connections/${request.params.id}/sync failed (request ${request.id}): ` +
           (err instanceof Error ? err.message : String(err)),
       );
+      // #257: `code` is what a client branches on; `detail` stays the underlying message, for logs.
       return reply
         .code(502)
-        .send(problem('Sync failed', 502, err instanceof Error ? err.message : String(err)));
+        .send(
+          problem(
+            'Sync failed',
+            502,
+            err instanceof Error ? err.message : String(err),
+            isCredentialFailure(err) ? 'reauth_required' : undefined,
+          ),
+        );
     }
   });
 
