@@ -43,6 +43,8 @@ const calendar = new Table({
   /** Postgres `boolean` → 0/1. */
   visible: column.integer,
   writable: column.integer,
+  /** Why a subscribed feed's last refresh failed (`0011`, #160), or null. The server's words. */
+  feed_error: column.text,
   created_at: column.text,
   updated_at: column.text,
 });

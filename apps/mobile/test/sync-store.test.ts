@@ -863,6 +863,16 @@ describe('the calendars on this device', () => {
     expect(calendars.find((it) => it.id === 'c2')?.connectionId).toBeUndefined();
   });
 
+  it('says when a subscribed feed’s last refresh failed, and not what the server said (#160)', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    await db.execute('UPDATE calendar SET feed_error = ? WHERE id = ?', ['HTTP 404', 'c1']);
+    await seedCalendar('c2', '#10B981');
+
+    const calendars = await readCalendars(db);
+    expect(calendars.find((it) => it.id === 'c1')?.feedFailed).toBe(true);
+    expect(calendars.find((it) => it.id === 'c2')?.feedFailed).toBeUndefined();
+  });
+
   it('draws every event in the colour its calendar is changed to', async () => {
     await seedCalendar('c1', '#3B82F6');
     await saveSyncedEvent(db, draft(), 'c1', 'Europe/Zagreb');

@@ -16,6 +16,11 @@ export interface CalendarListItem {
    * caller calls its own (#250). Read **only** where two calendars share a name.
    */
   account?: string | null;
+  /**
+   * What is wrong with it, in words — a subscribed feed that did not refresh (#160). Stated under
+   * the name in `danger` ink, never the ink alone (NFR-6). Absent or `null` when nothing is.
+   */
+  failure?: string | null;
 }
 
 export interface CalendarListProps {
@@ -85,6 +90,11 @@ export function CalendarList({ calendars, onOpenColour, onVisibleChange }: Calen
                 {account === null ? null : (
                   <Text variant="body" tone="muted">
                     {account}
+                  </Text>
+                )}
+                {calendar.failure == null ? null : (
+                  <Text variant="body" tone="danger">
+                    {calendar.failure}
                   </Text>
                 )}
               </View>
