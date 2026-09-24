@@ -23,11 +23,10 @@ calendar, edits propagate both ways within 60 seconds, and a two-week soak shows
 lost events. The phase also carries FR-10 (ICS import/export and feeds), FR-8 (iTIP) and FR-13
 (colour and tags), per ADR-005/006.
 
-**Migrations.** Everything through **`0009` is applied live**. `0008`/`0009` went live 2026-09-21
-(owner). **⚠️ `0010` (#205) and `0011` (#160), both merged 2026-09-24, are NOT applied live yet.** Run
-`corepack pnpm --filter @kairos/db migrate:apply` **before** running `services/api` from a `main`
-that includes them. The Supabase event store now selects their columns, so until they are
-applied every Google sync and every feed refresh fails.
+**Migrations.** Everything through **`0011` is applied live**. `0010` (#205) and `0011` (#160)
+went live 2026-09-24 (owner), with `migrate:status` reporting nothing pending afterwards. That
+run also closed #266's live check. Without corepack: from `packages/db`, `npx tsc -p
+tsconfig.build.json`, then `node dist/migrate-cli.js status|apply` with `DATABASE_URL` set.
 
 **Accounts live above the board**, in `app/_layout.tsx` rather than the Settings stack (#250): a
 `calendar` row carries `account_connection_id` and no address, and `account_connection` is in no
@@ -60,7 +59,7 @@ free plan shows ngrok's warning page on the OAuth return — tap **Visit Site** 
 | Stream     | Dev | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ---------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Client     | A   | **P2 done.** P3: **#164** (FR-13 colour/tags), **#72** (ICS import/export), **#236** (create a calendar, choose an event's), **#237** (`redirect_to` + `account_email` wired), **#244** (uncaught `refresh()`), **#251** (a failed sync no longer offers a retry that cannot work), **#248** (a new event's row names the calendar it will go to), **#250** (two calendars sharing a name say which account each is in), **#252** (an optimistic row now carries the colour the re-read will resolve) and **#260** (the editor's `Calendar colour` draws the event's own calendar, not a constant Blue — test-only) are all closed, and **#236's and #237's device passes passed 2026-09-22**. **#165 is open on one thing: #253. #163 is in progress**: build 14's device pass passed, Sign in with Apple included; only the API-backed boxes remain, waiting on build 15. Everything else in it — Accounts, connect and disconnect, each account's sync state, a failed account, two accounts told apart, the clash strip — passed on hardware. |
-| Platform   | B   | **P2 done. P3's provider code is complete as of 2026-09-24 — test-only; the live pass is what's left (below).** All three providers sync on one loop (`sync-loop.ts`'s `syncConnection`, used by the sweep, `Sync now` and a first sync): **Google** (#157, closed), **iCloud over CalDAV** (#158), **Outlook over Microsoft Graph** (#158, unverified until an Azure app exists). Single moved/cancelled occurrences round-trip on all three and in ICS (#205, #223, #159; migration `0010`). ICS feeds can be subscribed (#160, `0011`). Invitations go through the providers (#161 — COUNTER still open). A calendar deleted at the provider goes with its events and the sweep rediscovers hourly (#235). A sync failure says when only reconnecting helps (#257). `schema_migrations` gets RLS (#266). **`0010`/`0011` are not applied live.** Open: #158 (live pass), #161 (COUNTER), #284 (colour/tags to providers), #285 (local deletes never reach the provider).                                                                       |
+| Platform   | B   | **P2 done. P3's provider code is complete as of 2026-09-24 — test-only; the live pass is what's left (below).** All three providers sync on one loop (`sync-loop.ts`'s `syncConnection`, used by the sweep, `Sync now` and a first sync): **Google** (#157, closed), **iCloud over CalDAV** (#158), **Outlook over Microsoft Graph** (#158, unverified until an Azure app exists). Single moved/cancelled occurrences round-trip on all three and in ICS (#205, #223, #159; migration `0010`). ICS feeds can be subscribed (#160, `0011`). Invitations go through the providers (#161 — COUNTER still open). A calendar deleted at the provider goes with its events and the sweep rediscovers hourly (#235). A sync failure says when only reconnecting helps (#257). `schema_migrations` gets RLS (#266). Open: #158 (live pass), #161 (COUNTER), #284 (colour/tags to providers), #285 (local deletes never reach the provider).                                                                                                               |
 | Scheduling | C   | **P2 done**, test-first and fully covered. P3 backlog merged 2026-09-17: ADR-008 wire semantics (#172), free/busy `busyStatus` (#173), ADR-009 `groupByUid` (#174), RRULE-aware `detectSeriesConflicts` (#175), ADR-010 `colour`/`tags` (#188). **Nothing open.** `computeBusyIntervals` feeds the solver at P4 (#31).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 ---
@@ -87,9 +86,8 @@ the phone receives tells them apart. Revisit only if a user trips on it.
 
 **Platform (Dev B)**
 
-1. **Apply `0010` and `0011` live, then the live pass — nothing else in P3's provider work is
-   blocked on code.** In this order, each against real accounts on the laptop's API:
-   - `migrate:apply`, then `migrate:status` reports nothing pending (also #266's live check).
+1. **The live pass — nothing else in P3's provider work is blocked on code**, and `0010`/`0011`
+   are live. In this order, each against real accounts on the laptop's API:
    - **Google**: #253's steps (rename in Kairos and in Google, `Sync now`, see a `sync_conflict`
      row; this closes #165's last box). Then move and cancel one occurrence of a weekly series on
      each side (#205). Then leave an untouched event for a few sweeps and confirm its `updated`
@@ -178,8 +176,7 @@ Nothing open. Next work is P4's solver integration (#31).
 
 ## Contract changes since last phase boundary
 
-**Everything below is merged; everything through `0009` is applied live, `0010` and `0011` are
-not.** Contract changes made 2026-09-24 were signed by all three, relayed by the owner (Dev B)
+**Everything below is merged and applied live, through `0011`.** Contract changes made 2026-09-24 were signed by all three, relayed by the owner (Dev B)
 and recorded on each PR. Per-PR detail is in the PRs; this records what the surfaces say now.
 
 `openapi.yaml` carries ADR-008's wire semantics (`alerts`/`alarm`, `EventOverride`, the all-day
@@ -195,9 +192,8 @@ Migrations, all additive: **`0005`** reminders and overrides (#152), **`0006`** 
 `colour` and `tags` (#189), **`0007`** Google connection sync state (#157), **`0008`** rekeys
 `account_connection` on `(user_id, provider, account_email)` (#211), and **`0009`** adds the
 `sync_conflict` table — RLS via `event` → `calendar`, replicated over PowerSync, no REST surface
-(#210, ADR-012), and **`0010`** `event_exception.provider_event_id`/`etag`/`updated_at` (#205,
-**not yet applied live**), and **`0011`** `calendar.source` gains `'ics'` plus `feed_url` and
-its refresh state (#160, **not yet applied live**).
+(#210, ADR-012), and **`0010`** `event_exception.provider_event_id`/`etag`/`updated_at` (#205),
+and **`0011`** `calendar.source` gains `'ics'` plus `feed_url` and its refresh state (#160).
 
 **Sign-off is uneven, and that is a known problem rather than an oversight** — see Open decisions.
 #198 and #197 merged with no review recorded; #211/#212's sign-off was relayed by the owner.
@@ -360,9 +356,8 @@ entry, or confirmation it's the identical root cause.
 - **~~`schema_migrations` had RLS off (#266)~~ — fixed in code 2026-09-24.** The owner fixed the
   live table on 2026-09-23. `ensureMigrationsTable` now also enables RLS and revokes
   `anon`/`authenticated` on every run. The revoke is guarded on `pg_roles`, so a plain Postgres
-  without Supabase's roles still works. Both statements are idempotent. **Still owed: one live
-  `migrate:status` run** to confirm the runner still works as the table's owner (no credentials
-  in the session that wrote it).
+  without Supabase's roles still works. Both statements are idempotent. **Confirmed live
+  2026-09-24**: `0010`/`0011` applied and `status` read back through the RLS-on table.
 - **~~`packages/db`'s in-memory event store test asserts `updated_at` does not change (#220)~~ —
   fixed 2026-09-23.** `test/in-memory-event-store.test.ts:69` used to compare the updated event to
   `{ ...created.value, title: 'Renamed' }`, and `created.value` carries `updated_at` while
