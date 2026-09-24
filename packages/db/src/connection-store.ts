@@ -10,6 +10,12 @@ export interface AccountConnection {
   created_at: string;
 }
 
+/**
+ * What `account_connection.tokens` holds, encrypted. OAuth providers (Google, Microsoft) use all
+ * three as named. **CalDAV (#158) has no OAuth**: `accessToken` is the app-specific password,
+ * `refreshToken` is empty, and `expiresAt` is far future (it never expires; a revoked password is
+ * a `401`). The username is `account_email`.
+ */
 export interface ProviderTokens {
   accessToken: string;
   refreshToken: string;
@@ -58,10 +64,11 @@ export type ConnectionResult<T> = { ok: true; value: T } | { ok: false; error: '
  * The data layer #157's OAuth routes and sync engine write through. Same dual-implementation
  * pattern as `EventStore`: `createInMemoryConnectionStore` for local dev/tests, a Supabase-backed
  * one for a configured project. Token encryption (`token-crypto.ts`) happens inside the
- * implementation, never at the caller — `upsertGoogleConnection`/`getConnectionTokens` speak
+ * implementation, never at the caller — `upsertConnection`/`getConnectionTokens` speak
  * plaintext `ProviderTokens` either way.
  *
- * `listActiveGoogleConnections` exists alongside `listConnections` for one reason: the former is
+ * `listActiveConnections` (every provider since #158) exists alongside `listConnections` for one
+ * reason: the former is
  * what the background sync loop (`services/api`'s interval, running under the service-role key —
  * see `main.ts`) uses to see every user's active connections, which is exactly what RLS would
  * otherwise refuse a normal caller. A user-scoped call to it just returns that caller's own, same
@@ -70,12 +77,16 @@ export type ConnectionResult<T> = { ok: true; value: T } | { ok: false; error: '
  */
 export interface ConnectionStore {
   listConnections(): Promise<AccountConnection[]>;
-  listActiveGoogleConnections(): Promise<AccountConnection[]>;
+  listActiveConnections(): Promise<AccountConnection[]>;
   /** Finds or creates the row for *this* Google account (`accountEmail`, #211) — not just any
    * Google row the caller happens to have. Always sets `status: 'active'`. */
-  upsertGoogleConnection(tokens: ProviderTokens, accountEmail: string): Promise<AccountConnection>;
+  upsertConnection(
+    provider: AccountConnection['provider'],
+    tokens: ProviderTokens,
+    accountEmail: string,
+  ): Promise<AccountConnection>;
   /** Updates an already-known connection's stored tokens (a refresh) without touching
-   * `account_email` or looking one up — the counterpart `upsertGoogleConnection` doesn't cover
+   * `account_email` or looking one up — the counterpart `upsertConnection` doesn't cover
    * once a connection can no longer be found by "the caller's one Google row" alone (#211). */
   updateConnectionTokens(id: string, tokens: ProviderTokens): Promise<void>;
   setConnectionStatus(
@@ -84,7 +95,8 @@ export interface ConnectionStore {
   ): Promise<ConnectionResult<void>>;
   /** `null` when the connection has no row, is not the caller's, or carries no tokens yet. */
   getConnectionTokens(id: string): Promise<ProviderTokens | null>;
-  upsertGoogleCalendars(
+  /** Mirrors a connection's provider calendars, `source` being the connection's own provider. */
+  upsertProviderCalendars(
     connectionId: string,
     calendars: NewProviderCalendar[],
   ): Promise<SyncCalendar[]>;

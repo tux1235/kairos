@@ -10,11 +10,11 @@ import {
   seedCalendars,
   seedEvents,
   seedUser,
+  type AccountConnection,
   type ConnectionStore,
   type EventInput,
   type EventPatch,
   type EventStore,
-  type ProviderTokens,
   type StoredEvent,
   type UserStore,
 } from '@kairos/db';
@@ -25,20 +25,16 @@ import {
   fetchIcsFeed,
   getGoogleAuthUrl,
   listGoogleCalendars,
-  pullCalendar,
-  pushCalendar,
-  refreshGoogleAccessToken,
+  CalDavAuthError,
+  discoverCalDavCalendars,
+  ICLOUD_CALDAV_URL,
   refreshIcsFeed,
   revokeGoogleToken,
   type GoogleOAuthConfig,
   type SkippedVevent,
 } from '@kairos/integrations';
 import type { SolveRequest, ValidateResult } from '@kairos/contracts';
-import {
-  discoverGoogleCalendars,
-  isCredentialFailure,
-  toNewProviderCalendars,
-} from './sync-loop.js';
+import { isCredentialFailure, syncConnection, toNewProviderCalendars } from './sync-loop.js';
 
 export interface BuildOptions {
   /** Base URL of the solver service. Requests are proxied, never re-implemented here. */
@@ -480,23 +476,6 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     return oauthRedirectAllowlist.some((prefix) => url.startsWith(prefix));
   }
 
-  // Refreshes and persists a Google access token when it's expired or about to be (a minute of
-  // slack for the request itself). Updates the already-known connection by id
-  // (`updateConnectionTokens`) rather than `upsertGoogleConnection` — since #211, the latter
-  // looks a connection up *by account*, which a token refresh has no reason to do again.
-  async function ensureFreshGoogleTokens(
-    store: ConnectionStore,
-    connectionId: string,
-    tokens: ProviderTokens,
-  ): Promise<ProviderTokens> {
-    if (googleOAuth === undefined) return tokens;
-    if (Date.parse(tokens.expiresAt) > Date.now() + 60_000) return tokens;
-    const refreshed = await refreshGoogleAccessToken(googleOAuth, tokens.refreshToken);
-    const updated: ProviderTokens = { ...tokens, ...refreshed };
-    await store.updateConnectionTokens(connectionId, updated);
-    return updated;
-  }
-
   // ADR-008's all-day mapping needs "the calendar's own zone", which `calendar` has no column
   // for (SSD §6.4 doesn't give it one). The ICS import route already faces the identical gap and
   // resolves it the same way: the connecting/syncing user's own `home_tz`, falling back to 'UTC'
@@ -511,61 +490,25 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     return 'UTC';
   }
 
+  // #158: one connection's sync, whichever provider — `sync-loop.ts`'s `syncConnection`, the
+  // same loop the automatic sweep runs. `discover: false` only on a new connection's first sync,
+  // which has just discovered its calendars.
   async function syncOneConnection(
     connectionStore: ConnectionStore,
-    connectionId: string,
+    connection: Pick<AccountConnection, 'id' | 'provider' | 'account_email'>,
     eventStore: EventStore,
     calendarTz: string,
-    // #235: provider calendars were previously discovered only at connect time
-    // (`listGoogleCalendars` ran once, in the OAuth callback), so a calendar made in Google
-    // afterwards needed a destructive disconnect/reconnect to appear. `false` on the callback's
-    // own call below, which just discovered them a few lines up — every other caller (manual
-    // "Sync now") wants the default and rediscovers on every sync; the automatic loop runs its own
-    // hourly rediscovery (`sync-loop.ts`).
-    discoverCalendars = true,
+    discover = true,
   ): Promise<number> {
-    if (googleOAuth === undefined) throw new Error('Google OAuth is not configured');
-    const tokens = await connectionStore.getConnectionTokens(connectionId);
-    if (tokens === null) throw new Error('Connection has no tokens');
-    const fresh = await ensureFreshGoogleTokens(connectionStore, connectionId, tokens);
-    if (discoverCalendars) {
-      await discoverGoogleCalendars(connectionStore, connectionId, fresh.accessToken);
-    }
-    const calendars = await connectionStore.listSyncCalendars(connectionId);
-    for (let calendar of calendars) {
-      const pullResult = await pullCalendar(
-        fresh.accessToken,
-        calendar,
-        calendarTz,
-        eventStore,
-        (token) => connectionStore.setCalendarSyncToken(calendar.id, token),
-        (eventId) => connectionStore.recordProviderWon(connectionId, eventId),
-      );
-      // The very first sync for this calendar: seed `pushed_at` to now, right after the pull
-      // wrote every row, so none of what was just pulled gets patched straight back to Google
-      // (#215's cause 1 — `pushCalendar` only pushes a row whose `updated_at` is newer than this).
-      if (calendar.pushed_at === null) {
-        const seededAt = new Date().toISOString();
-        await connectionStore.setCalendarPushedAt(calendar.id, seededAt);
-        calendar = { ...calendar, pushed_at: seededAt };
-      }
-      const pushResult = await pushCalendar(
-        fresh.accessToken,
-        calendar,
-        eventStore,
-        (pushedAt) => connectionStore.setCalendarPushedAt(calendar.id, pushedAt),
-        pullResult.readOnlyProviderEventIds,
-        undefined,
-        (eventId) => connectionStore.recordProviderWon(connectionId, eventId),
-        pullResult.pulledIds,
-      );
-      if (pushResult.failed > 0) {
-        app.log.error(
-          `syncOneConnection: ${pushResult.failed} event(s) failed to push for calendar ${calendar.id} (connection ${connectionId})`,
-        );
-      }
-    }
-    return calendars.length;
+    return syncConnection(
+      connectionStore,
+      eventStore,
+      connection,
+      googleOAuth,
+      calendarTz,
+      discover,
+      (message) => app.log.error(`syncOneConnection: ${message}`),
+    );
   }
 
   app.get('/health', async () => {
@@ -1008,9 +951,13 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
         if (!primaryCalendar) {
           throw new Error('Google calendarList had no primary calendar to identify the account by');
         }
-        const connection = await connectionStore.upsertGoogleConnection(tokens, primaryCalendar.id);
+        const connection = await connectionStore.upsertConnection(
+          'google',
+          tokens,
+          primaryCalendar.id,
+        );
 
-        await connectionStore.upsertGoogleCalendars(
+        await connectionStore.upsertProviderCalendars(
           connection.id,
           toNewProviderCalendars(googleCalendars),
         );
@@ -1025,7 +972,7 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
           supabaseUrl && supabaseAnonKey
             ? createSupabaseEventStore(supabaseUrl, supabaseAnonKey, accessToken)
             : devStore;
-        await syncOneConnection(connectionStore, connection.id, eventStore, 'UTC', false);
+        await syncOneConnection(connectionStore, connection, eventStore, 'UTC', false);
 
         return finish('connected', { data: connection });
       } catch (err) {
@@ -1042,6 +989,80 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     },
   );
 
+  // #158: connect an iCloud account over CalDAV. No OAuth exists for it: the person makes an
+  // app-specific password at appleid.apple.com and gives it here once. Discovery runs first, so a
+  // refused password creates nothing and says so (`reauth_required`, the same way out as later).
+  app.post<{ Body: unknown }>('/v1/connections/caldav', async (request, reply) => {
+    const store = connectionStoreFor(request);
+    const eventStore = storeFor(request);
+    if (!store || !eventStore) {
+      return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+    }
+    const body = (request.body ?? {}) as Record<string, unknown>;
+    if (
+      typeof body.username !== 'string' ||
+      body.username.trim() === '' ||
+      typeof body.password !== 'string' ||
+      body.password.trim() === ''
+    ) {
+      return reply
+        .code(400)
+        .send(
+          problem(
+            'Invalid connection',
+            400,
+            '`username` and `password` are required strings',
+            'validation_error',
+          ),
+        );
+    }
+    const creds = { username: body.username.trim(), password: body.password.trim() };
+
+    try {
+      await discoverCalDavCalendars(creds, ICLOUD_CALDAV_URL);
+    } catch (err) {
+      if (err instanceof CalDavAuthError) {
+        return reply
+          .code(400)
+          .send(
+            problem(
+              'Credentials refused',
+              400,
+              'iCloud refused this Apple ID and app-specific password',
+              'reauth_required',
+            ),
+          );
+      }
+      return reply
+        .code(502)
+        .send(problem('iCloud unavailable', 502, err instanceof Error ? err.message : String(err)));
+    }
+
+    try {
+      const connection = await store.upsertConnection(
+        'caldav',
+        { accessToken: creds.password, refreshToken: '', expiresAt: '9999-12-31T23:59:59.000Z' },
+        creds.username,
+      );
+      await syncOneConnection(store, connection, eventStore, await homeTzFor(request));
+      return reply.code(201).send({ data: connection });
+    } catch (err) {
+      app.log.error(
+        `POST /v1/connections/caldav failed (request ${request.id}): ` +
+          (err instanceof Error ? err.message : String(err)),
+      );
+      return reply
+        .code(502)
+        .send(
+          problem(
+            'iCloud connection failed',
+            502,
+            err instanceof Error ? err.message : String(err),
+          ),
+        );
+    }
+  });
+
   app.delete<{ Params: { id: string } }>('/v1/connections/:id', async (request, reply) => {
     const store = connectionStoreFor(request);
     if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
@@ -1055,7 +1076,10 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       // Google outage) is logged and doesn't block the rest: the connection is `revoked` in
       // Kairos either way, and the tokens are cleared either way.
       const tokens = await store.getConnectionTokens(request.params.id);
-      if (tokens && googleOAuth) {
+      const connection = (await store.listConnections()).find((c) => c.id === request.params.id);
+      // Only a Google grant can be revoked from here; an iCloud app-specific password is revoked
+      // by its owner at appleid.apple.com, and clearing it below is all Kairos can do (#158).
+      if (tokens && googleOAuth && connection?.provider === 'google') {
         try {
           await revokeGoogleToken(tokens.accessToken);
         } catch (err) {
@@ -1091,17 +1115,23 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     if (!connectionStore || !eventStore) {
       return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
     }
-    if (!googleOAuth) {
-      return reply.code(502).send(problem('Google is not configured', 502));
-    }
 
     try {
       const tokens = await connectionStore.getConnectionTokens(request.params.id);
-      if (tokens === null) return reply.code(404).send(problem('Not found', 404));
+      const connection =
+        tokens === null
+          ? undefined
+          : (await connectionStore.listConnections()).find(
+              (candidate) => candidate.id === request.params.id,
+            );
+      if (!connection) return reply.code(404).send(problem('Not found', 404));
+      if (connection.provider === 'google' && !googleOAuth) {
+        return reply.code(502).send(problem('Google is not configured', 502));
+      }
       const calendarTz = await homeTzFor(request);
       const calendars = await syncOneConnection(
         connectionStore,
-        request.params.id,
+        connection,
         eventStore,
         calendarTz,
       );

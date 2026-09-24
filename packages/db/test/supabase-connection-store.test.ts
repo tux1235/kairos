@@ -47,7 +47,8 @@ describe('createSupabaseConnectionStore', () => {
       makeTestToken(userA),
       ENCRYPTION_KEY,
     );
-    const connection = await store.upsertGoogleConnection(
+    const connection = await store.upsertConnection(
+      'google',
       {
         accessToken: 'access-1',
         refreshToken: 'refresh-1',
@@ -73,7 +74,7 @@ describe('createSupabaseConnectionStore', () => {
       refreshToken: '1//secret',
       expiresAt: '2026-09-19T00:00:00Z',
     };
-    const connection = await store.upsertGoogleConnection(tokens, 'me@gmail.com');
+    const connection = await store.upsertConnection('google', tokens, 'me@gmail.com');
 
     const stored = fake.connections[0]!.tokens as string;
     expect(stored).not.toContain('secret');
@@ -90,11 +91,13 @@ describe('createSupabaseConnectionStore', () => {
       makeTestToken(userA),
       ENCRYPTION_KEY,
     );
-    await store.upsertGoogleConnection(
+    await store.upsertConnection(
+      'google',
       { accessToken: 'first', refreshToken: 'r', expiresAt: '2026-09-19T00:00:00Z' },
       'me@gmail.com',
     );
-    await store.upsertGoogleConnection(
+    await store.upsertConnection(
+      'google',
       { accessToken: 'second', refreshToken: 'r', expiresAt: '2026-09-19T00:00:00Z' },
       'me@gmail.com',
     );
@@ -123,7 +126,8 @@ describe('createSupabaseConnectionStore', () => {
       makeTestToken(userA),
       ENCRYPTION_KEY,
     );
-    const connection = await store.upsertGoogleConnection(
+    const connection = await store.upsertConnection(
+      'google',
       { accessToken: 'second', refreshToken: 'r', expiresAt: '2026-09-19T00:00:00Z' },
       'me@gmail.com',
     );
@@ -140,11 +144,13 @@ describe('createSupabaseConnectionStore', () => {
       makeTestToken(userA),
       ENCRYPTION_KEY,
     );
-    await store.upsertGoogleConnection(
+    await store.upsertConnection(
+      'google',
       { accessToken: 'first', refreshToken: 'r', expiresAt: '2026-09-19T00:00:00Z' },
       'work@gmail.com',
     );
-    await store.upsertGoogleConnection(
+    await store.upsertConnection(
+      'google',
       { accessToken: 'second', refreshToken: 'r', expiresAt: '2026-09-19T00:00:00Z' },
       'personal@gmail.com',
     );
@@ -163,7 +169,8 @@ describe('createSupabaseConnectionStore', () => {
       makeTestToken(userA),
       ENCRYPTION_KEY,
     );
-    const connection = await store.upsertGoogleConnection(
+    const connection = await store.upsertConnection(
+      'google',
       { accessToken: 'first', refreshToken: 'r', expiresAt: '2026-09-19T00:00:00Z' },
       'me@gmail.com',
     );
@@ -196,7 +203,7 @@ describe('createSupabaseConnectionStore', () => {
       serviceToken,
       ENCRYPTION_KEY,
     );
-    const active = await store.listActiveGoogleConnections();
+    const active = await store.listActiveConnections();
     expect(active.map((c) => c.id).sort()).toEqual(['conn-a', 'conn-b']);
   });
 
@@ -213,7 +220,7 @@ describe('createSupabaseConnectionStore', () => {
       makeTestToken(userA),
       ENCRYPTION_KEY,
     );
-    const [calendar] = await store.upsertGoogleCalendars('conn-a', [
+    const [calendar] = await store.upsertProviderCalendars('conn-a', [
       { providerCalendarId: 'primary', name: 'Work' },
     ]);
     expect(calendar!.name).toBe('Work');
@@ -285,7 +292,8 @@ describe('createSupabaseConnectionStore', () => {
       makeTestToken(userA),
       ENCRYPTION_KEY,
     );
-    const connection = await store.upsertGoogleConnection(
+    const connection = await store.upsertConnection(
+      'google',
       { accessToken: 'a', refreshToken: 'r', expiresAt: '2026-09-19T00:00:00Z' },
       'me@gmail.com',
     );
@@ -356,5 +364,28 @@ describe('createSupabaseConnectionStore', () => {
     );
     expect(await store.pruneProviderCalendars('conn-a', ['primary'])).toBe(1);
     expect(fake.calendars.map((c) => c.id)).toEqual(['cal-kept', 'cal-other']);
+  });
+
+  it("#158: a caldav connection's calendars are mirrored with source 'caldav'", async () => {
+    fake = await startFakePostgrest([], [], [], []);
+    const store = createSupabaseConnectionStore(
+      fake.url,
+      'anon-key',
+      makeTestToken(userA),
+      ENCRYPTION_KEY,
+    );
+    const connection = await store.upsertConnection(
+      'caldav',
+      { accessToken: 'app-password', refreshToken: '', expiresAt: '9999-12-31T23:59:59.000Z' },
+      'me@icloud.com',
+    );
+    expect(fake.connections[0]).toMatchObject({
+      provider: 'caldav',
+      account_email: 'me@icloud.com',
+    });
+    await store.upsertProviderCalendars(connection.id, [
+      { providerCalendarId: 'https://p42-caldav.icloud.com/1/calendars/home/', name: 'Home' },
+    ]);
+    expect(fake.calendars[0]).toMatchObject({ source: 'caldav', name: 'Home' });
   });
 });

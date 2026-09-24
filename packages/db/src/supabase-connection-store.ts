@@ -47,7 +47,7 @@ function decodeBytea(pgHex: string): string {
  * A Supabase-backed connection store, scoped to one caller's access token — same shape as
  * `createSupabaseEventStore`. Pass a service-role key (and that key again as `accessToken`,
  * Supabase's own convention for a service-role JWT) instead of the anon key + a user's token to
- * get the background sync loop's cross-user view (`listActiveGoogleConnections`) — RLS is what
+ * get the background sync loop's cross-user view (`listActiveConnections`) — RLS is what
  * makes that distinction, not this file (see `connection-store.ts`'s own doc comment).
  */
 export function createSupabaseConnectionStore(
@@ -68,22 +68,21 @@ export function createSupabaseConnectionStore(
       return (data ?? []) as AccountConnection[];
     },
 
-    async listActiveGoogleConnections() {
+    async listActiveConnections() {
       const { data, error } = await client
         .from('account_connection')
         .select(CONNECTION_COLUMNS)
-        .eq('provider', 'google')
         .eq('status', 'active');
       if (error) throw new Error(error.message);
       return (data ?? []) as AccountConnection[];
     },
 
-    async upsertGoogleConnection(tokens: ProviderTokens, accountEmail: string) {
+    async upsertConnection(provider, tokens: ProviderTokens, accountEmail: string) {
       const encrypted = encodeBytea(encryptTokens(JSON.stringify(tokens), encryptionKey));
       const { data: existing, error: findError } = await client
         .from('account_connection')
         .select('id')
-        .eq('provider', 'google')
+        .eq('provider', provider)
         .eq('account_email', accountEmail);
       if (findError) throw new Error(findError.message);
       let existingId = (existing ?? [])[0]?.id as string | undefined;
@@ -94,7 +93,7 @@ export function createSupabaseConnectionStore(
       // quirk), so the first reconnect after the migration found no row and inserted a
       // duplicate. Before #211, a user had at most one Google connection, so a lone NULL row
       // here is that legacy connection: reuse and backfill it instead of creating a second one.
-      if (existingId === undefined) {
+      if (existingId === undefined && provider === 'google') {
         const { data: legacy, error: legacyError } = await client
           .from('account_connection')
           .select('id')
@@ -118,7 +117,7 @@ export function createSupabaseConnectionStore(
       const { data, error } = await client
         .from('account_connection')
         .insert({
-          provider: 'google',
+          provider,
           tokens: encrypted,
           status: 'active',
           account_email: accountEmail,
@@ -158,7 +157,14 @@ export function createSupabaseConnectionStore(
       return JSON.parse(decryptTokens(decodeBytea(row.tokens), encryptionKey)) as ProviderTokens;
     },
 
-    async upsertGoogleCalendars(connectionId, newCalendars: NewProviderCalendar[]) {
+    async upsertProviderCalendars(connectionId, newCalendars: NewProviderCalendar[]) {
+      // A mirrored calendar's `source` is its connection's provider (#158).
+      const { data: owner, error: ownerError } = await client
+        .from('account_connection')
+        .select('provider')
+        .eq('id', connectionId);
+      if (ownerError) throw new Error(ownerError.message);
+      const source = ((owner ?? [])[0] as { provider?: string } | undefined)?.provider ?? 'google';
       const saved: SyncCalendar[] = [];
       for (const input of newCalendars) {
         const { data: existing, error: findError } = await client
@@ -186,7 +192,7 @@ export function createSupabaseConnectionStore(
           .insert({
             account_connection_id: connectionId,
             provider_calendar_id: input.providerCalendarId,
-            source: 'google',
+            source,
             name: input.name,
             colour: input.colour ?? '#3B82F6',
             writable: input.writable ?? true,

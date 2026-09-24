@@ -506,7 +506,7 @@ export interface PushSummary {
 /** A local event is eligible once it belongs to a Google calendar; `updated_at === undefined`
  * (the in-memory dev store, which doesn't simulate the DB trigger) is treated as always eligible
  * — the safe default, matching how a never-synced calendar's `pushed_at` of `null` does. */
-function needsPush(event: { updated_at?: string }, pushedAt: string | null): boolean {
+export function needsPush(event: { updated_at?: string }, pushedAt: string | null): boolean {
   if (event.updated_at === undefined) return true;
   if (pushedAt === null) return true;
   return Date.parse(event.updated_at) > Date.parse(pushedAt);

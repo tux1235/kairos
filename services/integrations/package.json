@@ -19,7 +19,8 @@
   },
   "dependencies": {
     "@kairos/core": "workspace:*",
-    "@kairos/db": "workspace:*"
+    "@kairos/db": "workspace:*",
+    "fast-xml-parser": "^5.11.1"
   },
   "devDependencies": {
     "@types/node": "^22.10.2",

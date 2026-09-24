@@ -427,6 +427,43 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
 
+  /v1/connections/caldav:
+    post:
+      tags: [connections]
+      operationId: connectCalDav
+      summary: Connect an iCloud account over CalDAV (#158)
+      description: |
+        iCloud has no OAuth: the person makes an app-specific password at appleid.apple.com and
+        gives it here once, with their Apple ID. It is stored encrypted like an OAuth token and
+        never returned. Calendars are discovered first, so a refused password creates nothing
+        and answers `400` with `code: reauth_required`. On success the account's calendars are
+        mirrored and synced, and `services/api` keeps them in sync like a Google account's.
+        iCloud only for now: there is no `server_url`, so this endpoint never contacts a server
+        the caller chose.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, password]
+              properties:
+                username: { type: string, description: The Apple ID. }
+                password: { type: string, description: An app-specific password. }
+      responses:
+        '201':
+          description: Connected
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/AccountConnection' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
   /v1/connections/{id}:
     delete:
       tags: [connections]
@@ -540,7 +577,8 @@ components:
             `reauth_required` (#257) is on `POST /v1/connections/{id}/sync`'s `502`: the stored
             credentials are unusable (the provider rejected the grant, or they no longer
             decrypt) and only reconnecting the account fixes it. A `502` without it is transient
-            — wait and retry. `detail` carries the underlying message for logs, never for display.
+            — wait and retry. It also marks `POST /v1/connections/caldav`'s `400` when iCloud
+            refused the password, as against a malformed body (`validation_error`). `detail` carries the underlying message for logs, never for display.
           enum: [validation_error, invalid_calendar, invalid_range, reauth_required]
 
     User:
