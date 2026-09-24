@@ -160,4 +160,33 @@ describe('createInMemoryConnectionStore', () => {
     expect(await store.listSyncCalendars(mine.id)).toEqual([]);
     expect(await store.listSyncCalendars(other.id)).toHaveLength(1);
   });
+  it('#235: pruneProviderCalendars removes a calendar gone from the provider, keeps the rest', async () => {
+    const store = createInMemoryConnectionStore();
+    const mine = await store.upsertGoogleConnection(tokens, 'me@gmail.com');
+    const other = await store.upsertGoogleConnection(
+      { ...tokens, accessToken: 'access-2' },
+      'other@gmail.com',
+    );
+    await store.upsertGoogleCalendars(mine.id, [
+      { providerCalendarId: 'primary', name: 'Work' },
+      { providerCalendarId: 'gone', name: 'Deleted at Google' },
+    ]);
+    await store.upsertGoogleCalendars(other.id, [{ providerCalendarId: 'gone', name: 'Other' }]);
+
+    expect(await store.pruneProviderCalendars(mine.id, ['primary'])).toBe(1);
+
+    expect((await store.listSyncCalendars(mine.id)).map((c) => c.provider_calendar_id)).toEqual([
+      'primary',
+    ]);
+    expect(await store.listSyncCalendars(other.id)).toHaveLength(1);
+  });
+
+  it('#235: pruneProviderCalendars removes nothing when handed an empty list', async () => {
+    const store = createInMemoryConnectionStore();
+    const mine = await store.upsertGoogleConnection(tokens, 'me@gmail.com');
+    await store.upsertGoogleCalendars(mine.id, [{ providerCalendarId: 'primary', name: 'Work' }]);
+
+    expect(await store.pruneProviderCalendars(mine.id, [])).toBe(0);
+    expect(await store.listSyncCalendars(mine.id)).toHaveLength(1);
+  });
 });

@@ -118,6 +118,27 @@ describe('listGoogleCalendars', () => {
       { id: 'primary', summary: 'Work', accessRole: 'owner' },
     ]);
   });
+
+  // #235: a calendar missing from this list is now deleted locally, so reading only the first
+  // page would delete real calendars for anyone with more than one page of them.
+  it('follows nextPageToken until the last page', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse(200, {
+          items: [{ id: 'primary', summary: 'Work', accessRole: 'owner' }],
+          nextPageToken: 'page-2',
+        }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(200, { items: [{ id: 'second', summary: 'Home', accessRole: 'owner' }] }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect((await listGoogleCalendars('access-1')).map((c) => c.id)).toEqual(['primary', 'second']);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1]![0]).toContain('pageToken=page-2');
+  });
 });
 
 const googleEvent: GoogleEvent = {
