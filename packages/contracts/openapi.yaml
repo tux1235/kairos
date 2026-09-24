@@ -427,6 +427,89 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
 
+  /v1/connections/microsoft/start:
+    post:
+      tags: [connections]
+      operationId: startMicrosoftConnection
+      summary: Begin connecting a Microsoft (Outlook / Microsoft 365) account (#158)
+      description: |
+        Returns the Microsoft sign-in URL for the client to open; `state` binds the eventual
+        callback back to the caller so `GET /v1/connections/microsoft/callback` knows whose
+        `account_connection` to upsert. No Kairos-side row is created by this call alone.
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                redirect_to:
+                  type: string
+                  description: |
+                    #212: where the callback sends the browser once it's done, so a phone's
+                    in-app browser (`openAuthSessionAsync`) closes itself instead of leaving the
+                    user looking at raw JSON. Validated against a server-side allow-list (the
+                    app's own deep-link schemes) — an unrecognised target is a `400`, the same
+                    open-redirect guard Supabase's own `redirectTo` uses. Omitted means the
+                    callback answers JSON as before.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [url]
+                    properties:
+                      url: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /v1/connections/microsoft/callback:
+    get:
+      tags: [connections]
+      operationId: microsoftConnectionCallback
+      summary: OAuth redirect target that finishes connecting a Microsoft (Outlook / Microsoft 365) account (#158)
+      description: |
+        Exchanges `code` for tokens (encrypted at rest, SSD §12.2), upserts the caller's Microsoft
+        `account_connection`, discovers their Outlook calendars and creates/updates a mirrored
+        `calendar` row (`source: microsoft`) for each. A separate concern from Dev A's existing
+        Supabase sign-in callback — this connects a *calendar*, it does not sign anyone in.
+
+        #212: when `start` carried a `redirect_to`, this answers with a `302` to
+        `{redirect_to}?status=connected` (or `?status=failed` on any error past this point)
+        instead of the `200`/`error` JSON bodies below — those remain the shape for a caller that
+        didn't pass one. A `400` for a missing/invalid/replayed `code`/`state` is JSON either way:
+        with no `redirect_to` on record yet, there is nowhere to send the browser.
+      parameters:
+        - name: code
+          in: query
+          required: true
+          schema: { type: string }
+        - name: state
+          in: query
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: OK (no `redirect_to` was given to `start`)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/AccountConnection' }
+        '302':
+          description: Redirects to `{redirect_to}?status=connected|failed` (#212)
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
   /v1/connections/caldav:
     post:
       tags: [connections]

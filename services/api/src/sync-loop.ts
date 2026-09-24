@@ -31,6 +31,11 @@ import {
   GoogleAuthError,
   ICLOUD_CALDAV_URL,
   listGoogleCalendars,
+  listMicrosoftCalendars,
+  MicrosoftAuthError,
+  pullMicrosoftCalendar,
+  pushMicrosoftCalendar,
+  refreshMicrosoftAccessToken,
   pullCalDavCalendar,
   pullCalendar,
   pushCalDavCalendar,
@@ -39,6 +44,7 @@ import {
   refreshIcsFeed,
   type CalDavCredentials,
   type GoogleOAuthConfig,
+  type MicrosoftOAuthConfig,
   type PullSummary,
   type PushSummary,
 } from '@kairos/integrations';
@@ -47,24 +53,32 @@ export interface SyncLoopOptions {
   supabaseUrl: string;
   supabaseServiceRoleKey: string;
   tokenEncryptionKey: string;
-  /** Unset: Google connections fail their sync as "not configured"; CalDAV still syncs. */
+  /** Unset: that provider's connections fail their sync as "not configured"; the rest sync. */
   googleOAuth?: GoogleOAuthConfig;
+  microsoftOAuth?: MicrosoftOAuthConfig;
   /** Default: 30 seconds — comfortably under P3's 60-second exit criterion. */
   intervalMs?: number;
   onError?: (error: unknown) => void;
 }
 
+/** The OAuth clients a sync may need, by provider. */
+export interface ProviderOAuth {
+  google?: GoogleOAuthConfig;
+  microsoft?: MicrosoftOAuthConfig;
+}
+
 // #211: updates the already-known connection by id rather than `upsertConnection`, which
 // since #211 looks a connection up by account — a refresh has no account to rediscover, only
-// tokens to persist against the connection this sweep already has.
+// tokens to persist against the connection this sweep already has. `refresh` is the provider's
+// own; Microsoft's also rotates the refresh token, which the spread below keeps.
 async function ensureFreshTokens(
-  config: GoogleOAuthConfig,
+  refresh: (refreshToken: string) => Promise<Partial<ProviderTokens>>,
   store: ConnectionStore,
   connectionId: string,
   tokens: ProviderTokens,
 ): Promise<ProviderTokens> {
   if (Date.parse(tokens.expiresAt) > Date.now() + 60_000) return tokens;
-  const refreshed = await refreshGoogleAccessToken(config, tokens.refreshToken);
+  const refreshed = await refresh(tokens.refreshToken);
   const updated: ProviderTokens = { ...tokens, ...refreshed };
   await store.updateConnectionTokens(connectionId, updated);
   return updated;
@@ -76,6 +90,7 @@ async function ensureFreshTokens(
 export function isCredentialFailure(err: unknown): boolean {
   return (
     err instanceof GoogleAuthError ||
+    err instanceof MicrosoftAuthError ||
     err instanceof CalDavAuthError ||
     err instanceof TokenDecryptError
   );
@@ -157,6 +172,28 @@ export async function discoverCalDavConnectionCalendars(
   );
 }
 
+/** #158: the same for a Microsoft account — every calendar it can see, by Graph id. */
+export async function discoverMicrosoftCalendars(
+  store: ConnectionStore,
+  connectionId: string,
+  accessToken: string,
+): Promise<void> {
+  const calendars = await listMicrosoftCalendars(accessToken);
+  await store.upsertProviderCalendars(
+    connectionId,
+    calendars.map((calendar) => ({
+      providerCalendarId: calendar.id,
+      name: calendar.name,
+      colour: /^#[0-9a-fA-F]{6}$/.test(calendar.hexColor ?? '') ? calendar.hexColor : undefined,
+      writable: calendar.canEdit !== false,
+    })),
+  );
+  await store.pruneProviderCalendars(
+    connectionId,
+    calendars.map((calendar) => calendar.id),
+  );
+}
+
 /** #158: a CalDAV connection's stored credentials — see `ProviderTokens`' own comment. */
 export function calDavCredentials(
   connection: Pick<AccountConnection, 'account_email'>,
@@ -180,7 +217,7 @@ export async function syncConnection(
   connectionStore: ConnectionStore,
   eventStore: EventStore,
   connection: Pick<AccountConnection, 'id' | 'provider' | 'account_email'>,
-  googleOAuth: GoogleOAuthConfig | undefined,
+  oauth: ProviderOAuth,
   calendarTz: string,
   discover: boolean,
   onPushFailed?: (message: string) => void,
@@ -191,8 +228,14 @@ export async function syncConnection(
 
   let engine: Engine;
   if (connection.provider === 'google') {
-    if (googleOAuth === undefined) throw new Error('Google OAuth is not configured');
-    const fresh = await ensureFreshTokens(googleOAuth, connectionStore, connection.id, tokens);
+    const google = oauth.google;
+    if (google === undefined) throw new Error('Google OAuth is not configured');
+    const fresh = await ensureFreshTokens(
+      (refreshToken) => refreshGoogleAccessToken(google, refreshToken),
+      connectionStore,
+      connection.id,
+      tokens,
+    );
     if (discover) await discoverGoogleCalendars(connectionStore, connection.id, fresh.accessToken);
     engine = {
       pull: (calendar) =>
@@ -241,7 +284,31 @@ export async function syncConnection(
         ),
     };
   } else {
-    throw new Error(`${connection.provider} sync is not built yet`);
+    const microsoft = oauth.microsoft;
+    if (microsoft === undefined) throw new Error('Microsoft OAuth is not configured');
+    const fresh = await ensureFreshTokens(
+      (refreshToken) => refreshMicrosoftAccessToken(microsoft, refreshToken),
+      connectionStore,
+      connection.id,
+      tokens,
+    );
+    if (discover)
+      await discoverMicrosoftCalendars(connectionStore, connection.id, fresh.accessToken);
+    engine = {
+      // Graph has no per-calendar sync token for series masters; `sync_token` stays unused.
+      pull: (calendar) =>
+        pullMicrosoftCalendar(fresh.accessToken, calendar, calendarTz, eventStore, recordWin),
+      push: (calendar, pulled) =>
+        pushMicrosoftCalendar(
+          fresh.accessToken,
+          calendar,
+          eventStore,
+          (pushedAt) => connectionStore.setCalendarPushedAt(calendar.id, pushedAt),
+          pulled.pulledIds,
+          undefined,
+          recordWin,
+        ),
+    };
   }
 
   const calendars = await connectionStore.listSyncCalendars(connection.id);
@@ -294,7 +361,7 @@ export async function runSyncSweep(
         connectionStore,
         eventStore,
         connection,
-        options.googleOAuth,
+        { google: options.googleOAuth, microsoft: options.microsoftOAuth },
         'UTC',
         discover,
         (message) => options.onError?.(new Error(`sync loop: ${message}`)),

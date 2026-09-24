@@ -15,6 +15,9 @@ const tokenEncryptionKey = process.env.KAIROS_TOKEN_ENCRYPTION_KEY;
 const googleClientId = process.env.GOOGLE_OAUTH_CLIENT_ID;
 const googleClientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET;
 const googleRedirectUri = process.env.GOOGLE_OAUTH_REDIRECT_URI;
+const microsoftClientId = process.env.MICROSOFT_OAUTH_CLIENT_ID;
+const microsoftClientSecret = process.env.MICROSOFT_OAUTH_CLIENT_SECRET;
+const microsoftRedirectUri = process.env.MICROSOFT_OAUTH_REDIRECT_URI;
 
 if (supabaseUrl && supabaseServiceRoleKey && tokenEncryptionKey) {
   startSyncLoop({
@@ -27,6 +30,14 @@ if (supabaseUrl && supabaseServiceRoleKey && tokenEncryptionKey) {
             clientId: googleClientId,
             clientSecret: googleClientSecret,
             redirectUri: googleRedirectUri,
+          }
+        : undefined,
+    microsoftOAuth:
+      microsoftClientId && microsoftClientSecret && microsoftRedirectUri
+        ? {
+            clientId: microsoftClientId,
+            clientSecret: microsoftClientSecret,
+            redirectUri: microsoftRedirectUri,
           }
         : undefined,
     onError: (err) => app.log.error(err, 'sync sweep failed for one connection or feed'),
