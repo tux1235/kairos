@@ -59,6 +59,21 @@ const pushCalDavCalendarMock = vi
   .fn()
   .mockResolvedValue({ pushed: 0, providerWon: 0, skippedReadOnly: 0, failed: 0 });
 const discoverCalDavCalendarsMock = vi.fn().mockResolvedValue([]);
+const pullMicrosoftCalendarMock = vi.fn().mockResolvedValue({
+  created: 0,
+  updated: 0,
+  deleted: 0,
+  skippedInstances: 0,
+  exceptions: 0,
+  providerWon: 0,
+  readOnlyProviderEventIds: new Set<string>(),
+  pulledIds: new Set<string>(),
+});
+const pushMicrosoftCalendarMock = vi
+  .fn()
+  .mockResolvedValue({ pushed: 0, providerWon: 0, skippedReadOnly: 0, failed: 0 });
+const listMicrosoftCalendarsMock = vi.fn().mockResolvedValue([]);
+const refreshMicrosoftAccessTokenMock = vi.fn();
 
 vi.mock('@kairos/integrations', async (importOriginal) => {
   const actual = await importOriginal<typeof KairosIntegrations>();
@@ -72,6 +87,10 @@ vi.mock('@kairos/integrations', async (importOriginal) => {
     pullCalDavCalendar: pullCalDavCalendarMock,
     pushCalDavCalendar: pushCalDavCalendarMock,
     discoverCalDavCalendars: discoverCalDavCalendarsMock,
+    pullMicrosoftCalendar: pullMicrosoftCalendarMock,
+    pushMicrosoftCalendar: pushMicrosoftCalendarMock,
+    listMicrosoftCalendars: listMicrosoftCalendarsMock,
+    refreshMicrosoftAccessToken: refreshMicrosoftAccessTokenMock,
   };
 });
 
@@ -411,5 +430,54 @@ describe('runSyncSweep', () => {
     expect(pullCalendarMock).not.toHaveBeenCalled();
     expect(refreshGoogleAccessTokenMock).not.toHaveBeenCalled();
     expect(connectionStoreMock.setConnectionStatus).toHaveBeenCalledWith('conn-icloud', 'active');
+  });
+
+  it('syncs a Microsoft connection through Graph, refreshing and keeping the rotated token', async () => {
+    connectionStoreMock.listActiveConnections.mockResolvedValue([
+      {
+        id: 'conn-ms',
+        provider: 'microsoft',
+        status: 'active',
+        account_email: 'me@outlook.com',
+        created_at: 'now',
+      },
+    ]);
+    connectionStoreMock.getConnectionTokens.mockResolvedValue({
+      accessToken: 'ms-old',
+      refreshToken: 'ms-r1',
+      expiresAt: new Date(Date.now() + 1000).toISOString(),
+    });
+    connectionStoreMock.listSyncCalendars.mockResolvedValue([
+      {
+        id: 'cal-ms',
+        account_connection_id: 'conn-ms',
+        provider_calendar_id: 'outlook-cal',
+        name: 'Calendar',
+        colour: '#fff',
+        writable: true,
+        sync_token: null,
+        pushed_at: null,
+      },
+    ]);
+    refreshMicrosoftAccessTokenMock.mockResolvedValue({
+      accessToken: 'ms-new',
+      refreshToken: 'ms-r2',
+      expiresAt: new Date(Date.now() + 3_600_000).toISOString(),
+    });
+    eventStoreMock.listFeedCalendars.mockResolvedValue([]);
+
+    await runSyncSweep({
+      ...options,
+      microsoftOAuth: { clientId: 'c', clientSecret: 's', redirectUri: 'r' },
+    });
+
+    expect(connectionStoreMock.updateConnectionTokens).toHaveBeenCalledWith(
+      'conn-ms',
+      expect.objectContaining({ accessToken: 'ms-new', refreshToken: 'ms-r2' }),
+    );
+    expect(listMicrosoftCalendarsMock).toHaveBeenCalledWith('ms-new');
+    expect(pullMicrosoftCalendarMock).toHaveBeenCalledTimes(1);
+    expect(pushMicrosoftCalendarMock).toHaveBeenCalledTimes(1);
+    expect(connectionStoreMock.setConnectionStatus).toHaveBeenCalledWith('conn-ms', 'active');
   });
 });

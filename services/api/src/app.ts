@@ -30,11 +30,20 @@ import {
   ICLOUD_CALDAV_URL,
   refreshIcsFeed,
   revokeGoogleToken,
+  exchangeMicrosoftCode,
+  getMicrosoftAccount,
+  getMicrosoftAuthUrl,
   type GoogleOAuthConfig,
+  type MicrosoftOAuthConfig,
   type SkippedVevent,
 } from '@kairos/integrations';
 import type { SolveRequest, ValidateResult } from '@kairos/contracts';
-import { isCredentialFailure, syncConnection, toNewProviderCalendars } from './sync-loop.js';
+import {
+  discoverMicrosoftCalendars,
+  isCredentialFailure,
+  syncConnection,
+  toNewProviderCalendars,
+} from './sync-loop.js';
 
 export interface BuildOptions {
   /** Base URL of the solver service. Requests are proxied, never re-implemented here. */
@@ -46,6 +55,8 @@ export interface BuildOptions {
   /** Google OAuth client (#157). Unset means `/v1/connections/google/*` answer 502 — same
    * "not configured yet" shape `checkDatabase` already uses for an unset Supabase project. */
   googleOAuth?: GoogleOAuthConfig;
+  /** Microsoft Graph OAuth client (#158) — same "unset means 502 on its routes" rule as Google. */
+  microsoftOAuth?: MicrosoftOAuthConfig;
   /** Base64, 32 bytes — encrypts `account_connection.tokens` at rest (`token-crypto.ts`, a
    * stated stand-in for SSD §12.2's "managed KMS key"; see PROJECT.md's debt register). Required
    * for `/v1/connections/*` once a Supabase project is configured. */
@@ -370,6 +381,17 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
           redirectUri: process.env.GOOGLE_OAUTH_REDIRECT_URI,
         }
       : undefined);
+  const microsoftOAuth: MicrosoftOAuthConfig | undefined =
+    options.microsoftOAuth ??
+    (process.env.MICROSOFT_OAUTH_CLIENT_ID &&
+    process.env.MICROSOFT_OAUTH_CLIENT_SECRET &&
+    process.env.MICROSOFT_OAUTH_REDIRECT_URI
+      ? {
+          clientId: process.env.MICROSOFT_OAUTH_CLIENT_ID,
+          clientSecret: process.env.MICROSOFT_OAUTH_CLIENT_SECRET,
+          redirectUri: process.env.MICROSOFT_OAUTH_REDIRECT_URI,
+        }
+      : undefined);
   const tokenEncryptionKey = options.tokenEncryptionKey ?? process.env.KAIROS_TOKEN_ENCRYPTION_KEY;
   const oauthRedirectAllowlist = options.oauthRedirectAllowlist ??
     process.env.KAIROS_OAUTH_REDIRECT_ALLOWLIST?.split(',')
@@ -504,7 +526,7 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       connectionStore,
       eventStore,
       connection,
-      googleOAuth,
+      { google: googleOAuth, microsoft: microsoftOAuth },
       calendarTz,
       discover,
       (message) => app.log.error(`syncOneConnection: ${message}`),
@@ -989,6 +1011,88 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     },
   );
 
+  // #158: connect a Microsoft (Outlook / Microsoft 365) account — the same state-keyed OAuth
+  // round trip as Google's, and the same `redirect_to` rule (#212).
+  app.post<{ Body: { redirect_to?: string } | undefined }>(
+    '/v1/connections/microsoft/start',
+    async (request, reply) => {
+      const token = callerToken(request);
+      if (!token) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+      if (!microsoftOAuth) return reply.code(502).send(problem('Microsoft is not configured', 502));
+      const redirectTo = request.body?.redirect_to;
+      if (redirectTo !== undefined && !isAllowedRedirect(redirectTo)) {
+        return reply
+          .code(400)
+          .send(
+            problem(
+              'Invalid redirect',
+              400,
+              '`redirect_to` is not an allowed target',
+              'validation_error',
+            ),
+          );
+      }
+      const state = createPendingConnectionState(token, redirectTo);
+      return { data: { url: getMicrosoftAuthUrl(microsoftOAuth, state) } };
+    },
+  );
+
+  app.get<{ Querystring: { code?: string; state?: string } }>(
+    '/v1/connections/microsoft/callback',
+    async (request, reply) => {
+      const { code, state } = request.query;
+      if (!code || !state) {
+        return reply
+          .code(400)
+          .send(
+            problem('Invalid callback', 400, '`code` and `state` are required', 'validation_error'),
+          );
+      }
+      if (!microsoftOAuth) return reply.code(502).send(problem('Microsoft is not configured', 502));
+      const pending = consumePendingConnectionState(state);
+      if (!pending) {
+        return reply
+          .code(400)
+          .send(problem('Invalid callback', 400, 'Unknown or expired state', 'validation_error'));
+      }
+      const { accessToken, redirectTo } = pending;
+      function finish(outcome: 'connected' | 'failed', body: unknown, status = 200) {
+        if (redirectTo === undefined) return reply.code(status).send(body);
+        return reply.redirect(`${redirectTo}?status=${outcome}`);
+      }
+      const connectionStore = connectionStoreForToken(accessToken);
+      if (!connectionStore) {
+        return finish(
+          'failed',
+          problem('Kairos is not configured', 502, 'KAIROS_TOKEN_ENCRYPTION_KEY is not set'),
+          502,
+        );
+      }
+      try {
+        const tokens = await exchangeMicrosoftCode(microsoftOAuth, code);
+        const account = await getMicrosoftAccount(tokens.accessToken);
+        const connection = await connectionStore.upsertConnection('microsoft', tokens, account);
+        await discoverMicrosoftCalendars(connectionStore, connection.id, tokens.accessToken);
+        const eventStore =
+          supabaseUrl && supabaseAnonKey
+            ? createSupabaseEventStore(supabaseUrl, supabaseAnonKey, accessToken)
+            : devStore;
+        await syncOneConnection(connectionStore, connection, eventStore, 'UTC', false);
+        return finish('connected', { data: connection });
+      } catch (err) {
+        return finish(
+          'failed',
+          problem(
+            'Microsoft connection failed',
+            502,
+            err instanceof Error ? err.message : String(err),
+          ),
+          502,
+        );
+      }
+    },
+  );
+
   // #158: connect an iCloud account over CalDAV. No OAuth exists for it: the person makes an
   // app-specific password at appleid.apple.com and gives it here once. Discovery runs first, so a
   // refused password creates nothing and says so (`reauth_required`, the same way out as later).
@@ -1127,6 +1231,9 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       if (!connection) return reply.code(404).send(problem('Not found', 404));
       if (connection.provider === 'google' && !googleOAuth) {
         return reply.code(502).send(problem('Google is not configured', 502));
+      }
+      if (connection.provider === 'microsoft' && !microsoftOAuth) {
+        return reply.code(502).send(problem('Microsoft is not configured', 502));
       }
       const calendarTz = await homeTzFor(request);
       const calendars = await syncOneConnection(

@@ -5,3 +5,5 @@ export * from './google-client.js';
 export * from './google-sync.js';
 export * from './caldav-client.js';
 export * from './caldav-sync.js';
+export * from './microsoft-client.js';
+export * from './microsoft-sync.js';
