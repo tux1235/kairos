@@ -60,6 +60,11 @@ const server = {
   startStatus: 200,
   /** The `redirect_to` the app asked the callback to send the browser to (#212). */
   startedWith: null as string | null,
+  /** #158: what `POST /v1/connections/caldav` answers — its status and problem body. */
+  caldavStatus: 201,
+  caldavBody: null as unknown,
+  /** The Apple ID and password the app sent to connect iCloud. */
+  caldavWith: null as unknown,
   requests: [] as string[],
 };
 
@@ -74,17 +79,31 @@ function stubApi() {
         if (server.listStatus !== 200) return new Response(null, { status: server.listStatus });
         return Response.json({ data: server.connections });
       }
-      if (url.pathname === '/v1/connections/google/start') {
+      if (url.pathname === '/v1/connections/caldav') {
+        server.caldavWith = JSON.parse(String(init.body ?? '{}'));
+        if (server.caldavStatus !== 201) {
+          return Response.json(server.caldavBody, { status: server.caldavStatus });
+        }
+        if (server.afterConnect !== null) server.connections = server.afterConnect;
+        return Response.json({ data: server.connections.at(-1) }, { status: 201 });
+      }
+      if (url.pathname.endsWith('/start')) {
         server.startedWith =
           (JSON.parse(String(init.body ?? '{}')) as { redirect_to?: string }).redirect_to ?? null;
-        if (server.startStatus !== 200) {
+        if (server.startStatus === 400) {
           return Response.json(
             { title: 'Invalid redirect', code: 'validation_error' },
             { status: server.startStatus },
           );
         }
         if (server.afterConnect !== null) server.connections = server.afterConnect;
-        return Response.json({ data: { url: 'https://accounts.google.test/consent' } });
+        if (url.pathname.includes('/microsoft/') && server.startStatus === 502) {
+          return Response.json(
+            { title: 'Microsoft is not configured', status: 502 },
+            { status: 502 },
+          );
+        }
+        return Response.json({ data: { url: `https://consent.test${url.pathname}` } });
       }
       if (url.pathname.endsWith('/sync')) {
         if (server.afterSync !== null) server.connections = server.afterSync;
@@ -118,6 +137,9 @@ beforeEach(() => {
   server.afterConnect = null;
   server.startStatus = 200;
   server.startedWith = null;
+  server.caldavStatus = 201;
+  server.caldavBody = null;
+  server.caldavWith = null;
   server.requests = [];
   webBrowserState.reset();
   stubApi();
@@ -135,14 +157,14 @@ describe('Settings → Accounts', () => {
   it('asks a signed-out phone to sign in, and asks the server nothing', async () => {
     await renderAccounts(false);
 
-    expect(screen.getByText(/Sign in to connect your Google calendars/)).toBeTruthy();
+    expect(screen.getByText(/Sign in to connect your calendars/)).toBeTruthy();
     expect(server.requests.filter((it) => it.includes('/connections'))).toEqual([]);
   });
 
   it('offers Google when nothing is connected', async () => {
     await renderAccounts();
 
-    expect(button('Connect Google')).toBeTruthy();
+    expect(button('Add a Google account')).toBeTruthy();
   });
 
   it('says the list could not be read, rather than drawing an empty one, and retries', async () => {
@@ -150,7 +172,7 @@ describe('Settings → Accounts', () => {
     await renderAccounts();
 
     expect(screen.getByText(/can’t reach your accounts right now/)).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Connect Google' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add a Google account' })).toBeNull();
 
     server.listStatus = 200;
     server.connections = [GOOGLE];
@@ -162,16 +184,16 @@ describe('Settings → Accounts', () => {
     server.afterConnect = [GOOGLE];
     await renderAccounts();
 
-    await act(async () => fireEvent.click(button('Connect Google')));
+    await act(async () => fireEvent.click(button('Add a Google account')));
 
-    expect(webBrowserState.opened[0]?.url).toBe('https://accounts.google.test/consent');
+    expect(webBrowserState.opened[0]?.url).toBe('https://consent.test/v1/connections/google/start');
     await waitFor(() => expect(screen.getByText(/Google connected/)).toBeTruthy());
   });
 
   it('asks the callback to send the browser back to the app, so it closes itself (#212)', async () => {
     await renderAccounts();
 
-    await act(async () => fireEvent.click(button('Connect Google')));
+    await act(async () => fireEvent.click(button('Add a Google account')));
 
     // The same deep link handed to `openAuthSessionAsync` — a different one would leave the
     // browser open on the callback's own JSON, which is the bug this closes.
@@ -185,7 +207,7 @@ describe('Settings → Accounts', () => {
 
     expect(screen.getByText('maya@gmail.com')).toBeTruthy();
     expect(screen.getByText('Google · No calendars yet')).toBeTruthy();
-    expect(button('Add another Google account')).toBeTruthy();
+    expect(button('Add a Google account')).toBeTruthy();
   });
 
   it('lists a second Google account beside the first instead of replacing it (#211)', async () => {
@@ -193,7 +215,7 @@ describe('Settings → Accounts', () => {
     server.afterConnect = [GOOGLE, { ...GOOGLE, id: 'a2', account_email: 'maya.work@company.com' }];
     await renderAccounts();
 
-    await act(async () => fireEvent.click(button('Add another Google account')));
+    await act(async () => fireEvent.click(button('Add a Google account')));
 
     await waitFor(() => expect(screen.getByText('maya.work@company.com')).toBeTruthy());
     expect(screen.getByText('maya@gmail.com')).toBeTruthy();
@@ -206,18 +228,20 @@ describe('Settings → Accounts', () => {
     server.connections = [{ ...GOOGLE, account_email: null }];
     await renderAccounts();
 
-    expect(screen.getByText('Google')).toBeTruthy();
+    // Once as the row's name and once as the button that adds another.
+    expect(screen.getAllByText('Google')).toHaveLength(2);
+    expect(button('Sync Google now')).toBeTruthy();
     expect(screen.getByText('No calendars yet')).toBeTruthy();
   });
 
   it('says nothing when the browser comes back without an account', async () => {
     await renderAccounts();
 
-    await act(async () => fireEvent.click(button('Connect Google')));
+    await act(async () => fireEvent.click(button('Add a Google account')));
 
     expect(screen.queryByText(/Google connected/)).toBeNull();
     expect(screen.queryByText(/didn’t finish connecting/)).toBeNull();
-    expect(button('Connect Google')).toBeTruthy();
+    expect(button('Add a Google account')).toBeTruthy();
   });
 
   it('states a connection the callback itself refused, rather than staying silent (NFR-9)', async () => {
@@ -227,7 +251,7 @@ describe('Settings → Accounts', () => {
     };
     await renderAccounts();
 
-    await act(async () => fireEvent.click(button('Connect Google')));
+    await act(async () => fireEvent.click(button('Add a Google account')));
 
     expect(
       screen.getByText('Google didn’t finish connecting. Try again in a moment.'),
@@ -238,7 +262,7 @@ describe('Settings → Accounts', () => {
     server.startStatus = 400;
     await renderAccounts();
 
-    await act(async () => fireEvent.click(button('Connect Google')));
+    await act(async () => fireEvent.click(button('Add a Google account')));
 
     expect(screen.getByText(/doesn’t recognise it/)).toBeTruthy();
     expect(screen.queryByText(/can’t be reached from Kairos/)).toBeNull();
@@ -347,7 +371,116 @@ describe('Settings → Accounts', () => {
     await act(async () => fireEvent.click(button('Disconnect Google')));
 
     expect(server.requests).toContain('DELETE /v1/connections/a1');
-    await waitFor(() => expect(button('Connect Google')).toBeTruthy());
+    await waitFor(() => expect(button('Add a Google account')).toBeTruthy());
+  });
+});
+
+const ICLOUD: AccountConnection = {
+  id: 'a3',
+  provider: 'caldav',
+  status: 'active',
+  account_email: 'maya@icloud.com',
+  created_at: '2026-09-24T10:00:00Z',
+};
+
+describe('Settings → Accounts, beyond Google (#158)', () => {
+  it('offers Google, Outlook and iCloud side by side when nothing is connected', async () => {
+    await renderAccounts();
+
+    expect(button('Add a Google account')).toBeTruthy();
+    expect(button('Add an Outlook account')).toBeTruthy();
+    expect(button('Add an iCloud account')).toBeTruthy();
+    expect(screen.getByText(/Google, Outlook and iCloud calendars/)).toBeTruthy();
+  });
+
+  it('connects Outlook through the browser, at Microsoft’s own endpoint', async () => {
+    server.afterConnect = [{ ...GOOGLE, id: 'a2', provider: 'microsoft' }];
+    await renderAccounts();
+
+    await act(async () => fireEvent.click(button('Add an Outlook account')));
+
+    expect(server.requests).toContain('POST /v1/connections/microsoft/start');
+    expect(webBrowserState.opened[0]?.url).toBe(
+      'https://consent.test/v1/connections/microsoft/start',
+    );
+    await waitFor(() => expect(screen.getByText(/Outlook connected/)).toBeTruthy());
+  });
+
+  // Until an Azure app is registered, this is what every Outlook press meets. No retry fixes it.
+  it('says a server with no Outlook app cannot connect one, rather than that Outlook is down', async () => {
+    server.startStatus = 502;
+    await renderAccounts();
+
+    await act(async () => fireEvent.click(button('Add an Outlook account')));
+
+    expect(screen.getByText(/can’t connect Outlook/)).toBeTruthy();
+    expect(screen.queryByText(/Try again in a moment/)).toBeNull();
+    expect(webBrowserState.opened).toEqual([]);
+  });
+
+  it('connects iCloud from a sheet, with no browser, and says so', async () => {
+    server.afterConnect = [ICLOUD];
+    await renderAccounts();
+
+    fireEvent.click(button('Add an iCloud account'));
+    fireEvent.change(screen.getByLabelText('Apple ID'), { target: { value: 'maya@icloud.com' } });
+    fireEvent.change(screen.getByLabelText('App-specific password'), {
+      target: { value: 'abcd-efgh-ijkl-mnop' },
+    });
+    await act(async () => fireEvent.click(button('Connect iCloud')));
+
+    expect(server.caldavWith).toEqual({
+      username: 'maya@icloud.com',
+      password: 'abcd-efgh-ijkl-mnop',
+    });
+    expect(webBrowserState.opened).toEqual([]);
+    await waitFor(() => expect(screen.getByText(/iCloud connected/)).toBeTruthy());
+    expect(screen.queryByLabelText('App-specific password')).toBeNull();
+    expect(screen.getByText('maya@icloud.com')).toBeTruthy();
+  });
+
+  it('keeps the sheet open on a refused password, and says what to check', async () => {
+    server.caldavStatus = 400;
+    server.caldavBody = { title: 'iCloud refused', status: 400, code: 'reauth_required' };
+    await renderAccounts();
+
+    fireEvent.click(button('Add an iCloud account'));
+    fireEvent.change(screen.getByLabelText('Apple ID'), { target: { value: 'maya@icloud.com' } });
+    fireEvent.change(screen.getByLabelText('App-specific password'), {
+      target: { value: 'my-apple-id-password' },
+    });
+    await act(async () => fireEvent.click(button('Connect iCloud')));
+
+    expect(screen.getByText(/iCloud didn’t accept that Apple ID and password/)).toBeTruthy();
+    expect(screen.getByLabelText('App-specific password')).toBeTruthy();
+  });
+
+  it('opens Apple’s page for making an app-specific password', async () => {
+    await renderAccounts();
+
+    fireEvent.click(button('Add an iCloud account'));
+    await act(async () => fireEvent.click(button('Make one at account.apple.com')));
+
+    expect(webBrowserState.browsed).toEqual(['https://account.apple.com/account/manage']);
+  });
+
+  it('reconnects an iCloud account by asking its password again, not through a browser', async () => {
+    server.connections = [{ ...ICLOUD, status: 'reauth_required' }];
+    await renderAccounts();
+
+    fireEvent.click(button('Reconnect maya@icloud.com'));
+
+    expect((screen.getByLabelText('Apple ID') as HTMLInputElement).value).toBe('maya@icloud.com');
+    expect(webBrowserState.opened).toEqual([]);
+  });
+
+  it('reconnects an Outlook account through Microsoft, not Google', async () => {
+    server.connections = [{ ...GOOGLE, provider: 'microsoft', status: 'reauth_required' }];
+    await renderAccounts();
+
+    await act(async () => fireEvent.click(button('Reconnect maya@gmail.com')));
+
+    expect(server.requests).toContain('POST /v1/connections/microsoft/start');
   });
 });
 

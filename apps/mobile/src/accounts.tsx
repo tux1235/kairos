@@ -5,7 +5,8 @@
  * the same list: an account connected or failed on one is what the other says, without either
  * asking the server twice.
  *
- * **Connecting goes out through the browser and comes back to a refetch.** The server finishes the
+ * **Connecting Google or Outlook goes out through the browser and comes back to a refetch.** The
+ * server finishes the
  * OAuth round trip itself, then sends the browser to the deep link we asked it for (#212), which
  * is what closes the in-app browser; whatever it comes back with, the list is read again and
  * compared. An account that is newly active is said.
@@ -14,6 +15,9 @@
  * provider or the server saying it did not work, and that is stated (NFR-9). Coming back with no
  * status at all is someone closing the browser, which is a decision, not a failure, and says
  * nothing — the same rule sign-in keeps (`auth/session.tsx`).
+ *
+ * **iCloud has no browser round trip** (#158): an Apple ID and an app-specific password go to the
+ * server once, from a sheet, and the answer comes straight back to that sheet.
  */
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -23,12 +27,14 @@ import { accountName, PROVIDER_NAME, type AccountListItem } from '@kairos/ui';
 import { useAuth } from './auth/session';
 import { useCalendarStore } from './calendar-store';
 import {
+  connectCalDav,
   disconnectConnection,
   listConnections,
   shownConnections,
-  startGoogleConnection,
+  startConnection,
   syncConnection,
   type AccountConnection,
+  type OAuthProvider,
   type ActionResult,
   type FailureCause,
 } from './connections';
@@ -107,7 +113,13 @@ export interface AccountsStore {
   /** The last action that did not work, in words meant for a person. Cleared by the next one. */
   failure: string | null;
   refresh: () => Promise<void>;
-  connectGoogle: () => Promise<void>;
+  /** Google or Outlook, through the provider's own sign-in page. Reconnecting is the same. */
+  connect: (provider: OAuthProvider) => Promise<void>;
+  /**
+   * iCloud, with an Apple ID and an app-specific password (#158). `null` once it is connected,
+   * otherwise what went wrong — for the sheet the fields are in, not for the screen behind it.
+   */
+  connectICloud: (appleId: string, password: string) => Promise<string | null>;
   sync: (id: string) => Promise<void>;
   disconnect: (id: string) => Promise<void>;
 }
@@ -184,38 +196,73 @@ export function AccountsProvider({ children }: { children: ReactNode }) {
     void read();
   }, [auth.status, auth.userId, read]);
 
-  const connectGoogle = useCallback(async () => {
-    const bearer = await token();
-    if (bearer === null) return;
-    setFailure(null);
-    setBusy('connect');
-    try {
-      const activeBefore = new Set(
-        connections.filter((it) => it.status === 'active').map((it) => it.id),
-      );
-      const returnTo = Linking.createURL('/settings/accounts');
-      const started = await startGoogleConnection(bearer, returnTo);
-      if (!started.ok) {
-        setFailure(
-          started.reason === 'rejected'
-            ? 'This copy of Kairos can’t finish signing in to Google. The server doesn’t recognise it.'
-            : 'Google can’t be reached from Kairos right now. Try again in a moment.',
+  const connect = useCallback(
+    async (provider: OAuthProvider) => {
+      const bearer = await token();
+      if (bearer === null) return;
+      const name = PROVIDER_NAME[provider];
+      setFailure(null);
+      setBusy('connect');
+      try {
+        const activeBefore = new Set(
+          connections.filter((it) => it.status === 'active').map((it) => it.id),
         );
-        return;
+        const returnTo = Linking.createURL('/settings/accounts');
+        const started = await startConnection(bearer, provider, returnTo);
+        if (!started.ok) {
+          setFailure(
+            started.reason === 'rejected'
+              ? `This copy of Kairos can’t finish signing in to ${name}. The server doesn’t recognise it.`
+              : started.reason === 'not-configured'
+                ? `This copy of Kairos can’t connect ${name}. Nothing on your side will fix it.`
+                : `${name} can’t be reached from Kairos right now. Try again in a moment.`,
+          );
+          return;
+        }
+        const result = await WebBrowser.openAuthSessionAsync(started.url, returnTo);
+        const after = await read();
+        const connected = after?.some(
+          (it) => it.provider === provider && it.status === 'active' && !activeBefore.has(it.id),
+        );
+        if (connected) notices.say(`${name} connected. Its calendars will appear shortly.`);
+        else if (returnedStatus(result) === 'failed') {
+          setFailure(`${name} didn’t finish connecting. Try again in a moment.`);
+        }
+      } finally {
+        setBusy(null);
       }
-      const result = await WebBrowser.openAuthSessionAsync(started.url, returnTo);
-      const after = await read();
-      const connected = after?.some(
-        (it) => it.provider === 'google' && it.status === 'active' && !activeBefore.has(it.id),
-      );
-      if (connected) notices.say('Google connected. Its calendars will appear shortly.');
-      else if (returnedStatus(result) === 'failed') {
-        setFailure('Google didn’t finish connecting. Try again in a moment.');
+    },
+    [connections, notices, read, token],
+  );
+
+  const connectICloud = useCallback(
+    async (appleId: string, password: string): Promise<string | null> => {
+      const bearer = await token();
+      if (bearer === null) return 'Sign in to Kairos first.';
+      setFailure(null);
+      setBusy('connect');
+      try {
+        const result = await connectCalDav(bearer, appleId, password);
+        if (result.ok) {
+          await read();
+          notices.say('iCloud connected. Its calendars will appear shortly.');
+          return null;
+        }
+        // A refused password is by far the likeliest failure: most people give their Apple ID's
+        // own password the first time, and iCloud refuses that from an app.
+        if (result.cause === 'reauth') {
+          return 'iCloud didn’t accept that Apple ID and password. Check it’s an app-specific password, not your Apple ID’s own.';
+        }
+        if (result.cause === 'not-configured') {
+          return 'This copy of Kairos can’t connect iCloud. Nothing on your side will fix it.';
+        }
+        return 'iCloud can’t be reached from Kairos right now. Try again in a moment.';
+      } finally {
+        setBusy(null);
       }
-    } finally {
-      setBusy(null);
-    }
-  }, [connections, notices, read, token]);
+    },
+    [notices, read, token],
+  );
 
   const act = useCallback(
     async (
@@ -310,8 +357,18 @@ export function AccountsProvider({ children }: { children: ReactNode }) {
           : listed;
 
   const value = useMemo<AccountsStore>(
-    () => ({ state, accounts, busy, failure, refresh, connectGoogle, sync, disconnect }),
-    [state, accounts, busy, failure, refresh, connectGoogle, sync, disconnect],
+    () => ({
+      state,
+      accounts,
+      busy,
+      failure,
+      refresh,
+      connect,
+      connectICloud,
+      sync,
+      disconnect,
+    }),
+    [state, accounts, busy, failure, refresh, connect, connectICloud, sync, disconnect],
   );
 
   return <AccountsContext.Provider value={value}>{children}</AccountsContext.Provider>;
