@@ -40,6 +40,24 @@ export async function ensureMigrationsTable(client: MigrationClient): Promise<vo
       applied_at timestamptz not null default now()
     )
   `);
+  // #266: Supabase exposes every `public` table through PostgREST and the anon key ships in every
+  // bundle, so without these anyone could insert or delete rows and make `migrate:status` lie.
+  // The runner connects as the table's owner, which RLS does not restrict, so no policy is needed.
+  // Both statements are idempotent; the revoke is guarded because a plain Postgres (a local
+  // database, CI) has no `anon`/`authenticated` roles.
+  await client.query(`alter table ${SCHEMA_MIGRATIONS_TABLE} enable row level security`);
+  await client.query(`
+    do $$
+    begin
+      if exists (select 1 from pg_roles where rolname = 'anon') then
+        revoke all on ${SCHEMA_MIGRATIONS_TABLE} from anon;
+      end if;
+      if exists (select 1 from pg_roles where rolname = 'authenticated') then
+        revoke all on ${SCHEMA_MIGRATIONS_TABLE} from authenticated;
+      end if;
+    end
+    $$
+  `);
 }
 
 export async function getAppliedMigrations(client: MigrationClient): Promise<string[]> {
