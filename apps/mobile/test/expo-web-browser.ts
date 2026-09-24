@@ -16,12 +16,20 @@ export const webBrowserState = {
   opened: [] as { url: string; redirect: string }[],
   /** How often the popup handed its redirect back to the window that opened it. */
   completed: 0,
+  /** Pages opened just to be read, with nothing to come back from (`openBrowserAsync`). */
+  browsed: [] as string[],
   reset() {
     this.answer = { type: 'cancel' };
     this.opened = [];
     this.completed = 0;
+    this.browsed = [];
   },
 };
+
+export async function openBrowserAsync(url: string): Promise<{ type: 'opened' }> {
+  webBrowserState.browsed.push(url);
+  return { type: 'opened' };
+}
 
 export async function openAuthSessionAsync(
   url: string,

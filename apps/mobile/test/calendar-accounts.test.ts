@@ -32,9 +32,9 @@ describe('calendarAccount', () => {
   });
 
   // The same fallback `AccountList` takes: a connection made before `0008` carries no address,
-  // and a provider like CalDAV has none of its own to give (#158).
+  // and a provider like iCloud has none of its own to give (#158).
   it('falls back to the provider for an account with no address', () => {
-    expect(calendarAccount({ connectionId: 'a3' }, ACCOUNTS)).toBe('CalDAV');
+    expect(calendarAccount({ connectionId: 'a3' }, ACCOUNTS)).toBe('iCloud');
   });
 
   // Signed out, or before `/v1/connections` has answered. Saying `Kairos` would be a lie — the

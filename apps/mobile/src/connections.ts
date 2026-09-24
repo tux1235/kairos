@@ -37,7 +37,12 @@ export type StartResult =
   | { ok: true; url: string }
   /** The server refused the `redirect_to` we asked it to send the browser back to (#212). */
   | { ok: false; reason: 'rejected' }
+  /** The server has no client registered with this provider. No retry supplies one (#158). */
+  | { ok: false; reason: 'not-configured' }
   | { ok: false; reason: 'unconfigured' | 'unavailable' };
+
+/** The providers connected through their own sign-in page. iCloud has none (`connectCalDav`). */
+export type OAuthProvider = 'google' | 'microsoft';
 
 function configured(): boolean {
   return process.env.EXPO_PUBLIC_API_URL !== undefined;
@@ -56,7 +61,7 @@ export async function listConnections(token: string): Promise<ConnectionsResult>
 }
 
 /**
- * The Google consent screen to open.
+ * The provider's consent screen to open — Google's, or Microsoft's for Outlook (#158).
  *
  * `redirectTo` is where the callback sends the browser once it is done (#212) — the same deep
  * link the caller hands `openAuthSessionAsync`, so the in-app browser closes itself instead of
@@ -64,19 +69,26 @@ export async function listConnections(token: string): Promise<ConnectionsResult>
  * answers `400` for anything else; that is a build talking to a server that does not know this
  * app's scheme, not an outage, so it gets its own reason rather than "Google can't be reached".
  */
-export async function startGoogleConnection(
+export async function startConnection(
   token: string,
+  provider: OAuthProvider,
   redirectTo: string,
 ): Promise<StartResult> {
   if (!configured()) return { ok: false, reason: 'unconfigured' };
   try {
-    const response = await apiFetch('/v1/connections/google/start', token, {
+    const response = await apiFetch(`/v1/connections/${provider}/start`, token, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ redirect_to: redirectTo }),
     });
     if (response.status === 400) return { ok: false, reason: 'rejected' };
-    if (!response.ok) return { ok: false, reason: 'unavailable' };
+    if (!response.ok) {
+      const title = await problemTitle(response);
+      return {
+        ok: false,
+        reason: title?.endsWith('is not configured') ? 'not-configured' : 'unavailable',
+      };
+    }
     const body = (await response.json()) as { data: { url: string } };
     return { ok: true, url: body.data.url };
   } catch {
@@ -116,6 +128,29 @@ export type FailureCause =
  */
 export type ActionResult = { ok: true } | { ok: false; cause: FailureCause; detail: string | null };
 
+/** A failure's `title`, or `null` when its body is not the problem shape. */
+async function problemTitle(response: Response): Promise<string | null> {
+  try {
+    const { title } = (await response.json()) as { title?: unknown };
+    return typeof title === 'string' ? title : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Connects an iCloud account with its Apple ID and an app-specific password (#158). The server
+ * checks the password against iCloud before it keeps anything, so a refused one is a `400`
+ * `reauth_required` — the `'reauth'` cause — and creates nothing.
+ */
+export async function connectCalDav(
+  token: string,
+  username: string,
+  password: string,
+): Promise<ActionResult> {
+  return send('/v1/connections/caldav', token, 'POST', { username, password });
+}
+
 /** `{ ok: true }` when the server marked it disconnected. */
 export async function disconnectConnection(token: string, id: string): Promise<ActionResult> {
   return send(`/v1/connections/${encodeURIComponent(id)}`, token, 'DELETE');
@@ -126,11 +161,22 @@ export async function syncConnection(token: string, id: string): Promise<ActionR
   return send(`/v1/connections/${encodeURIComponent(id)}/sync`, token, 'POST');
 }
 
-async function send(path: string, token: string, method: string): Promise<ActionResult> {
+async function send(
+  path: string,
+  token: string,
+  method: string,
+  body?: object,
+): Promise<ActionResult> {
   if (!configured()) return { ok: false, cause: 'unreachable', detail: null };
   let response: Response;
   try {
-    response = await apiFetch(path, token, { method });
+    response = await apiFetch(
+      path,
+      token,
+      body === undefined
+        ? { method }
+        : { method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) },
+    );
   } catch {
     return { ok: false, cause: 'unreachable', detail: null };
   }

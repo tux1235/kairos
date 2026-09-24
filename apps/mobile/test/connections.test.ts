@@ -3,7 +3,8 @@ import {
   disconnectConnection,
   listConnections,
   shownConnections,
-  startGoogleConnection,
+  connectCalDav,
+  startConnection,
   syncConnection,
   type AccountConnection,
 } from '../src/connections';
@@ -75,12 +76,12 @@ describe('listConnections', () => {
   });
 });
 
-describe('startGoogleConnection', () => {
+describe('startConnection', () => {
   const RETURN_TO = 'kairos://settings/accounts';
 
   it('returns the consent URL to open, and tells the server where to send the browser back', async () => {
     const fetchMock = stubApi(200, { data: { url: 'https://accounts.google.com/o/oauth2/x' } });
-    expect(await startGoogleConnection(TOKEN, RETURN_TO)).toEqual({
+    expect(await startConnection(TOKEN, 'google', RETURN_TO)).toEqual({
       ok: true,
       url: 'https://accounts.google.com/o/oauth2/x',
     });
@@ -91,19 +92,75 @@ describe('startGoogleConnection', () => {
     expect(JSON.parse(init.body as string)).toEqual({ redirect_to: RETURN_TO });
   });
 
-  it('is unavailable when the server has no Google client', async () => {
-    stubApi(502, { title: 'Google is not configured' });
-    expect(await startGoogleConnection(TOKEN, RETURN_TO)).toEqual({
+  // #158: a server with no Microsoft app registered is the state Outlook is in until one exists.
+  // No retry fixes it, so it must not read as Outlook being unreachable.
+  it('tells a server with no client for the provider apart from one that is down', async () => {
+    stubApi(502, { title: 'Microsoft is not configured', status: 502 });
+    expect(await startConnection(TOKEN, 'microsoft', RETURN_TO)).toEqual({
+      ok: false,
+      reason: 'not-configured',
+    });
+
+    stubApi(502, { title: 'Bad gateway' });
+    expect(await startConnection(TOKEN, 'google', RETURN_TO)).toEqual({
       ok: false,
       reason: 'unavailable',
     });
   });
 
+  it('starts Outlook at its own endpoint (#158)', async () => {
+    const fetchMock = stubApi(200, { data: { url: 'https://login.microsoftonline.com/x' } });
+    expect(await startConnection(TOKEN, 'microsoft', RETURN_TO)).toEqual({
+      ok: true,
+      url: 'https://login.microsoftonline.com/x',
+    });
+    expect(lastRequest(fetchMock).url).toBe(`${API_URL}/v1/connections/microsoft/start`);
+  });
+
   it('tells a refused redirect apart from an outage, so it is not read as one', async () => {
     stubApi(400, { title: 'Invalid redirect', code: 'validation_error' });
-    expect(await startGoogleConnection(TOKEN, 'https://evil.test/')).toEqual({
+    expect(await startConnection(TOKEN, 'google', 'https://evil.test/')).toEqual({
       ok: false,
       reason: 'rejected',
+    });
+  });
+});
+
+describe('connectCalDav', () => {
+  it('sends the Apple ID and the app-specific password once, and reports the connection', async () => {
+    const fetchMock = stubApi(201, { data: { ...GOOGLE, provider: 'caldav' } });
+    expect(await connectCalDav(TOKEN, 'maya@icloud.com', 'abcd-efgh-ijkl-mnop')).toEqual({
+      ok: true,
+    });
+    const { url, init } = lastRequest(fetchMock);
+    expect(url).toBe(`${API_URL}/v1/connections/caldav`);
+    expect(init.method).toBe('POST');
+    expect(JSON.parse(init.body as string)).toEqual({
+      username: 'maya@icloud.com',
+      password: 'abcd-efgh-ijkl-mnop',
+    });
+  });
+
+  it('names a password iCloud refused, which only a different password fixes', async () => {
+    stubApi(400, { title: 'iCloud refused', status: 400, code: 'reauth_required' });
+    expect(await connectCalDav(TOKEN, 'maya@icloud.com', 'wrong')).toEqual({
+      ok: false,
+      cause: 'reauth',
+      detail: null,
+    });
+  });
+
+  it('is unreachable when nothing answers', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn(async () => {
+        throw new TypeError('Network request failed');
+      }),
+    );
+    expect(await connectCalDav(TOKEN, 'maya@icloud.com', 'x')).toEqual({
+      ok: false,
+      cause: 'unreachable',
+      detail: null,
     });
   });
 });

@@ -31,10 +31,14 @@ export interface AccountListProps {
   onDisconnect: (id: string) => void;
 }
 
+/**
+ * `caldav` reads as iCloud because iCloud is the only CalDAV server Kairos connects to: the
+ * server takes no address of its own for one (#158), so a person has no other CalDAV account here.
+ */
 export const PROVIDER_NAME: Record<AccountProvider, string> = {
   google: 'Google',
   microsoft: 'Outlook',
-  caldav: 'CalDAV',
+  caldav: 'iCloud',
 };
 
 /** A failed account, in words — never the danger ink alone (NFR-6). */
