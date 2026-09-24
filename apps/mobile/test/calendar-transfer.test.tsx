@@ -287,18 +287,19 @@ describe('export', () => {
     expect(sharingState.shared).toHaveLength(1);
   });
 
-  it('says what the file leaves out, and exports only on the press that accepts it', async () => {
+  // #205/#159: the file carries a cancelled and a moved occurrence now, so there is nothing to
+  // warn about. The press on the calendar is the whole decision, as it is for any other.
+  it('exports a calendar with changed occurrences on the one press, with no warning', async () => {
     fakeStore.events = [
       series('a', 'c2', { exdates: [1] }),
-      series('b', 'c1', { overrides: [{ at: 2, patch: {} }] }),
+      series('b', 'c2', { overrides: [{ at: 2, patch: {} }] }),
     ];
     await renderCalendar();
     await press('Export a calendar');
     await press('Export, Work');
 
-    expect(screen.getByText(/Work has 1 cancelled occurrence\./)).toBeTruthy();
-    expect(server.requests).toEqual([]);
-    await press('Export Work');
+    expect(screen.queryByText(/cancelled occurrence/)).toBeNull();
+    expect(server.requests).toEqual([{ method: 'GET', path: '/v1/calendars/c2/ics' }]);
     expect(sharingState.shared).toHaveLength(1);
   });
 
@@ -344,7 +345,9 @@ describe('import', () => {
     expect(screen.queryByText(/imported into Work/)).toBeNull();
   });
 
-  it('warns about a file’s moved and cancelled occurrences before sending it (#223)', async () => {
+  // #223: the server reads `EXDATE` and `RECURRENCE-ID` now, so the warning that said it could
+  // not is gone, and a Google export goes in on the one press.
+  it('imports a file with moved and cancelled occurrences on the one press (#223)', async () => {
     pickFile(
       'google.ics',
       'BEGIN:VEVENT\r\nEXDATE:20260901T090000Z\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nRECURRENCE-ID:20260908T090000Z\r\nEND:VEVENT\r\n',
@@ -353,9 +356,7 @@ describe('import', () => {
     await press('Import a file');
     await press('Import into, Personal');
 
-    expect(screen.getByText(/moved ones will show twice/)).toBeTruthy();
-    expect(server.requests).toEqual([]);
-    await press('Import into Personal');
+    expect(screen.queryByText(/show twice/)).toBeNull();
     expect(server.requests).toHaveLength(1);
   });
 });

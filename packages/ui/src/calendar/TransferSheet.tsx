@@ -15,22 +15,14 @@ export interface TransferCalendar {
   colour: string;
 }
 
-/** Changes to one occurrence the transfer will not carry as they are (#205, #223). */
-export interface TransferLosses {
-  cancelled: number;
-  moved: number;
-}
-
 /**
  * Where the transfer has got to. The screen holds it; the sheet only says it.
  *
- * `choose`: which calendar. `confirm`: what the transfer loses, before it happens. `working`: the
- * server has it. `failed`: nothing was done. `imported`: an import's result — `skipped` holds each
+ * `choose`: which calendar. `working`: the server has it. `failed`: nothing was done. `imported`: an import's result — `skipped` holds each
  * unread event's reason, one entry per event.
  */
 export type TransferStep =
   | { kind: 'choose' }
-  | { kind: 'confirm'; calendarName: string; losses: TransferLosses }
   | { kind: 'working'; calendarName: string }
   | { kind: 'failed'; calendarName: string }
   | { kind: 'imported'; calendarName: string; imported: number; skipped: readonly string[] };
@@ -43,7 +35,6 @@ export interface TransferSheetProps {
   calendars: readonly TransferCalendar[];
   step: TransferStep;
   onChoose: (calendarId: string) => void;
-  onConfirm: () => void;
   onRetry: () => void;
   onDismiss: () => void;
   bottomInset?: number;
@@ -57,11 +48,6 @@ export interface TransferSheetProps {
  * `Import a file` or `Export a calendar` already made the decision and a radio plus a confirm
  * would ask for it twice. Each carries its calendar's mark, the way `CalendarList` draws it.
  *
- * **A loss is said before it happens, and the action then names what it does** — `Export Work`,
- * `Import into Work` — the rule `ClearCalendarSheet` set. Neither codec carries a change to one
- * occurrence yet, and a transfer that quietly moved a meeting back to its old slot is the silent
- * failure NFR-9 forbids. With nothing to lose, the screen skips this step.
- *
  * **An import's result stays in the sheet** (owner, 2026-09-19): how many came in, and every
  * reason an event could not be read, grouped with its count. The notice strip is one line, and a
  * skipped event with no reason given is only a number somebody cannot act on.
@@ -73,7 +59,6 @@ export function TransferSheet({
   calendars,
   step,
   onChoose,
-  onConfirm,
   onRetry,
   onDismiss,
   bottomInset,
@@ -89,7 +74,7 @@ export function TransferSheet({
       onDismiss={onDismiss}
       bottomInset={bottomInset}
       topInset={topInset}
-      footer={footer(step, direction, onConfirm, onRetry, onDismiss)}
+      footer={footer(step, direction, onRetry, onDismiss)}
     >
       {!exporting && fileName !== undefined ? (
         <Text variant="heading" style={styles.sentence}>
@@ -127,12 +112,6 @@ export function TransferSheet({
             ))}
           </View>
         </>
-      ) : step.kind === 'confirm' ? (
-        <Text variant="body" style={styles.sentence}>
-          {exporting
-            ? exportLossSentence(step.calendarName, step.losses)
-            : importLossSentence(step.losses)}
-        </Text>
       ) : step.kind === 'working' ? (
         <Text variant="body" tone="muted" style={styles.sentence}>
           {exporting ? `Exporting ${step.calendarName}…` : `Importing into ${step.calendarName}…`}
@@ -177,7 +156,6 @@ function ImportResult({ step }: { step: Extract<TransferStep, { kind: 'imported'
 function footer(
   step: TransferStep,
   direction: TransferDirection,
-  onConfirm: () => void,
   onRetry: () => void,
   onDismiss: () => void,
 ) {
@@ -185,20 +163,6 @@ function footer(
   switch (step.kind) {
     case 'choose':
       return cancel;
-    case 'confirm':
-      return (
-        <>
-          {cancel}
-          <Button
-            label={
-              direction === 'export'
-                ? `Export ${step.calendarName}`
-                : `Import into ${step.calendarName}`
-            }
-            onPress={onConfirm}
-          />
-        </>
-      );
     case 'working':
       return <Button label={direction === 'export' ? 'Exporting…' : 'Importing…'} disabled />;
     case 'failed':
@@ -211,34 +175,6 @@ function footer(
     case 'imported':
       return <Button label="Done" onPress={onDismiss} />;
   }
-}
-
-function exportLossSentence(calendarName: string, losses: TransferLosses): string {
-  const parts = [
-    losses.cancelled > 0 ? plural(losses.cancelled, 'cancelled occurrence') : null,
-    losses.moved > 0 ? plural(losses.moved, 'moved occurrence') : null,
-  ].filter((it) => it !== null);
-  return (
-    `${calendarName} has ${parts.join(' and ')}. A file can’t carry a change to one occurrence ` +
-    'yet, so it will show them as ordinary occurrences of their series.'
-  );
-}
-
-function importLossSentence(losses: TransferLosses): string {
-  const does = [
-    losses.cancelled > 0 ? `cancels ${plural(losses.cancelled, 'occurrence')}` : null,
-    losses.moved > 0
-      ? `moves ${losses.cancelled > 0 ? losses.moved : plural(losses.moved, 'occurrence')}`
-      : null,
-  ].filter((it) => it !== null);
-  const consequences = [
-    losses.cancelled > 0 ? 'cancelled ones will come back' : null,
-    losses.moved > 0 ? 'moved ones will show twice, at the old time and the new' : null,
-  ].filter((it) => it !== null);
-  return (
-    `This file ${does.join(' and ')}. Kairos can’t read a change to one occurrence yet: ` +
-    `${consequences.join(', and ')}.`
-  );
 }
 
 /** Each distinct reason with how many events gave it, in the order they first appeared. */

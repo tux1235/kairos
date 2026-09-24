@@ -6,15 +6,16 @@
  * (`ics-transfer.ts`). A phone keeping an account's calendars after signing out (#106, `held`)
  * has calendars on the list and no session to send, so the screen does not offer it there.
  *
- * **A transfer with nothing to lose skips the warning**: one press on the calendar is the whole
- * decision. With one calendar there is no choosing either, so `Export a calendar` exports it.
+ * **One press on the calendar is the whole decision.** With one calendar there is no choosing
+ * either, so `Export a calendar` exports it. (A warning step stood here while neither codec
+ * carried a changed occurrence; #205 and #223 made them carry it, and the step went.)
  */
 import { useCallback, useState } from 'react';
 import type { TransferDirection, TransferStep } from '@kairos/ui';
 import { useAuth } from './auth/session';
 import { useCalendarStore } from './calendar-store';
 import { pickIcsFile, shareIcs, type PickedFile } from './ics-files';
-import { exportCalendar, exportLosses, importCalendar, importLosses } from './ics-transfer';
+import { exportCalendar, importCalendar } from './ics-transfer';
 
 interface Flow {
   direction: TransferDirection;
@@ -31,7 +32,7 @@ export interface CalendarTransfer {
   startExport: () => void;
   startImport: () => Promise<void>;
   choose: (calendarId: string) => void;
-  /** Go ahead after the warning, or try a failed transfer again. */
+  /** Try a failed transfer again. */
   proceed: () => void;
   dismiss: () => void;
 }
@@ -81,19 +82,8 @@ export function useCalendarTransfer(): CalendarTransfer {
   );
 
   const chooseIn = useCallback(
-    (open: Flow, calendarId: string) => {
-      const losses =
-        open.direction === 'export'
-          ? exportLosses(store.events, calendarId)
-          : importLosses(open.file?.text ?? '');
-      if (losses.cancelled + losses.moved === 0) return void run(open, calendarId);
-      setFlow({
-        ...open,
-        calendarId,
-        step: { kind: 'confirm', calendarName: nameOf(calendarId), losses },
-      });
-    },
-    [nameOf, run, store.events],
+    (open: Flow, calendarId: string) => void run(open, calendarId),
+    [run],
   );
 
   const begin = useCallback(
