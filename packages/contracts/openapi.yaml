@@ -506,7 +506,11 @@ components:
             `invalid_calendar` and `invalid_range` are user-facing (the calendar is gone, the
             dates don't make sense) — same `400`, opposite next step, and `detail`'s English
             sentence was the only way to tell them apart before this.
-          enum: [validation_error, invalid_calendar, invalid_range]
+            `reauth_required` (#257) is on `POST /v1/connections/{id}/sync`'s `502`: the stored
+            credentials are unusable (the provider rejected the grant, or they no longer
+            decrypt) and only reconnecting the account fixes it. A `502` without it is transient
+            — wait and retry. `detail` carries the underlying message for logs, never for display.
+          enum: [validation_error, invalid_calendar, invalid_range, reauth_required]
 
     User:
       description: |

@@ -1,6 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
-import { decryptTokens, encryptTokens } from '../src/token-crypto.js';
+import { TokenDecryptError, decryptTokens, encryptTokens } from '../src/token-crypto.js';
 
 const KEY = randomBytes(32).toString('base64');
 
@@ -25,14 +25,14 @@ describe('token-crypto (SSD §12.2)', () => {
   it('refuses to decrypt with the wrong key — GCM auth tag catches it', () => {
     const encrypted = encryptTokens('secret', KEY);
     const wrongKey = randomBytes(32).toString('base64');
-    expect(() => decryptTokens(encrypted, wrongKey)).toThrow();
+    expect(() => decryptTokens(encrypted, wrongKey)).toThrow(TokenDecryptError);
   });
 
   it('refuses to decrypt a tampered ciphertext', () => {
     const encrypted = encryptTokens('secret', KEY);
     const raw = Buffer.from(encrypted, 'base64');
     raw[raw.length - 1] = (raw[raw.length - 1]! + 1) % 256;
-    expect(() => decryptTokens(raw.toString('base64'), KEY)).toThrow();
+    expect(() => decryptTokens(raw.toString('base64'), KEY)).toThrow(TokenDecryptError);
   });
 
   it('rejects a key that is not exactly 32 bytes', () => {
