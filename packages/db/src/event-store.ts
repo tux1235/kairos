@@ -91,6 +91,21 @@ export type StoredException = ExceptionInput & {
   updated_at?: string;
 };
 
+/** One invitee of an event (`participant`, 0001) — FR-8. `user_id` stays whatever it was; a
+ * provider knows invitees by address only. */
+export interface ParticipantInput {
+  email: string;
+  role: 'organiser' | 'required' | 'optional';
+  rsvp_status: 'needs_action' | 'accepted' | 'declined' | 'tentative';
+}
+
+export interface StoredParticipant extends ParticipantInput {
+  id: string;
+  event_id: string;
+  /** When the invitation was added — what a push compares against `pushed_at` (#161). */
+  created_at?: string;
+}
+
 /** A calendar mirrored from a remote ICS feed (0011, #160) and its refresh state. */
 export interface FeedCalendar {
   id: string;
@@ -160,6 +175,12 @@ export interface EventStore {
   /** Every feed calendar the caller can see — every user's under the service role (the sweep). */
   listFeedCalendars(): Promise<FeedCalendar[]>;
   recordFeedRefresh(calendarId: string, refresh: FeedRefresh): Promise<void>;
+  /** #161: the invitees of these events. */
+  listParticipants(eventIds: string[]): Promise<StoredParticipant[]>;
+  /** #161: makes an event's invitees exactly `participants`, keyed by address. An existing row
+   * keeps its id, `created_at` and role, and takes the new `rsvp_status` only: 0003's trigger lets
+   * a non-owner (the sync sweep) change nothing else, and a provider's reply is what changes. */
+  setParticipants(eventId: string, participants: ParticipantInput[]): Promise<void>;
 }
 
 /** A series master's own end never bounds it — recurrence is expanded client-side (FR-5). */

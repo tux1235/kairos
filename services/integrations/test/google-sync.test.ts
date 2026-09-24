@@ -1063,3 +1063,125 @@ describe('push skips what the same sync just pulled', () => {
     expect(pushFetch).not.toHaveBeenCalled();
   });
 });
+
+// #161 (FR-8), decided 2026-09-24: invitations travel through provider sync. An invitee on an
+// event in a writable Google calendar goes up as an attendee with `sendUpdates=all`, so Google
+// sends the iTIP REQUEST (and later updates and cancellations, SEQUENCE and all); an attendee's
+// reply comes back on the pull as `participant.rsvp_status`.
+describe('invitations through provider sync (#161)', () => {
+  const invited: GoogleEvent = {
+    ...timedGoogleEvent,
+    attendees: [
+      { email: 'me@gmail.com', organizer: true, self: true, responseStatus: 'accepted' },
+      { email: 'ana@example.com', responseStatus: 'needsAction' },
+      { email: 'ivo@example.com', optional: true, responseStatus: 'tentative' },
+    ],
+  };
+
+  async function eventId(eventStore: ReturnType<typeof createInMemoryEventStore>) {
+    const [event] = await eventStore.listEvents({
+      from: '2026-01-01T00:00:00Z',
+      to: '2027-01-01T00:00:00Z',
+      calendarId: 'cal-1',
+    });
+    return event!.id;
+  }
+
+  it("pulls a Google event's attendees as participants, and a reply as the new rsvp_status", async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(jsonResponse(200, { items: [invited], nextSyncToken: 's-1' }))
+        .mockResolvedValueOnce(
+          jsonResponse(200, {
+            items: [
+              {
+                ...invited,
+                etag: '"etag-2"',
+                attendees: invited.attendees!.map((a) =>
+                  a.email === 'ana@example.com' ? { ...a, responseStatus: 'declined' } : a,
+                ),
+              },
+            ],
+            nextSyncToken: 's-2',
+          }),
+        ),
+    );
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+
+    await pullCalendar('access-1', syncCalendar, CAL_TZ, eventStore, vi.fn());
+    const id = await eventId(eventStore);
+    expect(
+      (await eventStore.listParticipants([id])).map((p) => [p.email, p.role, p.rsvp_status]),
+    ).toEqual([
+      ['me@gmail.com', 'organiser', 'accepted'],
+      ['ana@example.com', 'required', 'needs_action'],
+      ['ivo@example.com', 'optional', 'tentative'],
+    ]);
+
+    await pullCalendar(
+      'access-1',
+      { ...syncCalendar, sync_token: 's-1', pushed_at: new Date().toISOString() },
+      CAL_TZ,
+      eventStore,
+      vi.fn(),
+    );
+    const ana = (await eventStore.listParticipants([id])).find(
+      (p) => p.email === 'ana@example.com',
+    );
+    expect(ana!.rsvp_status).toBe('declined');
+  });
+
+  it('pushes a newly invited address as an attendee with sendUpdates=all', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, { ...invited, etag: '"e2"' }));
+    vi.stubGlobal('fetch', fetchMock);
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    const created = await eventStore.createEvent({
+      ...mapGoogleEventToInput(timedGoogleEvent, 'cal-1', CAL_TZ),
+      provider_event_id: 'g-1',
+      etag: '"e1"',
+      colour: null,
+      tags: [],
+    });
+    if (!created.ok) throw new Error('seed failed');
+    const pushedAt = new Date().toISOString();
+    // The event itself is unchanged since the last push; only an invitation was added after it.
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    await eventStore.setParticipants(created.value.id, [
+      { email: 'ana@example.com', role: 'required', rsvp_status: 'needs_action' },
+      { email: 'ivo@example.com', role: 'optional', rsvp_status: 'needs_action' },
+    ]);
+
+    const summary = await pushCalendar(
+      'access-1',
+      { ...syncCalendar, pushed_at: pushedAt },
+      eventStore,
+      vi.fn(),
+    );
+    expect(summary.pushed).toBe(1);
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(new URL(url).searchParams.get('sendUpdates')).toBe('all');
+    expect(JSON.parse(init.body as string).attendees).toEqual([
+      { email: 'ana@example.com' },
+      { email: 'ivo@example.com', optional: true },
+    ]);
+  });
+
+  it('sends no attendees and no sendUpdates for an event nobody is invited to', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(200, timedGoogleEvent));
+    vi.stubGlobal('fetch', fetchMock);
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    await eventStore.createEvent({
+      ...mapGoogleEventToInput(timedGoogleEvent, 'cal-1', CAL_TZ),
+      provider_event_id: 'g-1',
+      colour: null,
+      tags: [],
+    });
+
+    await pushCalendar('access-1', syncCalendar, eventStore, vi.fn());
+    const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(new URL(url).searchParams.has('sendUpdates')).toBe(false);
+    expect(JSON.parse(init.body as string)).not.toHaveProperty('attendees');
+  });
+});

@@ -250,3 +250,30 @@ describe('createInMemoryEventStore feed calendars (#160)', () => {
     expect(await second.listCalendars()).toHaveLength(seedCalendars.length);
   });
 });
+
+describe('createInMemoryEventStore participants (#161)', () => {
+  it('replaces the set, keeping an existing row and its created_at, and lists it back', async () => {
+    const store = createInMemoryEventStore(seedCalendars, []);
+    const created = await store.createEvent(draft());
+    if (!created.ok) throw new Error('seed failed');
+    const eventId = created.value.id;
+
+    await store.setParticipants(eventId, [
+      { email: 'ana@example.com', role: 'required', rsvp_status: 'needs_action' },
+      { email: 'ivo@example.com', role: 'optional', rsvp_status: 'needs_action' },
+    ]);
+    const [ana] = await store.listParticipants([eventId]);
+
+    await store.setParticipants(eventId, [
+      { email: 'ana@example.com', role: 'required', rsvp_status: 'accepted' },
+    ]);
+    const listed = await store.listParticipants([eventId]);
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toMatchObject({
+      id: ana!.id,
+      email: 'ana@example.com',
+      rsvp_status: 'accepted',
+      created_at: ana!.created_at,
+    });
+  });
+});
