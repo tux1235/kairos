@@ -327,3 +327,28 @@ describe('sync_conflict (0009, #210/ADR-012)', () => {
     );
   });
 });
+
+describe('event_exception provider addressing and push tracking (0010, #205)', () => {
+  const sql = read('0010_event_exception_sync.sql').toLowerCase();
+
+  it('adds a nullable provider_event_id and etag to event_exception', () => {
+    expect(sql).toMatch(/alter table event_exception\s+add column provider_event_id text,/);
+    expect(sql).toMatch(/add column etag\s+text,/);
+  });
+
+  it('adds updated_at, filled for existing rows, kept current by 0007s trigger function', () => {
+    expect(sql).toMatch(/add column updated_at\s+timestamptz not null default now\(\);/);
+    expect(sql).toMatch(
+      /create trigger event_exception_set_updated_at\s+before update on event_exception/,
+    );
+    expect(sql).toMatch(/execute function set_updated_at\(\);/);
+    // Reuses 0007's function rather than redefining it.
+    expect(sql).not.toMatch(/create or replace function/);
+  });
+
+  it('uniquely indexes provider_event_id per series, only when set', () => {
+    expect(sql).toMatch(/create unique index event_exception_provider_event_id_idx/);
+    expect(sql).toMatch(/on event_exception \(event_id, provider_event_id\)/);
+    expect(sql).toMatch(/where provider_event_id is not null/);
+  });
+});

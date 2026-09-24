@@ -31,8 +31,10 @@ const pullCalendarMock = vi.fn().mockResolvedValue({
   updated: 0,
   deleted: 0,
   skippedInstances: 0,
+  exceptions: 0,
   providerWon: 0,
   readOnlyProviderEventIds: new Set<string>(),
+  pulledIds: new Set<string>(),
 });
 const pushCalendarMock = vi
   .fn()

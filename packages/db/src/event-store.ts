@@ -51,6 +51,46 @@ export interface StoredEvent extends EventInput {
   updated_at?: string;
 }
 
+/** ADR-008 decision 3 (`EventOverride` in openapi.yaml): one occurrence's own fields — only those
+ * that differ from its series. Never `rrule` or `calendar_id`. */
+export type EventOverride = Partial<
+  Pick<
+    EventInput,
+    | 'title'
+    | 'start_utc'
+    | 'end_utc'
+    | 'tz'
+    | 'all_day'
+    | 'location'
+    | 'notes'
+    | 'url'
+    | 'busy_status'
+    | 'alerts'
+    | 'alarm'
+  >
+>;
+
+/** One `event_exception` row (0001, 0005, 0010): an occurrence of a series that was cancelled, or
+ * that carries an override — never both, never neither (0005's check). */
+export type ExceptionInput = {
+  event_id: string;
+  /** The UTC instant the series would have put this occurrence at (RFC 5545 `RECURRENCE-ID`). */
+  recurrence_id: string;
+  /** The provider's own id for this one occurrence (0010). Never on the public contract. */
+  provider_event_id?: string | null;
+  /** This occurrence's provider concurrency token (0010). Never on the public contract. */
+  etag?: string | null;
+} & (
+  | { cancelled: true; override_payload: null }
+  | { cancelled: false; override_payload: EventOverride }
+);
+
+export type StoredException = ExceptionInput & {
+  id: string;
+  /** DB-managed (0010's trigger); what a push compares against `calendar.pushed_at`. */
+  updated_at?: string;
+};
+
 export interface EventRange {
   /** UTC instant, inclusive. */
   from: string;
@@ -85,6 +125,12 @@ export interface EventStore {
   createEvent(input: EventInput): Promise<EventResult<StoredEvent>>;
   updateEvent(id: string, patch: EventPatch): Promise<EventResult<StoredEvent>>;
   deleteEvent(id: string): Promise<EventResult<void>>;
+  /** #205: the exceptions of these series. Nothing reads them over REST — the client has them
+   * over PowerSync — so this and the two below serve provider sync and ICS (#159, #223). */
+  listExceptions(eventIds: string[]): Promise<StoredException[]>;
+  /** Creates or replaces the one row for `(event_id, recurrence_id)`. */
+  upsertException(input: ExceptionInput): Promise<EventResult<StoredException>>;
+  deleteException(id: string): Promise<EventResult<void>>;
 }
 
 /** A series master's own end never bounds it — recurrence is expanded client-side (FR-5). */
