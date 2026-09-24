@@ -6,6 +6,7 @@ import {
   type EventStore,
   type FeedCalendar,
   type StoredEvent,
+  type StoredParticipant,
   type StoredException,
 } from './event-store.js';
 import { subjectFromToken } from './supabase-connection-store.js';
@@ -16,6 +17,8 @@ const EVENT_COLUMNS =
 
 const FEED_COLUMNS =
   'id, owner_id, name, feed_url, feed_etag, feed_last_modified, feed_refreshed_at, feed_error';
+
+const PARTICIPANT_COLUMNS = 'id, event_id, email, role, rsvp_status, created_at';
 
 const EXCEPTION_COLUMNS =
   'id, event_id, recurrence_id, cancelled, override_payload, provider_event_id, etag, updated_at';
@@ -55,6 +58,16 @@ export function createSupabaseEventStore(
     global: { headers: { Authorization: `Bearer ${accessToken}` } },
     auth: { persistSession: false, autoRefreshToken: false },
   });
+
+  async function listParticipants(eventIds: string[]): Promise<StoredParticipant[]> {
+    if (eventIds.length === 0) return [];
+    const { data, error } = await client
+      .from('participant')
+      .select(PARTICIPANT_COLUMNS)
+      .in('event_id', eventIds);
+    if (error) throw new Error(error.message);
+    return (data ?? []) as StoredParticipant[];
+  }
 
   async function listExceptions(eventIds: string[]): Promise<StoredException[]> {
     if (eventIds.length === 0) return [];
@@ -192,6 +205,31 @@ export function createSupabaseEventStore(
         ...row,
         home_tz: zones.get(ownerId) ?? 'UTC',
       }));
+    },
+
+    listParticipants,
+
+    async setParticipants(eventId, next) {
+      const existing = await listParticipants([eventId]);
+      const byEmail = new Map(existing.map((p) => [p.email.toLowerCase(), p]));
+      const keep = new Set(next.map((p) => p.email.toLowerCase()));
+      for (const row of existing.filter((p) => !keep.has(p.email.toLowerCase()))) {
+        const { error } = await client.from('participant').delete().eq('id', row.id);
+        if (error) throw new Error(error.message);
+      }
+      for (const input of next) {
+        const row = byEmail.get(input.email.toLowerCase());
+        const { error } =
+          row === undefined
+            ? await client.from('participant').insert({ ...input, event_id: eventId })
+            : row.rsvp_status === input.rsvp_status
+              ? { error: null }
+              : await client
+                  .from('participant')
+                  .update({ rsvp_status: input.rsvp_status })
+                  .eq('id', row.id);
+        if (error) throw new Error(error.message);
+      }
     },
 
     async recordFeedRefresh(calendarId, refresh) {

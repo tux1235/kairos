@@ -6,6 +6,7 @@ import {
   type EventStore,
   type ExceptionInput,
   type FeedCalendar,
+  type StoredParticipant,
   type StoredEvent,
   type StoredException,
 } from './event-store.js';
@@ -42,6 +43,7 @@ export function createInMemoryEventStore(
   const calendarList = [...calendars];
   const calendarIds = new Set(calendarList.map((calendar) => calendar.id));
   const feeds = new Map<string, FeedCalendar>();
+  const participants = new Map<string, StoredParticipant>();
   const store = new Map<string, StoredEvent>(
     events.map((event) => [
       event.id,
@@ -161,6 +163,33 @@ export function createInMemoryEventStore(
 
     async listFeedCalendars() {
       return [...feeds.values()];
+    },
+
+    async listParticipants(eventIds) {
+      const wanted = new Set(eventIds);
+      return [...participants.values()].filter((p) => wanted.has(p.event_id));
+    },
+
+    async setParticipants(eventId, next) {
+      const keep = new Set(next.map((p) => p.email.toLowerCase()));
+      for (const [id, p] of participants) {
+        if (p.event_id === eventId && !keep.has(p.email.toLowerCase())) participants.delete(id);
+      }
+      for (const input of next) {
+        const existing = [...participants.values()].find(
+          (p) => p.event_id === eventId && p.email.toLowerCase() === input.email.toLowerCase(),
+        );
+        if (existing) existing.rsvp_status = input.rsvp_status;
+        else {
+          const id = randomUUID();
+          participants.set(id, {
+            ...input,
+            id,
+            event_id: eventId,
+            created_at: now().toISOString(),
+          });
+        }
+      }
     },
 
     async recordFeedRefresh(calendarId, refresh) {

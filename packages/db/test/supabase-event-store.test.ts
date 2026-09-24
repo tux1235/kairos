@@ -232,3 +232,41 @@ describe('createSupabaseEventStore feed calendars (#160)', () => {
     });
   });
 });
+
+describe('createSupabaseEventStore participants (#161)', () => {
+  it('inserts new, deletes missing, and updates only rsvp_status on an existing participant', async () => {
+    await setUp();
+    fake!.participants.push(
+      {
+        id: 'p-ana',
+        event_id: 'ev-a',
+        email: 'ana@example.com',
+        role: 'required',
+        rsvp_status: 'needs_action',
+      },
+      {
+        id: 'p-gone',
+        event_id: 'ev-a',
+        email: 'gone@example.com',
+        role: 'required',
+        rsvp_status: 'needs_action',
+      },
+    );
+    const store = createSupabaseEventStore(fake!.url, 'anon-key', makeTestToken(userA));
+
+    await store.setParticipants('ev-a', [
+      // 0003's trigger lets a non-owner change only rsvp_status, so a role change is not sent.
+      { email: 'ana@example.com', role: 'optional', rsvp_status: 'accepted' },
+      { email: 'new@example.com', role: 'required', rsvp_status: 'needs_action' },
+    ]);
+
+    expect(fake!.participants.map((p) => [p.email, p.role, p.rsvp_status])).toEqual([
+      ['ana@example.com', 'required', 'accepted'],
+      ['new@example.com', 'required', 'needs_action'],
+    ]);
+    expect((await store.listParticipants(['ev-a'])).map((p) => p.email)).toEqual([
+      'ana@example.com',
+      'new@example.com',
+    ]);
+  });
+});

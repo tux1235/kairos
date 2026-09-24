@@ -187,10 +187,20 @@ export interface GoogleEvent {
   recurringEventId?: string;
   /** On an exception: where the series would have put this occurrence (its RECURRENCE-ID). */
   originalStartTime?: GoogleEventDateTime;
+  /** #161: invitees, the organiser among them (`organizer: true`). */
+  attendees?: GoogleAttendee[];
   /** 'default' | 'outOfOffice' | 'focusTime' | 'workingLocation' | 'fromGmail' | 'birthday'.
    * Google only allows a handful of fields (colour, reminders) to be patched on `fromGmail` and
    * `birthday` events — `google-sync.ts`'s `isReadOnlyForApps` reads this to skip them (#215). */
   eventType?: string;
+}
+
+export interface GoogleAttendee {
+  email: string;
+  responseStatus?: 'needsAction' | 'declined' | 'tentative' | 'accepted';
+  optional?: boolean;
+  organizer?: boolean;
+  self?: boolean;
 }
 
 export interface ListGoogleEventsResult {
@@ -267,6 +277,14 @@ export interface GoogleEventWrite {
   transparency?: 'opaque' | 'transparent';
   /** Only ever sent as `'cancelled'`, to cancel one occurrence of a series (#205). */
   status?: 'cancelled';
+  /** #161: the full invitee list; Google keeps each known address's reply. */
+  attendees?: { email: string; optional?: boolean }[];
+}
+
+/** #161: `sendUpdates=all` has Google email the invitees (the iTIP REQUEST, with SEQUENCE bumped on
+ * an update) — asked for only when the write carries invitees. */
+function writeUrl(base: string, write: Partial<GoogleEventWrite>): string {
+  return write.attendees === undefined ? base : `${base}?sendUpdates=all`;
 }
 
 /** #205: the one instance of a series that the series itself would start at `originalStart` — a
@@ -299,7 +317,7 @@ export async function insertGoogleEvent(
   event: GoogleEventWrite,
 ): Promise<GoogleEvent> {
   const response = await fetch(
-    `${CALENDAR_API_BASE}/calendars/${encodeURIComponent(calendarId)}/events`,
+    writeUrl(`${CALENDAR_API_BASE}/calendars/${encodeURIComponent(calendarId)}/events`, event),
     {
       method: 'POST',
       headers: { ...authHeader(accessToken), 'content-type': 'application/json' },
@@ -321,7 +339,10 @@ export async function patchGoogleEvent(
   patch: Partial<GoogleEventWrite>,
 ): Promise<GoogleEvent> {
   const response = await fetch(
-    `${CALENDAR_API_BASE}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,
+    writeUrl(
+      `${CALENDAR_API_BASE}/calendars/${encodeURIComponent(calendarId)}/events/${encodeURIComponent(eventId)}`,
+      patch,
+    ),
     {
       method: 'PATCH',
       headers: {

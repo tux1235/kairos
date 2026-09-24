@@ -24,6 +24,8 @@ import type {
   EventInput,
   EventStore,
   ExceptionInput,
+  ParticipantInput,
+  StoredParticipant,
   StoredEvent,
   StoredException,
   SyncCalendar,
@@ -37,6 +39,7 @@ import {
   insertGoogleEvent,
   listGoogleEvents,
   patchGoogleEvent,
+  type GoogleAttendee,
   type GoogleEvent,
   type GoogleEventDateTime,
   type GoogleEventWrite,
@@ -85,6 +88,34 @@ export function isSingleOccurrenceException(event: GoogleEvent): boolean {
  * with a `400` (#215). Treated as read-only here rather than attempted and refused every sync. */
 export function isReadOnlyForApps(event: GoogleEvent): boolean {
   return event.eventType === 'fromGmail' || event.eventType === 'birthday';
+}
+
+const RSVP: Record<
+  NonNullable<GoogleAttendee['responseStatus']>,
+  ParticipantInput['rsvp_status']
+> = {
+  needsAction: 'needs_action',
+  accepted: 'accepted',
+  declined: 'declined',
+  tentative: 'tentative',
+};
+
+/** #161: Google's attendees as `participant` rows — an attendee's reply is its `rsvp_status`. */
+export function attendeesToParticipants(attendees: GoogleAttendee[]): ParticipantInput[] {
+  return attendees.map((attendee) => ({
+    email: attendee.email,
+    role: attendee.organizer ? 'organiser' : attendee.optional ? 'optional' : 'required',
+    rsvp_status: RSVP[attendee.responseStatus ?? 'needsAction'],
+  }));
+}
+
+/** #161: invitees as Google's attendee list, or nothing when nobody is invited — so an event
+ * Kairos never invited anyone to is written without touching Google's own list. */
+function participantsToAttendees(participants: StoredParticipant[]): GoogleEventWrite['attendees'] {
+  if (participants.length === 0) return undefined;
+  return participants.map((p) =>
+    p.role === 'optional' ? { email: p.email, optional: true } : { email: p.email },
+  );
 }
 
 /** `colour`/`tags` (ADR-010) are deliberately absent: Google carries no equivalent, and this
@@ -328,6 +359,8 @@ export async function pullCalendar(
   let deleted = 0;
   let providerWon = 0;
   const pulledIds = new Set<string>();
+  // #161: each written master's attendees, applied once every master is written.
+  const attendeesByEventId = new Map<string, GoogleAttendee[]>();
   // Keeps `byProviderEventId` current as masters are written, so the exceptions pass below
   // diffs each instance against its series as it now stands.
   const wrote = (
@@ -337,6 +370,8 @@ export async function pullCalendar(
     if (!result.ok) return;
     byProviderEventId.set(providerEventId, result.value);
     pulledIds.add(result.value.id);
+    const attendees = masters.find((event) => event.id === providerEventId)?.attendees ?? [];
+    attendeesByEventId.set(result.value.id, attendees);
   };
 
   for (const event of masters) {
@@ -393,6 +428,15 @@ export async function pullCalendar(
       }),
     );
     created++;
+  }
+
+  // #161: Google's attendees and their replies onto `participant` — skipped only when neither
+  // side has anyone, so a pull of an ordinary event costs no participant write.
+  const localParticipants = await eventStore.listParticipants([...attendeesByEventId.keys()]);
+  for (const [eventId, attendees] of attendeesByEventId) {
+    const hadAny = localParticipants.some((p) => p.event_id === eventId);
+    if (attendees.length === 0 && !hadAny) continue;
+    await eventStore.setParticipants(eventId, attendeesToParticipants(attendees));
   }
 
   // #205: each instance onto its series' `event_exception` row.
@@ -505,8 +549,17 @@ export async function pushCalendar(
   let skippedReadOnly = 0;
   let failed = 0;
 
+  const participants = await eventStore.listParticipants(localEvents.map((event) => event.id));
+  const participantsOf = (eventId: string) => participants.filter((p) => p.event_id === eventId);
   const changed = localEvents.filter(
-    (candidate) => !pulledIds.has(candidate.id) && needsPush(candidate, calendar.pushed_at),
+    (candidate) =>
+      !pulledIds.has(candidate.id) &&
+      (needsPush(candidate, calendar.pushed_at) ||
+        participantsOf(candidate.id).some(
+          (p) =>
+            p.created_at !== undefined &&
+            needsPush({ updated_at: p.created_at }, calendar.pushed_at),
+        )),
   );
   for (const event of changed) {
     if (event.provider_event_id != null && readOnlyProviderEventIds.has(event.provider_event_id)) {
@@ -515,7 +568,11 @@ export async function pushCalendar(
     }
 
     try {
-      const write = mapStoredEventToGoogleWrite(event);
+      const attendees = participantsToAttendees(participantsOf(event.id));
+      const write: GoogleEventWrite = {
+        ...mapStoredEventToGoogleWrite(event),
+        ...(attendees === undefined ? {} : { attendees }),
+      };
 
       if (event.provider_event_id == null) {
         const created = await insertGoogleEvent(accessToken, calendar.provider_calendar_id, write);
