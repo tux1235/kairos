@@ -84,6 +84,9 @@ const server = {
   imported: 0,
   skipped: [] as { uid: string | null; reason: string }[],
   requests: [] as { method: string; path: string; body?: string }[],
+  /** #160: what `POST /v1/calendars/subscriptions` answers. */
+  subscribeStatus: 201,
+  subscribeTitle: null as string | null,
 };
 
 function stubApi() {
@@ -92,6 +95,16 @@ function stubApi() {
     vi.fn(async (input: string, init: RequestInit = {}) => {
       const url = new URL(input);
       const method = init.method ?? 'GET';
+      if (url.pathname === '/v1/calendars/subscriptions') {
+        server.requests.push({ method, path: url.pathname, body: init.body as string });
+        if (server.subscribeStatus !== 201) {
+          return Response.json(
+            { title: server.subscribeTitle, status: server.subscribeStatus },
+            { status: server.subscribeStatus },
+          );
+        }
+        return Response.json({ data: { ...WORK, id: 'c9', name: 'UK holidays' } }, { status: 201 });
+      }
       if (url.pathname.startsWith('/v1/calendars/')) {
         server.requests.push({ method, path: url.pathname, body: init.body as string });
         if (server.status !== 200) return new Response(null, { status: server.status });
@@ -168,6 +181,8 @@ beforeEach(() => {
   server.imported = 0;
   server.skipped = [];
   server.requests = [];
+  server.subscribeStatus = 201;
+  server.subscribeTitle = null;
   documentPickerState.reset();
   fileSystemState.reset();
   sharingState.reset();
@@ -192,6 +207,60 @@ describe('where import and export are offered', () => {
     await renderCalendar();
     expect(screen.queryByRole('button', { name: 'Import a file' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Export a calendar' })).toBeNull();
+  });
+});
+
+describe('subscribing to a feed (#160)', () => {
+  async function subscribeTo(url: string) {
+    await press('Subscribe to a calendar');
+    fireEvent.change(screen.getByLabelText('Address'), { target: { value: url } });
+    await press('Subscribe');
+  }
+
+  it('sends the address once and says the calendar is coming', async () => {
+    await renderCalendar();
+
+    await subscribeTo('webcal://example.com/holidays.ics');
+
+    expect(server.requests).toEqual([
+      {
+        method: 'POST',
+        path: '/v1/calendars/subscriptions',
+        body: JSON.stringify({ url: 'webcal://example.com/holidays.ics' }),
+      },
+    ]);
+    expect(screen.getByText(/Subscribed to UK holidays/)).toBeTruthy();
+    expect(screen.queryByLabelText('Address')).toBeNull();
+  });
+
+  it('keeps the sheet open on an address that is not a calendar, and says so', async () => {
+    server.subscribeStatus = 502;
+    server.subscribeTitle = 'Feed unavailable';
+    await renderCalendar();
+
+    await subscribeTo('https://example.com/not-a-calendar');
+
+    expect(screen.getByText(/Nothing at that address is a calendar/)).toBeTruthy();
+    expect(screen.getByLabelText('Address')).toBeTruthy();
+  });
+
+  it('tells an address the server will not take apart from a server that is down', async () => {
+    server.subscribeStatus = 400;
+    await renderCalendar();
+    await subscribeTo('ftp://example.com/x.ics');
+    expect(screen.getByText(/starts webcal:\/\/ or https:\/\//)).toBeTruthy();
+
+    server.subscribeStatus = 502;
+    server.subscribeTitle = 'Database unavailable';
+    await press('Subscribe');
+    expect(screen.getByText(/can’t reach its server right now/)).toBeTruthy();
+  });
+
+  it('says a feed that stopped refreshing has, under its name', async () => {
+    fakeStore.calendars = [PERSONAL, { ...WORK, name: 'UK holidays', feedFailed: true }];
+    await renderCalendar();
+
+    expect(screen.getByText('Didn’t refresh. Showing what it last had.')).toBeTruthy();
   });
 });
 

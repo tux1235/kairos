@@ -73,6 +73,44 @@ export async function importCalendar(
   }
 }
 
+export type SubscribeResult =
+  | { ok: true; name: string }
+  /** The server would not take the address at all: not http(s)/webcal, or malformed. */
+  | { ok: false; reason: 'invalid' }
+  /** The address answered, or failed to, with something that is not a calendar. */
+  | { ok: false; reason: 'not-a-feed' }
+  | Failure;
+
+/**
+ * Subscribes to a remote ICS feed (#160) — `POST /v1/calendars/subscriptions`. The server fetches
+ * it once before it creates anything, so an address that is not a calendar now creates nothing;
+ * the new calendar and its events then reach this phone by replicating, like any other.
+ */
+export async function subscribeFeed(token: string, url: string): Promise<SubscribeResult> {
+  if (!configured()) return { ok: false, reason: 'unconfigured' };
+  try {
+    const response = await apiFetch('/v1/calendars/subscriptions', token, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url }),
+    });
+    if (response.status === 400) return { ok: false, reason: 'invalid' };
+    if (!response.ok) {
+      // `Feed unavailable` is the server's own title for a fetch that did not come back with a
+      // calendar; any other failure is the server itself, which a retry is right about.
+      const problem = (await response.json().catch(() => ({}))) as { title?: unknown };
+      return {
+        ok: false,
+        reason: problem.title === 'Feed unavailable' ? 'not-a-feed' : 'unavailable',
+      };
+    }
+    const body = (await response.json()) as { data: { name: string } };
+    return { ok: true, name: body.data.name };
+  } catch {
+    return { ok: false, reason: 'unavailable' };
+  }
+}
+
 /** What exporting `calendarId` leaves out: its series' cancelled and moved occurrences. */
 export function exportLosses(events: readonly StoredEvent[], calendarId: string): OccurrenceLosses {
   let cancelled = 0;

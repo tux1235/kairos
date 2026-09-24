@@ -23,6 +23,7 @@ export * from './components/ClearCalendarSheet';
 export * from './components/PasswordSheet';
 export * from './components/AccountList';
 export * from './components/ICloudSheet';
+export * from './components/SubscribeSheet';
 export * from './components/DisconnectSheet';
 export * from './calendar/clock';
 export * from './calendar/month-grid';

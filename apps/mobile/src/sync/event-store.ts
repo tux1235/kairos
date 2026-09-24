@@ -321,8 +321,10 @@ export async function readCalendars(db: AbstractPowerSyncDatabase): Promise<Cale
     visible: number | null;
     writable: number | null;
     account_connection_id: string | null;
+    feed_error: string | null;
   }>(
-    'SELECT id, name, colour, visible, writable, account_connection_id FROM calendar ORDER BY name, id',
+    'SELECT id, name, colour, visible, writable, account_connection_id, feed_error ' +
+      'FROM calendar ORDER BY name, id',
   );
   return rows.map((row) => ({
     id: row.id,
@@ -333,6 +335,9 @@ export async function readCalendars(db: AbstractPowerSyncDatabase): Promise<Cale
     // calendar that has not finished replicating must not silently stop accepting events.
     writable: row.writable !== 0,
     ...(row.account_connection_id === null ? {} : { connectionId: row.account_connection_id }),
+    // The server's own words are not shown (a library's message, like a sync's `detail`); what
+    // the screen needs is that the feed is failing at all.
+    ...(row.feed_error === null ? {} : { feedFailed: true as const }),
   }));
 }
 

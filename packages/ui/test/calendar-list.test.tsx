@@ -25,6 +25,24 @@ const TWO_WORKS = [
   { id: 'c3', name: 'Birthdays', colour: '#B7791F', visible: true, account: 'maya@gmail.com' },
 ];
 
+describe('a calendar that is not working (#160)', () => {
+  it('says what is wrong under its name, in words', () => {
+    list([
+      { id: 'c1', name: 'Personal', colour: '#3B82F6', visible: true, failure: null },
+      {
+        id: 'c3',
+        name: 'UK holidays',
+        colour: '#3B82F6',
+        visible: true,
+        failure: 'Didn’t refresh. Showing what it last had.',
+      },
+    ]);
+
+    expect(screen.getByText('Didn’t refresh. Showing what it last had.')).toBeTruthy();
+    expect(screen.getAllByText(/Didn’t refresh/)).toHaveLength(1);
+  });
+});
+
 function list(calendars: CalendarListProps['calendars'] = CALENDARS) {
   const onOpenColour = vi.fn();
   const onVisibleChange = vi.fn();

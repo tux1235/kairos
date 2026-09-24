@@ -9,6 +9,7 @@ import {
   Field,
   NewCalendarSheet,
   Segmented,
+  SubscribeSheet,
   Switch,
   Text,
   TransferSheet,
@@ -24,6 +25,7 @@ import { useAuth } from '../../src/auth/session';
 import { useAccounts } from '../../src/accounts';
 import { calendarAccount } from '../../src/calendar-accounts';
 import { useCalendarTransfer } from '../../src/calendar-transfer';
+import { useFeedSubscription } from '../../src/feed-subscription';
 import { SettingsPage, WEEK_START_OPTIONS, settingsStyles } from '../../src/settings-page';
 
 /**
@@ -57,7 +59,12 @@ export default function CalendarSettings() {
   // two identical colour buttons are `Disconnect Google` twice, the defect #211 fixed on Accounts.
   const accounts = useAccounts();
   const named = useMemo(
-    () => store.calendars.map((it) => ({ ...it, account: calendarAccount(it, accounts.accounts) })),
+    () =>
+      store.calendars.map((it) => ({
+        ...it,
+        account: calendarAccount(it, accounts.accounts),
+        failure: it.feedFailed ? 'Didn’t refresh. Showing what it last had.' : null,
+      })),
     [store.calendars, accounts.accounts],
   );
   // The wheels are a sheet rather than rows on this screen: two 220dp columns parked on a
@@ -83,6 +90,7 @@ export default function CalendarSettings() {
     store.calendars.some((it) => it.connectionId !== undefined),
   );
   const transfer = useCalendarTransfer();
+  const feed = useFeedSubscription();
   const signedIn = store.source === 'synced' || store.source === 'waiting';
 
   return (
@@ -105,6 +113,15 @@ export default function CalendarSettings() {
             }}
             onDismiss={() => setColouring(null)}
             bottomInset={insets.bottom}
+          />
+          <SubscribeSheet
+            visible={feed.open}
+            busy={feed.busy}
+            error={feed.error}
+            onSubscribe={(url) => void feed.subscribe(url)}
+            onDismiss={feed.dismiss}
+            bottomInset={insets.bottom}
+            topInset={insets.top}
           />
           <NewCalendarSheet
             visible={naming}
@@ -236,7 +253,8 @@ export default function CalendarSettings() {
       {store.calendars.length > 0 && signedIn ? (
         <View style={[settingsStyles.group, { borderTopColor: colour.border }]}>
           <Text variant="body" tone="muted" style={settingsStyles.lead}>
-            Move events in and out as .ics files, the format every calendar app reads.
+            Move events in and out as .ics files, the format every calendar app reads, or subscribe
+            to a published calendar by its address.
           </Text>
           <View style={styles.transfer}>
             <Button
@@ -245,6 +263,7 @@ export default function CalendarSettings() {
               onPress={() => void transfer.startImport()}
             />
             <Button label="Export a calendar" variant="quiet" onPress={transfer.startExport} />
+            <Button label="Subscribe to a calendar" variant="quiet" onPress={feed.start} />
           </View>
         </View>
       ) : null}

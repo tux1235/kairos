@@ -87,6 +87,11 @@ export interface Calendar {
   writable: boolean;
   /** The connected account it mirrors (#165), absent for the account's own calendars. */
   connectionId?: string;
+  /**
+   * Present, and true, when it is a subscribed feed whose last refresh failed (#160). The server
+   * keeps the feed's last good events, so the calendar still draws; this says they may be stale.
+   */
+  feedFailed?: true;
 }
 
 /**
