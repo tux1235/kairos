@@ -92,6 +92,37 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
 
+  /v1/calendars/subscriptions:
+    post:
+      tags: [calendars]
+      operationId: subscribeIcsFeed
+      summary: Subscribe to a remote ICS feed as a read-only calendar (#160, FR-10)
+      description: |
+        Fetches the feed once, then creates a read-only `ics` calendar mirroring it and imports
+        its events (with #223's cancelled and moved occurrences). `services/api` refreshes it
+        about every 15 minutes with a conditional GET. A refresh that fails keeps the last good
+        events and records why on the calendar row (`feed_error`, replicated to the client over
+        PowerSync), not here. A URL that does not answer with a calendar now is refused with
+        `502` and creates nothing. Unsubscribing is deleting the calendar.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/IcsSubscriptionInput' }
+      responses:
+        '201':
+          description: Subscribed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Calendar' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
   /v1/calendars/{id}/ics:
     get:
       tags: [calendars]
@@ -545,7 +576,7 @@ components:
         writable: { type: boolean }
         source:
           type: string
-          enum: [local, google, microsoft, caldav]
+          enum: [local, google, microsoft, caldav, ics]
 
     AccountConnection:
       description: |
@@ -715,6 +746,17 @@ components:
           items: { type: integer }
         alarm:
           type: boolean
+
+    IcsSubscriptionInput:
+      type: object
+      required: [url]
+      properties:
+        url:
+          type: string
+          description: A `webcal://`, `https://` or `http://` URL serving an RFC 5545 VCALENDAR.
+        name:
+          type: string
+          description: The calendar's name. Defaults to the feed's `X-WR-CALNAME`, else its host.
 
     IcsImportRequest:
       type: object

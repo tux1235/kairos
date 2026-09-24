@@ -21,7 +21,7 @@ export interface SeedUser {
 export interface SeedCalendar {
   id: string;
   owner_id: string;
-  source: 'local' | 'google' | 'microsoft' | 'caldav';
+  source: 'local' | 'google' | 'microsoft' | 'caldav' | 'ics';
   name: string;
   colour: string;
   visible: boolean;

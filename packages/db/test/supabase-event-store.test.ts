@@ -199,3 +199,36 @@ describe('createSupabaseEventStore exceptions (#205)', () => {
     expect(fake!.exceptions.map((row) => row.id)).toEqual(['ex-b']);
   });
 });
+
+describe('createSupabaseEventStore feed calendars (#160)', () => {
+  it('inserts an ics calendar owned by the caller and reads feeds back with the owner zone', async () => {
+    await setUp();
+    fake!.users.push({ id: userA, home_tz: 'Europe/Zagreb' });
+    const store = createSupabaseEventStore(fake!.url, 'anon-key', makeTestToken(userA));
+
+    const calendar = await store.createFeedCalendar({
+      name: 'Holidays',
+      feedUrl: 'https://example.com/holidays.ics',
+    });
+    expect(fake!.calendars.at(-1)).toMatchObject({
+      owner_id: userA,
+      source: 'ics',
+      writable: false,
+      feed_url: 'https://example.com/holidays.ics',
+    });
+
+    await store.recordFeedRefresh(calendar.id, {
+      etag: '"v1"',
+      error: null,
+      refreshedAt: '2026-09-24T08:00:00.000Z',
+    });
+    const [feed] = await store.listFeedCalendars();
+    expect(feed).toMatchObject({
+      id: calendar.id,
+      feed_etag: '"v1"',
+      feed_error: null,
+      feed_refreshed_at: '2026-09-24T08:00:00.000Z',
+      home_tz: 'Europe/Zagreb',
+    });
+  });
+});

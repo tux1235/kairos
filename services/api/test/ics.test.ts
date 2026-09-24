@@ -1,4 +1,4 @@
-import { afterAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest';
 import { seedCalendars } from '@kairos/db';
 import { buildApp } from '../src/app.js';
 
@@ -249,6 +249,71 @@ describe('single occurrences and re-import (#223, #159)', () => {
     const exported = (await app.inject({ method: 'GET', url: `/v1/calendars/${work}/ics` })).body;
     expect(exported.match(/RECURRENCE-ID/g)).toHaveLength(1);
     expect(exported.match(/EXDATE/g)).toHaveLength(1);
+  });
+});
+
+// #160: subscribing to a remote feed.
+describe('POST /v1/calendars/subscriptions (#160)', () => {
+  const feed = vcalendar([
+    'X-WR-CALNAME:School holidays',
+    [
+      'BEGIN:VEVENT',
+      'UID:autumn@school.example',
+      'DTSTART;VALUE=DATE:20261102',
+      'DTEND;VALUE=DATE:20261107',
+      'SUMMARY:Autumn break',
+      'END:VEVENT',
+    ].join('\r\n'),
+  ]);
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("creates a read-only ics calendar named from the feed, holding the feed's events", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(feed, { status: 200 }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/calendars/subscriptions',
+      payload: { url: 'webcal://school.example/holidays.ics' },
+    });
+    expect(response.statusCode).toBe(201);
+    const calendar = response.json().data;
+    expect(calendar).toMatchObject({ name: 'School holidays', source: 'ics', writable: false });
+    expect(fetchMock.mock.calls[0]![0]).toBe('https://school.example/holidays.ics');
+
+    const events = await app.inject({
+      method: 'GET',
+      url: `/v1/events?from=2026-11-01T00:00:00Z&to=2026-12-01T00:00:00Z&calendar_id=${calendar.id}`,
+    });
+    expect(events.json().data.map((e: { title: string }) => e.title)).toEqual(['Autumn break']);
+  });
+
+  it('refuses a URL that is not webcal or http(s)', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/calendars/subscriptions',
+      payload: { url: 'file:///etc/passwd' },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json().code).toBe('validation_error');
+  });
+
+  it('answers 502 and creates nothing when the feed does not answer with a calendar', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('nope', { status: 404 })));
+    const before = (await app.inject({ method: 'GET', url: '/v1/calendars' })).json().data.length;
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/calendars/subscriptions',
+      payload: { url: 'https://school.example/missing.ics', name: 'Missing' },
+    });
+    expect(response.statusCode).toBe(502);
+    expect(response.json().detail).toContain('404');
+    const after = (await app.inject({ method: 'GET', url: '/v1/calendars' })).json().data.length;
+    expect(after).toBe(before);
   });
 });
 

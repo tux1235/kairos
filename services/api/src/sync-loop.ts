@@ -16,6 +16,7 @@ import {
   createSupabaseEventStore,
   TokenDecryptError,
   type ConnectionStore,
+  type EventStore,
   type ProviderTokens,
 } from '@kairos/db';
 import {
@@ -24,6 +25,7 @@ import {
   pullCalendar,
   pushCalendar,
   refreshGoogleAccessToken,
+  refreshIcsFeed,
   type GoogleOAuthConfig,
 } from '@kairos/integrations';
 
@@ -63,6 +65,28 @@ export function isCredentialFailure(err: unknown): boolean {
  * list — one `calendarList.list` per connection per hour rather than one per 30-second sweep.
  * `Sync now` still rediscovers every time. */
 export const DISCOVERY_INTERVAL_MS = 60 * 60 * 1000;
+
+/** #160: how often a subscribed ICS feed is re-fetched — scheduled from `feed_refreshed_at`, so
+ * a restart does not refetch every feed at once. A `304` makes an unchanged feed cheap. */
+export const FEED_REFRESH_INTERVAL_MS = 15 * 60 * 1000;
+
+async function refreshDueFeeds(
+  eventStore: EventStore,
+  now: number,
+  onError?: (error: unknown) => void,
+): Promise<void> {
+  for (const feed of await eventStore.listFeedCalendars()) {
+    const last = feed.feed_refreshed_at === null ? null : Date.parse(feed.feed_refreshed_at);
+    if (last !== null && now - last < FEED_REFRESH_INTERVAL_MS) continue;
+    try {
+      // A failed fetch is recorded on the calendar by `refreshIcsFeed` itself; this catches the
+      // store failing underneath it, so one feed never stops the next.
+      await refreshIcsFeed(feed, eventStore, new Date(now));
+    } catch (err) {
+      onError?.(err);
+    }
+  }
+}
 
 /** `NewProviderCalendar[]` from Google's own `calendarList.list` shape — shared by the initial
  * connect, `Sync now` and this sweep, so all three mirror a calendar the same way. */
@@ -184,6 +208,8 @@ export async function runSyncSweep(
       options.onError?.(err);
     }
   }
+
+  await refreshDueFeeds(eventStore, now, options.onError);
 }
 
 /** Starts the interval and returns a stop function — `main.ts` calls this once at boot and never
