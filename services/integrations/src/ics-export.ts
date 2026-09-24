@@ -18,9 +18,14 @@
  * field here is either ASCII (dates, `UID`) or free text a person typed (`SUMMARY`, `LOCATION`,
  * `DESCRIPTION`) — the gap only shows on non-ASCII text past the fold column, and a slightly early
  * fold is a cosmetic difference no reader has failed on. Worth fixing only against a real report.
+ *
+ * **Single occurrences (#159, ADR-008 decision 3):** a cancelled `event_exception` is an `EXDATE`
+ * on its series; an override is its own `VEVENT` with the series' `UID`, a `RECURRENCE-ID` and the
+ * series' fields with the override on top. Both are written in the series' own zone, the form
+ * `ics-import.ts` reads back.
  */
 import { instantToZoned, type ZonedFields } from '@kairos/core';
-import type { StoredEvent } from '@kairos/db';
+import type { StoredEvent, StoredException } from '@kairos/db';
 
 const FOLD_COLUMN = 75;
 
@@ -110,8 +115,44 @@ function valarmLines(event: StoredEvent): string[] {
   ]);
 }
 
-/** One `StoredEvent` as one `VEVENT` — a series master, same as the row it comes from. */
-export function eventToVevent(event: StoredEvent, now: Date = new Date()): string {
+/** `DTSTART`'s own form for an instant: `VALUE=DATE` all day, local time with `TZID` otherwise. */
+function instantLine(name: string, instantIso: string, tz: string, allDay: boolean): string {
+  const fields = instantToZoned(Date.parse(instantIso), tz);
+  return allDay
+    ? contentLine(`${name};VALUE=DATE`, formatIcsDate(fields))
+    : contentLine(`${name};TZID=${tz}`, formatIcsLocalDateTime(fields));
+}
+
+/** An override as its own `VEVENT`: the series with the override on top, never repeating. A moved
+ * start without its own end keeps the series' duration. */
+function overrideVevent(series: StoredEvent, exception: StoredException, now: Date): string {
+  if (exception.cancelled) throw new Error('a cancelled occurrence is an EXDATE, not a VEVENT');
+  const override = exception.override_payload;
+  const durationMs = Date.parse(series.end_utc) - Date.parse(series.start_utc);
+  const startUtc = override.start_utc ?? exception.recurrence_id;
+  const endUtc = override.end_utc ?? new Date(Date.parse(startUtc) + durationMs).toISOString();
+  const ls = eventToVevent(
+    { ...series, ...override, start_utc: startUtc, end_utc: endUtc, rrule: null },
+    now,
+  ).split('\r\n');
+  // Straight after `UID` and any folded continuation of it, in the series' own zone and form.
+  let afterUid = 2;
+  while (ls[afterUid]?.startsWith(' ')) afterUid++;
+  ls.splice(
+    afterUid,
+    0,
+    instantLine('RECURRENCE-ID', exception.recurrence_id, series.tz, series.all_day),
+  );
+  return ls.join('\r\n');
+}
+
+/** One `StoredEvent` as one `VEVENT` — a series master, same as the row it comes from — followed
+ * by one `VEVENT` per override among `exceptions` (#159). */
+export function eventToVevent(
+  event: StoredEvent,
+  now: Date = new Date(),
+  exceptions: StoredException[] = [],
+): string {
   // ADR-009 decision 2: an event that already has a cross-provider uid (an earlier ICS import or
   // #157's Google sync) round-trips with that same identity instead of a fresh one derived from
   // the local row id — ics-import.ts has kept the parsed UID since #157; this is the other half.
@@ -142,18 +183,28 @@ export function eventToVevent(event: StoredEvent, now: Date = new Date()): strin
   // Stored verbatim in RFC 5545 property-value form (packages/core's parser produced it, or an
   // import did) — passthrough, not re-derived.
   if (event.rrule !== null) lines.push(contentLine('RRULE', event.rrule));
+  const own = exceptions.filter((exception) => exception.event_id === event.id);
+  for (const exception of own) {
+    if (exception.cancelled) {
+      lines.push(instantLine('EXDATE', exception.recurrence_id, event.tz, event.all_day));
+    }
+  }
   lines.push(...busyStatusLines(event.busy_status));
   lines.push(...valarmLines(event));
 
   lines.push('END:VEVENT');
-  return lines.join('\r\n');
+  const overrides = own
+    .filter((exception) => !exception.cancelled)
+    .map((exception) => overrideVevent(event, exception, now));
+  return [lines.join('\r\n'), ...overrides].join('\r\n');
 }
 
-/** A whole calendar's events as one `VCALENDAR`. */
+/** A whole calendar's events as one `VCALENDAR`, with their exceptions (#159). */
 export function calendarToIcs(
   calendarName: string,
   events: StoredEvent[],
   now: Date = new Date(),
+  exceptions: StoredException[] = [],
 ): string {
   const lines = [
     'BEGIN:VCALENDAR',
@@ -161,7 +212,7 @@ export function calendarToIcs(
     'PRODID:-//Kairos//Kairos Calendar//EN',
     'CALSCALE:GREGORIAN',
     contentLine('X-WR-CALNAME', escapeIcsText(calendarName)),
-    ...events.map((event) => eventToVevent(event, now)),
+    ...events.map((event) => eventToVevent(event, now, exceptions)),
     'END:VCALENDAR',
   ];
   return lines.join('\r\n') + '\r\n';

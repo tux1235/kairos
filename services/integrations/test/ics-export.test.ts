@@ -178,3 +178,87 @@ describe('calendarToIcs', () => {
     expect(ics).toContain('END:VCALENDAR');
   });
 });
+
+// #159's override half: an `event_exception` exports on its series — a cancellation as EXDATE,
+// an override as its own VEVENT carrying RECURRENCE-ID and the series' UID.
+describe('eventToVevent exceptions (#159)', () => {
+  const series = event({ rrule: 'FREQ=WEEKLY', uid: 'weekly@example.com' });
+
+  it('writes a cancelled occurrence as an EXDATE in the series zone', () => {
+    const ls = lines(
+      eventToVevent(series, NOW, [
+        {
+          id: 'ex-1',
+          event_id: series.id,
+          recurrence_id: '2026-09-17T13:00:00.000Z',
+          cancelled: true,
+          override_payload: null,
+        },
+      ]),
+    );
+    expect(ls).toContain('EXDATE;TZID=Europe/Zagreb:20260917T150000');
+    expect(ls.filter((line) => line === 'BEGIN:VEVENT')).toHaveLength(1);
+  });
+
+  it('writes an all-day cancelled occurrence as a VALUE=DATE EXDATE', () => {
+    const allDay = event({
+      all_day: true,
+      start_utc: '2026-09-09T22:00:00.000Z',
+      end_utc: '2026-09-10T22:00:00.000Z',
+      rrule: 'FREQ=WEEKLY',
+    });
+    const ls = lines(
+      eventToVevent(allDay, NOW, [
+        {
+          id: 'ex-1',
+          event_id: allDay.id,
+          recurrence_id: '2026-09-16T22:00:00.000Z',
+          cancelled: true,
+          override_payload: null,
+        },
+      ]),
+    );
+    expect(ls).toContain('EXDATE;VALUE=DATE:20260917');
+  });
+
+  it('writes an override as a second VEVENT with RECURRENCE-ID, the same UID and no RRULE', () => {
+    const vevents = eventToVevent(series, NOW, [
+      {
+        id: 'ex-2',
+        event_id: series.id,
+        recurrence_id: '2026-09-17T13:00:00.000Z',
+        cancelled: false,
+        override_payload: { title: 'Coffee, later', start_utc: '2026-09-17T15:00:00.000Z' },
+      },
+    ]);
+    const ls = lines(vevents);
+    expect(ls.filter((line) => line === 'BEGIN:VEVENT')).toHaveLength(2);
+    const override = ls.slice(ls.lastIndexOf('BEGIN:VEVENT'));
+    expect(override).toContain('UID:weekly@example.com');
+    expect(override).toContain('RECURRENCE-ID;TZID=Europe/Zagreb:20260917T150000');
+    expect(override).toContain('DTSTART;TZID=Europe/Zagreb:20260917T170000');
+    // The series' own 45 minutes, carried to the moved start.
+    expect(override).toContain('DTEND;TZID=Europe/Zagreb:20260917T174500');
+    expect(override).toContain('SUMMARY:Coffee\\, later');
+    expect(override.some((line) => line.startsWith('RRULE'))).toBe(false);
+  });
+
+  it('puts RECURRENCE-ID after a UID long enough to be folded, not inside it', () => {
+    const longUid = `${'x'.repeat(90)}@example.com`;
+    const ls = lines(
+      eventToVevent({ ...series, uid: longUid }, NOW, [
+        {
+          id: 'ex-3',
+          event_id: series.id,
+          recurrence_id: '2026-09-17T13:00:00.000Z',
+          cancelled: false,
+          override_payload: { title: 'Later' },
+        },
+      ]),
+    );
+    const override = ls.slice(ls.lastIndexOf('BEGIN:VEVENT'));
+    const at = override.findIndex((line) => line.startsWith('RECURRENCE-ID'));
+    expect(override[at - 1]!.startsWith(' ')).toBe(true);
+    expect(override[at + 1]!.startsWith('DTSTART')).toBe(true);
+  });
+});

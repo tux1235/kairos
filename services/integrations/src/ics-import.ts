@@ -21,19 +21,47 @@
  * them — a relative `TRIGGER` duration per alert, `alarm` true if any is `ACTION:AUDIO`. Unlike a
  * bad `VEVENT`, a `TRIGGER` this file cannot parse is dropped, not a reason to skip the event: a
  * reminder is not load-bearing the way `DTSTART` is.
+ *
+ * **Single occurrences (#223, #159):** RFC 5545 marks them two ways, and both come back as
+ * `exceptions` keyed by the series' `UID` rather than as events. An `EXDATE` on a series is a
+ * cancelled occurrence. A `VEVENT` carrying `RECURRENCE-ID` is an override of the series with the
+ * same `UID`, holding only the fields that differ from it (ADR-008 decision 3), or a cancellation
+ * if it says `STATUS:CANCELLED`. One whose series is not in the file is skipped with a reason: it
+ * has nothing to attach to, and importing it as an event is the duplicate #223 was filed for.
  */
 import { zonedToInstant, parseRRule, type ZonedFields } from '@kairos/core';
-import type { EventInput } from '@kairos/db';
+import type { EventInput, EventOverride } from '@kairos/db';
+import { overrideFor, type OverrideField } from './occurrence.js';
 
 export interface SkippedVevent {
   uid: string | null;
   reason: string;
 }
 
+/** One occurrence of the series whose `UID` is `uid` — the caller finds that series' row. */
+export type ImportedException = { uid: string; recurrence_id: string } & (
+  | { cancelled: true; override_payload: null }
+  | { cancelled: false; override_payload: EventOverride }
+);
+
 export interface ImportResult {
   events: EventInput[];
+  exceptions: ImportedException[];
   skipped: SkippedVevent[];
 }
+
+// Everything a VEVENT can carry for one occurrence.
+const OVERRIDE_FIELDS: readonly OverrideField[] = [
+  'title',
+  'tz',
+  'all_day',
+  'location',
+  'notes',
+  'url',
+  'busy_status',
+  'alerts',
+  'alarm',
+];
 
 interface ParsedLine {
   name: string;
@@ -246,7 +274,10 @@ function firstByName(group: ParsedLine[]): Map<string, ParsedLine> {
 export function icsToEvents(ics: string, calendarId: string, defaultTz: string): ImportResult {
   const lines = unfold(ics).map(parseLine);
   const events: EventInput[] = [];
+  const exceptions: ImportedException[] = [];
   const skipped: SkippedVevent[] = [];
+  // RECURRENCE-ID VEVENTs wait until every series in the file has been read.
+  const overrides: { uid: string | null; recurrenceId: string; input: EventInput | null }[] = [];
 
   for (const group of splitVevents(lines)) {
     const { nested: valarms, rest } = splitNestedComponent(group, 'VALARM');
@@ -254,6 +285,15 @@ export function icsToEvents(ics: string, calendarId: string, defaultTz: string):
     const uid = byName.get('UID')?.value ?? null;
 
     try {
+      const recurrenceIdLine = byName.get('RECURRENCE-ID');
+      const recurrenceId = recurrenceIdLine
+        ? new Date(resolveDateTimeProperty(recurrenceIdLine, defaultTz).instantMs).toISOString()
+        : null;
+      if (recurrenceId !== null && byName.get('STATUS')?.value.toUpperCase() === 'CANCELLED') {
+        overrides.push({ uid, recurrenceId, input: null });
+        continue;
+      }
+
       if (byName.has('DURATION')) throw new Error('DURATION is not supported, only DTEND');
 
       const dtstart = byName.get('DTSTART');
@@ -275,7 +315,7 @@ export function icsToEvents(ics: string, calendarId: string, defaultTz: string):
       const url = byName.get('URL');
       const { alerts, alarm } = alertsFromValarms(valarms);
 
-      events.push({
+      const input: EventInput = {
         calendar_id: calendarId,
         title: unescapeIcsText(summary.value),
         start_utc: new Date(start.instantMs).toISOString(),
@@ -296,11 +336,57 @@ export function icsToEvents(ics: string, calendarId: string, defaultTz: string):
         // starts with the calendar's colour and no tags, same as one created by hand.
         colour: null,
         tags: [],
-      });
+      };
+      if (recurrenceId !== null) {
+        overrides.push({ uid, recurrenceId, input });
+        continue;
+      }
+      events.push(input);
+
+      // Every EXDATE line, each possibly a comma-separated list, in the series' own form.
+      const exdates = rest.filter((line) => line.name === 'EXDATE');
+      if (exdates.length > 0 && uid === null) throw new Error('EXDATE on a series with no UID');
+      for (const line of exdates) {
+        for (const value of line.value.split(',')) {
+          const { instantMs } = resolveDateTimeProperty({ ...line, value }, defaultTz);
+          exceptions.push({
+            uid: uid as string,
+            recurrence_id: new Date(instantMs).toISOString(),
+            cancelled: true,
+            override_payload: null,
+          });
+        }
+      }
     } catch (err) {
       skipped.push({ uid, reason: err instanceof Error ? err.message : String(err) });
     }
   }
 
-  return { events, skipped };
+  for (const { uid, recurrenceId, input } of overrides) {
+    const series = events.find((event) => event.uid === uid && event.rrule !== null);
+    if (uid === null || series === undefined) {
+      skipped.push({ uid, reason: 'RECURRENCE-ID without its series in this file' });
+      continue;
+    }
+    if (input === null) {
+      exceptions.push({
+        uid,
+        recurrence_id: recurrenceId,
+        cancelled: true,
+        override_payload: null,
+      });
+      continue;
+    }
+    const override = overrideFor(series, input, recurrenceId, OVERRIDE_FIELDS);
+    if (override !== null) {
+      exceptions.push({
+        uid,
+        recurrence_id: recurrenceId,
+        cancelled: false,
+        override_payload: override,
+      });
+    }
+  }
+
+  return { events, exceptions, skipped };
 }

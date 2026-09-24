@@ -22,7 +22,6 @@ import { instantToZoned, zonedToInstant } from '@kairos/core';
 import { groupByUid, type IdentifiableEvent } from '@kairos/core';
 import type {
   EventInput,
-  EventOverride,
   EventStore,
   ExceptionInput,
   StoredEvent,
@@ -42,6 +41,7 @@ import {
   type GoogleEventDateTime,
   type GoogleEventWrite,
 } from './google-client.js';
+import { overrideFor, type OverrideField } from './occurrence.js';
 
 function pad(value: number, width: number): string {
   return String(value).padStart(width, '0');
@@ -133,7 +133,14 @@ export function mapStoredEventToGoogleWrite(event: StoredEvent): GoogleEventWrit
 
 // The fields an occurrence may carry on its own besides its time (ADR-008's `EventOverride`,
 // less `url`/`alerts`/`alarm`, which Google does not carry per occurrence).
-const OVERRIDE_FIELDS = ['title', 'tz', 'all_day', 'location', 'notes', 'busy_status'] as const;
+const OVERRIDE_FIELDS: readonly OverrideField[] = [
+  'title',
+  'tz',
+  'all_day',
+  'location',
+  'notes',
+  'busy_status',
+];
 
 function instanceRecurrenceId(instance: GoogleEvent, calendarTz: string): string | null {
   if (instance.originalStartTime === undefined) return null;
@@ -164,21 +171,8 @@ export function mapGoogleInstanceToException(
   }
 
   const occurrence = mapGoogleEventToInput(instance, series.calendar_id, calendarTz);
-  const override: EventOverride = {};
-  for (const field of OVERRIDE_FIELDS) {
-    if (occurrence[field] !== series[field])
-      Object.assign(override, { [field]: occurrence[field] });
-  }
-  const startMs = Date.parse(occurrence.start_utc);
-  const seriesDurationMs = Date.parse(series.end_utc) - Date.parse(series.start_utc);
-  if (
-    startMs !== Date.parse(recurrenceId) ||
-    Date.parse(occurrence.end_utc) - startMs !== seriesDurationMs
-  ) {
-    override.start_utc = occurrence.start_utc;
-    override.end_utc = occurrence.end_utc;
-  }
-  if (Object.keys(override).length === 0) return null;
+  const override = overrideFor(series, occurrence, recurrenceId, OVERRIDE_FIELDS);
+  if (override === null) return null;
   return { ...addressing, cancelled: false, override_payload: override };
 }
 
