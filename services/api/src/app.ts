@@ -22,11 +22,13 @@ import {
   calendarToIcs,
   icsToEvents,
   exchangeGoogleCode,
+  fetchIcsFeed,
   getGoogleAuthUrl,
   listGoogleCalendars,
   pullCalendar,
   pushCalendar,
   refreshGoogleAccessToken,
+  refreshIcsFeed,
   revokeGoogleToken,
   type GoogleOAuthConfig,
   type SkippedVevent,
@@ -310,6 +312,29 @@ function validateIcsImportBody(body: unknown): ValidationResult<string> {
     return { ok: false, error: '`ics` is required and must be a non-empty string' };
   }
   return { ok: true, value: b.ics };
+}
+
+// #160: a feed URL is fetched from this server, so only the three schemes a calendar feed is
+// published under — never `file:` or anything else a URL parser accepts.
+function validateSubscriptionBody(body: unknown): ValidationResult<{ url: string; name?: string }> {
+  if (typeof body !== 'object' || body === null) {
+    return { ok: false, error: 'Body must be an object' };
+  }
+  const b = body as Record<string, unknown>;
+  if (typeof b.url !== 'string' || !/^(webcal|https?):\/\/[^\s/]+/i.test(b.url)) {
+    return { ok: false, error: '`url` must be a webcal://, https:// or http:// URL' };
+  }
+  if (b.name !== undefined && (typeof b.name !== 'string' || b.name.trim() === '')) {
+    return { ok: false, error: '`name`, when given, must be a non-empty string' };
+  }
+  return { ok: true, value: { url: b.url, name: b.name?.trim() } };
+}
+
+/** The feed's own `X-WR-CALNAME`, else the host it is served from. */
+function feedName(url: string, ics: string): string {
+  const named = /^X-WR-CALNAME:(.+)$/im.exec(ics)?.[1]?.trim();
+  if (named) return named.replace(/\\([\\;,])/g, '$1');
+  return new URL(url.replace(/^webcal:/i, 'https:')).hostname;
 }
 
 // EventStore only exposes range-bounded queries (services/integrations has no "all events"
@@ -708,6 +733,62 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       }
     },
   );
+
+  // #160: subscribe to a remote ICS feed. The feed is fetched before anything is created, so a
+  // URL that doesn't answer with a calendar leaves no empty calendar behind.
+  app.post<{ Body: unknown }>('/v1/calendars/subscriptions', async (request, reply) => {
+    const store = storeFor(request);
+    if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+
+    const body = validateSubscriptionBody(request.body);
+    if (!body.ok) {
+      return reply
+        .code(400)
+        .send(problem('Invalid subscription', 400, body.error, 'validation_error'));
+    }
+
+    const fetched = await fetchIcsFeed(body.value.url);
+    if (fetched.status !== 'ok' || !/BEGIN:VCALENDAR/i.test(fetched.body ?? '')) {
+      return reply
+        .code(502)
+        .send(
+          problem(
+            'Feed unavailable',
+            502,
+            fetched.status === 'ok'
+              ? 'the response is not an iCalendar feed'
+              : (fetched.message ?? 'the feed could not be fetched'),
+          ),
+        );
+    }
+
+    try {
+      const name = body.value.name ?? feedName(body.value.url, fetched.body ?? '');
+      const calendar = await store.createFeedCalendar({ name, feedUrl: body.value.url });
+      await refreshIcsFeed(
+        {
+          id: calendar.id,
+          name,
+          feed_url: body.value.url,
+          feed_etag: null,
+          feed_last_modified: null,
+          feed_refreshed_at: null,
+          feed_error: null,
+          home_tz: await homeTzFor(request),
+        },
+        store,
+        new Date(),
+        fetched,
+      );
+      return reply.code(201).send({ data: calendar });
+    } catch (err) {
+      app.log.error(
+        `POST /v1/calendars/subscriptions failed (request ${request.id}): ` +
+          (err instanceof Error ? err.message : String(err)),
+      );
+      return reply.code(502).send(problem('Database unavailable', 502));
+    }
+  });
 
   app.get<{ Querystring: { from?: string; to?: string; calendar_id?: string } }>(
     '/v1/events',

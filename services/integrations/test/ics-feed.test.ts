@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { diffIcsFeed, fetchIcsFeed } from '../src/ics-feed.js';
+import { createInMemoryEventStore, seedCalendars } from '@kairos/db';
+import { diffIcsFeed, fetchIcsFeed, refreshIcsFeed } from '../src/ics-feed.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -62,6 +63,43 @@ describe('fetchIcsFeed', () => {
     const result = await fetchIcsFeed('https://example.com/feed.ics');
     expect(result.status).toBe('error');
     expect(result.message).toContain('404');
+  });
+
+  // #160: the server fetches a URL a user chose, so it must never be a way into the machine or
+  // its network (SSRF) — checked on every fetch, not only at subscribe, and on every redirect.
+  it.each([
+    'http://127.0.0.1/feed.ics',
+    'http://localhost/feed.ics',
+    'http://169.254.169.254/latest/meta-data',
+    'http://10.0.0.5/feed.ics',
+    'http://192.168.1.10/feed.ics',
+    'http://[::1]/feed.ics',
+  ])('refuses %s without fetching it', async (url) => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const result = await fetchIcsFeed(url);
+    expect(result).toMatchObject({ status: 'error', message: expect.stringMatching(/public/) });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('follows a redirect, but not one into a private address', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        new Response(null, { status: 301, headers: { location: 'https://8.8.8.8/moved.ics' } }),
+      )
+      .mockResolvedValueOnce(textResponse(200, 'BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n'))
+      .mockResolvedValueOnce(
+        new Response(null, { status: 302, headers: { location: 'http://127.0.0.1/x.ics' } }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+
+    expect((await fetchIcsFeed('https://8.8.4.4/feed.ics')).status).toBe('ok');
+    expect(fetchMock.mock.calls[1]![0]).toBe('https://8.8.8.8/moved.ics');
+
+    const refused = await fetchIcsFeed('https://8.8.4.4/other.ics');
+    expect(refused).toMatchObject({ status: 'error', message: expect.stringMatching(/public/) });
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it('reports a network failure as an error rather than throwing', async () => {
@@ -138,5 +176,152 @@ describe('diffIcsFeed', () => {
     const diff = diffIcsFeed(new Set(), calendar(vevent('a@feed', 'A'), bad), CAL_ID, TZ);
     expect(diff.toCreate).toHaveLength(1);
     expect(diff.skipped).toEqual([{ uid: 'bad@feed', reason: expect.any(String) }]);
+  });
+});
+
+// #160: one refresh of a subscribed feed, end to end against the store.
+describe('refreshIcsFeed', () => {
+  function feedBody(vevents: string[]): string {
+    return ['BEGIN:VCALENDAR', 'VERSION:2.0', ...vevents, 'END:VCALENDAR'].join('\r\n');
+  }
+  /** An all-day VEVENT on `day` (`YYYYMMDD`), ending the next day. */
+  function vevent(uid: string | null, summary: string, day: string, extra: string[] = []): string {
+    const next = new Date(`${day.slice(0, 4)}-${day.slice(4, 6)}-${day.slice(6)}T00:00:00Z`);
+    next.setUTCDate(next.getUTCDate() + 1);
+    return [
+      'BEGIN:VEVENT',
+      ...(uid === null ? [] : [`UID:${uid}`]),
+      `DTSTART;VALUE=DATE:${day}`,
+      `DTEND;VALUE=DATE:${next.toISOString().slice(0, 10).replaceAll('-', '')}`,
+      `SUMMARY:${summary}`,
+      ...extra,
+      'END:VEVENT',
+    ].join('\r\n');
+  }
+
+  async function subscribed() {
+    const store = createInMemoryEventStore(seedCalendars, []);
+    const calendar = await store.createFeedCalendar({
+      name: 'Holidays',
+      feedUrl: 'https://example.com/holidays.ics',
+    });
+    const feed = async () => (await store.listFeedCalendars())[0]!;
+    const titles = async () =>
+      (
+        await store.listEvents({
+          from: '2000-01-01T00:00:00Z',
+          to: '2100-01-01T00:00:00Z',
+          calendarId: calendar.id,
+        })
+      )
+        .map((event) => event.title)
+        .sort();
+    return { store, calendar, feed, titles };
+  }
+
+  const NOW = new Date('2026-09-24T08:00:00.000Z');
+
+  it('mirrors the feed on the first refresh and records its validators', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          textResponse(
+            200,
+            feedBody([
+              vevent('a@feed', 'Autumn break', '20261102'),
+              vevent('w@feed', 'Weekly assembly', '20261005', [
+                'RRULE:FREQ=WEEKLY',
+                'EXDATE;VALUE=DATE:20261012',
+              ]),
+            ]),
+            { etag: '"v1"' },
+          ),
+        ),
+    );
+    const { store, feed, titles } = await subscribed();
+
+    const summary = await refreshIcsFeed(await feed(), store, NOW);
+    expect(summary).toMatchObject({ status: 'ok', created: 2, exceptions: 1 });
+    expect(await titles()).toEqual(['Autumn break', 'Weekly assembly']);
+    expect(await feed()).toMatchObject({
+      feed_etag: '"v1"',
+      feed_error: null,
+      feed_refreshed_at: NOW.toISOString(),
+    });
+  });
+
+  it('updates, deletes and never duplicates across refreshes — a UID-less event included', async () => {
+    const first = feedBody([
+      vevent('a@feed', 'Autumn break', '20261102'),
+      vevent('b@feed', 'Sports day', '20261010'),
+      vevent(null, 'No UID', '20261020'),
+    ]);
+    const second = feedBody([
+      vevent('a@feed', 'Autumn break (moved)', '20261103'),
+      vevent(null, 'No UID', '20261020'),
+    ]);
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(textResponse(200, first))
+        .mockResolvedValueOnce(textResponse(200, second)),
+    );
+    const { store, feed, titles } = await subscribed();
+
+    await refreshIcsFeed(await feed(), store, NOW);
+    const summary = await refreshIcsFeed(await feed(), store, NOW);
+    // b@feed goes; the UID-less row is replaced (deleted and created), never kept twice.
+    expect(summary).toMatchObject({ status: 'ok', updated: 1, deleted: 2, created: 1 });
+    expect(await titles()).toEqual(['Autumn break (moved)', 'No UID']);
+  });
+
+  it('changes nothing on a 304 and sends the stored validators', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        textResponse(200, feedBody([vevent('a@feed', 'Autumn break', '20261102')]), {
+          etag: '"v1"',
+        }),
+      )
+      .mockResolvedValueOnce(new Response(null, { status: 304 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const { store, feed, titles } = await subscribed();
+
+    await refreshIcsFeed(await feed(), store, NOW);
+    const summary = await refreshIcsFeed(await feed(), store, NOW);
+    expect(summary.status).toBe('not_modified');
+    const [, init] = fetchMock.mock.calls[1] as [string, RequestInit];
+    expect((init.headers as Record<string, string>)['if-none-match']).toBe('"v1"');
+    expect(await titles()).toEqual(['Autumn break']);
+  });
+
+  it('keeps the last good events and records the failure when the feed breaks', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          textResponse(200, feedBody([vevent('a@feed', 'Autumn break', '20261102')]), {
+            etag: '"v1"',
+          }),
+        )
+        .mockResolvedValueOnce(textResponse(404, 'gone'))
+        .mockResolvedValueOnce(textResponse(200, '<html>Not a calendar</html>')),
+    );
+    const { store, feed, titles } = await subscribed();
+    await refreshIcsFeed(await feed(), store, NOW);
+
+    expect((await refreshIcsFeed(await feed(), store, NOW)).status).toBe('error');
+    expect(await feed()).toMatchObject({
+      feed_error: expect.stringMatching(/404/),
+      feed_etag: '"v1"',
+    });
+
+    expect((await refreshIcsFeed(await feed(), store, NOW)).status).toBe('error');
+    expect((await feed()).feed_error).toMatch(/not an iCalendar/);
+    expect(await titles()).toEqual(['Autumn break']);
   });
 });

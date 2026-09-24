@@ -19,7 +19,7 @@ const SYNC_CONFLICT_COLUMNS = 'id, event_id, account_connection_id, reason, occu
  * authority; this just needs *a* value to put in the insert for that check to compare against.
  * An unverified decode is safe here the same way the fake PostgREST test double's is (see its own
  * comment): a wrong or spoofed `sub` only ever produces a rejected insert, never a written row. */
-function subjectFromToken(accessToken: string): string | undefined {
+export function subjectFromToken(accessToken: string): string | undefined {
   try {
     const payload = accessToken.split('.')[1];
     if (!payload) return undefined;

@@ -91,6 +91,30 @@ export type StoredException = ExceptionInput & {
   updated_at?: string;
 };
 
+/** A calendar mirrored from a remote ICS feed (0011, #160) and its refresh state. */
+export interface FeedCalendar {
+  id: string;
+  name: string;
+  feed_url: string;
+  feed_etag: string | null;
+  feed_last_modified: string | null;
+  /** The last refresh attempt, successful or not — what the refresh loop schedules from. */
+  feed_refreshed_at: string | null;
+  /** The last attempt's failure; `null` after a success. Replicates for the client to surface. */
+  feed_error: string | null;
+  /** The owner's `home_tz`: resolves a feed's all-day and floating-time events, the same answer
+   * a file import gives (`icsToEvents`' `defaultTz`), on every refresh rather than only the first. */
+  home_tz: string;
+}
+
+/** One refresh's outcome. A failure leaves `etag`/`lastModified` out, keeping the last good ones. */
+export interface FeedRefresh {
+  etag?: string | null;
+  lastModified?: string | null;
+  error: string | null;
+  refreshedAt: string;
+}
+
 export interface EventRange {
   /** UTC instant, inclusive. */
   from: string;
@@ -131,6 +155,11 @@ export interface EventStore {
   /** Creates or replaces the one row for `(event_id, recurrence_id)`. */
   upsertException(input: ExceptionInput): Promise<EventResult<StoredException>>;
   deleteException(id: string): Promise<EventResult<void>>;
+  /** #160: a new read-only `ics` calendar owned by the caller. */
+  createFeedCalendar(input: { name: string; feedUrl: string }): Promise<SeedCalendar>;
+  /** Every feed calendar the caller can see — every user's under the service role (the sweep). */
+  listFeedCalendars(): Promise<FeedCalendar[]>;
+  recordFeedRefresh(calendarId: string, refresh: FeedRefresh): Promise<void>;
 }
 
 /** A series master's own end never bounds it — recurrence is expanded client-side (FR-5). */

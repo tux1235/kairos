@@ -352,3 +352,24 @@ describe('event_exception provider addressing and push tracking (0010, #205)', (
     expect(sql).toMatch(/where provider_event_id is not null/);
   });
 });
+
+describe('ICS feed subscription (0011, #160)', () => {
+  const sql = read('0011_ics_feed_subscription.sql').toLowerCase();
+
+  it("widens calendar.source to 'ics', keeping every existing value", () => {
+    expect(sql).toMatch(/drop constraint calendar_source_check;/);
+    expect(sql).toMatch(/check \(source in \('local', 'google', 'microsoft', 'caldav', 'ics'\)\)/);
+  });
+
+  it('adds the feed URL and its conditional-GET and failure state, all nullable', () => {
+    expect(sql).toMatch(/add column feed_url\s+text,/);
+    expect(sql).toMatch(/add column feed_etag\s+text,/);
+    expect(sql).toMatch(/add column feed_last_modified text,/);
+    expect(sql).toMatch(/add column feed_refreshed_at\s+timestamptz,/);
+    expect(sql).toMatch(/add column feed_error\s+text;/);
+  });
+
+  it('has a URL exactly when the calendar is a feed', () => {
+    expect(sql).toMatch(/check \(\(source = 'ics'\) = \(feed_url is not null\)\)/);
+  });
+});

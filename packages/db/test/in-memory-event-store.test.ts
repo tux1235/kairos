@@ -206,3 +206,47 @@ describe('createInMemoryEventStore exceptions (#205)', () => {
     expect(await store.listExceptions([eventId])).toEqual([]);
   });
 });
+
+describe('createInMemoryEventStore feed calendars (#160)', () => {
+  it('creates a read-only ics calendar that events can be written to, and records refreshes', async () => {
+    const store = createInMemoryEventStore(seedCalendars, []);
+    const calendar = await store.createFeedCalendar({
+      name: 'Holidays',
+      feedUrl: 'webcal://example.com/holidays.ics',
+    });
+    expect(calendar).toMatchObject({ name: 'Holidays', source: 'ics', writable: false });
+    expect((await store.listCalendars()).map((c) => c.id)).toContain(calendar.id);
+    expect((await store.createEvent(draft({ calendar_id: calendar.id }))).ok).toBe(true);
+
+    await store.recordFeedRefresh(calendar.id, {
+      etag: '"v1"',
+      lastModified: 'Wed, 23 Sep 2026 10:00:00 GMT',
+      error: null,
+      refreshedAt: '2026-09-24T08:00:00.000Z',
+    });
+    await store.recordFeedRefresh(calendar.id, {
+      error: '503 Service Unavailable',
+      refreshedAt: '2026-09-24T08:15:00.000Z',
+    });
+    expect(await store.listFeedCalendars()).toEqual([
+      {
+        id: calendar.id,
+        name: 'Holidays',
+        feed_url: 'webcal://example.com/holidays.ics',
+        // A failed refresh keeps the last good validators; only the error and the time change.
+        feed_etag: '"v1"',
+        feed_last_modified: 'Wed, 23 Sep 2026 10:00:00 GMT',
+        feed_refreshed_at: '2026-09-24T08:15:00.000Z',
+        feed_error: '503 Service Unavailable',
+        home_tz: 'UTC',
+      },
+    ]);
+  });
+
+  it('does not leak a feed calendar into another store built from the same seed', async () => {
+    const first = createInMemoryEventStore(seedCalendars, []);
+    await first.createFeedCalendar({ name: 'Feed', feedUrl: 'https://example.com/a.ics' });
+    const second = createInMemoryEventStore(seedCalendars, []);
+    expect(await second.listCalendars()).toHaveLength(seedCalendars.length);
+  });
+});

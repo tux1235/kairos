@@ -15,7 +15,10 @@ const connectionStoreMock = {
   upsertGoogleCalendars: vi.fn().mockResolvedValue([]),
   pruneProviderCalendars: vi.fn().mockResolvedValue(0),
 };
-const eventStoreMock = { listEvents: vi.fn().mockResolvedValue([]) };
+const eventStoreMock = {
+  listEvents: vi.fn().mockResolvedValue([]),
+  listFeedCalendars: vi.fn().mockResolvedValue([]),
+};
 
 vi.mock('@kairos/db', async (importOriginal) => {
   const actual = await importOriginal<typeof KairosDb>();
@@ -41,6 +44,7 @@ const pushCalendarMock = vi
   .mockResolvedValue({ pushed: 0, providerWon: 0, skippedReadOnly: 0, failed: 0 });
 const refreshGoogleAccessTokenMock = vi.fn();
 const listGoogleCalendarsMock = vi.fn().mockResolvedValue([]);
+const refreshIcsFeedMock = vi.fn().mockResolvedValue({ status: 'ok' });
 
 vi.mock('@kairos/integrations', async (importOriginal) => {
   const actual = await importOriginal<typeof KairosIntegrations>();
@@ -50,10 +54,12 @@ vi.mock('@kairos/integrations', async (importOriginal) => {
     pushCalendar: pushCalendarMock,
     refreshGoogleAccessToken: refreshGoogleAccessTokenMock,
     listGoogleCalendars: listGoogleCalendarsMock,
+    refreshIcsFeed: refreshIcsFeedMock,
   };
 });
 
-const { runSyncSweep, DISCOVERY_INTERVAL_MS } = await import('../src/sync-loop.js');
+const { runSyncSweep, DISCOVERY_INTERVAL_MS, FEED_REFRESH_INTERVAL_MS } =
+  await import('../src/sync-loop.js');
 // A dynamic import, not a static one: `@kairos/integrations` is mocked above, and a static
 // import of it here would force that module (and the `pullCalendarMock` etc. its factory
 // closes over) to evaluate before those `const`s are initialised — a TDZ error, not a mocking
@@ -300,6 +306,50 @@ describe('runSyncSweep', () => {
       await runSyncSweep(options, discoveredAt, 1_000_000 + DISCOVERY_INTERVAL_MS);
 
       expect(listGoogleCalendarsMock).toHaveBeenCalledTimes(2);
+    });
+  });
+
+  // #160: subscribed feeds refresh on the same sweep, each about every 15 minutes, scheduled from
+  // `feed_refreshed_at` in the database rather than process memory.
+  describe('ICS feeds (#160)', () => {
+    const NOW = Date.parse('2026-09-24T08:00:00.000Z');
+    const feed = (id: string, refreshedAt: string | null) => ({
+      id,
+      name: id,
+      feed_url: `https://example.com/${id}.ics`,
+      feed_etag: null,
+      feed_last_modified: null,
+      feed_refreshed_at: refreshedAt,
+      feed_error: null,
+      home_tz: 'Europe/Zagreb',
+    });
+
+    it('refreshes a feed never refreshed or refreshed long enough ago, and skips a fresh one', async () => {
+      connectionStoreMock.listActiveGoogleConnections.mockResolvedValue([]);
+      eventStoreMock.listFeedCalendars.mockResolvedValue([
+        feed('never', null),
+        feed('stale', new Date(NOW - FEED_REFRESH_INTERVAL_MS).toISOString()),
+        feed('fresh', new Date(NOW - 60_000).toISOString()),
+      ]);
+
+      await runSyncSweep(options, new Map(), NOW);
+
+      expect(refreshIcsFeedMock.mock.calls.map(([f]) => (f as { id: string }).id)).toEqual([
+        'never',
+        'stale',
+      ]);
+    });
+
+    it("one feed's failure does not stop the next", async () => {
+      connectionStoreMock.listActiveGoogleConnections.mockResolvedValue([]);
+      eventStoreMock.listFeedCalendars.mockResolvedValue([feed('a', null), feed('b', null)]);
+      refreshIcsFeedMock.mockRejectedValueOnce(new Error('database blip'));
+      const onError = vi.fn();
+
+      await runSyncSweep({ ...options, onError }, new Map(), NOW);
+
+      expect(refreshIcsFeedMock).toHaveBeenCalledTimes(2);
+      expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: 'database blip' }));
     });
   });
 });

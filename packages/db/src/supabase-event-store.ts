@@ -4,13 +4,18 @@ import {
   overlapsRange,
   type EventInput,
   type EventStore,
+  type FeedCalendar,
   type StoredEvent,
   type StoredException,
 } from './event-store.js';
+import { subjectFromToken } from './supabase-connection-store.js';
 
 const CALENDAR_COLUMNS = 'id, owner_id, source, name, colour, visible, writable';
 const EVENT_COLUMNS =
   'id, calendar_id, title, start_utc, end_utc, tz, all_day, rrule, location, notes, url, busy_status, alerts, alarm, colour, tags, uid, etag, provider_event_id, updated_at';
+
+const FEED_COLUMNS =
+  'id, owner_id, name, feed_url, feed_etag, feed_last_modified, feed_refreshed_at, feed_error';
 
 const EXCEPTION_COLUMNS =
   'id, event_id, recurrence_id, cancelled, override_payload, provider_event_id, etag, updated_at';
@@ -149,6 +154,55 @@ export function createSupabaseEventStore(
       if (error) throw new Error(error.message);
       if (!data || data.length === 0) return { ok: false, error: 'not_found' };
       return { ok: true, value: undefined };
+    },
+
+    async createFeedCalendar({ name, feedUrl }) {
+      const { data, error } = await client
+        .from('calendar')
+        .insert({
+          owner_id: subjectFromToken(accessToken),
+          source: 'ics',
+          name,
+          writable: false,
+          feed_url: feedUrl,
+        })
+        .select(CALENDAR_COLUMNS)
+        .single();
+      if (error) throw new Error(error.message);
+      return data as SeedCalendar;
+    },
+
+    async listFeedCalendars() {
+      const { data, error } = await client
+        .from('calendar')
+        .select(FEED_COLUMNS)
+        .eq('source', 'ics');
+      if (error) throw new Error(error.message);
+      const rows = (data ?? []) as (Omit<FeedCalendar, 'home_tz'> & { owner_id: string })[];
+      if (rows.length === 0) return [];
+      const { data: owners, error: ownersError } = await client
+        .from('app_user')
+        .select('id, home_tz')
+        .in('id', [...new Set(rows.map((row) => row.owner_id))]);
+      if (ownersError) throw new Error(ownersError.message);
+      const zones = new Map(
+        ((owners ?? []) as { id: string; home_tz: string }[]).map((o) => [o.id, o.home_tz]),
+      );
+      return rows.map(({ owner_id: ownerId, ...row }) => ({
+        ...row,
+        home_tz: zones.get(ownerId) ?? 'UTC',
+      }));
+    },
+
+    async recordFeedRefresh(calendarId, refresh) {
+      const patch: Record<string, unknown> = {
+        feed_error: refresh.error,
+        feed_refreshed_at: refresh.refreshedAt,
+      };
+      if (refresh.etag !== undefined) patch.feed_etag = refresh.etag;
+      if (refresh.lastModified !== undefined) patch.feed_last_modified = refresh.lastModified;
+      const { error } = await client.from('calendar').update(patch).eq('id', calendarId);
+      if (error) throw new Error(error.message);
     },
   };
 }

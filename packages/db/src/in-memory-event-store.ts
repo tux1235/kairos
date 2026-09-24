@@ -5,6 +5,7 @@ import {
   type EventInput,
   type EventStore,
   type ExceptionInput,
+  type FeedCalendar,
   type StoredEvent,
   type StoredException,
 } from './event-store.js';
@@ -37,7 +38,10 @@ export function createInMemoryEventStore(
   events: SeedEvent[],
   now: () => Date = () => new Date(),
 ): EventStore {
-  const calendarIds = new Set(calendars.map((calendar) => calendar.id));
+  // A copy: `createFeedCalendar` adds to it, and the seed array is shared module state.
+  const calendarList = [...calendars];
+  const calendarIds = new Set(calendarList.map((calendar) => calendar.id));
+  const feeds = new Map<string, FeedCalendar>();
   const store = new Map<string, StoredEvent>(
     events.map((event) => [
       event.id,
@@ -61,7 +65,7 @@ export function createInMemoryEventStore(
 
   return {
     async listCalendars() {
-      return calendars;
+      return calendarList;
     },
 
     async listEvents({ from, to, calendarId }) {
@@ -127,6 +131,45 @@ export function createInMemoryEventStore(
     async deleteException(id) {
       if (!exceptions.delete(id)) return { ok: false, error: 'not_found' };
       return { ok: true, value: undefined };
+    },
+
+    async createFeedCalendar({ name, feedUrl }) {
+      const calendar: SeedCalendar = {
+        id: randomUUID(),
+        owner_id: calendarList[0]?.owner_id ?? 'dev-user',
+        source: 'ics',
+        name,
+        colour: '#3B82F6',
+        visible: true,
+        writable: false,
+      };
+      calendarList.push(calendar);
+      calendarIds.add(calendar.id);
+      feeds.set(calendar.id, {
+        id: calendar.id,
+        name,
+        feed_url: feedUrl,
+        feed_etag: null,
+        feed_last_modified: null,
+        feed_refreshed_at: null,
+        feed_error: null,
+        // The dev store has no profile to read one from.
+        home_tz: 'UTC',
+      });
+      return calendar;
+    },
+
+    async listFeedCalendars() {
+      return [...feeds.values()];
+    },
+
+    async recordFeedRefresh(calendarId, refresh) {
+      const feed = feeds.get(calendarId);
+      if (!feed) return;
+      if (refresh.etag !== undefined) feed.feed_etag = refresh.etag;
+      if (refresh.lastModified !== undefined) feed.feed_last_modified = refresh.lastModified;
+      feed.feed_error = refresh.error;
+      feed.feed_refreshed_at = refresh.refreshedAt;
     },
   };
 }
