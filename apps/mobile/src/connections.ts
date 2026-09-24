@@ -87,7 +87,7 @@ export async function startGoogleConnection(
 /**
  * Why an account action did not work, as far as the wire lets us tell (#251).
  *
- * These four exist because they have **different ways out**, not to enumerate failures: only
+ * These five exist because they have **different ways out**, not to enumerate failures: only
  * `unreachable` is the one "try again in a moment" is right about.
  */
 export type FailureCause =
@@ -95,7 +95,12 @@ export type FailureCause =
   | 'unreachable'
   /** The server has no such connection any more (404). Connecting again is the way back. */
   | 'gone'
-  /** This server cannot talk to Google at all. Nothing the person does on this screen helps. */
+  /**
+   * The stored credentials are unusable — the provider rejected the grant, or they no longer
+   * decrypt (`code: reauth_required`, #257). Only reconnecting the account helps.
+   */
+  | 'reauth'
+  /** This server cannot talk to the provider at all. Nothing the person does here helps. */
   | 'not-configured'
   /** The server answered and refused. Not a blip, but not a cause we can name either. */
   | 'refused';
@@ -133,7 +138,7 @@ async function send(path: string, token: string, method: string): Promise<Action
 
   // A failure body is not guaranteed to be the problem shape: `204`/empty, or a proxy's own HTML
   // in front of a server that never answered. Neither is a reason to lose the failure itself.
-  let problem: { title?: unknown; detail?: unknown } = {};
+  let problem: { title?: unknown; detail?: unknown; code?: unknown } = {};
   try {
     problem = (await response.json()) as typeof problem;
   } catch {
@@ -141,7 +146,8 @@ async function send(path: string, token: string, method: string): Promise<Action
   }
   const title = typeof problem.title === 'string' ? problem.title : null;
   const detail = typeof problem.detail === 'string' ? problem.detail : null;
-  return { ok: false, cause: causeOf(response.status, title), detail };
+  const code = typeof problem.code === 'string' ? problem.code : null;
+  return { ok: false, cause: causeOf(response.status, title, code), detail };
 }
 
 /**
@@ -152,10 +158,11 @@ async function send(path: string, token: string, method: string): Promise<Action
  * **Nothing here tries to read the cause out of `detail`.** A wrong `KAIROS_TOKEN_ENCRYPTION_KEY`
  * surfaces as OpenSSL's "unable to authenticate data", and pinning Kairos's copy to that string
  * would couple this file to Node's crypto internals. Telling a credentials failure from a
- * transient one is the server's to say — #257 asks Dev B for a `code` on the problem.
+ * transient one is the server's to say, and since #257 it does: `code: reauth_required`.
  */
-function causeOf(status: number, title: string | null): FailureCause {
+function causeOf(status: number, title: string | null, code: string | null): FailureCause {
   if (status === 404) return 'gone';
+  if (code === 'reauth_required') return 'reauth';
   if (title !== null && title.endsWith('is not configured')) return 'not-configured';
   return 'refused';
 }

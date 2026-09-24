@@ -283,10 +283,44 @@ describe('Settings → Accounts', () => {
 
     await act(async () => fireEvent.click(button('Sync maya@gmail.com now')));
 
-    expect(screen.getByText(/Google has signed maya@gmail.com out/)).toBeTruthy();
+    expect(screen.getByText(/Kairos can’t sign in to maya@gmail.com any more/)).toBeTruthy();
     expect(screen.queryByText(/Try again in a moment/)).toBeNull();
     // And the row itself offers the way out the sentence names.
     expect(button('Reconnect maya@gmail.com')).toBeTruthy();
+  });
+
+  // #257: the failure's own `code` names the cause, so the sentence does not depend on the list
+  // having been re-read with the server's verdict on it.
+  it('points at reconnecting when the failure itself says only that helps (#257)', async () => {
+    server.connections = [GOOGLE];
+    server.syncStatus = 502;
+    server.syncBody = {
+      title: 'Sync failed',
+      status: 502,
+      code: 'reauth_required',
+      detail: 'unable to authenticate data',
+    };
+    await renderAccounts();
+
+    await act(async () => fireEvent.click(button('Sync maya@gmail.com now')));
+
+    expect(
+      screen.getByText(
+        'Kairos can’t sign in to maya@gmail.com any more. Reconnect it to start syncing again.',
+      ),
+    ).toBeTruthy();
+  });
+
+  // #158: an account is not always Google's, and a server-side sentence must not say it is.
+  it('names the account’s own provider when that provider is not configured', async () => {
+    server.connections = [{ ...GOOGLE, provider: 'microsoft', account_email: 'maya@outlook.com' }];
+    server.syncStatus = 502;
+    server.syncBody = { title: 'Microsoft is not configured', status: 502 };
+    await renderAccounts();
+
+    await act(async () => fireEvent.click(button('Sync maya@outlook.com now')));
+
+    expect(screen.getByText(/can’t sync with Outlook/)).toBeTruthy();
   });
 
   it('names a server that cannot sync Google at all, rather than blaming the account', async () => {
