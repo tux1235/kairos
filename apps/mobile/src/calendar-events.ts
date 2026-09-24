@@ -221,7 +221,7 @@ export function useCalendarEvents(): CalendarStore {
       // `defaultCalendarId` is null until the calendar row replicates down, a second or two after
       // a first sign-in. The account's own id is that same value (`ensureDefaultCalendar` derives
       // it), so creating an event in that window works rather than failing on a race.
-      setCalendarId((await defaultCalendarId(db)) ?? userId);
+      setCalendarId((await defaultCalendarId(db, userId)) ?? userId);
       // What a provider overwrote since the reader was last told (#210, NFR-9, SSD §6.6). Read
       // on this pass rather than in a subscription of its own because a win's sentence names an
       // event, and this is the pass that has just re-read the events — a separate watcher would

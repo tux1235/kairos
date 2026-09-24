@@ -415,17 +415,23 @@ export async function updateSyncedCalendar(
  * has replicated.
  *
  * `event.calendar_id` is `NOT NULL` in `0001_init.sql`, so a create always needs one. Since #236
- * the editor can choose, and this is only the opening value: **the first calendar Settings
- * lists**, which is `readCalendars`' own `ORDER BY name, id`. It was `ORDER BY id` — the lowest
- * uuid, which is arbitrary and matched nothing the reader could see.
+ * the editor can choose, and this is only the opening value: **the account's own calendar**
+ * (`ownId`, the id `ensureDefaultCalendar` gives it) when it is there, and otherwise the first
+ * calendar Settings lists, which is `readCalendars`' own `ORDER BY name, id`. Name order alone
+ * let a connected account take over: Outlook's `Calendar` sorts before `Personal`, and every new
+ * event went to Microsoft (#295).
  *
  * A read-only calendar is skipped: a mirrored Google calendar with `writable = false` refuses
  * the event at the provider, and defaulting into one would fail the first push with nothing on
  * screen having said so.
  */
-export async function defaultCalendarId(db: AbstractPowerSyncDatabase): Promise<string | null> {
+export async function defaultCalendarId(
+  db: AbstractPowerSyncDatabase,
+  ownId: string | null = null,
+): Promise<string | null> {
   const row = await db.getOptional<{ id: string }>(
-    'SELECT id FROM calendar WHERE writable IS NULL OR writable != 0 ORDER BY name, id LIMIT 1',
+    'SELECT id FROM calendar WHERE writable IS NULL OR writable != 0 ORDER BY id = ? DESC, name, id LIMIT 1',
+    [ownId],
   );
   return row?.id ?? null;
 }

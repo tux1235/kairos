@@ -780,6 +780,17 @@ describe('which calendar a new event belongs to', () => {
     await expect(defaultCalendarId(db)).resolves.toBe('c2');
   });
 
+  it('is the account’s own calendar when it is there, whatever sorts first by name (#295)', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    await db.execute('UPDATE calendar SET name = ? WHERE id = ?', ['Personal', 'c1']);
+    await seedCalendar('c2', '#10B981');
+    // Outlook's own calendar is called `Calendar`, which sorts before `Personal`: connecting
+    // Outlook sent every new event there.
+    await db.execute('UPDATE calendar SET name = ? WHERE id = ?', ['Calendar', 'c2']);
+
+    await expect(defaultCalendarId(db, 'c1')).resolves.toBe('c1');
+  });
+
   it('skips a calendar the provider will not let us write to (#236)', async () => {
     await seedCalendar('c1', '#3B82F6');
     await db.execute('UPDATE calendar SET name = ?, writable = 0 WHERE id = ?', ['Admin', 'c1']);
