@@ -356,7 +356,11 @@ describe('icsToEvents', () => {
   });
 
   it('imports nothing from a calendar with no VEVENTs', () => {
-    expect(icsToEvents(vcalendar([]), CAL, TZ)).toEqual({ events: [], skipped: [] });
+    expect(icsToEvents(vcalendar([]), CAL, TZ)).toEqual({
+      events: [],
+      exceptions: [],
+      skipped: [],
+    });
   });
 
   it('round-trips a whole calendar through calendarToIcs and back', () => {
@@ -386,5 +390,150 @@ describe('icsToEvents', () => {
       })),
     );
     expect(events.map((e) => e.uid)).toEqual(originals.map((o) => `${o.id}@kairos.app`));
+  });
+});
+
+// #223 / #159's override half: RFC 5545's two single-occurrence markers. EXDATE on a series is a
+// cancelled occurrence; a VEVENT carrying RECURRENCE-ID is that occurrence's override, keyed by
+// the series' UID — never a standalone event.
+describe('icsToEvents single-occurrence markers (#223)', () => {
+  const series = [
+    'BEGIN:VEVENT',
+    'UID:weekly@example.com',
+    'DTSTART;TZID=Europe/Zagreb:20260917T090000',
+    'DTEND;TZID=Europe/Zagreb:20260917T093000',
+    'SUMMARY:Standup',
+    'LOCATION:Room 1',
+    'RRULE:FREQ=WEEKLY',
+    'EXDATE;TZID=Europe/Zagreb:20261001T090000,20261008T090000',
+    'EXDATE;TZID=Europe/Zagreb:20261015T090000',
+    'END:VEVENT',
+  ];
+  const moved = [
+    'BEGIN:VEVENT',
+    'UID:weekly@example.com',
+    'RECURRENCE-ID;TZID=Europe/Zagreb:20260924T090000',
+    'DTSTART;TZID=Europe/Zagreb:20260924T110000',
+    'DTEND;TZID=Europe/Zagreb:20260924T113000',
+    'SUMMARY:Standup (moved)',
+    'LOCATION:Room 1',
+    'END:VEVENT',
+  ];
+
+  it('reads every EXDATE, across lines and comma lists, as a cancelled occurrence', () => {
+    const { events, exceptions } = icsToEvents(vcalendar(series), CAL, TZ);
+    expect(events).toHaveLength(1);
+    expect(exceptions).toEqual([
+      {
+        uid: 'weekly@example.com',
+        recurrence_id: '2026-10-01T07:00:00.000Z',
+        cancelled: true,
+        override_payload: null,
+      },
+      {
+        uid: 'weekly@example.com',
+        recurrence_id: '2026-10-08T07:00:00.000Z',
+        cancelled: true,
+        override_payload: null,
+      },
+      {
+        uid: 'weekly@example.com',
+        recurrence_id: '2026-10-15T07:00:00.000Z',
+        cancelled: true,
+        override_payload: null,
+      },
+    ]);
+  });
+
+  it('reads a RECURRENCE-ID VEVENT as an override on its series, not as a new event', () => {
+    const { events, exceptions, skipped } = icsToEvents(vcalendar([...series, ...moved]), CAL, TZ);
+    expect(skipped).toEqual([]);
+    expect(events).toHaveLength(1);
+    expect(exceptions).toContainEqual({
+      uid: 'weekly@example.com',
+      recurrence_id: '2026-09-24T07:00:00.000Z',
+      cancelled: false,
+      // Only what differs from the series — LOCATION is inherited.
+      override_payload: {
+        title: 'Standup (moved)',
+        start_utc: '2026-09-24T09:00:00.000Z',
+        end_utc: '2026-09-24T09:30:00.000Z',
+      },
+    });
+  });
+
+  it('reads a cancelled RECURRENCE-ID VEVENT as a cancellation', () => {
+    const cancelled = moved.map((line) =>
+      line === 'SUMMARY:Standup (moved)' ? 'STATUS:CANCELLED\r\nSUMMARY:Standup' : line,
+    );
+    const { exceptions } = icsToEvents(
+      vcalendar([...series.slice(0, 7), 'END:VEVENT', ...cancelled]),
+      CAL,
+      TZ,
+    );
+    expect(exceptions).toEqual([
+      {
+        uid: 'weekly@example.com',
+        recurrence_id: '2026-09-24T07:00:00.000Z',
+        cancelled: true,
+        override_payload: null,
+      },
+    ]);
+  });
+
+  it('skips a RECURRENCE-ID VEVENT whose series is not in the file, and says why', () => {
+    const { events, exceptions, skipped } = icsToEvents(vcalendar(moved), CAL, TZ);
+    expect(events).toEqual([]);
+    expect(exceptions).toEqual([]);
+    expect(skipped).toEqual([
+      { uid: 'weekly@example.com', reason: expect.stringMatching(/series/) },
+    ]);
+  });
+
+  it('round-trips a series with a cancelled and a moved occurrence through export and back', () => {
+    const master = storedEvent({
+      title: 'Standup',
+      start_utc: '2026-09-17T07:00:00.000Z',
+      end_utc: '2026-09-17T07:30:00.000Z',
+      rrule: 'FREQ=WEEKLY',
+      uid: 'weekly@example.com',
+    });
+    const ics = calendarToIcs('Work', [master], NOW, [
+      {
+        id: 'ex-1',
+        event_id: master.id,
+        recurrence_id: '2026-10-01T07:00:00.000Z',
+        cancelled: true,
+        override_payload: null,
+      },
+      {
+        id: 'ex-2',
+        event_id: master.id,
+        recurrence_id: '2026-09-24T07:00:00.000Z',
+        cancelled: false,
+        override_payload: { title: 'Moved', start_utc: '2026-09-24T09:00:00.000Z' },
+      },
+    ]);
+    const { events, exceptions, skipped } = icsToEvents(ics, CAL, TZ);
+    expect(skipped).toEqual([]);
+    expect(events).toHaveLength(1);
+    expect(exceptions).toEqual([
+      {
+        uid: 'weekly@example.com',
+        recurrence_id: '2026-10-01T07:00:00.000Z',
+        cancelled: true,
+        override_payload: null,
+      },
+      {
+        uid: 'weekly@example.com',
+        recurrence_id: '2026-09-24T07:00:00.000Z',
+        cancelled: false,
+        override_payload: {
+          title: 'Moved',
+          start_utc: '2026-09-24T09:00:00.000Z',
+          end_utc: '2026-09-24T09:30:00.000Z',
+        },
+      },
+    ]);
   });
 });

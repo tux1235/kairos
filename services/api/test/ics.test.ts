@@ -194,6 +194,64 @@ describe('export/import round-trip', () => {
   });
 });
 
+// #223: a real Google/Outlook export with a moved and a cancelled meeting, imported twice.
+describe('single occurrences and re-import (#223, #159)', () => {
+  const ics = vcalendar([
+    [
+      'BEGIN:VEVENT',
+      'UID:series-223@example.com',
+      'DTSTART;TZID=Europe/Zagreb:20261105T090000',
+      'DTEND;TZID=Europe/Zagreb:20261105T093000',
+      'SUMMARY:Weekly 223',
+      'RRULE:FREQ=WEEKLY',
+      'EXDATE;TZID=Europe/Zagreb:20261119T090000',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:series-223@example.com',
+      'RECURRENCE-ID;TZID=Europe/Zagreb:20261112T090000',
+      'DTSTART;TZID=Europe/Zagreb:20261112T140000',
+      'DTEND;TZID=Europe/Zagreb:20261112T143000',
+      'SUMMARY:Weekly 223',
+      'END:VEVENT',
+    ].join('\r\n'),
+  ]);
+
+  async function importIt() {
+    return app.inject({ method: 'POST', url: `/v1/calendars/${work}/import`, payload: { ics } });
+  }
+
+  it('imports the series once, with its cancelled and moved occurrences, and exports them back', async () => {
+    const first = await importIt();
+    expect(first.statusCode).toBe(200);
+    expect(first.json().data.skipped).toEqual([]);
+    // The moved occurrence is not a second event.
+    expect(first.json().data.imported).toHaveLength(1);
+
+    const exported = (await app.inject({ method: 'GET', url: `/v1/calendars/${work}/ics` })).body;
+    expect(exported).toContain('EXDATE;TZID=Europe/Zagreb:20261119T090000');
+    expect(exported).toContain('RECURRENCE-ID;TZID=Europe/Zagreb:20261112T090000');
+    expect(exported).toContain('DTSTART;TZID=Europe/Zagreb:20261112T140000');
+  });
+
+  it('updates rather than duplicates on a second import of the same file (ADR-009 decision 2)', async () => {
+    const second = await importIt();
+    expect(second.statusCode).toBe(200);
+
+    const listed = await app.inject({
+      method: 'GET',
+      url: `/v1/events?from=2026-11-01T00:00:00Z&to=2026-12-01T00:00:00Z&calendar_id=${work}`,
+    });
+    const series = listed
+      .json()
+      .data.filter((event: { title: string }) => event.title === 'Weekly 223');
+    expect(series).toHaveLength(1);
+
+    const exported = (await app.inject({ method: 'GET', url: `/v1/calendars/${work}/ics` })).body;
+    expect(exported.match(/RECURRENCE-ID/g)).toHaveLength(1);
+    expect(exported.match(/EXDATE/g)).toHaveLength(1);
+  });
+});
+
 describe('auth requirement once Supabase is configured', () => {
   // Port 1 is never listening; these requests fail on the missing bearer token before any
   // network call happens, so an unreachable Supabase project doesn't affect the result.

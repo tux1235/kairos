@@ -598,7 +598,11 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       if (!calendar) return reply.code(404).send(problem('Not found', 404));
 
       const events = await store.listEvents({ ...ICS_EXPORT_RANGE, calendarId: calendar.id });
-      return reply.type('text/calendar; charset=utf-8').send(calendarToIcs(calendar.name, events));
+      // #159: cancelled occurrences as EXDATE, overrides as RECURRENCE-ID VEVENTs.
+      const exceptions = await store.listExceptions(events.map((event) => event.id));
+      return reply
+        .type('text/calendar; charset=utf-8')
+        .send(calendarToIcs(calendar.name, events, new Date(), exceptions));
     } catch {
       return reply.code(502).send(problem('Database unavailable', 502));
     }
@@ -635,13 +639,67 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
           // fall through with 'UTC'
         }
 
-        const { events, skipped } = icsToEvents(body.value, calendar.id, defaultTz);
+        const { events, exceptions, skipped } = icsToEvents(body.value, calendar.id, defaultTz);
         const imported = [];
         const failed: SkippedVevent[] = [...skipped];
+        // #223 / ADR-009 decision 2: an event whose UID is already in this calendar is updated,
+        // not duplicated. Its colour and tags stay the user's — ICS carries neither.
+        const existingByUid = new Map(
+          (await store.listEvents({ ...ICS_EXPORT_RANGE, calendarId: calendar.id }))
+            .filter((event) => event.uid != null)
+            .map((event) => [event.uid as string, event.id]),
+        );
         for (const input of events) {
-          const result = await store.createEvent(input);
-          if (result.ok) imported.push(toPublicEvent(result.value));
-          else failed.push({ uid: null, reason: `Could not create: ${result.error}` });
+          const existingId = input.uid == null ? undefined : existingByUid.get(input.uid);
+          const result =
+            existingId === undefined
+              ? await store.createEvent(input)
+              : await store.updateEvent(existingId, {
+                  title: input.title,
+                  start_utc: input.start_utc,
+                  end_utc: input.end_utc,
+                  tz: input.tz,
+                  all_day: input.all_day,
+                  rrule: input.rrule,
+                  location: input.location,
+                  notes: input.notes,
+                  url: input.url,
+                  busy_status: input.busy_status,
+                  alerts: input.alerts,
+                  alarm: input.alarm,
+                });
+          if (result.ok) {
+            imported.push(toPublicEvent(result.value));
+            if (input.uid != null) existingByUid.set(input.uid, result.value.id);
+          } else {
+            failed.push({ uid: input.uid ?? null, reason: `Could not save: ${result.error}` });
+          }
+        }
+        // #223: EXDATEs and RECURRENCE-ID VEVENTs onto their series' `event_exception` rows.
+        for (const exception of exceptions) {
+          const eventId = existingByUid.get(exception.uid);
+          if (eventId === undefined) {
+            failed.push({ uid: exception.uid, reason: 'Its series was not imported' });
+            continue;
+          }
+          const saved = await store.upsertException(
+            exception.cancelled
+              ? {
+                  event_id: eventId,
+                  recurrence_id: exception.recurrence_id,
+                  cancelled: true,
+                  override_payload: null,
+                }
+              : {
+                  event_id: eventId,
+                  recurrence_id: exception.recurrence_id,
+                  cancelled: false,
+                  override_payload: exception.override_payload,
+                },
+          );
+          if (!saved.ok) {
+            failed.push({ uid: exception.uid, reason: `Could not save: ${saved.error}` });
+          }
         }
 
         return { data: { imported, skipped: failed } };
