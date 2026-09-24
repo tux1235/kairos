@@ -88,6 +88,12 @@ export interface ConnectionStore {
     connectionId: string,
     calendars: NewProviderCalendar[],
   ): Promise<SyncCalendar[]>;
+  /** #235: deletes this connection's mirrored calendars whose provider id is not in
+   * `providerCalendarIds` — a calendar deleted at the provider goes with its events (the same
+   * cascade as `deleteConnectionCalendars`), because the provider owns a mirrored calendar (owner,
+   * 2026-09-24). An empty list prunes nothing: every provider account has at least one calendar,
+   * so an empty list means a bad read, not "delete everything". Returns how many were removed. */
+  pruneProviderCalendars(connectionId: string, providerCalendarIds: string[]): Promise<number>;
   listSyncCalendars(connectionId: string): Promise<SyncCalendar[]>;
   setCalendarSyncToken(calendarId: string, token: string | null): Promise<void>;
   setCalendarPushedAt(calendarId: string, pushedAt: string): Promise<void>;

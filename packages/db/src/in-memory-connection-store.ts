@@ -86,6 +86,22 @@ export function createInMemoryConnectionStore(): ConnectionStore {
       return saved;
     },
 
+    async pruneProviderCalendars(connectionId, providerCalendarIds) {
+      if (providerCalendarIds.length === 0) return 0;
+      const keep = new Set(providerCalendarIds);
+      let removed = 0;
+      for (const [id, calendar] of calendars) {
+        if (
+          calendar.account_connection_id === connectionId &&
+          !keep.has(calendar.provider_calendar_id)
+        ) {
+          calendars.delete(id);
+          removed += 1;
+        }
+      }
+      return removed;
+    },
+
     async listSyncCalendars(connectionId) {
       return [...calendars.values()].filter((c) => c.account_connection_id === connectionId);
     },

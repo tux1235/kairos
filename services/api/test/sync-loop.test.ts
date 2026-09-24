@@ -12,6 +12,8 @@ const connectionStoreMock = {
   updateConnectionTokens: vi.fn().mockResolvedValue(undefined),
   setConnectionStatus: vi.fn().mockResolvedValue(undefined),
   recordProviderWon: vi.fn().mockResolvedValue(undefined),
+  upsertGoogleCalendars: vi.fn().mockResolvedValue([]),
+  pruneProviderCalendars: vi.fn().mockResolvedValue(0),
 };
 const eventStoreMock = { listEvents: vi.fn().mockResolvedValue([]) };
 
@@ -36,6 +38,7 @@ const pushCalendarMock = vi
   .fn()
   .mockResolvedValue({ pushed: 0, providerWon: 0, skippedReadOnly: 0, failed: 0 });
 const refreshGoogleAccessTokenMock = vi.fn();
+const listGoogleCalendarsMock = vi.fn().mockResolvedValue([]);
 
 vi.mock('@kairos/integrations', async (importOriginal) => {
   const actual = await importOriginal<typeof KairosIntegrations>();
@@ -44,10 +47,11 @@ vi.mock('@kairos/integrations', async (importOriginal) => {
     pullCalendar: pullCalendarMock,
     pushCalendar: pushCalendarMock,
     refreshGoogleAccessToken: refreshGoogleAccessTokenMock,
+    listGoogleCalendars: listGoogleCalendarsMock,
   };
 });
 
-const { runSyncSweep } = await import('../src/sync-loop.js');
+const { runSyncSweep, DISCOVERY_INTERVAL_MS } = await import('../src/sync-loop.js');
 // A dynamic import, not a static one: `@kairos/integrations` is mocked above, and a static
 // import of it here would force that module (and the `pullCalendarMock` etc. its factory
 // closes over) to evaluate before those `const`s are initialised — a TDZ error, not a mocking
@@ -231,5 +235,54 @@ describe('runSyncSweep', () => {
     await runSyncSweep({ ...options, onError: vi.fn() });
 
     expect(connectionStoreMock.setConnectionStatus).toHaveBeenCalledWith('conn-1', 'error');
+  });
+
+  // #235 criterion 3 (owner, 2026-09-24): the sweep rediscovers calendars about once an hour per
+  // connection — one calendarList call an hour, not one every 30-second sweep.
+  describe('calendar rediscovery (#235)', () => {
+    const connection = { id: 'conn-1', provider: 'google', status: 'active', created_at: 'now' };
+
+    function arrange() {
+      connectionStoreMock.listActiveGoogleConnections.mockResolvedValue([connection]);
+      connectionStoreMock.getConnectionTokens.mockResolvedValue(activeTokens);
+      connectionStoreMock.listSyncCalendars.mockResolvedValue([]);
+      listGoogleCalendarsMock.mockResolvedValue([
+        { id: 'primary', summary: 'Work', accessRole: 'owner' },
+        { id: 'shared', summary: 'Team', accessRole: 'reader' },
+      ]);
+    }
+
+    it('mirrors new calendars and prunes deleted ones on a connection it has not seen yet', async () => {
+      arrange();
+      await runSyncSweep(options, new Map(), 1_000_000);
+
+      expect(listGoogleCalendarsMock).toHaveBeenCalledWith('access-1');
+      expect(connectionStoreMock.upsertGoogleCalendars).toHaveBeenCalledWith('conn-1', [
+        { providerCalendarId: 'primary', name: 'Work', writable: true },
+        { providerCalendarId: 'shared', name: 'Team', writable: false },
+      ]);
+      expect(connectionStoreMock.pruneProviderCalendars).toHaveBeenCalledWith('conn-1', [
+        'primary',
+        'shared',
+      ]);
+    });
+
+    it('does not rediscover again within the hour', async () => {
+      arrange();
+      const discoveredAt = new Map<string, number>();
+      await runSyncSweep(options, discoveredAt, 1_000_000);
+      await runSyncSweep(options, discoveredAt, 1_000_000 + DISCOVERY_INTERVAL_MS - 1);
+
+      expect(listGoogleCalendarsMock).toHaveBeenCalledTimes(1);
+    });
+
+    it('rediscovers once the hour has passed', async () => {
+      arrange();
+      const discoveredAt = new Map<string, number>();
+      await runSyncSweep(options, discoveredAt, 1_000_000);
+      await runSyncSweep(options, discoveredAt, 1_000_000 + DISCOVERY_INTERVAL_MS);
+
+      expect(listGoogleCalendarsMock).toHaveBeenCalledTimes(2);
+    });
   });
 });

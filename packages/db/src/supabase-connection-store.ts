@@ -200,6 +200,26 @@ export function createSupabaseConnectionStore(
       return saved;
     },
 
+    async pruneProviderCalendars(connectionId, providerCalendarIds) {
+      if (providerCalendarIds.length === 0) return 0;
+      // Filtered here rather than with PostgREST's `not.in.(...)`: Google calendar ids carry `@`,
+      // `#` and `.`, which that list syntax would need quoting for.
+      const keep = new Set(providerCalendarIds);
+      const { data, error } = await client
+        .from('calendar')
+        .select('id, provider_calendar_id')
+        .eq('account_connection_id', connectionId);
+      if (error) throw new Error(error.message);
+      const gone = ((data ?? []) as { id: string; provider_calendar_id: string }[]).filter(
+        (row) => !keep.has(row.provider_calendar_id),
+      );
+      for (const row of gone) {
+        const { error: deleteError } = await client.from('calendar').delete().eq('id', row.id);
+        if (deleteError) throw new Error(deleteError.message);
+      }
+      return gone.length;
+    },
+
     async listSyncCalendars(connectionId) {
       const { data, error } = await client
         .from('calendar')

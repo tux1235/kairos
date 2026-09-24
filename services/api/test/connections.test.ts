@@ -406,6 +406,30 @@ describe('/v1/connections with Google configured (dev store)', () => {
     expect(syncFetchMock).toHaveBeenCalledTimes(3);
     const [discoveryUrl] = syncFetchMock.mock.calls[0] as [string];
     expect(discoveryUrl).toContain('/users/me/calendarList');
+
+    // #235 criterion 2 (owner, 2026-09-24): a calendar deleted at Google goes, with its events —
+    // the provider owns a mirrored calendar, as disconnect (#212) and #239 already treat it.
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          jsonResponse(200, {
+            items: [
+              { id: 'sync235@gmail.com', summary: 'Work', accessRole: 'owner', primary: true },
+            ],
+          }),
+        )
+        .mockImplementation(() =>
+          Promise.resolve(jsonResponse(200, { items: [], nextSyncToken: 'sync-3' })),
+        ),
+    );
+    const afterDelete = await app.inject({
+      method: 'POST',
+      url: `/v1/connections/${connectionId}/sync`,
+    });
+    expect(afterDelete.statusCode).toBe(200);
+    expect(afterDelete.json().data.calendars).toBe(1);
   });
 });
 

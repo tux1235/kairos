@@ -316,4 +316,45 @@ describe('createSupabaseConnectionStore', () => {
     await store.deleteConnectionCalendars('conn-a');
     expect(fake.calendars.map((c) => c.id)).toEqual(['cal-other']);
   });
+  it("#235: pruneProviderCalendars deletes this connection's calendars missing from the provider list", async () => {
+    fake = await startFakePostgrest(
+      [
+        {
+          id: 'cal-kept',
+          owner_id: userA,
+          account_connection_id: 'conn-a',
+          provider_calendar_id: 'primary',
+          source: 'google',
+        },
+        {
+          id: 'cal-gone',
+          owner_id: userA,
+          account_connection_id: 'conn-a',
+          provider_calendar_id: 'deleted-at-google',
+          source: 'google',
+        },
+        {
+          id: 'cal-other',
+          owner_id: userA,
+          account_connection_id: 'conn-b',
+          provider_calendar_id: 'deleted-at-google',
+          source: 'google',
+        },
+      ],
+      [],
+      [],
+      [
+        { id: 'conn-a', user_id: userA, provider: 'google', status: 'active', created_at: 'now' },
+        { id: 'conn-b', user_id: userA, provider: 'google', status: 'active', created_at: 'now' },
+      ],
+    );
+    const store = createSupabaseConnectionStore(
+      fake.url,
+      'anon-key',
+      makeTestToken(userA),
+      ENCRYPTION_KEY,
+    );
+    expect(await store.pruneProviderCalendars('conn-a', ['primary'])).toBe(1);
+    expect(fake.calendars.map((c) => c.id)).toEqual(['cal-kept', 'cal-other']);
+  });
 });

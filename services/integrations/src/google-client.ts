@@ -139,13 +139,24 @@ export interface GoogleCalendarListEntry {
   accessRole: string;
 }
 
+// Every page, not the first: #235 deletes a mirrored calendar missing from this list, so a
+// truncated list would delete real calendars.
 export async function listGoogleCalendars(accessToken: string): Promise<GoogleCalendarListEntry[]> {
-  const response = await fetch(`${CALENDAR_API_BASE}/users/me/calendarList`, {
-    headers: authHeader(accessToken),
-  });
-  if (!response.ok) return throwForStatus(response, 'Google calendarList.list');
-  const body = (await response.json()) as { items?: GoogleCalendarListEntry[] };
-  return body.items ?? [];
+  const items: GoogleCalendarListEntry[] = [];
+  let pageToken: string | undefined;
+  do {
+    const url = new URL(`${CALENDAR_API_BASE}/users/me/calendarList`);
+    if (pageToken !== undefined) url.searchParams.set('pageToken', pageToken);
+    const response = await fetch(url.toString(), { headers: authHeader(accessToken) });
+    if (!response.ok) return throwForStatus(response, 'Google calendarList.list');
+    const body = (await response.json()) as {
+      items?: GoogleCalendarListEntry[];
+      nextPageToken?: string;
+    };
+    items.push(...(body.items ?? []));
+    pageToken = body.nextPageToken;
+  } while (pageToken !== undefined);
+  return items;
 }
 
 export interface GoogleEventDateTime {

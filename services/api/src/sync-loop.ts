@@ -19,6 +19,7 @@ import {
 } from '@kairos/db';
 import {
   GoogleAuthError,
+  listGoogleCalendars,
   pullCalendar,
   pushCalendar,
   refreshGoogleAccessToken,
@@ -51,10 +52,48 @@ async function ensureFreshTokens(
   return updated;
 }
 
+/** #235 criterion 3 (owner, 2026-09-24): how often the sweep re-reads a connection's calendar
+ * list — one `calendarList.list` per connection per hour rather than one per 30-second sweep.
+ * `Sync now` still rediscovers every time. */
+export const DISCOVERY_INTERVAL_MS = 60 * 60 * 1000;
+
+/** `NewProviderCalendar[]` from Google's own `calendarList.list` shape — shared by the initial
+ * connect, `Sync now` and this sweep, so all three mirror a calendar the same way. */
+export function toNewProviderCalendars(
+  googleCalendars: Awaited<ReturnType<typeof listGoogleCalendars>>,
+): { providerCalendarId: string; name: string; writable: boolean }[] {
+  return googleCalendars.map((calendar) => ({
+    providerCalendarId: calendar.id,
+    name: calendar.summary,
+    writable: calendar.accessRole === 'owner' || calendar.accessRole === 'writer',
+  }));
+}
+
+/** #235: mirrors a calendar made at Google since the last look, and deletes (with its events) one
+ * deleted there — the provider owns a mirrored calendar (owner, 2026-09-24). */
+export async function discoverGoogleCalendars(
+  store: ConnectionStore,
+  connectionId: string,
+  accessToken: string,
+): Promise<void> {
+  const googleCalendars = await listGoogleCalendars(accessToken);
+  await store.upsertGoogleCalendars(connectionId, toNewProviderCalendars(googleCalendars));
+  await store.pruneProviderCalendars(
+    connectionId,
+    googleCalendars.map((calendar) => calendar.id),
+  );
+}
+
 /** One sweep: every active Google connection, every one of its calendars, pull then push.
  * Exported on its own (not just the interval wrapper) so a test — or a future real worker/cron —
  * can call one sweep without waiting on a timer. */
-export async function runSyncSweep(options: SyncLoopOptions): Promise<void> {
+export async function runSyncSweep(
+  options: SyncLoopOptions,
+  // When each connection last rediscovered its calendars. `startSyncLoop` keeps one map across
+  // sweeps; a caller passing none (a test, a one-off sweep) rediscovers every connection.
+  discoveredAt: Map<string, number> = new Map(),
+  now: number = Date.now(),
+): Promise<void> {
   const connectionStore = createSupabaseConnectionStore(
     options.supabaseUrl,
     options.supabaseServiceRoleKey,
@@ -78,6 +117,11 @@ export async function runSyncSweep(options: SyncLoopOptions): Promise<void> {
         connection.id,
         tokens,
       );
+      const lastDiscovered = discoveredAt.get(connection.id);
+      if (lastDiscovered === undefined || now - lastDiscovered >= DISCOVERY_INTERVAL_MS) {
+        await discoverGoogleCalendars(connectionStore, connection.id, fresh.accessToken);
+        discoveredAt.set(connection.id, now);
+      }
       const calendars = await connectionStore.listSyncCalendars(connection.id);
       for (let calendar of calendars) {
         const pullResult = await pullCalendar(
@@ -137,6 +181,10 @@ export async function runSyncSweep(options: SyncLoopOptions): Promise<void> {
 /** Starts the interval and returns a stop function — `main.ts` calls this once at boot and never
  * needs the handle again outside tests. */
 export function startSyncLoop(options: SyncLoopOptions): () => void {
-  const timer = setInterval(() => void runSyncSweep(options), options.intervalMs ?? 30_000);
+  const discoveredAt = new Map<string, number>();
+  const timer = setInterval(
+    () => void runSyncSweep(options, discoveredAt),
+    options.intervalMs ?? 30_000,
+  );
   return () => clearInterval(timer);
 }

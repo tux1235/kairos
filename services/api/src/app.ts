@@ -33,6 +33,7 @@ import {
   type SkippedVevent,
 } from '@kairos/integrations';
 import type { SolveRequest, ValidateResult } from '@kairos/contracts';
+import { discoverGoogleCalendars, toNewProviderCalendars } from './sync-loop.js';
 
 export interface BuildOptions {
   /** Base URL of the solver service. Requests are proxied, never re-implemented here. */
@@ -482,19 +483,6 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     return 'UTC';
   }
 
-  // #235: `NewProviderCalendar[]` from Google's own `calendarList.list` shape — shared between
-  // the initial connect (`GET .../google/callback`) and every later sync's own rediscovery, so
-  // both mirror a calendar the same way.
-  function toNewProviderCalendars(
-    googleCalendars: Awaited<ReturnType<typeof listGoogleCalendars>>,
-  ): { providerCalendarId: string; name: string; writable: boolean }[] {
-    return googleCalendars.map((calendar) => ({
-      providerCalendarId: calendar.id,
-      name: calendar.summary,
-      writable: calendar.accessRole === 'owner' || calendar.accessRole === 'writer',
-    }));
-  }
-
   async function syncOneConnection(
     connectionStore: ConnectionStore,
     connectionId: string,
@@ -504,7 +492,8 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     // (`listGoogleCalendars` ran once, in the OAuth callback), so a calendar made in Google
     // afterwards needed a destructive disconnect/reconnect to appear. `false` on the callback's
     // own call below, which just discovered them a few lines up — every other caller (manual
-    // "Sync now", the automatic loop) wants the default and rediscovers on every sync instead.
+    // "Sync now") wants the default and rediscovers on every sync; the automatic loop runs its own
+    // hourly rediscovery (`sync-loop.ts`).
     discoverCalendars = true,
   ): Promise<number> {
     if (googleOAuth === undefined) throw new Error('Google OAuth is not configured');
@@ -512,11 +501,7 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     if (tokens === null) throw new Error('Connection has no tokens');
     const fresh = await ensureFreshGoogleTokens(connectionStore, connectionId, tokens);
     if (discoverCalendars) {
-      const googleCalendars = await listGoogleCalendars(fresh.accessToken);
-      await connectionStore.upsertGoogleCalendars(
-        connectionId,
-        toNewProviderCalendars(googleCalendars),
-      );
+      await discoverGoogleCalendars(connectionStore, connectionId, fresh.accessToken);
     }
     const calendars = await connectionStore.listSyncCalendars(connectionId);
     for (let calendar of calendars) {
