@@ -546,17 +546,17 @@ describe('the account’s calendars (FR-13)', () => {
     expect(store.defaultCalendarId).toBe(USER.id);
   });
 
-  it('pick that one by name, not by whichever uuid sorts first', async () => {
+  it('pick the account’s own, even when another sorts before it by name (#295)', async () => {
     // `Personal` under the account's own id, plus one that sorts before it by name and after it
-    // by id. `defaultCalendarId` orders by name, which is the order Settings lists them in.
+    // by id — Outlook's `Calendar`, which took every new event once it was connected.
     await seedCalendar();
     await database.execute(
       'INSERT INTO calendar (id, owner_id, name, colour, visible) VALUES (?,?,?,?,1)',
-      ['ffffffff-0000-4000-8000-000000000001', USER.id, 'Book club', '#15803D'],
+      ['ffffffff-0000-4000-8000-000000000001', USER.id, 'Calendar', '#15803D'],
     );
     await mount();
 
-    expect(store.defaultCalendarId).toBe('ffffffff-0000-4000-8000-000000000001');
+    expect(store.defaultCalendarId).toBe(USER.id);
   });
 
   it('name what a save would use, which is the account’s own id before a row has arrived', async () => {

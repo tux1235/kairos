@@ -150,7 +150,12 @@ export default function CalendarSettings() {
             visible={transfer.flow !== null}
             direction={transfer.flow?.direction ?? 'export'}
             fileName={transfer.flow?.file?.name}
-            calendars={store.calendars}
+            // An import only into one Kairos may write to (#295), the editor's rule since #236.
+            calendars={
+              transfer.flow?.direction === 'import'
+                ? store.calendars.filter((it) => it.writable)
+                : store.calendars
+            }
             step={transfer.flow?.step ?? { kind: 'choose' }}
             onChoose={transfer.choose}
             onRetry={transfer.proceed}

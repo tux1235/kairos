@@ -68,17 +68,18 @@ free plan shows ngrok's warning page on the OAuth return — tap **Visit Site** 
 
 **Client (Dev A)**
 
-1. **#163** — **in progress. Next: the emulator rehearsal, then iOS build 15** (owner's order,
-   2026-09-24). Build 14's pass is done (above). Left: the **(API)** boxes — #165's accounts,
-   #251, #72 (a Google export with a moved occurrence now imports with no warning), #239, and
-   the new ones: **connect iCloud** (and a wrong password refused in the sheet), **connect
-   Outlook**, and **subscribe to a holiday feed**, and **#241's offline check** (API stopped: export and import each
-   say Kairos can't reach the account, nothing changes) — on a build 15 that carries
-   `EXPO_PUBLIC_API_URL` (set in EAS). Rehearse them first on `kairos-pixel-7` with `.env`
-   pointed at the ngrok domain; build 15 differs from 14 only in that URL, so the emulator
-   proves it without spending a build. **Everything server-side is ready as of 2026-09-24**:
-   migrations through `0011` live, the API rebuilt and answering through ngrok, Google and
-   Microsoft `start` both returning sign-in URLs.
+1. **#163** — **in progress. Next: iOS build 15**, once #295 is merged. **The emulator rehearsal
+   passed 2026-09-24** on `kairos-pixel-7`, with `.env` pointed at the ngrok domain: #165's
+   accounts, #251 (a real expired Google token → "Sign in again" + Reconnect), Google reconnect,
+   **connect Outlook** and **connect iCloud** (each synced both ways, times right), a holiday
+   feed (83 events), #72 (cancelled and moved occurrences survive an export → import), #239 on
+   one device, and #241 offline (airplane mode: both messages, Try again works). Two fixes on the
+   owner's side made it work: the ngrok callback added to the **Google** OAuth client, and the
+   **Azure** redirect URI corrected. The rehearsal found #293, #294 (Dev B) and #295 (fixed).
+   **Still for the phone:** #239's second device, iCloud's wrong password refused in the sheet
+   (not tried), and one document-picker hang that did not reproduce (recheck). Notes, no issue:
+   the "connected" notice can surface late on another screen; "N events imported" counts
+   updates; the board's date title truncates at 411dp (design, via Impeccable).
    Apple asks share-or-hide only
    on the first authorisation; to see it again, revoke Kairos in iOS Settings → Sign in with Apple.
 2. **#239 — built, device pass pending.** A calendar the user made can be deleted with its events
@@ -102,17 +103,17 @@ the phone receives tells them apart. Revisit only if a user trips on it.
      row; this closes #165's last box). Then move and cancel one occurrence of a weekly series on
      each side (#205). Then leave an untouched event for a few sweeps and confirm its `updated`
      time at Google stops changing (the push-back loop fixed in #278).
-   - **iCloud**: an app-specific password at appleid.apple.com, `POST /v1/connections/caldav`,
-     then edits both ways and a moved occurrence.
+   - **iCloud**: **connected and synced both ways on the emulator, 2026-09-24** (an Apple ID
+     whose iCloud has only Home and Work). Left: an edit both ways and a moved occurrence.
    - **Outlook**: the **Azure app is registered** (owner, 2026-09-24): an Azure free account's
      Default Directory, multitenant + personal accounts, Web redirect
      `https://imply-theater-phonebook.ngrok-free.dev/v1/connections/microsoft/callback`,
      delegated `Calendars.ReadWrite`, `User.Read`, `offline_access`, `openid`, `email`.
-     `MICROSOFT_OAUTH_*` are set in the laptop API's window, and `start` returns a Microsoft
-     sign-in URL through ngrok. Next: a real connect, the same edits, and a moved and a
-     cancelled occurrence. The Graph shapes are documentation-only until that connect.
-   - **ICS**: subscribe to a public holiday feed (#160). Then #159's round trip into Google and
-     Apple Calendar.
+     `MICROSOFT_OAUTH_*` are set in the laptop API's window. **First live connect 2026-09-24**
+     on the emulator: a create each way, times right (Graph's zone came back as
+     `Europe/Warsaw`). Left: an edit each way, and a moved and a cancelled occurrence.
+   - **ICS**: a holiday feed subscribed on the emulator 2026-09-24 (gov.uk, 83 events). Left:
+     #159's round trip into Google and Apple Calendar.
    - **Invitations**: a participant on a Google event, accept from Gmail (#161).
      Then P3's exit: one merged calendar across all three, and the two-week soak.
 2. **#285** — a mirrored event deleted in Kairos never reaches the provider (no tombstone; the
@@ -120,6 +121,9 @@ the phone receives tells them apart. Revisit only if a user trips on it.
    all three. It matters for the soak's "no lost or duplicate events".
 3. **#284** — colour and tags to the providers (ADR-010 decision 4). Then #161's COUNTER from
    Graph's `proposedNewTime` (a migration).
+   Also from the rehearsal, both small: **#293** (import into a read-only calendar or a feed is
+   not refused by the server) and **#294** (subscribing holds the request until every event is
+   written, up to ~2 minutes).
 
 **Things Dev A picks up from Dev B's P3 work.** Done, test-only: the `reauth_required` branch
 in `causeOf` (#257), and **connecting iCloud and Outlook from Accounts** (#158's client half):

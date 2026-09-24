@@ -202,6 +202,24 @@ describe('where import and export are offered', () => {
     expect(screen.getByRole('button', { name: 'Export a calendar' })).toBeTruthy();
   });
 
+  it('imports only into a calendar Kairos may write to, and exports any (#295)', async () => {
+    // A provider's read-only calendar and a feed are both `writable: false`: an import into the
+    // first is refused at the provider's next push, and into the second is rewritten by the
+    // feed's next refresh.
+    const HOLIDAYS: Calendar = { ...WORK, id: 'c3', name: 'Holidays', writable: false };
+    fakeStore.calendars = [PERSONAL, WORK, HOLIDAYS];
+    pickFile('in.ics', ICS);
+    await renderCalendar();
+
+    await press('Import a file');
+    expect(screen.getByRole('button', { name: 'Import into, Personal' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Import into, Holidays' })).toBeNull();
+    await press('Cancel');
+
+    await press('Export a calendar');
+    expect(screen.getByRole('button', { name: 'Export, Holidays' })).toBeTruthy();
+  });
+
   it('is not offered on a phone keeping an account’s calendars after signing out', async () => {
     fakeStore.source = 'held';
     await renderCalendar();

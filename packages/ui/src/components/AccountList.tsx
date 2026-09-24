@@ -91,6 +91,11 @@ export function AccountList({
     <View>
       {accounts.map((account, index) => {
         const name = accountName(account);
+        // One address on several providers (#295): the controls name the provider as well, or
+        // `Sync maya@gmail.com now` is three identical buttons to a screen reader.
+        const shared =
+          account.email !== null && accounts.filter((it) => it.email === account.email).length > 1;
+        const control = shared ? `${PROVIDER_NAME[account.provider]} ${name}` : name;
         const held = busy === account.id;
         const brings =
           account.calendars.length > 0 ? account.calendars.join(' · ') : 'No calendars yet';
@@ -119,7 +124,7 @@ export function AccountList({
               {account.status === 'reauth_required' ? (
                 <Button
                   label="Reconnect"
-                  accessibilityLabel={`Reconnect ${name}`}
+                  accessibilityLabel={`Reconnect ${control}`}
                   disabled={held}
                   onPress={() => onReconnect(account.id)}
                 />
@@ -127,7 +132,7 @@ export function AccountList({
                 <Button
                   label="Sync now"
                   variant="quiet"
-                  accessibilityLabel={`Sync ${name} now`}
+                  accessibilityLabel={`Sync ${control} now`}
                   disabled={held}
                   onPress={() => onSync(account.id)}
                 />
@@ -135,7 +140,7 @@ export function AccountList({
               <Button
                 label="Disconnect"
                 variant="danger"
-                accessibilityLabel={`Disconnect ${name}`}
+                accessibilityLabel={`Disconnect ${control}`}
                 disabled={held}
                 onPress={() => onDisconnect(account.id)}
               />

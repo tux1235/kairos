@@ -66,6 +66,25 @@ describe('AccountList', () => {
     expect(screen.getByRole('button', { name: 'Disconnect maya.work@company.com' })).toBeTruthy();
   });
 
+  it('names the provider on the controls of accounts that share one address (#295)', () => {
+    // One address signed in to Google, Outlook and iCloud: the rows differ on screen by their
+    // `Google ·` reading, and to a screen reader only if the controls say so too.
+    renderList({
+      accounts: [
+        GOOGLE,
+        { ...GOOGLE, id: 'a2', provider: 'microsoft', calendars: ['Calendar'] },
+        { ...GOOGLE, id: 'a3', provider: 'caldav', status: 'reauth_required', calendars: [] },
+        { ...GOOGLE, id: 'a4', email: 'maya.work@company.com' },
+      ],
+    });
+
+    expect(screen.getByRole('button', { name: 'Sync Google maya@gmail.com now' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Disconnect Outlook maya@gmail.com' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Reconnect iCloud maya@gmail.com' })).toBeTruthy();
+    // An address used once keeps the name it had.
+    expect(screen.getByRole('button', { name: 'Sync maya.work@company.com now' })).toBeTruthy();
+  });
+
   it('says so when an account has brought no calendars yet', () => {
     renderList({ accounts: [{ ...GOOGLE, calendars: [] }] });
 
