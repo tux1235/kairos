@@ -57,11 +57,11 @@ free plan shows ngrok's warning page on the OAuth return — tap **Visit Site** 
 
 ## Where each stream stands
 
-| Stream     | Dev | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| ---------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | A   | **P2 done.** P3: **#164** (FR-13 colour/tags), **#72** (ICS import/export), **#236** (create a calendar, choose an event's), **#237** (`redirect_to` + `account_email` wired), **#244** (uncaught `refresh()`), **#251** (a failed sync no longer offers a retry that cannot work), **#248** (a new event's row names the calendar it will go to), **#250** (two calendars sharing a name say which account each is in), **#252** (an optimistic row now carries the colour the re-read will resolve) and **#260** (the editor's `Calendar colour` draws the event's own calendar, not a constant Blue — test-only) are all closed, and **#236's and #237's device passes passed 2026-09-22**. **#165 is open on one thing: #253. #163 is in progress**: build 14's device pass passed, Sign in with Apple included; only the API-backed boxes remain, waiting on build 15. Everything else in it — Accounts, connect and disconnect, each account's sync state, a failed account, two accounts told apart, the clash strip — passed on hardware.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
-| Platform   | B   | **P2 done.** `0001`–`0009` live with RLS; PowerSync over WebSocket; `/v1/me`; ICS endpoints. **#157's series-master sync is on `main`** and verified against a live account. **#209–#212** (failed-sync state, provider-win recording, second Google account + `0008`, `redirect_to` + destructive disconnect) are all closed. **Of #233–#235, #233 and #234 are now closed** (the `account_email` backfill, confirmed live; and #234's audit gap — the caught error is now `app.log.error`'d with its message and the request id on all three connection-route catches, closing the criterion #92571f5 missed). **#235 stays open on its own two remaining criteria** (a calendar removed at the provider, and automatic-sweep rediscovery — both need a product/quota decision, not guessed here). **#253 is fixed** — the pull side now detects a row it's about to overwrite that changed locally since `calendar.pushed_at` and calls `recordProviderWon` itself, wired into both the manual "Sync now" path and the automatic sweep (`sync-loop.ts`), not just `pushCalendar`'s 412 handler. **Test-only so far — not yet re-verified against a live Google account**, which is what closes #165 once it is. **#220 is fixed** (the flaky `updated_at` comparison in `packages/db`'s in-memory store no longer compares against a pre-update timestamp). **The REST layer now carries `colour`/`tags`** end to end (`EventInput`/`StoredEvent`, `services/api`'s validation, both stores' column lists) — closes the gap noted under Dev B's debt register; a Google pull/push never touches these fields on an existing row, only defaults them on a brand-new one, so a user's own colour/tags on a mirrored event survive a sync. **#257 is done** — `Problem.code: reauth_required` on a sync failure only reconnecting fixes. |
-| Scheduling | C   | **P2 done**, test-first and fully covered. P3 backlog merged 2026-09-17: ADR-008 wire semantics (#172), free/busy `busyStatus` (#173), ADR-009 `groupByUid` (#174), RRULE-aware `detectSeriesConflicts` (#175), ADR-010 `colour`/`tags` (#188). **Nothing open.** `computeBusyIntervals` feeds the solver at P4 (#31).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| Stream     | Dev | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ---------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | A   | **P2 done.** P3: **#164** (FR-13 colour/tags), **#72** (ICS import/export), **#236** (create a calendar, choose an event's), **#237** (`redirect_to` + `account_email` wired), **#244** (uncaught `refresh()`), **#251** (a failed sync no longer offers a retry that cannot work), **#248** (a new event's row names the calendar it will go to), **#250** (two calendars sharing a name say which account each is in), **#252** (an optimistic row now carries the colour the re-read will resolve) and **#260** (the editor's `Calendar colour` draws the event's own calendar, not a constant Blue — test-only) are all closed, and **#236's and #237's device passes passed 2026-09-22**. **#165 is open on one thing: #253. #163 is in progress**: build 14's device pass passed, Sign in with Apple included; only the API-backed boxes remain, waiting on build 15. Everything else in it — Accounts, connect and disconnect, each account's sync state, a failed account, two accounts told apart, the clash strip — passed on hardware. |
+| Platform   | B   | **P2 done. P3's provider code is complete as of 2026-09-24 — test-only; the live pass is what's left (below).** All three providers sync on one loop (`sync-loop.ts`'s `syncConnection`, used by the sweep, `Sync now` and a first sync): **Google** (#157, closed), **iCloud over CalDAV** (#158), **Outlook over Microsoft Graph** (#158, unverified until an Azure app exists). Single moved/cancelled occurrences round-trip on all three and in ICS (#205, #223, #159; migration `0010`). ICS feeds can be subscribed (#160, `0011`). Invitations go through the providers (#161 — COUNTER still open). A calendar deleted at the provider goes with its events and the sweep rediscovers hourly (#235). A sync failure says when only reconnecting helps (#257). `schema_migrations` gets RLS (#266). **`0010`/`0011` are not applied live.** Open: #158 (live pass), #161 (COUNTER), #284 (colour/tags to providers), #285 (local deletes never reach the provider).                                                                       |
+| Scheduling | C   | **P2 done**, test-first and fully covered. P3 backlog merged 2026-09-17: ADR-008 wire semantics (#172), free/busy `busyStatus` (#173), ADR-009 `groupByUid` (#174), RRULE-aware `detectSeriesConflicts` (#175), ADR-010 `colour`/`tags` (#188). **Nothing open.** `computeBusyIntervals` feeds the solver at P4 (#31).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
 ---
 
@@ -87,101 +87,48 @@ the phone receives tells them apart. Revisit only if a user trips on it.
 
 **Platform (Dev B)**
 
-1. **~~#205~~ — done 2026-09-24, test-only; `0010` signed by all three (relayed by the owner).**
-   `0010` gives `event_exception` `provider_event_id`, `etag` and an `updated_at` trigger (no new
-   table: 0001's table and 0005's check already fit). `EventStore` gains
-   `listExceptions`/`upsertException`/`deleteException`, with **no REST path**: the client reads and
-   writes exceptions over PowerSync, so a REST path would have no caller (criterion 1 asked for
-   one "if needed"). A Google instance becomes an exception on its series: cancelled, or carrying
-   only the fields that differ. A local exception goes up by patching its instance, found by
-   `events.instances?originalStart=` the first time, with provider-win on `412` and on pull, as
-   for masters. **Also fixed on the way, for masters too:** a push no longer patches back rows the
-   same sync's pull just wrote (`pulledIds`). Before, every Google-side change was patched straight
-   back, and Google reported that patch as a new change on the next pull. **Known limit:** deleting
-   an exception locally (un-moving an occurrence) leaves no tombstone, so it doesn't reach Google.
-   **#223 and #159 are done too (2026-09-24, test-only).** ICS import reads every `EXDATE`
-   (across lines and comma lists) as a cancelled occurrence. It reads a `RECURRENCE-ID` `VEVENT` as
-   an override on the series with that `UID`, holding only the differing fields, or as a
-   cancellation if it says `STATUS:CANCELLED`. One whose series isn't in the file is skipped with
-   a reason. Re-importing updates by `UID` instead of duplicating, and keeps the user's own
-   colour and tags. Export writes cancellations as `EXDATE` and overrides as `RECURRENCE-ID`
-   `VEVENT`s, in the series' zone. `occurrence.ts`'s `overrideFor` is the one diff that Google
-   sync and ICS share. **Dev A can drop #72's pre-import warning** about moved and cancelled
-   occurrences. Live check owed: #159's own round-trip through Google and Apple Calendar.
-   **#160 is done (2026-09-24, test-only); `0011` and the contract change are signed by all three
-   (relayed).** `POST /v1/calendars/subscriptions {url, name?}` fetches the feed first, so a URL
-   that doesn't answer with a calendar gets `502` and nothing is created. Then it creates a
-   read-only `source = 'ics'` calendar, named from `X-WR-CALNAME` or else the host, and imports
-   it with #223's occurrence rules. The sweep refreshes each feed every 15 minutes
-   (`FEED_REFRESH_INTERVAL_MS`, scheduled from `feed_refreshed_at` in the DB) with a conditional
-   GET. Events are keyed by `UID`, occurrences by `RECURRENCE-ID`, and UID-less rows are
-   replaced, not duplicated. A failed refresh keeps the events and writes `feed_error`, which
-   replicates. **SSRF guard:** `fetchIcsFeed` refuses any host resolving to a
-   loopback/private/link-local/CGNAT address, on every fetch and every redirect hop. **Dev A
-   picks up** the subscribe UI and surfacing `feed_error` in #165 (its first criterion already
-   lists feeds). Unsubscribing is deleting the calendar, which #239's path already does.
-   **#161 (FR-8) — built for Google (2026-09-24, test-only), still open on COUNTER.** The
-   owner's decision, recorded on the issue: **replies come back through provider sync**, not
-   an inbound mail address. A `participant` on an event in a writable Google calendar is
-   pushed as an attendee with `sendUpdates=all`, so Google sends the iTIP REQUEST, updates and
-   cancellations. A participant created after `pushed_at` makes its event due. The pull maps
-   each attendee's reply onto `rsvp_status`, touching only that column, as 0003's trigger
-   allows the sweep. **Not possible on this route:** inviting from a Kairos-only calendar, and
-   **COUNTER for Google**, since its API exposes no proposed times (Graph does, so #158's
-   Outlook half is where it can come from, with a migration). **Dev A:** nothing on the phone
-   adds a `participant` yet; the invite UI is theirs.
-   **#158, iCloud half — built 2026-09-24, test-only; the contract change is signed by all
-   three (relayed).** `POST /v1/connections/caldav {username, password}` takes an Apple ID and an
-   app-specific password (iCloud has no OAuth), discovers the calendars first (a refused password
-   is a `400` with `reauth_required`, and nothing is created), then mirrors and syncs them.
-   **iCloud only**: there is no `server_url`, so the server never connects to a host a caller
-   chose (SSRF, see #160). `caldav-client.ts` covers principal → calendar home → event calendars
-   (VTODO-only lists skipped), RFC 6578 `sync-collection` with a full-listing fallback, one
-   `calendar-multiget`, and conditional `PUT`. `caldav-sync.ts` treats a resource as one event
-   and reads/writes it with the ICS codecs, so moved and cancelled occurrences round-trip. It
-   uses the same rules as Google: the provider wins on `412` and on pull, and a push never writes
-   back what the same pull wrote. **Shared layer:** `ConnectionStore` is provider-generic
-   (`listActiveConnections`, `upsertConnection(provider, …)`, `upsertProviderCalendars`, where a
-   calendar's `source` is its connection's provider). `sync-loop.ts`'s `syncConnection` is now
-   the single pull → seed → push loop for the sweep, `Sync now` and a first sync. The sweep
-   starts without Google configured. New dependency: `fast-xml-parser` (MIT) in
-   `services/integrations`. **Dev A:** an "Add iCloud" sheet (Apple ID + app-specific password,
-   with a link to appleid.apple.com).
-   **#158, Outlook half — built 2026-09-24, test-only and unverified against Graph; contract
-   signed by all three (relayed).** `POST /v1/connections/microsoft/start` and
-   `GET .../callback` use the same state-keyed OAuth round trip as Google (v2 `common` tenant, so
-   work and personal accounts both work). The account is keyed by its address, and the rotated
-   refresh token is kept on every refresh. Graph's delta query never returns series masters, so
-   each sync **lists** a calendar's single events and masters and diffs them by id and
-   `@odata.etag`. For a changed series, `/instances` in a window (90 days back, 400 ahead) gives
-   the moved occurrences; the cancelled ones are those `packages/core` expands but Graph no longer
-   returns. RRULE ↔ `patternedRecurrence` converts both ways. An RRULE Outlook can't express fails
-   that one push with a reason. Reads ask for UTC, so a Windows zone name only sets `event.tz`
-   (small table, then IANA, then the calendar zone). Invitations go through attendees (Outlook
-   sends them) and replies come back as `rsvp_status`. **Blocking a live pass: an Azure app
-   registration** (owner's): redirect URI `…/v1/connections/microsoft/callback`, delegated
-   `Calendars.ReadWrite`, `User.Read`, `offline_access`, and `MICROSOFT_OAUTH_CLIENT_ID` /
-   `_SECRET` / `_REDIRECT_URI` in the API's environment. **Not done:** COUNTER from Graph's
-   `proposedNewTime` (needs a migration); occurrences outside the window. **Dev A:** a "Connect
-   Outlook" button like Google's.
-2. **~~#235~~ — done 2026-09-24, test-only.** Owner's decisions: a calendar deleted at Google
-   **goes, with its events** (`pruneProviderCalendars`, the same cascade as disconnect). The
-   automatic sweep **rediscovers once an hour per connection** (`DISCOVERY_INTERVAL_MS`, one
-   `calendarList` call an hour), and `Sync now` rediscovers every time. `listGoogleCalendars` now
-   follows `nextPageToken`, since a truncated list would now delete real calendars. The UI half,
-   saying so when a calendar disappears, is Dev A's (#275).
-3. **A device/live pass on #253's fix** — re-run the exact steps its issue describes (rename in
-   Kairos, rename the same event in Google, `Sync now`) against a live account and confirm both
-   the provider's version lands _and_ `sync_conflict` gets a row. Test-only today. **This is what
-   still keeps #165 open** — not the code, which is fixed on both the manual and automatic paths.
+1. **Apply `0010` and `0011` live, then the live pass — nothing else in P3's provider work is
+   blocked on code.** In this order, each against real accounts on the laptop's API:
+   - `migrate:apply`, then `migrate:status` reports nothing pending (also #266's live check).
+   - **Google**: #253's steps (rename in Kairos and in Google, `Sync now`, see a `sync_conflict`
+     row; this closes #165's last box). Then move and cancel one occurrence of a weekly series on
+     each side (#205). Then leave an untouched event for a few sweeps and confirm its `updated`
+     time at Google stops changing (the push-back loop fixed in #278).
+   - **iCloud**: an app-specific password at appleid.apple.com, `POST /v1/connections/caldav`,
+     then edits both ways and a moved occurrence.
+   - **Outlook**: needs the **Azure app registration** first (owner's): redirect URI
+     `…/v1/connections/microsoft/callback`; delegated `Calendars.ReadWrite`, `User.Read`,
+     `offline_access`; `MICROSOFT_OAUTH_CLIENT_ID`/`_SECRET`/`_REDIRECT_URI` in the API's env.
+     Then the same edits and a moved and a cancelled occurrence. The Graph shapes are
+     documentation-only until then.
+   - **ICS**: subscribe to a public holiday feed (#160). Then #159's round trip into Google and
+     Apple Calendar.
+   - **Invitations**: a participant on a Google event, accept from Gmail (#161).
+     Then P3's exit: one merged calendar across all three, and the two-week soak.
+2. **#285** — a mirrored event deleted in Kairos never reaches the provider (no tombstone; the
+   same for all three). Needs a migration, so decide the mechanism on the issue and bring it to
+   all three. It matters for the soak's "no lost or duplicate events".
+3. **#284** — colour and tags to the providers (ADR-010 decision 4). Then #161's COUNTER from
+   Graph's `proposedNewTime` (a migration).
 
-**#257 is done (2026-09-24), contract change signed by all three (relayed by the owner).**
-`Problem.code` gains `reauth_required`. `POST /v1/connections/{id}/sync`'s `502` carries it when
-only reconnecting helps: Google rejected the grant (`GoogleAuthError`), or the stored tokens no
-longer decrypt (`TokenDecryptError`, new in `packages/db`). Both also set the connection
-`reauth_required`, in the route and in the sweep. **Dev A picks it up in `causeOf`**
-(`apps/mobile/src/connections.ts`). **#266 is fixed in code** (see debt);
-it needs one live `migrate:status` run.
+**Things Dev A picks up from this session's work:** the `reauth_required` branch in `causeOf`
+(#257); "Add iCloud" (Apple ID + app-specific password) and "Connect Outlook" buttons (#158);
+subscribing to a feed and showing `feed_error` (#160, inside #165); an invite UI that writes
+`participant` rows (#161); saying so when a provider calendar disappears (#275); dropping #72's
+pre-import warning, which #223 made unnecessary; and hardening the flaky
+`settings-screen.test.tsx` case (debt below).
+
+**Design notes worth knowing before touching the sync code:**
+
+- A push never writes back what the same sync's pull just wrote (`pulledIds`). Without that,
+  every provider-side change was patched straight back and came back as a new change.
+- Graph has no incremental feed for series masters, so each Outlook sync lists the calendar
+  and diffs by `@odata.etag`. Its cancelled occurrences are found by expanding the RRULE with
+  `packages/core`, inside a 90-day-back / 400-day-ahead window.
+- The server fetches user-chosen URLs only for ICS feeds, behind an SSRF guard (debt below);
+  CalDAV is iCloud-only for the same reason.
+- CalDAV credentials live in `account_connection.tokens` as `ProviderTokens` (password in
+  `accessToken`, see that type's comment); the username is `account_email`.
 
 **Scheduling (Dev C)**
 
@@ -224,14 +171,16 @@ Nothing open. Next work is P4's solver integration (#31).
 
 ## Contract changes since last phase boundary
 
-**Every P3 contract and migration change below is merged _and_ applied live** (`migrate:status`
-reports nothing pending). Per-PR detail is in the PRs; this records only what the surfaces say now.
+**Everything below is merged; everything through `0009` is applied live, `0010` and `0011` are
+not.** Contract changes made 2026-09-24 were signed by all three, relayed by the owner (Dev B)
+and recorded on each PR. Per-PR detail is in the PRs; this records what the surfaces say now.
 
 `openapi.yaml` carries ADR-008's wire semantics (`alerts`/`alarm`, `EventOverride`, the all-day
 rule — #172), ADR-010's `colour` and `tags` on `Event`/`EventInput`/`EventPatch` with
 `EventOverride` untouched (#188), and `AccountConnection` + `/v1/connections*` (#157), and **`reauth_required` on `Problem.code`** (#257, 2026-09-24), and
 **`POST /v1/calendars/subscriptions`** + `IcsSubscriptionInput`, with `ics` on `Calendar.source`
-(#160, 2026-09-24). Since
+(#160, 2026-09-24), and **`POST /v1/connections/caldav`** and
+**`/v1/connections/microsoft/start`/`callback`** (#158, 2026-09-24). Since
 2026-09-21 `AccountConnection` also has **`account_email`** (nullable), and
 `POST /v1/connections/google/start` an optional **`redirect_to`** (#211/#212).
 
