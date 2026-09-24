@@ -448,7 +448,7 @@ describe('pushMicrosoftCalendar', () => {
       override_payload: null,
     });
 
-    const fetchMock = vi.fn((url: string, init?: RequestInit) =>
+    const fetchMock = vi.fn((_url: string, init?: RequestInit) =>
       Promise.resolve(
         init?.method === 'DELETE'
           ? new Response(null, { status: 204 })
