@@ -6,10 +6,9 @@ const host = process.env.HOST ?? '127.0.0.1';
 
 const app = buildApp({ logger: true });
 
-// #157's automatic sync loop. Needs its own service-role key, distinct from
-// SUPABASE_ANON_KEY — unset (the common case until a Google OAuth app and a service role key
-// are provisioned) just means no automatic sync runs; the manual `POST /v1/connections/:id/sync`
-// endpoint (and `GET .../google/callback`'s own initial sync) still work either way.
+// #157's automatic sync loop — every provider's connections (#158) and every subscribed feed
+// (#160). It needs the service-role key and the token key; Google's OAuth client is needed only for
+// Google connections, which fail their sync as "not configured" without it.
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseServiceRoleKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 const tokenEncryptionKey = process.env.KAIROS_TOKEN_ENCRYPTION_KEY;
@@ -17,29 +16,25 @@ const googleClientId = process.env.GOOGLE_OAUTH_CLIENT_ID;
 const googleClientSecret = process.env.GOOGLE_OAUTH_CLIENT_SECRET;
 const googleRedirectUri = process.env.GOOGLE_OAUTH_REDIRECT_URI;
 
-if (
-  supabaseUrl &&
-  supabaseServiceRoleKey &&
-  tokenEncryptionKey &&
-  googleClientId &&
-  googleClientSecret &&
-  googleRedirectUri
-) {
+if (supabaseUrl && supabaseServiceRoleKey && tokenEncryptionKey) {
   startSyncLoop({
     supabaseUrl,
     supabaseServiceRoleKey,
     tokenEncryptionKey,
-    googleOAuth: {
-      clientId: googleClientId,
-      clientSecret: googleClientSecret,
-      redirectUri: googleRedirectUri,
-    },
-    onError: (err) => app.log.error(err, 'Google sync sweep failed for one connection'),
+    googleOAuth:
+      googleClientId && googleClientSecret && googleRedirectUri
+        ? {
+            clientId: googleClientId,
+            clientSecret: googleClientSecret,
+            redirectUri: googleRedirectUri,
+          }
+        : undefined,
+    onError: (err) => app.log.error(err, 'sync sweep failed for one connection or feed'),
   });
-  app.log.info('Google sync loop started (30s interval)');
+  app.log.info('sync loop started (30s interval)');
 } else {
   app.log.info(
-    'Google sync loop not started — SUPABASE_SERVICE_ROLE_KEY/KAIROS_TOKEN_ENCRYPTION_KEY/GOOGLE_OAUTH_* not fully configured',
+    'sync loop not started — SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY/KAIROS_TOKEN_ENCRYPTION_KEY not all set',
   );
 }
 

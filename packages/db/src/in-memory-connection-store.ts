@@ -10,7 +10,7 @@ import type {
 
 /** In-process connection store, mirroring `createInMemoryEventStore` — the local-dev/test
  * fallback used whenever no Supabase project is configured. Single-user (like the rest of the
- * dev store), so `listConnections` and `listActiveGoogleConnections` return the same thing here;
+ * dev store), so `listConnections` and `listActiveConnections` return the same thing here;
  * they diverge only under RLS vs. the service role (see `connection-store.ts`). */
 export function createInMemoryConnectionStore(): ConnectionStore {
   const connections = new Map<string, AccountConnection>();
@@ -23,19 +23,17 @@ export function createInMemoryConnectionStore(): ConnectionStore {
       return [...connections.values()];
     },
 
-    async listActiveGoogleConnections() {
-      return [...connections.values()].filter(
-        (connection) => connection.provider === 'google' && connection.status === 'active',
-      );
+    async listActiveConnections() {
+      return [...connections.values()].filter((connection) => connection.status === 'active');
     },
 
-    async upsertGoogleConnection(providerTokens: ProviderTokens, accountEmail: string) {
+    async upsertConnection(provider, providerTokens: ProviderTokens, accountEmail: string) {
       const existing = [...connections.values()].find(
-        (c) => c.provider === 'google' && c.account_email === accountEmail,
+        (c) => c.provider === provider && c.account_email === accountEmail,
       );
       const connection: AccountConnection = existing ?? {
         id: randomUUID(),
-        provider: 'google',
+        provider,
         status: 'active',
         account_email: accountEmail,
         created_at: new Date().toISOString(),
@@ -61,7 +59,7 @@ export function createInMemoryConnectionStore(): ConnectionStore {
       return tokens.get(id) ?? null;
     },
 
-    async upsertGoogleCalendars(connectionId, newCalendars: NewProviderCalendar[]) {
+    async upsertProviderCalendars(connectionId, newCalendars: NewProviderCalendar[]) {
       const saved: SyncCalendar[] = [];
       for (const input of newCalendars) {
         const existing = [...calendars.values()].find(

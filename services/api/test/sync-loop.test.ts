@@ -3,16 +3,16 @@ import type * as KairosDb from '@kairos/db';
 import type * as KairosIntegrations from '@kairos/integrations';
 
 const connectionStoreMock = {
-  listActiveGoogleConnections: vi.fn(),
+  listActiveConnections: vi.fn(),
   getConnectionTokens: vi.fn(),
   listSyncCalendars: vi.fn(),
   setCalendarSyncToken: vi.fn().mockResolvedValue(undefined),
   setCalendarPushedAt: vi.fn().mockResolvedValue(undefined),
-  upsertGoogleConnection: vi.fn(),
+  upsertConnection: vi.fn(),
   updateConnectionTokens: vi.fn().mockResolvedValue(undefined),
   setConnectionStatus: vi.fn().mockResolvedValue(undefined),
   recordProviderWon: vi.fn().mockResolvedValue(undefined),
-  upsertGoogleCalendars: vi.fn().mockResolvedValue([]),
+  upsertProviderCalendars: vi.fn().mockResolvedValue([]),
   pruneProviderCalendars: vi.fn().mockResolvedValue(0),
 };
 const eventStoreMock = {
@@ -45,6 +45,20 @@ const pushCalendarMock = vi
 const refreshGoogleAccessTokenMock = vi.fn();
 const listGoogleCalendarsMock = vi.fn().mockResolvedValue([]);
 const refreshIcsFeedMock = vi.fn().mockResolvedValue({ status: 'ok' });
+const pullCalDavCalendarMock = vi.fn().mockResolvedValue({
+  created: 0,
+  updated: 0,
+  deleted: 0,
+  skippedInstances: 0,
+  exceptions: 0,
+  providerWon: 0,
+  readOnlyProviderEventIds: new Set<string>(),
+  pulledIds: new Set<string>(),
+});
+const pushCalDavCalendarMock = vi
+  .fn()
+  .mockResolvedValue({ pushed: 0, providerWon: 0, skippedReadOnly: 0, failed: 0 });
+const discoverCalDavCalendarsMock = vi.fn().mockResolvedValue([]);
 
 vi.mock('@kairos/integrations', async (importOriginal) => {
   const actual = await importOriginal<typeof KairosIntegrations>();
@@ -55,6 +69,9 @@ vi.mock('@kairos/integrations', async (importOriginal) => {
     refreshGoogleAccessToken: refreshGoogleAccessTokenMock,
     listGoogleCalendars: listGoogleCalendarsMock,
     refreshIcsFeed: refreshIcsFeedMock,
+    pullCalDavCalendar: pullCalDavCalendarMock,
+    pushCalDavCalendar: pushCalDavCalendarMock,
+    discoverCalDavCalendars: discoverCalDavCalendarsMock,
   };
 });
 
@@ -90,7 +107,7 @@ afterEach(() => {
 
 describe('runSyncSweep', () => {
   it('pulls then pushes every calendar of every active connection', async () => {
-    connectionStoreMock.listActiveGoogleConnections.mockResolvedValue([
+    connectionStoreMock.listActiveConnections.mockResolvedValue([
       { id: 'conn-1', provider: 'google', status: 'active', created_at: 'now' },
     ]);
     connectionStoreMock.getConnectionTokens.mockResolvedValue(activeTokens);
@@ -116,7 +133,7 @@ describe('runSyncSweep', () => {
   });
 
   it('skips a connection with no stored tokens', async () => {
-    connectionStoreMock.listActiveGoogleConnections.mockResolvedValue([
+    connectionStoreMock.listActiveConnections.mockResolvedValue([
       { id: 'conn-1', provider: 'google', status: 'active', created_at: 'now' },
     ]);
     connectionStoreMock.getConnectionTokens.mockResolvedValue(null);
@@ -126,7 +143,7 @@ describe('runSyncSweep', () => {
   });
 
   it('refreshes a near-expired access token and persists it before syncing', async () => {
-    connectionStoreMock.listActiveGoogleConnections.mockResolvedValue([
+    connectionStoreMock.listActiveConnections.mockResolvedValue([
       { id: 'conn-1', provider: 'google', status: 'active', created_at: 'now' },
     ]);
     connectionStoreMock.getConnectionTokens.mockResolvedValue({
@@ -154,7 +171,7 @@ describe('runSyncSweep', () => {
 
     expect(refreshGoogleAccessTokenMock).toHaveBeenCalled();
     // #211: a refresh persists against the connection by id (updateConnectionTokens), not by
-    // re-finding "the caller's Google row" (upsertGoogleConnection) — the latter now needs an
+    // re-finding "the caller's Google row" (upsertConnection) — the latter now needs an
     // account to key by, which a refresh doesn't have and shouldn't need.
     expect(connectionStoreMock.updateConnectionTokens).toHaveBeenCalledWith(
       'conn-1',
@@ -164,7 +181,7 @@ describe('runSyncSweep', () => {
   });
 
   it("one connection's failure does not stop the sweep from reaching the next one", async () => {
-    connectionStoreMock.listActiveGoogleConnections.mockResolvedValue([
+    connectionStoreMock.listActiveConnections.mockResolvedValue([
       { id: 'conn-1', provider: 'google', status: 'active', created_at: 'now' },
       { id: 'conn-2', provider: 'google', status: 'active', created_at: 'now' },
     ]);
@@ -181,7 +198,7 @@ describe('runSyncSweep', () => {
   });
 
   it('#209: a sweep that completes without throwing marks the connection active', async () => {
-    connectionStoreMock.listActiveGoogleConnections.mockResolvedValue([
+    connectionStoreMock.listActiveConnections.mockResolvedValue([
       { id: 'conn-1', provider: 'google', status: 'active', created_at: 'now' },
     ]);
     connectionStoreMock.getConnectionTokens.mockResolvedValue(activeTokens);
@@ -193,7 +210,7 @@ describe('runSyncSweep', () => {
   });
 
   it('#209: a GoogleAuthError sets reauth_required — the grant itself is gone', async () => {
-    connectionStoreMock.listActiveGoogleConnections.mockResolvedValue([
+    connectionStoreMock.listActiveConnections.mockResolvedValue([
       { id: 'conn-1', provider: 'google', status: 'active', created_at: 'now' },
     ]);
     connectionStoreMock.getConnectionTokens.mockRejectedValue(new GoogleAuthError('401 revoked'));
@@ -208,7 +225,7 @@ describe('runSyncSweep', () => {
 
   it('#257: tokens that no longer decrypt also set reauth_required — same way out', async () => {
     const { TokenDecryptError } = await import('@kairos/db');
-    connectionStoreMock.listActiveGoogleConnections.mockResolvedValue([
+    connectionStoreMock.listActiveConnections.mockResolvedValue([
       { id: 'conn-1', provider: 'google', status: 'active', created_at: 'now' },
     ]);
     connectionStoreMock.getConnectionTokens.mockRejectedValue(new TokenDecryptError('bad tag'));
@@ -222,7 +239,7 @@ describe('runSyncSweep', () => {
   });
 
   it('#210: threads pushCalendar a callback that records a provider win against this connection', async () => {
-    connectionStoreMock.listActiveGoogleConnections.mockResolvedValue([
+    connectionStoreMock.listActiveConnections.mockResolvedValue([
       { id: 'conn-1', provider: 'google', status: 'active', created_at: 'now' },
     ]);
     connectionStoreMock.getConnectionTokens.mockResolvedValue(activeTokens);
@@ -250,7 +267,7 @@ describe('runSyncSweep', () => {
   });
 
   it('#209: any other repeated failure sets error, not reauth_required', async () => {
-    connectionStoreMock.listActiveGoogleConnections.mockResolvedValue([
+    connectionStoreMock.listActiveConnections.mockResolvedValue([
       { id: 'conn-1', provider: 'google', status: 'active', created_at: 'now' },
     ]);
     connectionStoreMock.getConnectionTokens.mockRejectedValue(new Error('transient outage'));
@@ -266,7 +283,7 @@ describe('runSyncSweep', () => {
     const connection = { id: 'conn-1', provider: 'google', status: 'active', created_at: 'now' };
 
     function arrange() {
-      connectionStoreMock.listActiveGoogleConnections.mockResolvedValue([connection]);
+      connectionStoreMock.listActiveConnections.mockResolvedValue([connection]);
       connectionStoreMock.getConnectionTokens.mockResolvedValue(activeTokens);
       connectionStoreMock.listSyncCalendars.mockResolvedValue([]);
       listGoogleCalendarsMock.mockResolvedValue([
@@ -280,7 +297,7 @@ describe('runSyncSweep', () => {
       await runSyncSweep(options, new Map(), 1_000_000);
 
       expect(listGoogleCalendarsMock).toHaveBeenCalledWith('access-1');
-      expect(connectionStoreMock.upsertGoogleCalendars).toHaveBeenCalledWith('conn-1', [
+      expect(connectionStoreMock.upsertProviderCalendars).toHaveBeenCalledWith('conn-1', [
         { providerCalendarId: 'primary', name: 'Work', writable: true },
         { providerCalendarId: 'shared', name: 'Team', writable: false },
       ]);
@@ -325,7 +342,7 @@ describe('runSyncSweep', () => {
     });
 
     it('refreshes a feed never refreshed or refreshed long enough ago, and skips a fresh one', async () => {
-      connectionStoreMock.listActiveGoogleConnections.mockResolvedValue([]);
+      connectionStoreMock.listActiveConnections.mockResolvedValue([]);
       eventStoreMock.listFeedCalendars.mockResolvedValue([
         feed('never', null),
         feed('stale', new Date(NOW - FEED_REFRESH_INTERVAL_MS).toISOString()),
@@ -341,7 +358,7 @@ describe('runSyncSweep', () => {
     });
 
     it("one feed's failure does not stop the next", async () => {
-      connectionStoreMock.listActiveGoogleConnections.mockResolvedValue([]);
+      connectionStoreMock.listActiveConnections.mockResolvedValue([]);
       eventStoreMock.listFeedCalendars.mockResolvedValue([feed('a', null), feed('b', null)]);
       refreshIcsFeedMock.mockRejectedValueOnce(new Error('database blip'));
       const onError = vi.fn();
@@ -351,5 +368,48 @@ describe('runSyncSweep', () => {
       expect(refreshIcsFeedMock).toHaveBeenCalledTimes(2);
       expect(onError).toHaveBeenCalledWith(expect.objectContaining({ message: 'database blip' }));
     });
+  });
+
+  // #158: the sweep runs every provider's connections, not only Google's.
+  it('syncs an iCloud connection through CalDAV with its stored app-specific password', async () => {
+    connectionStoreMock.listActiveConnections.mockResolvedValue([
+      {
+        id: 'conn-icloud',
+        provider: 'caldav',
+        status: 'active',
+        account_email: 'me@icloud.com',
+        created_at: 'now',
+      },
+    ]);
+    connectionStoreMock.getConnectionTokens.mockResolvedValue({
+      accessToken: 'app-password',
+      refreshToken: '',
+      expiresAt: '9999-12-31T23:59:59.000Z',
+    });
+    connectionStoreMock.listSyncCalendars.mockResolvedValue([
+      {
+        id: 'cal-icloud',
+        account_connection_id: 'conn-icloud',
+        provider_calendar_id: 'https://p42-caldav.icloud.com/1/calendars/home/',
+        name: 'Home',
+        colour: '#fff',
+        writable: true,
+        sync_token: null,
+        pushed_at: null,
+      },
+    ]);
+    eventStoreMock.listFeedCalendars.mockResolvedValue([]);
+
+    await runSyncSweep(options);
+
+    expect(discoverCalDavCalendarsMock).toHaveBeenCalledWith(
+      { username: 'me@icloud.com', password: 'app-password' },
+      'https://caldav.icloud.com',
+    );
+    expect(pullCalDavCalendarMock).toHaveBeenCalledTimes(1);
+    expect(pushCalDavCalendarMock).toHaveBeenCalledTimes(1);
+    expect(pullCalendarMock).not.toHaveBeenCalled();
+    expect(refreshGoogleAccessTokenMock).not.toHaveBeenCalled();
+    expect(connectionStoreMock.setConnectionStatus).toHaveBeenCalledWith('conn-icloud', 'active');
   });
 });
