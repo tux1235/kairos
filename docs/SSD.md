@@ -131,7 +131,7 @@ Recording these prevents the most common three-person-team failure, which is sco
 | ID | Requirement | Target / acceptance test |
 |---|---|---|
 | **NFR-1** | Perceived performance | Cold start to a usable month view under 2s on a mid-range Android device (reference: Pixel 6a). View switching and month scrolling at 60fps. Any interaction over 100ms shows optimistic UI. |
-| **NFR-2** | Offline-first | Every read and write works with the network disabled. Writes queue and reconcile on reconnect. Automated test: airplane-mode suite creating, editing and deleting events, then syncing. |
+| **NFR-2** | Offline-first | Every read and write works with the network disabled. Writes queue and reconcile on reconnect. Automated test: airplane-mode suite creating, editing and deleting events, then syncing. *(Amended 2026-09-24, ADR-014: FR-10's ICS import, export and feed subscription are exempt. They run on the server, and offline each says it can't reach the account and changes nothing.)* |
 | **NFR-3** | Correctness of time | Recurrence, time zones and DST transitions must be exact. Golden-file test suite of at least 200 RFC 5545 recurrence cases, including DST-crossing and leap-year rules, run in CI. |
 | **NFR-4** | Solver responsiveness | A schedule of 60 events / 200 participants returns a first feasible solution within 10s and an optimised one within 60s. Jobs run asynchronously with progress feedback; never block a request thread. |
 | **NFR-5** | Privacy & data protection | GDPR-compliant. Calendar contents encrypted at rest. Availability responses from non-account participants store the minimum viable data and expire automatically. Full export and account deletion in-app. |

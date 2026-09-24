@@ -72,7 +72,8 @@ free plan shows ngrok's warning page on the OAuth return — tap **Visit Site** 
    2026-09-24). Build 14's pass is done (above). Left: the **(API)** boxes — #165's accounts,
    #251, #72 (a Google export with a moved occurrence now imports with no warning), #239, and
    the new ones: **connect iCloud** (and a wrong password refused in the sheet), **connect
-   Outlook**, and **subscribe to a holiday feed** — on a build 15 that carries
+   Outlook**, and **subscribe to a holiday feed**, and **#241's offline check** (API stopped: export and import each
+   say Kairos can't reach the account, nothing changes) — on a build 15 that carries
    `EXPO_PUBLIC_API_URL` (set in EAS). Rehearse them first on `kairos-pixel-7` with `.env`
    pointed at the ngrok domain; build 15 differs from 14 only in that URL, so the emulator
    proves it without spending a build. **Everything server-side is ready as of 2026-09-24**:
@@ -84,7 +85,10 @@ free plan shows ngrok's warning page on the OAuth return — tap **Visit Site** 
    (owner's decision, ADR-013's 2026-09-23 amendment): `Delete a calendar` beside `New calendar`,
    a sheet that names the count. Personal and mirrored calendars are not offered, and the screen
    says why. Test-only so far — check on a device that a second one stops drawing it.
-3. **#241** — needs all three.
+3. **#275**: say so when a provider calendar disappears. #241 is decided (ADR-014, all three,
+   2026-09-24): ICS import, export and feeds need the network, and NFR-2 now says so. No code.
+   Its one check rides on build 15: with the API stopped, export and import each say Kairos
+   can't reach the account.
 
 **#250's last case is a known limit, not a bug** (owner, 2026-09-23): two calendars with one name
 _inside_ one Google account look alike. Google allows it and draws them alike itself, and nothing
@@ -165,9 +169,6 @@ Nothing open. Next work is P4's solver integration (#31).
 - **⚠️ Ratify or reverse `.claude/settings.json` — Dev A decided it alone.** It declares the
   `pbakaus/impeccable` marketplace and enables the plugin, so B and C are prompted to trust a
   third-party plugin bringing 2 hooks and 4 agents into their sessions. No version pin is possible.
-- **#241 — FR-10 needs the network, and NFR-2 says every read and write works without it.** Carve
-  FR-10 out of NFR-2 and say why, move the codecs client-side, or export offline and import on the
-  server. Then an ADR.
 - **Which phase takes FR-6's other three clauses**, and who owns them — a geocoder is a service,
   and the daily push is Dev B's P5 notification service.
 - **Whether iOS applies for Apple's critical-alert entitlement.** Until somebody decides, **iOS has

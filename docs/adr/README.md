@@ -21,6 +21,7 @@ part of the record.
 | [011](ADR-011-ci-minutes.md)                    | CI skips Markdown-only PRs; `main` re-verified weekly | Accepted |
 | [012](ADR-012-sync-conflict-record.md)          | `sync_conflict` table, replicated, for a provider win | Accepted |
 | [013](ADR-013-calendar-membership.md)           | Calendars are made in the app; an event names its own | Accepted |
+| [014](ADR-014-fr10-needs-the-network.md)        | ICS import, export and feeds are exempt from NFR-2    | Accepted |
 
 ## Writing one
 
