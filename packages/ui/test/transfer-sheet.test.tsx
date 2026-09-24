@@ -27,7 +27,6 @@ function renderSheet(overrides: Partial<TransferSheetProps> = {}) {
     calendars: CALENDARS,
     step: { kind: 'choose' },
     onChoose: vi.fn(),
-    onConfirm: vi.fn(),
     onRetry: vi.fn(),
     onDismiss: vi.fn(),
     ...overrides,
@@ -60,41 +59,6 @@ describe('TransferSheet — choosing a calendar', () => {
   });
 });
 
-describe('TransferSheet — before a transfer that loses something', () => {
-  it('says what an export leaves out, and the action names the calendar', () => {
-    const props = renderSheet({
-      step: { kind: 'confirm', calendarName: 'Work', losses: { cancelled: 2, moved: 1 } },
-    });
-
-    expect(screen.getByText(/2 cancelled occurrences and 1 moved occurrence/)).toBeTruthy();
-    expect(screen.getByText(/as ordinary occurrences of their series/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Export Work' }));
-    expect(props.onConfirm).toHaveBeenCalledTimes(1);
-  });
-
-  it('says what an import gets wrong: cancelled ones return, moved ones show twice', () => {
-    renderSheet({
-      direction: 'import',
-      fileName: 'term.ics',
-      step: { kind: 'confirm', calendarName: 'Work', losses: { cancelled: 1, moved: 3 } },
-    });
-
-    expect(screen.getByText(/cancels 1 occurrence and moves 3/)).toBeTruthy();
-    expect(screen.getByText(/cancelled ones will come back/)).toBeTruthy();
-    expect(screen.getByText(/moved ones will show twice/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Import into Work' })).toBeTruthy();
-  });
-
-  it('names only the kind of loss there is', () => {
-    renderSheet({
-      step: { kind: 'confirm', calendarName: 'Work', losses: { cancelled: 0, moved: 2 } },
-    });
-
-    expect(screen.getByText(/has 2 moved occurrences\./)).toBeTruthy();
-    expect(screen.queryByText(/cancelled/)).toBeNull();
-  });
-});
-
 describe('TransferSheet — working, failing and done', () => {
   it('holds the action while the server works, so it cannot be pressed twice', () => {
     const props = renderSheet({
@@ -105,7 +69,6 @@ describe('TransferSheet — working, failing and done', () => {
     expect(screen.getByText('Importing into Work…')).toBeTruthy();
     const action = screen.getByRole('button', { name: 'Importing…' });
     fireEvent.click(action);
-    expect(props.onConfirm).not.toHaveBeenCalled();
     expect(props.onRetry).not.toHaveBeenCalled();
   });
 

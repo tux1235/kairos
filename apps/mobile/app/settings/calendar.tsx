@@ -153,7 +153,6 @@ export default function CalendarSettings() {
             calendars={store.calendars}
             step={transfer.flow?.step ?? { kind: 'choose' }}
             onChoose={transfer.choose}
-            onConfirm={transfer.proceed}
             onRetry={transfer.proceed}
             onDismiss={transfer.dismiss}
             bottomInset={insets.bottom}

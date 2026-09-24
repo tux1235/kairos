@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { StoredEvent } from '../src/calendar-store';
-import { exportCalendar, exportLosses, importCalendar, importLosses } from '../src/ics-transfer';
+import { exportCalendar, importCalendar } from '../src/ics-transfer';
 
 const API_URL = 'http://api.test';
 const TOKEN = 'token-1';
@@ -90,80 +89,5 @@ describe('importCalendar', () => {
     expect(await importCalendar(TOKEN, 'c1', ICS)).toEqual({ ok: false, reason: 'unavailable' });
     unreachable();
     expect(await importCalendar(TOKEN, 'c1', ICS)).toEqual({ ok: false, reason: 'unavailable' });
-  });
-});
-
-function event(id: string, calendarId: string, extra: Partial<StoredEvent> = {}): StoredEvent {
-  return {
-    id,
-    calendarId,
-    title: id,
-    startMs: 0,
-    endMs: 3_600_000,
-    allDay: false,
-    colour: '#3B82F6',
-    location: '',
-    notes: '',
-    alerts: [],
-    alarm: false,
-    ownColour: null,
-    tags: [],
-    rrule: 'FREQ=WEEKLY',
-    ...extra,
-  } as StoredEvent;
-}
-
-describe('exportLosses', () => {
-  it('counts the calendar’s cancelled and moved occurrences, which the export leaves out', () => {
-    const events = [
-      event('a', 'c1', { exdates: [1, 2] }),
-      event('b', 'c1', { overrides: [{ at: 3, patch: { title: 'Moved' } }] }),
-      event('c', 'c1'),
-      event('d', 'c2', { exdates: [4], overrides: [{ at: 5, patch: {} }] }),
-    ];
-    expect(exportLosses(events, 'c1')).toEqual({ cancelled: 2, moved: 1 });
-  });
-
-  it('is nothing for a calendar with no single-occurrence changes', () => {
-    expect(exportLosses([event('a', 'c1'), event('b', 'c1', { exdates: [] })], 'c1')).toEqual({
-      cancelled: 0,
-      moved: 0,
-    });
-  });
-});
-
-describe('importLosses', () => {
-  it('counts cancelled dates and moved occurrences, which the import gets wrong (#223)', () => {
-    const ics = [
-      'BEGIN:VCALENDAR',
-      'BEGIN:VEVENT',
-      'UID:series',
-      'RRULE:FREQ=WEEKLY',
-      'EXDATE;TZID=Europe/Zagreb:20260901T090000,20260908T090000',
-      'EXDATE;TZID=Europe/Zagreb:20260915T090000',
-      'END:VEVENT',
-      'BEGIN:VEVENT',
-      'UID:series',
-      'RECURRENCE-ID;TZID=Europe/Zagreb:20260922T090000',
-      'END:VEVENT',
-      'END:VCALENDAR',
-    ].join('\r\n');
-    expect(importLosses(ics)).toEqual({ cancelled: 3, moved: 1 });
-  });
-
-  it('reads a folded EXDATE whole and ignores a property that merely contains the name', () => {
-    const ics = [
-      'BEGIN:VEVENT',
-      'EXDATE:20260901T090000Z,',
-      ' 20260908T090000Z',
-      'DESCRIPTION:no RECURRENCE-ID here',
-      'X-EXDATE-NOTE:not one either',
-      'END:VEVENT',
-    ].join('\n');
-    expect(importLosses(ics)).toEqual({ cancelled: 2, moved: 0 });
-  });
-
-  it('is nothing for a file without either', () => {
-    expect(importLosses(ICS)).toEqual({ cancelled: 0, moved: 0 });
   });
 });
