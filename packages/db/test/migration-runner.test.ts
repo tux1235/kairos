@@ -3,6 +3,7 @@ import { listMigrations } from '../src/migrations-dir.js';
 import {
   applyPendingMigrations,
   backfillMigrations,
+  ensureMigrationsTable,
   getDrift,
   type MigrationClient,
 } from '../src/migration-runner.js';
@@ -129,6 +130,46 @@ describe('applyPendingMigrations', () => {
       (name) => name === '0003_participant_rsvp_trigger.sql',
     );
     expect(client.appliedRows).toEqual(listMigrations().slice(0, failingIndex).sort());
+  });
+});
+
+describe('ensureMigrationsTable (#266)', () => {
+  // Supabase exposes every `public` table through PostgREST, and the anon key ships in every
+  // client bundle — so a tracking table created without RLS is editable by anyone.
+  it('enables RLS on schema_migrations and revokes anon and authenticated', async () => {
+    const client = makeFakeClient();
+    const querySpy = vi.spyOn(client, 'query');
+    await ensureMigrationsTable(client);
+
+    const sentSql = querySpy.mock.calls.map(([sql]) => sql.toLowerCase().replace(/\s+/g, ' '));
+    expect(
+      sentSql.some((sql) =>
+        sql.includes('alter table schema_migrations enable row level security'),
+      ),
+    ).toBe(true);
+    expect(sentSql.some((sql) => sql.includes('revoke all on schema_migrations from anon'))).toBe(
+      true,
+    );
+    expect(
+      sentSql.some((sql) => sql.includes('revoke all on schema_migrations from authenticated')),
+    ).toBe(true);
+  });
+
+  it('only revokes from roles that exist, so a plain Postgres without Supabase roles still works', async () => {
+    const client = makeFakeClient();
+    const querySpy = vi.spyOn(client, 'query');
+    await ensureMigrationsTable(client);
+
+    const revoke = querySpy.mock.calls
+      .map(([sql]) => sql.toLowerCase())
+      .find((sql) => sql.includes('revoke'));
+    expect(revoke).toMatch(/pg_roles/);
+  });
+
+  it('is idempotent: running it twice against the same database does not throw', async () => {
+    const client = makeFakeClient();
+    await ensureMigrationsTable(client);
+    await expect(ensureMigrationsTable(client)).resolves.toBeUndefined();
   });
 });
 
