@@ -68,10 +68,16 @@ free plan shows ngrok's warning page on the OAuth return — tap **Visit Site** 
 
 **Client (Dev A)**
 
-1. **#163** — **in progress.** Build 14's pass is done (above). Left: the **(API)** boxes —
-   #165's accounts, #251, #72, and now connecting iCloud (#158) — on a build 15 that carries `EXPO_PUBLIC_API_URL` (now set in EAS). Before
-   building, rehearse those boxes on `kairos-pixel-7` with `.env` pointed at the ngrok domain —
-   build 15 differs from 14 only in that URL, so the emulator proves it without spending a build.
+1. **#163** — **in progress. Next: the emulator rehearsal, then iOS build 15** (owner's order,
+   2026-09-24). Build 14's pass is done (above). Left: the **(API)** boxes — #165's accounts,
+   #251, #72 (a Google export with a moved occurrence now imports with no warning), #239, and
+   the new ones: **connect iCloud** (and a wrong password refused in the sheet), **connect
+   Outlook**, and **subscribe to a holiday feed** — on a build 15 that carries
+   `EXPO_PUBLIC_API_URL` (set in EAS). Rehearse them first on `kairos-pixel-7` with `.env`
+   pointed at the ngrok domain; build 15 differs from 14 only in that URL, so the emulator
+   proves it without spending a build. **Everything server-side is ready as of 2026-09-24**:
+   migrations through `0011` live, the API rebuilt and answering through ngrok, Google and
+   Microsoft `start` both returning sign-in URLs.
    Apple asks share-or-hide only
    on the first authorisation; to see it again, revoke Kairos in iOS Settings → Sign in with Apple.
 2. **#239 — built, device pass pending.** A calendar the user made can be deleted with its events
@@ -94,11 +100,13 @@ the phone receives tells them apart. Revisit only if a user trips on it.
      time at Google stops changing (the push-back loop fixed in #278).
    - **iCloud**: an app-specific password at appleid.apple.com, `POST /v1/connections/caldav`,
      then edits both ways and a moved occurrence.
-   - **Outlook**: needs the **Azure app registration** first (owner's): redirect URI
-     `…/v1/connections/microsoft/callback`; delegated `Calendars.ReadWrite`, `User.Read`,
-     `offline_access`; `MICROSOFT_OAUTH_CLIENT_ID`/`_SECRET`/`_REDIRECT_URI` in the API's env.
-     Then the same edits and a moved and a cancelled occurrence. The Graph shapes are
-     documentation-only until then.
+   - **Outlook**: the **Azure app is registered** (owner, 2026-09-24): an Azure free account's
+     Default Directory, multitenant + personal accounts, Web redirect
+     `https://imply-theater-phonebook.ngrok-free.dev/v1/connections/microsoft/callback`,
+     delegated `Calendars.ReadWrite`, `User.Read`, `offline_access`, `openid`, `email`.
+     `MICROSOFT_OAUTH_*` are set in the laptop API's window, and `start` returns a Microsoft
+     sign-in URL through ngrok. Next: a real connect, the same edits, and a moved and a
+     cancelled occurrence. The Graph shapes are documentation-only until that connect.
    - **ICS**: subscribe to a public holiday feed (#160). Then #159's round trip into Google and
      Apple Calendar.
    - **Invitations**: a participant on a Google event, accept from Gmail (#161).
@@ -113,7 +121,8 @@ the phone receives tells them apart. Revisit only if a user trips on it.
 in `causeOf` (#257), and **connecting iCloud and Outlook from Accounts** (#158's client half):
 three provider buttons side by side, an iCloud sheet (Apple ID + app-specific password, a link
 to account.apple.com), Reconnect going the way each account came in, and `caldav` named
-**iCloud** everywhere. Outlook answers "can't connect Outlook" until the Azure app exists.
+**iCloud** everywhere. Outlook answers "can't connect Outlook" on a server without
+`MICROSOFT_OAUTH_*`; the laptop's has them.
 Also done, test-only: **subscribing to a feed** (#160's client half) — `Subscribe to a calendar`
 beside import/export, a one-field sheet, and a feed whose `feed_error` is set says "Didn't
 refresh" under its name (the server's words are not shown). Unsubscribing is `Delete a
@@ -289,7 +298,9 @@ without it. CI also runs the OpenAPI breaking-change diff on any `openapi.yaml` 
 
 **Environment gotchas that read as a broken `main` and are not:**
 
-- **Run `pnpm install` after pulling.** New dependencies (`@supabase/supabase-js`,
+- **Run `pnpm install` after pulling.** On 2026-09-24 it was `fast-xml-parser` (#282, CalDAV):
+  `services/integrations`' build failed with `Cannot find module 'fast-xml-parser'`. Without
+  corepack: `npx pnpm@10.15.0 install --frozen-lockfile` at the root. New dependencies (`@supabase/supabase-js`,
   `@react-native-async-storage/async-storage`) make the owning package's whole suite fail to load
   with `Failed to load url …`. This has bitten on three pulls; try it first, not last.
 - **A stale `apps/mobile/.expo/types/router.d.ts` fails `typecheck` on any new route.** It is
