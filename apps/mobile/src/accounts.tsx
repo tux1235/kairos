@@ -19,7 +19,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from 'react';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
-import { accountName, type AccountListItem } from '@kairos/ui';
+import { accountName, PROVIDER_NAME, type AccountListItem } from '@kairos/ui';
 import { useAuth } from './auth/session';
 import { useCalendarStore } from './calendar-store';
 import {
@@ -53,17 +53,24 @@ interface Outcome {
  * **The server's `detail` never reaches the screen.** It is `err.message` from whatever threw —
  * a library's words, not Kairos's. What it carries here is its *presence*: a server that
  * explained itself is not a server that timed out, and that alone is enough to stop promising a
- * retry will help. Naming the cause outright needs the server to classify it (#257).
+ * retry will help.
+ *
+ * **Credentials are the one cause the server names outright** — on the failure itself
+ * (`code: reauth_required`, #257) and on the connection it re-reads as (#209). Either is enough.
+ * The sentence does not say the provider signed the account out: a key that no longer decrypts
+ * the tokens is the same failure with the same way out, and the provider had no part in it.
  */
-function syncFailure(name: string, { cause, detail, status }: Outcome): string {
-  // The one cause the server does name today: it writes `reauth_required` as the sync fails
-  // (#209), and the row's own Reconnect button is the way out this sentence points at.
-  if (status === 'reauth_required') {
-    return `Google has signed ${name} out. Reconnect it to start syncing again.`;
+function syncFailure(
+  name: string,
+  provider: AccountListItem['provider'],
+  { cause, detail, status }: Outcome,
+): string {
+  if (cause === 'reauth' || status === 'reauth_required') {
+    return `Kairos can’t sign in to ${name} any more. Reconnect it to start syncing again.`;
   }
   if (cause === 'gone') return `Kairos no longer has ${name}. Connect the account again.`;
   if (cause === 'not-configured') {
-    return 'This copy of Kairos can’t sync with Google. Nothing on your side will fix it.';
+    return `This copy of Kairos can’t sync with ${PROVIDER_NAME[provider]}. Nothing on your side will fix it.`;
   }
   if (cause === 'refused' && detail !== null) {
     return `${name} didn’t sync. If it happens again, reconnect the account.`;
@@ -241,16 +248,20 @@ export function AccountsProvider({ children }: { children: ReactNode }) {
     [connections, read, token],
   );
 
+  /** Which provider an account is on — Google for one the list no longer has. */
+  const providerOf = useCallback(
+    (id: string) => connections.find((it) => it.id === id)?.provider ?? 'google',
+    [connections],
+  );
+
   /** What a failure sentence calls the account: its address, or its provider when it has none. */
   const nameOf = useCallback(
-    (id: string) => {
-      const connection = connections.find((it) => it.id === id);
-      return accountName({
-        provider: connection?.provider ?? 'google',
-        email: connection?.account_email ?? null,
-      });
-    },
-    [connections],
+    (id: string) =>
+      accountName({
+        provider: providerOf(id),
+        email: connections.find((it) => it.id === id)?.account_email ?? null,
+      }),
+    [connections, providerOf],
   );
 
   const sync = useCallback(
@@ -258,9 +269,9 @@ export function AccountsProvider({ children }: { children: ReactNode }) {
       act(
         id,
         (bearer) => syncConnection(bearer, id),
-        (outcome) => syncFailure(nameOf(id), outcome),
+        (outcome) => syncFailure(nameOf(id), providerOf(id), outcome),
       ),
-    [act, nameOf],
+    [act, nameOf, providerOf],
   );
 
   const disconnect = useCallback(

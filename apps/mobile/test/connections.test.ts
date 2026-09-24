@@ -156,6 +156,22 @@ describe('syncConnection', () => {
     });
   });
 
+  // #257: the server now says outright when only reconnecting helps — a rejected grant, or tokens
+  // that no longer decrypt — rather than leaving the client to infer it from `detail`.
+  it('names credentials only reconnecting can fix, when the server says so (#257)', async () => {
+    stubApi(502, {
+      title: 'Sync failed',
+      status: 502,
+      code: 'reauth_required',
+      detail: 'invalid_grant',
+    });
+    expect(await syncConnection(TOKEN, 'c1')).toEqual({
+      ok: false,
+      cause: 'reauth',
+      detail: 'invalid_grant',
+    });
+  });
+
   it('names a server that cannot sync Google at all — no retry supplies its configuration', async () => {
     stubApi(502, { title: 'Google is not configured', status: 502 });
     expect(await syncConnection(TOKEN, 'c1')).toEqual({
