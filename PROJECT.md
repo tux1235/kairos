@@ -73,7 +73,8 @@ Production hosting for the API is not chosen yet (SSD §6.2 says "container host
    shaped through Impeccable. Notes, no issue: "N events imported" counts updates; the board's
    date title truncates at 411dp (design, via Impeccable).
 2. **#161's invite UI** (writes `participant` rows) once Dev B's side of #161 lands.
-3. **Harden the load-flaky client tests** (debt below).
+3. **#275's manual check** on the Android dev client (no build): delete a calendar at Google,
+   `Sync now`, see it named in the notice; disconnect, see nothing.
 
 **#250's last case is a known limit, not a bug** (owner, 2026-09-23): two calendars with one name
 _inside_ one Google account look alike. Google allows it and draws them alike itself, and nothing
@@ -123,8 +124,9 @@ directions — export and import both carry cancelled and moved occurrences now 
 #159), so the confirm step said something false. **#275** is done, test-only: a
 mirrored calendar that stops replicating while its account is still `active` (re-read, so a
 disconnect from any phone stays silent) is named in the notice strip ("Work is no longer in your
-Google account, so Kairos removed it and its events"). Still open: an invite UI that writes
-`participant` rows (#161), and hardening the flaky tests (debt below).
+Google account, so Kairos removed it and its events"). The load-only test flakes are
+fixed: `test/setup.ts` sets Testing Library's wait to 3s (the store's first device read came in
+past 1s under the full suite). Still open: an invite UI that writes `participant` rows (#161).
 
 **Design notes worth knowing before touching the sync code:**
 
@@ -728,16 +730,9 @@ entry, or confirmation it's the identical root cause.
   fix is pinning the connection to the checked address, which Node's `fetch` cannot do without a
   custom dispatcher. Worth doing before the API leaves the laptop.
 
-- **A flaky client test merged red once (2026-09-24).** #281's CI failed in
-  `apps/mobile/test/settings-screen.test.tsx` ("Delete 46 events" not found right after
-  `Clear calendar`), with no `apps/mobile` change in the PR. The same code passed on #280, and a
-  re-run of the job went green. The test's own comment says reads run slow under the whole
-  suite's load, so it's a timing flake, Dev A's to harden. **The merge itself was a process slip:**
-  `gh pr merge` doesn't wait for or respect CI without branch protection. Check `gh pr checks`
-  before every merge (Open decisions already has branch protection). **2026-09-25:** full local
-  runs failed a different case each time under load, and each passed alone:
-  `settings-persistence` ("moves the week the board is already showing", three runs in a row),
-  `calendar-persistence`, `event-colour-tags`. Same timing cause.
+- **Check `gh pr checks` before every merge.** `gh pr merge` doesn't wait for or respect CI
+  without branch protection, and #281 merged red once (2026-09-24). Open decisions already has
+  branch protection.
 
 **Known-and-accepted**
 

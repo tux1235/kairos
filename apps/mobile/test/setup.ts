@@ -1,9 +1,22 @@
+import { configure } from '@testing-library/react';
 import { beforeEach } from 'vitest';
 import { notificationState } from './expo-notifications';
 import { secureStoreState } from './expo-secure-store';
 import { linkingState } from './expo-linking';
 import { webBrowserState } from './expo-web-browser';
 import { appleState } from './expo-apple-authentication';
+
+/**
+ * How long `findBy*` and `waitFor` wait: three seconds, not Testing Library's one.
+ *
+ * Nearly every screen here waits on the store's first read of the device before it draws, and
+ * under the whole suite's load that read has come in past one second — so a test passed alone
+ * and failed in the full run, a different one each time (`settings-persistence`,
+ * `calendar-persistence`, `event-colour-tags`, `settings-screen`; merged red once, #281). The
+ * first test in a file is the usual victim, because it pays for the cold imports too. Waiting
+ * longer is not hiding a hang: a calendar that never reads still fails, three seconds later.
+ */
+configure({ asyncUtilTimeout: 3000 });
 
 /**
  * A fresh device for every test.
