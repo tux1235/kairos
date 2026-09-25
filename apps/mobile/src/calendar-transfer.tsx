@@ -10,12 +10,13 @@
  * either, so `Export a calendar` exports it. (A warning step stood here while neither codec
  * carried a changed occurrence; #205 and #223 made them carry it, and the step went.)
  */
-import { useCallback, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import type { TransferDirection, TransferStep } from '@kairos/ui';
 import { useAuth } from './auth/session';
 import { useCalendarStore } from './calendar-store';
 import { pickIcsFile, shareIcs, type PickedFile } from './ics-files';
 import { exportCalendar, importCalendar } from './ics-transfer';
+import { useNotices } from './notices';
 
 interface Flow {
   direction: TransferDirection;
@@ -35,12 +36,17 @@ export interface CalendarTransfer {
   /** Try a failed transfer again. */
   proceed: () => void;
   dismiss: () => void;
+  /** The sheet has left the screen, which is when an export's share sheet may open (#297). */
+  closed: () => void;
 }
 
 export function useCalendarTransfer(): CalendarTransfer {
   const auth = useAuth();
   const store = useCalendarStore();
+  const notices = useNotices();
   const [flow, setFlow] = useState<Flow | null>(null);
+  /** An exported file waiting for the sheet to be gone before it is shared. */
+  const exported = useRef<{ calendarName: string; ics: string } | null>(null);
 
   const nameOf = useCallback(
     (calendarId: string) => store.calendars.find((it) => it.id === calendarId)?.name ?? '',
@@ -59,9 +65,10 @@ export function useCalendarTransfer(): CalendarTransfer {
       if (open.direction === 'export') {
         const result = await exportCalendar(token, calendarId);
         if (!result.ok) return failed();
-        // The sheet goes first, so the system's share sheet is not opened under a modal.
+        // The sheet goes first, and `closed` shares once it has: iOS will not present the share
+        // sheet from a modal still on its way out, and says nothing when it refuses (#297).
+        exported.current = { calendarName, ics: result.ics };
         setFlow(null);
-        await shareIcs(calendarName, result.ics);
         return;
       }
 
@@ -117,5 +124,16 @@ export function useCalendarTransfer(): CalendarTransfer {
 
   const dismiss = useCallback(() => setFlow(null), []);
 
-  return { flow, startExport, startImport, choose, proceed, dismiss };
+  const closed = useCallback(() => {
+    const file = exported.current;
+    exported.current = null;
+    if (file === null) return;
+    shareIcs(file.calendarName, file.ics).catch(() =>
+      notices.say(
+        `The share sheet didn’t open, so ${file.calendarName} wasn’t exported. Try exporting it again.`,
+      ),
+    );
+  }, [notices]);
+
+  return { flow, startExport, startImport, choose, proceed, dismiss, closed };
 }

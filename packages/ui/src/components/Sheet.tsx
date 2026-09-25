@@ -69,6 +69,15 @@ export interface SheetProps {
    * its own — two would read as an empty band between them.
    */
   notice?: ReactNode;
+  /**
+   * The sheet has left the screen — not been asked to, which is `visible` turning false (#297).
+   *
+   * What opens the system's own UI next waits for this: iOS will not present a view controller
+   * from one still presenting, so a share sheet opened while this modal is on its way out never
+   * appears. iOS and the web say when through the modal's `onDismiss`. Android's `Modal` has
+   * none, and its sheet is gone as soon as `visible` is false, so it is said then.
+   */
+  onClosed?: () => void;
 }
 
 /**
@@ -139,6 +148,7 @@ export function Sheet({
   plane,
   onPlaneClose,
   notice,
+  onClosed,
 }: SheetProps) {
   const colour = useColour();
   const reducedMotion = useReducedMotion();
@@ -180,6 +190,12 @@ export function Sheet({
     setHeight(next);
   };
 
+  const wasVisible = useRef(visible);
+  useEffect(() => {
+    if (Platform.OS === 'android' && wasVisible.current && !visible) onClosed?.();
+    wasVisible.current = visible;
+  }, [visible, onClosed]);
+
   const { lift, maxHeight } = keyboardLift({
     keyboard,
     restHeight: restHeight.current === 0 ? height : restHeight.current,
@@ -210,6 +226,7 @@ export function Sheet({
       transparent
       animationType="none"
       onRequestClose={plane === undefined || onPlaneClose === undefined ? onDismiss : onPlaneClose}
+      onDismiss={Platform.OS === 'android' ? undefined : onClosed}
       accessibilityViewIsModal
     >
       <View testID="sheet-root" style={[styles.root, { paddingBottom: lift }]} onLayout={measure}>
