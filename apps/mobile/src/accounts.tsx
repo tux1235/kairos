@@ -19,7 +19,15 @@
  * **iCloud has no browser round trip** (#158): an Apple ID and an app-specific password go to the
  * server once, from a sheet, and the answer comes straight back to that sheet.
  */
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from 'react';
 import type { ReactNode } from 'react';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
@@ -39,6 +47,11 @@ import {
   type FailureCause,
 } from './connections';
 import { useNotices } from './notices';
+import {
+  removedAtProvider,
+  removedAtProviderNotice,
+  type MirroredCalendar,
+} from './provider-calendars-gone';
 
 /** A failed action, and what the list said about the account straight afterwards (#251). */
 interface Outcome {
@@ -195,6 +208,35 @@ export function AccountsProvider({ children }: { children: ReactNode }) {
     }
     void read();
   }, [auth.status, auth.userId, read]);
+
+  /**
+   * The mirrored calendars as last replicated, or `null` while there is no account's calendar to
+   * compare against — signed out, or holding one after signing out (#106).
+   */
+  const mirrored = useRef<MirroredCalendar[] | null>(null);
+
+  // #275: a mirrored calendar that stops replicating went at the provider or was disconnected. The
+  // list is read again to tell which, because the one held here can be minutes old and a
+  // disconnect from another phone is not in it (`provider-calendars-gone.ts`).
+  useEffect(() => {
+    const replicated =
+      auth.status === 'signed-in' && (store.source === 'synced' || store.source === 'waiting');
+    const now = store.calendars.flatMap((it) =>
+      it.connectionId === undefined
+        ? []
+        : [{ id: it.id, name: it.name, connectionId: it.connectionId }],
+    );
+    const before = mirrored.current;
+    mirrored.current = replicated ? now : null;
+    if (before === null || !replicated) return;
+    const kept = new Set(now.map((it) => it.id));
+    if (before.every((it) => kept.has(it.id))) return;
+    void read().then((after) => {
+      if (after === null) return;
+      const removed = removedAtProvider(before, now, after);
+      if (removed.length > 0) notices.say(removedAtProviderNotice(removed, after));
+    });
+  }, [auth.status, store.calendars, store.source, read, notices]);
 
   const connect = useCallback(
     async (provider: OAuthProvider) => {

@@ -72,7 +72,8 @@ Production hosting for the API is not chosen yet (SSD §6.2 says "container host
    then close both. #297's fix is `Sheet`'s new `onClosed`; #298's is `ICloudSheet`'s busy state,
    shaped through Impeccable. Notes, no issue: "N events imported" counts updates; the board's
    date title truncates at 411dp (design, via Impeccable).
-2. **#275**: say so when a provider calendar disappears.
+2. **#161's invite UI** (writes `participant` rows) once Dev B's side of #161 lands.
+3. **Harden the load-flaky client tests** (debt below).
 
 **#250's last case is a known limit, not a bug** (owner, 2026-09-23): two calendars with one name
 _inside_ one Google account look alike. Google allows it and draws them alike itself, and nothing
@@ -119,9 +120,11 @@ beside import/export, a one-field sheet, and a feed whose `feed_error` is set sa
 refresh" under its name (the server's words are not shown). Unsubscribing is `Delete a
 calendar`, which already offers a feed. And **#72's occurrence warning is gone** from both
 directions — export and import both carry cancelled and moved occurrences now (#205, #223,
-#159), so the confirm step said something false. Still open: an invite UI that writes
-`participant` rows (#161); saying so when a provider calendar disappears (#275); and hardening the flaky
-`settings-screen.test.tsx` case (debt below).
+#159), so the confirm step said something false. **#275** is done, test-only: a
+mirrored calendar that stops replicating while its account is still `active` (re-read, so a
+disconnect from any phone stays silent) is named in the notice strip ("Work is no longer in your
+Google account, so Kairos removed it and its events"). Still open: an invite UI that writes
+`participant` rows (#161), and hardening the flaky tests (debt below).
 
 **Design notes worth knowing before touching the sync code:**
 
@@ -731,7 +734,10 @@ entry, or confirmation it's the identical root cause.
   re-run of the job went green. The test's own comment says reads run slow under the whole
   suite's load, so it's a timing flake, Dev A's to harden. **The merge itself was a process slip:**
   `gh pr merge` doesn't wait for or respect CI without branch protection. Check `gh pr checks`
-  before every merge (Open decisions already has branch protection).
+  before every merge (Open decisions already has branch protection). **2026-09-25:** full local
+  runs failed a different case each time under load, and each passed alone:
+  `settings-persistence` ("moves the week the board is already showing", three runs in a row),
+  `calendar-persistence`, `event-colour-tags`. Same timing cause.
 
 **Known-and-accepted**
 
