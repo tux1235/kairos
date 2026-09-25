@@ -4,11 +4,19 @@
  */
 export const sharingState = {
   shared: [] as { url: string; options: unknown }[],
+  /** Runs as the share sheet is asked for, to see what is on screen at that moment. */
+  onShare: null as (() => void) | null,
+  /** Makes the next share fail, the way iOS refuses one presented over a modal. */
+  fails: false,
   reset() {
     this.shared = [];
+    this.onShare = null;
+    this.fails = false;
   },
 };
 
 export async function shareAsync(url: string, options?: unknown): Promise<void> {
+  sharingState.onShare?.();
+  if (sharingState.fails) throw new Error('share sheet refused');
   sharingState.shared.push({ url, options });
 }

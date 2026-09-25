@@ -37,6 +37,8 @@ export interface TransferSheetProps {
   onChoose: (calendarId: string) => void;
   onRetry: () => void;
   onDismiss: () => void;
+  /** The sheet has left the screen: `Sheet`'s `onClosed`, for what opens the share sheet. */
+  onClosed?: () => void;
   bottomInset?: number;
   topInset?: number;
 }
@@ -61,6 +63,7 @@ export function TransferSheet({
   onChoose,
   onRetry,
   onDismiss,
+  onClosed,
   bottomInset,
   topInset,
 }: TransferSheetProps) {
@@ -72,6 +75,7 @@ export function TransferSheet({
       visible={visible}
       title={exporting ? 'Export calendar' : 'Import file'}
       onDismiss={onDismiss}
+      onClosed={onClosed}
       bottomInset={bottomInset}
       topInset={topInset}
       footer={footer(step, direction, onRetry, onDismiss)}

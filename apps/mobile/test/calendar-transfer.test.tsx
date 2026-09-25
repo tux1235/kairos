@@ -297,6 +297,30 @@ describe('export', () => {
     expect(screen.queryByText(/Which calendar/)).toBeNull();
   });
 
+  // #297: iOS will not present the share sheet over a modal still on its way out, and on build
+  // 15 nothing appeared at all.
+  it('asks for the share sheet only once the transfer sheet has gone', async () => {
+    let sheetUp: boolean | null = null;
+    sharingState.onShare = () => {
+      sheetUp = screen.queryByText('Export calendar') !== null;
+    };
+    await renderCalendar();
+    await press('Export a calendar');
+    await press('Export, Work');
+
+    expect(sheetUp).toBe(false);
+    expect(sharingState.shared).toHaveLength(1);
+  });
+
+  it('says so when the share sheet does not open (#297, NFR-9)', async () => {
+    sharingState.fails = true;
+    await renderCalendar();
+    await press('Export a calendar');
+    await press('Export, Work');
+
+    expect(screen.getByText(/share sheet didn’t open, so Work wasn’t exported/)).toBeTruthy();
+  });
+
   it('exports the only calendar without asking which', async () => {
     fakeStore.calendars = [WORK];
     await renderCalendar();

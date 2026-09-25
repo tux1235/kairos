@@ -160,6 +160,7 @@ export default function CalendarSettings() {
             onChoose={transfer.choose}
             onRetry={transfer.proceed}
             onDismiss={transfer.dismiss}
+            onClosed={transfer.closed}
             bottomInset={insets.bottom}
             topInset={insets.top}
           />
