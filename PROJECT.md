@@ -32,25 +32,24 @@ tsconfig.build.json`, then `node dist/migrate-cli.js status|apply` with `DATABAS
 `calendar` row carries `account_connection_id` and no address, and `account_connection` is in no
 sync stream, so naming a calendar's account needs `/v1/connections` wherever calendars are drawn.
 
-**iOS build 14 passed on hardware 2026-09-23** (owner, results on #163): every sign-in route
-including **Sign in with Apple** (Hide My Email; it first failed `Unacceptable audience in
-id_token` until the Supabase Apple provider's Client IDs were saved as `app.kairos.client`),
-alerts, the clash strip, Clear calendar, and #164, #236, #248, #252, #260 and #250's one-account
-case. **Still unseen on hardware: #251, #72 and #165's accounts** — they need the API, which
-build 14 does not have.
+**iOS build 15's device pass is done 2026-09-25** (owner; results on #163, which is closed).
+Build 14 (2026-09-23) had passed every sign-in route including **Sign in with Apple**. Build 15
+passed Accounts, Google connect and `Sync now`, Outlook, iCloud, two accounts told apart, import
+(no picker hang), #241 offline and #239 on two devices (iPhone + emulator). The feed passed on the
+emulator only. #253's rename conflict is marked passed without being run (owner: won't be done).
+**Found:** #297 (iOS export opens no share sheet), #298 (iCloud connect shows no progress) and
+#299 (mirrored calendars left behind a revoked connection, Dev B). Not tried: iCloud's wrong password.
 
 **Builds.** Android `development` build **`c472057c`** (2026-09-19, at `eb5791d`) — dev client,
 JS from Metro, so a reload picks up `main`. **Installed on `kairos-pixel-7` only. The phone still
 has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
-'ExpoDocumentPicker'` — install `c472057c` before using it.** iOS: **build 14** (`799b3131`,
-2026-09-23, at `871351c`, Sign in with Apple included) is on TestFlight and installed. **It has no API:** the `production`
-EAS environment sets no `EXPO_PUBLIC_API_URL`, so Accounts, Google connect, `Sync now` and ICS
-are hidden on it. **Fixed for build 15 (not yet built):** the `production` EAS environment now
-sets `EXPO_PUBLIC_API_URL=https://imply-theater-phonebook.ngrok-free.dev` (2026-09-23), a static
-ngrok domain in front of the laptop's `services/api` on `127.0.0.1:3001`. The Google OAuth client
-carries its `/v1/connections/google/callback` as a redirect URI and `/health` answers through it.
-Build 15 works only while the API and `ngrok http --url=<domain> 3001` both run on the laptop, and the
-free plan shows ngrok's warning page on the OAuth return — tap **Visit Site** (#163).
+'ExpoDocumentPicker'` — install `c472057c` before using it.** iOS: **build 15** (`594d4e24`,
+2026-09-24, at `910b399`) is on TestFlight and installed. Its `EXPO_PUBLIC_API_URL` is
+`https://imply-theater-phonebook.ngrok-free.dev`, a static ngrok domain in front of the laptop's
+`services/api` on `127.0.0.1:3001`, so its Accounts, sync and ICS work **only while the API
+(with all its env vars, in the same window) and `ngrok http --url=<domain> 3001` both run on the
+laptop**. The free plan shows ngrok's warning page on the OAuth return — tap **Visit Site**.
+Production hosting for the API is not chosen yet (SSD §6.2 says "container host"; Dev B's).
 
 ---
 
@@ -58,7 +57,7 @@ free plan shows ngrok's warning page on the OAuth return — tap **Visit Site** 
 
 | Stream     | Dev | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | ---------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | A   | **P2 done.** P3: **#164** (FR-13 colour/tags), **#72** (ICS import/export), **#236** (create a calendar, choose an event's), **#237** (`redirect_to` + `account_email` wired), **#244** (uncaught `refresh()`), **#251** (a failed sync no longer offers a retry that cannot work), **#248** (a new event's row names the calendar it will go to), **#250** (two calendars sharing a name say which account each is in), **#252** (an optimistic row now carries the colour the re-read will resolve) and **#260** (the editor's `Calendar colour` draws the event's own calendar, not a constant Blue — test-only) are all closed, and **#236's and #237's device passes passed 2026-09-22**. **#165 is open on one thing: #253. #163 is in progress**: build 14's device pass passed, Sign in with Apple included; only the API-backed boxes remain, waiting on build 15. Everything else in it — Accounts, connect and disconnect, each account's sync state, a failed account, two accounts told apart, the clash strip — passed on hardware. |
+| Client     | A   | **P2 done.** P3: **#164** (FR-13 colour/tags), **#72** (ICS import/export), **#236** (create a calendar, choose an event's), **#237** (`redirect_to` + `account_email` wired), **#244** (uncaught `refresh()`), **#251** (a failed sync no longer offers a retry that cannot work), **#248** (a new event's row names the calendar it will go to), **#250** (two calendars sharing a name say which account each is in), **#252** (an optimistic row now carries the colour the re-read will resolve) and **#260** (the editor's `Calendar colour` draws the event's own calendar, not a constant Blue — test-only) are all closed, and **#236's and #237's device passes passed 2026-09-22**. **#163 and #165 are closed**: build 15's device pass is done (2026-09-25). Open from it: **#297** and **#298**. |
 | Platform   | B   | **P2 done. P3's provider code is complete as of 2026-09-24 — test-only; the live pass is what's left (below).** All three providers sync on one loop (`sync-loop.ts`'s `syncConnection`, used by the sweep, `Sync now` and a first sync): **Google** (#157, closed), **iCloud over CalDAV** (#158), **Outlook over Microsoft Graph** (#158, unverified until an Azure app exists). Single moved/cancelled occurrences round-trip on all three and in ICS (#205, #223, #159; migration `0010`). ICS feeds can be subscribed (#160, `0011`). Invitations go through the providers (#161 — COUNTER still open). A calendar deleted at the provider goes with its events and the sweep rediscovers hourly (#235). A sync failure says when only reconnecting helps (#257). `schema_migrations` gets RLS (#266). Open: #158 (live pass), #161 (COUNTER), #284 (colour/tags to providers), #285 (local deletes never reach the provider).                                                                                                               |
 | Scheduling | C   | **P2 done**, test-first and fully covered. P3 backlog merged 2026-09-17: ADR-008 wire semantics (#172), free/busy `busyStatus` (#173), ADR-009 `groupByUid` (#174), RRULE-aware `detectSeriesConflicts` (#175), ADR-010 `colour`/`tags` (#188). **Nothing open.** `computeBusyIntervals` feeds the solver at P4 (#31).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
 
@@ -68,28 +67,13 @@ free plan shows ngrok's warning page on the OAuth return — tap **Visit Site** 
 
 **Client (Dev A)**
 
-1. **#163** — **in progress. Next: iOS build 15**, once #295 is merged. **The emulator rehearsal
-   passed 2026-09-24** on `kairos-pixel-7`, with `.env` pointed at the ngrok domain: #165's
-   accounts, #251 (a real expired Google token → "Sign in again" + Reconnect), Google reconnect,
-   **connect Outlook** and **connect iCloud** (each synced both ways, times right), a holiday
-   feed (83 events), #72 (cancelled and moved occurrences survive an export → import), #239 on
-   one device, and #241 offline (airplane mode: both messages, Try again works). Two fixes on the
-   owner's side made it work: the ngrok callback added to the **Google** OAuth client, and the
-   **Azure** redirect URI corrected. The rehearsal found #293, #294 (Dev B) and #295 (fixed).
-   **Still for the phone:** #239's second device, iCloud's wrong password refused in the sheet
-   (not tried), and one document-picker hang that did not reproduce (recheck). Notes, no issue:
-   the "connected" notice can surface late on another screen; "N events imported" counts
-   updates; the board's date title truncates at 411dp (design, via Impeccable).
-   Apple asks share-or-hide only
-   on the first authorisation; to see it again, revoke Kairos in iOS Settings → Sign in with Apple.
-2. **#239 — built, device pass pending.** A calendar the user made can be deleted with its events
-   (owner's decision, ADR-013's 2026-09-23 amendment): `Delete a calendar` beside `New calendar`,
-   a sheet that names the count. Personal and mirrored calendars are not offered, and the screen
-   says why. Test-only so far — check on a device that a second one stops drawing it.
-3. **#275**: say so when a provider calendar disappears. #241 is decided (ADR-014, all three,
-   2026-09-24): ICS import, export and feeds need the network, and NFR-2 now says so. No code.
-   Its one check rides on build 15: with the API stopped, export and import each say Kairos
-   can't reach the account.
+1. **#297** — iOS: `Export a calendar` opens no share sheet. `calendar-transfer.tsx` calls
+   `shareAsync` while the transfer sheet's modal is still presented; wait for the modal's
+   `onDismiss`. Needs an iOS build to verify.
+2. **#298** — connecting iCloud shows no progress while the server runs the first sync. The busy
+   state is design work: through Impeccable. Notes, no issue: "N events imported" counts updates;
+   the board's date title truncates at 411dp (design, via Impeccable).
+3. **#275**: say so when a provider calendar disappears.
 
 **#250's last case is a known limit, not a bug** (owner, 2026-09-23): two calendars with one name
 _inside_ one Google account look alike. Google allows it and draws them alike itself, and nothing
@@ -99,8 +83,8 @@ the phone receives tells them apart. Revisit only if a user trips on it.
 
 1. **The live pass — nothing else in P3's provider work is blocked on code**, and `0010`/`0011`
    are live. In this order, each against real accounts on the laptop's API:
-   - **Google**: #253's steps (rename in Kairos and in Google, `Sync now`, see a `sync_conflict`
-     row; this closes #165's last box). Then move and cancel one occurrence of a weekly series on
+   - **#299 first**: run its SQL, confirm why calendars outlive a disconnect, clean up.
+   - **Google**: move and cancel one occurrence of a weekly series on
      each side (#205). Then leave an untouched event for a few sweeps and confirm its `updated`
      time at Google stops changing (the push-back loop fixed in #278).
    - **iCloud**: **connected and synced both ways on the emulator, 2026-09-24** (an Apple ID
