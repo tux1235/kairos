@@ -16,7 +16,10 @@ export interface ICloudSheetProps {
    * reconnects that account and opens with it filled in, so only the password is asked again.
    */
   appleId: string | null;
-  /** A connect is in flight. The action holds still until it ends. */
+  /**
+   * A connect is in flight. The action reads `Connecting…` and holds still until it ends, and the
+   * notice slot says what is taking the time.
+   */
   busy: boolean;
   /** Why the last attempt did not connect, in words meant for a person. */
   error: string | null;
@@ -43,6 +46,13 @@ export interface ICloudSheetProps {
  *
  * **The action names the provider** — `Connect iCloud`, `Reconnect iCloud` — the rule the other
  * account sheets keep. It holds until both fields have something in them, and while it runs.
+ *
+ * **While it runs, the sheet says so** (#298). The server checks the password with Apple and
+ * brings in every calendar before it answers, which takes seconds, and a disabled button alone
+ * read as nothing happening. So the action reads `Connecting…`, the way `TransferSheet`'s reads
+ * `Exporting…`, and the notice slot names what the wait is for, in place of the last refusal —
+ * that attempt is over. Cancel stays live: closing the sheet does not stop the server, and the
+ * notice that iCloud connected still arrives.
  */
 export function ICloudSheet({
   visible,
@@ -76,12 +86,18 @@ export function ICloudSheet({
       onDismiss={onDismiss}
       bottomInset={bottomInset}
       topInset={topInset}
-      notice={error !== null ? <Notice message={error} tone="failure" /> : undefined}
+      notice={
+        busy ? (
+          <Notice message="Checking the password with Apple and fetching your calendars. This can take a few seconds." />
+        ) : error !== null ? (
+          <Notice message={error} tone="failure" />
+        ) : undefined
+      }
       footer={
         <>
           <Button label="Cancel" variant="quiet" onPress={onDismiss} />
           <Button
-            label={action}
+            label={busy ? 'Connecting…' : action}
             disabled={busy || trimmed === '' || password === ''}
             onPress={() => onConnect(trimmed, password)}
           />

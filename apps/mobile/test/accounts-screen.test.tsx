@@ -65,6 +65,8 @@ const server = {
   caldavBody: null as unknown,
   /** The Apple ID and password the app sent to connect iCloud. */
   caldavWith: null as unknown,
+  /** #298: when set, `POST /v1/connections/caldav` does not answer until it resolves. */
+  caldavHeld: null as Promise<void> | null,
   requests: [] as string[],
 };
 
@@ -81,6 +83,7 @@ function stubApi() {
       }
       if (url.pathname === '/v1/connections/caldav') {
         server.caldavWith = JSON.parse(String(init.body ?? '{}'));
+        if (server.caldavHeld !== null) await server.caldavHeld;
         if (server.caldavStatus !== 201) {
           return Response.json(server.caldavBody, { status: server.caldavStatus });
         }
@@ -140,6 +143,7 @@ beforeEach(() => {
   server.caldavStatus = 201;
   server.caldavBody = null;
   server.caldavWith = null;
+  server.caldavHeld = null;
   server.requests = [];
   webBrowserState.reset();
   stubApi();
@@ -437,6 +441,27 @@ describe('Settings → Accounts, beyond Google (#158)', () => {
     await waitFor(() => expect(screen.getByText(/iCloud connected/)).toBeTruthy());
     expect(screen.queryByLabelText('App-specific password')).toBeNull();
     expect(screen.getByText('maya@icloud.com')).toBeTruthy();
+  });
+
+  it('says it is connecting until iCloud answers (#298)', async () => {
+    let answer = () => {};
+    server.caldavHeld = new Promise((resolve) => (answer = resolve));
+    server.afterConnect = [ICLOUD];
+    await renderAccounts();
+
+    fireEvent.click(button('Add an iCloud account'));
+    fireEvent.change(screen.getByLabelText('Apple ID'), { target: { value: 'maya@icloud.com' } });
+    fireEvent.change(screen.getByLabelText('App-specific password'), {
+      target: { value: 'abcd-efgh-ijkl-mnop' },
+    });
+    await act(async () => fireEvent.click(button('Connect iCloud')));
+
+    expect(button('Connecting…').getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByText(/Checking the password with Apple/)).toBeTruthy();
+
+    await act(async () => answer());
+    await waitFor(() => expect(screen.getByText(/iCloud connected/)).toBeTruthy());
+    expect(screen.queryByText(/Checking the password with Apple/)).toBeNull();
   });
 
   it('keeps the sheet open on a refused password, and says what to check', async () => {

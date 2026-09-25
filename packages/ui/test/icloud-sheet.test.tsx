@@ -87,8 +87,32 @@ describe('the iCloud sheet', () => {
       target: { value: 'abcd-efgh-ijkl-mnop' },
     });
 
+    expect(screen.queryByRole('button', { name: 'Reconnect iCloud' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Connecting…' }).getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+  });
+
+  // #298: the server checks the password and runs the whole first sync before it answers, and a
+  // disabled button alone read as nothing happening for those seconds.
+  it('says what it is doing while it connects, in place of the last refusal', () => {
+    open({ busy: true, error: 'iCloud didn’t accept that password.' });
+
     expect(
-      screen.getByRole('button', { name: 'Reconnect iCloud' }).getAttribute('aria-disabled'),
-    ).toBe('true');
+      screen.getByText(/Checking the password with Apple and fetching your calendars/),
+    ).toBeTruthy();
+    expect(screen.queryByText('iCloud didn’t accept that password.')).toBeNull();
+  });
+
+  it('can still be closed while it connects', () => {
+    const props = open({ busy: true });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(props.onDismiss).toHaveBeenCalled();
+  });
+
+  it('says nothing about connecting when it is not', () => {
+    open();
+    expect(screen.queryByText(/Checking the password/)).toBeNull();
   });
 });
