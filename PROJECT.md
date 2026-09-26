@@ -23,6 +23,13 @@ calendar, edits propagate both ways within 60 seconds, and a two-week soak shows
 lost events. The phase also carries FR-10 (ICS import/export and feeds), FR-8 (iTIP) and FR-13
 (colour and tags), per ADR-005/006.
 
+**P4 overlap: Dev C only, from 2026-09-26** (owner), under SSD §10.1. Dev C is ahead and
+`solver.schema.json` is unchanged since P0. **P4 itself is not open**; that needs all three.
+Conditions: (1) the overlap will run past §10.1's "roughly a week", because P3's soak ends
+mid-October at the earliest, so all three accept that on the record or Dev C keeps to the harness
+and hard constraints until P3 closes; (2) the solver contract stays frozen, and a needed change
+ends the overlap; (3) a P3 soak duplicate traced to event identity (ADR-009) comes first.
+
 **Migrations.** Everything through **`0011` is applied live**. `0010` (#205) and `0011` (#160)
 went live 2026-09-24 (owner), with `migrate:status` reporting nothing pending afterwards. That
 run also closed #266's live check. Without corepack: from `packages/db`, `npx tsc -p
@@ -59,7 +66,7 @@ Production hosting for the API is not chosen yet (SSD §6.2 says "container host
 | ---------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Client     | A   | **P2 done.** P3: **#164** (FR-13 colour/tags), **#72** (ICS import/export), **#236** (create a calendar, choose an event's), **#237** (`redirect_to` + `account_email` wired), **#244** (uncaught `refresh()`), **#251** (a failed sync no longer offers a retry that cannot work), **#248** (a new event's row names the calendar it will go to), **#250** (two calendars sharing a name say which account each is in), **#252** (an optimistic row now carries the colour the re-read will resolve) and **#260** (the editor's `Calendar colour` draws the event's own calendar, not a constant Blue — test-only) are all closed, and **#236's and #237's device passes passed 2026-09-22**. **#275** (a calendar deleted at its provider is named in the notice strip) passed its manual check 2026-09-26. **#163 and #165 are closed**: build 15's device pass is done (2026-09-25). Open from it: **#297** (fixed in code, the export now shares once the sheet's modal has gone) and **#298** (fixed in code, the iCloud sheet says `Connecting…` and why while the server works); both await an iOS build. |
 | Platform   | B   | **P2 done. P3's provider code is complete as of 2026-09-24 — test-only; the live pass is what's left (below).** All three providers sync on one loop (`sync-loop.ts`'s `syncConnection`, used by the sweep, `Sync now` and a first sync): **Google** (#157, closed), **iCloud over CalDAV** (#158), **Outlook over Microsoft Graph** (#158, unverified until an Azure app exists). Single moved/cancelled occurrences round-trip on all three and in ICS (#205, #223, #159; migration `0010`). ICS feeds can be subscribed (#160, `0011`). Invitations go through the providers (#161 — COUNTER still open). A calendar deleted at the provider goes with its events and the sweep rediscovers hourly (#235). A sync failure says when only reconnecting helps (#257). `schema_migrations` gets RLS (#266). Open: #158 (live pass), #161 (COUNTER), #284 (colour/tags to providers), #285 (local deletes never reach the provider).                                                                                                                                                                               |
-| Scheduling | C   | **P2 done**, test-first and fully covered. P3 backlog merged 2026-09-17: ADR-008 wire semantics (#172), free/busy `busyStatus` (#173), ADR-009 `groupByUid` (#174), RRULE-aware `detectSeriesConflicts` (#175), ADR-010 `colour`/`tags` (#188). **Nothing open.** `computeBusyIntervals` feeds the solver at P4 (#31).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Scheduling | C   | **P2 done**, test-first and fully covered. P3 backlog merged 2026-09-17: ADR-008 wire semantics (#172), free/busy `busyStatus` (#173), ADR-009 `groupByUid` (#174), RRULE-aware `detectSeriesConflicts` (#175), ADR-010 `colour`/`tags` (#188). **Nothing open for P3.** P4 overlap started 2026-09-26 (above): **#306**, CP-SAT replacing the greedy stub.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
 
 ---
 
@@ -142,7 +149,12 @@ past 1s under the full suite). Still open: an invite UI that writes `participant
 
 **Scheduling (Dev C)**
 
-Nothing open. Next work is P4's solver integration (#31).
+1. **#306**: the CP-SAT model for the five hard constraints, replacing `solve.py`'s greedy
+   stub, plus a benchmark harness. `school-200-students.json` must reach a first feasible
+   schedule within 10 s (NFR-4). No contract change: `solver.schema.json` stays frozen.
+2. Then, as follow-up issues: soft constraints and the objectives, ranked solutions, and the
+   explanation object (NFR-4's 60 s optimised half).
+3. On call for P3: a soak duplicate that traces to ADR-009's identity rules comes first.
 
 ---
 
