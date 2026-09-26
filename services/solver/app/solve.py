@@ -32,22 +32,22 @@ from .validate import parse_instant, validate
 MAX_SOLVE_SECONDS = 9.5
 
 #: When soft constraints ARE declared, solving happens in two time-boxed phases (see
-#: `_solve_model`) rather than one call to MAX_SOLVE_SECONDS, because enabling an objective
-#: measurably changes CP-SAT's search strategy — observed on CI: the same model that reliably
-#: finds a first feasible solution in a couple of seconds with `stop_after_first_solution` can
-#: return UNKNOWN (no solution at all) within a much larger budget once it's minimising an
-#: objective instead. Phase one gets a fast, satisfaction-only pass exactly like the
-#: no-soft-constraints case, capped by this same total; phase two then searches for
+#: `_solve_model`), because enabling an objective measurably changes CP-SAT's search strategy —
+#: observed on CI: the same model that reliably finds a first feasible solution in a couple of
+#: seconds with `stop_after_first_solution` can return UNKNOWN (no solution at all) within a
+#: much larger budget once it's minimising an objective instead. Phase one gets a fast,
+#: satisfaction-only pass exactly like the no-soft-constraints case; phase two then searches for
 #: improvement, seeded with phase one's answer as a hint so it can never end up with nothing.
 #:
-#: The two phases' budgets are NOT a fixed split — how long phase one actually needs varies far
-#: more with hardware than expected (a shared CI runner needed close to this whole budget just
-#: for phase one on the school fixture, where a dev laptop needs under 2s), so a static split
-#: either starves phase one on slow hardware or wastes the budget on fast hardware. Instead
-#: phase two gets whatever of this total phase one didn't use, measured from phase one's own
-#: reported wall time — the invariant that actually matters is "the two phases together never
-#: exceed this", not any particular split of it.
-MAX_OPTIMIZING_TOTAL_SECONDS = 9.3
+#: This is deliberately NOT sized to fit under NFR-4's 10s "first feasible" ceiling — that
+#: ceiling describes phase one alone (see `test_benchmark_performance.py`, which times phase one
+#: directly, immune to phase two's noise). Phase one still runs first here and typically
+#: finishes in a couple of seconds, but genuinely optimising 400 soft-constraint terms over 200
+#: participants can legitimately want much more; NFR-4's other explicit number — "optimised
+#: <60s" — is what this budget is sized against instead, with real margin held back for
+#: model-build overhead and hardware variance (a shared CI runner has shown several times the
+#: wall time a dev laptop needs for the same model).
+MAX_OPTIMIZING_TOTAL_SECONDS = 20.0
 
 #: Below this, phase two isn't worth attempting — the overhead of standing up a second solver
 #: buys no realistic chance of improving on phase one's answer.
@@ -517,10 +517,10 @@ def _new_solver(max_time_in_seconds: float, stop_after_first_solution: bool) -> 
 
 def _solve_model(ctx: _Model, optimizing: bool) -> tuple[cp_model.CpSolver, cp_model.CpSolverStatus]:
     # With nothing to optimise, stopping at the first feasible solution is strictly correct and
-    # faster (#306's unchanged fast path) — no second phase needed.
-    fast_solver = _new_solver(
-        MAX_OPTIMIZING_TOTAL_SECONDS if optimizing else MAX_SOLVE_SECONDS, stop_after_first_solution=True
-    )
+    # faster (#306's unchanged fast path) — no second phase needed. When there IS something to
+    # optimise, phase one still uses this same proven-safe cap: it stays the fast, "first
+    # feasible" phase regardless, matching NFR-4's 10s guarantee on its own.
+    fast_solver = _new_solver(MAX_SOLVE_SECONDS, stop_after_first_solution=True)
     fast_status = fast_solver.Solve(ctx.model)
     if not optimizing or fast_status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         return fast_solver, fast_status
