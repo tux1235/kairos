@@ -62,7 +62,7 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
 `services/api` on `127.0.0.1:3001`, so its Accounts, sync and ICS work **only while the API
 (with all its env vars, in the same window) and `ngrok http --url=<domain> 3001` both run on the
 laptop**. The free plan shows ngrok's warning page on the OAuth return — tap **Visit Site**.
-Production hosting for the API is not chosen yet (SSD §6.2 says "container host"; Dev B's).
+Production hosting for the API is not chosen yet (SSD §6.2 says "container host"; Dev B's). The P3 soak needs it, or a stand-in, first: **#318**.
 
 ---
 
@@ -127,10 +127,17 @@ the phone receives tells them apart. Revisit only if a user trips on it.
      `Europe/Warsaw`). Left: an edit each way, and a moved and a cancelled occurrence.
    - **ICS**: a holiday feed subscribed on the emulator 2026-09-24 (gov.uk, 83 events). Left:
      #159's round trip into Google and Apple Calendar.
-   - **Invitations**: a participant on a Google event, accept from Gmail (#161).
+   - **Invitations**: done for Google 2026-09-26 in #308's check (invited, accepted from
+     Gmail, `Sync now` read `Accepted`). Gmail filed it as "from an unknown sender", so it
+     reached the invitee's calendar only once accepted from the email.
      Then P3's exit: one merged calendar across all three, and the two-week soak.
 2. **#161: removing every invitee never reaches Google**: an empty list sends no
    `attendees`, so the next pull puts them all back. #285 and COUNTER are merged (PR #314).
+3. **#318: an always-on API with the sync loop, before the soak can start.** Nothing syncs
+   without `Sync now` unless `SUPABASE_SERVICE_ROLE_KEY` is set (then `startSyncLoop`, every
+   30 s), and the laptop's API has run without it. The 60 s exit can't be timed and a two-week
+   soak can't run on a laptop that sleeps. Decide the host (container host, or the laptop as a
+   stopgap with the risk written down), then time an edit each way on each provider.
 
 **Things Dev A picks up from Dev B's P3 work.** Done, test-only: the `reauth_required` branch
 in `causeOf` (#257), and **connecting iCloud and Outlook from Accounts** (#158's client half):
