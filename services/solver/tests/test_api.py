@@ -133,20 +133,6 @@ def test_max_per_day_is_counted_in_the_local_calendar(request_body: dict) -> Non
     assert len(days) == len(set(days))
 
 
-def test_a_hard_constraint_this_engine_cannot_enforce_is_refused(request_body: dict) -> None:
-    # opening_hours is in the contract but the greedy stub cannot honour it. Accepting the job
-    # and returning a schedule that ignores it is the failure mode SSD §6.5 forbids.
-    request_body["hard"].append({"type": "opening_hours", "params": {"from": "08:00", "to": "18:00"}})
-
-    validation = client.post("/validate", json=request_body).json()
-    assert validation["feasible"] is False
-    assert "unknown_constraint" in {conflict["code"] for conflict in validation["conflicts"]}
-
-    body = client.get(f"/solve/{client.post('/solve', json=request_body).json()['job_id']}").json()
-    assert body["status"] == "infeasible"
-    assert body["solutions"] == []
-
-
 def test_solve_reports_infeasible_rather_than_inventing_a_schedule(request_body: dict) -> None:
     request_body["participants"][0]["busy"] = [
         {"start": "2026-09-07T06:00:00.000Z", "end": "2026-09-11T18:00:00.000Z"}
@@ -161,13 +147,15 @@ def test_solve_reports_infeasible_rather_than_inventing_a_schedule(request_body:
 
 
 def test_soft_constraints_are_reported_unevaluated_not_satisfied(request_body: dict) -> None:
-    # The stub does not optimise. It must say so rather than return an empty violation list,
-    # which a caller would read as "all soft constraints met".
+    # #306 covers hard constraints only; soft-constraint optimisation is a follow-up issue.
+    # The result must say so rather than return an empty violation list, which a caller would
+    # read as "all soft constraints met".
     job_id = client.post("/solve", json=request_body).json()["job_id"]
     explanation = client.get(f"/solve/{job_id}").json()["solutions"][0]["explanation"]
 
     assert len(explanation["violations"]) == len(request_body["soft"])
-    assert "P0 stub" in explanation["most_valuable_relaxation"]
+    assert all(v["magnitude"] == 0 and v["penalty"] == 0 for v in explanation["violations"])
+    assert "no soft constraint was optimised" in explanation["most_valuable_relaxation"].lower()
 
 
 def test_unknown_job_id_is_a_404_not_an_empty_success() -> None:

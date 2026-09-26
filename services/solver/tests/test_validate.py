@@ -58,6 +58,24 @@ def test_window_outside_the_horizon(request_body: dict) -> None:
     assert "session_outside_horizon" in codes(result)
 
 
+def test_fixed_at_outside_the_horizon(request_body: dict) -> None:
+    request_body["sessions"][0]["fixed_at"] = "2026-12-01T08:00:00.000Z"
+    result = validate(request_body)
+    assert result["feasible"] is False
+    assert "session_outside_horizon" in codes(result)
+
+
+def test_fixed_at_outside_its_own_window(request_body: dict) -> None:
+    request_body["sessions"][0]["window"] = {
+        "start": "2026-09-08T08:00:00.000Z",
+        "end": "2026-09-08T14:00:00.000Z",
+    }
+    request_body["sessions"][0]["fixed_at"] = "2026-09-09T08:00:00.000Z"  # outside that window
+    result = validate(request_body)
+    assert result["feasible"] is False
+    assert "session_outside_horizon" in codes(result)
+
+
 def test_session_referencing_an_unknown_participant(request_body: dict) -> None:
     request_body["sessions"][0]["participants"].append("stu-ghost")
     result = validate(request_body)

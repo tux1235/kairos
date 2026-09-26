@@ -21,16 +21,17 @@ def parse_instant(value: str) -> datetime:
     return datetime.fromisoformat(value)  # Python 3.11+ accepts the 'Z' suffix directly.
 
 
-#: Hard constraints this engine actually enforces. The contract's schema lists every constraint
-#: the *product* will support; this is the subset the P0 greedy stub can honour. Declaring a hard
-#: constraint outside this set is rejected at /validate rather than quietly ignored — a schedule
-#: that violates a rule the coordinator asked for is worse than no schedule (SSD §6.5).
-#: P4 replaces the stub with CP-SAT and this set becomes the full enum.
+#: Hard constraints this engine actually enforces. As of #306's CP-SAT model this is the full
+#: `HardConstraintType` enum — kept as an explicit set (not "anything the schema allows") so
+#: that if the contract's enum ever grows a 6th value, it fails loudly here rather than being
+#: silently accepted by a solver that doesn't yet know how to express it (SSD §6.5).
 ENFORCED_HARD_CONSTRAINTS = frozenset(
     {
         "no_double_booking",
+        "resource_capacity",
         "session_window",
         "min_gap_between_sessions",
+        "opening_hours",
     }
 )
 
@@ -130,6 +131,27 @@ def validate(request: object) -> dict:
                     _conflict(
                         "session_outside_horizon",
                         f"Session {session['id']} has a window outside the horizon",
+                        session["id"],
+                    )
+                )
+
+        fixed_at = session.get("fixed_at")
+        if fixed_at is not None:
+            fixed_start = parse_instant(fixed_at)
+            fixed_end = fixed_start + timedelta(minutes=duration)
+            if fixed_start < horizon_start or fixed_end > horizon_end:
+                conflicts.append(
+                    _conflict(
+                        "session_outside_horizon",
+                        f"Session {session['id']}'s fixed_at does not fit inside the horizon",
+                        session["id"],
+                    )
+                )
+            if window is not None and (fixed_start < window_start or fixed_end > window_end):
+                conflicts.append(
+                    _conflict(
+                        "session_outside_horizon",
+                        f"Session {session['id']}'s fixed_at falls outside its own window",
                         session["id"],
                     )
                 )

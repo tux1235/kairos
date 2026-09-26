@@ -84,14 +84,15 @@ def test_club_fixture_matches_the_ssd_scenario_shape() -> None:
     assert_referentially_sound(request)
 
 
-def test_both_fixtures_use_only_hard_constraints_this_stub_enforces() -> None:
-    # Not a requirement of the fixtures themselves (they're for the P4 CP-SAT model, which will
-    # enforce the full set) — but useful to know honestly: can /validate run these *today*?
+def test_both_fixtures_declare_only_hard_constraints_the_engine_knows() -> None:
+    # Now vacuous by construction (#306 enforces the full enum, so this is a subset-of-itself
+    # check) — kept as a tripwire: if a fixture ever grows a 6th, not-yet-real constraint type,
+    # this is what would catch it before /validate does.
     for name in ("school-200-students.json", "club-6-coaches.json"):
         request = load_benchmark_fixture(name)
         types = {c["type"] for c in request.get("hard", [])}
         assert types <= ENFORCED_HARD_CONSTRAINTS, (
-            f"{name} uses a hard constraint the P0 stub doesn't enforce yet: "
+            f"{name} uses a hard constraint this engine doesn't enforce: "
             f"{types - ENFORCED_HARD_CONSTRAINTS}"
         )
 

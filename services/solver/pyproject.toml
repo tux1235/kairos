@@ -1,12 +1,14 @@
 [project]
 name = "kairos-solver"
-version = "0.1.0"
-description = "Kairos scheduling service (SSD §6.5). P0 stub; OR-Tools CP-SAT model lands in P4."
+version = "0.2.0"
+description = "Kairos scheduling service (SSD §6.5). CP-SAT model over the five hard constraints (#306); soft constraints and ranked solutions are a follow-up."
 requires-python = ">=3.11"
 dependencies = [
     "fastapi>=0.115",
     "uvicorn[standard]>=0.32",
     "jsonschema>=4.23",
+    # The hard-constraint model itself (#306). Needed at runtime by POST /solve, not just dev.
+    "ortools>=9.11",
     # Not optional. Without it jsonschema's "date-time" format check silently does nothing,
     # and the solver accepts naive local times that ajv rejects on the TypeScript side — the
     # two halves of the contract then disagree about what is valid. test_contract.py guards it.
