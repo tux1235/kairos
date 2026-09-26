@@ -19,6 +19,7 @@ import {
   buildTimeGrid,
   buildYearGrid,
   draftAtSlot,
+  inviteesIn,
   spacing,
   startOfWeekKey,
   tagsIn,
@@ -41,7 +42,7 @@ import { useHomeTimeZone } from '../src/home-time-zone';
 import { useSettings } from '../src/calendar-settings';
 import { NEW_EVENT_COLOUR, shownEvents, useCalendarStore } from '../src/calendar-store';
 import { useAccounts } from '../src/accounts';
-import { calendarAccount } from '../src/calendar-accounts';
+import { calendarAccount, canInvite } from '../src/calendar-accounts';
 import { useReminders } from '../src/reminder-scheduler';
 import {
   applyPlan,
@@ -77,6 +78,9 @@ export default function CalendarScreen() {
   // Offered on the editor's Tags plane, from every event rather than the shown ones: a hidden
   // calendar's tags are still the words this person files things under (FR-13).
   const knownTags = useMemo(() => tagsIn(store.events), [store.events]);
+  // Offered on the Invitees plane (#308): everyone this person has invited to anything, so a
+  // second invitation to the same colleague is a press.
+  const knownInvitees = useMemo(() => inviteesIn(store.events), [store.events]);
   // #236. Memoised because it is a prop on the editor: a fresh array per render would defeat the
   // sheet's own memo on every keystroke in the title.
   //
@@ -378,6 +382,13 @@ export default function CalendarScreen() {
         // reading `Default` while the event goes somewhere the screen never said.
         defaultCalendarId={store.defaultCalendarId}
         knownTags={knownTags}
+        // #308: only where Google will send the invitation, and not on somebody else's meeting.
+        canInvite={canInvite(
+          store.calendars.find((it) => it.id === (draft?.calendarId ?? store.defaultCalendarId)),
+          accounts.accounts,
+          draft?.id == null ? undefined : store.find(draft.id)?.organiser,
+        )}
+        knownInvitees={knownInvitees}
         clashes={clashes}
         bottomInset={insets.bottom}
         topInset={insets.top}

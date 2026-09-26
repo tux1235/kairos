@@ -1,8 +1,10 @@
 import { useMemo, useState } from 'react';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { EventEditor, SearchView, searchEvents, tagsIn } from '@kairos/ui';
+import { EventEditor, SearchView, inviteesIn, searchEvents, tagsIn } from '@kairos/ui';
 import type { EventDraft, OccurrenceScope, SearchableEvent } from '@kairos/ui';
+import { useAccounts } from '../src/accounts';
+import { canInvite } from '../src/calendar-accounts';
 import { clashesWith } from '../src/conflicts';
 import { useHomeTimeZone } from '../src/home-time-zone';
 import { NEW_EVENT_COLOUR, shownEvents, useCalendarStore } from '../src/calendar-store';
@@ -45,6 +47,9 @@ export default function SearchScreen() {
   const homeTimeZone = useHomeTimeZone();
   // The board's own offer (`app/index.tsx`), so both editors suggest the same tags.
   const knownTags = useMemo(() => tagsIn(store.events), [store.events]);
+  // And the same addresses on the Invitees plane (#308).
+  const knownInvitees = useMemo(() => inviteesIn(store.events), [store.events]);
+  const accounts = useAccounts();
   // #236. Memoised because it is a prop on the editor: a fresh array per render would defeat the
   // sheet's own memo on every keystroke in the title.
   const writableCalendars = useMemo(
@@ -126,6 +131,13 @@ export default function SearchScreen() {
         // refuse the event at its end, and offering it would take the choice and lose the write.
         calendars={writableCalendars}
         knownTags={knownTags}
+        // #308: only where Google will send the invitation, and not on somebody else's meeting.
+        canInvite={canInvite(
+          store.calendars.find((it) => it.id === (draft?.calendarId ?? store.defaultCalendarId)),
+          accounts.accounts,
+          draft?.id == null ? undefined : store.find(draft.id)?.organiser,
+        )}
+        knownInvitees={knownInvitees}
         clashes={clashes}
         bottomInset={insets.bottom}
         topInset={insets.top}

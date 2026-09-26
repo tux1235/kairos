@@ -998,3 +998,115 @@ describe('deleting a calendar', () => {
     expect((await readSyncedEvents(db, 'Europe/Zagreb')).events).toHaveLength(1);
   });
 });
+
+describe('who an event invites (FR-8, #308)', () => {
+  /** A replicated `participant` row, as #281's pull writes one from Google's attendees. */
+  async function seedParticipant(
+    id: string,
+    email: string,
+    role: string,
+    rsvp: string,
+  ): Promise<void> {
+    await db.execute(
+      'INSERT INTO participant (id, event_id, email, role, rsvp_status) VALUES (?,?,?,?,?)',
+      [id, 'e1', email, role, rsvp],
+    );
+  }
+
+  async function participants() {
+    return db.getAll<{ id: string; email: string; role: string; rsvp_status: string | null }>(
+      'SELECT id, email, role, rsvp_status FROM participant ORDER BY email',
+    );
+  }
+
+  it('reads the invitees and their replies onto the event, and the organiser apart from them', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    await saveSyncedEvent(db, draft(), 'c1', 'Europe/Zagreb');
+    await seedParticipant('p1', 'me@example.com', 'organiser', 'accepted');
+    await seedParticipant('p2', 'ana@example.com', 'required', 'accepted');
+    await seedParticipant('p3', 'ben@example.com', 'optional', 'needs_action');
+
+    const [event] = (await readSyncedEvents(db, 'Europe/Zagreb')).events;
+
+    expect(event?.organiser).toBe('me@example.com');
+    expect(event?.invitees).toEqual([
+      { email: 'ana@example.com', rsvp: 'accepted' },
+      { email: 'ben@example.com', rsvp: 'needs_action' },
+    ]);
+  });
+
+  it('reads an event nobody is invited to with no invitees and no organiser', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    await saveSyncedEvent(db, draft(), 'c1', 'Europe/Zagreb');
+
+    const [event] = (await readSyncedEvents(db, 'Europe/Zagreb')).events;
+
+    expect(event?.invitees).toBeUndefined();
+    expect(event?.organiser).toBeUndefined();
+  });
+
+  it('adds a new invitee as a required row awaiting a reply', async () => {
+    await seedCalendar('c1', '#3B82F6');
+
+    await saveSyncedEvent(
+      db,
+      draft({ invitees: [{ email: 'ana@example.com', rsvp: 'needs_action' }] }),
+      'c1',
+      'Europe/Zagreb',
+    );
+
+    expect(await participants()).toEqual([
+      expect.objectContaining({
+        email: 'ana@example.com',
+        role: 'required',
+        rsvp_status: 'needs_action',
+      }),
+    ]);
+  });
+
+  it('removes who was taken off, and leaves the rest and the organiser exactly as they were', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    await saveSyncedEvent(db, draft(), 'c1', 'Europe/Zagreb');
+    await seedParticipant('p1', 'me@example.com', 'organiser', 'accepted');
+    await seedParticipant('p2', 'ana@example.com', 'optional', 'accepted');
+    await seedParticipant('p3', 'ben@example.com', 'required', 'declined');
+
+    // The reply the editor holds is stale on purpose: the row's is the provider's, and wins.
+    await saveSyncedEvent(
+      db,
+      draft({ invitees: [{ email: 'ana@example.com', rsvp: 'needs_action' }] }),
+      'c1',
+      'Europe/Zagreb',
+    );
+
+    expect(await participants()).toEqual([
+      { id: 'p2', email: 'ana@example.com', role: 'optional', rsvp_status: 'accepted' },
+      { id: 'p1', email: 'me@example.com', role: 'organiser', rsvp_status: 'accepted' },
+    ]);
+  });
+
+  it('matches an invitee to their row ignoring case, rather than inviting them twice', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    await saveSyncedEvent(db, draft(), 'c1', 'Europe/Zagreb');
+    await seedParticipant('p2', 'Ana@Example.com', 'required', 'accepted');
+
+    await saveSyncedEvent(
+      db,
+      draft({ invitees: [{ email: 'ana@example.com', rsvp: 'accepted' }] }),
+      'c1',
+      'Europe/Zagreb',
+    );
+
+    expect((await participants()).map((it) => it.id)).toEqual(['p2']);
+  });
+
+  it('leaves the rows alone on a save that does not carry invitees', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    await saveSyncedEvent(db, draft(), 'c1', 'Europe/Zagreb');
+    await seedParticipant('p2', 'ana@example.com', 'required', 'accepted');
+
+    await saveSyncedEvent(db, draft({ title: 'Renamed' }), 'c1', 'Europe/Zagreb');
+
+    expect((await participants()).map((it) => it.id)).toEqual(['p2']);
+  });
+});

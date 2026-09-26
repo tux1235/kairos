@@ -11,6 +11,7 @@
  * `StoredEvent` is in `mapping.ts`; what is here is the SQL and nothing else.
  */
 import type { AbstractPowerSyncDatabase } from '@powersync/react-native';
+import type { Invitee, Rsvp } from '@kairos/ui';
 import type { Calendar, OccurrenceOverride, StoredEvent } from '../calendar-store';
 import type { CancelledRow, EventRow } from './mapping';
 import {
@@ -34,6 +35,13 @@ import {
  * one drawn slightly wrong, and the colour corrects itself on the next read.
  */
 const UNREPLICATED_COLOUR = '#3B82F6';
+
+/** A reply as the row spells it, or awaiting one for anything else — a row not back yet included. */
+function toRsvp(value: string | null): Rsvp {
+  return value === 'accepted' || value === 'declined' || value === 'tentative'
+    ? value
+    : 'needs_action';
+}
 
 /** What a read of the device's calendar produced, and what it had to leave out. */
 export interface SyncedRead {
@@ -77,6 +85,22 @@ export async function readSyncedEvents(
     changed.set(it.event_id, [...(changed.get(it.event_id) ?? []), it]);
   }
 
+  // Who each event invites (FR-8, #308). The organiser is kept apart: it is not somebody the
+  // editor invited or can take off, and whether it is this account decides whether it may.
+  const invited = new Map<string, { invitees: Invitee[]; organiser?: string }>();
+  for (const it of await db.getAll<{
+    event_id: string;
+    email: string;
+    role: string | null;
+    rsvp_status: string | null;
+  }>('SELECT event_id, email, role, rsvp_status FROM participant ORDER BY email')) {
+    const entry = invited.get(it.event_id) ?? { invitees: [] };
+    if (it.role === 'organiser') entry.organiser = it.email;
+    // A row this phone just added has not been back from the server yet, and carries no reply.
+    else entry.invitees.push({ email: it.email.toLowerCase(), rsvp: toRsvp(it.rsvp_status) });
+    invited.set(it.event_id, entry);
+  }
+
   const events: StoredEvent[] = [];
   let dropped = 0;
   for (const row of rows) {
@@ -90,10 +114,15 @@ export async function readSyncedEvents(
       dropped += 1;
       continue;
     }
+    const people = invited.get(row.id);
     events.push({
       ...event,
       ...(exdates === undefined ? {} : { exdates }),
       ...(overrides === undefined || overrides.length === 0 ? {} : { overrides }),
+      ...(people === undefined || people.invitees.length === 0
+        ? {}
+        : { invitees: people.invitees }),
+      ...(people?.organiser === undefined ? {} : { organiser: people.organiser }),
     });
   }
   return { events, dropped };
@@ -190,6 +219,32 @@ export async function saveSyncedEvent(
           row.id,
         ],
       );
+    }
+
+    // #308: who it invites, when the save carries the list. Only the difference is written: a
+    // row still wanted is not touched, because its reply is the provider's (#161) and the one the
+    // editor holds may be older; the organiser is nobody's to remove from here.
+    if (event.invitees !== undefined) {
+      const rows = await tx.getAll<{ id: string; email: string; role: string | null }>(
+        'SELECT id, email, role FROM participant WHERE event_id = ?',
+        [row.id],
+      );
+      const wanted = new Set(event.invitees.map((it) => it.email.toLowerCase()));
+      const present = new Set(rows.map((it) => it.email.toLowerCase()));
+      for (const existing of rows) {
+        if (existing.role !== 'organiser' && !wanted.has(existing.email.toLowerCase())) {
+          await tx.execute('DELETE FROM participant WHERE id = ?', [existing.id]);
+        }
+      }
+      for (const email of wanted) {
+        if (present.has(email)) continue;
+        // `created_at` is left to the server's default: it is what makes #281's push send this
+        // event again, and it must be the server's clock the push compares it with.
+        await tx.execute(
+          "INSERT INTO participant (id, event_id, email, role, rsvp_status) VALUES (uuid(),?,?,'required','needs_action')",
+          [row.id, email],
+        );
+      }
     }
 
     if (overrides !== undefined) {

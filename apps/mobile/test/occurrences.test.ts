@@ -338,6 +338,17 @@ describe('openEvent', () => {
 
     expect(opened.draft).toMatchObject({ ownColour: '#15803D', tags: ['Team'] });
   });
+
+  it('opens an occurrence with its series’ invitees (FR-8, #308)', () => {
+    const at = Date.UTC(2026, 9, 26, 8);
+    const invitees = [{ email: 'ana@example.com', rsvp: 'accepted' as const }];
+    const series = event({ rrule: 'FREQ=WEEKLY', invitees });
+    const [tapped] = occurrencesIn([series], at, at + DAY, ZAGREB);
+
+    const opened = openEvent(tapped!, (id) => (id === series.id ? series : undefined));
+
+    expect(opened.draft.invitees).toEqual(invitees);
+  });
 });
 
 describe('seriesDraft — an edit made on one occurrence', () => {
@@ -483,6 +494,16 @@ describe('editing or deleting one occurrence', () => {
       });
     });
 
+    it('does not ask about a change to only who is invited, which belongs to the series (#308)', () => {
+      const opened = openedOn(weekly, MON_2_NOV);
+      const edited = {
+        ...opened.draft,
+        invitees: [{ email: 'ana@example.com', rsvp: 'needs_action' as const }],
+      };
+
+      expect(occurrenceScopes(opened, edited, find, ZAGREB).save).toEqual(['all']);
+    });
+
     it('still asks when the colour changed along with something that is the week’s own', () => {
       const opened = openedOn(weekly, MON_2_NOV);
       const edited = { ...opened.draft, ownColour: '#15803D', title: 'Standup, late' };
@@ -598,6 +619,17 @@ describe('editing or deleting one occurrence', () => {
       });
       // Neither is an override field, so the week itself is not changed.
       expect(plan.saves[0]?.overrides).toEqual([]);
+    });
+
+    it('"this event" puts who is invited on the series, which invites them to every week (#308)', () => {
+      const weekly = event({ rrule: 'FREQ=WEEKLY' });
+      const opened = openedOn(weekly, MON_26_OCT);
+      const invitees = [{ email: 'ana@example.com', rsvp: 'needs_action' as const }];
+      const edited = { ...opened.draft, title: 'Standup, late', invitees };
+
+      const plan = planSave({ ...opened, draft: edited }, 'this', () => weekly, ZAGREB);
+
+      expect(plan.saves[0]?.draft).toMatchObject({ id: 'standup', invitees });
     });
 
     it('"this event" keeps the series’ colour and tags when the edit is to something else', () => {
