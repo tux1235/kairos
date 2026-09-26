@@ -33,10 +33,14 @@ describe('migration hygiene (SSD §7.3)', () => {
   it.each(migrations)('%s contains no destructive statements', (name) => {
     // Additive-only within a phase. Destructive changes batch to a phase boundary and are
     // signed off by all three developers — this test is the enforcement, not a convention.
+    // A function's `$$` body runs when it is called, not when the migration applies (0012's
+    // `delete_mirrored_event` deletes one row it is asked to), so only the statements outside
+    // one are the migration's own.
     const sql = read(name)
       .split('\n')
       .filter((line) => !line.trim().startsWith('--'))
       .join('\n')
+      .replace(/\$\$[\s\S]*?\$\$/g, '$$$$')
       .toLowerCase();
 
     const destructive = [
@@ -371,5 +375,56 @@ describe('ICS feed subscription (0011, #160)', () => {
 
   it('has a URL exactly when the calendar is a feed', () => {
     expect(sql).toMatch(/check \(\(source = 'ics'\) = \(feed_url is not null\)\)/);
+  });
+});
+
+describe('provider tombstones and proposed times (0012, #285 and #161)', () => {
+  const sql = read('0012_provider_tombstone_and_counter.sql').toLowerCase();
+
+  it('keeps one tombstone per deleted mirrored event or reverted occurrence, per calendar', () => {
+    expect(sql).toMatch(/create table provider_tombstone/);
+    expect(sql).toMatch(/calendar_id\s+uuid not null references calendar \(id\) on delete cascade/);
+    expect(sql).toMatch(/provider_event_id text not null/);
+    expect(sql).toMatch(/check \(\(event_id is null\) = \(recurrence_id is null\)\)/);
+  });
+
+  it('enables row level security, scoped through calendar', () => {
+    expect(sql).toMatch(/alter table provider_tombstone enable row level security/);
+    expect(sql).toMatch(/create policy provider_tombstone_all_via_calendar on provider_tombstone/);
+    expect(sql).toMatch(/calendar\.owner_id = auth\.uid\(\)/);
+  });
+
+  it('writes a tombstone after a delete on event and on event_exception', () => {
+    expect(sql).toMatch(/create trigger event_record_tombstone\s+after delete on event\b/);
+    expect(sql).toMatch(
+      /create trigger event_exception_record_tombstone\s+after delete on event_exception/,
+    );
+  });
+
+  it("skips the sync's own deletes and a calendar's cascade", () => {
+    expect(sql.match(/current_setting\('kairos\.mirrored_delete', true\)/g)).toHaveLength(2);
+    expect(sql).toMatch(/calendar\.account_connection_id is not null/);
+    expect(sql.match(/set_config\('kairos\.mirrored_delete', 'on', true\)/g)).toHaveLength(2);
+  });
+
+  it('pins the search path of the security definer triggers, and keeps the deletes invoker', () => {
+    expect(sql.match(/security definer set search_path = public/g)).toHaveLength(2);
+    expect(sql.match(/security invoker set search_path = public/g)).toHaveLength(2);
+  });
+
+  it('lets only a signed-in user or the service role call the sync deletes', () => {
+    expect(sql).toMatch(
+      /revoke execute on function delete_mirrored_event\(uuid\) from public, anon/,
+    );
+    expect(sql).toMatch(
+      /grant execute on function delete_mirrored_event\(uuid\) to authenticated, service_role/,
+    );
+  });
+
+  it('adds a proposed new time to participant, both instants or neither, end after start', () => {
+    expect(sql).toMatch(/add column proposed_start_utc timestamptz,/);
+    expect(sql).toMatch(/add column proposed_end_utc\s+timestamptz;/);
+    expect(sql).toMatch(/\(proposed_start_utc is null\) = \(proposed_end_utc is null\)/);
+    expect(sql).toMatch(/proposed_end_utc > proposed_start_utc/);
   });
 });

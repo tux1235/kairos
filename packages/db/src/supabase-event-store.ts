@@ -5,6 +5,7 @@ import {
   type EventInput,
   type EventStore,
   type FeedCalendar,
+  type ProviderTombstone,
   type StoredEvent,
   type StoredParticipant,
   type StoredException,
@@ -18,7 +19,11 @@ const EVENT_COLUMNS =
 const FEED_COLUMNS =
   'id, owner_id, name, feed_url, feed_etag, feed_last_modified, feed_refreshed_at, feed_error';
 
-const PARTICIPANT_COLUMNS = 'id, event_id, email, role, rsvp_status, created_at';
+const PARTICIPANT_COLUMNS =
+  'id, event_id, email, role, rsvp_status, created_at, proposed_start_utc, proposed_end_utc';
+
+const TOMBSTONE_COLUMNS =
+  'id, calendar_id, provider_event_id, etag, event_id, recurrence_id, instance_id';
 
 const EXCEPTION_COLUMNS =
   'id, event_id, recurrence_id, cancelled, override_payload, provider_event_id, etag, updated_at';
@@ -26,6 +31,12 @@ const EXCEPTION_COLUMNS =
 /** Postgres spells a `timestamptz` `2026-09-17T10:00:00+00:00`; everything else here uses ISO. */
 function normaliseException(row: StoredException): StoredException {
   return { ...row, recurrence_id: new Date(Date.parse(row.recurrence_id)).toISOString() };
+}
+
+/** Postgres spells an instant its own way (`+00:00`), so compare instants, not strings. */
+function sameInstant(a: string | null | undefined, b: string | null): boolean {
+  if (a == null || b === null) return (a ?? null) === b;
+  return Date.parse(a) === Date.parse(b);
 }
 
 /** Postgres error codes RLS/constraints raise that this store treats as "not your calendar". */
@@ -67,6 +78,16 @@ export function createSupabaseEventStore(
       .in('event_id', eventIds);
     if (error) throw new Error(error.message);
     return (data ?? []) as StoredParticipant[];
+  }
+
+  /** #285: 0012's `delete_mirrored_*`, which delete without leaving a tombstone. */
+  async function deleteMirrored(
+    fn: 'delete_mirrored_event' | 'delete_mirrored_exception',
+    id: string,
+  ): Promise<{ ok: true; value: undefined } | { ok: false; error: 'not_found' }> {
+    const { data, error } = await client.rpc(fn, { target: id });
+    if (error) throw new Error(error.message);
+    return data === true ? { ok: true, value: undefined } : { ok: false, error: 'not_found' };
   }
 
   async function listExceptions(eventIds: string[]): Promise<StoredException[]> {
@@ -132,6 +153,8 @@ export function createSupabaseEventStore(
       return { ok: true, value: undefined };
     },
 
+    deleteMirroredEvent: (id) => deleteMirrored('delete_mirrored_event', id),
+
     listExceptions,
 
     async upsertException(input) {
@@ -167,6 +190,27 @@ export function createSupabaseEventStore(
       if (error) throw new Error(error.message);
       if (!data || data.length === 0) return { ok: false, error: 'not_found' };
       return { ok: true, value: undefined };
+    },
+
+    deleteMirroredException: (id) => deleteMirrored('delete_mirrored_exception', id),
+
+    async listTombstones(calendarId) {
+      const { data, error } = await client
+        .from('provider_tombstone')
+        .select(TOMBSTONE_COLUMNS)
+        .eq('calendar_id', calendarId)
+        .order('created_at');
+      if (error) throw new Error(error.message);
+      return ((data ?? []) as ProviderTombstone[]).map((row) => ({
+        ...row,
+        recurrence_id:
+          row.recurrence_id === null ? null : new Date(Date.parse(row.recurrence_id)).toISOString(),
+      }));
+    },
+
+    async deleteTombstone(id) {
+      const { error } = await client.from('provider_tombstone').delete().eq('id', id);
+      if (error) throw new Error(error.message);
     },
 
     async createFeedCalendar({ name, feedUrl }) {
@@ -219,15 +263,26 @@ export function createSupabaseEventStore(
       }
       for (const input of next) {
         const row = byEmail.get(input.email.toLowerCase());
+        // 0003 lets a non-owner (the sweep) change the reply and, since 0012, the proposal only.
+        const patch: Record<string, unknown> = {};
+        if (row !== undefined && row.rsvp_status !== input.rsvp_status) {
+          patch.rsvp_status = input.rsvp_status;
+        }
+        if (
+          row !== undefined &&
+          input.proposed_start_utc !== undefined &&
+          (!sameInstant(row.proposed_start_utc, input.proposed_start_utc) ||
+            !sameInstant(row.proposed_end_utc, input.proposed_end_utc ?? null))
+        ) {
+          patch.proposed_start_utc = input.proposed_start_utc;
+          patch.proposed_end_utc = input.proposed_end_utc ?? null;
+        }
         const { error } =
           row === undefined
             ? await client.from('participant').insert({ ...input, event_id: eventId })
-            : row.rsvp_status === input.rsvp_status
+            : Object.keys(patch).length === 0
               ? { error: null }
-              : await client
-                  .from('participant')
-                  .update({ rsvp_status: input.rsvp_status })
-                  .eq('id', row.id);
+              : await client.from('participant').update(patch).eq('id', row.id);
         if (error) throw new Error(error.message);
       }
     },

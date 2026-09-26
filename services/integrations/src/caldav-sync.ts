@@ -17,7 +17,7 @@
  *
  * Colour and tags travel as RFC 7986 `COLOR` and `CATEGORIES` in the same codecs (#284).
  *
- * Not propagated, the same as Google: a locally deleted event (no tombstone).
+ * A local delete reaches the server through a tombstone (#285, `drainCalDavTombstones`).
  */
 import { randomUUID } from 'node:crypto';
 import type {
@@ -25,11 +25,14 @@ import type {
   EventPatch,
   EventStore,
   ExceptionInput,
+  ProviderTombstone,
   StoredEvent,
   SyncCalendar,
 } from '@kairos/db';
 import {
+  CalDavAuthError,
   CalDavSyncTokenInvalidError,
+  deleteCalDavResource,
   getCalDavResource,
   multigetCalDav,
   putCalDavResource,
@@ -42,6 +45,7 @@ import { PreconditionFailedError } from './google-client.js';
 import { needsPush, type PullSummary, type PushSummary } from './google-sync.js';
 import { calendarToIcs } from './ics-export.js';
 import { icsToEvents, type ImportedException } from './ics-import.js';
+import { drainTombstones, type DrainSummary } from './tombstone-drain.js';
 
 // The same stand-in for "every event" as google-sync.ts.
 const ALL_EVENTS_RANGE = { from: '1900-01-01T00:00:00.000Z', to: '2200-01-01T00:00:00.000Z' };
@@ -142,7 +146,7 @@ function resourceWriter(
       const keys = new Set(wanted.map((exception) => Date.parse(exception.recurrence_id)));
       for (const row of await eventStore.listExceptions([saved.value.id])) {
         if (keys.has(Date.parse(row.recurrence_id))) continue;
-        await eventStore.deleteException(row.id);
+        await eventStore.deleteMirroredException(row.id);
         counts.exceptions++;
       }
       for (const exception of wanted) {
@@ -191,7 +195,7 @@ export async function pullCalDavCalendar(
   for (const href of gone) {
     const event = writer.byHref.get(href);
     if (event === undefined) continue;
-    await eventStore.deleteEvent(event.id);
+    await eventStore.deleteMirroredEvent(event.id);
     writer.byHref.delete(href);
     deleted++;
   }
@@ -276,7 +280,7 @@ export async function pushCalDavCalendar(
       } catch (err) {
         if (!(err instanceof PreconditionFailedError)) throw err;
         const fresh = await getCalDavResource(creds, event.provider_event_id);
-        if (fresh === null) await eventStore.deleteEvent(event.id);
+        if (fresh === null) await eventStore.deleteMirroredEvent(event.id);
         else {
           // Read back in the event's own zone, as Google's 412 path does.
           await resourceWriter(calendar, event.tz, eventStore, local, new Set(), counts).write(
@@ -297,4 +301,45 @@ export async function pushCalDavCalendar(
 
   await onPushed(now().toISOString());
   return summary;
+}
+
+/**
+ * #285: tells the server what was deleted in Kairos since the last sync (see `tombstone-drain.ts`).
+ * A deleted event's resource is deleted, `If-Match` its etag. One resource is a whole series, so an
+ * occurrence put back is told by writing the series again as it now stands.
+ */
+export function drainCalDavTombstones(
+  creds: CalDavCredentials,
+  calendar: SyncCalendar,
+  eventStore: EventStore,
+  now: () => Date = () => new Date(),
+): Promise<DrainSummary> {
+  const tell = async (tombstone: ProviderTombstone, series: StoredEvent | undefined) => {
+    if (series === undefined || tombstone.recurrence_id === null) {
+      await deleteCalDavResource(creds, tombstone.provider_event_id, tombstone.etag);
+      return;
+    }
+    const ics = calendarToIcs(
+      calendar.name,
+      [{ ...series, uid: series.uid ?? `${series.id}@kairos.app` }],
+      now(),
+      await eventStore.listExceptions([series.id]),
+    );
+    const etag = await putCalDavResource(
+      creds,
+      tombstone.provider_event_id,
+      ics,
+      series.etag ?? '*',
+    );
+    await eventStore.updateEvent(series.id, { etag });
+    // A second occurrence of the same series writes against this new etag.
+    series.etag = etag;
+  };
+  return drainTombstones(
+    'caldav-sync',
+    calendar,
+    eventStore,
+    tell,
+    (err) => err instanceof CalDavAuthError,
+  );
 }

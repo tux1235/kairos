@@ -8,3 +8,4 @@ export * from './caldav-sync.js';
 export * from './microsoft-client.js';
 export * from './microsoft-sync.js';
 export * from './appearance.js';
+export * from './tombstone-drain.js';
