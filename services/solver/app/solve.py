@@ -507,11 +507,14 @@ def _new_solver(max_time_in_seconds: float, stop_after_first_solution: bool) -> 
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = max_time_in_seconds
     solver.parameters.stop_after_first_solution = stop_after_first_solution
-    # A shared CI runner may expose fewer usable cores than it reports; ask for a generous
-    # worker count anyway — CP-SAT clamps to what's actually available, and running the
-    # portfolio search single-threaded (the default if this is left unset in some environments)
-    # is the difference between the school fixture solving in ~2s and timing out at the cap.
-    solver.parameters.num_search_workers = 8
+    # Running the portfolio search single-threaded (the default if this is left unset in some
+    # environments) was the difference between the school fixture solving in ~2s and timing out
+    # at the cap — but overshooting the other way isn't free either: GitHub-hosted runners
+    # currently give 4 vCPUs, and asking for 8 workers on 4 cores means oversubscription, which
+    # showed up as this exact benchmark's timing becoming considerably more variable run to run
+    # (not just slower) once the workload got heavier with #320's soft-constraint machinery.
+    # Matching the actual core count is what the CP-SAT docs recommend when it's known.
+    solver.parameters.num_search_workers = 4
     return solver
 
 
