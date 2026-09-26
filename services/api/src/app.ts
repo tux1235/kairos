@@ -1197,15 +1197,15 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
 
     try {
-      const result = await store.setConnectionStatus(request.params.id, 'revoked');
-      if (!result.ok) return reply.code(404).send(problem('Not found', 404));
+      // RLS-scoped, so this is also the ownership check.
+      const connection = (await store.listConnections()).find((c) => c.id === request.params.id);
+      if (!connection) return reply.code(404).send(problem('Not found', 404));
 
       // #212: disconnect used to only flip `status` — the tokens kept working at Google and the
       // mirrored calendars stayed on the board. A revoke failure (already revoked, a transient
       // Google outage) is logged and doesn't block the rest: the connection is `revoked` in
       // Kairos either way, and the tokens are cleared either way.
       const tokens = await store.getConnectionTokens(request.params.id);
-      const connection = (await store.listConnections()).find((c) => c.id === request.params.id);
       // Only a Google grant can be revoked from here; an iCloud app-specific password is revoked
       // by its owner at appleid.apple.com, and clearing it below is all Kairos can do (#158).
       if (tokens && googleOAuth && connection?.provider === 'google') {
@@ -1222,6 +1222,9 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       // The product decision (#212, recorded on the issue): delete the mirrored calendars rather
       // than keep them read-only — "disconnected" means the board stops drawing that account.
       await store.deleteConnectionCalendars(request.params.id);
+      // #299: last, so a failure above leaves the connection active. The app hides a revoked one,
+      // so marking it first stranded its calendars with nothing left to disconnect.
+      await store.setConnectionStatus(request.params.id, 'revoked');
 
       return reply.code(204).send();
     } catch (err) {

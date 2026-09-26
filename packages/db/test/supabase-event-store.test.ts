@@ -270,3 +270,119 @@ describe('createSupabaseEventStore participants (#161)', () => {
     ]);
   });
 });
+
+describe('createSupabaseEventStore tombstones (#285)', () => {
+  it("deletes through 0012's functions, never another user's row", async () => {
+    await setUp();
+    fake!.exceptions.push(
+      {
+        id: 'ex-a',
+        event_id: 'ev-a',
+        recurrence_id: '2026-09-17T10:00:00+00:00',
+        cancelled: true,
+        override_payload: null,
+      },
+      {
+        id: 'ex-b',
+        event_id: 'ev-b',
+        recurrence_id: '2026-09-17T11:00:00+00:00',
+        cancelled: true,
+        override_payload: null,
+      },
+    );
+    const store = createSupabaseEventStore(fake!.url, 'anon-key', makeTestToken(userA));
+
+    expect((await store.deleteMirroredException('ex-a')).ok).toBe(true);
+    expect((await store.deleteMirroredException('ex-b')).ok).toBe(false);
+    expect((await store.deleteMirroredEvent('ev-a')).ok).toBe(true);
+    expect((await store.deleteMirroredEvent('ev-b')).ok).toBe(false);
+    expect(fake!.events.map((row) => row.id)).toEqual(['ev-b']);
+    expect(fake!.exceptions.map((row) => row.id)).toEqual(['ex-b']);
+  });
+
+  it("lists and deletes the caller's own calendar's tombstones, normalising the instant", async () => {
+    await setUp();
+    fake!.tombstones.push(
+      {
+        id: 't-a',
+        calendar_id: 'cal-a',
+        provider_event_id: 'g-1',
+        etag: null,
+        event_id: 'ev-a',
+        recurrence_id: '2026-09-17T10:00:00+00:00',
+        instance_id: null,
+        created_at: '2026-09-26T10:00:00+00:00',
+      },
+      {
+        id: 't-b',
+        calendar_id: 'cal-b',
+        provider_event_id: 'g-2',
+        etag: null,
+        event_id: null,
+        recurrence_id: null,
+        instance_id: null,
+        created_at: '2026-09-26T10:00:00+00:00',
+      },
+    );
+    const store = createSupabaseEventStore(fake!.url, 'anon-key', makeTestToken(userA));
+
+    expect(await store.listTombstones('cal-b')).toEqual([]);
+    const [tombstone] = await store.listTombstones('cal-a');
+    expect(tombstone).toMatchObject({
+      id: 't-a',
+      provider_event_id: 'g-1',
+      recurrence_id: '2026-09-17T10:00:00.000Z',
+    });
+
+    await store.deleteTombstone('t-a');
+    await store.deleteTombstone('t-b');
+    expect(fake!.tombstones.map((row) => row.id)).toEqual(['t-b']);
+  });
+});
+
+describe('createSupabaseEventStore proposed times (#161)', () => {
+  it("writes an attendee's proposed time alongside the reply, and clears it", async () => {
+    await setUp();
+    fake!.participants.push({
+      id: 'p-ana',
+      event_id: 'ev-a',
+      email: 'ana@example.com',
+      role: 'required',
+      rsvp_status: 'needs_action',
+      proposed_start_utc: null,
+      proposed_end_utc: null,
+    });
+    const store = createSupabaseEventStore(fake!.url, 'anon-key', makeTestToken(userA));
+
+    await store.setParticipants('ev-a', [
+      {
+        email: 'ana@example.com',
+        role: 'required',
+        rsvp_status: 'tentative',
+        proposed_start_utc: '2026-09-11T08:00:00.000Z',
+        proposed_end_utc: '2026-09-11T09:00:00.000Z',
+      },
+    ]);
+    expect(fake!.participants[0]).toMatchObject({
+      rsvp_status: 'tentative',
+      proposed_start_utc: '2026-09-11T08:00:00.000Z',
+      proposed_end_utc: '2026-09-11T09:00:00.000Z',
+    });
+
+    // A write that says nothing about a proposal leaves it; `null` clears it.
+    await store.setParticipants('ev-a', [
+      { email: 'ana@example.com', role: 'required', rsvp_status: 'tentative' },
+    ]);
+    expect(fake!.participants[0]!.proposed_start_utc).toBe('2026-09-11T08:00:00.000Z');
+    await store.setParticipants('ev-a', [
+      {
+        email: 'ana@example.com',
+        role: 'required',
+        rsvp_status: 'tentative',
+        proposed_start_utc: null,
+        proposed_end_utc: null,
+      },
+    ]);
+    expect(fake!.participants[0]!.proposed_start_utc).toBeNull();
+  });
+});

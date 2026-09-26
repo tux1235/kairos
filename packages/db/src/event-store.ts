@@ -97,6 +97,10 @@ export interface ParticipantInput {
   email: string;
   role: 'organiser' | 'required' | 'optional';
   rsvp_status: 'needs_action' | 'accepted' | 'declined' | 'tentative';
+  /** #161 (0012): the new time this attendee proposed (iTIP COUNTER), both or neither. Left out,
+   * a write keeps what is stored; `null` clears it. Only Microsoft Graph carries one. */
+  proposed_start_utc?: string | null;
+  proposed_end_utc?: string | null;
 }
 
 export interface StoredParticipant extends ParticipantInput {
@@ -104,6 +108,22 @@ export interface StoredParticipant extends ParticipantInput {
   event_id: string;
   /** When the invitation was added — what a push compares against `pushed_at` (#161). */
   created_at?: string;
+}
+
+/** #285 (0012): a mirrored event deleted in Kairos, or one occurrence put back to its series, that
+ * the provider has not been told about yet. Written by the database's delete triggers, never by
+ * a caller; drained by the sync before its next pull. */
+export interface ProviderTombstone {
+  id: string;
+  calendar_id: string;
+  /** The deleted event's provider id, or for an occurrence its series'. */
+  provider_event_id: string;
+  etag: string | null;
+  /** Set only for an occurrence: its (still present) series and which occurrence. */
+  event_id: string | null;
+  recurrence_id: string | null;
+  /** The provider's own id for that occurrence, when a push or pull recorded one (0010). */
+  instance_id: string | null;
 }
 
 /** A calendar mirrored from a remote ICS feed (0011, #160) and its refresh state. */
@@ -163,13 +183,21 @@ export interface EventStore {
   listEvents(range: EventRange): Promise<StoredEvent[]>;
   createEvent(input: EventInput): Promise<EventResult<StoredEvent>>;
   updateEvent(id: string, patch: EventPatch): Promise<EventResult<StoredEvent>>;
+  /** A user's delete. On a mirrored calendar it leaves a tombstone (#285) for the sync. */
   deleteEvent(id: string): Promise<EventResult<void>>;
+  /** #285: the sync's own delete — the provider already deleted it, so no tombstone. */
+  deleteMirroredEvent(id: string): Promise<EventResult<void>>;
   /** #205: the exceptions of these series. Nothing reads them over REST — the client has them
    * over PowerSync — so this and the two below serve provider sync and ICS (#159, #223). */
   listExceptions(eventIds: string[]): Promise<StoredException[]>;
   /** Creates or replaces the one row for `(event_id, recurrence_id)`. */
   upsertException(input: ExceptionInput): Promise<EventResult<StoredException>>;
   deleteException(id: string): Promise<EventResult<void>>;
+  /** #285: the sync's own delete of an occurrence row — no tombstone. */
+  deleteMirroredException(id: string): Promise<EventResult<void>>;
+  /** #285: what this calendar's provider has yet to be told, oldest first. */
+  listTombstones(calendarId: string): Promise<ProviderTombstone[]>;
+  deleteTombstone(id: string): Promise<void>;
   /** #160: a new read-only `ics` calendar owned by the caller. */
   createFeedCalendar(input: { name: string; feedUrl: string }): Promise<SeedCalendar>;
   /** Every feed calendar the caller can see — every user's under the service role (the sweep). */

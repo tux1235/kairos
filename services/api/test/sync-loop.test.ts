@@ -74,6 +74,10 @@ const pushMicrosoftCalendarMock = vi
   .mockResolvedValue({ pushed: 0, providerWon: 0, skippedReadOnly: 0, failed: 0 });
 const listMicrosoftCalendarsMock = vi.fn().mockResolvedValue([]);
 const refreshMicrosoftAccessTokenMock = vi.fn();
+const drained = { told: 0, dropped: 0, pending: 0 };
+const drainGoogleTombstonesMock = vi.fn().mockResolvedValue(drained);
+const drainCalDavTombstonesMock = vi.fn().mockResolvedValue(drained);
+const drainMicrosoftTombstonesMock = vi.fn().mockResolvedValue(drained);
 
 vi.mock('@kairos/integrations', async (importOriginal) => {
   const actual = await importOriginal<typeof KairosIntegrations>();
@@ -91,6 +95,9 @@ vi.mock('@kairos/integrations', async (importOriginal) => {
     pushMicrosoftCalendar: pushMicrosoftCalendarMock,
     listMicrosoftCalendars: listMicrosoftCalendarsMock,
     refreshMicrosoftAccessToken: refreshMicrosoftAccessTokenMock,
+    drainGoogleTombstones: drainGoogleTombstonesMock,
+    drainCalDavTombstones: drainCalDavTombstonesMock,
+    drainMicrosoftTombstones: drainMicrosoftTombstonesMock,
   };
 });
 
@@ -149,6 +156,42 @@ describe('runSyncSweep', () => {
     expect(pushCalendarMock).toHaveBeenCalledTimes(1);
     expect(pullCalendarMock.mock.calls[0]![0]).toBe('access-1');
     expect(refreshGoogleAccessTokenMock).not.toHaveBeenCalled();
+  });
+
+  // #285: what was deleted in Kairos goes to the provider before the pull, which would otherwise
+  // bring it straight back.
+  it('drains the calendar before it pulls, and skips it while a tombstone waits', async () => {
+    connectionStoreMock.listActiveConnections.mockResolvedValue([
+      { id: 'conn-1', provider: 'google', status: 'active', created_at: 'now' },
+    ]);
+    connectionStoreMock.getConnectionTokens.mockResolvedValue(activeTokens);
+    const calendar = {
+      id: 'cal-1',
+      account_connection_id: 'conn-1',
+      provider_calendar_id: 'primary',
+      name: 'Work',
+      colour: '#fff',
+      writable: true,
+      sync_token: null,
+      pushed_at: null,
+    };
+    connectionStoreMock.listSyncCalendars.mockResolvedValue([calendar]);
+
+    await runSyncSweep(options);
+    expect(drainGoogleTombstonesMock).toHaveBeenCalledWith('access-1', calendar, eventStoreMock);
+    expect(drainGoogleTombstonesMock.mock.invocationCallOrder[0]).toBeLessThan(
+      pullCalendarMock.mock.invocationCallOrder[0]!,
+    );
+
+    vi.clearAllMocks();
+    drainGoogleTombstonesMock.mockResolvedValueOnce({ told: 0, dropped: 0, pending: 1 });
+    const onError = vi.fn();
+    await runSyncSweep({ ...options, onError });
+    expect(pullCalendarMock).not.toHaveBeenCalled();
+    expect(pushCalendarMock).not.toHaveBeenCalled();
+    expect(String(onError.mock.calls[0]![0])).toContain('cal-1');
+    // Not a failed connection: the next sweep tries again.
+    expect(connectionStoreMock.setConnectionStatus).toHaveBeenCalledWith('conn-1', 'active');
   });
 
   it('skips a connection with no stored tokens', async () => {

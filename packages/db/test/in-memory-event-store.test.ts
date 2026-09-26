@@ -277,3 +277,133 @@ describe('createInMemoryEventStore participants (#161)', () => {
     });
   });
 });
+
+// #285 (0012): the delete triggers, simulated. A user's delete of a mirrored event leaves a
+// tombstone for the sweep; the sync's own deletes and a local calendar's leave none.
+describe('createInMemoryEventStore tombstones (#285)', () => {
+  const mirrored = seedCalendars[1]!.id; // `Work (mirrored)`, source google
+
+  async function linked(store: ReturnType<typeof createInMemoryEventStore>, calendarId: string) {
+    const created = await store.createEvent(
+      draft({
+        calendar_id: calendarId,
+        rrule: 'FREQ=WEEKLY',
+        provider_event_id: 'g-1',
+        etag: '"e1"',
+      }),
+    );
+    if (!created.ok) throw new Error('seed failed');
+    return created.value;
+  }
+
+  it("leaves a tombstone, with the row's etag, when a mirrored event is deleted", async () => {
+    const store = createInMemoryEventStore(seedCalendars, []);
+    const event = await linked(store, mirrored);
+    await store.deleteEvent(event.id);
+    expect(await store.listTombstones(mirrored)).toEqual([
+      expect.objectContaining({
+        calendar_id: mirrored,
+        provider_event_id: 'g-1',
+        etag: '"e1"',
+        event_id: null,
+        recurrence_id: null,
+      }),
+    ]);
+  });
+
+  it("leaves none for the sync's own delete, a local calendar's event or one never pushed", async () => {
+    const store = createInMemoryEventStore(seedCalendars, []);
+    const synced = await linked(store, mirrored);
+    expect((await store.deleteMirroredEvent(synced.id)).ok).toBe(true);
+    const local = await linked(store, personal);
+    await store.deleteEvent(local.id);
+    const unpushed = await store.createEvent(draft({ calendar_id: mirrored }));
+    if (unpushed.ok) await store.deleteEvent(unpushed.value.id);
+    expect(await store.listTombstones(mirrored)).toEqual([]);
+    expect(await store.listTombstones(personal)).toEqual([]);
+    expect((await store.deleteMirroredEvent('no-such-id')).ok).toBe(false);
+  });
+
+  it('leaves an occurrence tombstone when a mirrored series loses an exception', async () => {
+    const store = createInMemoryEventStore(seedCalendars, []);
+    const series = await linked(store, mirrored);
+    const moved = await store.upsertException({
+      event_id: series.id,
+      recurrence_id: '2026-09-27T09:00:00.000Z',
+      cancelled: false,
+      override_payload: { title: 'Moved' },
+      provider_event_id: 'g-1_20260927',
+    });
+    const synced = await store.upsertException({
+      event_id: series.id,
+      recurrence_id: '2026-10-04T09:00:00.000Z',
+      cancelled: true,
+      override_payload: null,
+    });
+    if (!moved.ok || !synced.ok) throw new Error('seed failed');
+
+    await store.deleteException(moved.value.id);
+    await store.deleteMirroredException(synced.value.id);
+    expect(await store.listTombstones(mirrored)).toEqual([
+      expect.objectContaining({
+        provider_event_id: 'g-1',
+        event_id: series.id,
+        recurrence_id: '2026-09-27T09:00:00.000Z',
+        instance_id: 'g-1_20260927',
+      }),
+    ]);
+  });
+
+  it("leaves only the series' tombstone when a series goes with its exceptions", async () => {
+    const store = createInMemoryEventStore(seedCalendars, []);
+    const series = await linked(store, mirrored);
+    await store.upsertException({
+      event_id: series.id,
+      recurrence_id: '2026-09-27T09:00:00.000Z',
+      cancelled: true,
+      override_payload: null,
+    });
+    await store.deleteEvent(series.id);
+    const tombstones = await store.listTombstones(mirrored);
+    expect(tombstones.map((t) => t.recurrence_id)).toEqual([null]);
+
+    await store.deleteTombstone(tombstones[0]!.id);
+    expect(await store.listTombstones(mirrored)).toEqual([]);
+  });
+});
+
+// #161 (0012): an attendee's proposed new time.
+describe('createInMemoryEventStore proposed times (#161)', () => {
+  it('stores a proposal, keeps it when a write says nothing, and clears it on null', async () => {
+    const store = createInMemoryEventStore(seedCalendars, seedEvents);
+    const eventId = seedEvents[0]!.id;
+    const proposal = {
+      proposed_start_utc: '2026-09-11T08:00:00.000Z',
+      proposed_end_utc: '2026-09-11T09:00:00.000Z',
+    };
+    await store.setParticipants(eventId, [
+      { email: 'ana@example.com', role: 'required', rsvp_status: 'tentative', ...proposal },
+    ]);
+    expect((await store.listParticipants([eventId]))[0]).toMatchObject(proposal);
+
+    await store.setParticipants(eventId, [
+      { email: 'ana@example.com', role: 'required', rsvp_status: 'tentative' },
+    ]);
+    expect((await store.listParticipants([eventId]))[0]).toMatchObject(proposal);
+
+    await store.setParticipants(eventId, [
+      {
+        email: 'ana@example.com',
+        role: 'required',
+        rsvp_status: 'accepted',
+        proposed_start_utc: null,
+        proposed_end_utc: null,
+      },
+    ]);
+    expect((await store.listParticipants([eventId]))[0]).toMatchObject({
+      rsvp_status: 'accepted',
+      proposed_start_utc: null,
+      proposed_end_utc: null,
+    });
+  });
+});

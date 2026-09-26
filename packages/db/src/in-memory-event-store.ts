@@ -6,6 +6,7 @@ import {
   type EventStore,
   type ExceptionInput,
   type FeedCalendar,
+  type ProviderTombstone,
   type StoredParticipant,
   type StoredEvent,
   type StoredException,
@@ -64,6 +65,55 @@ export function createInMemoryEventStore(
   );
 
   const exceptions = new Map<string, StoredException>();
+  const tombstones: ProviderTombstone[] = [];
+
+  // 0012's triggers: only a calendar with an account (a provider source; a feed has none).
+  const isMirrored = (calendarId: string) =>
+    ['google', 'microsoft', 'caldav'].includes(
+      calendarList.find((calendar) => calendar.id === calendarId)?.source ?? '',
+    );
+
+  function removeEvent(id: string, tombstone: boolean): boolean {
+    const event = store.get(id);
+    if (!event) return false;
+    store.delete(id);
+    // `on delete cascade`, as 0001 declares it. The series is gone by the time its occurrences'
+    // triggers run, so they leave no tombstone of their own.
+    for (const [exceptionId, exception] of exceptions) {
+      if (exception.event_id === id) exceptions.delete(exceptionId);
+    }
+    if (tombstone && event.provider_event_id != null && isMirrored(event.calendar_id)) {
+      tombstones.push({
+        id: randomUUID(),
+        calendar_id: event.calendar_id,
+        provider_event_id: event.provider_event_id,
+        etag: event.etag ?? null,
+        event_id: null,
+        recurrence_id: null,
+        instance_id: null,
+      });
+    }
+    return true;
+  }
+
+  function removeException(id: string, tombstone: boolean): boolean {
+    const exception = exceptions.get(id);
+    if (!exception) return false;
+    exceptions.delete(id);
+    const series = store.get(exception.event_id);
+    if (tombstone && series?.provider_event_id != null && isMirrored(series.calendar_id)) {
+      tombstones.push({
+        id: randomUUID(),
+        calendar_id: series.calendar_id,
+        provider_event_id: series.provider_event_id,
+        etag: null,
+        event_id: series.id,
+        recurrence_id: exception.recurrence_id,
+        instance_id: exception.provider_event_id ?? null,
+      });
+    }
+    return true;
+  }
 
   return {
     async listCalendars() {
@@ -98,13 +148,15 @@ export function createInMemoryEventStore(
     },
 
     async deleteEvent(id) {
-      if (!store.has(id)) return { ok: false, error: 'not_found' };
-      store.delete(id);
-      // `on delete cascade`, as 0001 declares it.
-      for (const [exceptionId, exception] of exceptions) {
-        if (exception.event_id === id) exceptions.delete(exceptionId);
-      }
-      return { ok: true, value: undefined };
+      return removeEvent(id, true)
+        ? { ok: true, value: undefined }
+        : { ok: false, error: 'not_found' };
+    },
+
+    async deleteMirroredEvent(id) {
+      return removeEvent(id, false)
+        ? { ok: true, value: undefined }
+        : { ok: false, error: 'not_found' };
     },
 
     async listExceptions(eventIds) {
@@ -131,8 +183,24 @@ export function createInMemoryEventStore(
     },
 
     async deleteException(id) {
-      if (!exceptions.delete(id)) return { ok: false, error: 'not_found' };
-      return { ok: true, value: undefined };
+      return removeException(id, true)
+        ? { ok: true, value: undefined }
+        : { ok: false, error: 'not_found' };
+    },
+
+    async deleteMirroredException(id) {
+      return removeException(id, false)
+        ? { ok: true, value: undefined }
+        : { ok: false, error: 'not_found' };
+    },
+
+    async listTombstones(calendarId) {
+      return tombstones.filter((tombstone) => tombstone.calendar_id === calendarId);
+    },
+
+    async deleteTombstone(id) {
+      const index = tombstones.findIndex((tombstone) => tombstone.id === id);
+      if (index !== -1) tombstones.splice(index, 1);
     },
 
     async createFeedCalendar({ name, feedUrl }) {
@@ -179,8 +247,13 @@ export function createInMemoryEventStore(
         const existing = [...participants.values()].find(
           (p) => p.event_id === eventId && p.email.toLowerCase() === input.email.toLowerCase(),
         );
-        if (existing) existing.rsvp_status = input.rsvp_status;
-        else {
+        if (existing) {
+          existing.rsvp_status = input.rsvp_status;
+          if (input.proposed_start_utc !== undefined) {
+            existing.proposed_start_utc = input.proposed_start_utc;
+            existing.proposed_end_utc = input.proposed_end_utc ?? null;
+          }
+        } else {
           const id = randomUUID();
           participants.set(id, {
             ...input,
