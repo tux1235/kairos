@@ -33,3 +33,27 @@ export function calendarAccount(
   const account = accounts.find((it) => it.id === calendar.connectionId);
   return account === undefined ? null : accountName(account);
 }
+
+/**
+ * Whether an event in `calendar` can invite anybody (FR-8, #308).
+ *
+ * Only where someone will actually send the invitation: #161 routes it through the provider, and
+ * only Google's side is wired, so a Kairos-only calendar or an iCloud or Outlook one has nobody to
+ * send it. Not a calendar the provider only lets us read. And not **somebody else's meeting**:
+ * only an organiser can change who is invited, so an event whose organiser is another address is
+ * one this person was invited to, not one they can invite to.
+ *
+ * `false` while `/v1/connections` has not answered — the row appears once it is sure.
+ */
+export function canInvite(
+  calendar: { connectionId?: string; writable: boolean } | undefined,
+  accounts: readonly AccountListItem[],
+  organiser: string | undefined,
+): boolean {
+  if (calendar === undefined || !calendar.writable || calendar.connectionId === undefined) {
+    return false;
+  }
+  const account = accounts.find((it) => it.id === calendar.connectionId);
+  if (account?.provider !== 'google') return false;
+  return organiser === undefined || organiser.toLowerCase() === account.email?.toLowerCase();
+}

@@ -1197,3 +1197,108 @@ describe('a clash with another event (FR-2)', () => {
     expect(screen.queryByText(/^Overlaps/)).toBeNull();
   });
 });
+
+/**
+ * Who the event invites (FR-8, #308): a row that discloses the docked plane, built like Tags — a
+ * field above a checklist of this event's people and everyone else it has invited before.
+ */
+describe('who it invites (FR-8)', () => {
+  const ANA = { email: 'ana@example.com', rsvp: 'accepted' as const };
+  const BEN = { email: 'ben@example.com', rsvp: 'needs_action' as const };
+
+  function person(email: string): HTMLElement {
+    return screen.getByRole('checkbox', { name: new RegExp(`^Invitees, ${email}`) });
+  }
+
+  it('is not offered unless the calendar can send an invitation, and leaves the list alone', () => {
+    const { onChange } = open({ ...newDraft(), invitees: [ANA] });
+
+    expect(screen.queryByRole('button', { name: /^Invitees, / })).toBeNull();
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it('reads None on a new event, after the notes and before what the event is filed as', () => {
+    open(newDraft(), { canInvite: true });
+
+    const names = screen
+      .getAllByRole('button')
+      .map((node) => node.getAttribute('aria-label') ?? '');
+    const invitees = names.indexOf('Invitees, None');
+    expect(invitees).toBeGreaterThan(-1);
+    expect(invitees).toBeLessThan(names.indexOf('Colour, Calendar colour'));
+    expect(screen.getByLabelText('Notes')).toBeTruthy();
+  });
+
+  it('counts the people and who accepted on the row, and says each of them to the ear', () => {
+    open({ ...newDraft(), invitees: [ANA, BEN] }, { canInvite: true });
+
+    expect(screen.getByText('2 people · 1 accepted')).toBeTruthy();
+    expect(
+      reading('Invitees', 'ana@example.com, accepted; ben@example.com, awaiting'),
+    ).toBeTruthy();
+  });
+
+  it('lists this event’s people with their replies, then the rest it could invite', () => {
+    open(
+      { ...newDraft(), invitees: [ANA, BEN] },
+      { canInvite: true, knownInvitees: ['ana@example.com', 'cy@example.com'] },
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /^Invitees, / }));
+
+    expect(person('ana@example.com').getAttribute('aria-checked')).toBe('true');
+    expect(person('ana@example.com').getAttribute('aria-label')).toBe(
+      'Invitees, ana@example.com, accepted',
+    );
+    expect(screen.getByText('Awaiting')).toBeTruthy();
+    expect(person('cy@example.com').getAttribute('aria-checked')).toBe('false');
+    // No zero: taking everyone off in one press would uninvite a whole meeting.
+    expect(screen.getAllByRole('checkbox')).toHaveLength(3);
+  });
+
+  it('invites an address typed into the field, awaiting a reply, and clears the field', () => {
+    const { onChange } = open(newDraft(), { canInvite: true });
+
+    fireEvent.click(reading('Invitees', 'None'));
+    const field = screen.getByLabelText('Invite by email') as HTMLInputElement;
+    fireEvent.change(field, { target: { value: ' Ben@Example.com ' } });
+    fireEvent.blur(field);
+
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ invitees: [BEN] }));
+    expect(field.value).toBe('');
+  });
+
+  it('refuses what is not an address, says why, and keeps it in the field to be corrected', () => {
+    const { onChange } = open(newDraft(), { canInvite: true });
+
+    fireEvent.click(reading('Invitees', 'None'));
+    const field = screen.getByLabelText('Invite by email') as HTMLInputElement;
+    fireEvent.change(field, { target: { value: 'ben@example' } });
+    fireEvent.blur(field);
+
+    expect(onChange).not.toHaveBeenCalled();
+    expect(field.value).toBe('ben@example');
+    expect(screen.getByText('“ben@example” isn’t a complete email address.')).toBeTruthy();
+
+    fireEvent.change(field, { target: { value: 'ben@example.' } });
+    expect(screen.queryByText('“ben@example” isn’t a complete email address.')).toBeNull();
+  });
+
+  it('takes someone off, and invites someone from before, with a press', () => {
+    const { onChange } = open(
+      { ...newDraft(), invitees: [ANA] },
+      { canInvite: true, knownInvitees: ['cy@example.com'] },
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /^Invitees, / }));
+    fireEvent.click(person('cy@example.com'));
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        invitees: [ANA, { email: 'cy@example.com', rsvp: 'needs_action' }],
+      }),
+    );
+
+    fireEvent.click(person('ana@example.com'));
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ invitees: [] }));
+  });
+});

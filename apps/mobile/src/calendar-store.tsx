@@ -8,7 +8,7 @@
  */
 import { createContext, useContext } from 'react';
 import type { ReactNode } from 'react';
-import type { EventDraft, GridEvent } from '@kairos/ui';
+import type { EventDraft, GridEvent, Invitee } from '@kairos/ui';
 import { useCalendarEvents } from './calendar-events';
 
 /**
@@ -49,6 +49,14 @@ export interface StoredEvent extends GridEvent {
    * has any, and the board draws each in place of the occurrence it names.
    */
   overrides?: OccurrenceOverride[];
+  /**
+   * Who it invites (FR-8, #308), less its organiser, from the replicated `participant` rows.
+   * Absent on a read means nobody; absent on a save means **leave the rows as they are**, the
+   * same promise `exdates` makes — only a save that changed the list writes it.
+   */
+  invitees?: Invitee[];
+  /** The organiser's address, when the provider named one (#161). Absent means none. */
+  organiser?: string;
 }
 
 /** The fields one occurrence may differ from its series in — only those that do (ADR-008). */

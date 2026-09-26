@@ -112,6 +112,7 @@ function draft() {
     tags: [],
     rrule: null,
     calendarId: null,
+    invitees: [],
   };
 }
 
@@ -323,9 +324,11 @@ describe('the calendar a signed-in device reads', () => {
     const week = Date.UTC(2026, 8, 18, 9);
 
     await act(async () => {
-      store.save({ ...series, id: 'e1', calendarId: series.calendarId ?? null }, undefined, [
-        { at: week, patch: { title: 'Guest lecture' } },
-      ]);
+      store.save(
+        { ...series, id: 'e1', calendarId: series.calendarId ?? null, invitees: [] },
+        undefined,
+        [{ at: week, patch: { title: 'Guest lecture' } }],
+      );
     });
     await settle();
 
@@ -334,6 +337,69 @@ describe('the calendar a signed-in device reads', () => {
       'SELECT override_payload, cancelled FROM event_exception',
     );
     expect(rows).toEqual([{ override_payload: '{"title":"Guest lecture"}', cancelled: 0 }]);
+  });
+
+  describe('who an event invites (FR-8, #308)', () => {
+    async function seedInvited(): Promise<void> {
+      await seedCalendar();
+      await database.execute(
+        'INSERT INTO event (id, calendar_id, title, start_utc, end_utc, tz) VALUES (?,?,?,?,?,?)',
+        ['e1', USER.id, 'Review', '2026-09-11T09:00:00Z', '2026-09-11T10:00:00Z', ZONE],
+      );
+      await database.execute(
+        "INSERT INTO participant (id, event_id, email, role, rsvp_status) VALUES ('p1','e1','ana@example.com','required','accepted')",
+      );
+    }
+
+    async function invited() {
+      return (
+        await database.getAll<{ email: string }>('SELECT email FROM participant ORDER BY email')
+      ).map((it) => it.email);
+    }
+
+    it('writes who was added when the edit changed the list', async () => {
+      await seedInvited();
+      await mount();
+      const opened = store.find('e1')!;
+
+      await act(async () => {
+        store.save({
+          ...opened,
+          id: 'e1',
+          calendarId: opened.calendarId ?? null,
+          invitees: [
+            ...(opened.invitees ?? []),
+            { email: 'ben@example.com', rsvp: 'needs_action' },
+          ],
+        });
+      });
+      await settle();
+
+      expect(await invited()).toEqual(['ana@example.com', 'ben@example.com']);
+    });
+
+    it('leaves the rows alone when the edit did not touch the list, so a reply that arrived meanwhile is kept', async () => {
+      await seedInvited();
+      await mount();
+      const opened = store.find('e1')!;
+      // Replicated in while the sheet was open: the invitee answered at Google.
+      await database.execute("UPDATE participant SET rsvp_status = 'declined' WHERE id = 'p1'");
+      await settle();
+
+      await act(async () => {
+        store.save({
+          ...opened,
+          id: 'e1',
+          title: 'Design review',
+          calendarId: opened.calendarId ?? null,
+          invitees: opened.invitees ?? [],
+        });
+      });
+      await settle();
+
+      expect(store.find('e1')?.invitees).toEqual([{ email: 'ana@example.com', rsvp: 'declined' }]);
+      expect(await invited()).toEqual(['ana@example.com']);
+    });
   });
 
   it('writes a new event into the database rather than into the blob', async () => {
@@ -356,6 +422,7 @@ describe('the calendar a signed-in device reads', () => {
         tags: [],
         rrule: null,
         calendarId: null,
+        invitees: [],
       });
     });
     await settle();
@@ -385,6 +452,7 @@ describe('the calendar a signed-in device reads', () => {
         tags: [],
         rrule: null,
         calendarId: null,
+        invitees: [],
       });
     });
     await settle();
@@ -452,6 +520,7 @@ describe('an event moved to another calendar (#252)', () => {
       tags: [],
       rrule: null,
       calendarId: to,
+      invitees: [],
     };
   }
 

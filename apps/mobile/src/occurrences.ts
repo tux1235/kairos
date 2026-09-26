@@ -15,7 +15,7 @@
  */
 import { expandRecurrence, instantToZoned, parseRRule, zonedToInstant } from '@kairos/core';
 import { draftFromEvent, tagsIn } from '@kairos/ui';
-import type { EventDraft, GridEvent, OccurrenceScope } from '@kairos/ui';
+import type { EventDraft, GridEvent, Invitee, OccurrenceScope } from '@kairos/ui';
 import type {
   CalendarStore,
   OccurrenceOverride,
@@ -119,6 +119,8 @@ export function openEvent(
       // #236: the calendar it is already in, so the editor's row reads it rather than `Default`
       // and a save that changed nothing cannot move the event.
       stored?.calendarId ?? null,
+      // #308: the series', like its tags — Google invites people to the whole series.
+      stored?.invitees,
     ),
     occurrenceStartMs: occurrence === null || stored === undefined ? null : occurrence.startMs,
   };
@@ -145,7 +147,8 @@ export interface OccurrencePlan {
  *
  * **A change to only the colour or tags is not asked about at all** (owner, 2026-09-17): both
  * belong to the series (ADR-010 decision 3), so every answer would change every week, and a
- * question whose answers all do the same thing is not a question.
+ * question whose answers all do the same thing is not a question. Who is invited is the same
+ * (#308): an invitation goes to the whole series.
  */
 export function occurrenceScopes(
   opened: OpenedEvent,
@@ -205,7 +208,13 @@ export function planSave(
         {
           // Colour and tags belong to the series (ADR-010 decision 3), so a change to either is made
           // there even from one occurrence: an override cannot carry it.
-          draft: { ...storedDraft(series), ownColour: draft.ownColour, tags: draft.tags },
+          draft: {
+            ...storedDraft(series),
+            ownColour: draft.ownColour,
+            tags: draft.tags,
+            // Who is invited is the series' too (#308): an invitation is to every week.
+            invitees: draft.invitees,
+          },
           overrides: Object.keys(patch).length === 0 ? others : [...others, { at, patch }],
         },
       ],
@@ -273,7 +282,7 @@ export function planSave(
 }
 
 /**
- * Whether `edited` changes the series' colour or tags and nothing else: nothing about `shown`, the
+ * Whether `edited` changes the series' colour, tags or invitees and nothing else: nothing about `shown`, the
  * occurrence as it was opened, and not the rule.
  */
 function onlyFiledDifferently(
@@ -284,7 +293,8 @@ function onlyFiledDifferently(
   const filed =
     (edited.ownColour ?? null) !== series.ownColour ||
     // As sets: pressing tags on and off can leave the same ones in another order.
-    tagsIn([series]).join(',').toLowerCase() !== tagsIn([edited]).join(',').toLowerCase();
+    tagsIn([series]).join(',').toLowerCase() !== tagsIn([edited]).join(',').toLowerCase() ||
+    !sameInvitees(series.invitees ?? [], edited.invitees);
   return (
     filed && edited.rrule === series.rrule && Object.keys(changesFrom(shown, edited)).length === 0
   );
@@ -398,7 +408,18 @@ function storedDraft(event: StoredEvent): EventDraft {
     event.ownColour,
     event.tags,
     event.calendarId ?? null,
+    event.invitees,
   );
+}
+
+/** Whether two lists invite the same addresses, in any order. Replies are the provider's. */
+export function sameInvitees(a: readonly Invitee[], b: readonly Invitee[]): boolean {
+  const key = (list: readonly Invitee[]) =>
+    list
+      .map((it) => it.email.toLowerCase())
+      .sort()
+      .join(',');
+  return key(a) === key(b);
 }
 
 /**

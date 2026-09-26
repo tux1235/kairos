@@ -15,6 +15,8 @@ import { AlertList } from './AlertList';
 import { CalendarChoiceList } from './CalendarChoiceList';
 import { CALENDAR_COLOUR, EventColourList } from './EventColourList';
 import { TagList } from './TagList';
+import { InviteeList } from './InviteeList';
+import { describeInvitees, summariseInvitees } from './invitees';
 import { RepeatList } from './RepeatList';
 import { ScopeList } from './ScopeList';
 import type { OccurrenceScope } from './ScopeList';
@@ -51,6 +53,7 @@ type OpenRow =
   | 'calendar'
   | 'colour'
   | 'tags'
+  | 'invitees'
   | 'save'
   | 'delete'
   | null;
@@ -77,6 +80,7 @@ const PICKER_NAME = {
   calendar: 'Calendar',
   colour: 'Colour',
   tags: 'Tags',
+  invitees: 'Invitees',
 } as const;
 
 export interface EventEditorProps {
@@ -210,6 +214,17 @@ export interface EventEditorProps {
   /** The tags the calendar already uses, offered on the Tags plane (`tagsIn`). */
   knownTags?: readonly string[];
   /**
+   * Whether this event can invite anybody (FR-8, #308) — only where someone will send the
+   * invitation, which the caller knows and the sheet does not (`canInvite` in `apps/mobile`).
+   *
+   * **It hides the row; it never touches the list** — `canColourAndTag`'s rule. It defaults to
+   * `false`, unlike that one: an invitation needs a provider to send it, and a sheet that offered
+   * one everywhere would take addresses nothing ever mails.
+   */
+  canInvite?: boolean;
+  /** Every address other events invite, offered on the Invitees plane (`inviteesIn`). */
+  knownInvitees?: readonly string[];
+  /**
    * The events this draft overlaps (FR-2, #165), nearest first — the caller's query, because the
    * sheet holds one event and the calendar is the screen's.
    *
@@ -274,6 +289,8 @@ export function EventEditor({
   defaultCalendarId = null,
   calendarColour,
   knownTags = [],
+  canInvite = false,
+  knownInvitees = [],
   clashes = [],
 }: EventEditorProps) {
   const colour = useColour();
@@ -547,6 +564,13 @@ export function EventEditor({
                 known={knownTags}
                 onChange={(tags) => onChange({ ...draft, tags })}
               />
+            ) : showing === 'invitees' ? (
+              <InviteeList
+                label={PICKER_NAME.invitees}
+                value={draft.invitees}
+                known={knownInvitees}
+                onChange={(invitees) => onChange({ ...draft, invitees })}
+              />
             ) : showing === 'repeat' ? (
               <RepeatList
                 label={PICKER_NAME.repeat}
@@ -753,6 +777,24 @@ export function EventEditor({
           />
         </Field>
       </View>
+
+      {/* **Who is coming follows what happens there** (FR-8, #308): a group of its own, because it
+          answers neither "when" nor "what kind of thing" — and it sits above the filed-as group
+          because the calendar row there is what decides whether it is offered at all. Absent
+          where nobody would send the invitation (`canInvite`). */}
+      {canInvite ? (
+        <View style={[styles.group, { borderTopColor: colour.border }]}>
+          <Field label="Invitees" last>
+            <Disclosure
+              name={PICKER_NAME.invitees}
+              value={summariseInvitees(draft.invitees)}
+              spokenValue={describeInvitees(draft.invitees)}
+              open={showing === 'invitees'}
+              onPress={() => setOpen(showing === 'invitees' ? null : 'invitees')}
+            />
+          </Field>
+        </View>
+      ) : null}
 
       {/* **What the event is filed as closes the form** (FR-13): a third group, because colour and
           tags answer neither "when" nor "what happens there" but "what kind of thing is this" —

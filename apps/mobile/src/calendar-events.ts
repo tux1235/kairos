@@ -25,6 +25,7 @@ import type { EventDraft } from '@kairos/ui';
 import { deletableCalendars } from './calendar-store';
 import type { Calendar, CalendarStore, OccurrenceOverride, StoredEvent } from './calendar-store';
 import { useLocalCalendarEvents } from './local-calendar-events';
+import { sameInvitees } from './occurrences';
 import { readEvents, writeEvents } from './event-storage';
 import { useAuth } from './auth/session';
 import { useHomeTimeZone } from './home-time-zone';
@@ -333,6 +334,12 @@ export function useCalendarEvents(): CalendarStore {
       overrides?: readonly OccurrenceOverride[],
     ): StoredEvent => {
       const id = draft.id ?? randomUUID();
+      // #308: the list is written only when the edit changed who is on it, compared by address.
+      // Otherwise the row keeps what SQLite holds — including a reply that replicated in while
+      // the sheet was open, which the draft is older than. Only the organiser changes the list at
+      // the provider, and that is this person, so an unchanged list here is the list.
+      const before = events?.find((event) => event.id === id)?.invitees ?? [];
+      const invited = !sameInvitees(before, draft.invitees);
       const saved: StoredEvent = {
         ...toEvent(draft, id),
         location: draft.location.trim(),
@@ -345,6 +352,7 @@ export function useCalendarEvents(): CalendarStore {
         // The draft carries `null` for "whichever the store picks"; `StoredEvent` says the same
         // thing by leaving the key off, so the two are bridged here rather than widened.
         ...(draft.calendarId === null ? {} : { calendarId: draft.calendarId }),
+        ...(invited ? { invitees: draft.invitees } : {}),
       };
       // Unreachable in practice: with no calendar this hook hands back either the local store or a
       // store that is not ready yet (below), and neither lets a screen open the editor on this
@@ -378,10 +386,17 @@ export function useCalendarEvents(): CalendarStore {
         const index = current.findIndex((event) => event.id === shown.id);
         const kept = exdates ?? current[index]?.exdates;
         const changed = overrides ?? current[index]?.overrides;
+        // The people come off the save when it changed them, and off the row otherwise (#308).
+        const people = invited ? shown.invitees : current[index]?.invitees;
+        const organiser = current[index]?.organiser;
         const next = {
           ...shown,
           ...(kept === undefined ? {} : { exdates: [...kept] }),
           ...(changed === undefined ? {} : { overrides: [...changed] }),
+          ...(people === undefined || people.length === 0
+            ? { invitees: undefined }
+            : { invitees: [...people] }),
+          ...(organiser === undefined ? {} : { organiser }),
         };
         if (index === -1) return [...current, next];
         return current.map((event, at) => (at === index ? next : event));
@@ -397,7 +412,7 @@ export function useCalendarEvents(): CalendarStore {
       // same defect one call further on.
       return shown;
     },
-    [calendarId, calendars, tz, report, clear, drawnColour],
+    [calendarId, calendars, events, tz, report, clear, drawnColour],
   );
 
   const remove = useCallback(

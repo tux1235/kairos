@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { AccountListItem } from '@kairos/ui';
-import { calendarAccount } from '../src/calendar-accounts';
+import { calendarAccount, canInvite } from '../src/calendar-accounts';
 
 const ACCOUNTS: AccountListItem[] = [
   { id: 'a1', provider: 'google', status: 'active', email: 'maya@gmail.com', calendars: [] },
@@ -43,5 +43,38 @@ describe('calendarAccount', () => {
   it('says nothing about a connection it has not been told about yet', () => {
     expect(calendarAccount({ connectionId: 'a9' }, ACCOUNTS)).toBeNull();
     expect(calendarAccount({ connectionId: 'a1' }, [])).toBeNull();
+  });
+});
+
+describe('canInvite (FR-8, #308)', () => {
+  const google = { connectionId: 'a1', writable: true };
+
+  it('is true for a writable calendar mirrored from a Google account, which sends the invitation', () => {
+    expect(canInvite(google, ACCOUNTS, undefined)).toBe(true);
+  });
+
+  it('is true when the organiser is that account itself, whatever the case of its address', () => {
+    expect(canInvite(google, ACCOUNTS, 'Maya@Gmail.com')).toBe(true);
+  });
+
+  it('is false on somebody else’s meeting, which only its organiser can invite to', () => {
+    expect(canInvite(google, ACCOUNTS, 'boss@company.com')).toBe(false);
+  });
+
+  it('is false for the account’s own calendar and for iCloud, which have nothing to send it (#161)', () => {
+    expect(canInvite({ writable: true }, ACCOUNTS, undefined)).toBe(false);
+    expect(canInvite({ connectionId: 'a3', writable: true }, ACCOUNTS, undefined)).toBe(false);
+  });
+
+  it('is false for a calendar the provider only lets us read', () => {
+    expect(canInvite({ ...google, writable: false }, ACCOUNTS, undefined)).toBe(false);
+  });
+
+  it('is false while the accounts have not answered, rather than a guess', () => {
+    expect(canInvite(google, [], undefined)).toBe(false);
+  });
+
+  it('is false with no calendar known at all', () => {
+    expect(canInvite(undefined, ACCOUNTS, undefined)).toBe(false);
   });
 });

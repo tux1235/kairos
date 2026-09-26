@@ -18,6 +18,7 @@
  */
 import { instantToZoned, zonedToInstant } from '@kairos/core';
 import type { ParsedEventDraft } from '@kairos/core';
+import type { Invitee } from './invitees';
 import type { GridEvent } from './month-grid';
 
 /**
@@ -101,6 +102,12 @@ export interface EventDraft {
    * edit unchanged. `repeat.ts` says how it reads on the row.
    */
   rrule: string | null;
+  /**
+   * Who it invites (FR-8, #308), less its organiser. The series', like `tags`. Empty for an event
+   * that invites nobody — and for one whose calendar cannot send an invitation at all, which the
+   * editor says by not offering the row rather than by this being anything else.
+   */
+  invitees: Invitee[];
 }
 
 /**
@@ -139,6 +146,7 @@ export function draftAtSlot(
     // no default alert at all.
     alarm: false,
     rrule: null,
+    invitees: [],
   };
 }
 
@@ -153,6 +161,7 @@ export function draftFromEvent(
   ownColour: string | null = null,
   tags: readonly string[] = [],
   calendarId: string | null = null,
+  invitees: readonly Invitee[] = [],
 ): EventDraft {
   return {
     id: event.id,
@@ -169,6 +178,7 @@ export function draftFromEvent(
     alerts: [...alerts],
     alarm,
     rrule,
+    invitees: [...invitees],
   };
 }
 
