@@ -146,16 +146,21 @@ def test_solve_reports_infeasible_rather_than_inventing_a_schedule(request_body:
     assert_matches("SolveResult", body)
 
 
-def test_soft_constraints_are_reported_unevaluated_not_satisfied(request_body: dict) -> None:
-    # #306 covers hard constraints only; soft-constraint optimisation is a follow-up issue.
-    # The result must say so rather than return an empty violation list, which a caller would
-    # read as "all soft constraints met".
+def test_soft_constraints_are_evaluated_against_the_real_schedule(request_body: dict) -> None:
+    # #320: soft constraints are genuinely optimised now, not merely declared and left
+    # unevaluated. Every soft constraint the fixture declares must be represented with a real
+    # (non-placeholder) number — the exact optimum on this shared, multi-constraint fixture is
+    # covered precisely by test_solve_soft_constraints.py's smaller, purpose-built cases.
     job_id = client.post("/solve", json=request_body).json()["job_id"]
     explanation = client.get(f"/solve/{job_id}").json()["solutions"][0]["explanation"]
 
-    assert len(explanation["violations"]) == len(request_body["soft"])
-    assert all(v["magnitude"] == 0 and v["penalty"] == 0 for v in explanation["violations"])
-    assert "no soft constraint was optimised" in explanation["most_valuable_relaxation"].lower()
+    declared_types = {c["type"] for c in request_body["soft"]}
+    reported_types = {v["constraint_type"] for v in explanation["violations"]}
+    assert declared_types <= reported_types
+    for violation in explanation["violations"]:
+        assert violation["penalty"] >= 0
+        assert violation["magnitude"] >= 0
+    assert "not optimised" not in explanation["most_valuable_relaxation"].lower()
 
 
 def test_unknown_job_id_is_a_404_not_an_empty_success() -> None:
