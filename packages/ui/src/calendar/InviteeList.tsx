@@ -81,8 +81,10 @@ export function InviteeList({ label, value, known, onChange }: InviteeListProps)
               const chosen = invitee !== null;
               const reply = invitee === null ? null : replyWord(invitee.rsvp);
               return (
+                // Keyed by position, not address: choosing someone lists them first, and a keyed
+                // row moving to the top as it gains the wash crashed Android (#308's device check).
                 <Pressable
-                  key={email}
+                  key={index}
                   accessibilityRole="checkbox"
                   aria-checked={chosen}
                   accessibilityLabel={
