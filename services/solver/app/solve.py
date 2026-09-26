@@ -20,9 +20,12 @@ from .contract import solver_version
 from .validate import parse_instant, validate
 
 #: A genuine safety cap so a synchronous POST /solve can never hang, independent of whatever
-#: ceiling a benchmark test asserts against. Kept comfortably under NFR-4's 10s so the cap is
-#: what actually governs, not a test's margin.
-MAX_SOLVE_SECONDS = 8.0
+#: ceiling a benchmark test asserts against. Left close to NFR-4's 10s rather than an
+#: arbitrarily tighter margin — this is a satisfiability search, not an optimisation with
+#: diminishing returns, so the cap should buy CP-SAT real search time on slower hardware
+#: (a shared CI runner solves the school fixture several times slower than a dev laptop) rather
+#: than protect against a scenario (a runaway optimisation) that doesn't apply here.
+MAX_SOLVE_SECONDS = 9.5
 
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
@@ -291,6 +294,11 @@ def _solve_model(model: cp_model.CpModel) -> tuple[cp_model.CpSolver, cp_model.C
     solver = cp_model.CpSolver()
     solver.parameters.max_time_in_seconds = MAX_SOLVE_SECONDS
     solver.parameters.stop_after_first_solution = True
+    # A shared CI runner may expose fewer usable cores than it reports; ask for a generous
+    # worker count anyway — CP-SAT clamps to what's actually available, and running the
+    # portfolio search single-threaded (the default if this is left unset in some environments)
+    # is the difference between the school fixture solving in ~2s and timing out at the cap.
+    solver.parameters.num_search_workers = 8
     status = solver.Solve(model)
     return solver, status
 
