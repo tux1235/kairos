@@ -161,6 +161,31 @@ describe('POST /v1/calendars/:id/import', () => {
     expect(response.json().code).toBe('validation_error');
   });
 
+  // #293: a read-only provider calendar is refused by the provider on the next push, and a feed
+  // (`source = 'ics'`, also `writable = false`) is rewritten by its next refresh.
+  it('refuses a read-only calendar with 400 invalid_calendar and writes nothing', async () => {
+    const ics = vcalendar([
+      [
+        'BEGIN:VEVENT',
+        'UID:read-only-293@example.com',
+        'DTSTART:20261001T080000Z',
+        'DTEND:20261001T090000Z',
+        'SUMMARY:Not into a read-only calendar',
+        'END:VEVENT',
+      ].join('\r\n'),
+    ]);
+    const response = await app.inject({
+      method: 'POST',
+      url: `/v1/calendars/${work}/import`,
+      payload: { ics },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json().code).toBe('invalid_calendar');
+
+    const exported = (await app.inject({ method: 'GET', url: `/v1/calendars/${work}/ics` })).body;
+    expect(exported).not.toContain('read-only-293@example.com');
+  });
+
   it('returns 404 for a calendar that does not exist', async () => {
     const response = await app.inject({
       method: 'POST',
@@ -217,7 +242,11 @@ describe('single occurrences and re-import (#223, #159)', () => {
   ]);
 
   async function importIt() {
-    return app.inject({ method: 'POST', url: `/v1/calendars/${work}/import`, payload: { ics } });
+    return app.inject({
+      method: 'POST',
+      url: `/v1/calendars/${personal}/import`,
+      payload: { ics },
+    });
   }
 
   it('imports the series once, with its cancelled and moved occurrences, and exports them back', async () => {
@@ -227,7 +256,8 @@ describe('single occurrences and re-import (#223, #159)', () => {
     // The moved occurrence is not a second event.
     expect(first.json().data.imported).toHaveLength(1);
 
-    const exported = (await app.inject({ method: 'GET', url: `/v1/calendars/${work}/ics` })).body;
+    const exported = (await app.inject({ method: 'GET', url: `/v1/calendars/${personal}/ics` }))
+      .body;
     expect(exported).toContain('EXDATE;TZID=Europe/Zagreb:20261119T090000');
     expect(exported).toContain('RECURRENCE-ID;TZID=Europe/Zagreb:20261112T090000');
     expect(exported).toContain('DTSTART;TZID=Europe/Zagreb:20261112T140000');
@@ -239,14 +269,15 @@ describe('single occurrences and re-import (#223, #159)', () => {
 
     const listed = await app.inject({
       method: 'GET',
-      url: `/v1/events?from=2026-11-01T00:00:00Z&to=2026-12-01T00:00:00Z&calendar_id=${work}`,
+      url: `/v1/events?from=2026-11-01T00:00:00Z&to=2026-12-01T00:00:00Z&calendar_id=${personal}`,
     });
     const series = listed
       .json()
       .data.filter((event: { title: string }) => event.title === 'Weekly 223');
     expect(series).toHaveLength(1);
 
-    const exported = (await app.inject({ method: 'GET', url: `/v1/calendars/${work}/ics` })).body;
+    const exported = (await app.inject({ method: 'GET', url: `/v1/calendars/${personal}/ics` }))
+      .body;
     expect(exported.match(/RECURRENCE-ID/g)).toHaveLength(1);
     expect(exported.match(/EXDATE/g)).toHaveLength(1);
   });
@@ -289,6 +320,15 @@ describe('POST /v1/calendars/subscriptions (#160)', () => {
       url: `/v1/events?from=2026-11-01T00:00:00Z&to=2026-12-01T00:00:00Z&calendar_id=${calendar.id}`,
     });
     expect(events.json().data.map((e: { title: string }) => e.title)).toEqual(['Autumn break']);
+
+    // #293: its next refresh would rewrite whatever an import put there.
+    const imported = await app.inject({
+      method: 'POST',
+      url: `/v1/calendars/${calendar.id}/import`,
+      payload: { ics: feed },
+    });
+    expect(imported.statusCode).toBe(400);
+    expect(imported.json().code).toBe('invalid_calendar');
   });
 
   it('refuses a URL that is not webcal or http(s)', async () => {
