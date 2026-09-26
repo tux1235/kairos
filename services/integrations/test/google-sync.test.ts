@@ -1185,3 +1185,151 @@ describe('invitations through provider sync (#161)', () => {
     expect(JSON.parse(init.body as string)).not.toHaveProperty('attendees');
   });
 });
+
+// #284 / ADR-010 decision 4: colour as the nearest `colorId`, tags in a private extended property.
+describe('colour and tags on Google (#284)', () => {
+  const range = { from: '2026-01-01T00:00:00Z', to: '2027-01-01T00:00:00Z', calendarId: 'cal-1' };
+
+  function stored(colour: string | null, tags: string[]) {
+    return {
+      id: 'ev-1',
+      calendar_id: 'cal-1',
+      title: 'Standup',
+      start_utc: '2026-09-18T07:00:00.000Z',
+      end_utc: '2026-09-18T07:15:00.000Z',
+      tz: CAL_TZ,
+      all_day: false,
+      rrule: null,
+      location: null,
+      notes: null,
+      url: null,
+      busy_status: 'busy' as const,
+      alerts: [],
+      alarm: false,
+      colour,
+      tags,
+    };
+  }
+
+  it('writes the colour as its colorId and the tags as a private property', () => {
+    const write = mapStoredEventToGoogleWrite(stored('#DC2626', ['Work', 'Q3']));
+    expect(write.colorId).toBe('11');
+    expect(write.extendedProperties).toEqual({
+      private: { kairosTags: JSON.stringify(['Work', 'Q3']) },
+    });
+  });
+
+  it("writes no colour as Google's calendar colour, so a cleared colour clears there too", () => {
+    expect(mapStoredEventToGoogleWrite(stored(null, [])).colorId).toBeNull();
+  });
+
+  it('reads a new event with its colour and tags', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse(200, {
+          items: [
+            {
+              ...timedGoogleEvent,
+              colorId: '5',
+              extendedProperties: { private: { kairosTags: '["Work"]' } },
+            },
+          ],
+          nextSyncToken: 's-1',
+        }),
+      ),
+    );
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    await pullCalendar('access-1', syncCalendar, CAL_TZ, eventStore, vi.fn());
+    const [event] = await eventStore.listEvents(range);
+    expect(event).toMatchObject({ colour: '#B7791F', tags: ['Work'] });
+  });
+
+  it("keeps the user's colour and tags when Google carries the same colour and no tags", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(200, { items: [timedGoogleEvent], nextSyncToken: 's-1' }))
+      .mockResolvedValueOnce(
+        jsonResponse(200, {
+          // Gold went up as Banana (5); an off-palette local colour would have too.
+          items: [{ ...timedGoogleEvent, etag: '"etag-2"', summary: 'Renamed', colorId: '5' }],
+          nextSyncToken: 's-2',
+        }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    await pullCalendar('access-1', syncCalendar, CAL_TZ, eventStore, vi.fn());
+    const [first] = await eventStore.listEvents(range);
+    await eventStore.updateEvent(first!.id, { colour: '#C08020', tags: ['Mine'] });
+
+    await pullCalendar(
+      'access-1',
+      {
+        ...syncCalendar,
+        sync_token: 's-1',
+        pushed_at: new Date(Date.now() + 60_000).toISOString(),
+      },
+      CAL_TZ,
+      eventStore,
+      vi.fn(),
+    );
+    const [event] = await eventStore.listEvents(range);
+    expect(event).toMatchObject({ title: 'Renamed', colour: '#C08020', tags: ['Mine'] });
+  });
+
+  it('takes a colour and tags changed at Google', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(200, { items: [timedGoogleEvent], nextSyncToken: 's-1' }))
+      .mockResolvedValueOnce(
+        jsonResponse(200, {
+          items: [
+            {
+              ...timedGoogleEvent,
+              etag: '"etag-2"',
+              colorId: '11',
+              extendedProperties: { private: { kairosTags: '[]' } },
+            },
+          ],
+          nextSyncToken: 's-2',
+        }),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    await pullCalendar('access-1', syncCalendar, CAL_TZ, eventStore, vi.fn());
+    const [first] = await eventStore.listEvents(range);
+    await eventStore.updateEvent(first!.id, { colour: '#B7791F', tags: ['Mine'] });
+
+    await pullCalendar(
+      'access-1',
+      {
+        ...syncCalendar,
+        sync_token: 's-1',
+        pushed_at: new Date(Date.now() + 60_000).toISOString(),
+      },
+      CAL_TZ,
+      eventStore,
+      vi.fn(),
+    );
+    const [event] = await eventStore.listEvents(range);
+    expect(event).toMatchObject({ colour: '#DC2626', tags: [] });
+  });
+
+  it('ignores tags it cannot read rather than failing the pull', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(
+        jsonResponse(200, {
+          items: [
+            { ...timedGoogleEvent, extendedProperties: { private: { kairosTags: 'not json' } } },
+          ],
+          nextSyncToken: 's-1',
+        }),
+      ),
+    );
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    await pullCalendar('access-1', syncCalendar, CAL_TZ, eventStore, vi.fn());
+    const [event] = await eventStore.listEvents(range);
+    expect(event).toMatchObject({ colour: null, tags: [] });
+  });
+});

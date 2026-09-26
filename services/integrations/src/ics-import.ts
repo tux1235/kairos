@@ -31,6 +31,7 @@
  */
 import { zonedToInstant, parseRRule, type ZonedFields } from '@kairos/core';
 import type { EventInput, EventOverride } from '@kairos/db';
+import { colourFromIcs, tagsFromProvider } from './appearance.js';
 import { overrideFor, type OverrideField } from './occurrence.js';
 
 export interface SkippedVevent {
@@ -332,10 +333,14 @@ export function icsToEvents(ics: string, calendarId: string, defaultTz: string):
         // ADR-009 decision 2: the parsed UID stops being discarded — it's the cross-provider
         // identity key `groupByUid` (packages/core) and #157's provider sync key off.
         uid,
-        // ADR-010: nothing in a VEVENT maps to Kairos's own colour/tags — every imported event
-        // starts with the calendar's colour and no tags, same as one created by hand.
-        colour: null,
-        tags: [],
+        // #284 / ADR-010: RFC 7986 COLOR as a palette colour, and every CATEGORIES line's values
+        // as tags. Without them, the calendar's colour and no tags, as for one made by hand.
+        colour: byName.has('COLOR') ? colourFromIcs(byName.get('COLOR')!.value) : null,
+        tags: tagsFromProvider(
+          rest
+            .filter((line) => line.name === 'CATEGORIES')
+            .flatMap((line) => line.value.split(/(?<!\\),/).map(unescapeIcsText)),
+        ),
       };
       if (recurrenceId !== null) {
         overrides.push({ uid, recurrenceId, input });

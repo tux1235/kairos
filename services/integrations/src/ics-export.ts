@@ -26,6 +26,7 @@
  */
 import { instantToZoned, type ZonedFields } from '@kairos/core';
 import type { StoredEvent, StoredException } from '@kairos/db';
+import { icsColourName } from './appearance.js';
 
 const FOLD_COLUMN = 75;
 
@@ -180,6 +181,11 @@ export function eventToVevent(
   if (event.location !== null) lines.push(contentLine('LOCATION', escapeIcsText(event.location)));
   if (event.notes !== null) lines.push(contentLine('DESCRIPTION', escapeIcsText(event.notes)));
   if (event.url !== null) lines.push(contentLine('URL', event.url));
+  // #284: RFC 7986's colour name nearest the event's own colour, and its tags.
+  if (event.colour !== null) lines.push(contentLine('COLOR', icsColourName(event.colour)));
+  if (event.tags.length > 0) {
+    lines.push(contentLine('CATEGORIES', event.tags.map(escapeIcsText).join(',')));
+  }
   // Stored verbatim in RFC 5545 property-value form (packages/core's parser produced it, or an
   // import did) — passthrough, not re-derived.
   if (event.rrule !== null) lines.push(contentLine('RRULE', event.rrule));

@@ -7,3 +7,4 @@ export * from './caldav-client.js';
 export * from './caldav-sync.js';
 export * from './microsoft-client.js';
 export * from './microsoft-sync.js';
+export * from './appearance.js';

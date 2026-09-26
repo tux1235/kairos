@@ -537,3 +537,46 @@ describe('icsToEvents single-occurrence markers (#223)', () => {
     ]);
   });
 });
+
+// #284 / ADR-010 decision 4: RFC 7986 COLOR and CATEGORIES.
+describe('colour and tags (#284)', () => {
+  function vevent(extra: string[]): string {
+    return vcalendar([
+      [
+        'BEGIN:VEVENT',
+        'UID:tagged@example.com',
+        'DTSTART:20261001T080000Z',
+        'DTEND:20261001T090000Z',
+        'SUMMARY:Tagged',
+        ...extra,
+        'END:VEVENT',
+      ].join('\r\n'),
+    ]);
+  }
+
+  it('reads COLOR as a palette colour and every CATEGORIES line as tags', () => {
+    const { events } = icsToEvents(
+      vevent(['COLOR:Crimson', 'CATEGORIES:Work,a\\,b', 'CATEGORIES:Home, work']),
+      CAL,
+      TZ,
+    );
+    expect(events[0]).toMatchObject({ colour: '#DC2626', tags: ['Work', 'a,b', 'Home'] });
+  });
+
+  it('reads no COLOR, or one it does not know, as no colour', () => {
+    expect(icsToEvents(vevent([]), CAL, TZ).events[0]).toMatchObject({ colour: null, tags: [] });
+    expect(icsToEvents(vevent(['COLOR:nonsense']), CAL, TZ).events[0]!.colour).toBeNull();
+  });
+
+  it('round-trips a palette colour and tags through export and import', () => {
+    const ics = calendarToIcs(
+      'Cal',
+      [storedEvent({ colour: '#8B5CF6', tags: ['Work', 'Q3; draft'] })],
+      NOW,
+    );
+    expect(icsToEvents(ics, CAL, TZ).events[0]).toMatchObject({
+      colour: '#8B5CF6',
+      tags: ['Work', 'Q3; draft'],
+    });
+  });
+});

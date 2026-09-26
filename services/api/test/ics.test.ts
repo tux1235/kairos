@@ -252,6 +252,45 @@ describe('single occurrences and re-import (#223, #159)', () => {
   });
 });
 
+// #284: RFC 7986 COLOR and CATEGORIES on import, by the same rule a provider pull follows.
+describe('colour and tags on import (#284)', () => {
+  function file(extra: string[]): string {
+    return vcalendar([
+      [
+        'BEGIN:VEVENT',
+        'UID:styled-284@example.com',
+        'DTSTART:20261201T080000Z',
+        'DTEND:20261201T090000Z',
+        'SUMMARY:Styled 284',
+        ...extra,
+        'END:VEVENT',
+      ].join('\r\n'),
+    ]);
+  }
+  async function importIt(ics: string) {
+    return app.inject({
+      method: 'POST',
+      url: `/v1/calendars/${personal}/import`,
+      payload: { ics },
+    });
+  }
+  async function styled() {
+    const listed = await app.inject({
+      method: 'GET',
+      url: `/v1/events?from=2026-12-01T00:00:00Z&to=2026-12-02T00:00:00Z&calendar_id=${personal}`,
+    });
+    return listed.json().data.find((event: { title: string }) => event.title === 'Styled 284');
+  }
+
+  it("imports a new event's colour and tags, and a re-import changes only what the file says", async () => {
+    expect((await importIt(file(['COLOR:teal', 'CATEGORIES:Work']))).statusCode).toBe(200);
+    expect(await styled()).toMatchObject({ colour: '#0D9488', tags: ['Work'] });
+
+    await importIt(file(['CATEGORIES:Home']));
+    expect(await styled()).toMatchObject({ colour: '#0D9488', tags: ['Home'] });
+  });
+});
+
 // #160: subscribing to a remote feed.
 describe('POST /v1/calendars/subscriptions (#160)', () => {
   const feed = vcalendar([

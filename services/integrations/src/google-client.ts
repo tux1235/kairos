@@ -193,6 +193,10 @@ export interface GoogleEvent {
    * Google only allows a handful of fields (colour, reminders) to be patched on `fromGmail` and
    * `birthday` events — `google-sync.ts`'s `isReadOnlyForApps` reads this to skip them (#215). */
   eventType?: string;
+  /** #284: one of Google's 11 event colours; absent means the calendar's colour. */
+  colorId?: string;
+  /** #284: Kairos keeps an event's tags in `private` (ADR-010 decision 4). */
+  extendedProperties?: { private?: Record<string, string>; shared?: Record<string, string> };
 }
 
 export interface GoogleAttendee {
@@ -279,6 +283,9 @@ export interface GoogleEventWrite {
   status?: 'cancelled';
   /** #161: the full invitee list; Google keeps each known address's reply. */
   attendees?: { email: string; optional?: boolean }[];
+  /** #284: `null` clears an event back to its calendar's colour. */
+  colorId?: string | null;
+  extendedProperties?: { private: Record<string, string> };
 }
 
 /** #161: `sendUpdates=all` has Google email the invitees (the iTIP REQUEST, with SEQUENCE bumped on

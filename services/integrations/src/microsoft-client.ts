@@ -17,7 +17,9 @@ import { PreconditionFailedError } from './google-client.js';
 
 export const GRAPH_BASE = 'https://graph.microsoft.com/v1.0';
 const AUTHORITY = 'https://login.microsoftonline.com/common/oauth2/v2.0';
-const SCOPES = 'offline_access openid email User.Read Calendars.ReadWrite';
+// `MailboxSettings.Read` is only for the category colours (#284). A connection made before it was
+// asked for does without them, since `listMicrosoftCategoryColours` falls back to none.
+const SCOPES = 'offline_access openid email User.Read Calendars.ReadWrite MailboxSettings.Read';
 const PREFER_UTC = { prefer: 'outlook.timezone="UTC"' };
 
 export interface MicrosoftOAuthConfig {
@@ -104,6 +106,8 @@ export interface GraphEvent {
   originalStartTimeZone?: string;
   recurrence?: GraphRecurrence | null;
   attendees?: GraphAttendee[];
+  /** #284: the event's categories, which are Kairos's tags. */
+  categories?: string[];
 }
 
 /** What Kairos writes — `recurrence: null` clears a series back to one event. */
@@ -117,6 +121,7 @@ export interface GraphEventWrite {
   showAs: 'free' | 'tentative' | 'busy';
   recurrence?: GraphRecurrence | null;
   attendees?: GraphAttendee[];
+  categories: string[];
 }
 
 function bearer(accessToken: string): Record<string, string> {
@@ -230,8 +235,26 @@ export function listMicrosoftCalendars(accessToken: string): Promise<MicrosoftCa
   );
 }
 
+/** #284: each of the mailbox's categories by name, as its `preset` colour. Empty when they cannot
+ * be read (a connection made before `MailboxSettings.Read` was asked for), never an error: a
+ * category's colour only fills in an event that has none. */
+export async function listMicrosoftCategoryColours(
+  accessToken: string,
+): Promise<Map<string, string>> {
+  try {
+    const categories = await getAll<{ displayName: string; color: string }>(
+      accessToken,
+      `${GRAPH_BASE}/me/outlook/masterCategories`,
+      'Microsoft categories',
+    );
+    return new Map(categories.map((category) => [category.displayName, category.color]));
+  } catch {
+    return new Map();
+  }
+}
+
 const EVENT_FIELDS =
-  'id,iCalUId,subject,body,bodyPreview,start,end,isAllDay,location,showAs,type,seriesMasterId,originalStart,originalStartTimeZone,recurrence,attendees';
+  'id,iCalUId,subject,body,bodyPreview,start,end,isAllDay,location,showAs,type,seriesMasterId,originalStart,originalStartTimeZone,recurrence,attendees,categories';
 
 /** A calendar's single events and series masters — never expanded occurrences. */
 export function listMicrosoftEvents(

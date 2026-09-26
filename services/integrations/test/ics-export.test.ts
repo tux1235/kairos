@@ -262,3 +262,18 @@ describe('eventToVevent exceptions (#159)', () => {
     expect(override[at + 1]!.startsWith('DTSTART')).toBe(true);
   });
 });
+
+// #284 / ADR-010 decision 4: RFC 7986 COLOR (a CSS colour name) and CATEGORIES.
+describe('colour and tags (#284)', () => {
+  it("writes the event's own colour as COLOR and its tags as CATEGORIES", () => {
+    const ls = lines(eventToVevent(event({ colour: '#DC2626', tags: ['Work', 'a,b'] }), NOW));
+    expect(ls).toContain('COLOR:crimson');
+    expect(ls).toContain('CATEGORIES:Work,a\\,b');
+  });
+
+  it('writes neither for an event in its calendar colour with no tags', () => {
+    const vevent = eventToVevent(event(), NOW);
+    expect(vevent).not.toContain('COLOR:');
+    expect(vevent).not.toContain('CATEGORIES:');
+  });
+});

@@ -468,3 +468,98 @@ describe('pushMicrosoftCalendar', () => {
     expect(deleted![0]).toBe('https://graph.microsoft.com/v1.0/me/events/ms-standup-1');
   });
 });
+
+// #284 / ADR-010 decision 4: tags are Outlook's categories; an event with no Kairos colour takes
+// its first category's colour when read.
+describe('colour and tags on Outlook (#284)', () => {
+  const tagged: GraphEvent = { ...lunch, categories: ['Work', 'Lunches'] };
+
+  function graph(categories: Response) {
+    return vi.fn((url: string) =>
+      Promise.resolve(
+        url.includes('/outlook/masterCategories') ? categories : json(200, { value: [tagged] }),
+      ),
+    );
+  }
+
+  it("reads categories as tags, and the first category's colour as the event's", async () => {
+    vi.stubGlobal(
+      'fetch',
+      graph(
+        json(200, {
+          value: [
+            { displayName: 'Lunches', color: 'preset0' },
+            { displayName: 'Work', color: 'preset7' },
+          ],
+        }),
+      ),
+    );
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    await pullMicrosoftCalendar('a1', calendar, TZ, eventStore, undefined, NOW);
+    expect((await all(eventStore))[0]).toMatchObject({
+      tags: ['Work', 'Lunches'],
+      colour: '#3B82F6',
+    });
+  });
+
+  it('still pulls, with the tags and no colour, when the category colours cannot be read', async () => {
+    vi.stubGlobal('fetch', graph(json(403, { error: { code: 'ErrorAccessDenied' } })));
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    await pullMicrosoftCalendar('a1', calendar, TZ, eventStore, undefined, NOW);
+    expect((await all(eventStore))[0]).toMatchObject({ tags: ['Work', 'Lunches'], colour: null });
+  });
+
+  it("never replaces the user's own colour with a category's", async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(200, { value: [lunch] })));
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    await pullMicrosoftCalendar('a1', calendar, TZ, eventStore, undefined, NOW);
+    const [event] = await all(eventStore);
+    await eventStore.updateEvent(event!.id, { colour: '#B7791F' });
+
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string) =>
+        Promise.resolve(
+          url.includes('/outlook/masterCategories')
+            ? json(200, { value: [{ displayName: 'Work', color: 'preset7' }] })
+            : json(200, { value: [{ ...tagged, '@odata.etag': 'W/"l2"' }] }),
+        ),
+      ),
+    );
+    await pullMicrosoftCalendar(
+      'a1',
+      { ...calendar, pushed_at: new Date(Date.now() + 60_000).toISOString() },
+      TZ,
+      eventStore,
+      undefined,
+      NOW,
+    );
+    expect((await all(eventStore))[0]).toMatchObject({
+      tags: ['Work', 'Lunches'],
+      colour: '#B7791F',
+    });
+  });
+
+  it('writes tags as categories', async () => {
+    const { eventStore, pushedAt, eventId } = await linkedLunchForTags();
+    await eventStore.updateEvent(eventId, { tags: ['Work'] });
+    const fetchMock = vi.fn().mockResolvedValue(json(200, { ...lunch, '@odata.etag': 'W/"l2"' }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await pushMicrosoftCalendar('a1', { ...calendar, pushed_at: pushedAt }, eventStore, vi.fn());
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(init.body as string).categories).toEqual(['Work']);
+  });
+
+  async function linkedLunchForTags() {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(200, { value: [lunch] })));
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    await pullMicrosoftCalendar('a1', calendar, TZ, eventStore, undefined, NOW);
+    const [event] = await all(eventStore);
+    return {
+      eventStore,
+      pushedAt: new Date(Date.now() - 60_000).toISOString(),
+      eventId: event!.id,
+    };
+  }
+});
