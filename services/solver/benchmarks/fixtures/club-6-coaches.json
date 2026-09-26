@@ -8,161 +8,121 @@
     {
       "id": "class-01",
       "duration_min": 60,
-      "participants": [
-        "coach-2"
-      ],
+      "participants": ["coach-2"],
       "resource_class": "mat"
     },
     {
       "id": "class-02",
       "duration_min": 60,
-      "participants": [
-        "coach-2"
-      ],
+      "participants": ["coach-2"],
       "resource_class": "mat"
     },
     {
       "id": "class-03",
       "duration_min": 60,
-      "participants": [
-        "coach-4"
-      ],
+      "participants": ["coach-4"],
       "resource_class": "mat"
     },
     {
       "id": "class-04",
       "duration_min": 60,
-      "participants": [
-        "coach-2"
-      ],
+      "participants": ["coach-2"],
       "resource_class": "mat"
     },
     {
       "id": "class-05",
       "duration_min": 60,
-      "participants": [
-        "coach-6"
-      ],
+      "participants": ["coach-6"],
       "resource_class": "mat"
     },
     {
       "id": "class-06",
       "duration_min": 60,
-      "participants": [
-        "coach-5"
-      ],
+      "participants": ["coach-5"],
       "resource_class": "mat"
     },
     {
       "id": "class-07",
       "duration_min": 60,
-      "participants": [
-        "coach-2"
-      ],
+      "participants": ["coach-2"],
       "resource_class": "mat"
     },
     {
       "id": "class-08",
       "duration_min": 60,
-      "participants": [
-        "coach-4"
-      ],
+      "participants": ["coach-4"],
       "resource_class": "mat"
     },
     {
       "id": "class-09",
       "duration_min": 60,
-      "participants": [
-        "coach-3"
-      ],
+      "participants": ["coach-3"],
       "resource_class": "mat"
     },
     {
       "id": "class-10",
       "duration_min": 60,
-      "participants": [
-        "coach-5"
-      ],
+      "participants": ["coach-5"],
       "resource_class": "mat"
     },
     {
       "id": "class-11",
       "duration_min": 60,
-      "participants": [
-        "coach-1"
-      ],
+      "participants": ["coach-1"],
       "resource_class": "mat"
     },
     {
       "id": "class-12",
       "duration_min": 60,
-      "participants": [
-        "coach-2"
-      ],
+      "participants": ["coach-2"],
       "resource_class": "mat"
     },
     {
       "id": "class-13",
       "duration_min": 60,
-      "participants": [
-        "coach-2"
-      ],
+      "participants": ["coach-2"],
       "resource_class": "mat"
     },
     {
       "id": "class-14",
       "duration_min": 60,
-      "participants": [
-        "coach-3"
-      ],
+      "participants": ["coach-3"],
       "resource_class": "mat"
     },
     {
       "id": "class-15",
       "duration_min": 60,
-      "participants": [
-        "coach-5"
-      ],
+      "participants": ["coach-5"],
       "resource_class": "mat"
     },
     {
       "id": "class-16",
       "duration_min": 60,
-      "participants": [
-        "coach-3"
-      ],
+      "participants": ["coach-3"],
       "resource_class": "mat"
     },
     {
       "id": "class-17",
       "duration_min": 60,
-      "participants": [
-        "coach-5"
-      ],
+      "participants": ["coach-5"],
       "resource_class": "mat"
     },
     {
       "id": "class-18",
       "duration_min": 60,
-      "participants": [
-        "coach-3"
-      ],
+      "participants": ["coach-3"],
       "resource_class": "mat"
     },
     {
       "id": "class-19",
       "duration_min": 60,
-      "participants": [
-        "coach-1"
-      ],
+      "participants": ["coach-1"],
       "resource_class": "mat"
     },
     {
       "id": "class-20",
       "duration_min": 60,
-      "participants": [
-        "coach-2"
-      ],
+      "participants": ["coach-2"],
       "resource_class": "mat"
     }
   ],
