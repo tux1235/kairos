@@ -24,23 +24,29 @@ from .contract import solver_version
 from .validate import parse_instant, validate
 
 #: A genuine safety cap so a synchronous POST /solve can never hang, independent of whatever
-#: ceiling a benchmark test asserts against. Used only when nothing is declared to optimise —
-#: `stop_after_first_solution` means CP-SAT returns as soon as it finds anything feasible, so
-#: this is a ceiling on how long that can take on slow hardware, not how long it usually takes.
-#: Left close to NFR-4's 10s rather than an arbitrarily tighter margin, since there's no
-#: diminishing-returns search past the first solution to protect against here.
+#: ceiling a benchmark test asserts against. Used as-is (the whole budget) when nothing is
+#: declared to optimise — `stop_after_first_solution` means CP-SAT returns as soon as it finds
+#: anything feasible, so this is a ceiling on how long that can take on slow hardware, not how
+#: long it usually takes. Left close to NFR-4's 10s rather than an arbitrarily tighter margin,
+#: since there's no diminishing-returns search past the first solution to protect against here.
 MAX_SOLVE_SECONDS = 9.5
 
-#: The cap when soft constraints ARE declared and CP-SAT is genuinely optimising rather than
-#: stopping at the first feasible solution. Deliberately much smaller than MAX_SOLVE_SECONDS:
-#: `max_time_in_seconds` is a wall-clock cutoff CP-SAT respects closely regardless of hardware
-#: speed (unlike "time to find any feasible solution", which varies a lot with hardware), and
-#: an active multi-term optimisation reliably spends its *entire* budget chasing marginal
-#: improvement rather than finishing early — so this budget, plus model-build and Python
-#: overhead, is what actually determines total wall time, on any machine. Left with real margin
-#: under NFR-4's 10s rather than sized to match it, precisely because "used the whole budget" is
-#: the expected outcome here, not an edge case.
-MAX_OPTIMIZE_SECONDS = 6.5
+#: When soft constraints ARE declared, solving happens in two time-boxed phases (see
+#: `_solve_model`) rather than one call to MAX_SOLVE_SECONDS, because enabling an objective
+#: measurably changes CP-SAT's search strategy — observed on CI: the same model that reliably
+#: finds a first feasible solution in a couple of seconds with `stop_after_first_solution` can
+#: return UNKNOWN (no solution at all) within a much larger budget once it's minimising an
+#: objective instead. Phase one (`MAX_FIRST_SOLUTION_SECONDS`) gets a fast, satisfaction-only
+#: pass exactly like the no-soft-constraints case; phase two (`MAX_OPTIMIZE_SECONDS`) then
+#: searches for improvement, seeded with phase one's answer as a hint so it can never end up
+#: with nothing. The split favours phase one: it must not fail (there's no fallback if it
+#: does), while phase two's worst case is "no improvement over the hint", still a valid
+#: succeeded result. `max_time_in_seconds` is a wall-clock cutoff CP-SAT holds to regardless of
+#: hardware speed, but the two phases' budgets stack, and model-build/Python overhead is real on
+#: top of both, so the combined total is left with real margin under NFR-4's 10s rather than
+#: split evenly or sized to fill it.
+MAX_FIRST_SOLUTION_SECONDS = 6.0
+MAX_OPTIMIZE_SECONDS = 2.0
 
 #: CP-SAT's objective needs integer coefficients; `SoftConstraint.weight` is a plain `number`
 #: and may be fractional. Every `_SoftTerm.magnitude_var` is already a clean integer in its own
@@ -477,32 +483,65 @@ def _build_model(request: dict) -> _Model:
             count = _magnitude_var(model, sum(violated), 0, len(violated), f"avoid_count_{pid}")
             ctx.soft_terms.append(_SoftTerm("preferred_time_of_day", weight, count, pid))
 
-    if ctx.soft_terms:
-        ctx.model.Minimize(
-            sum(round(term.weight * WEIGHT_SCALE) * term.magnitude_var for term in ctx.soft_terms)
-        )
-
+    # The objective is deliberately NOT attached here, even when there are soft terms to
+    # minimise: `_solve_model` runs its fast, satisfaction-only phase against this exact model
+    # first, and an objective's mere presence measurably changes CP-SAT's search behaviour even
+    # under `stop_after_first_solution` (observed: phase one alone went from ~2s to timing out
+    # once Minimize was attached beforehand). `_solve_model` calls `set_objective` itself, once,
+    # between its two phases.
     return ctx
 
 
-def _solve_model(
-    model: cp_model.CpModel, optimizing: bool
-) -> tuple[cp_model.CpSolver, cp_model.CpSolverStatus]:
+def _set_objective(ctx: _Model) -> None:
+    ctx.model.Minimize(
+        sum(round(term.weight * WEIGHT_SCALE) * term.magnitude_var for term in ctx.soft_terms)
+    )
+
+
+def _new_solver(max_time_in_seconds: float, stop_after_first_solution: bool) -> cp_model.CpSolver:
     solver = cp_model.CpSolver()
-    solver.parameters.max_time_in_seconds = MAX_OPTIMIZE_SECONDS if optimizing else MAX_SOLVE_SECONDS
-    # With nothing to optimise, stopping at the first feasible solution is strictly correct and
-    # faster (#306's behaviour, unchanged). With soft constraints declared, the same time budget
-    # is spent searching for the best-weighted schedule instead — CP-SAT returns FEASIBLE (its
-    # best incumbent) rather than OPTIMAL if the budget runs out first; both already map to
-    # "succeeded" below, so a good-but-unproven-optimal answer is never mistaken for a failure.
-    solver.parameters.stop_after_first_solution = not optimizing
+    solver.parameters.max_time_in_seconds = max_time_in_seconds
+    solver.parameters.stop_after_first_solution = stop_after_first_solution
     # A shared CI runner may expose fewer usable cores than it reports; ask for a generous
     # worker count anyway — CP-SAT clamps to what's actually available, and running the
     # portfolio search single-threaded (the default if this is left unset in some environments)
     # is the difference between the school fixture solving in ~2s and timing out at the cap.
     solver.parameters.num_search_workers = 8
-    status = solver.Solve(model)
-    return solver, status
+    return solver
+
+
+def _solve_model(ctx: _Model, optimizing: bool) -> tuple[cp_model.CpSolver, cp_model.CpSolverStatus]:
+    # With nothing to optimise, stopping at the first feasible solution is strictly correct and
+    # faster (#306's unchanged fast path, unchanged budget) — no second phase needed. With soft
+    # constraints declared, phase one still stops at the first feasible solution, but under the
+    # smaller budget that leaves phase two real room within NFR-4's 10s.
+    fast_solver = _new_solver(
+        MAX_FIRST_SOLUTION_SECONDS if optimizing else MAX_SOLVE_SECONDS, stop_after_first_solution=True
+    )
+    fast_status = fast_solver.Solve(ctx.model)
+    if not optimizing or fast_status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        return fast_solver, fast_status
+
+    # Enabling an objective measurably changes CP-SAT's search strategy — observed on CI: the
+    # same model that finds a first feasible solution in ~2s with `stop_after_first_solution`
+    # can return UNKNOWN (no solution at all) within a much larger budget once minimising an
+    # objective is what it's doing instead. Seeding the optimising pass with the fast pass's
+    # already-proven-feasible assignment means the worst case is never "no answer" — CP-SAT
+    # accepts a fully specified, constraint-satisfying hint as an immediate incumbent, so a
+    # second pass that can't improve on it within its own (smaller) budget still returns it.
+    ctx.model.ClearHints()
+    for var in ctx.session_start.values():
+        ctx.model.AddHint(var, fast_solver.Value(var))
+    for choices in ctx.resource_choice.values():
+        for choice_var in choices.values():
+            ctx.model.AddHint(choice_var, fast_solver.Value(choice_var))
+    _set_objective(ctx)
+
+    optimizing_solver = _new_solver(MAX_OPTIMIZE_SECONDS, stop_after_first_solution=False)
+    optimizing_status = optimizing_solver.Solve(ctx.model)
+    if optimizing_status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        return optimizing_solver, optimizing_status
+    return fast_solver, fast_status
 
 
 def _explanation(request: dict, solver: cp_model.CpSolver, ctx: _Model) -> dict:
@@ -632,5 +671,5 @@ def solve(request: dict) -> dict:
         }
 
     ctx = _build_model(request)
-    solver, status = _solve_model(ctx.model, optimizing=bool(ctx.soft_terms))
+    solver, status = _solve_model(ctx, optimizing=bool(ctx.soft_terms))
     return _result_from_solution(request, solver, status, ctx, job_id)
