@@ -173,6 +173,11 @@ class _Model:
         self.session_start: dict[str, cp_model.IntVar] = {}
         self.resource_choice: dict[str, dict[str, cp_model.IntVar]] = {}
         self.soft_terms: list[_SoftTerm] = []
+        #: True only once an optimising pass has actually returned values for `soft_terms`.
+        #: False whenever they were never attempted, or attempted and fell back — in either
+        #: case `soft_terms` is left empty, so `_explanation` needs this to tell "nothing was
+        #: declared" apart from "something was declared but couldn't be evaluated this time".
+        self.soft_terms_evaluated = False
 
 
 def _build_model(request: dict) -> _Model:
@@ -181,7 +186,6 @@ def _build_model(request: dict) -> _Model:
     horizon_end_min = _minutes_from_datetime(horizon_end, horizon_start)
     tz = ZoneInfo(request["horizon"]["tz"])
     hard = request.get("hard", [])
-    soft = request.get("soft", [])
 
     sessions = request["sessions"]
     sessions_by_id = {s["id"]: s for s in sessions}
@@ -328,35 +332,28 @@ def _build_model(request: dict) -> _Model:
             ]
             model.AddNoOverlap(padded)
 
-    # Local-calendar-day membership booleans, shared by everything below that reasons about
-    # "which day": the hard max_per_day field, and the fair_load / max_sessions_per_day soft
-    # constraints. A session's day only depends on its own start time, so one set of booleans
-    # per session (not per participant-session pair) covers every consumer.
-    fair_load_participants: set[str] = set()
-    max_sessions_soft: list[tuple[dict, list[str]]] = []
-    for constraint in soft:
-        if constraint["type"] == "fair_load":
-            fair_load_participants.update(_scoped_participants(constraint, participants))
-        elif constraint["type"] == "max_sessions_per_day":
-            scoped = _scoped_participants(constraint, participants)
-            max_sessions_soft.append((constraint, scoped))
-
-    day_relevant_participants = {
-        pid for pid in participants if participants[pid].get("max_per_day") is not None
-    } | fair_load_participants
-    for _, scoped in max_sessions_soft:
-        day_relevant_participants.update(scoped)
-
-    relevant_sessions = {
-        sid for pid in day_relevant_participants for sid in own_sessions(pid)
+    # Local-calendar-day membership booleans for the hard max_per_day field only. The
+    # fair_load / max_sessions_per_day soft constraints need the same kind of per-day
+    # bookkeeping, but deliberately do NOT share this pass — see `_add_soft_terms`, which is
+    # not even called until phase one has already succeeded (see `_solve_model`). Every one of
+    # this function's variables and constraints is part of the model phase one solves against,
+    # even when it stops before any objective is attached, so anything here that phase one
+    # doesn't actually need is pure, unconditional bloat on the fast path (measured: adding
+    # #320's soft-term machinery unconditionally was the difference between phase one solving
+    # the school fixture in ~2s and occasionally timing out at its 9.5s cap on CI, despite the
+    # hard-constraint model itself being unchanged from #306).
+    hard_day_relevant_sessions = {
+        sid
+        for pid, participant in participants.items()
+        if participant.get("max_per_day") is not None
+        for sid in own_sessions(pid)
     }
-
-    if relevant_sessions:
+    if hard_day_relevant_sessions:
         boundaries = _day_boundaries(horizon_start, horizon_end_min, tz)
         day_ranges = list(pairwise(boundaries))
 
         day_bools: dict[str, list[cp_model.IntVar]] = {}
-        for sid in relevant_sessions:
+        for sid in hard_day_relevant_sessions:
             bools = []
             for j, (lo, hi) in enumerate(day_ranges):
                 on_day = model.NewBoolVar(f"day_{sid}_{j}")
@@ -366,8 +363,6 @@ def _build_model(request: dict) -> _Model:
             model.AddExactlyOne(bools)
             day_bools[sid] = bools
 
-        # max_per_day: a plain participant field (SolveRequest, not a named hard-constraint
-        # type), enforced as a hard per-day cap on this same partition.
         for pid, participant in participants.items():
             limit = participant.get("max_per_day")
             if limit is None:
@@ -376,44 +371,97 @@ def _build_model(request: dict) -> _Model:
             for j in range(len(day_ranges)):
                 model.Add(sum(day_bools[sid][j] for sid in own) <= limit)
 
-        # fair_load (this engine's own interpretation, documented like min_gap_min: "fairness"
-        # for a fixed participant→session assignment can only mean *when*, not *who* — so this
-        # minimises each scoped participant's own busiest day, discouraging cramming several of
-        # their sessions onto one day even when nothing else forces it).
-        for constraint in soft:
-            if constraint["type"] != "fair_load":
-                continue
-            weight = constraint["weight"]
-            for pid in _scoped_participants(constraint, participants):
-                own = [sid for sid in own_sessions(pid) if sid in day_bools]
-                if not own:
-                    continue
-                peak = model.NewIntVar(0, len(day_ranges), f"peak_{pid}")
-                for j in range(len(day_ranges)):
-                    model.Add(peak >= sum(day_bools[sid][j] for sid in own))
-                ctx.soft_terms.append(_SoftTerm("fair_load", weight, peak, pid))
+    return ctx
 
-        # max_sessions_per_day (soft): the same day partition, but penalising the *overage*
-        # above a caller-chosen cap rather than forbidding it outright — params.max defaults to
-        # 1, the common "no more than one a day" case, matching this file's own convention of
-        # small solve.py-internal defaults for constraint params (see min_gap_min).
-        for constraint, scoped in max_sessions_soft:
-            weight = constraint["weight"]
-            cap = constraint.get("params", {}).get("max", 1)
-            for pid in scoped:
-                own = [sid for sid in own_sessions(pid) if sid in day_bools]
-                if not own:
-                    continue
-                overage_vars = []
-                for j in range(len(day_ranges)):
-                    day_count = sum(day_bools[sid][j] for sid in own)
-                    overage = model.NewIntVar(0, len(own), f"overage_{pid}_{j}")
-                    model.Add(overage >= day_count - cap)
-                    overage_vars.append(overage)
-                total_overage = _magnitude_var(
-                    model, sum(overage_vars), 0, len(own) * len(day_ranges), f"total_overage_{pid}"
-                )
-                ctx.soft_terms.append(_SoftTerm("max_sessions_per_day", weight, total_overage, pid))
+
+def _add_soft_terms(ctx: _Model, request: dict) -> None:
+    """Adds every soft constraint's variables, linking constraints and `ctx.soft_terms` entries
+    to `ctx.model` — called only once phase one has already found a feasible schedule (see
+    `_solve_model`), specifically so none of this exists yet while phase one is still running.
+    None of it can affect feasibility (nothing here is a hard constraint), only the objective
+    phase two attaches afterward."""
+    horizon_start = ctx.horizon_start
+    horizon_end_min = _minutes_from_datetime(parse_instant(request["horizon"]["end"]), horizon_start)
+    tz = ZoneInfo(request["horizon"]["tz"])
+    sessions = request["sessions"]
+    sessions_by_id = ctx.sessions_by_id
+    participants = {p["id"]: p for p in request["participants"]}
+    soft = request.get("soft", [])
+    model = ctx.model
+
+    def own_sessions(pid: str) -> list[str]:
+        return [s["id"] for s in sessions if pid in s["participants"]]
+
+    # Local-calendar-day membership booleans for fair_load / max_sessions_per_day, built fresh
+    # and scoped only to what these two soft constraints actually need — deliberately not
+    # shared with the hard max_per_day pass in `_build_model` (see that function's docstring for
+    # why), even though the two may cover overlapping sessions.
+    fair_load_participants: set[str] = set()
+    max_sessions_soft: list[tuple[dict, list[str]]] = []
+    for constraint in soft:
+        if constraint["type"] == "fair_load":
+            fair_load_participants.update(_scoped_participants(constraint, participants))
+        elif constraint["type"] == "max_sessions_per_day":
+            max_sessions_soft.append((constraint, _scoped_participants(constraint, participants)))
+
+    day_relevant_participants = set(fair_load_participants)
+    for _, scoped in max_sessions_soft:
+        day_relevant_participants.update(scoped)
+    relevant_sessions = {sid for pid in day_relevant_participants for sid in own_sessions(pid)}
+
+    day_bools: dict[str, list[cp_model.IntVar]] = {}
+    day_ranges: list[tuple[int, int]] = []
+    if relevant_sessions:
+        boundaries = _day_boundaries(horizon_start, horizon_end_min, tz)
+        day_ranges = list(pairwise(boundaries))
+        for sid in relevant_sessions:
+            bools = []
+            for j, (lo, hi) in enumerate(day_ranges):
+                on_day = model.NewBoolVar(f"softday_{sid}_{j}")
+                model.Add(ctx.session_start[sid] >= lo).OnlyEnforceIf(on_day)
+                model.Add(ctx.session_start[sid] < hi).OnlyEnforceIf(on_day)
+                bools.append(on_day)
+            model.AddExactlyOne(bools)
+            day_bools[sid] = bools
+
+    # fair_load (this engine's own interpretation, documented like min_gap_min: "fairness" for
+    # a fixed participant→session assignment can only mean *when*, not *who* — so this
+    # minimises each scoped participant's own busiest day, discouraging cramming several of
+    # their sessions onto one day even when nothing else forces it).
+    for constraint in soft:
+        if constraint["type"] != "fair_load":
+            continue
+        weight = constraint["weight"]
+        for pid in _scoped_participants(constraint, participants):
+            own = [sid for sid in own_sessions(pid) if sid in day_bools]
+            if not own:
+                continue
+            peak = model.NewIntVar(0, len(day_ranges), f"peak_{pid}")
+            for j in range(len(day_ranges)):
+                model.Add(peak >= sum(day_bools[sid][j] for sid in own))
+            ctx.soft_terms.append(_SoftTerm("fair_load", weight, peak, pid))
+
+    # max_sessions_per_day (soft): the same day partition, but penalising the *overage* above a
+    # caller-chosen cap rather than forbidding it outright — params.max defaults to 1, the
+    # common "no more than one a day" case, matching this file's own convention of small
+    # solve.py-internal defaults for constraint params (see min_gap_min).
+    for constraint, scoped in max_sessions_soft:
+        weight = constraint["weight"]
+        cap = constraint.get("params", {}).get("max", 1)
+        for pid in scoped:
+            own = [sid for sid in own_sessions(pid) if sid in day_bools]
+            if not own:
+                continue
+            overage_vars = []
+            for j in range(len(day_ranges)):
+                day_count = sum(day_bools[sid][j] for sid in own)
+                overage = model.NewIntVar(0, len(own), f"overage_{pid}_{j}")
+                model.Add(overage >= day_count - cap)
+                overage_vars.append(overage)
+            total_overage = _magnitude_var(
+                model, sum(overage_vars), 0, len(own) * len(day_ranges), f"total_overage_{pid}"
+            )
+            ctx.soft_terms.append(_SoftTerm("max_sessions_per_day", weight, total_overage, pid))
 
     # compactness (this engine's own interpretation: how tightly one participant's *own*
     # sessions cluster together — distinct from minimise_span's whole-schedule reading below).
@@ -488,14 +536,6 @@ def _build_model(request: dict) -> _Model:
             count = _magnitude_var(model, sum(violated), 0, len(violated), f"avoid_count_{pid}")
             ctx.soft_terms.append(_SoftTerm("preferred_time_of_day", weight, count, pid))
 
-    # The objective is deliberately NOT attached here, even when there are soft terms to
-    # minimise: `_solve_model` runs its fast, satisfaction-only phase against this exact model
-    # first, and an objective's mere presence measurably changes CP-SAT's search behaviour even
-    # under `stop_after_first_solution` (observed: phase one alone went from ~2s to timing out
-    # once Minimize was attached beforehand). `_solve_model` calls `set_objective` itself, once,
-    # between its two phases.
-    return ctx
-
 
 def _set_objective(ctx: _Model) -> None:
     ctx.model.Minimize(
@@ -518,16 +558,22 @@ def _new_solver(max_time_in_seconds: float, stop_after_first_solution: bool) -> 
     return solver
 
 
-def _solve_model(ctx: _Model, optimizing: bool) -> tuple[cp_model.CpSolver, cp_model.CpSolverStatus]:
+def _solve_model(
+    ctx: _Model, request: dict, optimizing: bool
+) -> tuple[cp_model.CpSolver, cp_model.CpSolverStatus]:
     # With nothing to optimise, stopping at the first feasible solution is strictly correct and
     # faster (#306's unchanged fast path) — no second phase needed. When there IS something to
-    # optimise, phase one still uses this same proven-safe cap: it stays the fast, "first
-    # feasible" phase regardless, matching NFR-4's 10s guarantee on its own.
+    # optimise, phase one still solves the exact same hard-constraint-only model (none of
+    # #320's soft-term machinery exists yet — see `_add_soft_terms`), under this same
+    # proven-safe cap: it stays the fast, "first feasible" phase regardless, matching NFR-4's
+    # 10s guarantee on its own.
     fast_solver = _new_solver(MAX_SOLVE_SECONDS, stop_after_first_solution=True)
     fast_status = fast_solver.Solve(ctx.model)
     if not optimizing or fast_status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         return fast_solver, fast_status
 
+    # Only now — after phase one has already found a feasible schedule against the lean,
+    # hard-constraint-only model — do the soft constraints' variables and constraints get added.
     # Enabling an objective measurably changes CP-SAT's search strategy — observed on CI: the
     # same model that finds a first feasible solution in ~2s locally can spend several times
     # that on a shared runner, with no fixed ratio to plan around. So phase two isn't a fixed
@@ -548,12 +594,21 @@ def _solve_model(ctx: _Model, optimizing: bool) -> tuple[cp_model.CpSolver, cp_m
     for choices in ctx.resource_choice.values():
         for choice_var in choices.values():
             ctx.model.AddHint(choice_var, fast_solver.Value(choice_var))
+
+    _add_soft_terms(ctx, request)
     _set_objective(ctx)
 
     optimizing_solver = _new_solver(remaining, stop_after_first_solution=False)
     optimizing_status = optimizing_solver.Solve(ctx.model)
     if optimizing_status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        ctx.soft_terms_evaluated = True
         return optimizing_solver, optimizing_status
+
+    # Falling back to phase one's own solver and solution: it never saw the soft-term variables
+    # `_add_soft_terms` just added, so it has no recorded value for any of them — reporting them
+    # would either crash `_explanation` or read garbage. The honest thing for this fallback
+    # schedule is "soft constraints weren't evaluated", not invented numbers.
+    ctx.soft_terms.clear()
     return fast_solver, fast_status
 
 
@@ -570,13 +625,27 @@ def _explanation(request: dict, solver: cp_model.CpSolver, ctx: _Model) -> dict:
             entry["subject_id"] = term.subject_id
         violations.append(entry)
 
+    declared_types = {c["type"] for c in request.get("soft", [])}
+
+    if declared_types and not ctx.soft_terms_evaluated:
+        # Declared, but the optimising pass never produced values for them this time (it either
+        # wasn't attempted or fell back) — reporting zeros here would falsely claim they were
+        # satisfied. No violations to show; the message says why rather than inventing numbers.
+        return {
+            "violations": [],
+            "most_valuable_relaxation": (
+                "Soft constraints were declared but not evaluated for this schedule — the "
+                "optimising pass didn't complete in time. A fresh solve may do better."
+            ),
+        }
+
     # Every declared soft constraint is represented even when fully satisfied — otherwise a
     # caller can't tell "declared and satisfied" from "declared and silently ignored". This
     # only fires for a type with literally no applicable subject (e.g. every scoped
     # participant had under two sessions for `compactness`) — a per-subject term that came out
     # zero is still its own entry above, not folded into this generic fallback.
     represented_types = {v["constraint_type"] for v in violations}
-    for constraint_type in {c["type"] for c in request.get("soft", [])} - represented_types:
+    for constraint_type in declared_types - represented_types:
         violations.append({"constraint_type": constraint_type, "magnitude": 0, "penalty": 0})
 
     violations.sort(key=lambda v: -v["penalty"])
@@ -591,7 +660,7 @@ def _explanation(request: dict, solver: cp_model.CpSolver, ctx: _Model) -> dict:
             f"({top['penalty']:g}, magnitude {top['magnitude']:g}) of the soft constraints "
             f"declared — loosening its weight, window or cap would improve this schedule the most."
         )
-    elif request.get("soft"):
+    elif declared_types:
         most_valuable_relaxation = "Every declared soft constraint was fully satisfied."
     else:
         most_valuable_relaxation = "No soft constraint was declared to optimise."
@@ -684,5 +753,5 @@ def solve(request: dict) -> dict:
         }
 
     ctx = _build_model(request)
-    solver, status = _solve_model(ctx, optimizing=bool(ctx.soft_terms))
+    solver, status = _solve_model(ctx, request, optimizing=bool(request.get("soft")))
     return _result_from_solution(request, solver, status, ctx, job_id)
