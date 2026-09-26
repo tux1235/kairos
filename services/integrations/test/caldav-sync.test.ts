@@ -365,3 +365,104 @@ describe('pushCalDavCalendar', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
+
+// #284 / ADR-010 decision 4: RFC 7986 COLOR and CATEGORIES, through the ICS codecs.
+describe('colour and tags over CalDAV (#284)', () => {
+  function styled(extra: string[]): string {
+    return lunch().replace('END:VEVENT', [...extra, 'END:VEVENT'].join('\r\n'));
+  }
+
+  async function pullTwice(
+    first: string,
+    second: string,
+    local: { colour: string; tags: string[] },
+  ) {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          multistatus(`${member('lunch.ics', '"l1"')}<d:sync-token>tok-1</d:sync-token>`),
+        )
+        .mockResolvedValueOnce(multistatus(data('lunch.ics', '"l1"', first)))
+        .mockResolvedValueOnce(
+          multistatus(`${member('lunch.ics', '"l2"')}<d:sync-token>tok-2</d:sync-token>`),
+        )
+        .mockResolvedValueOnce(multistatus(data('lunch.ics', '"l2"', second))),
+    );
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    await pullCalDavCalendar(creds, calendar, TZ, eventStore, vi.fn());
+    const [event] = await all(eventStore);
+    await eventStore.updateEvent(event!.id, local);
+    await pullCalDavCalendar(
+      creds,
+      { ...calendar, sync_token: 'tok-1', pushed_at: new Date(Date.now() + 60_000).toISOString() },
+      TZ,
+      eventStore,
+      vi.fn(),
+    );
+    return (await all(eventStore))[0]!;
+  }
+
+  it('reads a new resource with its colour and tags', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          multistatus(`${member('lunch.ics', '"l1"')}<d:sync-token>tok-1</d:sync-token>`),
+        )
+        .mockResolvedValueOnce(
+          multistatus(data('lunch.ics', '"l1"', styled(['COLOR:teal', 'CATEGORIES:Food']))),
+        ),
+    );
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    await pullCalDavCalendar(creds, calendar, TZ, eventStore, vi.fn());
+    expect((await all(eventStore))[0]).toMatchObject({ colour: '#0D9488', tags: ['Food'] });
+  });
+
+  it("keeps the user's colour and tags when the server's copy carries neither", async () => {
+    // Apple Calendar mostly drops COLOR when it rewrites an event.
+    const event = await pullTwice(lunch(), lunch('Lunch (moved)'), {
+      colour: '#DB2777',
+      tags: ['Mine'],
+    });
+    expect(event).toMatchObject({ title: 'Lunch (moved)', colour: '#DB2777', tags: ['Mine'] });
+  });
+
+  it('takes a different colour and tags from the server', async () => {
+    const event = await pullTwice(lunch(), styled(['COLOR:crimson', 'CATEGORIES:Food']), {
+      colour: '#DB2777',
+      tags: ['Mine'],
+    });
+    expect(event).toMatchObject({ colour: '#DC2626', tags: ['Food'] });
+  });
+
+  it('writes the colour and tags into the resource it puts', async () => {
+    const fetchMock = vi.fn().mockResolvedValue(new Response(null, { status: 201 }));
+    vi.stubGlobal('fetch', fetchMock);
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    await eventStore.createEvent({
+      calendar_id: 'cal-1',
+      title: 'Tagged',
+      start_utc: '2026-10-06T11:00:00.000Z',
+      end_utc: '2026-10-06T12:00:00.000Z',
+      tz: TZ,
+      all_day: false,
+      rrule: null,
+      location: null,
+      notes: null,
+      url: null,
+      busy_status: 'busy',
+      alerts: [],
+      alarm: false,
+      colour: '#15803D',
+      tags: ['Work'],
+    });
+
+    await pushCalDavCalendar(creds, calendar, eventStore, vi.fn());
+    const [, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(init.body).toContain('COLOR:forestgreen');
+    expect(init.body).toContain('CATEGORIES:Work');
+  });
+});

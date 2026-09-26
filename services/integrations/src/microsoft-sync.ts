@@ -40,12 +40,14 @@ import type {
   StoredParticipant,
   SyncCalendar,
 } from '@kairos/db';
+import { colourFromOutlookCategory, pulledAppearance, tagsFromProvider } from './appearance.js';
 import { PreconditionFailedError } from './google-client.js';
 import { needsPush, type PullSummary, type PushSummary } from './google-sync.js';
 import {
   createMicrosoftEvent,
   deleteMicrosoftEvent,
   getMicrosoftEvent,
+  listMicrosoftCategoryColours,
   listMicrosoftEvents,
   listMicrosoftInstances,
   updateMicrosoftEvent,
@@ -332,6 +334,7 @@ export function mapStoredEventToGraphWrite(
     | 'location'
     | 'busy_status'
     | 'rrule'
+    | 'tags'
   >,
   participants: StoredParticipant[] = [],
 ): GraphEventWrite {
@@ -344,6 +347,8 @@ export function mapStoredEventToGraphWrite(
     isAllDay: event.all_day,
     location: { displayName: event.location ?? '' },
     showAs: event.busy_status,
+    // #284: tags are categories; Outlook has no event colour of its own to write.
+    categories: event.tags,
     recurrence:
       event.rrule === null ? null : rruleToGraphRecurrence(event.rrule, event.start_utc, event.tz),
     ...(invitees.length === 0
@@ -488,6 +493,22 @@ export async function pullMicrosoftCalendar(
     summary.deleted++;
   }
 
+  // #284: read once, and only when an event with no colour of its own has a category.
+  let categoryColours: Map<string, string> | undefined;
+  const appearanceOf = async (item: GraphEvent, existing: StoredEvent | undefined) => {
+    if (item.categories === undefined) return {};
+    const tags = tagsFromProvider(item.categories);
+    const first = tags[0];
+    if (first === undefined || (existing !== undefined && existing.colour !== null))
+      return { tags };
+    categoryColours ??= await listMicrosoftCategoryColours(accessToken);
+    return {
+      tags,
+      colour: colourFromOutlookCategory(categoryColours.get(first)),
+      colourIsAutomatic: true,
+    };
+  };
+
   const written: { event: StoredEvent; attendees: GraphAttendee[] }[] = [];
   for (const item of items) {
     const existing =
@@ -500,10 +521,21 @@ export async function pullMicrosoftCalendar(
     }
     const input = mapGraphEventToInput(item, calendar.id, calendarTz);
     const addressing = { etag, provider_event_id: item.id };
+    const appearance = pulledAppearance(existing, await appearanceOf(item, existing));
     const saved =
       existing === undefined
-        ? await eventStore.createEvent({ ...input, ...addressing, colour: null, tags: [] })
-        : await eventStore.updateEvent(existing.id, { ...toPatch(input), ...addressing });
+        ? await eventStore.createEvent({
+            ...input,
+            ...addressing,
+            colour: null,
+            tags: [],
+            ...appearance,
+          })
+        : await eventStore.updateEvent(existing.id, {
+            ...toPatch(input),
+            ...appearance,
+            ...addressing,
+          });
     if (!saved.ok) continue;
     if (existing === undefined) summary.created++;
     else summary.updated++;
@@ -634,6 +666,9 @@ export async function pushMicrosoftCalendar(
         const fresh = await getMicrosoftEvent(accessToken, event.provider_event_id);
         await eventStore.updateEvent(event.id, {
           ...toPatch(mapGraphEventToInput(fresh, calendar.id, event.tz)),
+          ...pulledAppearance(event, {
+            tags: fresh.categories && tagsFromProvider(fresh.categories),
+          }),
           etag: fresh['@odata.etag'] ?? null,
         });
         summary.providerWon++;

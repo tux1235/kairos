@@ -44,6 +44,14 @@ import {
   type GoogleEventDateTime,
   type GoogleEventWrite,
 } from './google-client.js';
+import {
+  GOOGLE_TAGS_PROPERTY,
+  colourFromGoogle,
+  googleColorIdFor,
+  pulledAppearance,
+  tagsFromProvider,
+  type ProviderAppearance,
+} from './appearance.js';
 import { overrideFor, type OverrideField } from './occurrence.js';
 
 function pad(value: number, width: number): string {
@@ -118,11 +126,26 @@ function participantsToAttendees(participants: StoredParticipant[]): GoogleEvent
   );
 }
 
-/** `colour`/`tags` (ADR-010) are deliberately absent: Google carries no equivalent, and this
- * return value is spread straight into both a create (a brand-new local row, where the caller
- * adds its own `colour`/`tags` defaults below) and an update (an existing row, where omitting
- * the keys — rather than resetting them to `null`/`[]` — is what keeps a user's own colour and
- * tags on a mirrored event from being wiped out on every pull). */
+/** #284: what Google says about an event's colour and tags — a `colorId` as its palette colour,
+ * and the tags Kairos wrote. Tags it cannot read are treated as absent, never as a failed pull. */
+export function googleAppearance(event: GoogleEvent): ProviderAppearance {
+  const appearance: ProviderAppearance = { colour: colourFromGoogle(event.colorId) };
+  const raw = event.extendedProperties?.private?.[GOOGLE_TAGS_PROPERTY];
+  if (raw === undefined) return appearance;
+  try {
+    const parsed: unknown = JSON.parse(raw);
+    if (Array.isArray(parsed) && parsed.every((tag) => typeof tag === 'string')) {
+      appearance.tags = tagsFromProvider(parsed);
+    }
+  } catch {
+    // Not ours to read; the local tags stand.
+  }
+  return appearance;
+}
+
+/** `colour`/`tags` (ADR-010) are absent here: the return value is spread into both a create and
+ * an update, and an update must change them only where Google differs (`googleAppearance` with
+ * `pulledAppearance`), so a user's own colour and tags survive every pull. */
 export function mapGoogleEventToInput(
   event: GoogleEvent,
   calendarId: string,
@@ -159,6 +182,9 @@ export function mapStoredEventToGoogleWrite(event: StoredEvent): GoogleEventWrit
     // Kairos's 'tentative' has no Google transparency equivalent; it lands as opaque alongside
     // 'busy' rather than inventing a third state Google doesn't have.
     transparency: event.busy_status === 'free' ? 'transparent' : 'opaque',
+    // #284: the nearest of Google's 11 colours, and the tags where Google's UI does not show them.
+    colorId: googleColorIdFor(event.colour),
+    extendedProperties: { private: { [GOOGLE_TAGS_PROPERTY]: JSON.stringify(event.tags) } },
   };
 }
 
@@ -395,7 +421,14 @@ export async function pullCalendar(
         providerWon++;
         await onProviderWon?.(existing.id);
       }
-      wrote(event.id, await eventStore.updateEvent(existing.id, { ...input, etag: event.etag }));
+      wrote(
+        event.id,
+        await eventStore.updateEvent(existing.id, {
+          ...input,
+          ...pulledAppearance(existing, googleAppearance(event)),
+          etag: event.etag,
+        }),
+      );
       updated++;
       continue;
     }
@@ -406,6 +439,7 @@ export async function pullCalendar(
         event.id,
         await eventStore.updateEvent(adopted.id, {
           ...input,
+          ...pulledAppearance(adopted, googleAppearance(event)),
           etag: event.etag,
           provider_event_id: event.id,
         }),
@@ -414,9 +448,7 @@ export async function pullCalendar(
       continue;
     }
 
-    // A brand-new local row: no colour override yet and no tags, same as any other new event
-    // (ADR-010) — see mapGoogleEventToInput's own comment for why an existing row's update
-    // above doesn't set these at all.
+    // A brand-new local row: Google's colour and tags, or none (ADR-010).
     wrote(
       event.id,
       await eventStore.createEvent({
@@ -425,6 +457,7 @@ export async function pullCalendar(
         provider_event_id: event.id,
         colour: null,
         tags: [],
+        ...pulledAppearance(undefined, googleAppearance(event)),
       }),
     );
     created++;
@@ -603,7 +636,11 @@ export async function pushCalendar(
           event.provider_event_id,
         );
         const input = mapGoogleEventToInput(fresh, calendar.id, event.tz);
-        await eventStore.updateEvent(event.id, { ...input, etag: fresh.etag });
+        await eventStore.updateEvent(event.id, {
+          ...input,
+          ...pulledAppearance(event, googleAppearance(fresh)),
+          etag: fresh.etag,
+        });
         providerWon++;
         await onProviderWon?.(event.id);
       }

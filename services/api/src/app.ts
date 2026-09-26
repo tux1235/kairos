@@ -21,6 +21,8 @@ import {
 import {
   calendarToIcs,
   icsToEvents,
+  icsAppearance,
+  pulledAppearance,
   exchangeGoogleCode,
   fetchIcsFeed,
   getGoogleAuthUrl,
@@ -642,18 +644,23 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
         const imported = [];
         const failed: SkippedVevent[] = [...skipped];
         // #223 / ADR-009 decision 2: an event whose UID is already in this calendar is updated,
-        // not duplicated. Its colour and tags stay the user's — ICS carries neither.
+        // not duplicated. #284: its colour and tags change only where the file says otherwise.
+        const existing = await store.listEvents({ ...ICS_EXPORT_RANGE, calendarId: calendar.id });
         const existingByUid = new Map(
-          (await store.listEvents({ ...ICS_EXPORT_RANGE, calendarId: calendar.id }))
+          existing
             .filter((event) => event.uid != null)
             .map((event) => [event.uid as string, event.id]),
         );
         for (const input of events) {
           const existingId = input.uid == null ? undefined : existingByUid.get(input.uid);
+          const previous = existing.find((event) => event.id === existingId);
           const result =
             existingId === undefined
               ? await store.createEvent(input)
               : await store.updateEvent(existingId, {
+                  ...(previous === undefined
+                    ? {}
+                    : pulledAppearance(previous, icsAppearance(input))),
                   title: input.title,
                   start_utc: input.start_utc,
                   end_utc: input.end_utc,

@@ -15,6 +15,8 @@
  * local change since `pushed_at` that a pull overwrites is a provider win, and a push never writes
  * back what the same sync just pulled (`pulledIds`).
  *
+ * Colour and tags travel as RFC 7986 `COLOR` and `CATEGORIES` in the same codecs (#284).
+ *
  * Not propagated, the same as Google: a locally deleted event (no tombstone).
  */
 import { randomUUID } from 'node:crypto';
@@ -35,6 +37,7 @@ import {
   type CalDavCredentials,
   type CalDavResource,
 } from './caldav-client.js';
+import { icsAppearance, pulledAppearance } from './appearance.js';
 import { PreconditionFailedError } from './google-client.js';
 import { needsPush, type PullSummary, type PushSummary } from './google-sync.js';
 import { calendarToIcs } from './ics-export.js';
@@ -43,8 +46,8 @@ import { icsToEvents, type ImportedException } from './ics-import.js';
 // The same stand-in for "every event" as google-sync.ts.
 const ALL_EVENTS_RANGE = { from: '1900-01-01T00:00:00.000Z', to: '2200-01-01T00:00:00.000Z' };
 
-/** An update never moves an event between calendars, and never touches the user's own colour and
- * tags — CalDAV carries neither the way Kairos keeps them (ADR-010). */
+/** An update never moves an event between calendars. Colour and tags are left to
+ * `pulledAppearance` (#284), so the user's own survive a resource that carries neither. */
 function toPatch({
   calendar_id: _calendarId,
   colour: _colour,
@@ -123,7 +126,11 @@ function resourceWriter(
       const saved =
         existing === undefined
           ? await eventStore.createEvent({ ...master, ...addressing })
-          : await eventStore.updateEvent(existing.id, { ...toPatch(master), ...addressing });
+          : await eventStore.updateEvent(existing.id, {
+              ...toPatch(master),
+              ...pulledAppearance(existing, icsAppearance(master)),
+              ...addressing,
+            });
       if (!saved.ok) return;
       if (existing === undefined) counts.created++;
       else counts.updated++;
