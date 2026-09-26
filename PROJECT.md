@@ -30,11 +30,10 @@ mid-October at the earliest, so all three accept that on the record or Dev C kee
 and hard constraints until P3 closes; (2) the solver contract stays frozen, and a needed change
 ends the overlap; (3) a P3 soak duplicate traced to event identity (ADR-009) comes first.
 
-**Migrations.** Everything through **`0011` is applied live**. **`0012` (#285 tombstones, #161's
-COUNTER columns; ADR-015) is merged (PR #314), signed by all three (relayed by the owner,
-2026-09-26), and must be applied live _before_ the API that reads it is deployed**: the event
-store now selects `participant.proposed_*` and calls `delete_mirrored_*`, which fail against a
-database without `0012`. After applying, confirm `migrate:status` shows nothing pending. Dev A:
+**Migrations.** Everything through **`0012` is applied live**. **`0012` (#285 tombstones, #161's
+COUNTER columns; ADR-015, PR #314, signed by all three) went live 2026-09-26 (owner)**, and the
+laptop's API runs from `main` on it. #285 passed live the same day on Google: a Google event
+deleted in Kairos was gone at Google after `Sync now` and stayed gone after a second sync. Dev A:
 `participant.proposed_start_utc`/`proposed_end_utc` replicate (`SELECT *`) for the invite UI to
 show an attendee's proposed time with accept/decline (accept = move the event and clear both;
 decline = clear both). `0010` (#205) and `0011` (#160)
@@ -63,7 +62,7 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
 `services/api` on `127.0.0.1:3001`, so its Accounts, sync and ICS work **only while the API
 (with all its env vars, in the same window) and `ngrok http --url=<domain> 3001` both run on the
 laptop**. The free plan shows ngrok's warning page on the OAuth return — tap **Visit Site**.
-Production hosting for the API is not chosen yet (SSD §6.2 says "container host"; Dev B's).
+Production hosting for the API is not chosen yet (SSD §6.2 says "container host"; Dev B's). The P3 soak needs it, or a stand-in, first: **#318**.
 
 ---
 
@@ -72,7 +71,7 @@ Production hosting for the API is not chosen yet (SSD §6.2 says "container host
 | Stream     | Dev | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ---------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Client     | A   | **P2 done.** P3: **#164** (FR-13 colour/tags), **#72** (ICS import/export), **#236** (create a calendar, choose an event's), **#237** (`redirect_to` + `account_email` wired), **#244** (uncaught `refresh()`), **#251** (a failed sync no longer offers a retry that cannot work), **#248** (a new event's row names the calendar it will go to), **#250** (two calendars sharing a name say which account each is in), **#252** (an optimistic row now carries the colour the re-read will resolve) and **#260** (the editor's `Calendar colour` draws the event's own calendar, not a constant Blue — test-only) are all closed, and **#236's and #237's device passes passed 2026-09-22**. **#275** (a calendar deleted at its provider is named in the notice strip) passed its manual check 2026-09-26. **#308** (invite people from the editor, see their replies — #161's client half) passed its device check on the Android dev client 2026-09-26 (invitation arrived, accepted in Gmail, `Sync now` read `Accepted`; no row on iCloud or Kairos-only), after a fix: choosing someone crashed Android, because a keyed row moved to the top as it gained the wash, so the rows are now keyed by position. **#163 and #165 are closed**: build 15's device pass is done (2026-09-25). Open from it: **#297** (fixed in code, the export now shares once the sheet's modal has gone) and **#298** (fixed in code, the iCloud sheet says `Connecting…` and why while the server works); both await an iOS build. |
-| Platform   | B   | **P2 done. P3's provider code is complete as of 2026-09-24 — test-only; the live pass is what's left (below).** All three providers sync on one loop (`sync-loop.ts`'s `syncConnection`, used by the sweep, `Sync now` and a first sync): **Google** (#157, closed), **iCloud over CalDAV** (#158), **Outlook over Microsoft Graph** (#158, unverified until an Azure app exists). Single moved/cancelled occurrences round-trip on all three and in ICS (#205, #223, #159; migration `0010`). ICS feeds can be subscribed (#160, `0011`). Invitations go through the providers (#161 — COUNTER still open). A calendar deleted at the provider goes with its events and the sweep rediscovers hourly (#235). A sync failure says when only reconnecting helps (#257). `schema_migrations` gets RLS (#266). **2026-09-26, test-only:** #293 (PR #310), #294 (PR #311), #284 (PR #312), #299's code half (PR #313), and #285's tombstones with #161's COUNTER (PR #314, migration `0012`, not yet live) are merged. Open: #158 (live pass), #161 (removing every invitee), #299's live cleanup.                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| Platform   | B   | **P2 done. P3's provider code is complete as of 2026-09-24 — test-only; the live pass is what's left (below).** All three providers sync on one loop (`sync-loop.ts`'s `syncConnection`, used by the sweep, `Sync now` and a first sync): **Google** (#157, closed), **iCloud over CalDAV** (#158), **Outlook over Microsoft Graph** (#158, unverified until an Azure app exists). Single moved/cancelled occurrences round-trip on all three and in ICS (#205, #223, #159; migration `0010`). ICS feeds can be subscribed (#160, `0011`). Invitations go through the providers (#161 — COUNTER still open). A calendar deleted at the provider goes with its events and the sweep rediscovers hourly (#235). A sync failure says when only reconnecting helps (#257). `schema_migrations` gets RLS (#266). **2026-09-26, test-only:** #293 (PR #310), #294 (PR #311), #284 (PR #312), #299's code half (PR #313), and #285's tombstones with #161's COUNTER (PR #314, migration `0012`, live) are merged. Open: #158 (live pass), #161 (removing every invitee), #299's live cleanup.                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 | Scheduling | C   | **P2 done**, test-first and fully covered. P3 backlog merged 2026-09-17: ADR-008 wire semantics (#172), free/busy `busyStatus` (#173), ADR-009 `groupByUid` (#174), RRULE-aware `detectSeriesConflicts` (#175), ADR-010 `colour`/`tags` (#188). **Nothing open for P3.** P4 overlap started 2026-09-26 (above): **#306 merged 2026-09-26** — CP-SAT now enforces the contract's full five-hard-constraint enum (`ENFORCED_HARD_CONSTRAINTS` grew 3→5 in the same commit), plus `fixed_at` (a pre-existing, silently-ignored contract field). `school-200-students.json` solves in ~1.6s, well inside NFR-4's 10s. **Found and fixed the same day:** the benchmark fixture's own generator produced a subject-conflict graph with no valid schedule at all (every one of 25 subjects shared a student with every other, needing 25 clash-free days inside a ~15-day horizon) — not a solver bug, a property of drawing 200 students' subjects uniformly at random; `generate_fixtures.py` now clusters subjects into streams. `SERVICE_VERSION` is `0.2.0`.                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 
 ---
@@ -94,7 +93,7 @@ the phone receives tells them apart. Revisit only if a user trips on it.
 **Platform (Dev B)**
 
 0. **Dev B's 2026-09-26 PRs are all merged** (#310–#314; #311–#314 rebased and merged by
-   the owner's session). Before the laptop's API runs from `main`: **apply `0012` live** (above).
+   the owner's session), and `0012` is live (above).
    **Outlook now asks for `MailboxSettings.Read`** (#284's category colours): add it to the
    Azure app's API permissions and reconnect the laptop's Outlook account.
 1. **The live pass — nothing else in P3's provider work is blocked on code**, and `0010`/`0011`
@@ -128,10 +127,17 @@ the phone receives tells them apart. Revisit only if a user trips on it.
      `Europe/Warsaw`). Left: an edit each way, and a moved and a cancelled occurrence.
    - **ICS**: a holiday feed subscribed on the emulator 2026-09-24 (gov.uk, 83 events). Left:
      #159's round trip into Google and Apple Calendar.
-   - **Invitations**: a participant on a Google event, accept from Gmail (#161).
+   - **Invitations**: done for Google 2026-09-26 in #308's check (invited, accepted from
+     Gmail, `Sync now` read `Accepted`). Gmail filed it as "from an unknown sender", so it
+     reached the invitee's calendar only once accepted from the email.
      Then P3's exit: one merged calendar across all three, and the two-week soak.
 2. **#161: removing every invitee never reaches Google**: an empty list sends no
    `attendees`, so the next pull puts them all back. #285 and COUNTER are merged (PR #314).
+3. **#318: an always-on API with the sync loop, before the soak can start.** Nothing syncs
+   without `Sync now` unless `SUPABASE_SERVICE_ROLE_KEY` is set (then `startSyncLoop`, every
+   30 s), and the laptop's API has run without it. The 60 s exit can't be timed and a two-week
+   soak can't run on a laptop that sleeps. Decide the host (container host, or the laptop as a
+   stopgap with the risk written down), then time an edit each way on each provider.
 
 **Things Dev A picks up from Dev B's P3 work.** Done, test-only: the `reauth_required` branch
 in `causeOf` (#257), and **connecting iCloud and Outlook from Accounts** (#158's client half):
@@ -235,7 +241,7 @@ Migrations, all additive: **`0005`** reminders and overrides (#152), **`0006`** 
 and **`0011`** `calendar.source` gains `'ics'` plus `feed_url` and its refresh state (#160),
 and **`0012`** `provider_tombstone` with its two delete triggers and `delete_mirrored_event`/
 `delete_mirrored_exception` (#285, ADR-015), plus `participant.proposed_start_utc`/
-`proposed_end_utc` (#161's COUNTER). `0012` is not yet applied live.
+`proposed_end_utc` (#161's COUNTER). `0012` went live 2026-09-26.
 
 **Sign-off is uneven, and that is a known problem rather than an oversight** — see Open decisions.
 #198 and #197 merged with no review recorded; #211/#212's sign-off was relayed by the owner.
