@@ -36,17 +36,22 @@ MAX_SOLVE_SECONDS = 9.5
 #: measurably changes CP-SAT's search strategy — observed on CI: the same model that reliably
 #: finds a first feasible solution in a couple of seconds with `stop_after_first_solution` can
 #: return UNKNOWN (no solution at all) within a much larger budget once it's minimising an
-#: objective instead. Phase one (`MAX_FIRST_SOLUTION_SECONDS`) gets a fast, satisfaction-only
-#: pass exactly like the no-soft-constraints case; phase two (`MAX_OPTIMIZE_SECONDS`) then
-#: searches for improvement, seeded with phase one's answer as a hint so it can never end up
-#: with nothing. The split favours phase one: it must not fail (there's no fallback if it
-#: does), while phase two's worst case is "no improvement over the hint", still a valid
-#: succeeded result. `max_time_in_seconds` is a wall-clock cutoff CP-SAT holds to regardless of
-#: hardware speed, but the two phases' budgets stack, and model-build/Python overhead is real on
-#: top of both, so the combined total is left with real margin under NFR-4's 10s rather than
-#: split evenly or sized to fill it.
-MAX_FIRST_SOLUTION_SECONDS = 6.0
-MAX_OPTIMIZE_SECONDS = 2.0
+#: objective instead. Phase one gets a fast, satisfaction-only pass exactly like the
+#: no-soft-constraints case, capped by this same total; phase two then searches for
+#: improvement, seeded with phase one's answer as a hint so it can never end up with nothing.
+#:
+#: The two phases' budgets are NOT a fixed split — how long phase one actually needs varies far
+#: more with hardware than expected (a shared CI runner needed close to this whole budget just
+#: for phase one on the school fixture, where a dev laptop needs under 2s), so a static split
+#: either starves phase one on slow hardware or wastes the budget on fast hardware. Instead
+#: phase two gets whatever of this total phase one didn't use, measured from phase one's own
+#: reported wall time — the invariant that actually matters is "the two phases together never
+#: exceed this", not any particular split of it.
+MAX_OPTIMIZING_TOTAL_SECONDS = 9.3
+
+#: Below this, phase two isn't worth attempting — the overhead of standing up a second solver
+#: buys no realistic chance of improving on phase one's answer.
+MIN_OPTIMIZE_SECONDS = 0.5
 
 #: CP-SAT's objective needs integer coefficients; `SoftConstraint.weight` is a plain `number`
 #: and may be fractional. Every `_SoftTerm.magnitude_var` is already a clean integer in its own
@@ -512,23 +517,28 @@ def _new_solver(max_time_in_seconds: float, stop_after_first_solution: bool) -> 
 
 def _solve_model(ctx: _Model, optimizing: bool) -> tuple[cp_model.CpSolver, cp_model.CpSolverStatus]:
     # With nothing to optimise, stopping at the first feasible solution is strictly correct and
-    # faster (#306's unchanged fast path, unchanged budget) — no second phase needed. With soft
-    # constraints declared, phase one still stops at the first feasible solution, but under the
-    # smaller budget that leaves phase two real room within NFR-4's 10s.
+    # faster (#306's unchanged fast path) — no second phase needed.
     fast_solver = _new_solver(
-        MAX_FIRST_SOLUTION_SECONDS if optimizing else MAX_SOLVE_SECONDS, stop_after_first_solution=True
+        MAX_OPTIMIZING_TOTAL_SECONDS if optimizing else MAX_SOLVE_SECONDS, stop_after_first_solution=True
     )
     fast_status = fast_solver.Solve(ctx.model)
     if not optimizing or fast_status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         return fast_solver, fast_status
 
     # Enabling an objective measurably changes CP-SAT's search strategy — observed on CI: the
-    # same model that finds a first feasible solution in ~2s with `stop_after_first_solution`
-    # can return UNKNOWN (no solution at all) within a much larger budget once minimising an
-    # objective is what it's doing instead. Seeding the optimising pass with the fast pass's
-    # already-proven-feasible assignment means the worst case is never "no answer" — CP-SAT
-    # accepts a fully specified, constraint-satisfying hint as an immediate incumbent, so a
-    # second pass that can't improve on it within its own (smaller) budget still returns it.
+    # same model that finds a first feasible solution in ~2s locally can spend several times
+    # that on a shared runner, with no fixed ratio to plan around. So phase two isn't a fixed
+    # slice — it gets whatever of the shared total phase one didn't spend, measured from phase
+    # one's own reported wall time, which is what keeps the combined total bounded on any
+    # hardware rather than just on the one this was tuned against.
+    remaining = MAX_OPTIMIZING_TOTAL_SECONDS - fast_solver.WallTime()
+    if remaining < MIN_OPTIMIZE_SECONDS:
+        return fast_solver, fast_status
+
+    # Seeding the optimising pass with the fast pass's already-proven-feasible assignment means
+    # the worst case is never "no answer" — CP-SAT accepts a fully specified,
+    # constraint-satisfying hint as an immediate incumbent, so a second pass that can't improve
+    # on it within its own budget still returns it.
     ctx.model.ClearHints()
     for var in ctx.session_start.values():
         ctx.model.AddHint(var, fast_solver.Value(var))
@@ -537,7 +547,7 @@ def _solve_model(ctx: _Model, optimizing: bool) -> tuple[cp_model.CpSolver, cp_m
             ctx.model.AddHint(choice_var, fast_solver.Value(choice_var))
     _set_objective(ctx)
 
-    optimizing_solver = _new_solver(MAX_OPTIMIZE_SECONDS, stop_after_first_solution=False)
+    optimizing_solver = _new_solver(remaining, stop_after_first_solution=False)
     optimizing_status = optimizing_solver.Solve(ctx.model)
     if optimizing_status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         return optimizing_solver, optimizing_status
