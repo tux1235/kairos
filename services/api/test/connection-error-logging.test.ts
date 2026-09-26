@@ -52,7 +52,8 @@ describe('connection routes log the caught error before answering 502 (#234)', (
       expect(response.statusCode).toBe(502);
       expect(errorSpy).toHaveBeenCalledTimes(1);
       const logged = String(errorSpy.mock.calls[0]![0]);
-      expect(logged).toContain('connection refused');
+      // #299: the connection is looked up first now, so its failure is the one caught.
+      expect(logged).toContain('column "account_email" does not exist');
       expect(logged).toMatch(/request req-\d+/);
     } finally {
       await app.close();
