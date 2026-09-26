@@ -8,9 +8,10 @@ from __future__ import annotations
 import json
 import time
 
+from ortools.sat.python import cp_model
+
 from app.contract import REPO_ROOT
 from app.solve import MAX_OPTIMIZING_TOTAL_SECONDS, _build_model, _new_solver
-from ortools.sat.python import cp_model
 
 FIXTURE = REPO_ROOT / "services" / "solver" / "benchmarks" / "fixtures" / "school-200-students.json"
 
