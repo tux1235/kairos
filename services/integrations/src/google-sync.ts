@@ -24,6 +24,7 @@ import type {
   EventInput,
   EventStore,
   ExceptionInput,
+  ProviderTombstone,
   ParticipantInput,
   StoredParticipant,
   StoredEvent,
@@ -31,6 +32,7 @@ import type {
   SyncCalendar,
 } from '@kairos/db';
 import {
+  GoogleAuthError,
   PreconditionFailedError,
   SyncTokenExpiredError,
   deleteGoogleEvent,
@@ -53,6 +55,7 @@ import {
   type ProviderAppearance,
 } from './appearance.js';
 import { overrideFor, type OverrideField } from './occurrence.js';
+import { drainTombstones, type DrainSummary } from './tombstone-drain.js';
 
 function pad(value: number, width: number): string {
   return String(value).padStart(width, '0');
@@ -404,7 +407,7 @@ export async function pullCalendar(
     if (event.status === 'cancelled') {
       const existing = byProviderEventId.get(event.id);
       if (existing) {
-        await eventStore.deleteEvent(existing.id);
+        await eventStore.deleteMirroredEvent(existing.id);
         byProviderEventId.delete(event.id);
         deleted++;
       }
@@ -502,7 +505,7 @@ export async function pullCalendar(
     const mapped = mapGoogleInstanceToException(instance, series, calendarTz);
     if (mapped === null) {
       if (existing !== undefined) {
-        await eventStore.deleteException(existing.id);
+        await eventStore.deleteMirroredException(existing.id);
         exceptions++;
       }
       continue;
@@ -705,7 +708,7 @@ export async function pushCalendar(
         if (!(err instanceof PreconditionFailedError)) throw err;
         const fresh = await getGoogleEvent(accessToken, calendar.provider_calendar_id, instanceId);
         const mapped = mapGoogleInstanceToException(fresh, series, series.tz);
-        if (mapped === null) await eventStore.deleteException(exception.id);
+        if (mapped === null) await eventStore.deleteMirroredException(exception.id);
         else await eventStore.upsertException(mapped);
         providerWon++;
         await onProviderWon?.(series.id);
@@ -724,17 +727,62 @@ export async function pushCalendar(
   return { pushed, providerWon, skippedReadOnly, failed };
 }
 
-/** Deletes one event on Google's side. `services/api`'s `DELETE /v1/events/:id` doesn't call this
- * yet — a local delete has no tombstone to sweep (the row is simply gone), and propagating it
- * needs the deleting request to know which connection's OAuth token owns that event's calendar, a
- * cross-cutting lookup #157's masters-only slice doesn't wire up this session. Left as a named
- * gap in PROJECT.md rather than silently accepted: today, deleting a locally-created, Google-
- * linked event removes the Kairos row but leaves the Google event standing until the next pull
- * re-imports it as "new". */
+/** Deletes one event on Google's side. A local delete reaches Google through a tombstone
+ * (`drainGoogleTombstones`, #285) rather than through this. */
 export async function deletePushedEvent(
   accessToken: string,
   calendar: SyncCalendar,
   providerEventId: string,
 ): Promise<void> {
   await deleteGoogleEvent(accessToken, calendar.provider_calendar_id, providerEventId);
+}
+
+/**
+ * #285: tells Google what was deleted in Kairos since the last sync (see `tombstone-drain.ts`). A
+ * deleted event is deleted; an occurrence put back to its series has its one instance patched to
+ * the series' own fields at its original time, and `confirmed` in case it had been cancelled.
+ */
+export function drainGoogleTombstones(
+  accessToken: string,
+  calendar: SyncCalendar,
+  eventStore: EventStore,
+): Promise<DrainSummary> {
+  const tell = async (tombstone: ProviderTombstone, series: StoredEvent | undefined) => {
+    if (series === undefined || tombstone.recurrence_id === null) {
+      await deleteGoogleEvent(
+        accessToken,
+        calendar.provider_calendar_id,
+        tombstone.provider_event_id,
+      );
+      return;
+    }
+    const instanceId =
+      tombstone.instance_id ??
+      (
+        await getGoogleInstance(
+          accessToken,
+          calendar.provider_calendar_id,
+          tombstone.provider_event_id,
+          originalStartFor(series, tombstone.recurrence_id),
+        )
+      ).id;
+    const plain: StoredException = {
+      id: '',
+      event_id: series.id,
+      recurrence_id: tombstone.recurrence_id,
+      cancelled: false,
+      override_payload: {},
+    };
+    await patchGoogleEvent(accessToken, calendar.provider_calendar_id, instanceId, '*', {
+      ...mapOccurrenceToGoogleWrite(series, plain),
+      status: 'confirmed',
+    });
+  };
+  return drainTombstones(
+    'google-sync',
+    calendar,
+    eventStore,
+    tell,
+    (err) => err instanceof GoogleAuthError,
+  );
 }

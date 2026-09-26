@@ -85,6 +85,8 @@ export interface GraphAttendee {
     response?:
       'none' | 'organizer' | 'tentativelyAccepted' | 'accepted' | 'declined' | 'notResponded';
   };
+  /** #161: the new time this attendee proposed (iTIP COUNTER), seen on the organiser's copy. */
+  proposedNewTime?: { start: GraphDateTime; end: GraphDateTime };
 }
 
 export interface GraphEvent {

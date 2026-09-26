@@ -30,7 +30,14 @@ mid-October at the earliest, so all three accept that on the record or Dev C kee
 and hard constraints until P3 closes; (2) the solver contract stays frozen, and a needed change
 ends the overlap; (3) a P3 soak duplicate traced to event identity (ADR-009) comes first.
 
-**Migrations.** Everything through **`0011` is applied live**. `0010` (#205) and `0011` (#160)
+**Migrations.** Everything through **`0011` is applied live**. **`0012` (#285 tombstones, #161's
+COUNTER columns; ADR-015) is in review on `mm/p3-285-tombstones-and-counter`, signed by all three (relayed by the owner,
+2026-09-26), and must be applied live _before_ the API that reads it is deployed**: the event
+store now selects `participant.proposed_*` and calls `delete_mirrored_*`, which fail against a
+database without `0012`. After applying, confirm `migrate:status` shows nothing pending. Dev A:
+`participant.proposed_start_utc`/`proposed_end_utc` replicate (`SELECT *`) for the invite UI to
+show an attendee's proposed time with accept/decline (accept = move the event and clear both;
+decline = clear both). `0010` (#205) and `0011` (#160)
 went live 2026-09-24 (owner), with `migrate:status` reporting nothing pending afterwards. That
 run also closed #266's live check. Without corepack: from `packages/db`, `npx tsc -p
 tsconfig.build.json`, then `node dist/migrate-cli.js status|apply` with `DATABASE_URL` set.
@@ -241,7 +248,10 @@ Migrations, all additive: **`0005`** reminders and overrides (#152), **`0006`** 
 `account_connection` on `(user_id, provider, account_email)` (#211), and **`0009`** adds the
 `sync_conflict` table — RLS via `event` → `calendar`, replicated over PowerSync, no REST surface
 (#210, ADR-012), and **`0010`** `event_exception.provider_event_id`/`etag`/`updated_at` (#205),
-and **`0011`** `calendar.source` gains `'ics'` plus `feed_url` and its refresh state (#160).
+and **`0011`** `calendar.source` gains `'ics'` plus `feed_url` and its refresh state (#160),
+and **`0012`** `provider_tombstone` with its two delete triggers and `delete_mirrored_event`/
+`delete_mirrored_exception` (#285, ADR-015), plus `participant.proposed_start_utc`/
+`proposed_end_utc` (#161's COUNTER). `0012` is not yet applied live.
 
 **Sign-off is uneven, and that is a known problem rather than an oversight** — see Open decisions.
 #198 and #197 merged with no review recorded; #211/#212's sign-off was relayed by the owner.

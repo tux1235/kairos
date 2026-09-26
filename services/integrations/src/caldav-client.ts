@@ -292,3 +292,16 @@ export async function putCalDavResource(
   if (!response.ok) throw new Error(`CalDAV PUT: ${response.status}`);
   return response.headers.get('etag');
 }
+
+/** #285: deletes one resource, `If-Match` its etag so a copy changed since is left alone (`412` →
+ * `PreconditionFailedError`; the server wins). Already gone (`404`) is success. */
+export async function deleteCalDavResource(
+  creds: CalDavCredentials,
+  href: string,
+  etag: string | null,
+): Promise<void> {
+  const response = await dav(creds, 'DELETE', href, etag === null ? {} : { 'if-match': etag });
+  if (response.status === 404) return;
+  if (response.status === 412) throw new PreconditionFailedError('CalDAV resource etag mismatch');
+  if (!response.ok) throw new Error(`CalDAV DELETE: ${response.status}`);
+}

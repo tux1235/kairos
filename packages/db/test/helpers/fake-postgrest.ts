@@ -25,6 +25,7 @@ export interface FakePostgrest {
   syncConflicts: Row[];
   exceptions: Row[];
   participants: Row[];
+  tombstones: Row[];
   close(): Promise<void>;
 }
 
@@ -80,6 +81,7 @@ export async function startFakePostgrest(
   const syncConflicts = seedSyncConflicts.map((row) => ({ ...row }));
   const exceptions = seedExceptions.map((row) => ({ ...row }));
   const participants = seedParticipants.map((row) => ({ ...row }));
+  const tombstones: Row[] = [];
 
   const ownsCalendar = (calendarId: unknown, sub: string) =>
     calendars.some((row) => row.id === calendarId && row.owner_id === sub);
@@ -106,6 +108,22 @@ export async function startFakePostgrest(
       };
 
       if (!sub && !isServiceRole) return respond(401, { message: 'missing bearer token' });
+
+      // 0012's `delete_mirrored_*`: security invoker, so the caller's own RLS view applies. The
+      // triggers they silence are not simulated here (no Postgres); the in-memory store's are.
+      const rpc = /^rpc\/(delete_mirrored_event|delete_mirrored_exception)$/.exec(table);
+      if (rpc && req.method === 'POST') {
+        const target = (body as { target?: string } | undefined)?.target;
+        const list = rpc[1] === 'delete_mirrored_event' ? events : exceptions;
+        const visible = (row: Row) =>
+          isServiceRole ||
+          (rpc[1] === 'delete_mirrored_event'
+            ? ownsCalendar(row.calendar_id, sub ?? '')
+            : ownsEvent(row.event_id, sub ?? ''));
+        const row = list.find((candidate) => candidate.id === target && visible(candidate));
+        if (row) list.splice(list.indexOf(row), 1);
+        return respond(200, row !== undefined);
+      }
 
       const eqFilters = [...url.searchParams]
         .map(([key, value]) => [key, /^eq\.(.*)$/.exec(value)?.[1]] as const)
@@ -135,7 +153,9 @@ export async function startFakePostgrest(
                   ? exceptions
                   : table === 'participant'
                     ? participants
-                    : events;
+                    : table === 'provider_tombstone'
+                      ? tombstones
+                      : events;
       // The service role bypasses row ownership entirely — real Postgres RLS grants it that way
       // (`0002_rls_policies.sql`'s policies all key off `auth.uid()`, which service-role calls
       // never carry), and it's exactly what the background sync loop needs to see every user's
@@ -154,7 +174,9 @@ export async function startFakePostgrest(
                   ? exceptions.filter((row) => ownsEvent(row.event_id, sub ?? ''))
                   : table === 'participant'
                     ? participants.filter((row) => ownsEvent(row.event_id, sub ?? ''))
-                    : events.filter((row) => ownsCalendar(row.calendar_id, sub ?? ''));
+                    : table === 'provider_tombstone'
+                      ? tombstones.filter((row) => ownsCalendar(row.calendar_id, sub ?? ''))
+                      : events.filter((row) => ownsCalendar(row.calendar_id, sub ?? ''));
       const matching = (candidates: Row[]) =>
         candidates.filter(
           (row) =>
@@ -230,6 +252,7 @@ export async function startFakePostgrest(
     syncConflicts,
     exceptions,
     participants,
+    tombstones,
     close: () => new Promise((resolve, reject) => server.close((e) => (e ? reject(e) : resolve()))),
   };
 }

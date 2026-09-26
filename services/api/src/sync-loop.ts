@@ -28,6 +28,9 @@ import {
 import {
   CalDavAuthError,
   discoverCalDavCalendars,
+  drainCalDavTombstones,
+  drainGoogleTombstones,
+  drainMicrosoftTombstones,
   GoogleAuthError,
   ICLOUD_CALDAV_URL,
   listGoogleCalendars,
@@ -43,6 +46,7 @@ import {
   refreshGoogleAccessToken,
   refreshIcsFeed,
   type CalDavCredentials,
+  type DrainSummary,
   type GoogleOAuthConfig,
   type MicrosoftOAuthConfig,
   type PullSummary,
@@ -203,6 +207,8 @@ export function calDavCredentials(
 }
 
 interface Engine {
+  /** #285: tells the provider what was deleted in Kairos. Runs before the pull. */
+  drain(calendar: SyncCalendar): Promise<DrainSummary>;
   pull(calendar: SyncCalendar): Promise<PullSummary>;
   push(calendar: SyncCalendar, pulled: PullSummary): Promise<PushSummary>;
 }
@@ -238,6 +244,7 @@ export async function syncConnection(
     );
     if (discover) await discoverGoogleCalendars(connectionStore, connection.id, fresh.accessToken);
     engine = {
+      drain: (calendar) => drainGoogleTombstones(fresh.accessToken, calendar, eventStore),
       pull: (calendar) =>
         pullCalendar(
           fresh.accessToken,
@@ -263,6 +270,7 @@ export async function syncConnection(
     const creds = calDavCredentials(connection, tokens);
     if (discover) await discoverCalDavConnectionCalendars(connectionStore, connection.id, creds);
     engine = {
+      drain: (calendar) => drainCalDavTombstones(creds, calendar, eventStore),
       pull: (calendar) =>
         pullCalDavCalendar(
           creds,
@@ -295,6 +303,7 @@ export async function syncConnection(
     if (discover)
       await discoverMicrosoftCalendars(connectionStore, connection.id, fresh.accessToken);
     engine = {
+      drain: (calendar) => drainMicrosoftTombstones(fresh.accessToken, calendar, eventStore),
       // Graph has no per-calendar sync token for series masters; `sync_token` stays unused.
       pull: (calendar) =>
         pullMicrosoftCalendar(fresh.accessToken, calendar, calendarTz, eventStore, recordWin),
@@ -313,6 +322,16 @@ export async function syncConnection(
 
   const calendars = await connectionStore.listSyncCalendars(connection.id);
   for (let calendar of calendars) {
+    // #285: a deletion the provider hasn't taken yet would come straight back on this pull (Outlook
+    // lists everything), so a calendar with one still waiting sits this sync out.
+    const drained = await engine.drain(calendar);
+    if (drained.pending > 0) {
+      onPushFailed?.(
+        `${drained.pending} deletion(s) not yet taken by the provider for calendar ${calendar.id} ` +
+          `(connection ${connection.id}); its sync waits for the next sweep`,
+      );
+      continue;
+    }
     const pulled = await engine.pull(calendar);
     if (calendar.pushed_at === null) {
       const seededAt = new Date().toISOString();

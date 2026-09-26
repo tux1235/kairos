@@ -279,8 +279,8 @@ export interface GoogleEventWrite {
   end: GoogleEventDateTime;
   recurrence?: string[];
   transparency?: 'opaque' | 'transparent';
-  /** Only ever sent as `'cancelled'`, to cancel one occurrence of a series (#205). */
-  status?: 'cancelled';
+  /** `'cancelled'` cancels one occurrence of a series (#205); `'confirmed'` puts one back (#285). */
+  status?: 'cancelled' | 'confirmed';
   /** #161: the full invitee list; Google keeps each known address's reply. */
   attendees?: { email: string; optional?: boolean }[];
   /** #284: `null` clears an event back to its calendar's colour. */

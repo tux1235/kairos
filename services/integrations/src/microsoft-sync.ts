@@ -35,6 +35,7 @@ import type {
   EventStore,
   ExceptionInput,
   ParticipantInput,
+  ProviderTombstone,
   StoredEvent,
   StoredException,
   StoredParticipant,
@@ -42,6 +43,7 @@ import type {
 } from '@kairos/db';
 import { colourFromOutlookCategory, pulledAppearance, tagsFromProvider } from './appearance.js';
 import { PreconditionFailedError } from './google-client.js';
+import { drainTombstones, UntellableError, type DrainSummary } from './tombstone-drain.js';
 import { needsPush, type PullSummary, type PushSummary } from './google-sync.js';
 import {
   createMicrosoftEvent,
@@ -50,6 +52,7 @@ import {
   listMicrosoftCategoryColours,
   listMicrosoftEvents,
   listMicrosoftInstances,
+  MicrosoftAuthError,
   updateMicrosoftEvent,
   type GraphAttendee,
   type GraphDateTime,
@@ -381,6 +384,13 @@ function attendeesToParticipants(attendees: GraphAttendee[]): ParticipantInput[]
             ? 'optional'
             : 'required',
       rsvp_status: RSVP[attendee.status?.response ?? ''] ?? 'needs_action',
+      // #161: a COUNTER, or `null` to clear one the attendee has since withdrawn.
+      proposed_start_utc: attendee.proposedNewTime
+        ? new Date(toInstant(attendee.proposedNewTime.start)).toISOString()
+        : null,
+      proposed_end_utc: attendee.proposedNewTime
+        ? new Date(toInstant(attendee.proposedNewTime.end)).toISOString()
+        : null,
     }));
 }
 
@@ -489,7 +499,7 @@ export async function pullMicrosoftCalendar(
   const present = new Set(items.map((item) => item.id));
   for (const [id, event] of byId) {
     if (present.has(id)) continue;
-    await eventStore.deleteEvent(event.id);
+    await eventStore.deleteMirroredEvent(event.id);
     summary.deleted++;
   }
 
@@ -557,7 +567,7 @@ export async function pullMicrosoftCalendar(
     for (const row of await eventStore.listExceptions([event.id])) {
       const at = Date.parse(row.recurrence_id);
       if (at < from || at >= to || keys.has(at)) continue;
-      await eventStore.deleteException(row.id);
+      await eventStore.deleteMirroredException(row.id);
       summary.exceptions++;
     }
     for (const row of wanted) {
@@ -731,7 +741,7 @@ export async function pushMicrosoftCalendar(
         const fresh = await getMicrosoftEvent(accessToken, instance.id);
         const occurrence = mapGraphEventToInput(fresh, series.calendar_id, series.tz);
         const winner = overrideFor(series, occurrence, exception.recurrence_id, OVERRIDE_FIELDS);
-        if (winner === null) await eventStore.deleteException(exception.id);
+        if (winner === null) await eventStore.deleteMirroredException(exception.id);
         else {
           await eventStore.upsertException({
             event_id: exception.event_id,
@@ -752,4 +762,48 @@ export async function pushMicrosoftCalendar(
 
   await onPushed(now().toISOString());
   return summary;
+}
+
+/**
+ * #285: tells Outlook what was deleted in Kairos since the last sync (see `tombstone-drain.ts`). A
+ * deleted event is deleted; an occurrence put back to its series has its instance updated to the
+ * series' own fields at its original time. One Outlook cancelled is gone from Graph altogether —
+ * there is no instance left to restore — so that one is dropped, and says why.
+ */
+export function drainMicrosoftTombstones(
+  accessToken: string,
+  calendar: SyncCalendar,
+  eventStore: EventStore,
+): Promise<DrainSummary> {
+  const tell = async (tombstone: ProviderTombstone, series: StoredEvent | undefined) => {
+    if (series === undefined || tombstone.recurrence_id === null) {
+      await deleteMicrosoftEvent(accessToken, tombstone.provider_event_id);
+      return;
+    }
+    const instance = await findInstance(accessToken, series, tombstone.recurrence_id);
+    if (instance === undefined) {
+      throw new UntellableError('Outlook deleted this occurrence and cannot restore it');
+    }
+    const durationMs = Date.parse(series.end_utc) - Date.parse(series.start_utc);
+    await updateMicrosoftEvent(
+      accessToken,
+      instance.id,
+      instance['@odata.etag'] ?? '*',
+      withoutRecurrence(
+        mapStoredEventToGraphWrite({
+          ...series,
+          start_utc: tombstone.recurrence_id,
+          end_utc: new Date(Date.parse(tombstone.recurrence_id) + durationMs).toISOString(),
+          rrule: null,
+        }),
+      ),
+    );
+  };
+  return drainTombstones(
+    'microsoft-sync',
+    calendar,
+    eventStore,
+    tell,
+    (err) => err instanceof MicrosoftAuthError,
+  );
 }
