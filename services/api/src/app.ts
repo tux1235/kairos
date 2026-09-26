@@ -616,6 +616,15 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       try {
         const calendar = (await store.listCalendars()).find((c) => c.id === request.params.id);
         if (!calendar) return reply.code(404).send(problem('Not found', 404));
+        // #293: a read-only provider calendar refuses the next push, and a feed's next refresh
+        // rewrites it, so neither can take an import.
+        if (!calendar.writable) {
+          return reply
+            .code(400)
+            .send(
+              problem('Invalid calendar', 400, 'the calendar is read-only', 'invalid_calendar'),
+            );
+        }
 
         // The importing user's own zone resolves an all-day or floating-local-time VEVENT
         // (icsToEvents' defaultTz). A profile that's missing or unreachable shouldn't block an
