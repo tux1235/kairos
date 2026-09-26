@@ -324,4 +324,30 @@ describe('refreshIcsFeed', () => {
     expect((await feed()).feed_error).toMatch(/not an iCalendar/);
     expect(await titles()).toEqual(['Autumn break']);
   });
+
+  // #294: a new feed is filled after `POST /v1/calendars/subscriptions` answers, and the sweep
+  // finds it due (never refreshed) while that fill may still be running. Two refreshes of one
+  // feed at once each saw no events and created every one.
+  it('shares one refresh between callers that overlap on the same feed', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValue(
+        textResponse(200, feedBody([vevent('a@feed', 'Autumn break', '20261102')])),
+      );
+    vi.stubGlobal('fetch', fetchMock);
+    const { store, feed, titles } = await subscribed();
+
+    const [first, second] = await Promise.all([
+      refreshIcsFeed(await feed(), store, NOW),
+      refreshIcsFeed(await feed(), store, NOW),
+    ]);
+
+    expect(second).toBe(first);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(await titles()).toEqual(['Autumn break']);
+
+    // Once it has finished, the next refresh is a refresh of its own.
+    await refreshIcsFeed(await feed(), store, NOW);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
 });

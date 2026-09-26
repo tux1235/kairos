@@ -746,7 +746,11 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     try {
       const name = body.value.name ?? feedName(body.value.url, fetched.body ?? '');
       const calendar = await store.createFeedCalendar({ name, feedUrl: body.value.url });
-      await refreshIcsFeed(
+      // #294: answered once the calendar exists; its events follow. Writing a real feed's events
+      // took up to two minutes, and the client already says they "will appear shortly". A fill
+      // that fails leaves `feed_refreshed_at` null, which the next sweep treats as due.
+      const homeTz = await homeTzFor(request);
+      void refreshIcsFeed(
         {
           id: calendar.id,
           name,
@@ -755,11 +759,16 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
           feed_last_modified: null,
           feed_refreshed_at: null,
           feed_error: null,
-          home_tz: await homeTzFor(request),
+          home_tz: homeTz,
         },
         store,
         new Date(),
         fetched,
+      ).catch((err: unknown) =>
+        app.log.error(
+          `Filling feed calendar ${calendar.id} failed (request ${request.id}): ` +
+            (err instanceof Error ? err.message : String(err)),
+        ),
       );
       return reply.code(201).send({ data: calendar });
     } catch (err) {

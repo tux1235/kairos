@@ -354,11 +354,14 @@ describe('POST /v1/calendars/subscriptions (#160)', () => {
     expect(calendar).toMatchObject({ name: 'School holidays', source: 'ics', writable: false });
     expect(fetchMock.mock.calls[0]![0]).toBe('https://school.example/holidays.ics');
 
-    const events = await app.inject({
-      method: 'GET',
-      url: `/v1/events?from=2026-11-01T00:00:00Z&to=2026-12-01T00:00:00Z&calendar_id=${calendar.id}`,
+    // #294: the events are written after the answer.
+    await vi.waitFor(async () => {
+      const events = await app.inject({
+        method: 'GET',
+        url: `/v1/events?from=2026-11-01T00:00:00Z&to=2026-12-01T00:00:00Z&calendar_id=${calendar.id}`,
+      });
+      expect(events.json().data.map((e: { title: string }) => e.title)).toEqual(['Autumn break']);
     });
-    expect(events.json().data.map((e: { title: string }) => e.title)).toEqual(['Autumn break']);
 
     // #293: its next refresh would rewrite whatever an import put there.
     const imported = await app.inject({

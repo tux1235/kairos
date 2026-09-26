@@ -183,12 +183,34 @@ export interface FeedRefreshSummary {
  * A `VEVENT` without a `UID` cannot be matched across refreshes, so every such row is replaced
  * on each successful one rather than duplicated. A series' occurrences are the feed's: one the
  * feed no longer carries is removed.
+ *
+ * #294: a caller that arrives while the same feed is already refreshing in this process gets that
+ * refresh's result instead of starting a second one. Two at once each see none of the other's
+ * writes and create every event twice. That happens to a new feed, filled after the subscribe
+ * route answers, if a sweep finds it due first.
  */
-export async function refreshIcsFeed(
+export function refreshIcsFeed(
   feed: FeedCalendar,
   eventStore: EventStore,
   now: Date = new Date(),
   fetched?: IcsFeedFetchResult,
+): Promise<FeedRefreshSummary> {
+  const running = refreshing.get(feed.id);
+  if (running !== undefined) return running;
+  const refresh = refreshOnce(feed, eventStore, now, fetched).finally(() =>
+    refreshing.delete(feed.id),
+  );
+  refreshing.set(feed.id, refresh);
+  return refresh;
+}
+
+const refreshing = new Map<string, Promise<FeedRefreshSummary>>();
+
+async function refreshOnce(
+  feed: FeedCalendar,
+  eventStore: EventStore,
+  now: Date,
+  fetched: IcsFeedFetchResult | undefined,
 ): Promise<FeedRefreshSummary> {
   const refreshedAt = now.toISOString();
   const result =
