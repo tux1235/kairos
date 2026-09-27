@@ -129,6 +129,9 @@ export default function SearchScreen() {
         }
         // And its name, for the same calendars: a feed's event read `Default` without it.
         calendarName={store.calendars.find((it) => it.id === draft?.calendarId)?.name}
+        // #327: a calendar Kairos may only read opens its events as a record. Only one it knows to
+        // be read-only: an event whose calendar has not replicated yet stays editable, as before.
+        readOnly={store.calendars.find((it) => it.id === draft?.calendarId)?.writable === false}
         // #236: only the writable ones. A mirrored calendar the provider lets us read would
         // refuse the event at its end, and offering it would take the choice and lose the write.
         calendars={writableCalendars}

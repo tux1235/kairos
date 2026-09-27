@@ -159,9 +159,11 @@ describe('on an account’s calendar', () => {
     expect(stored()[0]).toMatchObject({ ownColour: GREEN });
   });
 
-  // #260: a mirrored calendar the provider only lets us read is not offered on the Calendar plane,
-  // so the editor cannot find its colour itself — the screen hands it over instead of Blue.
-  it('draws a calendar it may not write to in that calendar’s own colour', async () => {
+  // #327: a mirrored calendar the provider only lets us read opens its events as a record. Any
+  // change would be taken here and lost at the provider, so none is offered. Its colour still
+  // shows, on the Calendar row: the editor is handed only the writable calendars (#236), so the
+  // screen names and colours this one for it (#260, #326).
+  it('opens an event in a calendar it may not write to as a record, in that calendar’s colour', async () => {
     const VIOLET = '#8B5CF6';
     source.current = 'synced';
     accountCalendars.current = [
@@ -171,13 +173,15 @@ describe('on an account’s calendar', () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
     fireEvent.click(screen.getByRole('button', { name: /^Paper 2/ }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'Colour, Calendar colour' }));
-    const zero = screen.getByRole('radio', { name: 'Colour, Calendar colour' });
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Colour, / })).toBeNull();
+    expect(
+      screen.getByText("Kairos can only read Holidays, so this event can't be changed here."),
+    ).toBeTruthy();
     const drawn = Array.from(
-      zero.querySelectorAll<HTMLElement>('div'),
+      screen.getByLabelText('Calendar, Holidays').querySelectorAll<HTMLElement>('div'),
       (it) => it.style.backgroundColor,
     );
-
     expect(drawn).toContain('rgb(139, 92, 246)');
   });
 });

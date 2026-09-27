@@ -13,9 +13,28 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CalendarScreen from '../app/index';
 import SearchScreen from '../app/search';
 import { EVENTS_KEY, parseStoredEvents } from '../src/event-storage';
+import type { Calendar, DataSource } from '../src/calendar-store';
 import { renderScreen, renderScreenReady } from './screen';
 import { seedDemoCalendar } from './fixtures/calendar';
 import { navigation, resetNavigation } from './expo-router';
+
+/** Which source the store says it is, and its calendars — the device's own unless a test says so. */
+const source = vi.hoisted(() => ({ current: 'device' as DataSource }));
+const accountCalendars = vi.hoisted(() => ({ current: null as Calendar[] | null }));
+
+vi.mock('../src/calendar-events', async () => {
+  const { useLocalCalendarEvents } = await import('../src/local-calendar-events');
+  return {
+    useCalendarEvents: () => {
+      const local = useLocalCalendarEvents();
+      return {
+        ...local,
+        source: source.current,
+        calendars: accountCalendars.current ?? local.calendars,
+      };
+    },
+  };
+});
 
 /** 11:00 on Thursday 10 September 2026 in Europe/Zagreb, the fixture's home zone. */
 const NOW = Date.parse('2026-09-10T09:00:00.000Z');
@@ -27,6 +46,8 @@ beforeEach(() => {
   // The board these tests are about is a busy one; the app itself opens on an empty calendar.
   seedDemoCalendar();
   resetNavigation();
+  source.current = 'device';
+  accountCalendars.current = null;
 });
 
 afterEach(() => {
@@ -131,6 +152,33 @@ describe('editing from a result', () => {
 
     expect(screen.getByText('Edit event')).toBeTruthy();
     expect((screen.getByLabelText('Title') as HTMLInputElement).value).toBe('Coffee with Ana');
+  });
+
+  // #327: search opens the same sheet the board does, so a calendar Kairos may only read opens
+  // as a record here too, rather than as an editor whose changes the provider would refuse.
+  it('opens an event in a calendar it may not write to as a record', async () => {
+    source.current = 'synced';
+    accountCalendars.current = [
+      { id: 'holidays', name: 'Holidays', colour: '#8B5CF6', visible: true, writable: false },
+    ] as Calendar[];
+    const stored = JSON.parse(localStorage.getItem(EVENTS_KEY) ?? '[]') as { title: string }[];
+    localStorage.setItem(
+      EVENTS_KEY,
+      JSON.stringify(
+        stored.map((it) =>
+          it.title === 'Coffee with Ana' ? { ...it, calendarId: 'holidays' } : it,
+        ),
+      ),
+    );
+    renderScreen(<SearchScreen />);
+    await screen.findAllByRole('button', { name: 'Close' });
+
+    queryFor('coffee');
+    fireEvent.click(screen.getByRole('button', { name: /^Coffee with Ana/ }));
+
+    expect(screen.getByText('Event')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.getByText(/^Kairos can only read Holidays/)).toBeTruthy();
   });
 
   it('renames it in place, and the result row says so without a second search', async () => {
