@@ -211,6 +211,12 @@ export interface EventEditorProps {
    * the colour the draft opened in.
    */
   calendarColour?: string;
+  /**
+   * What the Calendar row reads for an event whose calendar is not among `calendars` — a feed, or
+   * a mirrored calendar the provider only lets us read — which the editor cannot name itself.
+   * Left out, such an event reads `Default`, which is not where it is.
+   */
+  calendarName?: string;
   /** The tags the calendar already uses, offered on the Tags plane (`tagsIn`). */
   knownTags?: readonly string[];
   /**
@@ -288,6 +294,7 @@ export function EventEditor({
   calendars = NO_CALENDARS,
   defaultCalendarId = null,
   calendarColour,
+  calendarName,
   knownTags = [],
   canInvite = false,
   knownInvitees = [],
@@ -388,7 +395,7 @@ export function EventEditor({
   const colourValue =
     draft.ownColour === null ? CALENDAR_COLOUR : (calendarColourName(draft.ownColour) ?? 'Custom');
   const tagsValue = draft.tags.length === 0 ? 'None' : draft.tags.join(', ');
-  const calendarValue = chosenCalendar?.name ?? 'Default';
+  const calendarValue = chosenCalendar?.name ?? calendarName ?? 'Default';
   // #250: the reading is one line and truncates, so two accounts' `Work` would be cut to the same
   // string. The account goes to the ear instead, where nothing is lost; the picker draws it.
   const calendarSpoken =
@@ -812,7 +819,10 @@ export function EventEditor({
                 name={PICKER_NAME.calendar}
                 value={calendarValue}
                 spokenValue={calendarSpoken}
-                swatch={chosenCalendar?.colour}
+                swatch={
+                  chosenCalendar?.colour ??
+                  (calendarName === undefined ? undefined : calendarColour)
+                }
                 open={showing === 'calendar'}
                 onPress={() => setOpen(showing === 'calendar' ? null : 'calendar')}
               />

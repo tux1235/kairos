@@ -204,6 +204,15 @@ describe('the editor’s Calendar row', () => {
     expect(reading('Calendar', 'Default')).toBeTruthy();
   });
 
+  // Found on the live pass (2026-09-27): an event in a subscribed feed read `Default`. A feed —
+  // like any calendar the provider only lets us read — is not among the calendars the editor may
+  // save into, so it could not find the event's own; the caller names it instead.
+  it('names a calendar it may not save into, which the caller knows and it does not', () => {
+    open(draftIn('feed'), { calendarName: 'UK bank holidays', calendarColour: '#15803D' });
+    expect(reading('Calendar', 'UK bank holidays')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Calendar, Default' })).toBeNull();
+  });
+
   it('lets an explicit choice override the default it opened on', () => {
     const props = open(draftIn(null), { defaultCalendarId: 'c1' });
 

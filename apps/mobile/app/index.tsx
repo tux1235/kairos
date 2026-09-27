@@ -374,6 +374,8 @@ export default function CalendarScreen() {
         calendarColour={
           store.calendars.find((it) => it.id === draft?.calendarId)?.colour ?? NEW_EVENT_COLOUR
         }
+        // And its name, for the same calendars: a feed's event read `Default` without it.
+        calendarName={store.calendars.find((it) => it.id === draft?.calendarId)?.name}
         // #236: only the writable ones. A mirrored calendar the provider lets us read would
         // refuse the event at its end, and offering it would take the choice and lose the write.
         calendars={writableCalendars}
