@@ -19,13 +19,20 @@ export interface TransferCalendar {
  * Where the transfer has got to. The screen holds it; the sheet only says it.
  *
  * `choose`: which calendar. `working`: the server has it. `failed`: nothing was done. `imported`: an import's result — `skipped` holds each
- * unread event's reason, one entry per event.
+ * unread event's reason, one entry per event. `imported` counts only events new to the calendar;
+ * `updated`, the ones it already had, which an import replaces by UID rather than duplicating.
  */
 export type TransferStep =
   | { kind: 'choose' }
   | { kind: 'working'; calendarName: string }
   | { kind: 'failed'; calendarName: string }
-  | { kind: 'imported'; calendarName: string; imported: number; skipped: readonly string[] };
+  | {
+      kind: 'imported';
+      calendarName: string;
+      imported: number;
+      updated: number;
+      skipped: readonly string[];
+    };
 
 export interface TransferSheetProps {
   visible: boolean;
@@ -133,14 +140,9 @@ export function TransferSheet({
 
 function ImportResult({ step }: { step: Extract<TransferStep, { kind: 'imported' }> }) {
   const reasons = countReasons(step.skipped);
-  const none = step.imported === 0 && step.skipped.length === 0;
   return (
     <View style={styles.sentence}>
-      <Text variant="body">
-        {none
-          ? 'The file had no events in it, so nothing was imported.'
-          : `${plural(step.imported, 'event')} imported into ${step.calendarName}.`}
-      </Text>
+      <Text variant="body">{resultSentence(step)}</Text>
       {reasons.length > 0 ? (
         <View style={styles.reasons}>
           <Text variant="body" tone="muted">
@@ -155,6 +157,22 @@ function ImportResult({ step }: { step: Extract<TransferStep, { kind: 'imported'
       ) : null}
     </View>
   );
+}
+
+function resultSentence(step: Extract<TransferStep, { kind: 'imported' }>): string {
+  const { imported, updated, calendarName } = step;
+  if (imported === 0 && updated === 0) {
+    return step.skipped.length === 0
+      ? 'The file had no events in it, so nothing was imported.'
+      : `0 events imported into ${calendarName}.`;
+  }
+  const one = updated === 1;
+  if (imported === 0) {
+    return `${plural(updated, 'event')} ${one ? 'was' : 'were'} already in ${calendarName} and ${one ? 'was' : 'were'} updated.`;
+  }
+  const added = `${plural(imported, 'event')} imported into ${calendarName}.`;
+  if (updated === 0) return added;
+  return `${added} ${updated} ${one ? 'was' : 'were'} already there and ${one ? 'was' : 'were'} updated.`;
 }
 
 function footer(

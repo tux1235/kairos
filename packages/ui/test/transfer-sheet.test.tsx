@@ -89,6 +89,7 @@ describe('TransferSheet — working, failing and done', () => {
         kind: 'imported',
         calendarName: 'Work',
         imported: 42,
+        updated: 0,
         skipped: ['missing DTEND', 'missing SUMMARY', 'missing DTEND'],
       },
     });
@@ -104,15 +105,39 @@ describe('TransferSheet — working, failing and done', () => {
   it('says one event, and says so when a file had none', () => {
     renderSheet({
       direction: 'import',
-      step: { kind: 'imported', calendarName: 'Work', imported: 1, skipped: [] },
+      step: { kind: 'imported', calendarName: 'Work', imported: 1, updated: 0, skipped: [] },
     });
     expect(screen.getByText('1 event imported into Work.')).toBeTruthy();
     cleanup();
 
     renderSheet({
       direction: 'import',
-      step: { kind: 'imported', calendarName: 'Work', imported: 0, skipped: [] },
+      step: { kind: 'imported', calendarName: 'Work', imported: 0, updated: 0, skipped: [] },
     });
     expect(screen.getByText('The file had no events in it, so nothing was imported.')).toBeTruthy();
+  });
+
+  it('counts events the calendar already had as updated, not imported', () => {
+    renderSheet({
+      direction: 'import',
+      step: { kind: 'imported', calendarName: 'Work', imported: 3, updated: 2, skipped: [] },
+    });
+    expect(
+      screen.getByText('3 events imported into Work. 2 were already there and were updated.'),
+    ).toBeTruthy();
+    cleanup();
+
+    renderSheet({
+      direction: 'import',
+      step: { kind: 'imported', calendarName: 'Work', imported: 0, updated: 1, skipped: [] },
+    });
+    expect(screen.getByText('1 event was already in Work and was updated.')).toBeTruthy();
+    cleanup();
+
+    renderSheet({
+      direction: 'import',
+      step: { kind: 'imported', calendarName: 'Work', imported: 0, updated: 4, skipped: [] },
+    });
+    expect(screen.getByText('4 events were already in Work and were updated.')).toBeTruthy();
   });
 });
