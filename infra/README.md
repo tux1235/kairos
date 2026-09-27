@@ -7,6 +7,25 @@ Infrastructure as code, CI configuration and environments.
 - `docker-compose.yml` — local Postgres 16, unused by `pnpm dev` but ready for P1 migration work.
 - CI lives in `.github/workflows/ci.yml` (also Dev B's).
 
+## The API on Railway (#318)
+
+`services/api` runs on Railway from `services/api/Dockerfile` (built from the repository root) and
+`services/api/railway.json`. Every push to `main` that touches the API or a package it uses
+redeploys it.
+
+- **One instance, always on.** The sync loop is an in-process `setInterval` with no lock, so a
+  second replica, or a laptop API with the service-role key, syncs every connection twice. Leave
+  replicas at 1 and serverless (app sleeping) off.
+- **Variables**, set in the service's Variables tab: `SUPABASE_URL`, `SUPABASE_ANON_KEY`,
+  `SUPABASE_SERVICE_ROLE_KEY`, `KAIROS_TOKEN_ENCRYPTION_KEY` (the value that encrypted the stored
+  tokens, or every connection needs reconnecting), `KAIROS_OAUTH_REDIRECT_ALLOWLIST`, and
+  `GOOGLE_OAUTH_*` and `MICROSOFT_OAUTH_*` with each `*_REDIRECT_URI` on the Railway domain
+  (`/v1/connections/google/callback`, `/v1/connections/microsoft/callback`). `PORT` is Railway's;
+  the image sets `HOST=0.0.0.0`.
+- **Running** means the deploy log says `sync loop started` and `/health` reports
+  `database: ok`. The solver isn't deployed, so `/health` says `degraded` until P4.
+- **Restart** from the service's Deployments tab (Restart), or push to `main`.
+
 ## What lands later
 
 | Phase | Item                                                                                |
