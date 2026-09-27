@@ -72,20 +72,25 @@ export function useCalendarTransfer(): CalendarTransfer {
         return;
       }
 
+      // An event the device already held was updated in place by its UID, not imported (#223):
+      // the server keeps its id, so the ids known before the call tell the two apart.
+      const known = new Set(store.events.map((event) => event.id));
       const result = await importCalendar(token, calendarId, open.file?.text ?? '');
       if (!result.ok) return failed();
+      const updated = result.imported.filter((id) => known.has(id)).length;
       setFlow({
         ...open,
         calendarId,
         step: {
           kind: 'imported',
           calendarName,
-          imported: result.imported,
+          imported: result.imported.length - updated,
+          updated,
           skipped: result.skipped.map((it) => it.reason),
         },
       });
     },
-    [auth.client, nameOf],
+    [auth.client, nameOf, store.events],
   );
 
   const chooseIn = useCallback(

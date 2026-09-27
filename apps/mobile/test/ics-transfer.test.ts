@@ -62,13 +62,17 @@ describe('exportCalendar', () => {
 });
 
 describe('importCalendar', () => {
-  it('posts the file’s text and counts what came in and what was skipped', async () => {
+  it('posts the file’s text and returns the ids that came in and what was skipped', async () => {
     const skipped = [{ uid: 'u2', reason: 'missing DTEND' }];
     const fetchMock = stubApi(
       200,
       JSON.stringify({ data: { imported: [{ id: 'e1' }, { id: 'e2' }], skipped } }),
     );
-    expect(await importCalendar(TOKEN, 'c1', ICS)).toEqual({ ok: true, imported: 2, skipped });
+    expect(await importCalendar(TOKEN, 'c1', ICS)).toEqual({
+      ok: true,
+      imported: ['e1', 'e2'],
+      skipped,
+    });
     const { url, init } = lastRequest(fetchMock);
     expect(url).toBe(`${API_URL}/v1/calendars/c1/import`);
     expect(init.method).toBe('POST');

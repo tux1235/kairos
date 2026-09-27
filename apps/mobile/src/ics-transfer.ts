@@ -18,7 +18,8 @@ export interface SkippedEvent {
   reason: string;
 }
 
-export type ImportResult = { ok: true; imported: number; skipped: SkippedEvent[] } | Failure;
+/** `imported` is the id of every event the import wrote — new, or updated in place by its UID. */
+export type ImportResult = { ok: true; imported: string[]; skipped: SkippedEvent[] } | Failure;
 
 function configured(): boolean {
   return process.env.EXPO_PUBLIC_API_URL !== undefined;
@@ -53,9 +54,13 @@ export async function importCalendar(
     );
     if (!response.ok) return { ok: false, reason: 'unavailable' };
     const body = (await response.json()) as {
-      data: { imported: unknown[]; skipped: SkippedEvent[] };
+      data: { imported: { id: string }[]; skipped: SkippedEvent[] };
     };
-    return { ok: true, imported: body.data.imported.length, skipped: body.data.skipped };
+    return {
+      ok: true,
+      imported: body.data.imported.map((event) => event.id),
+      skipped: body.data.skipped,
+    };
   } catch {
     return { ok: false, reason: 'unavailable' };
   }

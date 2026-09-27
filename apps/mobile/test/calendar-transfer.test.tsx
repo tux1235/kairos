@@ -81,7 +81,8 @@ function fakeSupabase(): SupabaseClient {
 /** `services/api`'s two FR-10 routes, and what they were asked. */
 const server = {
   status: 200,
-  imported: 0,
+  /** The ids of the events the import wrote, new or updated (the server keeps an updated one's). */
+  imported: [] as string[],
   skipped: [] as { uid: string | null; reason: string }[],
   requests: [] as { method: string; path: string; body?: string }[],
   /** #160: what `POST /v1/calendars/subscriptions` answers. */
@@ -111,7 +112,7 @@ function stubApi() {
         if (url.pathname.endsWith('/ics')) return new Response(ICS, { status: 200 });
         return Response.json({
           data: {
-            imported: Array.from({ length: server.imported }, () => ({})),
+            imported: server.imported.map((id) => ({ id })),
             skipped: server.skipped,
           },
         });
@@ -178,7 +179,7 @@ beforeEach(() => {
   fakeStore.calendars = [PERSONAL, WORK];
   fakeStore.events = [];
   server.status = 200;
-  server.imported = 0;
+  server.imported = [];
   server.skipped = [];
   server.requests = [];
   server.subscribeStatus = 201;
@@ -371,7 +372,7 @@ describe('import', () => {
 
   it('sends the picked file into the chosen calendar and reports what came in', async () => {
     pickFile('term.ics', ICS);
-    server.imported = 41;
+    server.imported = Array.from({ length: 41 }, (_, i) => `new-${i}`);
     server.skipped = [{ uid: 'x', reason: 'missing DTEND' }];
     await renderCalendar();
     await press('Import a file');
@@ -385,6 +386,19 @@ describe('import', () => {
     expect(screen.getByText('missing DTEND')).toBeTruthy();
     await press('Done');
     expect(screen.queryByText(/imported into Work/)).toBeNull();
+  });
+
+  it('says which events the calendar already had were updated rather than imported', async () => {
+    pickFile('term.ics', ICS);
+    fakeStore.events = [series('e1', 'c2'), series('e2', 'c2')];
+    server.imported = ['e1', 'e2', 'e3'];
+    await renderCalendar();
+    await press('Import a file');
+    await press('Import into, Work');
+
+    expect(
+      screen.getByText('1 event imported into Work. 2 were already there and were updated.'),
+    ).toBeTruthy();
   });
 
   // #223: the server reads `EXDATE` and `RECURRENCE-ID` now, so the warning that said it could
