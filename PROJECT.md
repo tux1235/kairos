@@ -123,8 +123,10 @@ the phone receives tells them apart. Revisit only if a user trips on it.
    30 s), and the laptop's API has run without it. The 60 s exit can't be timed and a two-week
    soak can't run on a laptop that sleeps. **Railway is live (owner, 2026-09-27; #318 taken by Dev A,
    the owner)**: sync loop started, `database: ok`, both OAuth redirects on the Railway domain
-   (and added at Google and Azure). Left: publish the Google OAuth app out of Testing (its refresh
-   tokens expire in 7 days, mid-soak), reconnect the three accounts in build 16, and time an edit
+   (and added at Google and Azure). **The Google OAuth app stays in Testing** (owner, 2026-09-27):
+   publishing needs a privacy policy and terms, a launch task. Testing's refresh tokens expire
+   after 7 days, so **reconnect Google around day 6 of the soak with Reconnect** — never
+   disconnect, which deletes the mirrored calendars. Left: reconnect the three accounts in build 16, and time an edit
    each way on each provider — then the soak starts.
 
 **Things Dev A picks up from Dev B's P3 work.** Done, test-only: the `reauth_required` branch
