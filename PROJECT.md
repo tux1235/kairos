@@ -83,15 +83,22 @@ Production hosting for the API is not chosen yet (SSD §6.2 says "container host
 1. **iOS build 16**: verify #297 (export → share sheet → save to Files) and #298 (Connect iCloud
    with a valid password → `Connecting…` and the notice until the sheet closes) on the iPhone,
    then close both. #297's fix is `Sheet`'s new `onClosed`; #298's is `ICloudSheet`'s busy state,
-   shaped through Impeccable. **Before the build** (owner, 2026-09-27): #322 (done — an import
-   counts updated events apart from new ones), #324 (done — the date title has a line of its own
-   and Search/New sit with Up; checked on the 411dp emulator at 1.0× and 1.3×), and the COUNTER UI
-   below, and **#326** (a feed's event read `Calendar: Default`; fixed — the editor is told the
-   name of a calendar it may not save into). **#327** (an event in a read-only calendar opens
-   editable and the edit is lost) needs a decision first — read-only view or refuse at Save.
-   Seen at 1.3×, not filed: the day grid's `ALL-DAY` gutter label truncates to `ALL-D…`. **COUNTER (an attendee's proposed time, accept/decline)
-   waits on the Outlook live pass**: only Graph carries a proposal, `canInvite` is Google-only, and
-   each Outlook pull rewrites `proposed_*` from Graph, so a local decline may come straight back.
+   shaped through Impeccable. **Done before the build** (2026-09-27): #322 (an import counts
+   updated events apart from new ones), #324 (the date title has a line of its own; Search/New sit
+   with Up) and #326 (a feed's event named its calendar `Default`). Seen at 1.3×, not filed: the
+   day grid's `ALL-DAY` gutter label truncates to `ALL-D…`.
+2. **#327: an event in a read-only calendar (a feed, a read-only Google one) opens editable and
+   the edit is lost.** Needs the owner's decision first — a read-only view, or refuse at Save —
+   then design through Impeccable.
+3. **#299's Dev A answer**: can a user ever remove a calendar left behind a revoked connection?
+   Recommended no — #313 closed the path and the live rows are cleaned up.
+
+**COUNTER's client UI (accept/decline a proposed time) is not built, on purpose** (owner,
+2026-09-27): it could not be verified live — the test Outlook account's organiser address is an
+auto-generated `outlook_…` alias that received no reply (#161) — and nothing in Kairos produces a
+proposal (invitations go out only from Google, which carries none). Whether Graph clears
+`proposedNewTime` after a decline is unknown, and each pull rewrites `proposed_*`. Needs an
+organiser with a genuine `@outlook.com` mailbox first.
 
 **#250's last case is a known limit, not a bug** (owner, 2026-09-23): two calendars with one name
 _inside_ one Google account look alike. Google allows it and draws them alike itself, and nothing
@@ -99,29 +106,19 @@ the phone receives tells them apart. Revisit only if a user trips on it.
 
 **Platform (Dev B)**
 
-0. **Live pass, 2026-09-27 (owner, on the laptop's API): passed so far** — #299 (cause
-   confirmed: two calendars behind a revoked connection; cleaned up by that connection's id;
-   `error` connections are not orphans), #284 (colour and tags on all three, after
-   `MailboxSettings.Read` and an Outlook reconnect), #294 (gov.uk feed subscribed), #205 on Google
-   (moved and cancelled occurrences both ways) and #278 (an untouched event's `etag` held across
-   three syncs). Results on each issue. #299 still needs Dev A's answer on in-app removal.
-1. **The rest of the live pass — nothing in P3's provider work is blocked on code.** Each against
-   real accounts on the laptop's API:
-   - **iCloud**: **connected and synced both ways on the emulator, 2026-09-24** (an Apple ID
-     whose iCloud has only Home and Work). Left: an edit both ways and a moved occurrence.
-   - **Outlook**: the **Azure app is registered** (owner, 2026-09-24): an Azure free account's
-     Default Directory, multitenant + personal accounts, Web redirect
-     `https://imply-theater-phonebook.ngrok-free.dev/v1/connections/microsoft/callback`,
-     delegated `Calendars.ReadWrite`, `User.Read`, `offline_access`, `openid`, `email`.
-     `MICROSOFT_OAUTH_*` are set in the laptop API's window. **First live connect 2026-09-24**
-     on the emulator: a create each way, times right (Graph's zone came back as
-     `Europe/Warsaw`). Left: an edit each way, and a moved and a cancelled occurrence.
-   - **ICS**: a holiday feed subscribed on the emulator 2026-09-24 (gov.uk, 83 events). Left:
-     #159's round trip into Google and Apple Calendar.
-   - **Invitations**: done for Google 2026-09-26 in #308's check (invited, accepted from
-     Gmail, `Sync now` read `Accepted`). Gmail filed it as "from an unknown sender", so it
-     reached the invitee's calendar only once accepted from the email.
-     Then P3's exit: one merged calendar across all three, and the two-week soak.
+0. **The live pass is done (2026-09-27, owner, on the laptop's API) — everything passed**, results
+   on each issue: #299 (cause confirmed — two calendars behind a revoked connection, cleaned up by
+   that connection's id; `error` connections are not orphans), #284 (colour and tags on all three,
+   after `MailboxSettings.Read` and an Outlook reconnect), #294 (gov.uk feed), #205 on Google and
+   #278 (an untouched event's `etag` held across three syncs), iCloud (an edit each way, a moved
+   occurrence) and Outlook (an edit each way, a moved and a cancelled occurrence each way) on
+   #158, and #159 (a Kairos export into Google, and Google's export back into Kairos). **Not
+   tried:** Apple Calendar import (iOS adds a `.ics` only from Apple's Mail app or Safari) and
+   COUNTER (#161, above under Client). Outlook's Azure app: `Calendars.ReadWrite`, `User.Read`,
+   `offline_access`, `openid`, `email`, `MailboxSettings.Read`, redirect on the ngrok
+   `/v1/connections/microsoft/callback`; `MICROSOFT_OAUTH_*` in the laptop API's window.
+1. **P3's exit is what's left**: one merged calendar across all three, edits both ways within 60 s,
+   and the two-week soak — which needs #318 first.
 2. **#161: removing every invitee never reaches Google**: an empty list sends no
    `attendees`, so the next pull puts them all back. #285 and COUNTER are merged (PR #314).
 3. **#318: an always-on API with the sync loop, before the soak can start.** Nothing syncs
