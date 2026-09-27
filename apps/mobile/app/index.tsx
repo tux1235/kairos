@@ -240,11 +240,22 @@ export default function CalendarScreen() {
           { borderBottomColor: colour.borderStrong, paddingTop: insets.top + spacing.sm },
         ]}
       >
-        {/* Up a level, where Apple Calendar puts it: above the reading it climbs out of. Its own
-            line rather than a member of the title row, which already wraps at 390dp with Search
-            and New in it. The year has nothing above it, so the line is simply not there. */}
-        {up !== null ? (
-          <View style={styles.upRow}>
+        {/* The top row holds what leaves the reading: Up a level on the left, where Apple
+            Calendar puts it, above the reading it climbs out of; Search and New on the right.
+            None of them answers "where am I looking" — Up climbs out of it, one makes an event,
+            the other goes looking for one — which is also why they stay off the pager's row.
+            The year has nothing above it, so Up is simply not there and the pair keeps its place.
+
+            The reading used to share its row with Search and New and was cut off at 411dp
+            (`Wednesday 30 September` wants ~270dp and was left ~235dp). On a line of its own it
+            has the board's whole width, and the header is the same height in every view, so
+            nothing jumps while paging.
+
+            Search is the word and not a glyph. Kairos has no icon set, and a destination is
+            never carried by a drawn mark — the pager's two chevrons are direction rather than
+            destination, and they are the exception that fixes the rule. */}
+        <View style={styles.topRow}>
+          {up !== null ? (
             <Button
               label={up.label}
               leading="previous"
@@ -255,34 +266,22 @@ export default function CalendarScreen() {
                 setView(up.view);
               }}
             />
-          </View>
-        ) : null}
-
-        <View style={styles.titleRow}>
-          <View style={styles.titleText}>
-            <Text variant="title" numeric numberOfLines={1}>
-              {rangeLabel(view, timeGrid.columns, anchorKey)}
-            </Text>
-            <Text variant="caption" tone="muted" caps numberOfLines={1}>
-              {homeTimeZone}
-            </Text>
-          </View>
-          {/* Search and New sit with the title, not with the pager. The pager answers "where am
-              I looking"; these two leave that question — one makes an event, the other goes
-              looking for one — and the distinction is worth a row of its own. It is also the row
-              that had the room: the control row was a segmented control plus three pager members
-              and a fifth did not fit at 390dp, which is the measurement that put New here in the
-              first place. The switcher is a disclosure now and that row has slack again — but
-              these two still do not belong on it, for the reason above rather than for want of
-              space.
-
-              Search is the word and not a glyph. Kairos has no icon set, and a destination is
-              never carried by a drawn mark — the pager's two chevrons are direction rather than
-              destination, and they are the exception that fixes the rule. */}
+          ) : null}
           <View style={styles.titleActions}>
             <Button label="Search" variant="quiet" onPress={() => router.push('/search')} />
             <Button label="New" onPress={openNewEvent} />
           </View>
+        </View>
+
+        <View style={styles.titleText}>
+          {/* Two lines only as the last resort, at a font scale no width holds: a second line
+              says where the board is, and an ellipsis does not. */}
+          <Text variant="title" numeric numberOfLines={2}>
+            {rangeLabel(view, timeGrid.columns, anchorKey)}
+          </Text>
+          <Text variant="caption" tone="muted" caps numberOfLines={1}>
+            {homeTimeZone}
+          </Text>
         </View>
 
         <View style={styles.controlRow}>
@@ -756,24 +755,18 @@ const styles = StyleSheet.create({
     borderBottomWidth: 2,
     gap: spacing.sm,
   },
-  // Left-aligned and sized to its words, the way the title under it is.
-  upRow: { flexDirection: 'row' },
-  titleRow: {
+  // Wraps only on the narrowest phones (320dp), where Up's longest label and the pair do not fit.
+  topRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
+  titleText: { gap: 2 },
+  // The controls stay whole and stay together, pushed to the right edge whether or not Up is
+  // there to their left.
+  titleActions: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
     gap: spacing.sm,
-    // Two controls now share this row with the date. On a narrow phone they take a line of
-    // their own rather than shrinking the reading the whole board is named by.
-    flexWrap: 'wrap',
+    flexShrink: 0,
+    marginLeft: 'auto',
   },
-  // A minimum wide enough for the longest range reading this row shows. Below it the row wraps
-  // instead of ellipsizing: `SEPTEMBER 2026` truncated to `SEPTEM…` is a board that cannot say
-  // where it is, which is worse than a second line.
-  titleText: { flexShrink: 1, flexGrow: 1, flexBasis: 168, gap: 2 },
-  // The controls stay whole and stay together: they are the row's fixed member, and the
-  // reading is what yields.
-  titleActions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 0 },
   controlRow: {
     flexDirection: 'row',
     alignItems: 'center',

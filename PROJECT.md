@@ -84,8 +84,9 @@ Production hosting for the API is not chosen yet (SSD §6.2 says "container host
    with a valid password → `Connecting…` and the notice until the sheet closes) on the iPhone,
    then close both. #297's fix is `Sheet`'s new `onClosed`; #298's is `ICloudSheet`'s busy state,
    shaped through Impeccable. **Before the build** (owner, 2026-09-27): #322 (done — an import
-   counts updated events apart from new ones), the board's date title truncating at 411dp (design,
-   via Impeccable), and the COUNTER UI below. **COUNTER (an attendee's proposed time, accept/decline)
+   counts updated events apart from new ones), #324 (done — the date title has a line of its own
+   and Search/New sit with Up; checked on the 411dp emulator at 1.0× and 1.3×), and the COUNTER UI
+   below. Seen at 1.3×, not filed: the day grid's `ALL-DAY` gutter label truncates to `ALL-D…`. **COUNTER (an attendee's proposed time, accept/decline)
    waits on the Outlook live pass**: only Graph carries a proposal, `canInvite` is Google-only, and
    each Outlook pull rewrites `proposed_*` from Graph, so a local decline may come straight back.
 
