@@ -217,6 +217,16 @@ export interface EventEditorProps {
    * Left out, such an event reads `Default`, which is not where it is.
    */
   calendarName?: string;
+  /**
+   * Whether the event's calendar is one Kairos may only read (#327, NFR-9) — a subscribed feed,
+   * or a mirrored calendar the provider refuses writes to. The caller knows; the sheet does not.
+   *
+   * **The sheet becomes a record, not a form.** Any change it took would be accepted here and
+   * then lost — the feed's next refresh, or the provider's refusal, puts the event back — so it
+   * offers none: no field, no switch, no reading that opens a picker, no Save and no Delete. It
+   * says why instead, naming the calendar (`calendarName`).
+   */
+  readOnly?: boolean;
   /** The tags the calendar already uses, offered on the Tags plane (`tagsIn`). */
   knownTags?: readonly string[];
   /**
@@ -295,6 +305,7 @@ export function EventEditor({
   defaultCalendarId = null,
   calendarColour,
   calendarName,
+  readOnly = false,
   knownTags = [],
   canInvite = false,
   knownInvitees = [],
@@ -404,6 +415,93 @@ export function EventEditor({
     calendars.filter((it) => it.name === chosenCalendar.name).length > 1
       ? `${chosenCalendar.name}, ${chosenCalendar.account}`
       : calendarValue;
+
+  if (readOnly) {
+    // **Ink, not the cord.** On the editor a reading is drawn in `accent` because it is the
+    // control that changes it; here nothing changes, and a blue value would be a promise the
+    // sheet then breaks. The rows keep their labels, order and rules, so it is still the same
+    // sheet — only the invitations are gone. What is empty is left out rather than drawn as a
+    // prompt ("Add a place") nobody can act on.
+    const readable = chosenCalendar?.name ?? calendarName;
+    return (
+      <Sheet
+        visible
+        title="Event"
+        onDismiss={onDismiss}
+        bottomInset={bottomInset}
+        topInset={topInset}
+        notice={
+          // Quiet and with no action: nothing failed, and there is nowhere in Kairos to take it.
+          // It goes ahead of the clash strip, because an overlap is advice about moving an event
+          // this sheet cannot move.
+          <Notice
+            message={`Kairos can only read ${readable ?? "this event's calendar"}, so this event can't be changed here.`}
+          />
+        }
+        footer={<Button label="Close" variant="quiet" onPress={onDismiss} />}
+      >
+        <Field label="Title">
+          <Reading name="Title" value={draft.title || 'Untitled'} variant="heading" />
+        </Field>
+        <Field label="Day" last={draft.allDay}>
+          <Reading name={PICKER_NAME.day} value={dayLabel.format(new Date(draft.startMs))} />
+        </Field>
+        {draft.allDay ? null : (
+          <>
+            <Field label="Starts">
+              <Reading name={PICKER_NAME.start} value={clock.format(new Date(draft.startMs))} />
+            </Field>
+            <Field label="Ends" last>
+              <Reading name={PICKER_NAME.end} value={endValue} />
+            </Field>
+          </>
+        )}
+        <View style={[styles.group, { borderTopColor: colour.border }]}>
+          <Field label="Repeat">
+            <Reading name={PICKER_NAME.repeat} value={repeatValue} />
+          </Field>
+          <Field label="Alerts" last>
+            <Reading
+              name={PICKER_NAME.alerts}
+              value={summariseAlerts(draft.alerts, alertReading, canAlarm && draft.alarm)}
+              spokenValue={describeAlerts(draft.alerts, alertReading, canAlarm && draft.alarm)}
+            />
+          </Field>
+        </View>
+        {draft.location === '' && draft.notes === '' ? null : (
+          <View style={[styles.group, { borderTopColor: colour.border }]}>
+            {draft.location === '' ? null : (
+              <Field label="Location" last={draft.notes === ''}>
+                <Reading name="Location" value={draft.location} />
+              </Field>
+            )}
+            {draft.notes === '' ? null : (
+              <Field label="Notes" last>
+                <Reading name="Notes" value={draft.notes} />
+              </Field>
+            )}
+          </View>
+        )}
+        {readable === undefined ? null : (
+          <View style={[styles.group, { borderTopColor: colour.border }]}>
+            <Field label="Calendar" last>
+              <Reading
+                name={PICKER_NAME.calendar}
+                value={readable}
+                swatch={chosenCalendar?.colour ?? calendarColour}
+              />
+            </Field>
+          </View>
+        )}
+        {draft.allDay ? (
+          <Text variant="caption" tone="muted" style={styles.note}>
+            All-day events sit in the band above the grid for the whole of {' '}
+            {dayLabel.format(new Date(draft.startMs))}.
+          </Text>
+        ) : null}
+      </Sheet>
+    );
+  }
 
   /**
    * Save or Delete: at once when there is one answer, and by asking on the plane when there are
@@ -965,6 +1063,38 @@ function Disclosure({ name, value, spokenValue, swatch, open, onPress }: Disclos
   );
 }
 
+interface ReadingProps {
+  /** What the value is, for the ear: `Start time`. The visible label is the row's. */
+  name: string;
+  value: string;
+  /** What is announced in place of `value`, as on `Disclosure`. */
+  spokenValue?: string;
+  swatch?: string;
+  variant?: 'body' | 'heading';
+}
+
+/**
+ * A value on a read-only event (#327): `Disclosure`'s row with the control taken out.
+ *
+ * Drawn in ink rather than the cord, and with no role, because it does nothing. It keeps the
+ * 44dp row so the record has the editor's rhythm, and it wraps rather than truncating: with no
+ * picker to open, the row is the only place the whole value can be read (FR-4).
+ */
+function Reading({ name, value, spokenValue, swatch, variant = 'body' }: ReadingProps) {
+  return (
+    <View
+      accessible
+      accessibilityLabel={name + ', ' + (spokenValue ?? value)}
+      style={[styles.disclosure, swatch === undefined ? null : styles.withSwatch]}
+    >
+      {swatch === undefined ? null : <View style={[styles.swatch, { backgroundColor: swatch }]} />}
+      <Text variant={variant} numeric={variant === 'body'} style={styles.reading}>
+        {value}
+      </Text>
+    </View>
+  );
+}
+
 /** Exported for the caller that opens a new draft and wants the same default the sheet assumes. */
 export { DEFAULT_DURATION_MINUTES };
 
@@ -997,6 +1127,9 @@ const styles = StyleSheet.create({
   },
   // The size `EventColourList` draws the calendar's colour at: a line of body type, not a target.
   swatch: { width: 14, height: 14, borderRadius: radius.pill },
+  // Beside a swatch the row is a flex row, and a long calendar name wraps rather than running
+  // off the sheet.
+  reading: { flexShrink: 1 },
   deleteSlot: { marginRight: 'auto' },
   note: { paddingTop: spacing.sm },
 });
