@@ -56,13 +56,7 @@ both fixed in code 2026-09-25, open until an iOS build confirms them — and #29
 **Builds.** Android `development` build **`c472057c`** (2026-09-19, at `eb5791d`) — dev client,
 JS from Metro, so a reload picks up `main`. **Installed on `kairos-pixel-7` only. The phone still
 has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
-'ExpoDocumentPicker'` — install `c472057c` before using it.** iOS: **build 15** (`594d4e24`,
-2026-09-24, at `910b399`) is on TestFlight and installed. Its `EXPO_PUBLIC_API_URL` is
-`https://imply-theater-phonebook.ngrok-free.dev`, a static ngrok domain in front of the laptop's
-`services/api` on `127.0.0.1:3001`, so its Accounts, sync and ICS work **only while the API
-(with all its env vars, in the same window) and `ngrok http --url=<domain> 3001` both run on the
-laptop**. The free plan shows ngrok's warning page on the OAuth return — tap **Visit Site**.
-Production hosting for the API: **Railway** (owner, 2026-09-27, #318; SSD §6.2), one always-on instance from `services/api/Dockerfile`; setup, variables and restart in `infra/README.md`. iOS build 16 waits for it.
+'ExpoDocumentPicker'` — install `c472057c` before using it.** iOS: **build 16** (EAS `a3860f61`, 2026-09-27, at `3748d36`) is building, with auto-submit to TestFlight; build 15 points at the retired ngrok tunnel and no longer reaches an API. **The API runs on Railway** (owner, 2026-09-27, #318; SSD §6.2) at `https://kairosapi-production-2a59.up.railway.app`: one always-on instance from `services/api/Dockerfile`, the sync loop running, `/health` `database: ok` (`degraded` only for the undeployed solver). EAS `production`'s `EXPO_PUBLIC_API_URL` points there. Setup, variables and restart are in `infra/README.md`. **The laptop API and ngrok are retired** — don't run them with the service-role key, or two sync loops run. **The token key was rotated** (the old one was lost), so every connected account must be reconnected once.
 
 ---
 
@@ -80,8 +74,8 @@ Production hosting for the API: **Railway** (owner, 2026-09-27, #318; SSD §6.2)
 
 **Client (Dev A)**
 
-1. **iOS build 16 — waits for #318's host** (owner, 2026-09-27), so it is cut with
-   `EXPO_PUBLIC_API_URL` pointing at the hosted API rather than ngrok. Then verify #297 (export → share sheet → save to Files) and #298 (Connect iCloud
+1. **iOS build 16 is building** against the Railway API (#318). Reconnect Google, Outlook and
+   iCloud in it (the token key was rotated), then verify #297 (export → share sheet → save to Files) and #298 (Connect iCloud
    with a valid password → `Connecting…` and the notice until the sheet closes) on the iPhone,
    then close both. #297's fix is `Sheet`'s new `onClosed`; #298's is `ICloudSheet`'s busy state,
    shaped through Impeccable. **Done before the build** (2026-09-27): #322 (an import counts
@@ -127,11 +121,11 @@ the phone receives tells them apart. Revisit only if a user trips on it.
 3. **#318: an always-on API with the sync loop, before the soak can start.** Nothing syncs
    without `Sync now` unless `SUPABASE_SERVICE_ROLE_KEY` is set (then `startSyncLoop`, every
    30 s), and the laptop's API has run without it. The 60 s exit can't be timed and a two-week
-   soak can't run on a laptop that sleeps. **Decided (owner, 2026-09-27): Railway**, not the laptop, and
-   **#318 is taken by Dev A (the owner)**. The Dockerfile and `railway.json` are in
-   `services/api` (built and smoke-run locally); what remains is the Railway service, its
-   variables, the Google and Azure redirect URIs on its domain, the laptop API losing its
-   service-role key, and timing an edit each way on each provider. iOS build 16 waits for it.
+   soak can't run on a laptop that sleeps. **Railway is live (owner, 2026-09-27; #318 taken by Dev A,
+   the owner)**: sync loop started, `database: ok`, both OAuth redirects on the Railway domain
+   (and added at Google and Azure). Left: publish the Google OAuth app out of Testing (its refresh
+   tokens expire in 7 days, mid-soak), reconnect the three accounts in build 16, and time an edit
+   each way on each provider — then the soak starts.
 
 **Things Dev A picks up from Dev B's P3 work.** Done, test-only: the `reauth_required` branch
 in `causeOf` (#257), and **connecting iCloud and Outlook from Accounts** (#158's client half):
