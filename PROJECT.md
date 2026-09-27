@@ -62,7 +62,7 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
 `services/api` on `127.0.0.1:3001`, so its Accounts, sync and ICS work **only while the API
 (with all its env vars, in the same window) and `ngrok http --url=<domain> 3001` both run on the
 laptop**. The free plan shows ngrok's warning page on the OAuth return — tap **Visit Site**.
-Production hosting for the API: **a container host** (owner, 2026-09-27, #318; SSD §6.2) — provider not yet picked. iOS build 16 waits for it.
+Production hosting for the API: **Railway** (owner, 2026-09-27, #318; SSD §6.2), one always-on instance from `services/api/Dockerfile`; setup, variables and restart in `infra/README.md`. iOS build 16 waits for it.
 
 ---
 
@@ -127,10 +127,11 @@ the phone receives tells them apart. Revisit only if a user trips on it.
 3. **#318: an always-on API with the sync loop, before the soak can start.** Nothing syncs
    without `Sync now` unless `SUPABASE_SERVICE_ROLE_KEY` is set (then `startSyncLoop`, every
    30 s), and the laptop's API has run without it. The 60 s exit can't be timed and a two-week
-   soak can't run on a laptop that sleeps. **Decided (owner, 2026-09-27): a container host**, not the
-   laptop. One always-on instance, never two (the loop has no lock) and never scale-to-zero; a
-   Dockerfile for `services/api`; the service-role key only there; Google and Azure redirect URIs
-   moved to its domain. Then time an edit each way on each provider. iOS build 16 waits for it.
+   soak can't run on a laptop that sleeps. **Decided (owner, 2026-09-27): Railway**, not the laptop, and
+   **#318 is taken by Dev A (the owner)**. The Dockerfile and `railway.json` are in
+   `services/api` (built and smoke-run locally); what remains is the Railway service, its
+   variables, the Google and Azure redirect URIs on its domain, the laptop API losing its
+   service-role key, and timing an edit each way on each provider. iOS build 16 waits for it.
 
 **Things Dev A picks up from Dev B's P3 work.** Done, test-only: the `reauth_required` branch
 in `causeOf` (#257), and **connecting iCloud and Outlook from Accounts** (#158's client half):
