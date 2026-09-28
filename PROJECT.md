@@ -26,9 +26,9 @@ run past one real school or club before the phase closes.
 the testing sufficient. The merged calendar and the 60 s propagation were met on build 16 against
 Railway, no `Sync now` (Google 10 s in / 15 s out, Outlook 6 s / 29 s, iCloud 11 s / 18 s). **A
 duplicate or lost event found in use now comes ahead of P4 work** in its stream — event identity
-(ADR-009) first. P3's still-open issues carry into P4: **#352** (Dev A; a phone check) and
-**#357** (COUNTER, split from #161: verify live, then the client UI). #318 and #161 closed and
-#335 merged 2026-09-28, all taken by the owner.
+(ADR-009) first. P3's one open issue carries into P4: **#357** (COUNTER, split from #161: verify
+live, then the client UI). #318 and #161 closed, #335 merged and #352 closed for now,
+2026-09-28, all by the owner.
 
 **Migrations.** Everything through **`0012` is applied live**. **`0012` (#285 tombstones, #161's
 COUNTER columns; ADR-015, PR #314, signed by all three) went live 2026-09-26 (owner)**, and the
@@ -88,10 +88,9 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    docked plane, every reading ends in a chevron, chosen is a ring (one answer) or a ticked square
    (a set) — `ChoiceMark` — and Repeat offers **Yearly**. Wheels and the scope question keep the
    plane. Checked on the emulator; reaches a phone with P4's first build.
-   **#352, open:** an `.ics` import's events didn't appear on build 16 until Kairos was
-   force-quit (data was right; the emulator drew them). **Not** a general background problem: a
-   Google edit after a minute in the background arrived within 60 s (owner, 2026-09-28). What
-   differed: a server-side import into a calendar made minutes earlier. Next check is on the issue.
+   **#352, closed for now, not fixed** (owner, 2026-09-28): once on build 16, an `.ics` import's
+   events didn't appear until Kairos was force-quit. No cause found in the code, and not a
+   general background problem. **Reopen if it recurs** and run the check on the issue first.
 2. **P4's client work** (SSD §10): Schedule Job creation wizard, constraint editor, solution
    comparison view, publishing flow. Not yet broken into issues; the look goes through Impeccable.
 
