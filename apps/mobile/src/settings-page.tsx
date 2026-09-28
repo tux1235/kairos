@@ -1,5 +1,6 @@
 /**
  * The frame every Settings screen shares: the header, the scrolling list, and the row styles.
+ * The Schedule tab (#362) stands in the same frame, without the way back.
  *
  * **The header is the board header, one level down.** A title closed by the 2dp `borderStrong`
  * rule, and on a section screen the way back above it — a quiet `Settings` with the chevron
@@ -9,7 +10,7 @@
  * The sheets a screen opens are passed as `sheets` rather than children, so they sit outside the
  * scroll and rise over the whole screen, header included, the way they did on the single screen.
  */
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -23,9 +24,23 @@ export interface SettingsPageProps {
   back?: boolean;
   children: ReactNode;
   sheets?: ReactNode;
+  /** The list, for a screen that brings a row into view itself: Schedule's first conflict (#362). */
+  scrollRef?: RefObject<ScrollView | null>;
+  /**
+   * Pinned under the list and closed above by the 2dp rule, the way a sheet's footer is: the
+   * screen's one action, which must not sit below a list that can run to 200 rows (#362).
+   */
+  footer?: ReactNode;
 }
 
-export function SettingsPage({ title, back = false, children, sheets }: SettingsPageProps) {
+export function SettingsPage({
+  title,
+  back = false,
+  children,
+  sheets,
+  scrollRef,
+  footer,
+}: SettingsPageProps) {
   const colour = useColour();
   const insets = useSafeAreaInsets();
 
@@ -54,7 +69,12 @@ export function SettingsPage({ title, back = false, children, sheets }: Settings
       </View>
       {/* The list scrolls. A section clears a 780dp phone today and does not at the top of the
           OS font scale, and Dynamic Type is a commitment rather than a best effort. */}
-      <ScrollView contentContainerStyle={settingsStyles.content}>{children}</ScrollView>
+      <ScrollView ref={scrollRef} contentContainerStyle={settingsStyles.content}>
+        {children}
+      </ScrollView>
+      {footer === undefined ? null : (
+        <View style={[styles.footer, { borderTopColor: colour.borderStrong }]}>{footer}</View>
+      )}
       {sheets}
     </View>
   );
@@ -109,4 +129,9 @@ const styles = StyleSheet.create({
   },
   // Left-aligned and sized to its word, the way the board's back-up control is.
   backRow: { flexDirection: 'row' },
+  footer: {
+    borderTopWidth: 2,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+  },
 });

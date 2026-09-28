@@ -10,6 +10,14 @@ export interface LinkListItem {
   /** Where that place stands right now: `Monday · 09:00 – 17:00`. */
   reading: string;
   onPress: () => void;
+  /** Identifies the row when labels can repeat — two sessions may share a name (#362). */
+  key?: string;
+  /**
+   * What is wrong with the thing the row leads to, in a sentence (#362): a Schedule Job check's
+   * conflict on its session or room. Drawn in `danger` under the reading and spoken with it, so
+   * the ink is never the only channel.
+   */
+  problem?: string;
 }
 
 export interface LinkListProps {
@@ -19,7 +27,7 @@ export interface LinkListProps {
 }
 
 /**
- * A list of places to go: Settings' index.
+ * A list of places to go: Settings' index, and a Schedule Job's sessions and rooms (#362).
  *
  * **It has to look like somewhere to press into, and the first index did not** (owner,
  * 2026-09-16). It set each section as a `Field` — a caps name over a reading in the cord — which is
@@ -47,9 +55,9 @@ export function LinkList({ label, items }: LinkListProps) {
     >
       {items.map((item, index) => (
         <Pressable
-          key={item.label}
+          key={item.key ?? item.label}
           accessibilityRole="button"
-          accessibilityLabel={`${item.label}, ${item.reading}`}
+          accessibilityLabel={[item.label, item.reading, item.problem].filter(Boolean).join(', ')}
           onPress={item.onPress}
           style={({ pressed }) => [
             styles.row,
@@ -62,6 +70,11 @@ export function LinkList({ label, items }: LinkListProps) {
             <Text variant="body" tone="muted" numeric>
               {item.reading}
             </Text>
+            {item.problem === undefined ? null : (
+              <Text variant="body" tone="danger">
+                {item.problem}
+              </Text>
+            )}
           </View>
           <View style={styles.arm}>
             <Chevron direction="next" ink={colour.textMuted} />

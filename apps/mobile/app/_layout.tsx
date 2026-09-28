@@ -141,6 +141,9 @@ function Shell() {
         }}
       >
         <Tabs.Screen name="index" options={{ title: 'Calendar' }} />
+        {/* Between the calendar and Settings (owner, 2026-09-28): a Schedule Job is the product's
+            second task, and Settings stays last, where a person comes looking for it (#362). */}
+        <Tabs.Screen name="schedule" options={{ title: 'Schedule' }} />
         <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
         {/* Search is a destination of the calendar tab, not a third tab: it is reached from the
             board's own title row and returns there. `href: null` is what registers the route

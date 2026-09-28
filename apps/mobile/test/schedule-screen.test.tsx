@@ -1,0 +1,248 @@
+// @vitest-environment jsdom
+/**
+ * The Schedule tab (#362, D-1): a job described on one form and checked through
+ * `POST /v1/schedule-jobs/validate`, each conflict drawn on the row it concerns.
+ *
+ * What the request holds is `schedule-job.test.ts`; this is what the coordinator sees.
+ */
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { SolveRequest, ValidateResult } from '@kairos/contracts';
+import ScheduleScreen from '../app/schedule';
+import { renderScreen } from './screen';
+
+const API_URL = 'http://api.test';
+const USER = { id: 'user-1', email: 'tomas@school.example' };
+
+function fakeSupabase(signedIn: boolean): SupabaseClient {
+  const session = signedIn
+    ? { access_token: 'token-1', refresh_token: 'r', expires_at: 1, user: USER }
+    : null;
+  return {
+    auth: {
+      onAuthStateChange(callback: (event: string, next: typeof session) => void) {
+        callback('INITIAL_SESSION', session);
+        return { data: { subscription: { unsubscribe: () => {} } } };
+      },
+      startAutoRefresh: async () => {},
+      stopAutoRefresh: async () => {},
+      getSession: async () => ({ data: { session }, error: null }),
+    },
+    from: () => ({ upsert: async () => ({ error: null }) }),
+    rpc: async () => ({ data: false, error: null }),
+  } as unknown as SupabaseClient;
+}
+
+/** `services/api`: sign-in's reads, and the validate endpoint answering `server.answer`. */
+const server = {
+  status: 200,
+  answer: { feasible: true, conflicts: [] } as ValidateResult,
+  sent: [] as SolveRequest[],
+};
+
+beforeEach(() => {
+  process.env.EXPO_PUBLIC_API_URL = API_URL;
+  server.status = 200;
+  server.answer = { feasible: true, conflicts: [] };
+  server.sent = [];
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/v1/schedule-jobs/validate')) {
+        server.sent.push(JSON.parse(init?.body as string) as SolveRequest);
+        return Response.json(server.answer, { status: server.status });
+      }
+      // The accounts the shell reads for every screen since #250.
+      if (url.endsWith('/v1/connections')) return Response.json({ data: [] });
+      return Response.json({ data: { ...USER, display_name: null, home_tz: 'UTC', tier: 'free' } });
+    }),
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  delete process.env.EXPO_PUBLIC_API_URL;
+});
+
+async function renderSchedule(signedIn = true) {
+  renderScreen(
+    <ScheduleScreen />,
+    390,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    false,
+    fakeSupabase(signedIn),
+  );
+  await act(async () => {});
+}
+
+function type(label: string, value: string) {
+  fireEvent.change(screen.getByLabelText(label), { target: { value } });
+}
+
+function addSession(name: string, minutes: string, people: string, roomKind = '') {
+  fireEvent.click(screen.getByRole('button', { name: 'Add a session' }));
+  type('Name', name);
+  type('Minutes', minutes);
+  type('Room kind', roomKind);
+  type('People, one name per line', people);
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+}
+
+function addRoom(name: string, kind: string, seats: string) {
+  fireEvent.click(screen.getByRole('button', { name: 'Add a room' }));
+  type('Name', name);
+  type('Kind', kind);
+  type('Seats', seats);
+  fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+}
+
+/** The issue's manual check: 2 sessions, 3 people, 1 room. */
+function buildSmallJob() {
+  addSession('Maths', '120', 'Ana\nBen', 'Exam hall');
+  addSession('Physics', '90', 'Ben\nCleo');
+  addRoom('Hall A', 'Exam hall', '60');
+}
+
+const checkButton = () => screen.getByRole('button', { name: /Check the job|Checking/ });
+
+describe('the Schedule tab', () => {
+  it('holds Check until there is a session to check', async () => {
+    await renderSchedule();
+    expect(checkButton().getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByText('Add a session to check the job.')).toBeTruthy();
+  });
+
+  it('lists each session and room with what it holds', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    expect(
+      screen.getByRole('button', { name: 'Maths, 120 min · 2 people · Exam hall' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Physics, 90 min · 2 people' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Hall A, Exam hall · 60 seats' })).toBeTruthy();
+  });
+
+  it('reads the pasted lists into one roster, each person once with their sessions', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    expect(screen.getByText('3 people across 2 sessions')).toBeTruthy();
+    expect(screen.getByLabelText('Ben, 2 sessions')).toBeTruthy();
+    expect(screen.getByLabelText('Cleo, 1 session')).toBeTruthy();
+  });
+
+  it('checks a job that fits and says it is feasible', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    fireEvent.click(checkButton());
+
+    expect(await screen.findByText(/^Feasible/)).toBeTruthy();
+    expect(server.sent).toHaveLength(1);
+    const [request] = server.sent;
+    expect(request!.sessions.map((session) => session.participants)).toEqual([
+      ['p1', 'p2'],
+      ['p2', 'p3'],
+    ]);
+    expect(request!.resources).toEqual([{ id: 'r3', class: 'Exam hall', capacity: 60 }]);
+    expect(request!.horizon.tz).toBe('Europe/Zagreb');
+  });
+
+  it('draws a conflict on the session it concerns, and counts it on the section', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    server.answer = {
+      feasible: false,
+      conflicts: [
+        {
+          code: 'session_outside_horizon',
+          message: 'Session s1 has a window outside the horizon',
+          subject_id: 's1',
+        },
+      ],
+    };
+    fireEvent.click(checkButton());
+
+    expect(await screen.findByText('Not feasible: 1 to fix, marked in the list.')).toBeTruthy();
+    expect(
+      screen.getByRole('button', {
+        name: 'Maths, 120 min · 2 people · Exam hall, Doesn’t fit between the first and last day.',
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText('1 to fix')).toBeTruthy();
+    // The solver's own words are for logs, not for the coordinator.
+    expect(screen.queryByText(/has a window outside the horizon/)).toBeNull();
+  });
+
+  it('marks what cannot be sent without asking the server', async () => {
+    await renderSchedule();
+    addSession('Maths', '', 'Ana');
+    fireEvent.click(checkButton());
+
+    expect(await screen.findByText('1 to fix before it can be checked.')).toBeTruthy();
+    expect(screen.getByText('Give it a length in whole minutes.')).toBeTruthy();
+    expect(server.sent).toHaveLength(0);
+  });
+
+  it('says that Kairos, not the coordinator, got it wrong when the solver cannot read the job', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    server.answer = {
+      feasible: false,
+      conflicts: [{ code: 'schema_invalid', message: 'sessions/0: bad' }],
+    };
+    fireEvent.click(checkButton());
+    expect(
+      await screen.findByText(
+        'Kairos sent the solver a job it couldn’t read. That is our mistake.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('clears the answer once the job changes, since it described the job as it was', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    fireEvent.click(checkButton());
+    await screen.findByText(/^Feasible/);
+
+    addSession('Chemistry', '60', 'Ana');
+    expect(screen.queryByText(/^Feasible/)).toBeNull();
+  });
+
+  it('asks a signed-out coordinator to sign in, and sends nothing', async () => {
+    await renderSchedule(false);
+    buildSmallJob();
+    fireEvent.click(checkButton());
+    expect(await screen.findByText(/Sign in to check a job/)).toBeTruthy();
+    expect(server.sent).toHaveLength(0);
+  });
+
+  it('says when the solver cannot be reached, and checks again', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    server.status = 502;
+    fireEvent.click(checkButton());
+    expect(await screen.findByText(/Couldn’t reach the solver/)).toBeTruthy();
+
+    server.status = 200;
+    fireEvent.click(checkButton());
+    await waitFor(() => expect(screen.getByText(/^Feasible/)).toBeTruthy());
+  });
+
+  it('edits and deletes a session from its row', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    fireEvent.click(screen.getByRole('button', { name: /^Physics,/ }));
+    type('Minutes', '45');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(screen.getByRole('button', { name: 'Physics, 45 min · 2 people' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Physics,/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.queryByRole('button', { name: /^Physics,/ })).toBeNull();
+    expect(screen.getByText('2 people across 1 session')).toBeTruthy();
+  });
+});

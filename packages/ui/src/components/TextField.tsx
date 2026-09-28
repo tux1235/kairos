@@ -24,8 +24,12 @@ export interface TextFieldProps {
    * `password` and `new-password` are the same field to the reader and different ones to the
    * phone's password manager, which offers a saved password for the first and a generated one for
    * the second. Both are hidden unless `revealed`.
+   *
+   * `number` is a whole number on the number pad. `names` is people's names, one per line (#362):
+   * each word capitalised and nothing corrected, because a phone "fixing" `Kovač` is a different
+   * person to the solver.
    */
-  kind?: 'text' | 'email' | 'password' | 'new-password';
+  kind?: 'text' | 'email' | 'password' | 'new-password' | 'number' | 'names';
   /** Shows a password field's characters. Ignored by every other kind. */
   revealed?: boolean;
   /**
@@ -81,7 +85,7 @@ export function TextField({
       selectionColor={colour.accent}
       cursorColor={colour.accent}
       keyboardType={KEYBOARD[kind]}
-      autoCapitalize={kind === 'text' ? 'sentences' : 'none'}
+      autoCapitalize={kind === 'text' ? 'sentences' : kind === 'names' ? 'words' : 'none'}
       autoCorrect={kind === 'text'}
       autoComplete={AUTOCOMPLETE[kind]}
       secureTextEntry={(kind === 'password' || kind === 'new-password') && !revealed}
@@ -114,6 +118,8 @@ const KEYBOARD = {
   email: 'email-address',
   password: 'default',
   'new-password': 'default',
+  number: 'number-pad',
+  names: 'default',
 } as const;
 
 const AUTOCOMPLETE = {
@@ -121,6 +127,8 @@ const AUTOCOMPLETE = {
   email: 'email',
   password: 'current-password',
   'new-password': 'new-password',
+  number: 'off',
+  names: 'off',
 } as const;
 
 const styles = StyleSheet.create({

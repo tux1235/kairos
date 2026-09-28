@@ -1049,7 +1049,7 @@ export function EventEditor({
   );
 }
 
-interface PickerPlaneProps {
+export interface PickerPlaneProps {
   /** What the picker sets: `Start time`. The same name its reading and its rows carry. */
   title: string;
   onDone: () => void;
@@ -1062,7 +1062,8 @@ interface PickerPlaneProps {
 }
 
 /**
- * The head of the docked picker plane: what is being set, and the way out of it.
+ * The head of the docked picker plane: what is being set, and the way out of it. Exported for
+ * `SessionSheet` (#362), whose window is set on the same plane.
  *
  * The **title is the reason the plane can be docked at all.** A wheel inside its own row is
  * named by the row above it; a wheel at the foot of the sheet has scrolled away from that row,
@@ -1076,7 +1077,7 @@ interface PickerPlaneProps {
  * three: the reading that opened it closes it again, the system Back button closes it, and this
  * is here for anyone who reaches neither.
  */
-function PickerPlane({ title, onDone, doneLabel = 'Done', children }: PickerPlaneProps) {
+export function PickerPlane({ title, onDone, doneLabel = 'Done', children }: PickerPlaneProps) {
   return (
     <>
       <View style={styles.planeHead}>
@@ -1090,7 +1091,7 @@ function PickerPlane({ title, onDone, doneLabel = 'Done', children }: PickerPlan
   );
 }
 
-interface DisclosureProps {
+export interface DisclosureProps {
   /** What the picker sets, for the accessible name: `Start time`. */
   name: string;
   /** The reading itself, which is also the visible label. */
@@ -1114,6 +1115,7 @@ interface DisclosureProps {
 
 /**
  * A reading that opens what sets it: a wheel on the docked plane, or a choice list under the row.
+ * Exported for the Schedule Job's date rows and `SessionSheet` (#362).
  *
  * The reading is drawn in the cord **whether or not it is open**: a value that only turns blue
  * once you have found it is a control nobody knows is there, which is what the first build of
@@ -1126,7 +1128,7 @@ interface DisclosureProps {
  * Open is then carried by the chevron's turn, by weight, and by `expanded` for a screen reader —
  * none of them colour on its own (NFR-6).
  */
-function Disclosure({ name, value, spokenValue, swatch, open, onPress }: DisclosureProps) {
+export function Disclosure({ name, value, spokenValue, swatch, open, onPress }: DisclosureProps) {
   const colour = useColour();
   return (
     <Pressable
