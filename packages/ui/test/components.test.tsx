@@ -89,6 +89,20 @@ describe('Button', () => {
     expect(height).toBeGreaterThanOrEqual(44);
   });
 
+  it('keeps its label on one line, with or without a leading arm (#343, #344)', () => {
+    // At 1.3× on Android a label measured a hair narrow wrapped its last glyph out of sight:
+    // View read `WEE`, and Up read `WEEK OF JAN` without its date. One line cannot wrap.
+    renderBoard(
+      <>
+        <Button label="Week" variant="quiet" onPress={() => {}} />
+        <Button label="week of 4 Jan" leading="previous" variant="quiet" onPress={() => {}} />
+      </>,
+    );
+
+    expect(getComputedStyle(screen.getByText('Week')).whiteSpace).toBe('nowrap');
+    expect(getComputedStyle(screen.getByText('week of 4 Jan')).whiteSpace).toBe('nowrap');
+  });
+
   it('calls onPress when pressed', () => {
     const onPress = vi.fn();
     renderBoard(<Button label="Today" onPress={onPress} />);
