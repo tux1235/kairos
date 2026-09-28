@@ -92,7 +92,7 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    **#352, open — confirm on the iPhone during the soak:** an `.ics` import's events didn't appear
    on build 16 until Kairos was force-quit (data was right; the emulator drew them). Likely cause:
    the import's Files picker backgrounds the app, iOS leaves the sync WebSocket half-open, and
-   nothing reconnects on return to the foreground — which would hold back *any* server change
+   nothing reconnects on return to the foreground — which would hold back _any_ server change
    (a Google edit) after backgrounding. The issue has a four-step repro.
 2. **P4's client work**, once P3's exit (Dev B's #318 and soak) is met.
 
