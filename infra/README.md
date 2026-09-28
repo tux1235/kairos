@@ -1,4 +1,4 @@
-# infra — [Dev B]
+# infra — [Dev B; Railway is Dev A's, ADR-017]
 
 Infrastructure as code, CI configuration and environments.
 
@@ -7,7 +7,7 @@ Infrastructure as code, CI configuration and environments.
 - `docker-compose.yml` — local Postgres 16, unused by `pnpm dev` but ready for P1 migration work.
 - CI lives in `.github/workflows/ci.yml` (also Dev B's).
 
-## The API on Railway (#318)
+## The API on Railway (#318) — [Dev A, ADR-017]
 
 `services/api` runs on Railway from `services/api/Dockerfile` (built from the repository root) and
 `services/api/railway.json`. Every push to `main` that touches the API or a package it uses

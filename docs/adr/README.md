@@ -24,6 +24,7 @@ part of the record.
 | [014](ADR-014-fr10-needs-the-network.md)        | ICS import, export and feeds are exempt from NFR-2    | Accepted |
 | [015](ADR-015-provider-tombstones.md)           | A local delete reaches the provider via a tombstone   | Accepted |
 | [016](ADR-016-p3-closes-without-the-soak.md)    | P3 closes without its two-week soak; P4 opens         | Accepted |
+| [017](ADR-017-railway-is-dev-a.md)              | Railway is Dev A's                                    | Accepted |
 
 ## Writing one
 

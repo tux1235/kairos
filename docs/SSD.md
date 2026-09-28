@@ -336,10 +336,12 @@ Splitting a three-person team by feature ("you do exams, I do reminders") guaran
 
 | | **Dev A — Client & Experience** | **Dev B — Platform & Data** | **Dev C — Scheduling Intelligence** |
 |---|---|---|---|
-| **Owns** | `apps/mobile`, `apps/web`, `packages/ui`, native modules | `services/api`, `services/integrations`, `packages/db`, `infra`, auth, billing | `services/solver`, `packages/core`, `packages/contracts` |
+| **Owns** | `apps/mobile`, `apps/web`, `packages/ui`, native modules, Railway hosting | `services/api`, `services/integrations`, `packages/db`, `infra` (except Railway), auth, billing | `services/solver`, `packages/core`, `packages/contracts` |
 | **Delivers** | All calendar views, event editor, navigation, design system, widgets, Live Activity, notifications, accessibility, offline UX states | Postgres schema & migrations, RLS policies, sync configuration, Google/Microsoft/CalDAV integration, ICS import/export & feeds, invitations, payments, CI/CD, observability | Recurrence engine, time-zone maths, conflict detection, availability algebra, OR-Tools solver service, explanation generation, natural-language parser, benchmark harness |
 | **Primary skills** | TypeScript, React Native, UI craft, some Swift/Kotlin | TypeScript, SQL, OAuth, infrastructure | TypeScript + Python, algorithms, optimisation |
 | **Does not touch** | DB migrations, solver internals | View components, solver internals | UI components, infrastructure |
+
+*(Amended 2026-09-28, ADR-017: Railway — the hosted services, their variables and deploys, each service's `railway.json` — moved from Dev B to Dev A, who set it up. The rest of `infra` stays Dev B's.)*
 
 ### 7.3 Contracts before code
 
