@@ -1,0 +1,273 @@
+/**
+ * The Schedule Job wizard's logic (#362, D-1): the coordinator's draft becomes a `SolveRequest`
+ * (`packages/contracts/solver.schema.json`), which `POST /v1/schedule-jobs/validate` checks.
+ *
+ * **The builder refuses only what the contract would reject.** Everything the contract accepts
+ * but the solver would not — a window outside the dates, a room kind nobody supplied, a last day
+ * before the first — is emitted as it is, so `/validate` reports it. The rules live in the solver
+ * (SSD §6.5); a second copy here is how the two drift apart.
+ *
+ * **Every time is a wall-clock time in the job's own zone**, resolved to a UTC instant here and
+ * never sent naive (SSD §6.4). The dates run from midnight of the first day to midnight after the
+ * last, so a job that crosses a clock change is an hour longer or shorter than whole days.
+ *
+ * **Ids are the draft's own keys**, not the names people type: two sessions may share a name, and
+ * a conflict's `subject_id` has to lead back to exactly one row.
+ *
+ * No constraints are declared. The solver always keeps people and rooms from being double-booked
+ * and sessions inside their windows; the rest is the constraint editor's (#363).
+ */
+import {
+  civilAt,
+  civilDayNumber,
+  offsetMsAt,
+  parseNaiveLocal,
+  zonedToInstant,
+  type ZonedFields,
+} from '@kairos/core';
+import type {
+  Conflict,
+  ConflictCode,
+  Objective,
+  Session,
+  SolveRequest,
+  ValidateResult,
+} from '@kairos/contracts';
+import { apiFetch } from './auth/api';
+
+export interface SessionDraft {
+  key: string;
+  name: string;
+  durationMin: number;
+  participantKeys: string[];
+  /** Matched against a room's `kind`. Blank means the session needs no room. */
+  roomKind?: string;
+  /** Naive local date-times (`YYYY-MM-DDTHH:mm`) in the job's zone. */
+  window?: { start: string; end: string };
+}
+
+export interface ParticipantDraft {
+  key: string;
+  name: string;
+}
+
+export interface RoomDraft {
+  key: string;
+  name: string;
+  kind: string;
+  capacity: number;
+}
+
+export interface JobDraft {
+  /** IANA zone every date and time in the draft is read in. */
+  timeZone: string;
+  /** `YYYY-MM-DD`. */
+  firstDay: string;
+  /** `YYYY-MM-DD`, inclusive. */
+  lastDay: string;
+  sessions: SessionDraft[];
+  participants: ParticipantDraft[];
+  rooms: RoomDraft[];
+  objective: Objective;
+}
+
+/** Where the wizard shows something: one of its steps, or the job as a whole. */
+export type WizardStep = 'when' | 'sessions' | 'people' | 'rooms' | 'job';
+
+/** A draft field the contract cannot carry as it stands. `key` names the row, when there is one. */
+export interface DraftProblem {
+  step: WizardStep;
+  key?: string;
+  field: string;
+}
+
+export type BuildResult =
+  { ok: true; request: SolveRequest } | { ok: false; problems: DraftProblem[] };
+
+const CIVIL_DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/** Fields that name a real moment on the calendar — no 30 February, no 25:00. */
+function realFields(fields: ZonedFields): boolean {
+  const asUtc = new Date(
+    Date.UTC(fields.year, fields.month - 1, fields.day, fields.hour, fields.minute),
+  );
+  return (
+    asUtc.getUTCFullYear() === fields.year &&
+    asUtc.getUTCMonth() === fields.month - 1 &&
+    asUtc.getUTCDate() === fields.day &&
+    asUtc.getUTCHours() === fields.hour &&
+    asUtc.getUTCMinutes() === fields.minute
+  );
+}
+
+function parseDay(value: string): ZonedFields | undefined {
+  const match = CIVIL_DAY.exec(value);
+  if (!match) return undefined;
+  const fields = {
+    year: Number(match[1]),
+    month: Number(match[2]),
+    day: Number(match[3]),
+    hour: 0,
+    minute: 0,
+    second: 0,
+  };
+  return realFields(fields) ? fields : undefined;
+}
+
+function parseLocal(value: string): ZonedFields | undefined {
+  try {
+    const fields = parseNaiveLocal(value);
+    return realFields(fields) ? fields : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function knownZone(timeZone: string): boolean {
+  try {
+    offsetMsAt(0, timeZone);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function positiveInteger(value: number): boolean {
+  return Number.isInteger(value) && value > 0;
+}
+
+function instant(fields: ZonedFields, timeZone: string): string {
+  return new Date(zonedToInstant(fields, timeZone)).toISOString();
+}
+
+export function buildSolveRequest(draft: JobDraft): BuildResult {
+  const problems: DraftProblem[] = [];
+  const zoneOk = knownZone(draft.timeZone);
+  if (!zoneOk) problems.push({ step: 'when', field: 'timeZone' });
+
+  const firstDay = parseDay(draft.firstDay);
+  if (firstDay === undefined) problems.push({ step: 'when', field: 'firstDay' });
+  const lastDay = parseDay(draft.lastDay);
+  if (lastDay === undefined) problems.push({ step: 'when', field: 'lastDay' });
+
+  if (draft.sessions.length === 0) problems.push({ step: 'sessions', field: 'sessions' });
+  const sessions: Session[] = [];
+  for (const draftSession of draft.sessions) {
+    if (!positiveInteger(draftSession.durationMin)) {
+      problems.push({ step: 'sessions', key: draftSession.key, field: 'durationMin' });
+    }
+    const session: Session = {
+      id: draftSession.key,
+      duration_min: draftSession.durationMin,
+      participants: draftSession.participantKeys,
+    };
+    const roomKind = draftSession.roomKind?.trim();
+    if (roomKind) session.resource_class = roomKind;
+    if (draftSession.window !== undefined) {
+      const start = parseLocal(draftSession.window.start);
+      const end = parseLocal(draftSession.window.end);
+      if (start === undefined || end === undefined) {
+        problems.push({ step: 'sessions', key: draftSession.key, field: 'window' });
+      } else if (zoneOk) {
+        session.window = {
+          start: instant(start, draft.timeZone),
+          end: instant(end, draft.timeZone),
+        };
+      }
+    }
+    sessions.push(session);
+  }
+
+  for (const room of draft.rooms) {
+    if (!room.kind.trim()) problems.push({ step: 'rooms', key: room.key, field: 'kind' });
+    if (!positiveInteger(room.capacity)) {
+      problems.push({ step: 'rooms', key: room.key, field: 'capacity' });
+    }
+  }
+
+  if (problems.length > 0 || firstDay === undefined || lastDay === undefined) {
+    return { ok: false, problems };
+  }
+
+  const dayAfterLast = civilAt(civilDayNumber(lastDay.year, lastDay.month, lastDay.day) + 1);
+  return {
+    ok: true,
+    request: {
+      horizon: {
+        start: instant(firstDay, draft.timeZone),
+        end: instant({ ...dayAfterLast, hour: 0, minute: 0, second: 0 }, draft.timeZone),
+        tz: draft.timeZone,
+      },
+      sessions,
+      participants: draft.participants.map((participant) => ({ id: participant.key, busy: [] })),
+      resources: draft.rooms.map((room) => ({
+        id: room.key,
+        class: room.kind.trim(),
+        capacity: room.capacity,
+      })),
+      objective: draft.objective,
+    },
+  };
+}
+
+/** A `/validate` conflict, put on the step and row it concerns. */
+export interface PlacedConflict {
+  step: WizardStep;
+  key?: string;
+  code: ConflictCode;
+}
+
+const SESSION_CODES: ReadonlySet<ConflictCode> = new Set([
+  'session_outside_horizon',
+  'session_window_too_short',
+  'unknown_resource',
+]);
+
+/**
+ * Which step each conflict belongs on, in the solver's order. A `subject_id` is a draft key; the
+ * one conflict the solver sends without one that the coordinator can fix is dates that end
+ * before they start. Anything else without a home — a schema failure, an unknown constraint —
+ * is Kairos's own fault, not a step's, and goes on the job as a whole.
+ */
+export function placeConflicts(draft: JobDraft, conflicts: Conflict[]): PlacedConflict[] {
+  const sessionKeys = new Set(draft.sessions.map((session) => session.key));
+  const participantKeys = new Set(draft.participants.map((participant) => participant.key));
+  return conflicts.map(({ code, subject_id: subject }): PlacedConflict => {
+    if (SESSION_CODES.has(code) && subject !== undefined && sessionKeys.has(subject)) {
+      return { step: 'sessions', key: subject, code };
+    }
+    if (code === 'session_outside_horizon' && subject === undefined) {
+      return { step: 'when', code };
+    }
+    if (
+      code === 'participant_fully_busy' &&
+      subject !== undefined &&
+      participantKeys.has(subject)
+    ) {
+      return { step: 'people', key: subject, code };
+    }
+    return { step: 'job', code };
+  });
+}
+
+export type ValidateOutcome =
+  | { ok: true; result: ValidateResult }
+  /** No API in this build. Nothing was asked and nothing is wrong. */
+  | { ok: false; reason: 'unconfigured' }
+  /** The API, or the solver behind it, did not answer. */
+  | { ok: false; reason: 'unavailable' };
+
+export async function validateJob(token: string, request: SolveRequest): Promise<ValidateOutcome> {
+  if (process.env.EXPO_PUBLIC_API_URL === undefined) return { ok: false, reason: 'unconfigured' };
+  try {
+    const response = await apiFetch('/v1/schedule-jobs/validate', token, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(request),
+    });
+    if (!response.ok) return { ok: false, reason: 'unavailable' };
+    return { ok: true, result: (await response.json()) as ValidateResult };
+  } catch {
+    return { ok: false, reason: 'unavailable' };
+  }
+}

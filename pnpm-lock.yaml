@@ -35,6 +35,9 @@ importers:
       '@expo/metro-runtime':
         specifier: ~57.0.14
         version: 57.0.14(@expo/log-box@57.0.4)(expo@57.0.18)(react-dom@19.2.3(react@19.2.3))(react-native@0.86.3(@babel/core@7.29.7)(@react-native/metro-config@0.86.3(@babel/core@7.29.7))(@types/react@19.2.18)(react@19.2.3))(react@19.2.3)
+      '@kairos/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@kairos/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -138,6 +141,12 @@ importers:
       '@types/react':
         specifier: ^19.1.1
         version: 19.2.18
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
+      ajv-formats:
+        specifier: ^3.0.1
+        version: 3.0.1(ajv@8.20.0)
       babel-preset-expo:
         specifier: ~57.0.11
         version: 57.0.11(@babel/core@7.29.7)(@babel/runtime@7.29.7)(expo@57.0.18)(react-refresh@0.14.2)

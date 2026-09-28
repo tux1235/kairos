@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@expo/metro-runtime": "~57.0.14",
+    "@kairos/contracts": "workspace:*",
     "@kairos/core": "workspace:*",
     "@kairos/ui": "workspace:*",
     "@op-engineering/op-sqlite": "^18.2.1",
@@ -52,6 +53,8 @@
     "@testing-library/dom": "^10.4.0",
     "@testing-library/react": "^16.1.0",
     "@types/react": "^19.1.1",
+    "ajv": "^8.20.0",
+    "ajv-formats": "^3.0.1",
     "babel-preset-expo": "~57.0.11",
     "better-sqlite3": "^12.11.1",
     "jsdom": "^25.0.1",
