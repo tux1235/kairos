@@ -35,6 +35,7 @@ import {
   exchangeMicrosoftCode,
   getMicrosoftAccount,
   getMicrosoftAuthUrl,
+  type CalDavCalendar,
   type GoogleOAuthConfig,
   type MicrosoftOAuthConfig,
   type SkippedVevent,
@@ -43,6 +44,7 @@ import type { SolveRequest, ValidateResult } from '@kairos/contracts';
 import {
   discoverMicrosoftCalendars,
   isCredentialFailure,
+  storeCalDavCalendars,
   syncConnection,
   toNewProviderCalendars,
 } from './sync-loop.js';
@@ -535,6 +537,19 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     );
   }
 
+  // #335: a new connection's first sync runs after the answer, not before it. A phone's browser
+  // closes only once it reaches the redirect, and a whole first pull kept it loading; iCloud's
+  // `Connect` waited as long. The connection and its calendars are stored first, and the client
+  // already says its calendars "will appear shortly". A failure here is logged, not answered: the
+  // sweep syncs the connection again within 30 s and sets its status the way it always does.
+  function firstSyncAfterAnswer(route: string, sync: () => Promise<unknown>): void {
+    sync().catch((err) =>
+      app.log.error(
+        `${route}: first sync failed: ${err instanceof Error ? err.message : String(err)}`,
+      ),
+    );
+  }
+
   app.get('/health', async () => {
     const [solver, database] = await Promise.all([
       checkSolver(solverUrl),
@@ -1009,17 +1024,19 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
           toNewProviderCalendars(googleCalendars),
         );
 
-        // The initial full sync (#157's own acceptance criterion), not just the connection row —
-        // a fake bearer-authenticated request object isn't available here, so `home_tz` falls
-        // back to 'UTC' the same way `homeTzFor` does for a missing profile; the interval loop
-        // and the manual `/sync` endpoint both redo this with the real value shortly after.
-        // `discoverCalendars: false` — the calendars were just discovered and mirrored above;
-        // syncing again this same request would only repeat the same Google API call.
+        // The initial full sync (#157's own acceptance criterion), not just the connection row,
+        // after the redirect (#335) — a fake bearer-authenticated request object isn't available
+        // here, so `home_tz` falls back to 'UTC' the same way `homeTzFor` does for a missing
+        // profile; the interval loop and the manual `/sync` endpoint both redo this with the real
+        // value shortly after. `discoverCalendars: false` — the calendars were just discovered and
+        // mirrored above; syncing again would only repeat the same Google API call.
         const eventStore =
           supabaseUrl && supabaseAnonKey
             ? createSupabaseEventStore(supabaseUrl, supabaseAnonKey, accessToken)
             : devStore;
-        await syncOneConnection(connectionStore, connection, eventStore, 'UTC', false);
+        firstSyncAfterAnswer('GET /v1/connections/google/callback', () =>
+          syncOneConnection(connectionStore, connection, eventStore, 'UTC', false),
+        );
 
         return finish('connected', { data: connection });
       } catch (err) {
@@ -1102,7 +1119,9 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
           supabaseUrl && supabaseAnonKey
             ? createSupabaseEventStore(supabaseUrl, supabaseAnonKey, accessToken)
             : devStore;
-        await syncOneConnection(connectionStore, connection, eventStore, 'UTC', false);
+        firstSyncAfterAnswer('GET /v1/connections/microsoft/callback', () =>
+          syncOneConnection(connectionStore, connection, eventStore, 'UTC', false),
+        );
         return finish('connected', { data: connection });
       } catch (err) {
         return finish(
@@ -1147,8 +1166,9 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     }
     const creds = { username: body.username.trim(), password: body.password.trim() };
 
+    let calendars: CalDavCalendar[];
     try {
-      await discoverCalDavCalendars(creds, ICLOUD_CALDAV_URL);
+      calendars = await discoverCalDavCalendars(creds, ICLOUD_CALDAV_URL);
     } catch (err) {
       if (err instanceof CalDavAuthError) {
         return reply
@@ -1173,7 +1193,12 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
         { accessToken: creds.password, refreshToken: '', expiresAt: '9999-12-31T23:59:59.000Z' },
         creds.username,
       );
-      await syncOneConnection(store, connection, eventStore, await homeTzFor(request));
+      // #335: the calendars the password check just found, stored before the answer; the sync
+      // after it has nothing new to discover.
+      await storeCalDavCalendars(store, connection.id, calendars);
+      firstSyncAfterAnswer('POST /v1/connections/caldav', async () =>
+        syncOneConnection(store, connection, eventStore, await homeTzFor(request), false),
+      );
       return reply.code(201).send({ data: connection });
     } catch (err) {
       app.log.error(

@@ -45,6 +45,7 @@ import {
   pushCalendar,
   refreshGoogleAccessToken,
   refreshIcsFeed,
+  type CalDavCalendar,
   type CalDavCredentials,
   type DrainSummary,
   type GoogleOAuthConfig,
@@ -160,7 +161,20 @@ export async function discoverCalDavConnectionCalendars(
   connectionId: string,
   creds: CalDavCredentials,
 ): Promise<void> {
-  const calendars = await discoverCalDavCalendars(creds, ICLOUD_CALDAV_URL);
+  await storeCalDavCalendars(
+    store,
+    connectionId,
+    await discoverCalDavCalendars(creds, ICLOUD_CALDAV_URL),
+  );
+}
+
+/** #335: mirrors calendars already discovered — the connect route has them from checking the
+ * password, and stores them before answering rather than discovering a second time. */
+export async function storeCalDavCalendars(
+  store: ConnectionStore,
+  connectionId: string,
+  calendars: CalDavCalendar[],
+): Promise<void> {
   await store.upsertProviderCalendars(
     connectionId,
     calendars.map((calendar) => ({
