@@ -1322,6 +1322,34 @@ three clauses: quiet hours has no answer yet to what an alert inside the window 
 alerts need a geocoder and a background-location permission, and a daily agenda push needs its
 text worked out at the moment it fires, which a local notification cannot do.
 
+### The Schedule tab (#362)
+
+A third bar destination, **Calendar · Schedule · Settings** (owner, 2026-09-28): a Schedule Job is
+the product's second task, and Settings stays last. It stands in the Settings screen's frame — the
+board header closed by the 2dp rule, no way back — and is **one scrolling form of four ruled
+sections: When, Sessions, Rooms, People** (shaped through Impeccable, 2026-09-28).
+
+- **A section is named in `heading`, with what it holds beside it in muted body** (`People 200
+people across 25 sessions`). What is wrong in it is said in words, `2 to fix`, in `danger`.
+- **Sessions and rooms are `LinkList` rows** opening `SessionSheet` and `RoomSheet`. A row's
+  conflict is a sentence in `danger` under its reading, spoken with the row, so the ink is never
+  the only channel. Two sessions may share a name, so a row is keyed by the job's own key.
+- **When's dates open their wheel under the row**, not on a docked plane: the plane exists because
+  a sheet cannot grow, and a scrolling screen can. The zone is a plain reading — there is no zone
+  picker to offer, so the job is the home zone's.
+- **People are pasted per session**, one name per line, in a `TextField` of kind `names` (words
+  capitalised, nothing corrected — a corrected name is a different person). The People section is
+  the roster that reads as, once each with its session count, and it is last because it is the
+  longest and the only derived one.
+- **Check is pinned**, in a strip under the list closed by the 2dp rule, beside one sentence
+  saying what the last check found. It was shaped at the foot of the form; at 200 students that
+  put it behind 200 rows. A failure is that sentence in `danger`, and the rows say what and where;
+  after a failed check the list is brought to the first one. Any edit clears the answer, because
+  it described the job as it was.
+- **`SessionSheet`'s window is one day and the hours on it**, set on the docked plane with the
+  editor's own `Disclosure` and `PickerPlane`. Minutes and seats are a `TextField` of kind
+  `number`.
+
 ## Do's and Don'ts
 
 ### Do:

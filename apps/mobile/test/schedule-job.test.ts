@@ -5,7 +5,14 @@ import type { Options } from 'ajv';
 import ajvFormatsModule from 'ajv-formats';
 import type { FormatsPlugin } from 'ajv-formats';
 import { solverSchema, type Conflict, type SolveRequest } from '@kairos/contracts';
-import { buildSolveRequest, placeConflicts, validateJob, type JobDraft } from '../src/schedule-job';
+import {
+  buildSolveRequest,
+  parseNames,
+  placeConflicts,
+  rosterOf,
+  validateJob,
+  type JobDraft,
+} from '../src/schedule-job';
 
 // ajv and ajv-formats are CommonJS; `packages/contracts/test/schema.test.ts` explains the `.default`.
 type Ajv2020Constructor = new (options?: Options) => Ajv2020Instance;
@@ -16,7 +23,7 @@ const ajv = new Ajv2020({ strict: false, allErrors: true });
 addFormats(ajv);
 const acceptedBySchema = ajv.compile(solverSchema);
 
-/** The issue's manual check: 2 sessions, 3 participants, 1 room. */
+/** The issue's manual check: 2 sessions, 3 people, 1 room. */
 function smallJob(overrides: Partial<JobDraft> = {}): JobDraft {
   return {
     timeZone: 'Europe/Zagreb',
@@ -27,18 +34,12 @@ function smallJob(overrides: Partial<JobDraft> = {}): JobDraft {
         key: 's1',
         name: 'Maths',
         durationMin: 120,
-        participantKeys: ['p1', 'p2'],
+        people: ['Ana', 'Ben'],
         roomKind: 'Exam hall',
       },
-      { key: 's2', name: 'Physics', durationMin: 90, participantKeys: ['p2', 'p3'] },
-    ],
-    participants: [
-      { key: 'p1', name: 'Ana' },
-      { key: 'p2', name: 'Ben' },
-      { key: 'p3', name: 'Cleo' },
+      { key: 's2', name: 'Physics', durationMin: 90, people: ['Ben', 'Cleo'] },
     ],
     rooms: [{ key: 'r1', name: 'Hall A', kind: 'Exam hall', capacity: 60 }],
-    objective: 'balanced',
     ...overrides,
   };
 }
@@ -79,8 +80,24 @@ describe('buildSolveRequest', () => {
     expect(request).not.toHaveProperty('soft');
   });
 
-  it('passes the chosen objective through', () => {
-    expect(built(smallJob({ objective: 'compact' })).objective).toBe('compact');
+  it('asks for the balanced objective, which is all the solver has today', () => {
+    expect(built(smallJob()).objective).toBe('balanced');
+  });
+
+  it('names each person once, however their name was typed', () => {
+    const draft = smallJob();
+    draft.sessions[1] = { ...draft.sessions[1]!, people: ['ben', 'Cleo', ' BEN '] };
+    const request = built(draft);
+    expect(request.participants.map((participant) => participant.id)).toEqual(['p1', 'p2', 'p3']);
+    expect(request.sessions[1]!.participants).toEqual(['p2', 'p3']);
+  });
+
+  it('sends a session with nobody in it as it is', () => {
+    const draft = smallJob();
+    draft.sessions[1] = { ...draft.sessions[1]!, people: [] };
+    const request = built(draft);
+    expect(acceptedBySchema(request)).toBe(true);
+    expect(request.sessions[1]!.participants).toEqual([]);
   });
 
   describe('the horizon', () => {
@@ -249,6 +266,61 @@ describe('buildSolveRequest', () => {
         ],
       });
     });
+  });
+});
+
+describe('parseNames', () => {
+  it('reads one name per line, as a spreadsheet column pastes', () => {
+    expect(parseNames('Ana Kovač\nBen Horvat\r\nCleo Novak\n')).toEqual([
+      'Ana Kovač',
+      'Ben Horvat',
+      'Cleo Novak',
+    ]);
+  });
+
+  it('keeps a comma inside a name, since "Surname, Name" is a name', () => {
+    expect(parseNames('Kovač, Ana\nHorvat, Ben')).toEqual(['Kovač, Ana', 'Horvat, Ben']);
+  });
+
+  it('tidies spaces and tabs and drops blank lines', () => {
+    expect(parseNames('  Ana   Kovač \n\n\t\nBen\tHorvat')).toEqual(['Ana Kovač', 'Ben Horvat']);
+  });
+
+  it('keeps a repeated name once, as first typed', () => {
+    expect(parseNames('Ana Kovač\nana kovač\nBen')).toEqual(['Ana Kovač', 'Ben']);
+  });
+
+  it('reads nothing from an empty paste', () => {
+    expect(parseNames(' \n ')).toEqual([]);
+  });
+});
+
+describe('rosterOf', () => {
+  it('lists everyone once, in the order they first appear, with their session count', () => {
+    expect(rosterOf(smallJob())).toEqual([
+      { key: 'p1', name: 'Ana', sessions: 1 },
+      { key: 'p2', name: 'Ben', sessions: 2 },
+      { key: 'p3', name: 'Cleo', sessions: 1 },
+    ]);
+  });
+
+  it('treats names that differ only in case or spacing as one person', () => {
+    const draft = smallJob();
+    draft.sessions[1] = { ...draft.sessions[1]!, people: ['BEN', 'Cleo'] };
+    expect(rosterOf(draft)[1]).toEqual({ key: 'p2', name: 'Ben', sessions: 2 });
+  });
+
+  it('does not guess that different spellings are one person', () => {
+    const draft = smallJob();
+    draft.sessions[1] = { ...draft.sessions[1]!, people: ['Anna'] };
+    expect(rosterOf(draft).map((person) => person.name)).toEqual(['Ana', 'Ben', 'Anna']);
+  });
+
+  it('gives the same keys the request carries', () => {
+    const request = built(smallJob());
+    expect(rosterOf(smallJob()).map((person) => person.key)).toEqual(
+      request.participants.map((participant) => participant.id),
+    );
   });
 });
 

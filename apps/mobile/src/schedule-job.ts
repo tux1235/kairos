@@ -11,8 +11,9 @@
  * never sent naive (SSD §6.4). The dates run from midnight of the first day to midnight after the
  * last, so a job that crosses a clock change is an hour longer or shorter than whole days.
  *
- * **Ids are the draft's own keys**, not the names people type: two sessions may share a name, and
- * a conflict's `subject_id` has to lead back to exactly one row.
+ * **Ids are keys, not the names people type**: two sessions may share a name, and a conflict's
+ * `subject_id` has to lead back to exactly one row. Sessions and rooms carry the draft's own keys;
+ * people are pasted per session (`parseNames`) and keyed by `rosterOf`.
  *
  * No constraints are declared. The solver always keeps people and rooms from being double-booked
  * and sessions inside their windows; the rest is the constraint editor's (#363).
@@ -28,7 +29,6 @@ import {
 import type {
   Conflict,
   ConflictCode,
-  Objective,
   Session,
   SolveRequest,
   ValidateResult,
@@ -39,16 +39,12 @@ export interface SessionDraft {
   key: string;
   name: string;
   durationMin: number;
-  participantKeys: string[];
+  /** Who takes it, as `parseNames` read the paste. */
+  people: string[];
   /** Matched against a room's `kind`. Blank means the session needs no room. */
   roomKind?: string;
   /** Naive local date-times (`YYYY-MM-DDTHH:mm`) in the job's zone. */
   window?: { start: string; end: string };
-}
-
-export interface ParticipantDraft {
-  key: string;
-  name: string;
 }
 
 export interface RoomDraft {
@@ -66,9 +62,53 @@ export interface JobDraft {
   /** `YYYY-MM-DD`, inclusive. */
   lastDay: string;
   sessions: SessionDraft[];
-  participants: ParticipantDraft[];
   rooms: RoomDraft[];
-  objective: Objective;
+}
+
+function tidy(name: string): string {
+  return name.replace(/\s+/g, ' ').trim();
+}
+
+/** Names that differ only in case or spacing are one person; different spellings are not. */
+function personOf(name: string): string {
+  return tidy(name).toLocaleLowerCase();
+}
+
+/** One line per name, spaces tidied, blanks dropped. A comma stays: `Kovač, Ana` is one name. */
+export function parseNames(text: string): string[] {
+  const byPerson = new Map<string, string>();
+  for (const name of text.split(/\r?\n/).map(tidy)) {
+    if (name && !byPerson.has(personOf(name))) byPerson.set(personOf(name), name);
+  }
+  return [...byPerson.values()];
+}
+
+export interface RosterEntry {
+  /** The participant's id in the request. */
+  key: string;
+  /** As first typed. */
+  name: string;
+  sessions: number;
+}
+
+/**
+ * Everyone named in any session, once each, in the order they first appear. Keys are positional,
+ * so they hold only for the draft they were read from — which is all a check result describes.
+ */
+export function rosterOf(draft: JobDraft): RosterEntry[] {
+  const byPerson = new Map<string, RosterEntry>();
+  for (const session of draft.sessions) {
+    const counted = new Set<string>();
+    for (const name of session.people) {
+      const person = personOf(name);
+      if (counted.has(person)) continue;
+      counted.add(person);
+      const entry = byPerson.get(person);
+      if (entry) entry.sessions += 1;
+      else byPerson.set(person, { key: `p${byPerson.size + 1}`, name: tidy(name), sessions: 1 });
+    }
+  }
+  return [...byPerson.values()];
 }
 
 /** Where the wizard shows something: one of its steps, or the job as a whole. */
@@ -151,6 +191,8 @@ export function buildSolveRequest(draft: JobDraft): BuildResult {
   if (lastDay === undefined) problems.push({ step: 'when', field: 'lastDay' });
 
   if (draft.sessions.length === 0) problems.push({ step: 'sessions', field: 'sessions' });
+  const roster = rosterOf(draft);
+  const keyOf = new Map(roster.map((person) => [personOf(person.name), person.key]));
   const sessions: Session[] = [];
   for (const draftSession of draft.sessions) {
     if (!positiveInteger(draftSession.durationMin)) {
@@ -159,7 +201,9 @@ export function buildSolveRequest(draft: JobDraft): BuildResult {
     const session: Session = {
       id: draftSession.key,
       duration_min: draftSession.durationMin,
-      participants: draftSession.participantKeys,
+      // A name twice in one session is still one person, not two sessions for the solver to
+      // keep apart from each other.
+      participants: [...new Set(draftSession.people.map((name) => keyOf.get(personOf(name))!))],
     };
     const roomKind = draftSession.roomKind?.trim();
     if (roomKind) session.resource_class = roomKind;
@@ -199,13 +243,15 @@ export function buildSolveRequest(draft: JobDraft): BuildResult {
         tz: draft.timeZone,
       },
       sessions,
-      participants: draft.participants.map((participant) => ({ id: participant.key, busy: [] })),
+      participants: roster.map((person) => ({ id: person.key, busy: [] })),
       resources: draft.rooms.map((room) => ({
         id: room.key,
         class: room.kind.trim(),
         capacity: room.capacity,
       })),
-      objective: draft.objective,
+      // The solver reads `objective` but does not act on it yet (Dev C's follow-up to #320), so
+      // the wizard offers no choice that would change nothing.
+      objective: 'balanced',
     },
   };
 }
@@ -231,7 +277,7 @@ const SESSION_CODES: ReadonlySet<ConflictCode> = new Set([
  */
 export function placeConflicts(draft: JobDraft, conflicts: Conflict[]): PlacedConflict[] {
   const sessionKeys = new Set(draft.sessions.map((session) => session.key));
-  const participantKeys = new Set(draft.participants.map((participant) => participant.key));
+  const participantKeys = new Set(rosterOf(draft).map((person) => person.key));
   return conflicts.map(({ code, subject_id: subject }): PlacedConflict => {
     if (SESSION_CODES.has(code) && subject !== undefined && sessionKeys.has(subject)) {
       return { step: 'sessions', key: subject, code };
