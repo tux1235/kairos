@@ -99,7 +99,11 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    2026-09-28** (results on #362) against a local solver and a local API with no env (no sync
    loop), since the solver isn't on Railway yet. **Next for Dev A: #367** — Railway is Dev A's
    now (ADR-017): deploy `services/solver` as a Railway service, set `KAIROS_SOLVER_URL` on the
-   API, then repeat #362's _Feasible_ case against Railway and close #362. Not built, by decision: a zone picker (the job is the home zone), an objective
+   API, then repeat #362's _Feasible_ case against Railway and close #362. **Two things first:**
+   `services/solver` has **no Dockerfile** (Python 3.12, `pip install .`, `uvicorn app.main:app`),
+   and it's Dev C's directory — write it with Dev C's sign-off, or ask Dev C for it. And the
+   Railway CLI isn't installed on the laptop; the dashboard works without it. The local
+   solver's venv is current (`node scripts/venv.mjs setup`, 2026-09-28). Not built, by decision: a zone picker (the job is the home zone), an objective
    control (the solver ignores it), multi-day session windows, and saving the draft (#360).
    Blocked: **#363** constraint editor (on Dev C's #361, the per-type `params`), **#364**
    solution comparison view (on Dev B's #360, submit/status/solutions), **#365** publishing,
