@@ -142,7 +142,10 @@ export function Button({
       {/* Disabled is an unloaded member: the plate is gone entirely, leaving the ruled outline
           and slack ink. It is not the plate dimmed — and it is deliberately the *lightest* thing
           in a row of controls, because a filled grey pill among two hairline ones reads as the
-          heaviest control on the row, which is a strange thing for the unavailable one to be. */}
+          heaviest control on the row, which is a strange thing for the unavailable one to be.
+
+          The label is one line (#343, #344): at 1.3× on Android a label measured a hair narrow
+          wrapped its last glyph out of sight, so View read `WEE` and Up lost its date. */}
       {icon === undefined && leading !== undefined ? (
         <View style={styles.leading}>
           <Chevron direction={leading} ink={ink} />
@@ -150,6 +153,7 @@ export function Button({
             variant="label"
             tone={disabled ? 'muted' : primary ? 'onField' : danger ? 'danger' : 'default'}
             caps
+            numberOfLines={1}
           >
             {label}
           </Text>
@@ -159,6 +163,7 @@ export function Button({
           variant="label"
           tone={disabled ? 'muted' : primary ? 'onField' : danger ? 'danger' : 'default'}
           caps
+          numberOfLines={1}
         >
           {label}
         </Text>
