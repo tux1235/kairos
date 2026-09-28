@@ -1,8 +1,9 @@
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { ChoiceMark } from '../components/ChoiceMark';
 import { Text } from '../components/Text';
 import { WHEEL_ITEM_HEIGHT } from '../components/wheel-geometry';
 import { useColour } from '../theme';
-import { radius, spacing, wash } from '../tokens';
+import { radius, spacing } from '../tokens';
 import { repeatedNames } from './calendar-names';
 
 export interface CalendarChoiceListProps {
@@ -22,7 +23,7 @@ export interface CalendarChoiceListProps {
 }
 
 /**
- * Which calendar an event is in (#236, FR-2), on the editor's docked plane.
+ * Which calendar an event is in (#236, FR-2), opened under the editor's Calendar row (#350).
  *
  * **A calendar is drawn the way `CalendarList` and `TransferSheet` draw one** — its name beside a
  * 3dp mark in its own colour, never a filled row. The Borrowed Colour Rule is the reason: these
@@ -30,9 +31,9 @@ export interface CalendarChoiceListProps {
  * column of ten filled rows would put ten competing hues beside the one blue that means
  * something here.
  *
- * **A chosen row is a loaded member**, the same `field` wash every chosen row on this plane
- * takes, so selection is carried by ground and weight rather than by the calendar's own colour —
- * which is already spoken for as identity.
+ * **A chosen row wears `ChoiceMark`'s ring** and its name goes bold, as every single choice in the
+ * editor does (#350), so selection is carried by shape and weight rather than by the calendar's
+ * own colour — which is already spoken for as identity.
  *
  * **There is no zero, and no unhighlighted state either** (#248). `Colour` has a zero because
  * "the calendar's" is a real answer distinct from any colour; here the equivalent would be
@@ -54,62 +55,50 @@ export function CalendarChoiceList({ label, calendars, value, onChange }: Calend
   const repeated = repeatedNames(calendars);
 
   return (
-    <ScrollView
+    <View
       accessibilityRole="radiogroup"
-      keyboardShouldPersistTaps="handled"
-      showsVerticalScrollIndicator={false}
+      style={[styles.group, { backgroundColor: colour.surface, borderColor: colour.border }]}
     >
-      <View style={[styles.group, { backgroundColor: colour.surface, borderColor: colour.border }]}>
-        {calendars.map((calendar, index) => {
-          const chosen = calendar.id === value;
-          const account = repeated.has(calendar.name) ? (calendar.account ?? null) : null;
-          return (
-            <Pressable
-              key={calendar.id}
-              accessibilityRole="radio"
-              aria-checked={chosen}
-              accessibilityLabel={
-                account === null
-                  ? `${label}, ${calendar.name}`
-                  : `${label}, ${calendar.name}, ${account}`
-              }
-              onPress={() => {
-                if (!chosen) onChange(calendar.id);
-              }}
-              style={({ pressed }) => [
-                styles.row,
-                index > 0 && { borderTopWidth: 1, borderTopColor: colour.border },
-                chosen && {
-                  backgroundColor: colour.field,
-                  ...wash(colour.field, colour.fieldLift),
-                },
-                pressed && !chosen && { backgroundColor: colour.surfaceMuted },
-                pressed && chosen && { backgroundColor: colour.fieldPressed },
-              ]}
-            >
-              <View style={[styles.mark, { backgroundColor: calendar.colour }]} />
-              {/* The name and what tells it apart read as one block, so the mark stays beside the
+      {calendars.map((calendar, index) => {
+        const chosen = calendar.id === value;
+        const account = repeated.has(calendar.name) ? (calendar.account ?? null) : null;
+        return (
+          <Pressable
+            key={calendar.id}
+            accessibilityRole="radio"
+            aria-checked={chosen}
+            accessibilityLabel={
+              account === null
+                ? `${label}, ${calendar.name}`
+                : `${label}, ${calendar.name}, ${account}`
+            }
+            onPress={() => {
+              if (!chosen) onChange(calendar.id);
+            }}
+            style={({ pressed }) => [
+              styles.row,
+              index > 0 && { borderTopWidth: 1, borderTopColor: colour.border },
+              pressed && { backgroundColor: colour.surfaceMuted },
+            ]}
+          >
+            <ChoiceMark kind="one" chosen={chosen} />
+            <View style={[styles.mark, { backgroundColor: calendar.colour }]} />
+            {/* The name and what tells it apart read as one block, so the mark stays beside the
                   pair rather than centring itself against a row that is sometimes two lines. */}
-              <View style={styles.identity}>
-                <Text
-                  variant="body"
-                  tone={chosen ? 'onField' : 'default'}
-                  numberOfLines={1}
-                  style={chosen ? styles.chosen : null}
-                >
-                  {calendar.name}
+            <View style={styles.identity}>
+              <Text variant="body" numberOfLines={1} style={chosen ? styles.chosen : null}>
+                {calendar.name}
+              </Text>
+              {account === null ? null : (
+                <Text variant="body" tone="muted" numberOfLines={1}>
+                  {account}
                 </Text>
-                {account === null ? null : (
-                  <Text variant="body" tone={chosen ? 'onFieldMuted' : 'muted'} numberOfLines={1}>
-                    {account}
-                  </Text>
-                )}
-              </View>
-            </Pressable>
-          );
-        })}
-      </View>
-    </ScrollView>
+              )}
+            </View>
+          </Pressable>
+        );
+      })}
+    </View>
   );
 }
 

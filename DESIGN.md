@@ -296,8 +296,8 @@ product decision, not a locale one — the locale still chooses the digits and t
 - **Forms are rows divided by hairline rules, and only text entry is boxed.** Boxing every value
   would turn a short form into a grid of cells competing with the grid behind it; a text field is
   the exception because an unboxed one gave no sign of where to type (see Fields and text entry). **Rows have no fixed height**, because Dynamic Type is a commitment and a pinned row
-  is the first thing to break under it. A row discloses its picker but does not **hold** it — see
-  the docked plane under Sheet.
+  is the first thing to break under it. A row discloses a **wheel** but does not hold it — see
+  the docked plane under Sheet — and opens a **choice list** directly under itself (#350).
 - **Settings is an index of five sections, each a screen of its own** (owner, 2026-09-16;
   Accounts added for #165, 2026-09-18): Calendar, Accounts, Notifications, System, Account, in the
   order a person comes looking. Accounts reads a failed connection on the index itself
@@ -441,10 +441,12 @@ than two that happen to look alike.
   the product.** Under Reduce Motion the scale stops entirely and the ground change carries the
   feedback alone.
 - **Disabled:** `surfaceMuted` with muted ink.
-- **Icons:** the two pager controls are the only drawn glyphs in Kairos — a chevron built from two
-  2dp borders of a square turned a quarter, never `‹`/`›`, which are whatever the platform sans
-  makes of them on three targets. Their accessible name is the **unit** (`Next week`,
-  `Previous month`), since a drawn arrow's only name is the one a reader hears.
+- **Icons:** the pager's chevron is the drawn glyph in Kairos — built from two 2dp borders of a
+  square turned a quarter, never `‹`/`›`, which are whatever the platform sans makes of them on
+  three targets. Their accessible name is the **unit** (`Next week`, `Previous month`), since a
+  drawn arrow's only name is the one a reader hears. The same arm, turned down or up, closes each
+  of the editor's readings (#350), and `ChoiceMark` draws a choice list's ring and tick the same
+  way — drawn, never `○`/`☐`/`✓`.
 
 ### Segmented
 
@@ -500,8 +502,9 @@ bottom safe-area inset as a **prop** rather than reading it — `packages/ui` de
 native, and pulling `react-native-safe-area-context` in to reach one number would put a native
 module behind every component that imports a Button.
 
-**The docked plane.** A picker opens on a plane of its own between the form and the footer, not
-inside the row that discloses it. Its top edge is closed with the board header's 2dp `borderStrong`
+**The docked plane.** A **wheel** — Day, Starts, Ends — opens on a plane of its own between the
+form and the footer, not inside the row that discloses it; so does the Save/Delete scope question,
+which belongs to no row. Choice lists do not (below). Its top edge is closed with the board header's 2dp `borderStrong`
 rod — the same rule that closes the sheet itself — so it reads as a second plane rather than as
 more form, and it carries a **title naming what it sets** with a quiet `Done` at the far end.
 
@@ -510,6 +513,25 @@ than the 85% the sheet is capped at, and the rows past it fall below an edge not
 to: measured at 390x780, an open wheel put ~290dp of form — Ends, Location and Notes — out of
 reach until a value was committed to. Docked, the picker takes its space **from** the form rather
 than adding to it, and the same measurement reads 0 stranded on both benches.
+
+**Choice lists open in place** (#350, owner 2026-09-28, shaped through Impeccable). Repeat, Alerts,
+Tags, Calendar, Colour and Invitees used to dock too, and the owner read them as a dropdown that hid
+its choices: the value was blue text with nothing saying it opened, and its list appeared at the
+foot of the sheet, often a scroll away from the row. A list is not a wheel — it scrolls with the
+form rather than locking it, so nothing is stranded — and it now opens **under its own row**, inside
+the row's rule (`Field`'s `below`), with the row scrolled to the top of the sheet. One is open at a
+time, and opening one closes a docked wheel. Every reading ends in the pager's chevron turned
+**down**, and **up** while open; the old rule that "the value is the control, and a glyph only
+repeats the label" is retired with it.
+
+**A choice row's state is a mark, not a plate** (`ChoiceMark`). A **ring** where the answer is one
+(Repeat, Calendar, Colour's zero) — the cord around a `field` dot when chosen — and a **square**
+where it is one of a set (Alerts, Tags, Invitees) — a `field` plate with a drawn tick. Unchosen,
+both are outlined in `textMuted`, which clears 3:1 where the hairline does not. The shape says
+which kind of list it is before the press; the row's `radio`/`checkbox` role says it to the ear;
+the chosen words go bold — never colour alone (NFR-6). The row itself stays `surface`: washed in
+`field`, a column of chosen rows between the form's own rows read as more form. A single choice
+closes its list once made; a set stays open while it is ticked, its reading updating above it.
 
 **A notice docks below the plane and above the footer.** Fixed, for the reason the footer is:
 a strip offering to undo something is worth nothing if the form it reports on can scroll it out
@@ -688,12 +710,12 @@ calendar and an event can never be offered different colours.
 
 FR-13's per-event half (ADR-010, owner 2026-09-17). **What the event is filed as closes the editor**:
 a third group under its own hairline, after Location and Notes, because `COLOUR` and `TAGS` answer
-neither "when" nor "what happens there" but "what kind of thing this is". Both rows disclose the
-docked plane like Repeat and Alerts. The Colour row's reading is the colour's **name** in the cord
+neither "when" nor "what happens there" but "what kind of thing this is". Both rows open their
+choices in place like Repeat and Alerts (#350). The Colour row's reading is the colour's **name** in the cord
 (`Calendar colour`, `Green`, `Custom`) with a 14dp swatch before it — a swatch carries no type, and
 the word beside it is the state (NFR-6). The Tags row reads the tags themselves, or `None`.
 
-**The Calendar plane has no zero and no unhighlighted state** (#236, then #248). The row reads the
+**The Calendar list has no zero and no unhighlighted state** (#236, then #248). The row reads the
 calendar the event is in, and for a new event the calendar it _will_ be in — the editor is told
 which one the store would fall back to, and highlights it exactly as it highlights an existing
 event's. It used to read the literal word `Default` and highlight nothing, so a new event's
@@ -701,19 +723,19 @@ calendar was on screen nowhere while the event landed in a real calendar all the
 survives for the one case it was always right about: nothing has replicated yet, so naming a
 calendar would be a guess the save would then contradict.
 
-**The Colour plane is the palette with a zero.** `Calendar colour` is a row in `RepeatList`'s group
-above the ten discs, loaded when the event has no colour of its own, with a disc showing which colour
+**The Colour list is the palette with a zero.** `Calendar colour` is a row in `RepeatList`'s group
+above the ten discs, its ring chosen when the event has no colour of its own, with a disc showing which colour
 the calendar's is. It is a row and not an eleventh disc because it is not a colour but "follow the
 calendar": a disc in Blue beside the palette's Blue would be two identical choices that mean
-different things. Choosing on the plane moves the draft's drawn colour with it, so the store is left
+different things. Choosing moves the draft's drawn colour with it, so the store is left
 nothing to work out about a calendar it may not know.
 
-**The Tags plane is `AlertList`'s construction**, because tags are a set: 44dp checkbox rows, a
-chosen row a loaded member, `None` the zero under the rod. The rows are **every tag the calendar
+**The Tags list is `AlertList`'s construction**, because tags are a set: 44dp checkbox rows, a
+chosen row ticked, `None` the zero under the rod. The rows are **every tag the calendar
 already uses**, so filing a second paper under `Exam` is a press rather than a retyping that comes
-out `Exams`. A new tag is typed into the boxed field **above** the list — above because the list
-scrolls — and added when the field is committed (return, or leaving it, which `Done` does), so there
-is no Add button to find. Tags are the person's own words, so never caps.
+out `Exams`. A new tag is typed into the boxed field **above** the list — the first thing under the
+row, however many tags there are — and added when the field is committed (return, or leaving it),
+so there is no Add button to find. Tags are the person's own words, so never caps.
 
 **Both rows are absent on an account's calendar** until `event` has the columns (#189):
 `canColourAndTag` hides them and, like `canAlarm`, never touches what the event carries.
@@ -1043,20 +1065,20 @@ wheel came to rest.
 
 The one control in Kairos that holds **more than one answer at a time** (FR-6): an event may ask
 to be told twice, so the alerts are a list of rows rather than a wheel resting on a value. It
-appears on the editor's docked plane and, on the Settings sheet, as the default a new event starts
+opens under the editor's Alerts row (#350) and, on the Settings sheet, as the default a new event starts
 with — one component, because a person setting the default is using the control they will meet
 again on the sheet.
 
-**A chosen row is a loaded member**: the `field` plate washed along its load, `onField` ink, set
-bold — the same "this one is on" the segmented control's live cell and the switch already carry.
-Not the wheel's accent band, which marks _the_ resting row: two bands stacked on adjacent rows
-read as one thick rule around a group rather than as two separate choices. State is ground, weight
-and `aria-checked`, never colour alone (NFR-6).
+**A chosen row is ticked**: `ChoiceMark`'s square, a `field` plate with a drawn tick, at the
+row's leading edge, and the words set bold (#350). It used to be the whole row washed in `field`;
+opened inside the form, a column of blue plates read as more form. Not the wheel's accent band,
+which marks _the_ resting row: two bands stacked on adjacent rows read as one thick rule. State is
+the mark's shape, weight and `aria-checked`, never colour alone (NFR-6).
 
 Its rows are the wheel's rows — **44dp, and every one of them a button**, because a picker only a
-finger can spin is a picker a screen reader cannot use — and the group is capped at the wheel's
-own 220dp and scrolls past it, so the docked plane is the same size whichever picker opened it and
-the form behind it does not resize under the reader.
+finger can spin is a picker a screen reader cannot use — and the group **grows the form rather
+than scrolling inside it** (#350): a scroller inside the sheet's own is two gestures on one axis,
+and eight rows are short.
 
 **What an alert reads is derived from the offset, never from the setting that suggested it.** A
 timed event is offered minutes and hours; an all-day one is offered days, each landing at the hour
@@ -1072,8 +1094,8 @@ rather than a thing to hear.
 
 **The list carries its own zero.** `None` is the first row, closed off from the offsets with the
 2dp `borderStrong` rod rather than the hairline that divides them — a hairline separates peers,
-and "no alerts" is not a peer of "10 minutes before". It is drawn as a loaded member exactly when
-the set is empty, because **"on" is one idea in this world**: None-is-on must look no different
+and "no alerts" is not a peer of "10 minutes before". Its square is ticked exactly when the set is
+empty, because **"on" is one idea in this world**: None-is-on must look no different
 from ten-minutes-is-on. Pressing it clears the set; pressing it when it already holds is a no-op
 that still gives the press its ground.
 
@@ -1155,23 +1177,25 @@ is an alarm rather than a notification. It is kept even with no tone to play.
 
 How often an event happens (FR-5, #115). **The row sits after Ends and before Alerts**: it answers
 "which days", the last thing to know about _when_ the event is, and every alert below it is laid
-down once per occurrence it produces. It discloses the docked plane like its neighbours. A
-segmented control was the other candidate and fails on two counts: `MONTHLY` in tracked caps does
-not fit a quarter of a 390dp row beside the field's name, and a fifth state has to be able to
-appear.
+down once per occurrence it produces. Its choices open under it (#350). A segmented control was
+the other candidate and fails on two counts: `MONTHLY` in tracked caps does not fit a fifth of a
+390dp row beside the field's name, and a sixth state has to be able to appear.
 
 **`AlertList`'s construction with one answer instead of a set** — the same 44dp rows, every one a
-button, the same hairline group, a chosen row a loaded member. The rows are **radios**, not
-checkboxes, because pressing a second one takes the first away and a screen reader should say so
-before the press. `Never` is the list's zero and closed off with the rod, for the reason `None` is:
+button, the same hairline group. The rows are **radios**, not checkboxes, and wear `ChoiceMark`'s
+**ring** rather than its square, because pressing a second one takes the first away — the eye and
+a screen reader should both know that before the press. A choice closes the list once made. `Never` is the list's zero and closed off with the rod, for the reason `None` is:
 "happens once" is not a peer of "every week".
 
-**Each choice is said against the event's own day**: `Weekly on Thursday`, `Monthly on day 10`. The
+**Five choices** — Never, Daily, Weekly, Monthly and **Yearly** (#350; owner, 2026-09-28: a birthday
+imported with `FREQ=YEARLY` read `Custom`, and none could be made on the phone).
+**Each choice is said against the event's own day**: `Weekly on Thursday`, `Monthly on day 10`,
+`Yearly on 25 December` — the date in the locale's own order. The
 rule carries no day — the engine takes it from the start — so the row is the only place to check
 which one before a whole term is filled with it. A number rather than an ordinal, because an
 ordinal is a grammar per language (NFR-7).
 
-**A rule the four cannot say is shown held, as a fifth row, `Custom`** — never read as `Never` and
+**A rule the five cannot say is shown held, as a sixth row, `Custom`** — never read as `Never` and
 never rounded to its nearest choice, because either would destroy it on the next Save. It arrives
 from outside the app, nothing on the phone can build one, so pressing it is a no-op, and a caption
 under the group says it is kept as it is unless another choice is pressed.

@@ -1,8 +1,9 @@
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { ChoiceMark } from '../components/ChoiceMark';
 import { Text } from '../components/Text';
-import { WHEEL_HEIGHT, WHEEL_ITEM_HEIGHT } from '../components/wheel-geometry';
+import { WHEEL_ITEM_HEIGHT } from '../components/wheel-geometry';
 import { useColour } from '../theme';
-import { radius, spacing, wash } from '../tokens';
+import { radius, spacing } from '../tokens';
 import { formatAlert, toggleAlert } from './alerts';
 
 export interface AlertListProps {
@@ -32,15 +33,15 @@ export interface AlertListProps {
  * rows behave like the wheel's do — 44dp, every one of them a button, because a picker only a
  * finger can spin is a picker a screen reader cannot reach.
  *
- * **A chosen row is a loaded member**, the `field` plate washed along its load with `onField`
- * ink — the same "this one is on" the segmented control's live cell and the switch already use.
- * Not the wheel's accent band: a band marks *the* resting row, and two of them stacked on
- * adjacent rows would read as one thick rule around a group rather than as two choices. State
- * is carried by ground, by weight and by `aria-checked` — never by colour alone (NFR-6).
+ * **A chosen row wears `ChoiceMark`'s square**, ticked on a `field` plate, and its words go bold
+ * (#350). It used to be the whole row washed in `field`; opened under its row inside the form,
+ * a column of blue plates between the form's rows read as more form, not as choices. Not the
+ * wheel's accent band either: a band marks *the* resting row, and two stacked would read as one
+ * thick rule. State is carried by the mark's shape, by weight and by `aria-checked` — never by
+ * colour alone (NFR-6).
  *
- * It is capped at the wheel's own height and scrolls past it, so the docked plane it sits on is
- * the same size whichever picker is open, and the form behind it does not resize under the
- * reader when they move between rows.
+ * It opens under its row and grows the form rather than scrolling inside it (#350): a scroller
+ * inside the sheet's scroller is two gestures on one axis, and a list of eight is short.
  */
 export function AlertList({ label, offsets, value, onChange, allDay, locale }: AlertListProps) {
   const colour = useColour();
@@ -51,8 +52,7 @@ export function AlertList({ label, offsets, value, onChange, allDay, locale }: A
 
   return (
     <View style={[styles.group, { backgroundColor: colour.surface, borderColor: colour.border }]}>
-      <ScrollView>
-        {/* **The list's zero, and not a peer of its offsets.** Unticking every row has always
+      {/* **The list's zero, and not a peer of its offsets.** Unticking every row has always
             produced the empty set and the row behind has always read it back as `None` — so the
             state existed and only the way to see it or reach it did not (device pass,
             2026-09-09). It is closed off from the offsets with the 2dp `borderStrong` rod rather
@@ -64,67 +64,51 @@ export function AlertList({ label, offsets, value, onChange, allDay, locale }: A
             Not a tick row: a checkbox that cannot be unticked is a lie about what it is, and
             unticking None would have no meaning to give. Not a `Clear` button either — an action
             performs the state without ever showing it, and the invisible state was the finding. */}
-        <Pressable
-          accessibilityRole="checkbox"
-          aria-checked={none}
-          accessibilityLabel={label + ', None'}
-          // A no-op when it already holds, which is what its own pressed ground says back.
-          onPress={() => onChange([])}
-          style={({ pressed }) => [
-            styles.row,
-            styles.none,
-            { borderBottomColor: colour.borderStrong },
-            none && { backgroundColor: colour.field, ...wash(colour.field, colour.fieldLift) },
-            pressed && !none && { backgroundColor: colour.surfaceMuted },
-            pressed && none && { backgroundColor: colour.fieldPressed },
-          ]}
-        >
-          <Text
-            variant="body"
-            tone={none ? 'onField' : 'default'}
-            numberOfLines={1}
-            style={none ? styles.chosen : null}
-          >
-            None
-          </Text>
-        </Pressable>
+      <Pressable
+        accessibilityRole="checkbox"
+        aria-checked={none}
+        accessibilityLabel={label + ', None'}
+        // A no-op when it already holds, which is what its own pressed ground says back.
+        onPress={() => onChange([])}
+        style={({ pressed }) => [
+          styles.row,
+          styles.none,
+          { borderBottomColor: colour.borderStrong },
+          pressed && { backgroundColor: colour.surfaceMuted },
+        ]}
+      >
+        <ChoiceMark kind="many" chosen={none} />
+        <Text variant="body" numberOfLines={1} style={[styles.text, none && styles.chosen]}>
+          None
+        </Text>
+      </Pressable>
 
-        {offsets.map((offset, index) => {
-          const chosen = value.includes(offset);
-          const text = formatAlert(offset, reading);
-          return (
-            <Pressable
-              key={offset}
-              accessibilityRole="checkbox"
-              // `aria-checked` rather than `accessibilityState`, the same way `Segmented`
-              // carries selection: `react-native-web` drops some of that state silently, and
-              // the one channel a screen reader has here is not a good place to find out.
-              aria-checked={chosen}
-              accessibilityLabel={label + ', ' + text}
-              onPress={() => onChange(toggleAlert(value, offset))}
-              style={({ pressed }) => [
-                styles.row,
-                index > 0 && { borderTopWidth: 1, borderTopColor: colour.border },
-                chosen && {
-                  backgroundColor: colour.field,
-                  ...wash(colour.field, colour.fieldLift),
-                },
-                pressed && !chosen && { backgroundColor: colour.surfaceMuted },
-                pressed && chosen && { backgroundColor: colour.fieldPressed },
-              ]}
-            >
-              <Text
-                variant="body"
-                tone={chosen ? 'onField' : 'default'}
-                numberOfLines={1}
-                style={chosen ? styles.chosen : null}
-              >
-                {text}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
+      {offsets.map((offset, index) => {
+        const chosen = value.includes(offset);
+        const text = formatAlert(offset, reading);
+        return (
+          <Pressable
+            key={offset}
+            accessibilityRole="checkbox"
+            // `aria-checked` rather than `accessibilityState`, the same way `Segmented`
+            // carries selection: `react-native-web` drops some of that state silently, and
+            // the one channel a screen reader has here is not a good place to find out.
+            aria-checked={chosen}
+            accessibilityLabel={label + ', ' + text}
+            onPress={() => onChange(toggleAlert(value, offset))}
+            style={({ pressed }) => [
+              styles.row,
+              index > 0 && { borderTopWidth: 1, borderTopColor: colour.border },
+              pressed && { backgroundColor: colour.surfaceMuted },
+            ]}
+          >
+            <ChoiceMark kind="many" chosen={chosen} />
+            <Text variant="body" numberOfLines={1} style={[styles.text, chosen && styles.chosen]}>
+              {text}
+            </Text>
+          </Pressable>
+        );
+      })}
     </View>
   );
 }
@@ -137,9 +121,15 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     // So a chosen row's plate takes the group's corner instead of squaring it off.
     overflow: 'hidden',
-    maxHeight: WHEEL_HEIGHT,
   },
-  row: { minHeight: WHEEL_ITEM_HEIGHT, justifyContent: 'center', paddingHorizontal: spacing.md },
+  row: {
+    minHeight: WHEEL_ITEM_HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+  },
+  text: { flexShrink: 1 },
   // The rod, not a hairline: this is where the list's zero ends and its choices begin.
   none: { borderBottomWidth: 2 },
   chosen: { fontWeight: '700' },

@@ -195,16 +195,26 @@ const CHEVRON_STROKE = 2;
 const CHEVRON_NUDGE = 3.5;
 
 export interface ChevronProps {
-  direction: ButtonIcon;
+  /** `down` and `up` are a choice row's closed and open (#350); the two others are the pager's. */
+  direction: ButtonIcon | 'down' | 'up';
   ink: string;
 }
 
+/** Where each direction turns the arm, and which way the turned ink is slid back to centre. */
+const TURN = {
+  next: { rotate: '45deg', slide: { translateX: -CHEVRON_NUDGE } },
+  previous: { rotate: '-135deg', slide: { translateX: CHEVRON_NUDGE } },
+  down: { rotate: '135deg', slide: { translateY: -CHEVRON_NUDGE } },
+  up: { rotate: '-45deg', slide: { translateY: CHEVRON_NUDGE } },
+} as const;
+
 /**
  * The arm itself. Decorative — the control it sits in carries the name. Exported for `LinkList`,
- * whose rows go somewhere, which is direction too.
+ * whose rows go somewhere, which is direction too, and for the editor's choice rows, whose lists
+ * open below them (#350).
  */
 export function Chevron({ direction, ink }: ChevronProps) {
-  const next = direction === 'next';
+  const turn = TURN[direction];
   return (
     <View
       aria-hidden
@@ -213,10 +223,7 @@ export function Chevron({ direction, ink }: ChevronProps) {
         {
           borderColor: ink,
           // Rotate first, then slide: the transforms compose right to left, as in CSS.
-          transform: [
-            { translateX: next ? -CHEVRON_NUDGE : CHEVRON_NUDGE },
-            { rotate: next ? '45deg' : '-135deg' },
-          ],
+          transform: [turn.slide, { rotate: turn.rotate }],
         },
       ]}
     />

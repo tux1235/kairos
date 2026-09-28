@@ -84,6 +84,11 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    `ALL-` / `DAY`); #342, #343, #344 were one Android cause — text measured a hair narrow wraps
    its last glyph out of sight (`22` → `2`, `WEEK` → `WEE`, `WEEK OF JAN 4` → `WEEK OF JAN`). The
    month date and every `Button` label are now one line. Not on an iPhone until P4's first build.
+   **#350 (owner, 2026-09-28, through Impeccable `shape`):** the editor's choice rows (Repeat,
+   Alerts, Tags, Calendar, Colour, Invitees) open **in place under their row** instead of on the
+   docked plane, every reading ends in a chevron, chosen is a ring (one answer) or a ticked square
+   (a set) — `ChoiceMark` — and Repeat offers **Yearly**. Wheels and the scope question keep the
+   plane. Checked on the emulator; reaches a phone with P4's first build.
 2. **P4's client work**, once P3's exit (Dev B's #318 and soak) is met.
 
 **#299: a user cannot remove a mirrored calendar from the app** (owner, 2026-09-27) — #313 closed

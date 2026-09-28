@@ -11,7 +11,7 @@ import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AlertList } from '../src/calendar/AlertList';
 import { alertOffsets } from '../src/calendar/alerts';
-import { WHEEL_HEIGHT, WHEEL_ITEM_HEIGHT } from '../src/components/wheel-geometry';
+import { WHEEL_ITEM_HEIGHT } from '../src/components/wheel-geometry';
 import { day, night, renderBoard, renderOn, rgb } from './board';
 
 afterEach(cleanup);
@@ -35,6 +35,11 @@ function show(value: readonly number[] = [], allDay = false) {
 
 function row(name: string): HTMLElement {
   return screen.getByRole('checkbox', { name: 'Alerts, ' + name });
+}
+
+/** A row's `ChoiceMark`, the square at its leading edge (#350). */
+function mark(name: string): HTMLElement {
+  return row(name).firstElementChild as HTMLElement;
 }
 
 describe('the rows', () => {
@@ -103,7 +108,7 @@ describe('None', () => {
     expect(onChange).toHaveBeenCalledWith([]);
   });
 
-  it('is drawn as a loaded member when it holds, the same as any chosen row', () => {
+  it('is ticked when it holds, the same as any chosen row', () => {
     // "On" is one idea in this world: None-is-on must look no different from ten-minutes-is-on.
     renderOn(
       'light',
@@ -117,7 +122,7 @@ describe('None', () => {
       />,
     );
 
-    expect(row('None').style.backgroundColor).toBe(rgb(day.field));
+    expect(getComputedStyle(mark('None')).backgroundColor).toBe(rgb(day.field));
   });
 });
 
@@ -141,10 +146,19 @@ describe('choosing', () => {
   });
 });
 
+/**
+ * How a chosen row is drawn (#350).
+ *
+ * It used to be the whole row washed in `field`. Opened under its row inside the form, a column of
+ * blue plates between the form's rows read as more form, so the state moved into a square at the
+ * row's leading edge — a `field` plate with a tick when chosen, an outline when not — and the row
+ * itself stays the sheet's paper. `aria-checked` carries it without any drawing at all.
+ */
 describe('how a chosen row is drawn', () => {
-  it('is the loaded member — the field plate — on both benches', () => {
+  it('ticks its square — the field plate — on both benches, and leaves the row paper', () => {
     show([10]);
-    expect(getComputedStyle(row('10 minutes before')).backgroundColor).toBe(rgb(day.field));
+    expect(getComputedStyle(mark('10 minutes before')).backgroundColor).toBe(rgb(day.field));
+    expect(getComputedStyle(row('10 minutes before')).backgroundColor).not.toBe(rgb(day.field));
     cleanup();
 
     renderOn(
@@ -158,27 +172,22 @@ describe('how a chosen row is drawn', () => {
         locale="en-GB"
       />,
     );
-    expect(getComputedStyle(row('10 minutes before')).backgroundColor).toBe(rgb(night.field));
+    expect(getComputedStyle(mark('10 minutes before')).backgroundColor).toBe(rgb(night.field));
   });
 
-  it('takes the plate ink with the plate, so the row still reads on it', () => {
-    // The chosen row is also set bold, which is the channel that is not a colour at all — but
-    // jsdom cannot see a weight (RNW's base rule sets the `font` shorthand and a longhand cannot
-    // override it here), so what is asserted is the ink, and `aria-checked` above is the channel
-    // that carries the state without any drawing at all.
+  it('outlines an unchosen square in muted ink, which clears 3:1 where a hairline does not', () => {
     show([10]);
-    expect(getComputedStyle(screen.getByText('10 minutes before')).color).toBe(rgb(day.onField));
+    expect(getComputedStyle(mark('30 minutes before')).borderTopColor).toBe(rgb(day.textMuted));
     expect(getComputedStyle(screen.getByText('30 minutes before')).color).toBe(rgb(day.text));
   });
 
-  it('keeps a wheel row and a wheel height, so one plane is not taller than another', () => {
+  it('keeps a wheel row, and grows the form rather than scrolling inside it', () => {
     show();
     const rows = screen.getAllByRole('checkbox');
     expect(getComputedStyle(rows[0]!).minHeight).toBe(WHEEL_ITEM_HEIGHT + 'px');
-    // Eight 44dp rows are 352dp; the group stops at the 220dp a wheel occupies and scrolls the
-    // rest, which is what keeps the docked plane one size whichever picker opened it. Three
-    // levels up is the group itself: the row, the scroller's content, the scroller.
-    const group = rows[0]!.parentElement!.parentElement!.parentElement!;
-    expect(getComputedStyle(group).maxHeight).toBe(WHEEL_HEIGHT + 'px');
+    // No cap: the list opens under its row, inside the sheet's own scroller, and a scroller
+    // inside that one would be two gestures on one axis.
+    const group = rows[0]!.parentElement!;
+    expect(getComputedStyle(group).maxHeight).toBe('');
   });
 });

@@ -13,6 +13,7 @@ import { Pressable } from 'react-native';
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button } from '../src/components/Button';
+import { ChoiceMark } from '../src/components/ChoiceMark';
 import { Segmented, segmentWidth } from '../src/components/Segmented';
 import { Text } from '../src/components/Text';
 import { ThemeProvider, useTheme } from '../src/theme';
@@ -72,6 +73,36 @@ describe('Text', () => {
     const node = screen.getByText('Coffee with Ana');
     expect(node.style.textTransform).toBe('');
     expect(node.style.fontVariantNumeric).toBe('');
+  });
+});
+
+describe('ChoiceMark (#350)', () => {
+  // The two kinds of list are told apart by shape before the press, never by colour alone.
+  const markOf = (node: ReturnType<typeof renderBoard>) =>
+    node.container.querySelector('[aria-hidden="true"]') as HTMLElement;
+
+  it('is a ring for one answer, the cord around a field dot when chosen', () => {
+    const mark = markOf(renderBoard(<ChoiceMark kind="one" chosen />));
+    expect(getComputedStyle(mark).borderTopLeftRadius).toBe(radius.pill + 'px');
+    expect(getComputedStyle(mark).borderTopColor).toBe(rgb(day.accent));
+    expect(getComputedStyle(mark.firstElementChild!).backgroundColor).toBe(rgb(day.field));
+  });
+
+  it('is a square for one of a set, a field plate with a tick when chosen', () => {
+    const mark = markOf(renderBoard(<ChoiceMark kind="many" chosen />));
+    expect(getComputedStyle(mark).borderTopLeftRadius).toBe('4px');
+    expect(getComputedStyle(mark).backgroundColor).toBe(rgb(day.field));
+    expect(mark.firstElementChild).toBeTruthy();
+  });
+
+  it('is an empty outline in muted ink when not chosen, whichever its kind', () => {
+    for (const kind of ['one', 'many'] as const) {
+      const rendered = renderBoard(<ChoiceMark kind={kind} chosen={false} />);
+      const mark = markOf(rendered);
+      expect(getComputedStyle(mark).borderTopColor).toBe(rgb(day.textMuted));
+      expect(mark.firstElementChild).toBeNull();
+      cleanup();
+    }
   });
 });
 

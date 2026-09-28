@@ -12,7 +12,7 @@ import {
   View,
 } from 'react-native';
 import type { KeyboardEvent, LayoutChangeEvent } from 'react-native';
-import type { ReactNode } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { Text } from './Text';
 import { useColour } from '../theme';
 import { useReducedMotion } from '../motion';
@@ -60,6 +60,11 @@ export interface SheetProps {
    * first Back leaves the picker rather than the whole sheet — which is what discards work.
    */
   onPlaneClose?: () => void;
+  /**
+   * The scrolling form, handed to a sheet that has to bring a row into view itself — the editor,
+   * whose choice lists open under their row and would otherwise open below the fold (#350).
+   */
+  scrollRef?: RefObject<ScrollView | null>;
   /**
    * A `Notice` pinned directly above the footer, saying what the sheet just did on its own.
    *
@@ -147,6 +152,7 @@ export function Sheet({
   topInset = 0,
   plane,
   onPlaneClose,
+  scrollRef,
   notice,
   onClosed,
 }: SheetProps) {
@@ -264,6 +270,7 @@ export function Sheet({
           {/* The form scrolls; the footer does not. On a 390dp phone with the keyboard up there
               is not enough sheet left for the action to be somewhere the user has to find. */}
           <ScrollView
+            ref={scrollRef}
             testID="sheet-content"
             // The form is what yields when a plane docks below it. Without this it keeps its
             // content height and pushes the plane and the footer off the bottom of the sheet.
