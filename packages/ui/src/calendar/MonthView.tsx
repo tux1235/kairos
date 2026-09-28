@@ -195,6 +195,9 @@ function DayCell({ day, isToday, maxEvents, onPress }: DayCellProps) {
                 variant="label"
                 tone={isToday ? 'accent' : day.inDisplayedMonth ? 'default' : 'muted'}
                 numeric
+                // One line (#342): at 1.3× on Android, paging months left some dates measured a
+                // hair narrow, and the second digit wrapped out of sight — 22 read as 2.
+                numberOfLines={1}
               >
                 {day.day}
               </Text>

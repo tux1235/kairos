@@ -80,9 +80,11 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    Railway, #297 and #298 verified and closed, #322/#324/#326/#327 fine on the phone. Connecting is
    slow — the browser never closes after Google/Outlook consent, iCloud takes >10 s and one retry
    failed — because the server syncs before answering; that is Dev B's #335, not a client bug.
-   #340 fixed the `ALL-D…` gutter label (it wraps to `ALL-` / `DAY`). **Seen at 1.3× on the
-   emulator while checking it, not filed:** month cells clip two-digit dates to their first digit
-   (`22` reads `2`), the View button reads `WEE`, and the back button `WEEK OF JAN` loses its date.
+   Font scaling at 1.3×: #340 (`ALL-D…` gutter label → `ALL-` / `DAY`) and #342 (a month date
+   read `2` for `22` after paging — Android measured it a hair narrow and wrapped the second digit
+   out of sight; the date is now one line) are fixed. **Open: #343** (View button `WEE`) and
+   **#344** (back button loses its date). Both came and went between launches like #342 did, so
+   check that mechanism first.
 2. **P4's client work**, once P3's exit (Dev B's #318 and soak) is met.
 
 **#299: a user cannot remove a mirrored calendar from the app** (owner, 2026-09-27) — #313 closed
