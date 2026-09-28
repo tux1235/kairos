@@ -51,12 +51,12 @@ passed Accounts, Google connect and `Sync now`, Outlook, iCloud, two accounts to
 (no picker hang), #241 offline and #239 on two devices (iPhone + emulator). The feed passed on the
 emulator only. #253's rename conflict is marked passed without being run (owner: won't be done).
 **Found:** #297 (iOS export opens no share sheet) and #298 (iCloud connect shows no progress) —
-both fixed in code 2026-09-25, open until an iOS build confirms them — and #299 (mirrored calendars left behind a revoked connection, Dev B; closed 2026-09-27: PR #313, the live cleanup, and no removal from the app). Not tried: iCloud's wrong password.
+both confirmed on iOS build 16 and closed (2026-09-28) — and #299 (mirrored calendars left behind a revoked connection, Dev B; closed 2026-09-27: PR #313, the live cleanup, and no removal from the app). Not tried: iCloud's wrong password.
 
 **Builds.** Android `development` build **`c472057c`** (2026-09-19, at `eb5791d`) — dev client,
 JS from Metro, so a reload picks up `main`. **Installed on `kairos-pixel-7` only. The phone still
 has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
-'ExpoDocumentPicker'` — install `c472057c` before using it.** iOS: **build 16** (EAS `a3860f61`, 2026-09-27, at `3748d36`) is building, with auto-submit to TestFlight; build 15 points at the retired ngrok tunnel and no longer reaches an API. **The API runs on Railway** (owner, 2026-09-27, #318; SSD §6.2) at `https://kairosapi-production-2a59.up.railway.app`: one always-on instance from `services/api/Dockerfile`, the sync loop running, `/health` `database: ok` (`degraded` only for the undeployed solver). EAS `production`'s `EXPO_PUBLIC_API_URL` points there. Setup, variables and restart are in `infra/README.md`. **The laptop API and ngrok are retired** — don't run them with the service-role key, or two sync loops run. **The token key was rotated** (the old one was lost), so every connected account must be reconnected once.
+'ExpoDocumentPicker'` — install `c472057c` before using it.** iOS: **build 16** (EAS `a3860f61`, 2026-09-27, at `3748d36`) is **installed on the iPhone** from TestFlight (2026-09-28) with Google, Outlook and iCloud reconnected; build 15 points at the retired ngrok tunnel and no longer reaches an API. **The API runs on Railway** (owner, 2026-09-27, #318; SSD §6.2) at `https://kairosapi-production-2a59.up.railway.app`: one always-on instance from `services/api/Dockerfile`, the sync loop running, `/health` `database: ok` (`degraded` only for the undeployed solver). EAS `production`'s `EXPO_PUBLIC_API_URL` points there. Setup, variables and restart are in `infra/README.md`. **The laptop API and ngrok are retired** — don't run them with the service-role key, or two sync loops run. **The token key was rotated** (the old one was lost); every account has been reconnected since.
 
 ---
 
@@ -74,17 +74,11 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
 
 **Client (Dev A)**
 
-1. **iOS build 16 is building** against the Railway API (#318). Reconnect Google, Outlook and
-   iCloud in it (the token key was rotated), then verify #297 (export → share sheet → save to Files) and #298 (Connect iCloud
-   with a valid password → `Connecting…` and the notice until the sheet closes) on the iPhone,
-   then close both. #297's fix is `Sheet`'s new `onClosed`; #298's is `ICloudSheet`'s busy state,
-   shaped through Impeccable. **Done before the build** (2026-09-27): #322 (an import counts
-   updated events apart from new ones), #324 (the date title has a line of its own; Search/New sit
-   with Up), #326 (a feed's event named its calendar `Default`) and #327 (an event in a calendar
-   Kairos may only read — `writable = false`, which feeds are too — opens as a record: values in
-   ink, no field or picker, no Save/Delete, one `Close`, and a notice naming the calendar; owner's
-   choice over refusing at Save, shaped through Impeccable, checked on the emulator). Seen at 1.3×,
-   not filed: the day grid's `ALL-DAY` gutter label truncates to `ALL-D…`.
+1. **Build 16's device pass is done** (owner, 2026-09-28): all three accounts reconnected against
+   Railway, #297 and #298 verified and closed, #322/#324/#326/#327 fine on the phone. Connecting is
+   slow — the browser never closes after Google/Outlook consent, iCloud takes >10 s and one retry
+   failed — because the server syncs before answering; that is Dev B's #335, not a client bug.
+   Seen at 1.3×, not filed: the day grid's `ALL-DAY` gutter label truncates to `ALL-D…`.
 2. **P4's client work**, once P3's exit (Dev B's #318 and soak) is met.
 
 **#299: a user cannot remove a mirrored calendar from the app** (owner, 2026-09-27) — #313 closed
@@ -126,8 +120,12 @@ the phone receives tells them apart. Revisit only if a user trips on it.
    (and added at Google and Azure). **The Google OAuth app stays in Testing** (owner, 2026-09-27):
    publishing needs a privacy policy and terms, a launch task. Testing's refresh tokens expire
    after 7 days, so **reconnect Google around day 6 of the soak with Reconnect** — never
-   disconnect, which deletes the mirrored calendars. Left: reconnect the three accounts in build 16, and time an edit
-   each way on each provider — then the soak starts.
+   disconnect, which deletes the mirrored calendars. `KAIROS_OAUTH_REDIRECT_ALLOWLIST` on Railway
+   must include `kairos://` (it didn't; fixed 2026-09-28). All three accounts are reconnected in
+   build 16. Left: time an edit each way on each provider — then the soak starts.
+4. **#335: connecting waits for the whole first sync before answering** (both OAuth callbacks and
+   `POST /v1/connections/caldav`), so the phone's browser never closes and iCloud is slow. Answer
+   once the connection is stored, sync after. Also note the allow-list in `infra/README.md`.
 
 **Things Dev A picks up from Dev B's P3 work.** Done, test-only: the `reauth_required` branch
 in `causeOf` (#257), and **connecting iCloud and Outlook from Accounts** (#158's client half):
