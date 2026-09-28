@@ -74,18 +74,72 @@ describe('POST /v1/connections/caldav (#158)', () => {
     expect(listed.json().data.some((c: { provider: string }) => c.provider === 'caldav')).toBe(
       true,
     );
-    // The first sync reached the discovered calendar's own sync-collection.
-    expect(
-      fetchMock.mock.calls.some(
-        ([url, init]) => url === `${HOME}home/` && init.method === 'REPORT',
-      ),
-    ).toBe(true);
+    // The first sync, after the answer (#335), reached the discovered calendar's sync-collection.
+    await vi.waitFor(() =>
+      expect(
+        fetchMock.mock.calls.some(
+          ([url, init]) => url === `${HOME}home/` && init.method === 'REPORT',
+        ),
+      ).toBe(true),
+    );
 
     // And Sync now works on it with no Google configuration anywhere.
     const connectionId = response.json().data.id as string;
     const sync = await app.inject({ method: 'POST', url: `/v1/connections/${connectionId}/sync` });
     expect(sync.statusCode).toBe(200);
     expect(sync.json().data.calendars).toBe(1);
+  });
+
+  it('#335: answers 201 without waiting on the first sync, then syncs the stored calendar', async () => {
+    const answer = icloud();
+    // The discovered calendar's sync-collection never answers: the connect must not wait on it.
+    const fetchMock = vi.fn((url: string, init: RequestInit) =>
+      init.method === 'REPORT' ? new Promise<Response>(() => {}) : answer(url, init),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/connections/caldav',
+      payload: { username: 'slow-335@icloud.com', password: 'abcd-efgh-ijkl-mnop' },
+    });
+    expect(response.statusCode).toBe(201);
+    expect(response.json().data).toMatchObject({ provider: 'caldav', status: 'active' });
+
+    // The sync after the answer reached `Home` — stored by the route from the password check's
+    // discovery, which ran once (three PROPFINDs), not again inside the sync.
+    await vi.waitFor(() =>
+      expect(fetchMock.mock.calls.some(([, init]) => init.method === 'REPORT')).toBe(true),
+    );
+    expect(fetchMock.mock.calls.filter(([, init]) => init.method === 'PROPFIND')).toHaveLength(3);
+  });
+
+  it('#335: a first sync that fails after the answer is logged', async () => {
+    const answer = icloud();
+    vi.stubGlobal(
+      'fetch',
+      vi.fn((url: string, init: RequestInit) =>
+        init.method === 'REPORT'
+          ? Promise.reject(new Error('iCloud went away'))
+          : answer(url, init),
+      ),
+    );
+    const errorSpy = vi.spyOn(app.log, 'error');
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/connections/caldav',
+      payload: { username: 'failing-335@icloud.com', password: 'abcd-efgh-ijkl-mnop' },
+    });
+    expect(response.statusCode).toBe(201);
+    await vi.waitFor(() =>
+      expect(errorSpy.mock.calls.map(([message]) => String(message))).toContainEqual(
+        expect.stringMatching(
+          /POST \/v1\/connections\/caldav: first sync failed: .*iCloud went away/,
+        ),
+      ),
+    );
+    errorSpy.mockRestore();
   });
 
   it('refuses a password iCloud refuses, with reauth_required, and creates nothing', async () => {

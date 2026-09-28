@@ -18,6 +18,14 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
+/** #335: a callback answers before its first sync, which keeps calling whatever `fetch` is stubbed.
+ * Waits for that sync's `calls` requests (token, calendarList, one events.list: 3) and a moment of
+ * quiet, before a test re-stubs `fetch` or counts its calls. */
+async function firstSyncDone(calls = 3): Promise<void> {
+  await vi.waitFor(() => expect(vi.mocked(fetch).mock.calls.length).toBeGreaterThanOrEqual(calls));
+  await new Promise((resolve) => setTimeout(resolve, 20));
+}
+
 describe('/v1/connections without Google configured', () => {
   const app = buildApp({ solverUrl: 'http://127.0.0.1:1' });
   afterAll(async () => {
@@ -131,10 +139,12 @@ describe('/v1/connections with Google configured (dev store)', () => {
           )
           .mockResolvedValue(jsonResponse(200, { items: [], nextSyncToken: 'sync-1' })),
       );
-      return app.inject({
+      const callback = await app.inject({
         method: 'GET',
         url: `/v1/connections/google/callback?code=auth-code&state=${state}`,
       });
+      await firstSyncDone();
+      return callback;
     }
 
     // Distinct emails from every other connection this describe block's shared app/store
@@ -245,6 +255,83 @@ describe('/v1/connections with Google configured (dev store)', () => {
     expect(callback.headers.location).toBe('kairos://settings/accounts?status=connected');
   });
 
+  it('#335: the callback redirects without waiting on the first sync', async () => {
+    const started = await app.inject({
+      method: 'POST',
+      url: '/v1/connections/google/start',
+      payload: { redirect_to: 'kairos://settings/accounts' },
+    });
+    const state = new URL(started.json().data.url as string).searchParams.get('state')!;
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(
+        jsonResponse(200, { access_token: 'a', refresh_token: 'r', expires_in: 3600 }),
+      )
+      .mockResolvedValueOnce(
+        jsonResponse(200, {
+          items: [
+            { id: 'slow-335@gmail.com', summary: 'Work', accessRole: 'owner', primary: true },
+          ],
+        }),
+      )
+      // events.list never answers — before #335 the browser loaded for as long as this took.
+      .mockReturnValue(new Promise<Response>(() => {}));
+    vi.stubGlobal('fetch', fetchMock);
+
+    const callback = await app.inject({
+      method: 'GET',
+      url: `/v1/connections/google/callback?code=auth-code&state=${state}`,
+    });
+    expect(callback.statusCode).toBe(302);
+    expect(callback.headers.location).toBe('kairos://settings/accounts?status=connected');
+    // The sync still starts, after the answer.
+    await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(3));
+    const listed = await app.inject({ method: 'GET', url: '/v1/connections' });
+    expect(
+      listed
+        .json()
+        .data.some((c: { account_email: string }) => c.account_email === 'slow-335@gmail.com'),
+    ).toBe(true);
+  });
+
+  it('#335: a first sync that fails after the redirect is logged, and the connect still succeeds', async () => {
+    const started = await app.inject({
+      method: 'POST',
+      url: '/v1/connections/google/start',
+      payload: { redirect_to: 'kairos://settings/accounts' },
+    });
+    const state = new URL(started.json().data.url as string).searchParams.get('state')!;
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(
+          jsonResponse(200, { access_token: 'a', refresh_token: 'r', expires_in: 3600 }),
+        )
+        .mockResolvedValueOnce(
+          jsonResponse(200, {
+            items: [
+              { id: 'failing-335@gmail.com', summary: 'Work', accessRole: 'owner', primary: true },
+            ],
+          }),
+        )
+        .mockRejectedValue(new Error('Google went away')),
+    );
+    const errorSpy = vi.spyOn(app.log, 'error');
+
+    const callback = await app.inject({
+      method: 'GET',
+      url: `/v1/connections/google/callback?code=auth-code&state=${state}`,
+    });
+    expect(callback.headers.location).toBe('kairos://settings/accounts?status=connected');
+    await vi.waitFor(() =>
+      expect(errorSpy.mock.calls.map(([message]) => String(message))).toContainEqual(
+        expect.stringMatching(/google\/callback: first sync failed: .*Google went away/),
+      ),
+    );
+    errorSpy.mockRestore();
+  });
+
   it('#212: a failed connect still redirects, with status=failed', async () => {
     const started = await app.inject({
       method: 'POST',
@@ -292,6 +379,7 @@ describe('/v1/connections with Google configured (dev store)', () => {
       url: `/v1/connections/google/callback?code=auth-code&state=${state}`,
     });
     const connectionId = callback.json().data.id as string;
+    await firstSyncDone();
 
     const revokeMock = vi.fn().mockResolvedValue(new Response('', { status: 200 }));
     vi.stubGlobal('fetch', revokeMock);
@@ -340,6 +428,7 @@ describe('/v1/connections with Google configured (dev store)', () => {
       url: `/v1/connections/google/callback?code=auth-code&state=${state}`,
     });
     const connectionId = callback.json().data.id as string;
+    await firstSyncDone();
 
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('nope', { status: 401 })));
     const sync = await app.inject({ method: 'POST', url: `/v1/connections/${connectionId}/sync` });
@@ -379,6 +468,7 @@ describe('/v1/connections with Google configured (dev store)', () => {
       url: `/v1/connections/google/callback?code=auth-code&state=${state}`,
     });
     const connectionId = callback.json().data.id as string;
+    await firstSyncDone();
 
     // Google's own calendarList now carries a second calendar, made after the connect above —
     // #235 says this should appear on the next sync, with no destructive disconnect/reconnect.
@@ -482,6 +572,7 @@ describe('the initial sync does not push a just-pulled event back to Google (#21
       url: `/v1/connections/google/callback?code=auth-code&state=${state}`,
     });
     expect(callback.statusCode).toBe(200);
+    await firstSyncDone();
     // Before #215's fix, the push half of the same sync immediately patched this event straight
     // back to Google (a 4th fetch call) even though nothing in Kairos had touched it yet.
     expect(fetchMock).toHaveBeenCalledTimes(3);
