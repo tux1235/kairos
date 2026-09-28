@@ -40,8 +40,10 @@ It must never contradict the SSD — if reality diverges, amend the SSD in the s
 
 Each session picks one stream (A / B / C) and touches only that stream's directories (SSD §7.2):
 
-- **Dev A — Client:** `apps/mobile`, `apps/web`, `packages/ui`, native modules.
-- **Dev B — Platform:** `services/api`, `services/integrations`, `packages/db`, `infra`, auth, billing.
+- **Dev A — Client:** `apps/mobile`, `apps/web`, `packages/ui`, native modules, and Railway —
+  the hosted services, their variables and deploys, each service's `railway.json` (ADR-017).
+- **Dev B — Platform:** `services/api`, `services/integrations`, `packages/db`, `infra` (except
+  Railway), auth, billing.
 - **Dev C — Scheduling:** `services/solver`, `packages/core`, `packages/contracts`.
 
 If a change needs another stream's directories, **stop and open an issue** — do not cross the seam.
