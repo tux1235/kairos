@@ -89,6 +89,11 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    docked plane, every reading ends in a chevron, chosen is a ring (one answer) or a ticked square
    (a set) — `ChoiceMark` — and Repeat offers **Yearly**. Wheels and the scope question keep the
    plane. Checked on the emulator; reaches a phone with P4's first build.
+   **#352, open — confirm on the iPhone during the soak:** an `.ics` import's events didn't appear
+   on build 16 until Kairos was force-quit (data was right; the emulator drew them). Likely cause:
+   the import's Files picker backgrounds the app, iOS leaves the sync WebSocket half-open, and
+   nothing reconnects on return to the foreground — which would hold back *any* server change
+   (a Google edit) after backgrounding. The issue has a four-step repro.
 2. **P4's client work**, once P3's exit (Dev B's #318 and soak) is met.
 
 **#299: a user cannot remove a mirrored calendar from the app** (owner, 2026-09-27) — #313 closed
