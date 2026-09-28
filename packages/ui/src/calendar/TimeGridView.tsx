@@ -39,6 +39,11 @@ const MINUTE_HEIGHT = HOUR_HEIGHT / 60;
  */
 export const GUTTER_WIDTH = 60;
 /**
+ * The band's gutter label, with a zero-width space after the hyphen. iOS breaks there on its own;
+ * Android's line breaker does not, and set `ALL-D` / `AY` at 1.3× until the break was named.
+ */
+const ALL_DAY_LABEL = 'All-\u200Bday';
+/**
  * A five-minute event is 6dp of real estate, so blocks have a floor: one line of caption text
  * inside its border and padding. It is exactly a quarter-hour at `HOUR_HEIGHT`, so a run of
  * quarter-hour slots tiles against its neighbours instead of overlapping them.
@@ -204,8 +209,10 @@ export function TimeGridView({
           ]}
         >
           <View style={[styles.gutter, styles.allDayGutter]}>
-            <Text variant="caption" tone="muted" caps numberOfLines={1}>
-              All-day
+            {/* Two lines, not one: under font scaling the word outgrows the gutter, and it breaks
+                at its hyphen rather than truncating to `ALL-D…` or widening every column. */}
+            <Text variant="caption" tone="muted" caps numberOfLines={2} style={styles.allDayLabel}>
+              {ALL_DAY_LABEL}
             </Text>
           </View>
           {columns.map((column) => (
@@ -801,6 +808,7 @@ const styles = StyleSheet.create({
   gutter: { width: GUTTER_WIDTH },
   allDayRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
   allDayGutter: { paddingVertical: spacing.xs, paddingRight: spacing.xs, alignItems: 'flex-end' },
+  allDayLabel: { textAlign: 'right' },
   allDayCell: { flex: 1, minWidth: 0, padding: 2, gap: 2 },
   allDayChip: {
     borderRadius: radius.sm,
