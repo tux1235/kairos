@@ -496,7 +496,7 @@ Eight phases. Each has an explicit **exit criterion** — the phase is not compl
 - **Dev A:** multi-account UI, per-calendar colour and visibility, per-event colour and tags (FR-13, ADR-006), sync status and error surfaces, conflict banners.
 - **Dev C:** cross-provider deduplication and the event-identity rules that stop the same meeting appearing three times.
 
-**Exit:** a user with Google, Outlook and iCloud accounts sees one coherent merged calendar, edits propagate both ways within 60 seconds, and a two-week soak test shows no duplicate or lost events.
+**Exit:** a user with Google, Outlook and iCloud accounts sees one coherent merged calendar, edits propagate both ways within 60 seconds, and a two-week soak test shows no duplicate or lost events. *(Amended 2026-09-28, ADR-016: P3 closed on the first two without the soak.)*
 
 ### P4 — The solver (≈4 weeks) — the differentiator
 
