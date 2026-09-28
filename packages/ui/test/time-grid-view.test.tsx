@@ -169,7 +169,7 @@ describe('TimeGridView', () => {
 
   it('shows the all-day band only when the range has an all-day event', () => {
     const plain = renderBoard(<TimeGridView grid={grid('2026-11-02', 1)} locale="en-GB" />);
-    expect(plain.queryByText('All-day')).toBeNull();
+    expect(plain.queryByText('All-\u200Bday')).toBeNull();
     cleanup();
 
     const holiday = event({
@@ -181,8 +181,28 @@ describe('TimeGridView', () => {
       allDay: true,
     });
     renderBoard(<TimeGridView grid={grid('2026-11-01', 1, [holiday])} locale="en-GB" />);
-    expect(screen.getByText('All-day')).toBeTruthy();
+    expect(screen.getByText('All-\u200Bday')).toBeTruthy();
     expect(screen.getByText('Public holiday')).toBeTruthy();
+  });
+
+  it('lets the all-day label take a second line rather than truncate under font scaling', () => {
+    // At 1.3× the caps label outgrows the 60dp gutter and read `ALL-D…`. It names the whole band,
+    // so it breaks at its hyphen instead, both halves set against the grid like the hour labels.
+    // Android's line breaker does not break after that hyphen by itself (it set `ALL-D` / `AY` on
+    // the emulator), so a zero-width space names the break for both platforms.
+    const holiday = event({
+      id: 'h',
+      title: 'Public holiday',
+      startMs: Date.parse('2026-10-31T23:00:00.000Z'),
+      endMs: Date.parse('2026-11-01T23:00:00.000Z'),
+      allDay: true,
+    });
+    renderBoard(<TimeGridView grid={grid('2026-11-01', 1, [holiday])} locale="en-GB" />);
+    const node = screen.getByText('All-\u200Bday');
+    const label = getComputedStyle(node);
+
+    expect(label.whiteSpace).not.toBe('nowrap');
+    expect(label.textAlign).toBe('right');
   });
 
   it('draws a fall-back day taller than its neighbours, and marks where the short ones end', () => {
@@ -463,7 +483,7 @@ describe('the hour gutter', () => {
         locale="en-GB"
       />,
     );
-    expect(screen.getByText('All-day')).toBeTruthy();
+    expect(screen.getByText('All-\u200Bday')).toBeTruthy();
   });
 
   it('pins the midnight reading inside the body instead of over the day headers', () => {
