@@ -90,8 +90,12 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    **#352, closed for now, not fixed** (owner, 2026-09-28): once on build 16, an `.ics` import's
    events didn't appear until Kairos was force-quit. No cause found in the code, and not a
    general background problem. **Reopen if it recurs** and run the check on the issue first.
-2. **P4's client work** (SSD §10): Schedule Job creation wizard, constraint editor, solution
-   comparison view, publishing flow. Not yet broken into issues; the look goes through Impeccable.
+2. **P4's client work, filed 2026-09-28** (SSD §10; every look goes through Impeccable, `shape`
+   first). **Start with #362**, the only one Ready: the Schedule Job wizard builds a
+   `SolveRequest` (test-first) and checks it through the existing `/v1/schedule-jobs/validate`.
+   Blocked: **#363** constraint editor (on Dev C's #361, the per-type `params`), **#364**
+   solution comparison view (on Dev B's #360, submit/status/solutions), **#365** publishing,
+   which needs a decision first: P4 or P5 (`published_schedule` and the ICS feed are Dev B's P5).
 
 **#299: a user cannot remove a mirrored calendar from the app** (owner, 2026-09-27) — #313 closed
 the only path that left one behind; a recurrence is a disconnect bug for `services/api`. Closed.
@@ -127,7 +131,8 @@ the phone receives tells them apart. Revisit only if a user trips on it.
    `offline_access`, `openid`, `email`, `MailboxSettings.Read`, redirect on the ngrok
    `/v1/connections/microsoft/callback`; `MICROSOFT_OAUTH_*` in the laptop API's window.
 1. **P4's platform work** (SSD §10): job queue, solver orchestration, groups/memberships/resources
-   API, roster bulk CSV import. Not yet broken into issues. P3 closed without the soak (ADR-016);
+   API, roster bulk CSV import. **#360** (filed by Dev A) lists the endpoints the client needs and
+   blocks #364; it's an `openapi.yaml` change for all three to sign. P3 closed without the soak (ADR-016);
    **reconnect Google on 2026-10-04** all the same (Testing tokens expire after 7 days).
 2. **Railway runs the API** (#318 closed 2026-09-28; ADR-016 dropped its soak condition). **The
    Google OAuth app stays in Testing** (owner, 2026-09-27): publishing needs a privacy policy and
@@ -171,6 +176,8 @@ plane like Tags with each reply, and a save that writes only a changed list.
 
 **Scheduling (Dev C)**
 
+0. **#361** (filed by Dev A): document each constraint type's `params` — today only `solve.py`
+   knows them (`opening_hours` `days`/`start`/`end`, `min_gap_min`, `max`). Blocks #363.
 1. **#306 and #320 are merged.** Next, as its own follow-up issue (not yet filed): consume the
    `objective` enum (`compact`/`max_attendance`/`balanced` — still read but ignored) and return
    more than one `rank: 1` solution. Both need real design (an async multi-solve strategy for
