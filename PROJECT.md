@@ -21,7 +21,9 @@
 **P3 exit** (SSD §10): a user with Google, Outlook and iCloud accounts sees one coherent merged
 calendar, edits propagate both ways within 60 seconds, and a two-week soak shows no duplicate or
 lost events. The phase also carries FR-10 (ICS import/export and feeds), FR-8 (iTIP) and FR-13
-(colour and tags), per ADR-005/006.
+(colour and tags), per ADR-005/006. **Where it stands (2026-09-28):** the merged calendar and
+the 60 s propagation are **met** (timed on build 16 against Railway, no `Sync now`: Google 10 s in /
+15 s out, Outlook 6 s / 29 s, iCloud 11 s / 18 s). **The soak runs 2026-09-28 → 2026-10-12.**
 
 **P4 overlap: Dev C only, from 2026-09-26** (owner), under SSD §10.1. Dev C is ahead and
 `solver.schema.json` is unchanged since P0. **P4 itself is not open**; that needs all three.
@@ -108,21 +110,19 @@ the phone receives tells them apart. Revisit only if a user trips on it.
    COUNTER (#161, above under Client). Outlook's Azure app: `Calendars.ReadWrite`, `User.Read`,
    `offline_access`, `openid`, `email`, `MailboxSettings.Read`, redirect on the ngrok
    `/v1/connections/microsoft/callback`; `MICROSOFT_OAUTH_*` in the laptop API's window.
-1. **P3's exit is what's left**: one merged calendar across all three, edits both ways within 60 s,
-   and the two-week soak — which needs #318 first.
+1. **P3's exit is the soak** (2026-09-28 → 2026-10-12): no duplicate or lost events across all
+   three. The merged calendar and the 60 s propagation are met (#318). **Reconnect Google on
+   2026-10-04** (Testing tokens expire after 7 days).
 2. **#161: removing every invitee never reaches Google**: an empty list sends no
    `attendees`, so the next pull puts them all back. #285 and COUNTER are merged (PR #314).
-3. **#318: an always-on API with the sync loop, before the soak can start.** Nothing syncs
-   without `Sync now` unless `SUPABASE_SERVICE_ROLE_KEY` is set (then `startSyncLoop`, every
-   30 s), and the laptop's API has run without it. The 60 s exit can't be timed and a two-week
-   soak can't run on a laptop that sleeps. **Railway is live (owner, 2026-09-27; #318 taken by Dev A,
+3. **#318: the always-on API — open until it has stayed up through the soak.** **Railway is live (owner, 2026-09-27; #318 taken by Dev A,
    the owner)**: sync loop started, `database: ok`, both OAuth redirects on the Railway domain
    (and added at Google and Azure). **The Google OAuth app stays in Testing** (owner, 2026-09-27):
    publishing needs a privacy policy and terms, a launch task. Testing's refresh tokens expire
    after 7 days, so **reconnect Google around day 6 of the soak with Reconnect** — never
    disconnect, which deletes the mirrored calendars. `KAIROS_OAUTH_REDIRECT_ALLOWLIST` on Railway
    must include `kairos://` (it didn't; fixed 2026-09-28). All three accounts are reconnected in
-   build 16. Left: time an edit each way on each provider — then the soak starts.
+   build 16, and every edit was timed under 60 s without `Sync now` (2026-09-28, above).
 4. **#335: connecting waits for the whole first sync before answering** (both OAuth callbacks and
    `POST /v1/connections/caldav`), so the phone's browser never closes and iCloud is slow. Answer
    once the connection is stored, sync after. Also note the allow-list in `infra/README.md`.
