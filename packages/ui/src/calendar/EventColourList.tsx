@@ -1,8 +1,9 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import { ChoiceMark } from '../components/ChoiceMark';
 import { Text } from '../components/Text';
 import { WHEEL_ITEM_HEIGHT } from '../components/wheel-geometry';
 import { useColour } from '../theme';
-import { radius, spacing, wash } from '../tokens';
+import { radius, spacing } from '../tokens';
 import { ColourPalette } from './ColourPalette';
 
 /** What the zero reads, on the plane and on the editor's row. */
@@ -25,7 +26,7 @@ export interface EventColourListProps {
  * not a peer of the ten, because it is not a colour but "no colour of its own", which keeps
  * following the calendar if the calendar's changes. It is a row rather than an eleventh disc for
  * that reason — a disc in Blue beside the palette's Blue would be two identical choices that mean
- * different things. Chosen, it is a loaded member like every chosen row on the plane; the disc on
+ * different things. Chosen, it wears `ChoiceMark`'s ring like every single choice (#350); the disc on
  * it shows which colour the calendar's is, and the words say it is the calendar's.
  *
  * Below it is the palette the calendar colour sheet uses (`ColourPalette`), in the same
@@ -53,18 +54,12 @@ export function EventColourList({ label, value, calendarColour, onChange }: Even
             }}
             style={({ pressed }) => [
               styles.row,
-              zero && { backgroundColor: colour.field, ...wash(colour.field, colour.fieldLift) },
-              pressed && !zero && { backgroundColor: colour.surfaceMuted },
-              pressed && zero && { backgroundColor: colour.fieldPressed },
+              pressed && { backgroundColor: colour.surfaceMuted },
             ]}
           >
+            <ChoiceMark kind="one" chosen={zero} />
             <View style={[styles.disc, { backgroundColor: calendarColour }]} />
-            <Text
-              variant="body"
-              tone={zero ? 'onField' : 'default'}
-              numberOfLines={1}
-              style={zero ? styles.chosen : null}
-            >
+            <Text variant="body" numberOfLines={1} style={zero ? styles.chosen : null}>
               {CALENDAR_COLOUR}
             </Text>
           </Pressable>

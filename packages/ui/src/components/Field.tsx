@@ -10,6 +10,11 @@ export interface FieldProps {
   children: ReactNode;
   /** The last row in a group closes without a rule, so the group ends on its own edge. */
   last?: boolean;
+  /**
+   * What the row opens, set under its value and inside its rule (#350): the editor's choice
+   * lists, which belong to the row that asked for them and not to the one below it.
+   */
+  below?: ReactNode;
 }
 
 /**
@@ -23,7 +28,7 @@ export interface FieldProps {
  * The row has no fixed height: Dynamic Type and OS font scaling are a PRODUCT.md commitment,
  * and a form that pins its rows is the first thing to break under it.
  */
-export function Field({ label, children, last = false }: FieldProps) {
+export function Field({ label, children, last = false, below }: FieldProps) {
   const colour = useColour();
 
   return (
@@ -32,6 +37,7 @@ export function Field({ label, children, last = false }: FieldProps) {
         {label}
       </Text>
       <View style={styles.value}>{children}</View>
+      {below === undefined ? null : <View style={styles.below}>{below}</View>}
     </View>
   );
 }
@@ -44,4 +50,5 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: spacing.sm,
   },
+  below: { paddingBottom: spacing.xs },
 });

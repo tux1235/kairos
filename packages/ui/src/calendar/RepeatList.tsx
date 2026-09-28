@@ -1,8 +1,9 @@
 import { Pressable, StyleSheet, View } from 'react-native';
+import { ChoiceMark } from '../components/ChoiceMark';
 import { Text } from '../components/Text';
 import { WHEEL_ITEM_HEIGHT } from '../components/wheel-geometry';
 import { useColour } from '../theme';
-import { radius, spacing, wash } from '../tokens';
+import { radius, spacing } from '../tokens';
 import { REPEAT_PRESETS, describeRepeat, repeatOf, ruleFor } from './repeat';
 import type { Repeat, RepeatReading } from './repeat';
 
@@ -18,18 +19,18 @@ export interface RepeatListProps {
 }
 
 /**
- * How often an event happens (FR-5) — one answer, chosen from four.
+ * How often an event happens (FR-5) — one answer, chosen from five (#350 added Yearly).
  *
  * **`AlertList`'s construction, with one answer instead of a set.** The same 44dp rows, every one
- * a button, the same group inside a hairline on the docked plane — a person who has set an alert
- * has already learnt this control. A chosen row is a loaded member for the reason it is there, and
- * the rows are **radios** rather than checkboxes, because pressing a second one takes the first
- * away, and a screen reader should say so before the press rather than after it.
+ * a button, the same group inside a hairline, opened under its row (#350) — a person who has set
+ * an alert has already learnt this control. The rows are **radios** rather than checkboxes, and
+ * wear `ChoiceMark`'s ring rather than its square, because pressing a second one takes the first
+ * away, and both the eye and a screen reader should know that before the press.
  *
  * `Never` is the list's zero, closed off with the rod the way `None` is on the alerts: "happens
  * once" is not a peer of "every week".
  *
- * **A rule the four choices cannot say is shown, held, as a fifth row** — `Custom` — rather than
+ * **A rule the five choices cannot say is shown, held, as a fifth row** — `Custom` — rather than
  * read as `Never` or rounded to its nearest choice. It came from somewhere else (the server, an
  * import) and the board draws it faithfully; the sheet's job is to not destroy it. It is never
  * offered on its own, because there is nothing on this phone to build one with, so pressing it is
@@ -65,20 +66,11 @@ export function RepeatList({ label, value, onChange, startMs, reading }: RepeatL
                 index === 0
                   ? { borderBottomWidth: 2, borderBottomColor: colour.borderStrong }
                   : index > 1 && { borderTopWidth: 1, borderTopColor: colour.border },
-                chosen && {
-                  backgroundColor: colour.field,
-                  ...wash(colour.field, colour.fieldLift),
-                },
-                pressed && !chosen && { backgroundColor: colour.surfaceMuted },
-                pressed && chosen && { backgroundColor: colour.fieldPressed },
+                pressed && { backgroundColor: colour.surfaceMuted },
               ]}
             >
-              <Text
-                variant="body"
-                tone={chosen ? 'onField' : 'default'}
-                numberOfLines={1}
-                style={chosen ? styles.chosen : null}
-              >
+              <ChoiceMark kind="one" chosen={chosen} />
+              <Text variant="body" numberOfLines={1} style={[styles.text, chosen && styles.chosen]}>
                 {text}
               </Text>
             </Pressable>
@@ -96,7 +88,14 @@ export function RepeatList({ label, value, onChange, startMs, reading }: RepeatL
 
 const styles = StyleSheet.create({
   group: { borderWidth: 1, borderRadius: radius.sm, overflow: 'hidden' },
-  row: { minHeight: WHEEL_ITEM_HEIGHT, justifyContent: 'center', paddingHorizontal: spacing.md },
+  row: {
+    minHeight: WHEEL_ITEM_HEIGHT,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+  },
+  text: { flexShrink: 1 },
   chosen: { fontWeight: '700' },
   note: { paddingTop: spacing.sm },
 });

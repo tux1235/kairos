@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
+import { ChoiceMark } from '../components/ChoiceMark';
 import { Text } from '../components/Text';
 import { TextField } from '../components/TextField';
-import { WHEEL_HEIGHT, WHEEL_ITEM_HEIGHT } from '../components/wheel-geometry';
+import { WHEEL_ITEM_HEIGHT } from '../components/wheel-geometry';
 import { useColour } from '../theme';
-import { radius, spacing, wash } from '../tokens';
+import { radius, spacing } from '../tokens';
 import { addInvitee, invitingRows, removeInvitee, replyWord } from './invitees';
 import type { Invitee } from './invitees';
 
@@ -22,12 +23,11 @@ export interface InviteeListProps {
  * Who an event invites (FR-8, #308), and what each of them answered.
  *
  * **`TagList`'s construction, because invitees are a set too**: a boxed field above 44dp rows that
- * are every one a checkbox, a chosen row a loaded member. The rows are **this event's people first,
+ * are every one a checkbox wearing `ChoiceMark`'s square (#350). The rows are **this event's people first,
  * as added, then everyone else invited before**, so asking the same colleague to a second meeting
  * is a press rather than a retyping that might come out `ana@exmaple.com`.
  *
- * A chosen row carries the **reply at its far end** — `Accepted`, `Awaiting` — in `onFieldMuted`,
- * the secondary ink a loaded member has. The word is the state, not a colour (NFR-6), and it is
+ * A chosen row carries the **reply at its far end** — `Accepted`, `Awaiting` — in muted ink. The word is the state, not a colour (NFR-6), and it is
  * the provider's (#161): nothing on this plane changes an answer.
  *
  * Two deliberate differences from `TagList`:
@@ -76,57 +76,50 @@ export function InviteeList({ label, value, known, onChange }: InviteeListProps)
         <View
           style={[styles.group, { backgroundColor: colour.surface, borderColor: colour.border }]}
         >
-          <ScrollView>
-            {rows.map(({ email, invitee }, index) => {
-              const chosen = invitee !== null;
-              const reply = invitee === null ? null : replyWord(invitee.rsvp);
-              return (
-                // Keyed by position, not address: choosing someone lists them first, and a keyed
-                // row moving to the top as it gains the wash crashed Android (#308's device check).
-                <Pressable
-                  key={index}
-                  accessibilityRole="checkbox"
-                  aria-checked={chosen}
-                  accessibilityLabel={
-                    label + ', ' + email + (reply === null ? '' : ', ' + reply.toLowerCase())
-                  }
-                  onPress={() =>
-                    onChange(
-                      chosen
-                        ? removeInvitee(value, email)
-                        : [...value, { email, rsvp: 'needs_action' }],
-                    )
-                  }
-                  style={({ pressed }) => [
-                    styles.row,
-                    index > 0 && { borderTopWidth: 1, borderTopColor: colour.border },
-                    chosen && {
-                      backgroundColor: colour.field,
-                      ...wash(colour.field, colour.fieldLift),
-                    },
-                    pressed && !chosen && { backgroundColor: colour.surfaceMuted },
-                    pressed && chosen && { backgroundColor: colour.fieldPressed },
-                  ]}
-                >
-                  {/* An address is the person's own words, so never caps (The Caps Names Things
+          {rows.map(({ email, invitee }, index) => {
+            const chosen = invitee !== null;
+            const reply = invitee === null ? null : replyWord(invitee.rsvp);
+            return (
+              // Keyed by position, not address: choosing someone lists them first, and a keyed
+              // row moving to the top as it gains the wash crashed Android (#308's device check).
+              <Pressable
+                key={index}
+                accessibilityRole="checkbox"
+                aria-checked={chosen}
+                accessibilityLabel={
+                  label + ', ' + email + (reply === null ? '' : ', ' + reply.toLowerCase())
+                }
+                onPress={() =>
+                  onChange(
+                    chosen
+                      ? removeInvitee(value, email)
+                      : [...value, { email, rsvp: 'needs_action' }],
+                  )
+                }
+                style={({ pressed }) => [
+                  styles.row,
+                  index > 0 && { borderTopWidth: 1, borderTopColor: colour.border },
+                  pressed && { backgroundColor: colour.surfaceMuted },
+                ]}
+              >
+                <ChoiceMark kind="many" chosen={chosen} />
+                {/* An address is the person's own words, so never caps (The Caps Names Things
                       Rule); it yields to the reply, which has to stay whole. */}
-                  <Text
-                    variant="body"
-                    tone={chosen ? 'onField' : 'default'}
-                    numberOfLines={1}
-                    style={[styles.address, chosen ? styles.chosen : null]}
-                  >
-                    {email}
+                <Text
+                  variant="body"
+                  numberOfLines={1}
+                  style={[styles.address, chosen ? styles.chosen : null]}
+                >
+                  {email}
+                </Text>
+                {reply === null ? null : (
+                  <Text variant="label" tone="muted" numberOfLines={1}>
+                    {reply}
                   </Text>
-                  {reply === null ? null : (
-                    <Text variant="label" tone="onFieldMuted" numberOfLines={1}>
-                      {reply}
-                    </Text>
-                  )}
-                </Pressable>
-              );
-            })}
-          </ScrollView>
+                )}
+              </Pressable>
+            );
+          })}
         </View>
       )}
     </>
@@ -134,13 +127,11 @@ export function InviteeList({ label, value, known, onChange }: InviteeListProps)
 }
 
 const styles = StyleSheet.create({
-  // `TagList`'s group: a step below the field, capped at a wheel's height so this plane is the
-  // same size as the others.
+  // `TagList`'s group: a step below the field, growing the form rather than scrolling inside it.
   group: {
     borderWidth: 1,
     borderRadius: radius.sm,
     overflow: 'hidden',
-    maxHeight: WHEEL_HEIGHT,
     marginTop: spacing.sm,
   },
   row: {

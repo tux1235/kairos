@@ -425,6 +425,75 @@ describe('typing an event as a sentence', () => {
 });
 
 /**
+ * Choices open where they were asked for (#350).
+ *
+ * Repeat, Alerts, Tags, Calendar, Colour and Invitees used to dock their list at the foot of the
+ * sheet, often a scroll away from the row that opened it, and the owner read it as a dropdown
+ * that hid its choices. A list is not a wheel: it scrolls with the form rather than locking it,
+ * so it can sit directly under its row. The wheels keep the plane (above).
+ */
+describe('choices open in place (#350)', () => {
+  const form = () => screen.getByTestId('sheet-content');
+
+  it('opens a choice list inside the form, under its row, with no plane', () => {
+    open(newDraft());
+    fireEvent.click(reading('Repeat', 'Never'));
+
+    const never = screen.getByRole('radio', { name: 'Repeat, Never' });
+    expect(form().contains(never)).toBe(true);
+    expect(screen.queryByTestId('sheet-plane')).toBeNull();
+    expect(reading('Repeat', 'Never').getAttribute('aria-expanded')).toBe('true');
+
+    // Under its own row: after the Repeat reading, before the Alerts one.
+    const order = Array.from(form().querySelectorAll('[aria-label]')).map((node) =>
+      node.getAttribute('aria-label'),
+    );
+    expect(order.indexOf('Repeat, Never')).toBeLessThan(order.indexOf('Repeat, Daily'));
+    expect(order.indexOf('Repeat, Yearly on 10 September')).toBeLessThan(
+      order.findIndex((name) => name?.startsWith('Alerts, ') ?? false),
+    );
+  });
+
+  it('keeps one open at a time, and closes it from its own row', () => {
+    open(newDraft());
+
+    fireEvent.click(reading('Repeat', 'Never'));
+    fireEvent.click(reading('Alerts', 'None'));
+    expect(screen.queryByRole('radio', { name: 'Repeat, Never' })).toBeNull();
+    expect(screen.getByRole('checkbox', { name: 'Alerts, None' })).toBeTruthy();
+
+    fireEvent.click(reading('Alerts', 'None'));
+    expect(screen.queryByRole('checkbox', { name: 'Alerts, None' })).toBeNull();
+  });
+
+  it('closes a single choice once it is made', () => {
+    const { onChange } = open(newDraft());
+
+    fireEvent.click(reading('Repeat', 'Never'));
+    fireEvent.click(screen.getByRole('radio', { name: 'Repeat, Daily' }));
+
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ rrule: 'FREQ=DAILY' }));
+    expect(screen.queryByRole('radio', { name: 'Repeat, Daily' })).toBeNull();
+  });
+
+  it('stays open while several are ticked', () => {
+    open(newDraft());
+
+    fireEvent.click(reading('Alerts', 'None'));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Alerts, 10 minutes before' }));
+
+    expect(screen.getByRole('checkbox', { name: 'Alerts, 10 minutes before' })).toBeTruthy();
+  });
+
+  it('still docks the wheels, which lock the form while they spin', () => {
+    open(newDraft());
+    fireEvent.click(reading('Start time', '15:00'));
+
+    expect(screen.getByTestId('sheet-plane')).toBeTruthy();
+  });
+});
+
+/**
  * What the sheet does not carry from one event to the next.
  *
  * Found on the device pass of 2026-09-09: the editor returns `null` for a `null` draft but stays
@@ -573,14 +642,13 @@ describe('alerts (FR-6)', () => {
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
-  it('discloses the same docked plane the wheels use, rather than growing the row', () => {
+  it('opens its list under its own row, which names it, rather than on the plane (#350)', () => {
     open(newDraft());
 
     fireEvent.click(reading('Alerts', 'None'));
-    // The plane names what it sets, because on a short sheet the row that opened it has
-    // scrolled away — the whole reason the plane is docked rather than inline. So the word is
-    // now on screen twice: once as the row's own name, once as the plane's title.
-    expect(screen.getAllByText('Alerts')).toHaveLength(2);
+    // Under its row, so the row's own name is the only title it needs.
+    expect(screen.getAllByText('Alerts')).toHaveLength(1);
+    expect(screen.queryByTestId('sheet-plane')).toBeNull();
     expect(screen.getByRole('checkbox', { name: 'Alerts, 10 minutes before' })).toBeTruthy();
   });
 
@@ -860,18 +928,30 @@ describe('repeating (FR-5)', () => {
     expect(repeat).toBeLessThan(alerts);
   });
 
-  it('discloses the docked plane, offering the four choices said against the event’s own day', () => {
+  it('opens in place, offering the five choices said against the event’s own day', () => {
     open(newDraft());
 
     fireEvent.click(reading('Repeat', 'Never'));
 
-    expect(screen.getAllByText('Repeat')).toHaveLength(2);
-    expect(screen.getAllByRole('radio')).toHaveLength(4);
+    expect(screen.getAllByRole('radio')).toHaveLength(5);
     expect(choice('Never').getAttribute('aria-checked')).toBe('true');
     // 10 September 2026 is a Thursday.
     expect(choice('Daily')).toBeTruthy();
     expect(choice('Weekly on Thursday')).toBeTruthy();
     expect(choice('Monthly on day 10')).toBeTruthy();
+    expect(choice('Yearly on 10 September')).toBeTruthy();
+  });
+
+  it('offers Yearly, and reads a yearly event back by it (#350)', () => {
+    const { onChange } = open(newDraft());
+
+    fireEvent.click(reading('Repeat', 'Never'));
+    fireEvent.click(choice('Yearly on 10 September'));
+    expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ rrule: 'FREQ=YEARLY' }));
+    cleanup();
+
+    open({ ...newDraft(), rrule: 'FREQ=YEARLY' });
+    expect(reading('Repeat', 'Yearly on 10 September')).toBeTruthy();
   });
 
   it('reports the rule of the choice pressed without holding it', () => {
@@ -1023,7 +1103,8 @@ describe('its own colour and tags (FR-13)', () => {
 
     fireEvent.click(reading('Colour', 'Calendar colour'));
 
-    expect(screen.getAllByText('Colour')).toHaveLength(2);
+    // Under its row (#350): the row's name is the only title.
+    expect(screen.getAllByText('Colour')).toHaveLength(1);
     // The zero, then the ten.
     expect(screen.getAllByRole('radio')).toHaveLength(11);
     expect(swatch('Calendar colour').getAttribute('aria-checked')).toBe('true');
