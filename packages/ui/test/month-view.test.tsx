@@ -62,6 +62,15 @@ describe('MonthView', () => {
     expect(screen.queryByText('Today')).toBeNull();
   });
 
+  it('keeps a two-digit date on one line (#342)', () => {
+    // At 1.3× on Android, paging months left some dates measured a hair narrow, and the second
+    // digit wrapped onto a line the cell does not show: 22 read as 2. One line cannot wrap.
+    const { container } = renderBoard(<MonthView grid={grid()} />);
+    const date = within(cellFor(container, '2026-09-22')).getByText('22');
+
+    expect(getComputedStyle(date).whiteSpace).toBe('nowrap');
+  });
+
   it('announces the date and the event count on every cell', () => {
     const meeting: GridEvent = {
       id: 'e1',
