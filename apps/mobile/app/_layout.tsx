@@ -105,10 +105,10 @@ function Shell() {
           // the shell the cord appears — carried with weight and a rule, never by ink alone.
           tabBarActiveTintColor: colour.accent,
           tabBarInactiveTintColor: colour.textMuted,
-          // Kairos has no icon set, and the navigator's placeholder glyph is not one. Until a
-          // drawn mark exists the labels carry the destination on their own — which means the
-          // label has to carry *selection* too, on weight and a rule, not on ink value alone
-          // (NFR-6).
+          // A destination is never carried by a glyph (DESIGN.md), so `Icon` has no tab marks and
+          // the navigator's placeholder glyph is not one of ours. The labels carry the destination
+          // on their own — which means the label has to carry *selection* too, on weight and a
+          // rule, not on ink value alone (NFR-6).
           tabBarIcon: () => null,
           tabBarLabel: ({ focused, color, children }) => (
             <Text

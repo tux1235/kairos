@@ -186,7 +186,7 @@ describe('the header', () => {
     expect(onDismiss).toHaveBeenCalled();
   });
 
-  it('carries the destination as a word, because Kairos has no icon set', () => {
+  it('carries the destination as a word, because a destination is never a glyph', () => {
     open();
 
     // The control that opens this screen is `Search` on the board; the way out of it is `Close`.

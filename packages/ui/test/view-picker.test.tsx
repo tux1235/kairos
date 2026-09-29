@@ -47,7 +47,7 @@ describe('what it offers', () => {
     }
   });
 
-  it('carries them as words — this world has no icon set', () => {
+  it('carries them as words — a destination is never a glyph', () => {
     open();
 
     expect(screen.getByText('Day').textContent).toBe('Day');
