@@ -105,8 +105,10 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    `apps/mobile/.env` points the dev client at Railway now. Not built, by decision: a zone picker (the job is the home zone), an objective
    control (the solver ignores it), multi-day session windows, and saving the draft (#360).
    Blocked: **#363** constraint editor (on Dev C's #361, the per-type `params`), **#364**
-   solution comparison view (on Dev B's #360, submit/status/solutions), **#365** publishing,
-   which needs a decision first: P4 or P5 (`published_schedule` and the ICS feed are Dev B's P5).
+   solution comparison view (on Dev B's #360, submit/status/solutions). **Publishing (#365) is P5
+   work** (ADR-018, owner, 2026-09-29): P4's client flow ends at #364, where the coordinator
+   judges a solution usable; publishing builds on Dev B's P5 `published_schedule` and feed. Dev B
+   and Dev C to be told. **Nothing of Dev A's P4 is unblocked until #361 or #360 lands.**
 
 **#299: a user cannot remove a mirrored calendar from the app** (owner, 2026-09-27) — #313 closed
 the only path that left one behind; a recurrence is a disconnect bug for `services/api`. Closed.
