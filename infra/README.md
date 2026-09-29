@@ -25,8 +25,25 @@ redeploys it.
   (`/v1/connections/google/callback`, `/v1/connections/microsoft/callback`). `PORT` is Railway's;
   the image sets `HOST=0.0.0.0`.
 - **Running** means the deploy log says `sync loop started` and `/health` reports
-  `database: ok`. The solver isn't deployed, so `/health` says `degraded` until P4.
+  `database: ok` and `solver: ok`.
 - **Restart** from the service's Deployments tab (Restart), or push to `main`.
+
+## The solver on Railway (#367) — [Dev A, ADR-017]
+
+`services/solver` runs as its own Railway service, `solver`, from `services/solver/Dockerfile`
+(built from the repository root, since it reads `packages/contracts/solver.schema.json`) and
+`services/solver/railway.json`, set as the service's config file (Settings → Config-as-code →
+`/services/solver/railway.json`). A push to `main` that touches the solver or the solver schema
+redeploys it.
+
+- **Private only.** No public domain: only the API calls it, over Railway's private network.
+- **One instance.** Finished jobs live in a process-local dict until the P4 job queue, so a
+  second replica answers `GET /solve/{id}` for jobs it never saw.
+- **Variables:** on `solver`, `PORT=8000`, so the API's address can name the port. On the API,
+  `KAIROS_SOLVER_URL=http://${{solver.RAILWAY_PRIVATE_DOMAIN}}:8000`.
+- **Running** means the API's `/health` reports `solver: ok`, and a `POST` to
+  `/v1/schedule-jobs/validate` with `packages/contracts/fixtures/solve-request.valid.json`
+  answers `200`.
 
 ## What lands later
 
@@ -34,7 +51,7 @@ redeploys it.
 | ----- | ----------------------------------------------------------------------------------- |
 | P1    | Supabase project, RLS policies, auth providers, environment management              |
 | P2    | PowerSync instance and bucket configuration — drafted in `powersync/` (see ADR-002) |
-| P4    | Job queue (pgmq or Graphile Worker), solver container deployment                    |
+| P4    | Job queue (pgmq or Graphile Worker)                                                 |
 | P7    | Load testing, error budgets, runbooks in `docs/runbooks/`                           |
 
 ## Cost ceiling
