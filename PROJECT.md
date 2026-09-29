@@ -578,8 +578,9 @@ entry, or confirmation it's the identical root cause.
   stubbed in every test, so **the whole delivery path is unwitnessed**: whether a scheduled
   notification actually arrives, what the Android channel looks like in the system settings, and
   what the icon is. On the icon specifically: no `expo-notifications` config plugin was added to
-  `app.json`, so Android will use its own default rather than a drawn mark — correct for now (the
-  product has no icon set, DESIGN.md), and a thing to look at rather than to be surprised by.
+  `app.json`, so Android will use its own default rather than a drawn mark — correct for now
+  (`Icon` draws in-app marks from views, which a notification cannot use; a notification mark
+  would be an asset like the app icon), and a thing to look at rather than to be surprised by.
 - **⚠️ Alerts depend on a permission that `app.json` alone does not obviously imply, and the
   failure mode is silent.** `expo-notifications` picks its Android alarm in
   `ExpoSchedulingDelegate.setupAlarm`: `setExactAndAllowWhileIdle` when

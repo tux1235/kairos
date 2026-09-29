@@ -251,9 +251,9 @@ export default function CalendarScreen() {
             has the board's whole width, and the header is the same height in every view, so
             nothing jumps while paging.
 
-            Search is the word and not a glyph. Kairos has no icon set, and a destination is
-            never carried by a drawn mark — the pager's two chevrons are direction rather than
-            destination, and they are the exception that fixes the rule. */}
+            Search is the word and not a glyph. A destination is never carried by a drawn mark —
+            the pager's two chevrons are direction, and `Icon`'s marks say what a control does to
+            the thing it sits in; neither is a destination. */}
         <View style={styles.topRow}>
           {up !== null ? (
             <Button

@@ -2,8 +2,8 @@
  * Sign in with Apple's button (#163), for `SignInSheet`'s `apple` slot.
  *
  * **Apple's own native control, not one drawn in this world.** Apple's rules fix its logo, its
- * words and its styles, and review a hand-drawn one harder; the one glyph outside Kairos's
- * no-icon-set rule is here because the platform requires it (DESIGN.md, SignInSheet). What is
+ * words and its styles, and review a hand-drawn one harder; the one glyph Kairos did not draw
+ * itself is here because the platform requires it (DESIGN.md, SignInSheet). What is
  * ours is fitting it to the sheet: Google's 44dp height and end caps, and the style Apple allows
  * on each bench — white with an outline on the day bench, where it is the equal of Google's quiet
  * outline, and solid white on the night bench, the only style Apple allows on a dark ground.

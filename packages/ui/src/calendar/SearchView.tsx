@@ -36,8 +36,8 @@ export interface SearchViewProps {
  * self-contained sub-task laid over the thing it edits, and search is somewhere you go.
  *
  * **The control is the word, not a magnifying glass.** A destination in Kairos is never carried
- * by a glyph — there is no icon set, and the two pager chevrons are direction rather than
- * destination, which is the exception that fixes the rule.
+ * by a glyph — the two pager chevrons are direction, and `Icon`'s marks say what a control does
+ * to the thing it sits in; neither is a destination.
  *
  * **The header is the board header's own construction**, so arriving here is not arriving in a
  * different product: a tracked-caps name with the way out at the far end, the value beneath it,
