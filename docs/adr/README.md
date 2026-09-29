@@ -25,6 +25,7 @@ part of the record.
 | [015](ADR-015-provider-tombstones.md)           | A local delete reaches the provider via a tombstone   | Accepted |
 | [016](ADR-016-p3-closes-without-the-soak.md)    | P3 closes without its two-week soak; P4 opens         | Accepted |
 | [017](ADR-017-railway-is-dev-a.md)              | Railway is Dev A's                                    | Accepted |
+| [018](ADR-018-publishing-moves-to-p5.md)        | The publishing flow moves from P4 to P5               | Accepted |
 
 ## Writing one
 

@@ -504,14 +504,14 @@ Eight phases. Each has an explicit **exit criterion** — the phase is not compl
 
 - **Dev C (lead):** OR-Tools CP-SAT model, hard and soft constraints, the objective functions, multiple ranked solutions, the explanation object, and the benchmark harness against synthetic fixtures.
 - **Dev B:** job queue, solver orchestration, groups/memberships/resources API, roster bulk import (CSV).
-- **Dev A:** Schedule Job creation wizard, constraint editor, solution comparison view, publishing flow.
+- **Dev A:** Schedule Job creation wizard, constraint editor, solution comparison view. *(Amended 2026-09-29, ADR-018: the publishing flow moved to P5.)*
 
 **Exit:** the synthetic 200-student exam-week fixture produces a valid, conflict-free schedule that a human coordinator judges usable, within NFR-4 timing. Run it past one real school or club before declaring the phase closed.
 
 ### P5 — Coordination & sharing (≈3 weeks)
 
 - **All three, first:** lightweight tasks with due dates on the calendar surface (FR-14, ADR-006) — schema and sync (Dev B), views (Dev A), tasks in D-4 free time (Dev C). If P5 cannot hold them, they go to `phase:P8+`.
-- **Dev A:** the account-free availability grid (D-2) — mobile web first, sub-60-second completion, no login; schedule overlay UI (D-3).
+- **Dev A:** the account-free availability grid (D-2) — mobile web first, sub-60-second completion, no login; schedule overlay UI (D-3); the publishing flow, on Dev B's published ICS feeds (ADR-018, from P4).
 - **Dev B:** public link pages, published ICS feeds with versioning, notification service, invitation emails.
 - **Dev C:** availability aggregation, max-attendance objective, D-4 true free time, D-5 conflict radar.
 
