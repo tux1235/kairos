@@ -109,11 +109,11 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    API redeployed from dashboard settings alone and `/health` stayed `ok`.
    `apps/mobile/.env` points the dev client at Railway now. Not built, by decision: a zone picker (the job is the home zone), an objective
    control (the solver ignores it), multi-day session windows, and saving the draft (#360).
-   Blocked: **#363** constraint editor (on Dev C's #361, the per-type `params` — PR open, awaiting signatures), **#364**
+   **#363** constraint editor is **unblocked** (#361 merged: per-type `params` in the contract and `types.ts`). Blocked: **#364**
    solution comparison view (on Dev B's #360, submit/status/solutions). **Publishing (#365) is P5
    work** (ADR-018, owner, 2026-09-29): P4's client flow ends at #364, where the coordinator
    judges a solution usable; publishing builds on Dev B's P5 `published_schedule` and feed. Dev B
-   and Dev C to be told. **Nothing of Dev A's P4 is unblocked until #361 or #360 lands.**
+   and Dev C to be told. **#363 is Dev A's next P4 work; #364 waits on #360.**
 
 **#299: a user cannot remove a mirrored calendar from the app** (owner, 2026-09-27) — #313 closed
 the only path that left one behind; a recurrence is a disconnect bug for `services/api`. Closed.
@@ -195,13 +195,13 @@ plane like Tags with each reply, and a save that writes only a changed list.
 
 **Scheduling (Dev C)**
 
-0. **#361 is built, PR open, awaiting all three signatures** (2026-09-30; a `solver.schema.json`
+0. **#361 is merged** (PR #380, 2026-09-30, signed by all three; a `solver.schema.json`
    change, contract `1.0.0` → `1.1.0`). Each constraint type's `params` is a schema
    (`OpeningHoursParams`, `MinGapBetweenSessionsParams`, `MaxSessionsPerDayParams`, `NoParams`),
    mirrored in `types.ts` as discriminated unions and tabled in `packages/contracts/README.md`.
    A wrong, missing or extra key fails `/validate` as `schema_invalid` naming it; an
    `opening_hours` window whose `end` is not after `start` fails there too. `test_contract.py`
-   pins the schema's defaults to `solve.py`'s. **Merging it unblocks Dev A's #363.** Known and
+   pins the schema's defaults to `solve.py`'s. **Dev A's #363 is unblocked.** Known and
    documented, not changed: `min_gap_between_sessions` ignores `applies_to`.
 1. **#306 and #320 are merged.** Next, as its own follow-up issue (not yet filed): consume the
    `objective` enum (`compact`/`max_attendance`/`balanced` — still read but ignored) and return
@@ -249,9 +249,8 @@ plane like Tags with each reply, and a save that writes only a changed list.
 
 ## Contract changes since last phase boundary
 
-**Proposed, awaiting all three: #361** — `solver.schema.json` `1.1.0`, per-type constraint
-`params` (above, Scheduling). Migrations are applied live through **`0012`**; until #361 merges,
-`solver.schema.json` is unchanged since P0. P2's and P3's contract changes were pruned at their
+**#361** (PR #380, 2026-09-30, signed by all three, recorded on the PR) — `solver.schema.json`
+`1.1.0`, per-type constraint `params`. Migrations are applied live through **`0012`**. P2's and P3's contract changes were pruned at their
 boundaries and live in git (P3's: migrations `0005`–`0012`, and `openapi.yaml`'s connections,
 feeds, `reauth_required` and colour/tags surfaces). Their sign-off was uneven — see Open decisions.
 
