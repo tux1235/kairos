@@ -18,8 +18,8 @@ since Railway stops reading Config as Code on 2026-12-01).
   `/packages/contracts/**` and `/pnpm-lock.yaml`, so only a push that touches the API or a
   package it uses redeploys it.
 - **Deploy:** Healthcheck Path `/health`; restart policy On Failure, at most 10 retries (the
-  free plan offers no Always); overlap `0` s and draining `5` s, so the old deploy stops before
-  the new one starts and two sync loops never run at once.
+  free plan offers no Always). The dashboard offers no overlap or draining setting, so for a
+  moment during a deploy the old and new instances can both run their sync loop.
 - **One instance, always on.** The sync loop is an in-process `setInterval` with no lock, so a
   second replica, or a laptop API with the service-role key, syncs every connection twice. Leave
   replicas at 1 and serverless (app sleeping) off.
