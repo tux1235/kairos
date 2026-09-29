@@ -74,10 +74,9 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
 **Client (Dev A)**
 
 1. **Build 16's device pass is done** (owner, 2026-09-28): all three accounts reconnected against
-   Railway, #297 and #298 verified and closed, #322/#324/#326/#327 fine on the phone. Connecting is
-   slow — the browser never closes after Google/Outlook consent, iCloud takes >10 s and one retry
-   failed — because the server synced before answering: #335, merged 2026-09-28 and live on
-   Railway; **re-check on the phone** that each connect returns to Accounts within seconds.
+   Railway, #297 and #298 verified and closed, #322/#324/#326/#327 fine on the phone. **#335's
+   fix passed on the phone 2026-09-29** (owner, build 16): Google, Outlook and iCloud each
+   returned to Accounts within seconds of Reconnect, and their calendars filled in after.
    Font scaling at 1.3× is clean on the emulator (2026-09-28): #340 (`ALL-D…` gutter label →
    `ALL-` / `DAY`); #342, #343, #344 were one Android cause — text measured a hair narrow wraps
    its last glyph out of sight (`22` → `2`, `WEEK` → `WEE`, `WEEK OF JAN 4` → `WEEK OF JAN`). The
@@ -146,7 +145,7 @@ the phone receives tells them apart. Revisit only if a user trips on it.
    API, roster bulk CSV import. **Railway is Dev A's since 2026-09-28** (ADR-017), including the
    solver deploy (#367); the rest of `infra` stays here; the solver is live there (2026-09-29). **#360** (filed by Dev A) lists the endpoints the client needs and
    blocks #364; it's an `openapi.yaml` change for all three to sign. P3 closed without the soak (ADR-016);
-   **reconnect Google on 2026-10-04** all the same (Testing tokens expire after 7 days).
+   **reconnect Google on 2026-10-06** all the same (Testing tokens expire after 7 days; last reconnected 2026-09-29).
 2. **Railway runs the API** (#318 closed 2026-09-28; ADR-016 dropped its soak condition). **The
    Google OAuth app stays in Testing** (owner, 2026-09-27): publishing needs a privacy policy and
    terms, a launch task. Testing's refresh tokens expire after 7 days, so reconnect Google with
