@@ -77,3 +77,19 @@ def test_missing_required_field_is_rejected() -> None:
     request = load_fixture("solve-request.valid.json")
     del request["objective"]
     assert schema_errors(request)
+
+
+def _params_default(definition: str, key: str) -> object:
+    from app.contract import solver_schema
+
+    return solver_schema()["$defs"][definition]["properties"][key]["default"]
+
+
+def test_the_contract_documents_the_defaults_the_solver_actually_uses() -> None:
+    # #361: the client's constraint editor reads defaults from the contract, not from solve.py.
+    # If either side changes alone, this fails.
+    from app.solve import DEFAULT_MAX_SESSIONS_PER_DAY, DEFAULT_MIN_GAP_MIN, WEEKDAYS
+
+    assert _params_default("OpeningHoursParams", "days") == list(WEEKDAYS)
+    assert _params_default("MinGapBetweenSessionsParams", "min_gap_min") == DEFAULT_MIN_GAP_MIN
+    assert _params_default("MaxSessionsPerDayParams", "max") == DEFAULT_MAX_SESSIONS_PER_DAY

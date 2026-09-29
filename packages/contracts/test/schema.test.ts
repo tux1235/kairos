@@ -70,6 +70,73 @@ describe('solver.schema.json', () => {
     const fixture = loadFixture<SolveRequest>('solve-request.valid.json');
     expect(validate({ ...fixture, objectives: 'compact' })).toBe(false);
   });
+
+  // #361: the same cases run from Python in services/solver/tests/test_validate.py.
+  describe('per-type constraint params (#361)', () => {
+    const fixture = loadFixture<SolveRequest>('solve-request.valid.json');
+    const withHard = (hard: unknown[]) => ({ ...fixture, hard });
+    const withSoft = (soft: unknown[]) => ({ ...fixture, soft });
+
+    it('names the missing key when opening_hours has no start', () => {
+      const validate = compileSolverSchema();
+      expect(validate(withHard([{ type: 'opening_hours', params: { end: '17:00' } }]))).toBe(false);
+      expect(JSON.stringify(validate.errors)).toContain('start');
+    });
+
+    it('requires params on opening_hours', () => {
+      const validate = compileSolverSchema();
+      expect(validate(withHard([{ type: 'opening_hours' }]))).toBe(false);
+    });
+
+    it('accepts well-formed params for every type that takes them', () => {
+      const validate = compileSolverSchema();
+      const request = {
+        ...withHard([
+          { type: 'opening_hours', params: { days: ['mon', 'fri'], start: '08:00', end: '18:00' } },
+          { type: 'min_gap_between_sessions', params: { min_gap_min: 15 } },
+          { type: 'no_double_booking', params: {} },
+        ]),
+        soft: [{ type: 'max_sessions_per_day', params: { max: 2 }, weight: 1 }],
+      };
+      expect(validate(request), JSON.stringify(validate.errors)).toBe(true);
+    });
+
+    it.each([
+      { start: '8:00', end: '17:00' },
+      { start: '08:00', end: '24:00' },
+      { start: '08:00', end: '17:00', days: ['monday'] },
+      { start: '08:00', end: '17:00', days: [] },
+      { start: '08:00', end: '17:00', tz: 'Europe/Zagreb' },
+    ])('rejects malformed opening_hours params %j', (params) => {
+      expect(compileSolverSchema()(withHard([{ type: 'opening_hours', params }]))).toBe(false);
+    });
+
+    it.each([{ min_gap_min: -5 }, { min_gap_min: 7.5 }, { gap: 10 }])(
+      'rejects malformed min_gap_between_sessions params %j',
+      (params) => {
+        const validate = compileSolverSchema();
+        expect(validate(withHard([{ type: 'min_gap_between_sessions', params }]))).toBe(false);
+      },
+    );
+
+    it.each([{ max: -1 }, { max: '2' }, { cap: 2 }])(
+      'rejects malformed max_sessions_per_day params %j',
+      (params) => {
+        const validate = compileSolverSchema();
+        expect(validate(withSoft([{ type: 'max_sessions_per_day', params, weight: 1 }]))).toBe(
+          false,
+        );
+      },
+    );
+
+    it('rejects any key on a type that takes no params', () => {
+      const validate = compileSolverSchema();
+      expect(validate(withHard([{ type: 'session_window', params: { max: 2 } }]))).toBe(false);
+      expect(validate(withSoft([{ type: 'fair_load', params: { max: 2 }, weight: 1 }]))).toBe(
+        false,
+      );
+    });
+  });
 });
 
 describe('TypeScript types mirror the schema', () => {

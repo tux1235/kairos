@@ -91,7 +91,19 @@ def validate(request: object) -> dict:
     participants = {p["id"]: p for p in request["participants"]}
     resource_classes = {r["class"] for r in request.get("resources", [])}
 
-    for constraint in request.get("hard", []):
+    for index, constraint in enumerate(request.get("hard", [])):
+        # The schema types opening_hours' params (#361) but cannot compare start with end, and
+        # an inverted window closes every day, so the solve would only say "infeasible".
+        if constraint["type"] == "opening_hours":
+            params = constraint["params"]
+            if params["end"] <= params["start"]:  # zero-padded HH:MM compares as a string
+                conflicts.append(
+                    _conflict(
+                        "schema_invalid",
+                        f"hard/{index}/params: end ({params['end']}) must be after start "
+                        f"({params['start']}); an opening window cannot cross midnight",
+                    )
+                )
         if constraint["type"] not in ENFORCED_HARD_CONSTRAINTS:
             conflicts.append(
                 _conflict(

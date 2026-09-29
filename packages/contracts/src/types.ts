@@ -30,18 +30,52 @@ export type HardConstraintType =
 export type SoftConstraintType =
   'compactness' | 'preferred_time_of_day' | 'max_sessions_per_day' | 'fair_load' | 'minimise_span';
 
-export interface HardConstraint {
-  type: HardConstraintType;
-  params?: Record<string, unknown>;
+/** 24-hour `HH:MM`, zero-padded, read in the horizon's tz. */
+export type ClockTime = string;
+
+export type Weekday = 'mon' | 'tue' | 'wed' | 'thu' | 'fri' | 'sat' | 'sun';
+
+/** A type that takes no params: omit them or send `{}`. */
+export type NoParams = Record<string, never>;
+
+/** `opening_hours`: sessions run only inside [start, end) on `days`. `end` must follow `start`. */
+export interface OpeningHoursParams {
+  /** Default: all seven. At least one, no repeats. */
+  days?: Weekday[];
+  start: ClockTime;
+  end: ClockTime;
+}
+
+/** `min_gap_between_sessions`: applies to every participant; `applies_to` is not read. */
+export interface MinGapBetweenSessionsParams {
+  /** Minutes, integer ≥ 0. Default: 0. */
+  min_gap_min?: number;
+}
+
+/** `max_sessions_per_day`: sessions beyond `max` on one local day are penalised. */
+export interface MaxSessionsPerDayParams {
+  /** Integer ≥ 0. Default: 1. */
+  max?: number;
+}
+
+interface ConstraintBase {
   applies_to?: string[];
 }
 
-export interface SoftConstraint {
-  type: SoftConstraintType;
-  params?: Record<string, unknown>;
-  applies_to?: string[];
-  weight: number;
-}
+export type HardConstraint = ConstraintBase &
+  (
+    | { type: 'opening_hours'; params: OpeningHoursParams }
+    | { type: 'min_gap_between_sessions'; params?: MinGapBetweenSessionsParams }
+    | { type: 'no_double_booking' | 'resource_capacity' | 'session_window'; params?: NoParams }
+  );
+
+export type SoftConstraint = ConstraintBase & { weight: number } & (
+    | { type: 'max_sessions_per_day'; params?: MaxSessionsPerDayParams }
+    | {
+        type: 'compactness' | 'preferred_time_of_day' | 'fair_load' | 'minimise_span';
+        params?: NoParams;
+      }
+  );
 
 export interface Session {
   id: string;

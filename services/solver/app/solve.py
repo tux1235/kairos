@@ -62,6 +62,11 @@ WEIGHT_SCALE = 1000
 
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
+#: The params defaults, documented in the contract's `*Params` schemas (#361);
+#: `test_contract.py` fails if the two disagree. `opening_hours.days` defaults to `WEEKDAYS`.
+DEFAULT_MIN_GAP_MIN = 0
+DEFAULT_MAX_SESSIONS_PER_DAY = 1
+
 
 def _minutes_from_datetime(instant: datetime, horizon_start: datetime) -> int:
     return int((instant - horizon_start).total_seconds() // 60)
@@ -313,7 +318,7 @@ def _build_model(request: dict) -> _Model:
     # between the participant's own sessions, not a buffer around their outside commitments).
     min_gap = max(
         (
-            constraint.get("params", {}).get("min_gap_min", 0)
+            constraint.get("params", {}).get("min_gap_min", DEFAULT_MIN_GAP_MIN)
             for constraint in hard
             if constraint["type"] == "min_gap_between_sessions"
         ),
@@ -447,7 +452,7 @@ def _add_soft_terms(ctx: _Model, request: dict) -> None:
     # solve.py-internal defaults for constraint params (see min_gap_min).
     for constraint, scoped in max_sessions_soft:
         weight = constraint["weight"]
-        cap = constraint.get("params", {}).get("max", 1)
+        cap = constraint.get("params", {}).get("max", DEFAULT_MAX_SESSIONS_PER_DAY)
         for pid in scoped:
             own = [sid for sid in own_sessions(pid) if sid in day_bools]
             if not own:

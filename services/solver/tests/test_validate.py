@@ -122,3 +122,111 @@ def test_a_non_object_payload_does_not_crash_the_service() -> None:
     result = validate(["not", "a", "request"])
     assert result["feasible"] is False
     assert "schema_invalid" in codes(result)
+
+
+# --- Per-type constraint params (#361) ----------------------------------------------------
+# Each constraint type's `params` is a schema in the contract, so a wrong or missing key fails
+# here, naming the key, instead of reaching `solve.py` as a KeyError or a silently ignored typo.
+
+
+def _opening_hours(**params: object) -> dict:
+    return {"type": "opening_hours", "params": params}
+
+
+def test_opening_hours_missing_start_names_the_key(request_body: dict) -> None:
+    request_body["hard"] = [_opening_hours(end="17:00")]
+    result = validate(request_body)
+    assert result["feasible"] is False
+    assert codes(result) == {"schema_invalid"}
+    assert any(
+        "hard/0/params" in c["message"] and "'start'" in c["message"] for c in result["conflicts"]
+    )
+
+
+def test_opening_hours_without_params_is_rejected(request_body: dict) -> None:
+    request_body["hard"] = [{"type": "opening_hours"}]
+    result = validate(request_body)
+    assert result["feasible"] is False
+    assert any("'params'" in c["message"] for c in result["conflicts"])
+
+
+def test_opening_hours_accepts_start_and_end_alone(request_body: dict) -> None:
+    request_body["hard"] = [_opening_hours(start="08:00", end="18:00")]
+    assert validate(request_body)["feasible"] is True
+
+
+def test_opening_hours_accepts_named_days(request_body: dict) -> None:
+    request_body["hard"] = [_opening_hours(days=["mon", "wed", "fri"], start="08:00", end="18:00")]
+    assert validate(request_body)["feasible"] is True
+
+
+@pytest.mark.parametrize(
+    "params",
+    [
+        {"start": "8:00", "end": "17:00"},  # not zero-padded
+        {"start": "08:00", "end": "24:00"},  # 24:00 is not a clock time
+        {"start": "08:00:00", "end": "17:00"},  # seconds are not part of the shape
+        {"start": "08:00", "end": "17:00", "days": ["monday"]},
+        {"start": "08:00", "end": "17:00", "days": []},
+        {"start": "08:00", "end": "17:00", "days": ["mon", "mon"]},
+        {"start": "08:00", "end": "17:00", "tz": "Europe/Zagreb"},  # unknown key
+    ],
+)
+def test_opening_hours_rejects_a_malformed_param(request_body: dict, params: dict) -> None:
+    request_body["hard"] = [{"type": "opening_hours", "params": params}]
+    result = validate(request_body)
+    assert result["feasible"] is False
+    assert codes(result) == {"schema_invalid"}
+
+
+@pytest.mark.parametrize("start, end", [("17:00", "08:00"), ("09:00", "09:00")])
+def test_opening_hours_end_must_follow_start(request_body: dict, start: str, end: str) -> None:
+    # The schema cannot compare two keys; without this check the window closes every day and
+    # the solve comes back infeasible with no hint why.
+    request_body["hard"] = [_opening_hours(start=start, end=end)]
+    result = validate(request_body)
+    assert result["feasible"] is False
+    assert codes(result) == {"schema_invalid"}
+    assert "hard/0/params" in result["conflicts"][0]["message"]
+
+
+@pytest.mark.parametrize("params", [{"min_gap_min": -5}, {"min_gap_min": 7.5}, {"gap": 10}])
+def test_min_gap_rejects_a_malformed_param(request_body: dict, params: dict) -> None:
+    request_body["hard"] = [{"type": "min_gap_between_sessions", "params": params}]
+    assert codes(validate(request_body)) == {"schema_invalid"}
+
+
+def test_min_gap_params_are_optional(request_body: dict) -> None:
+    request_body["hard"] = [{"type": "min_gap_between_sessions"}]
+    assert validate(request_body)["feasible"] is True
+
+
+@pytest.mark.parametrize("params", [{"max": -1}, {"max": "2"}, {"cap": 2}])
+def test_max_sessions_per_day_rejects_a_malformed_param(request_body: dict, params: dict) -> None:
+    request_body["soft"] = [{"type": "max_sessions_per_day", "params": params, "weight": 1}]
+    assert codes(validate(request_body)) == {"schema_invalid"}
+
+
+@pytest.mark.parametrize(
+    "kind, constraint_type",
+    [
+        ("hard", "no_double_booking"),
+        ("hard", "resource_capacity"),
+        ("hard", "session_window"),
+        ("soft", "compactness"),
+        ("soft", "preferred_time_of_day"),
+        ("soft", "fair_load"),
+        ("soft", "minimise_span"),
+    ],
+)
+def test_types_without_params_reject_any_key(
+    request_body: dict, kind: str, constraint_type: str
+) -> None:
+    constraint: dict = {"type": constraint_type}
+    if kind == "soft":
+        constraint["weight"] = 1
+    request_body[kind] = [{**constraint, "params": {}}]
+    assert validate(request_body)["feasible"] is True, "an empty params object stays valid"
+
+    request_body[kind] = [{**constraint, "params": {"max": 2}}]
+    assert codes(validate(request_body)) == {"schema_invalid"}
