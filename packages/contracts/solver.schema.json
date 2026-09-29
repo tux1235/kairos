@@ -3,7 +3,7 @@
   "$id": "https://kairos.app/contracts/solver.schema.json",
   "title": "Kairos solver contract",
   "description": "The versioned JSON boundary between the TypeScript world and the Python OR-Tools solver (SSD §6.5). Changing this file requires sign-off from all three developers (SSD §7.3).",
-  "x-contract-version": "1.0.0",
+  "x-contract-version": "1.1.0",
 
   "$defs": {
     "Instant": {
@@ -69,7 +69,67 @@
       ]
     },
 
+    "ClockTime": {
+      "description": "A wall-clock time, 24-hour HH:MM, zero-padded. Read in the horizon's tz on each day, so a DST change moves the UTC instant, not the local time.",
+      "type": "string",
+      "pattern": "^([01][0-9]|2[0-3]):[0-5][0-9]$"
+    },
+
+    "NoParams": {
+      "description": "This constraint type takes no params. Omit params or send an empty object; any key is an error.",
+      "type": "object",
+      "additionalProperties": false
+    },
+
+    "OpeningHoursParams": {
+      "description": "opening_hours (hard): sessions run only inside [start, end) on the listed days, in the horizon's tz. Every day not listed is closed all day. The window cannot cross midnight: end must be after start (checked by /validate, since a schema cannot compare two keys). applies_to names resources, participants or sessions; omitted means every resource.",
+      "type": "object",
+      "properties": {
+        "days": {
+          "description": "The days the window applies to. Default: all seven.",
+          "type": "array",
+          "items": { "enum": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"] },
+          "minItems": 1,
+          "uniqueItems": true,
+          "default": ["mon", "tue", "wed", "thu", "fri", "sat", "sun"]
+        },
+        "start": { "$ref": "#/$defs/ClockTime", "description": "Opening time, inclusive." },
+        "end": { "$ref": "#/$defs/ClockTime", "description": "Closing time, exclusive." }
+      },
+      "required": ["start", "end"],
+      "additionalProperties": false
+    },
+
+    "MinGapBetweenSessionsParams": {
+      "description": "min_gap_between_sessions (hard): at least min_gap_min minutes between the end of one of a participant's sessions and the start of their next. Applies to every participant; applies_to is not read. With several of these, the largest gap wins.",
+      "type": "object",
+      "properties": {
+        "min_gap_min": {
+          "description": "Minutes. Default: 0 (no gap).",
+          "type": "integer",
+          "minimum": 0,
+          "default": 0
+        }
+      },
+      "additionalProperties": false
+    },
+
+    "MaxSessionsPerDayParams": {
+      "description": "max_sessions_per_day (soft): each session a participant has beyond max on one local day (the horizon's tz) is penalised by weight. applies_to names participants; omitted means all.",
+      "type": "object",
+      "properties": {
+        "max": {
+          "description": "Sessions per participant per day before the penalty starts. Default: 1.",
+          "type": "integer",
+          "minimum": 0,
+          "default": 1
+        }
+      },
+      "additionalProperties": false
+    },
+
     "HardConstraint": {
+      "description": "params is typed per constraint type (#361): opening_hours → OpeningHoursParams (required), min_gap_between_sessions → MinGapBetweenSessionsParams, every other type → NoParams.",
       "type": "object",
       "properties": {
         "type": { "$ref": "#/$defs/HardConstraintType" },
@@ -81,10 +141,36 @@
         }
       },
       "required": ["type"],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": { "properties": { "type": { "const": "opening_hours" } }, "required": ["type"] },
+          "then": {
+            "properties": { "params": { "$ref": "#/$defs/OpeningHoursParams" } },
+            "required": ["params"]
+          }
+        },
+        {
+          "if": {
+            "properties": { "type": { "const": "min_gap_between_sessions" } },
+            "required": ["type"]
+          },
+          "then": { "properties": { "params": { "$ref": "#/$defs/MinGapBetweenSessionsParams" } } }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": { "enum": ["no_double_booking", "resource_capacity", "session_window"] }
+            },
+            "required": ["type"]
+          },
+          "then": { "properties": { "params": { "$ref": "#/$defs/NoParams" } } }
+        }
+      ]
     },
 
     "SoftConstraint": {
+      "description": "params is typed per constraint type (#361): max_sessions_per_day → MaxSessionsPerDayParams, every other type → NoParams.",
       "type": "object",
       "properties": {
         "type": { "$ref": "#/$defs/SoftConstraintType" },
@@ -100,7 +186,27 @@
         }
       },
       "required": ["type", "weight"],
-      "additionalProperties": false
+      "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": { "type": { "const": "max_sessions_per_day" } },
+            "required": ["type"]
+          },
+          "then": { "properties": { "params": { "$ref": "#/$defs/MaxSessionsPerDayParams" } } }
+        },
+        {
+          "if": {
+            "properties": {
+              "type": {
+                "enum": ["compactness", "preferred_time_of_day", "fair_load", "minimise_span"]
+              }
+            },
+            "required": ["type"]
+          },
+          "then": { "properties": { "params": { "$ref": "#/$defs/NoParams" } } }
+        }
+      ]
     },
 
     "Session": {

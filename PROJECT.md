@@ -109,7 +109,7 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    API redeployed from dashboard settings alone and `/health` stayed `ok`.
    `apps/mobile/.env` points the dev client at Railway now. Not built, by decision: a zone picker (the job is the home zone), an objective
    control (the solver ignores it), multi-day session windows, and saving the draft (#360).
-   Blocked: **#363** constraint editor (on Dev C's #361, the per-type `params`), **#364**
+   Blocked: **#363** constraint editor (on Dev C's #361, the per-type `params` — PR open, awaiting signatures), **#364**
    solution comparison view (on Dev B's #360, submit/status/solutions). **Publishing (#365) is P5
    work** (ADR-018, owner, 2026-09-29): P4's client flow ends at #364, where the coordinator
    judges a solution usable; publishing builds on Dev B's P5 `published_schedule` and feed. Dev B
@@ -195,8 +195,14 @@ plane like Tags with each reply, and a save that writes only a changed list.
 
 **Scheduling (Dev C)**
 
-0. **#361** (filed by Dev A): document each constraint type's `params` — today only `solve.py`
-   knows them (`opening_hours` `days`/`start`/`end`, `min_gap_min`, `max`). Blocks #363.
+0. **#361 is built, PR open, awaiting all three signatures** (2026-09-30; a `solver.schema.json`
+   change, contract `1.0.0` → `1.1.0`). Each constraint type's `params` is a schema
+   (`OpeningHoursParams`, `MinGapBetweenSessionsParams`, `MaxSessionsPerDayParams`, `NoParams`),
+   mirrored in `types.ts` as discriminated unions and tabled in `packages/contracts/README.md`.
+   A wrong, missing or extra key fails `/validate` as `schema_invalid` naming it; an
+   `opening_hours` window whose `end` is not after `start` fails there too. `test_contract.py`
+   pins the schema's defaults to `solve.py`'s. **Merging it unblocks Dev A's #363.** Known and
+   documented, not changed: `min_gap_between_sessions` ignores `applies_to`.
 1. **#306 and #320 are merged.** Next, as its own follow-up issue (not yet filed): consume the
    `objective` enum (`compact`/`max_attendance`/`balanced` — still read but ignored) and return
    more than one `rank: 1` solution. Both need real design (an async multi-solve strategy for
@@ -243,7 +249,8 @@ plane like Tags with each reply, and a save that writes only a changed list.
 
 ## Contract changes since last phase boundary
 
-**None since P4 opened (2026-09-28).** Migrations are applied live through **`0012`**;
+**Proposed, awaiting all three: #361** — `solver.schema.json` `1.1.0`, per-type constraint
+`params` (above, Scheduling). Migrations are applied live through **`0012`**; until #361 merges,
 `solver.schema.json` is unchanged since P0. P2's and P3's contract changes were pruned at their
 boundaries and live in git (P3's: migrations `0005`–`0012`, and `openapi.yaml`'s connections,
 feeds, `reauth_required` and colour/tags surfaces). Their sign-off was uneven — see Open decisions.
