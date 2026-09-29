@@ -30,16 +30,22 @@ redeploys it.
 
 ## The solver on Railway (#367) — [Dev A, ADR-017]
 
-`services/solver` runs as its own Railway service, `solver`, from `services/solver/Dockerfile`
-(built from the repository root, since it reads `packages/contracts/solver.schema.json`) and
-`services/solver/railway.json`, set as the service's config file (Settings → Config-as-code →
-`/services/solver/railway.json`). A push to `main` that touches the solver or the solver schema
-redeploys it.
+`services/solver` runs as its own Railway service, `solver` (live since 2026-09-29), from
+`services/solver/Dockerfile`, built from the repository root, since it reads
+`packages/contracts/solver.schema.json`.
 
-- **Private only.** No public domain: only the API calls it, over Railway's private network.
+- **The build is chosen by a variable,** `RAILWAY_DOCKERFILE_PATH=services/solver/Dockerfile`.
+  Without it, Railway reads no config and Railpack detects the pnpm workspace and fails with
+  "No start command detected".
+- **`services/solver/railway.json` is not in effect yet:** the service's Config-as-code field
+  is empty. Until it holds `/services/solver/railway.json`, there is no `/health` healthcheck
+  on deploy, and every push to `main` redeploys the solver, not only one that touches it.
+- **Private only.** No public domain: only the API calls it, over Railway's private network,
+  which reaches the container on IPv4 (`0.0.0.0`).
 - **One instance.** Finished jobs live in a process-local dict until the P4 job queue, so a
   second replica answers `GET /solve/{id}` for jobs it never saw.
-- **Variables:** on `solver`, `PORT=8000`, so the API's address can name the port. On the API,
+- **Variables:** on `solver`, `RAILWAY_DOCKERFILE_PATH` (above) and `PORT=8000`, so the API's
+  address can name the port. On the API,
   `KAIROS_SOLVER_URL=http://${{solver.RAILWAY_PRIVATE_DOMAIN}}:8000`.
 - **Running** means the API's `/health` reports `solver: ok`, and a `POST` to
   `/v1/schedule-jobs/validate` with `packages/contracts/fixtures/solve-request.valid.json`
