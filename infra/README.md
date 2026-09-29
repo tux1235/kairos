@@ -11,7 +11,8 @@ Infrastructure as code, CI configuration and environments.
 
 `services/api` runs on Railway from `services/api/Dockerfile` (built from the repository root) and
 `services/api/railway.json`. Every push to `main` that touches the API or a package it uses
-redeploys it.
+redeploys it. **Railway stops reading `railway.json` on 2026-12-01** (Config as Code is
+deprecated): its settings move into the dashboard before then, as the solver's are (#373).
 
 - **One instance, always on.** The sync loop is an in-process `setInterval` with no lock, so a
   second replica, or a laptop API with the service-role key, syncs every connection twice. Leave
@@ -32,14 +33,15 @@ redeploys it.
 
 `services/solver` runs as its own Railway service, `solver` (live since 2026-09-29), from
 `services/solver/Dockerfile`, built from the repository root, since it reads
-`packages/contracts/solver.schema.json`.
+`packages/contracts/solver.schema.json`. **Its settings live in the dashboard, not a file:**
+Railway's Config as Code (`railway.json`) is deprecated and closed to new services, and its
+replacement, Infrastructure as Code, isn't applied on deploy — it needs the Railway CLI and a
+CI token, more than two services need.
 
 - **The build is chosen by a variable,** `RAILWAY_DOCKERFILE_PATH=services/solver/Dockerfile`.
-  Without it, Railway reads no config and Railpack detects the pnpm workspace and fails with
-  "No start command detected".
-- **`services/solver/railway.json` is not in effect yet:** the service's Config-as-code field
-  is empty. Until it holds `/services/solver/railway.json`, there is no `/health` healthcheck
-  on deploy, and every push to `main` redeploys the solver, not only one that touches it.
+  Without it, Railpack detects the pnpm workspace and fails with "No start command detected".
+- **Settings:** Healthcheck Path `/health`; Watch Paths `/services/solver/**` and
+  `/packages/contracts/solver.schema.json`, so only a push that touches the solver redeploys it.
 - **Private only.** No public domain: only the API calls it, over Railway's private network,
   which reaches the container on IPv4 (`0.0.0.0`).
 - **One instance.** Finished jobs live in a process-local dict until the P4 job queue, so a

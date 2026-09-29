@@ -99,10 +99,11 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    2026-09-28** against a local solver, and **again 2026-09-29 against Railway** (_Feasible_),
    so #362 is closed. **#367 is done** (2026-09-29): the solver runs on Railway as the private
    service `solver` (`services/solver/Dockerfile`, Dev C signed off), and the API's `/health`
-   reports `solver: ok`, `database: ok`. **Left from it:** the service's Config-as-code field
-   is empty, so `railway.json` (healthcheck, watch paths) isn't in effect and the build is
-   picked by `RAILWAY_DOCKERFILE_PATH`; set the field to `/services/solver/railway.json`
-   (`infra/README.md`). `apps/mobile/.env` points the dev client at Railway now. Not built, by decision: a zone picker (the job is the home zone), an objective
+   reports `solver: ok`, `database: ok`. Railway's `railway.json` is deprecated and closed to
+   new services, so **Railway settings live in the dashboard** (owner, 2026-09-29; the solver's
+   are in `infra/README.md`). **#373, due before 2026-12-01:** Railway stops reading the API's
+   `railway.json` then, and without its settings in the dashboard the next API deploy fails.
+   `apps/mobile/.env` points the dev client at Railway now. Not built, by decision: a zone picker (the job is the home zone), an objective
    control (the solver ignores it), multi-day session windows, and saving the draft (#360).
    Blocked: **#363** constraint editor (on Dev C's #361, the per-type `params`), **#364**
    solution comparison view (on Dev B's #360, submit/status/solutions), **#365** publishing,
