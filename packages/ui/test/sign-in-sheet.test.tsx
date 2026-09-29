@@ -144,16 +144,24 @@ describe('SignInSheet', () => {
 });
 
 describe('SignInSheet, signing in', () => {
-  it('hides the password until Show, and names what the next press will do', () => {
+  it('hides the password until the eye, and names what the next press will do', () => {
     renderSheet({ password: 'hunter22' });
 
     const input = screen.getByLabelText('Password');
     expect(input.getAttribute('type')).toBe('password');
     expect(input.getAttribute('autocomplete')).toBe('current-password');
 
-    fireEvent.click(button('Show'));
+    fireEvent.click(button('Show password'));
     expect(screen.getByLabelText('Password').getAttribute('type')).not.toBe('password');
-    expect(button('Hide')).toBeTruthy();
+    expect(button('Hide password')).toBeTruthy();
+  });
+
+  it('draws the eye inside the password box, not beside it', () => {
+    // Owner, P2 dogfood: a `Show` pill beside the box left it shorter than the address above it.
+    renderSheet();
+
+    const box = screen.getByLabelText('Password').parentElement;
+    expect(box?.contains(button('Show password'))).toBe(true);
   });
 
   it('signs in only with an address and a password; the ways round need only the address', () => {

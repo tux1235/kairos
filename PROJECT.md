@@ -86,6 +86,11 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    docked plane, every reading ends in a chevron, chosen is a ring (one answer) or a ticked square
    (a set) — `ChoiceMark` — and Repeat offers **Yearly**. Wheels and the scope question keep the
    plane. Checked on the emulator; reaches a phone with P4's first build.
+   **The password eye (owner, 2026-09-29, a P2 dogfood find, through Impeccable `layout`):**
+   `Show`/`Hide` beside the password box made it shorter than the email box; an eye now sits
+   inside the box, which spans the full row (358dp at 390, same as email). This introduces the
+   icon set, `Icon`, drawn from `View` borders (no native module, no build). Checked on the web
+   at 390/1280, night bench only. Reaches a phone with P4's first build.
    **#352, closed for now, not fixed** (owner, 2026-09-28): once on build 16, an `.ics` import's
    events didn't appear until Kairos was force-quit. No cause found in the code, and not a
    general background problem. **Reopen if it recurs** and run the check on the issue first.

@@ -135,8 +135,9 @@ attendance tracking, payment collection.
 - **Name: Kairos.** Fixed and in use — Expo `name` "Kairos", slug/scheme `kairos`, bundle id
   `app.kairos.client`. **The app icon landed 2026-09-10** — the letter K drawn as a tensegrity
   joint (rod, two cords, a pin), rendered from `apps/mobile/scripts/build-icons.mjs` rather than
-  stored as an uneditable asset; `DESIGN.md` holds the reasoning. **No wordmark and no icon set
-  exist yet**, which is why the tab bar still carries its destinations on labels alone.
+  stored as an uneditable asset; `DESIGN.md` holds the reasoning. **No wordmark exists yet.** The
+  icon set is Kairos's own drawn `Icon` (2026-09-29, the password's eye first); a destination is
+  still never carried by a glyph, which is why the tab bar carries its destinations on labels alone.
 - **The visual world is Tension**, recorded in `DESIGN.md` and built in
   `packages/ui/src/tokens.ts`. It replaced _Station Time_ on 2026-09-02 at Dev A's direction,
   through a second Impeccable direction round: the owner rejected the departure-board yellow, asked
