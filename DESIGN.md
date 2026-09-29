@@ -446,7 +446,11 @@ than two that happen to look alike.
   three targets. Their accessible name is the **unit** (`Next week`, `Previous month`), since a
   drawn arrow's only name is the one a reader hears. The same arm, turned down or up, closes each
   of the editor's readings (#350), and `ChoiceMark` draws a choice list's ring and tick the same
-  way — drawn, never `○`/`☐`/`✓`.
+  way — drawn, never `○`/`☐`/`✓`. **`Icon` is the set** (owner, 2026-09-29): marks drawn from
+  `View` borders in the same 2dp stroke, so the set needs no native module. Its first mark is the
+  password's eye, `eye` and `eye-off` (a lens cut from a square turned a quarter, a filled pupil,
+  and a bar across for `off`), in `textMuted` and `text` while pressed. An icon says what a
+  control does to the thing it sits in; a destination is still named by a word.
 
 ### Segmented
 
@@ -573,16 +577,19 @@ Google stays a quiet outline below a hairline on both sides, so switching never 
 the plate never lands on a provider. **On an iPhone, Apple's button sits first under that hairline**
 (#163, owner 2026-09-23), at Google's 44dp height with end caps, reading `Continue with Apple`. The
 App Store asks for Apple as an equal option wherever Google is offered, and no smaller. It is
-**Apple's own native control**, not one drawn in this world, which puts Apple's logo in a product
-with no icon set. That is the one glyph the platform requires, and the only exception to the rule.
+**Apple's own native control**, not one drawn in this world, which puts Apple's logo beside a
+set drawn here. That is the one glyph the platform requires, and the only one Kairos did not draw.
 It is white with an outline on the day bench, the equal of Google's quiet outline, and solid white
 on the night bench, the only style Apple allows on a dark ground, so at night it outweighs Google.
 `packages/ui` depends on nothing native, so the sheet takes it as an `apple` slot the app fills
 (`apps/mobile/src/auth/apple-button.tsx`) only where Apple is available. Android, the web and an
 old iPhone draw Google alone. The native control cannot be drawn disabled, so a press while
 another way in is working is ignored rather than shown as unavailable. The caption shrank to one sentence:
-`Without an account, the calendar stays on this device.` The password row ends in a quiet
-`Show`/`Hide` (`PasswordField`), a word rather than an eye because this world has no icon set.
+`Without an account, the calendar stays on this device.` The password box carries an **eye at
+its end, inside the outline** (`PasswordField`, owner's P2 dogfood find, 2026-09-29): a `Show`
+pill beside it took its width, so the password was shorter than the address above it. The box is
+now the full row, like every other; the text stops 44dp short of the eye, which is a 44dp target
+named `Show password`/`Hide password`, open while hidden and struck through while shown.
 
 **A mail swaps rows rather than growing a column of buttons.** `Email me a code` sends at once
 (the address is the only thing it needs) and the sign-in side becomes `CODE FROM THE MAIL` with
@@ -591,8 +598,8 @@ another way in is working is ignored rather than shown as unavailable. The capti
 create side, the confirmation grows the code row under the password the account was made with.
 A refused link reopens the sheet on the code row, because the code from that same mail is the
 likeliest way through. An account made by code or Google gets its first password from
-`Forgot password?`, or from Settings' `PASSWORD` row (`PasswordSheet`: one field with `Show`, no
-confirm field, since `Show` does that job better). The row's control is `Change password` on an
+`Forgot password?`, or from Settings' `PASSWORD` row (`PasswordSheet`: one field with the eye, no
+confirm field, since the eye does that job better). The row's control is `Change password` on an
 account that has one and `Set password` on one that does not (owner, 2026-09-16), answered by
 `has_password()` (`0004`); until that answers, or on a database without it, it says `Set password`,
 which still works because a new password replaces any there was.
@@ -1381,9 +1388,10 @@ people across 25 sessions`). What is wrong in it is said in words, `2 to fix`, i
 - **Don't** dim a disabled control's fill — drop it to `surfaceMuted`.
 - **Don't** fill an event block with its calendar's colour. The 3dp top edge is where that colour
   is stated.
-- **Don't** introduce an icon set. A destination is never carried by a glyph; the pager's two
-  chevrons are direction, not destination, and they are the exception that defines the rule.
-  Apple's logo on its own sign-in button is the platform's, not ours (SignInSheet).
+- **Don't** carry a destination by a glyph, or reach for an icon font or a glyph character. Kairos
+  draws its own marks (`Icon`, the chevron) in one 2dp stroke: direction, and what a control does
+  to the thing it sits in (the password's eye). Apple's logo on its own sign-in button is the
+  platform's, not ours (SignInSheet).
 - **Don't** restore anything from _Station Time_ — not the departure-board yellow, not the station
   red, not `radius` 3/6/10, not the stepper, not a 12-hour reading.
 

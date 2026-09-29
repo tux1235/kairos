@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Platform, StyleSheet, TextInput } from 'react-native';
+import type { ReactNode } from 'react';
+import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import type { TextStyle } from 'react-native';
 import { useColour } from '../theme';
 import { radius, spacing, typography } from '../tokens';
@@ -42,6 +43,11 @@ export interface TextFieldProps {
    * to be indifferent to being told twice.
    */
   onCommit?: () => void;
+  /**
+   * A 44dp control drawn inside the box at its end: the password's eye. The text stops short of
+   * it, so a long value never runs underneath.
+   */
+  trailing?: ReactNode;
 }
 
 /**
@@ -71,11 +77,12 @@ export function TextField({
   kind = 'text',
   revealed = false,
   onCommit,
+  trailing,
 }: TextFieldProps) {
   const colour = useColour();
   const [focused, setFocused] = useState(false);
 
-  return (
+  const input = (
     <TextInput
       accessibilityLabel={label}
       value={value}
@@ -102,8 +109,17 @@ export function TextField({
         NO_BROWSER_RING,
         focused && (multiline ? styles.focusedMultiline : styles.focused),
         { color: colour.text, borderColor: focused ? colour.accent : colour.textMuted },
+        trailing !== undefined && styles.beforeTrailing,
       ]}
     />
+  );
+
+  if (trailing === undefined) return input;
+  return (
+    <View style={styles.withTrailing}>
+      {input}
+      <View style={styles.trailing}>{trailing}</View>
+    </View>
   );
 }
 
@@ -148,4 +164,8 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md - 1,
     paddingVertical: spacing.sm - 1,
   },
+  withTrailing: { flex: 1, flexDirection: 'row' },
+  // After the focused padding, so the cord's extra dp never lets the text under the control.
+  beforeTrailing: { paddingRight: 44 },
+  trailing: { position: 'absolute', top: 0, right: 0, bottom: 0, justifyContent: 'center' },
 });

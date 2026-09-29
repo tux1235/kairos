@@ -16,7 +16,7 @@ export type ButtonVariant = 'primary' | 'quiet' | 'danger' | 'plain';
 /**
  * A button that carries a drawn arm instead of a word: the two pager controls, and nothing else.
  *
- * The world has no icon set and does not want one — a destination is never carried by a glyph.
+ * A destination is never carried by a glyph (the drawn set is `Icon`, and names no destination).
  * These two are not destinations. They are *direction*, which is the one thing an arrow says
  * faster than a word does, and the pager is a row of three controls on a 320dp phone where
  * `PREV`/`NEXT` spent the width the view switcher beside them needed.
