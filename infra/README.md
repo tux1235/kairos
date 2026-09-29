@@ -9,11 +9,17 @@ Infrastructure as code, CI configuration and environments.
 
 ## The API on Railway (#318) — [Dev A, ADR-017]
 
-`services/api` runs on Railway from `services/api/Dockerfile` (built from the repository root) and
-`services/api/railway.json`. Every push to `main` that touches the API or a package it uses
-redeploys it. **Railway stops reading `railway.json` on 2026-12-01** (Config as Code is
-deprecated): its settings move into the dashboard before then, as the solver's are (#373).
+`services/api` runs on Railway from `services/api/Dockerfile`, built from the repository root. Its
+settings live in the dashboard, as the solver's do (#373; `services/api/railway.json` is gone,
+since Railway stops reading Config as Code on 2026-12-01).
 
+- **Build:** the variable `RAILWAY_DOCKERFILE_PATH=services/api/Dockerfile`; Watch Paths
+  `/services/api/**`, `/services/integrations/**`, `/packages/db/**`, `/packages/core/**`,
+  `/packages/contracts/**` and `/pnpm-lock.yaml`, so only a push that touches the API or a
+  package it uses redeploys it.
+- **Deploy:** Healthcheck Path `/health`; restart policy On Failure, at most 10 retries (the
+  free plan offers no Always). The dashboard offers no overlap or draining setting, so for a
+  moment during a deploy the old and new instances can both run their sync loop.
 - **One instance, always on.** The sync loop is an in-process `setInterval` with no lock, so a
   second replica, or a laptop API with the service-role key, syncs every connection twice. Leave
   replicas at 1 and serverless (app sleeping) off.

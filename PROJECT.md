@@ -100,9 +100,9 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    so #362 is closed. **#367 is done** (2026-09-29): the solver runs on Railway as the private
    service `solver` (`services/solver/Dockerfile`, Dev C signed off), and the API's `/health`
    reports `solver: ok`, `database: ok`. Railway's `railway.json` is deprecated and closed to
-   new services, so **Railway settings live in the dashboard** (owner, 2026-09-29; the solver's
-   are in `infra/README.md`). **#373, due before 2026-12-01:** Railway stops reading the API's
-   `railway.json` then, and without its settings in the dashboard the next API deploy fails.
+   new services, so **Railway settings live in the dashboard** for both services (owner,
+   2026-09-29, #373; listed in `infra/README.md`). No `railway.json` is left in the repo; the
+   API redeployed from dashboard settings alone and `/health` stayed `ok`.
    `apps/mobile/.env` points the dev client at Railway now. Not built, by decision: a zone picker (the job is the home zone), an objective
    control (the solver ignores it), multi-day session windows, and saving the draft (#360).
    Blocked: **#363** constraint editor (on Dev C's #361, the per-type `params`), **#364**

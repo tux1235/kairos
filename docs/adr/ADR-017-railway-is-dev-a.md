@@ -15,14 +15,16 @@ and it blocks Dev A's own P4 work (#362's check, then #364).
 ## Decision
 
 **Railway is Dev A's:** the hosted services, their variables, deploys and restarts, each
-service's `railway.json`, and the Railway section of `infra/README.md`. #367 moves to Dev A.
+service's Railway settings, and the Railway section of `infra/README.md`. #367 moves to Dev A.
 
 Everything else in `infra` stays Dev B's: CI, Supabase, PowerSync, `docker-compose.yml`, and the
 P4 job queue. So do the services' code and Dockerfiles: `services/api`'s is Dev B's, and a
 `services/solver` Dockerfile would be Dev C's. **The solver has none yet** (this ADR first said it
-did, which was wrong), so #367 needs one written before there is anything to deploy. A
-`railway.json` beside a service is the one Railway file that sits in another stream's directory,
-and it is Dev A's there.
+did, which was wrong), so #367 needs one written before there is anything to deploy.
+
+**Amended 2026-09-29 (#373):** Railway deprecated `railway.json` (Config as Code), so each
+service's settings live in the Railway dashboard, recorded in `infra/README.md`. No Railway file
+sits in another stream's directory any more.
 
 ## Why
 
