@@ -27,7 +27,9 @@ since Railway stops reading Config as Code on 2026-12-01).
   `SUPABASE_SERVICE_ROLE_KEY`, `KAIROS_TOKEN_ENCRYPTION_KEY` (the value that encrypted the stored
   tokens, or every connection needs reconnecting), `KAIROS_OAUTH_REDIRECT_ALLOWLIST` (unset
   means `kairos://,exp://`; a value must still include `kairos://`, or every store build's
-  connect answers "The server doesn't recognise it" — #335), and
+  connect answers "The server doesn't recognise it" — #335), `KAIROS_WEB_ORIGINS` (#405: the
+  comma-separated origins a browser may call the API from, never `*`; unset means none, so the
+  web target is refused; outside production `http://localhost:8082` is always allowed), and
   `GOOGLE_OAUTH_*` and `MICROSOFT_OAUTH_*` with each `*_REDIRECT_URI` on the Railway domain
   (`/v1/connections/google/callback`, `/v1/connections/microsoft/callback`). `PORT` is Railway's;
   the image sets `HOST=0.0.0.0`.
