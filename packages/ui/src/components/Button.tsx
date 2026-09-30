@@ -1,6 +1,8 @@
 import { useRef, useState } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import type { PressableProps } from 'react-native';
+import { Icon } from './Icon';
+import type { IconName } from './Icon';
 import { Text } from './Text';
 import { useColour } from '../theme';
 import { useReducedMotion } from '../motion';
@@ -14,27 +16,35 @@ import { PRESS_SCALE, pressSpring, radius, spacing, wash } from '../tokens';
 export type ButtonVariant = 'primary' | 'quiet' | 'danger' | 'plain';
 
 /**
- * A button that carries a drawn arm instead of a word: the two pager controls, and nothing else.
- *
- * A destination is never carried by a glyph (the drawn set is `Icon`, and names no destination).
- * These two are not destinations. They are *direction*, which is the one thing an arrow says
- * faster than a word does, and the pager is a row of three controls on a 320dp phone where
- * `PREV`/`NEXT` spent the width the view switcher beside them needed.
+ * The pager's two arms: *direction*, which an arrow says faster than a word does, on a row of
+ * three controls where `PREV`/`NEXT` spent the width the view switcher beside them needed.
  */
-export type ButtonIcon = 'previous' | 'next';
+type Arm = 'previous' | 'next';
+
+/**
+ * What a button can carry in place of, or before, its word: a chevron's arm, or a mark from the
+ * drawn set (`Icon`). Since the icons pass (owner, 2026-09-30) a mark may stand for a control's
+ * whole word — refresh, close, search, new — and the word becomes the name a reader hears.
+ */
+export type ButtonIcon = Arm | IconName;
 
 export interface ButtonProps extends Omit<PressableProps, 'children' | 'style'> {
   /** Always required. With an `icon` it is the accessible name rather than the visible one. */
   label: string;
   variant?: ButtonVariant;
-  /** Draws a chevron in place of the label. The label still names the control to a reader. */
+  /** Draws a mark in place of the label. The label still names the control to a reader. */
   icon?: ButtonIcon;
   /**
-   * Draws a chevron **before** the label rather than in place of it: the board's back-up control,
-   * where the arm says which way (up a level, the way `‹` reads everywhere) and the word says to
-   * what. Ignored when `icon` is set.
+   * Draws a mark **before** the label rather than in place of it: the board's back-up control,
+   * where the arm says which way and the word says to what, and `Import` / `Export` /
+   * `Subscribe`, where the mark is scanned and the word is read. Ignored when `icon` is set.
    */
   leading?: ButtonIcon;
+  /**
+   * With `icon`: the mark drawn larger, on a larger round member — the board's `New`, the one
+   * loaded control in its header, which should be the first thing a thumb finds.
+   */
+  large?: boolean;
 }
 
 /**
@@ -67,6 +77,7 @@ export function Button({
   variant = 'primary',
   icon,
   leading,
+  large = false,
   disabled,
   ...rest
 }: ButtonProps) {
@@ -109,6 +120,7 @@ export function Button({
       style={[
         styles.base,
         icon !== undefined && styles.iconOnly,
+        icon !== undefined && large && styles.large,
         // The wash is the plate's own material, so it is applied before the pressed and disabled
         // grounds — both of them flat, because a member under load, or carrying none, is not lit
         // along its length.
@@ -148,7 +160,7 @@ export function Button({
           wrapped its last glyph out of sight, so View read `WEE` and Up lost its date. */}
       {icon === undefined && leading !== undefined ? (
         <View style={styles.leading}>
-          <Chevron direction={leading} ink={ink} />
+          <Mark name={leading} ink={ink} />
           <Text
             variant="label"
             tone={disabled ? 'muted' : primary ? 'onField' : danger ? 'danger' : 'default'}
@@ -168,9 +180,24 @@ export function Button({
           {label}
         </Text>
       ) : (
-        <Chevron direction={icon} ink={ink} />
+        <Mark name={icon} ink={ink} size={large ? LARGE_MARK : undefined} />
       )}
     </AnimatedPressable>
+  );
+}
+
+/** A mark as large as the large member's plus: big enough to be found, not to shout. */
+const LARGE_MARK = 26;
+
+function isArm(name: ButtonIcon): name is Arm {
+  return name === 'previous' || name === 'next';
+}
+
+function Mark({ name, ink, size }: { name: ButtonIcon; ink: string; size?: number }) {
+  return isArm(name) ? (
+    <Chevron direction={name} ink={ink} />
+  ) : (
+    <Icon name={name} ink={ink} size={size} />
   );
 }
 
@@ -196,7 +223,7 @@ const CHEVRON_NUDGE = 3.5;
 
 export interface ChevronProps {
   /** `down` and `up` are a choice row's closed and open (#350); the two others are the pager's. */
-  direction: ButtonIcon | 'down' | 'up';
+  direction: Arm | 'down' | 'up';
   ink: string;
 }
 
@@ -241,6 +268,7 @@ const styles = StyleSheet.create({
   },
   // A square target for a square mark, still clearing the 44dp floor on its own.
   iconOnly: { minWidth: 44, paddingHorizontal: spacing.sm },
+  large: { minWidth: 52, minHeight: 52 },
   // `CHEVRON_NUDGE` slides the arm's ink 3.5dp toward the word, so the smaller step left the two
   // touching on the web target. The full step reads as one mark beside one word.
   leading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
