@@ -449,8 +449,16 @@ than two that happen to look alike.
   way — drawn, never `○`/`☐`/`✓`. **`Icon` is the set** (owner, 2026-09-29): marks drawn from
   `View` borders in the same 2dp stroke, so the set needs no native module. Its first mark is the
   password's eye, `eye` and `eye-off` (a lens cut from a square turned a quarter, a filled pupil,
-  and a bar across for `off`), in `textMuted` and `text` while pressed. An icon says what a
-  control does to the thing it sits in; a destination is still named by a word.
+  and a bar across for `off`), in `textMuted` and `text` while pressed. **The icons pass** (owner,
+  2026-09-30; everything before it is tagged `pre-icon-overhaul`) added `refresh` (three quarters
+  of a ring with a head at twelve), `close`, `plus`, `search` (lens up-left, handle down-right),
+  `pencil`, `view` (a board in four), `import` / `export` (a tray open at the top, the arrow into
+  or out of it) and `feed` (a source and two waves), and **retired the rule that a destination is
+  never carried by a mark**. A mark may now stand for a control's whole word — `Button`'s `icon`
+  takes any of them, on a 44dp round member (52dp with `large`, for the board's `New`) — and the
+  word becomes the name a reader hears, which is never the mark's name but the action:
+  `Sync maya@gmail.com now`, not `refresh`. `leading` puts a mark before a word, where the word is
+  still needed to say which of three similar things this is (`Import`, `Export`, `Subscribe`).
 
 ### Segmented
 

@@ -14,6 +14,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button } from '../src/components/Button';
 import { ChoiceMark } from '../src/components/ChoiceMark';
+import { Icon, type IconName } from '../src/components/Icon';
 import { Segmented, segmentWidth } from '../src/components/Segmented';
 import { Text } from '../src/components/Text';
 import { ThemeProvider, useTheme } from '../src/theme';
@@ -227,6 +228,58 @@ describe('a Button that carries an arm instead of a word', () => {
     );
     fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
     expect(onPress).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('a Button that carries a mark from the icon set (the icons pass)', () => {
+  it('is named by its action and writes no word', () => {
+    renderBoard(
+      <Button label="Sync maya@gmail.com now" icon="refresh" variant="quiet" onPress={() => {}} />,
+    );
+    const button = screen.getByRole('button', { name: 'Sync maya@gmail.com now' });
+    expect(button.textContent).toBe('');
+    // The mark is decoration; the name is the button's.
+    expect(button.querySelector('[aria-hidden="true"]')).not.toBeNull();
+  });
+
+  it('draws a larger round member when asked, clearing the 44dp floor with room', () => {
+    renderBoard(<Button label="New event" icon="plus" large onPress={() => {}} />);
+    const box = getComputedStyle(screen.getByRole('button', { name: 'New event' }));
+    expect(Number.parseInt(box.minWidth, 10)).toBe(52);
+    expect(Number.parseInt(box.minHeight, 10)).toBe(52);
+  });
+
+  it('keeps its word beside a leading mark, and the word is its name', () => {
+    renderBoard(<Button label="Import" leading="import" variant="quiet" onPress={() => {}} />);
+    expect(screen.getByRole('button', { name: 'Import' }).textContent).toBe('Import');
+  });
+
+  it('draws every mark in the set without a glyph', () => {
+    const names: IconName[] = [
+      'eye',
+      'eye-off',
+      'refresh',
+      'close',
+      'plus',
+      'search',
+      'pencil',
+      'view',
+      'import',
+      'export',
+      'feed',
+    ];
+    renderBoard(
+      <>
+        {names.map((name) => (
+          <Icon key={name} name={name} ink="#000000" />
+        ))}
+      </>,
+    );
+    // Drawn from borders and bars: not one text node among them.
+    for (const mark of Array.from(document.querySelectorAll('[aria-hidden="true"]'))) {
+      expect(mark.textContent).toBe('');
+    }
+    expect(document.querySelectorAll('[aria-hidden="true"]').length).toBe(names.length);
   });
 });
 
