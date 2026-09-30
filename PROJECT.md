@@ -162,9 +162,9 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    `61b1948d`, 2026-09-30, at `ef3f693`), carrying everything since build 16. Its TestFlight
    submission (`838dbd71`) was queued the same day. **Next for Dev A: build 17's device pass**
    (owner): the Schedule tab, its rules, the result screen, the choice rows, the password eye
-   and the icons on the iPhone. Then re-run #364's check once #404 lands; no new build is needed
-   for it unless #404 changes what `weight` means. **Filed for Dev C: #402**: the solver's
-   `most_valuable_relaxation` is a debug string; the app never shows it. Seen on the emulator,
+   and the icons on the iPhone. Then re-run #364's check: **#404 is merged** and did not change
+   what `weight` means, so no new build is needed, only the solver redeployed on Railway.
+   **#402 is built** (Dev C): `most_valuable_relaxation` is plain language now. Seen on the emulator,
    not chased: typing via `adb input text` into a number field dropped its last digit (`90` →
    `9`); check by hand before calling it a bug.
 
@@ -305,7 +305,7 @@ plane like Tags with each reply, and a save that writes only a changed list.
    `opening_hours` window whose `end` is not after `start` fails there too. `test_contract.py`
    pins the schema's defaults to `solve.py`'s. **Dev A's #363 is unblocked.** Known and
    documented, not changed: `min_gap_between_sessions` ignores `applies_to`.
-1. **#404 is built** (2026-09-30, solver `0.3.0`; no contract change — `weight`'s "relative
+1. **#404 is merged** (PR #412, 2026-09-30, solver `0.3.0`; no contract change — `weight`'s "relative
    penalty" description already says this): each soft rule's cost is `weight × (its
 magnitudes ÷ their worst case)`, so a rule costs at most its weight and weights compare
    across units. `Violation.magnitude` keeps its unit (minutes, sessions); `penalty` is now that
@@ -313,6 +313,10 @@ magnitudes ÷ their worst case)`, so a rule costs at most its weight and weights
    gap, close together 1 / a day's limit 9 / busiest day 3): before, 118 students had 3 exams
    on a day (610 over the limit); after, nobody has 3, 128 have at most one a day (78 over).
    **Left: Dev A re-runs #364's check once the solver redeploys on Railway** (no app build).
+   **#402 is built** (2026-09-30): `most_valuable_relaxation` is plain language, naming the
+   rule to loosen and never a key, type or number. It names the rule costing most _in all_;
+   the app picks the single costliest violation, so on #364's job the solver says close
+   together and the app says the day limit. Either reading is defensible; Dev A's call.
    **#306 and #320 are merged.** Next, as its own follow-up issue (not yet filed): consume the
    `objective` enum (`compact`/`max_attendance`/`balanced` — still read but ignored) and return
    more than one `rank: 1` solution. Both need real design (an async multi-solve strategy for
