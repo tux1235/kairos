@@ -693,7 +693,10 @@ web target — rather than a row about a feature they cannot use.
 
 **A row cannot be a `Field`**, because a calendar's name is the person's own words and caps are
 never for those. Each row is a 3dp mark in the calendar's colour, one body line tall like a month
-chip's leading edge; the name in body text, wrapping; a **pencil** (the icons pass, owner,
+chip's leading edge; the name in body text, wrapping, and after a mirrored calendar's name its
+provider in brackets and muted ink — `Work (Google)`, `(Outlook)`, `(Apple)` — the app's words
+beside the person's (owner, 2026-09-30, #385: in words, because the providers' own marks are not
+licensed for this); a **pencil** (the icons pass, owner,
 2026-09-30, #385) that opens the calendar's edit sheet and names its colour to a reader —
 `Edit Personal, colour Blue`, or `Custom` for a provider's colour off the palette — replacing the
 colour's name drawn as a quiet button (2026-09-16), which could not say "rename"; and a switch,
