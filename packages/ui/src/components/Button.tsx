@@ -45,6 +45,11 @@ export interface ButtonProps extends Omit<PressableProps, 'children' | 'style'> 
    * loaded control in its header, which should be the first thing a thumb finds.
    */
   large?: boolean;
+  /**
+   * A down arm **after** the word: the control opens a menu of choices rather than acting (the
+   * board's view switcher, #385). Ignored when `icon` or `leading` is set.
+   */
+  trailing?: 'down';
 }
 
 /**
@@ -78,6 +83,7 @@ export function Button({
   icon,
   leading,
   large = false,
+  trailing,
   disabled,
   ...rest
 }: ButtonProps) {
@@ -169,6 +175,18 @@ export function Button({
           >
             {label}
           </Text>
+        </View>
+      ) : icon === undefined && trailing !== undefined ? (
+        <View style={styles.leading}>
+          <Text
+            variant="label"
+            tone={disabled ? 'muted' : primary ? 'onField' : danger ? 'danger' : 'default'}
+            caps
+            numberOfLines={1}
+          >
+            {label}
+          </Text>
+          <Chevron direction={trailing} ink={ink} />
         </View>
       ) : icon === undefined ? (
         <Text

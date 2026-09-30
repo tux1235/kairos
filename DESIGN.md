@@ -1037,15 +1037,18 @@ answering "what else is there" at a glance, and a `More` bucket invents a hierar
 state. So the row **discloses** its picker and does not hold it — the construction the editor's
 date rows already use.
 
-The control reads `VIEW` and then the live view's name, which is what makes it a state rather than
-an action. The live row carries the cord; every other row is a plain ruled row. **Month density
+The control is the **view mark** (a board in four, `textMuted`) and then the live view's name with a
+**down arm after it** (the icons pass, owner, 2026-09-30, #385; it read the word `VIEW` before). The
+mark in front is what makes it a state rather than an action, and the arm says it opens a menu;
+the ear hears `View, Week`. The live row carries the cord; every other row is a plain ruled row. **Month density
 lives on this plane, under Month**, because it is a property of one view and belongs beside the
 control that chooses that view — FR-4's "explicit show-everything mode", reachable at the moment
 the user is thinking about months and costing nothing on a control row already measured as full.
 Changing it closes the plane, because the point of the press is to see the month it produces.
 
 Replacing the segmented control gave the pager its whole row back: at 320dp the control row now
-holds `VIEW`, the switcher and all three pager members on one line for the shorter view names.
+holds the view mark, the switcher and all three pager members on one line for the shorter view
+names.
 
 ### Back up a level (the board header)
 

@@ -254,6 +254,24 @@ describe('a Button that carries a mark from the icon set (the icons pass)', () =
     expect(screen.getByRole('button', { name: 'Import' }).textContent).toBe('Import');
   });
 
+  it('says a control opens a menu with a down arm after its word', () => {
+    renderBoard(
+      <Button
+        label="Week"
+        trailing="down"
+        variant="quiet"
+        accessibilityLabel="View, Week"
+        onPress={() => {}}
+      />,
+    );
+    const button = screen.getByRole('button', { name: 'View, Week' });
+    expect(button.textContent).toBe('Week');
+    // The word, then the arm: two borders of a square turned down.
+    const arm = button.firstElementChild!.lastElementChild as HTMLElement;
+    expect(getComputedStyle(arm).transform).toContain('rotate');
+    expect(Number.parseInt(getComputedStyle(arm).borderTopWidth, 10)).toBe(2);
+  });
+
   it('draws every mark in the set without a glyph', () => {
     const names: IconName[] = [
       'eye',

@@ -9,6 +9,7 @@ import {
   CALENDAR_VIEWS,
   EventEditor,
   EventPicker,
+  Icon,
   MonthView,
   Text,
   TimeGridView,
@@ -286,16 +287,15 @@ export default function CalendarScreen() {
 
         <View style={styles.controlRow}>
           {/* The switcher discloses its plane rather than holding six cells: `AGENDA` in tracked
-              caps does not fit a sixth of this row at 390dp, and abbreviating it or reaching for
-              a glyph would carry a destination on a mark, which this world does not do. The name
-              beside the control is what makes the button a *state* rather than an action — it
-              reads "view: week", not "go to week". */}
+              caps does not fit a sixth of this row at 390dp. Since the icons pass (owner,
+              2026-09-30, #385) the view mark stands where the word `VIEW` did, still making the
+              button a *state* — "view: week", not "go to week" — and the down arm after `WEEK`
+              says it opens a menu. The ear hears `View, Week`. */}
           <View style={styles.switcher}>
-            <Text variant="label" tone="muted" caps numberOfLines={1}>
-              View
-            </Text>
+            <Icon name="view" ink={colour.textMuted} />
             <Button
               label={viewLabel(view)}
+              trailing="down"
               variant="quiet"
               accessibilityLabel={`View, ${viewLabel(view)}`}
               onPress={() => setPickingView(true)}
