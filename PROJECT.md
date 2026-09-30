@@ -156,8 +156,8 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    exams on some day, because close together (minutes) outweighs the day limit (sessions)
    whatever the priorities: **#404, Dev C**. With close together off (owner), nobody had more
    than 2 a day. **#364 stays open until #404 lands and the check is re-run.** The web
-   target reached the API only through a local CORS proxy (**#405, Dev B, built — set
-   `KAIROS_WEB_ORIGINS` on Railway**, Platform item 1); a bad token
+   target reached the API only through a local CORS proxy (**#405, Dev B, built; Railway's
+   `KAIROS_WEB_ORIGINS` is set**, Platform item 1); a bad token
    reads as 502 (**#406, Dev B, built**: now 401, so the app can say sign in again). **P4's first iOS build is built: build 17** (EAS
    `61b1948d`, 2026-09-30, at `ef3f693`), carrying everything since build 16. Its TestFlight
    submission (`838dbd71`) was queued the same day. **Next for Dev A: build 17's device pass**
@@ -242,9 +242,11 @@ the phone receives tells them apart. Revisit only if a user trips on it.
    log now also says `schedule job worker started`. **Filed from #364's check (2026-09-30):**
    **#405 is built** (2026-09-30, test-only): the API answers a CORS preflight on `/v1/*` for
    the origins in `KAIROS_WEB_ORIGINS` (comma-separated, never `*`), plus
-   `http://localhost:8082` outside production; another origin gets no CORS headers. **Dev A:
-   Railway needs `KAIROS_WEB_ORIGINS`** (ADR-017) — `http://localhost:8082` for #405's manual
-   check, since the image runs with `NODE_ENV=production`. **#406 is built** (2026-09-30,
+   `http://localhost:8082` outside production; another origin gets no CORS headers. **Railway's
+   `KAIROS_WEB_ORIGINS` is `http://localhost:8082`** (owner, 2026-09-30, ADR-017; the image runs
+   with `NODE_ENV=production`): a preflight from it answers 204 with the CORS headers, one from
+   another origin gets none. Left: #405's manual check, the web target against Railway with no
+   proxy. **#406 is built** (2026-09-30,
    test-only): once a store call fails, the API asks Supabase Auth (`/auth/v1/user`) whether it
    accepts the caller's token; a rejected one answers **401** on every authenticated route, and a
    real database failure stays 502 with its cause logged (`databaseFailure` in `app.ts`, #234's
