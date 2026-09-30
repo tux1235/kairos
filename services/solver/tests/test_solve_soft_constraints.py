@@ -12,7 +12,7 @@ from __future__ import annotations
 
 import pytest
 
-from app.solve import solve
+from app.solve import RELAXATION_ADVICE, solve
 
 HORIZON_4H = {
     "start": "2026-09-07T00:00:00.000Z",
@@ -247,7 +247,7 @@ def test_explanation_names_the_binding_participant_and_a_real_relaxation() -> No
     result = solve(body)
     explanation = result["solutions"][0]["explanation"]
     assert explanation["binding_participant_id"] == "p1"
-    assert "max_sessions_per_day" in explanation["most_valuable_relaxation"]
+    assert explanation["most_valuable_relaxation"] == RELAXATION_ADVICE["max_sessions_per_day"]
     assert "not optimised" not in explanation["most_valuable_relaxation"].lower()
 
 
