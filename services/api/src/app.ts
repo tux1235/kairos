@@ -81,6 +81,9 @@ export interface BuildOptions {
    * `redirectTo`. Defaults to the app's own deep-link schemes: `kairos://` (a store build) and
    * `exp://` (a dev client). */
   oauthRedirectAllowlist?: string[];
+  /** #405: the web origins a browser may call the API from (CORS). Never `*`. Outside
+   * production the Expo web dev server's `http://localhost:8082` is added. */
+  webOrigins?: string[];
   logger?: boolean;
 }
 
@@ -443,6 +446,35 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     process.env.KAIROS_OAUTH_REDIRECT_ALLOWLIST?.split(',')
       .map((entry) => entry.trim())
       .filter((entry) => entry.length > 0) ?? ['kairos://', 'exp://'];
+  const webOrigins = [
+    ...(options.webOrigins ??
+      process.env.KAIROS_WEB_ORIGINS?.split(',')
+        .map((entry) => entry.trim())
+        .filter((entry) => entry.length > 0) ??
+      []),
+    ...(process.env.NODE_ENV === 'production' ? [] : ['http://localhost:8082']),
+  ];
+
+  // #405: a browser preflights any call with a bearer token or a JSON body, and blocks the call
+  // unless the answer names its origin. Native apps send no preflight. Another origin gets no
+  // CORS headers at all, so its browser blocks it.
+  app.addHook('onRequest', async (request, reply) => {
+    const origin = request.headers.origin;
+    if (origin === undefined) return;
+    reply.header('vary', 'Origin');
+    if (webOrigins.includes(origin)) reply.header('access-control-allow-origin', origin);
+  });
+
+  app.options('/v1/*', async (request, reply) => {
+    const origin = request.headers.origin;
+    if (origin !== undefined && webOrigins.includes(origin)) {
+      reply
+        .header('access-control-allow-methods', 'GET, POST, PATCH, DELETE')
+        .header('access-control-allow-headers', 'authorization, content-type')
+        .header('access-control-max-age', '600');
+    }
+    return reply.code(204).send();
+  });
   // The dev-mode data layer: in-memory, unauthenticated, seeded from @kairos/db's fixtures.
   // Used whenever Supabase isn't configured — local dev and most of this file's own tests.
   const devStore = createInMemoryEventStore(seedCalendars, seedEvents);
