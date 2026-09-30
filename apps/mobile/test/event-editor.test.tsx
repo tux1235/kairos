@@ -49,7 +49,7 @@ describe('creating an event', () => {
   it('opens an empty draft from the New button and puts it on the board', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
 
-    press('New');
+    press('New event');
     expect(screen.getByText('New event')).toBeTruthy();
 
     fireEvent.change(titleInput(), { target: { value: 'Dentist' } });
@@ -63,7 +63,7 @@ describe('creating an event', () => {
   it('names an untitled event rather than drawing a blank block', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
 
-    press('New');
+    press('New event');
     press('Save');
 
     expect(blockNames().some((name) => name.startsWith('(No title)'))).toBe(true);
@@ -73,7 +73,7 @@ describe('creating an event', () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
     const before = blockNames().length;
 
-    press('New');
+    press('New event');
     fireEvent.change(titleInput(), { target: { value: 'Never happened' } });
     press('Cancel');
 
@@ -130,7 +130,7 @@ describe('deleting', () => {
   it('is not offered for an event that has never been saved', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
 
-    press('New');
+    press('New event');
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
   });
 });
@@ -218,7 +218,7 @@ describe('typing an event as a sentence', () => {
   it('files it on the day and time the sentence named, under the reduced title', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
 
-    press('New');
+    press('New event');
     fireEvent.change(titleInput(), { target: { value: 'Standup tomorrow 9am for 15m at Room 3' } });
     fireEvent.blur(titleInput());
 
@@ -238,7 +238,7 @@ describe('typing an event as a sentence', () => {
   it('leaves a sentence it could not read exactly as it was typed', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
 
-    press('New');
+    press('New event');
     fireEvent.change(titleInput(), { target: { value: 'Lunch at Franck' } });
     fireEvent.blur(titleInput());
 

@@ -93,7 +93,7 @@ function App() {
 /** Launch the app and wait for the device reads to land. */
 async function launch() {
   render(<App />);
-  await screen.findByRole('button', { name: 'New' });
+  await screen.findByRole('button', { name: 'New event' });
 }
 
 /** Close the app and open it again. The device keeps whatever the last session left on it. */
@@ -129,7 +129,7 @@ describe('a setting changed on one tab', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Timed event alerts, 1 hour before' }));
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'New' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New event' }));
 
     // A default belongs to an event at the moment it is created. An event already on the board
     // keeps what it was saved with, which is what the picker's own caption promises.
@@ -144,7 +144,7 @@ describe('a setting changed on one tab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Working day start, 07' }));
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
-    fireEvent.click(screen.getByRole('button', { name: 'New' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New event' }));
     expect(screen.getByRole('button', { name: /^Start time, / }).textContent).toBe('07:00');
   });
 });

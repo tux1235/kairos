@@ -252,9 +252,9 @@ export default function CalendarScreen() {
             has the board's whole width, and the header is the same height in every view, so
             nothing jumps while paging.
 
-            Search is the word and not a glyph. A destination is never carried by a drawn mark —
-            the pager's two chevrons are direction, and `Icon`'s marks say what a control does to
-            the thing it sits in; neither is a destination. */}
+            Since the icons pass (owner, 2026-09-30, #385) both are marks: a magnifier for Search
+            and a large + on the loaded plate for New, the one filled control in the header and
+            the first thing a thumb should find. The ear hears `Search` and `New event`. */}
         <View style={styles.topRow}>
           {up !== null ? (
             <Button
@@ -269,8 +269,13 @@ export default function CalendarScreen() {
             />
           ) : null}
           <View style={styles.titleActions}>
-            <Button label="Search" variant="quiet" onPress={() => router.push('/search')} />
-            <Button label="New" onPress={openNewEvent} />
+            <Button
+              label="Search"
+              icon="search"
+              variant="quiet"
+              onPress={() => router.push('/search')}
+            />
+            <Button label="New event" icon="plus" large onPress={openNewEvent} />
           </View>
         </View>
 

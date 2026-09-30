@@ -112,7 +112,7 @@ const SYNC_DISCARDED = 'Some changes could not be synced to your account, and ha
  * so FR-12's parse reads it and changes nothing — this file is about the write, not the parse.
  */
 async function addEvent(title = 'Dentist') {
-  fireEvent.click(await screen.findByRole('button', { name: 'New' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'New event' }));
   fireEvent.change(await screen.findByLabelText('Title'), { target: { value: title } });
   fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 }

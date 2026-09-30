@@ -1068,6 +1068,9 @@ the line is not drawn and the header is one control shorter there. Its accessibl
 - **A week goes up to the month holding its fourth day**, so 28 Sep – 4 Oct climbs to October.
 - **Not on the title row**, which already wraps at 390dp with Search and New; **not on the control
   row**, where it would be a second left chevron beside `Previous`.
+- **Search and New, at the title row's end, are marks** (the icons pass, owner, 2026-09-30, #385):
+  a magnifier on a quiet member, and a large **+** on the loaded plate — 52dp, the one filled
+  control in the header and the first thing a thumb should find. Named `Search` and `New event`.
 - Android's system back is deliberately left alone.
 
 ### WorkingHoursPicker

@@ -157,7 +157,7 @@ export async function renderScreenReady(
     homeTimeZone,
     deliversAlarms,
   );
-  await screen.findByRole('button', { name: 'New' });
+  await screen.findByRole('button', { name: 'New event' });
   return result;
 }
 
