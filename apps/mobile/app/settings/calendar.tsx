@@ -275,14 +275,31 @@ export default function CalendarSettings() {
             Move events in and out as .ics files, the format every calendar app reads, or subscribe
             to a published calendar by its address.
           </Text>
+          {/* A mark before each word (#385): the mark is what the eye scans, and the word is
+              still needed, because three arrows of files are otherwise three guesses. The ear
+              hears the whole action. */}
           <View style={styles.transfer}>
             <Button
-              label="Import a file"
+              label="Import"
+              leading="import"
               variant="quiet"
+              accessibilityLabel="Import a file"
               onPress={() => void transfer.startImport()}
             />
-            <Button label="Export a calendar" variant="quiet" onPress={transfer.startExport} />
-            <Button label="Subscribe to a calendar" variant="quiet" onPress={feed.start} />
+            <Button
+              label="Export"
+              leading="export"
+              variant="quiet"
+              accessibilityLabel="Export a calendar"
+              onPress={transfer.startExport}
+            />
+            <Button
+              label="Subscribe"
+              leading="feed"
+              variant="quiet"
+              accessibilityLabel="Subscribe to a calendar"
+              onPress={feed.start}
+            />
           </View>
         </View>
       ) : null}
