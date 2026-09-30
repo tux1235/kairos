@@ -70,13 +70,15 @@ export function accountName(account: Pick<AccountListItem, 'provider' | 'email'>
  * **A failed account replaces that reading with what went wrong**, in `danger` ink and in words,
  * and its controls change to the way out: an account that needs signing in again offers
  * `Reconnect` as the one loaded member on the row, because nothing else on it will work until
- * that is done. A failed sync keeps `Sync now`, which is its retry. Silent failure is the
+ * that is done. A failed sync keeps its refresh, which is its retry. Silent failure is the
  * competitor complaint this product answers (NFR-9), so a failed account never looks like a
  * working one.
  *
- * **Every control names its account** — `Disconnect Google` to a reader, `Disconnect` on screen —
- * so two accounts' buttons are not two identical names. `Disconnect` is a ruled danger control,
- * stated rather than amplified, and asks first (`DisconnectSheet`).
+ * **Sync and disconnect are marks beside the address** (the icons pass, owner, 2026-09-30):
+ * refresh, and a close in `danger` ink on a ruled danger member — stated rather than amplified,
+ * and it still asks first (`DisconnectSheet`). **Every control names its account** —
+ * `Disconnect Google` to a reader — so two accounts' buttons are not two identical names.
+ * Reconnect stays a word, because it is the way out of a failure and must read as the thing to do.
  */
 export function AccountList({
   accounts,
@@ -116,35 +118,40 @@ export function AccountList({
               },
             ]}
           >
-            <Text variant="heading">{name}</Text>
+            <View style={styles.head}>
+              <Text variant="heading" style={styles.name}>
+                {name}
+              </Text>
+              {account.status === 'reauth_required' ? null : (
+                <Button
+                  label={`Sync ${control} now`}
+                  icon="refresh"
+                  variant="quiet"
+                  disabled={held}
+                  onPress={() => onSync(account.id)}
+                />
+              )}
+              <Button
+                label={`Disconnect ${control}`}
+                icon="close"
+                variant="danger"
+                disabled={held}
+                onPress={() => onDisconnect(account.id)}
+              />
+            </View>
             <Text variant="body" tone={account.status === 'active' ? 'muted' : 'danger'}>
               {reading}
             </Text>
-            <View style={styles.controls}>
-              {account.status === 'reauth_required' ? (
+            {account.status === 'reauth_required' ? (
+              <View style={styles.controls}>
                 <Button
                   label="Reconnect"
                   accessibilityLabel={`Reconnect ${control}`}
                   disabled={held}
                   onPress={() => onReconnect(account.id)}
                 />
-              ) : (
-                <Button
-                  label="Sync now"
-                  variant="quiet"
-                  accessibilityLabel={`Sync ${control} now`}
-                  disabled={held}
-                  onPress={() => onSync(account.id)}
-                />
-              )}
-              <Button
-                label="Disconnect"
-                variant="danger"
-                accessibilityLabel={`Disconnect ${control}`}
-                disabled={held}
-                onPress={() => onDisconnect(account.id)}
-              />
-            </View>
+              </View>
+            ) : null}
           </View>
         );
       })}
@@ -165,7 +172,11 @@ export function accountsReading(accounts: readonly AccountListItem[]): string {
 
 const styles = StyleSheet.create({
   row: { paddingVertical: spacing.md, gap: spacing.xs },
-  // The controls wrap under the reading rather than beside it: a calendar list is long, and a
-  // row that put two buttons beside it would squeeze the names into one word per line.
+  // The two marks sit beside the address, not under the calendars: 44dp each, they leave the
+  // address most of a 390dp row, and the calendar list under it keeps the whole width.
+  head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  // The address yields and wraps; the marks keep their size at the end.
+  name: { flex: 1 },
+  // Reconnect is a word on the loaded plate, under the reading of what went wrong.
   controls: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingTop: spacing.sm },
 });

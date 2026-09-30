@@ -101,6 +101,15 @@ describe('AccountList', () => {
     expect(props.onDisconnect).toHaveBeenCalledWith('a1');
   });
 
+  it('draws sync and disconnect as marks, and keeps Reconnect a word (the icons pass)', () => {
+    renderList({
+      accounts: [GOOGLE, { ...GOOGLE, id: 'a2', email: 'b@x.com', status: 'reauth_required' }],
+    });
+    expect(screen.getByRole('button', { name: 'Sync maya@gmail.com now' }).textContent).toBe('');
+    expect(screen.getByRole('button', { name: 'Disconnect maya@gmail.com' }).textContent).toBe('');
+    expect(screen.getByRole('button', { name: 'Reconnect b@x.com' }).textContent).toBe('Reconnect');
+  });
+
   it('states an account that needs signing in again, in words and in danger ink, and offers it', () => {
     const props = renderList({ accounts: [{ ...GOOGLE, status: 'reauth_required' }] });
 
