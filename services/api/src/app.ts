@@ -554,6 +554,48 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     return createSupabaseGroupStore(supabaseUrl, supabaseAnonKey, token);
   }
 
+  // #406: a store throws alike when PostgREST rejects the caller's token and when the database is
+  // down, so the catches answered an expired or broken session as an outage. Only once a store
+  // has failed, Supabase Auth is asked whether it accepts the token; a network failure there
+  // proves nothing, so it leaves the answer a 502.
+  async function tokenRejected(request: FastifyRequest): Promise<boolean> {
+    const token = bearerToken(request.headers.authorization);
+    if (token === undefined || supabaseUrl === undefined || supabaseAnonKey === undefined) {
+      return false;
+    }
+    try {
+      const response = await fetch(new URL('/auth/v1/user', supabaseUrl), {
+        headers: { apikey: supabaseAnonKey, authorization: `Bearer ${token}` },
+        signal: AbortSignal.timeout(2000),
+      });
+      return response.status === 401 || response.status === 403;
+    } catch {
+      return false;
+    }
+  }
+
+  function invalidToken(reply: FastifyReply) {
+    return reply.code(401).send(problem('Unauthorized', 401, 'Invalid or expired bearer token'));
+  }
+
+  /** A store call failed: 401 for a token Supabase rejects, else 502 with the cause logged
+   * (#234). `withDetail` keeps the cause on the answer, where a route already sent it. */
+  async function databaseFailure(
+    request: FastifyRequest,
+    reply: FastifyReply,
+    err: unknown,
+    withDetail = false,
+  ) {
+    if (await tokenRejected(request)) return invalidToken(reply);
+    const message = err instanceof Error ? err.message : String(err);
+    app.log.error(
+      `${request.method} ${request.routeOptions.url} failed (request ${request.id}): ${message}`,
+    );
+    return reply
+      .code(502)
+      .send(problem('Database unavailable', 502, withDetail ? message : undefined));
+  }
+
   // `POST /v1/connections/google/start` has the caller's bearer token (an ordinary authenticated
   // API call); the browser then leaves for Google's consent screen and comes back on
   // `GET .../callback` with no headers of our choosing, only `state`. Rather than round-tripping
@@ -669,8 +711,8 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       const result = await store.getCurrentUser();
       if (!result.ok) return reply.code(404).send(problem('Not found', 404));
       return { data: result.value };
-    } catch {
-      return reply.code(502).send(problem('Database unavailable', 502));
+    } catch (err) {
+      return databaseFailure(request, reply, err);
     }
   });
 
@@ -680,8 +722,8 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
 
     try {
       return { data: await store.listCalendars() };
-    } catch {
-      return reply.code(502).send(problem('Database unavailable', 502));
+    } catch (err) {
+      return databaseFailure(request, reply, err);
     }
   });
 
@@ -704,8 +746,8 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       return reply
         .type('text/calendar; charset=utf-8')
         .send(calendarToIcs(calendar.name, events, new Date(), exceptions));
-    } catch {
-      return reply.code(502).send(problem('Database unavailable', 502));
+    } catch (err) {
+      return databaseFailure(request, reply, err);
     }
   });
 
@@ -818,8 +860,8 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
         }
 
         return { data: { imported, skipped: failed } };
-      } catch {
-        return reply.code(502).send(problem('Database unavailable', 502));
+      } catch (err) {
+        return databaseFailure(request, reply, err);
       }
     },
   );
@@ -881,11 +923,7 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       );
       return reply.code(201).send({ data: calendar });
     } catch (err) {
-      app.log.error(
-        `POST /v1/calendars/subscriptions failed (request ${request.id}): ` +
-          (err instanceof Error ? err.message : String(err)),
-      );
-      return reply.code(502).send(problem('Database unavailable', 502));
+      return databaseFailure(request, reply, err);
     }
   });
 
@@ -921,8 +959,8 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
         // Not undefined: the checks above already returned 400 for that case.
         const data = await store.listEvents({ from: from!, to: to!, calendarId });
         return { data: data.map(toPublicEvent) };
-      } catch {
-        return reply.code(502).send(problem('Database unavailable', 502));
+      } catch (err) {
+        return databaseFailure(request, reply, err);
       }
     },
   );
@@ -951,8 +989,8 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
           );
       }
       return reply.code(201).send({ data: toPublicEvent(result.value) });
-    } catch {
-      return reply.code(502).send(problem('Database unavailable', 502));
+    } catch (err) {
+      return databaseFailure(request, reply, err);
     }
   });
 
@@ -983,8 +1021,8 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
         return reply.code(404).send(problem('Not found', 404));
       }
       return { data: toPublicEvent(result.value) };
-    } catch {
-      return reply.code(502).send(problem('Database unavailable', 502));
+    } catch (err) {
+      return databaseFailure(request, reply, err);
     }
   });
 
@@ -996,8 +1034,8 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       const result = await store.deleteEvent(request.params.id);
       if (!result.ok) return reply.code(404).send(problem('Not found', 404));
       return reply.code(204).send();
-    } catch {
-      return reply.code(502).send(problem('Database unavailable', 502));
+    } catch (err) {
+      return databaseFailure(request, reply, err);
     }
   });
 
@@ -1013,15 +1051,7 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       // tell them apart, which cost a session about an hour chasing the wrong cause. The
       // `detail` on the response helps whoever is holding the phone; this line is for whoever
       // is reading the server's own output.
-      app.log.error(
-        `GET /v1/connections failed (request ${request.id}): ` +
-          (err instanceof Error ? err.message : String(err)),
-      );
-      return reply
-        .code(502)
-        .send(
-          problem('Database unavailable', 502, err instanceof Error ? err.message : String(err)),
-        );
+      return databaseFailure(request, reply, err, true);
     }
   });
 
@@ -1295,6 +1325,7 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       );
       return reply.code(201).send({ data: connection });
     } catch (err) {
+      if (await tokenRejected(request)) return invalidToken(reply);
       app.log.error(
         `POST /v1/connections/caldav failed (request ${request.id}): ` +
           (err instanceof Error ? err.message : String(err)),
@@ -1348,15 +1379,7 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       return reply.code(204).send();
     } catch (err) {
       // #234: see the matching comment on GET /v1/connections — same bare catch, same masking.
-      app.log.error(
-        `DELETE /v1/connections/${request.params.id} failed (request ${request.id}): ` +
-          (err instanceof Error ? err.message : String(err)),
-      );
-      return reply
-        .code(502)
-        .send(
-          problem('Database unavailable', 502, err instanceof Error ? err.message : String(err)),
-        );
+      return databaseFailure(request, reply, err, true);
     }
   });
 
@@ -1395,6 +1418,8 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       await connectionStore.setConnectionStatus(request.params.id, 'active');
       return { data: { calendars } };
     } catch (err) {
+      // #406: before the status write below, which a rejected token would fail as well.
+      if (await tokenRejected(request)) return invalidToken(reply);
       await connectionStore.setConnectionStatus(
         request.params.id,
         isCredentialFailure(err) ? 'reauth_required' : 'error',
@@ -1458,8 +1483,8 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     let job: ScheduleJob;
     try {
       job = await store.createJob(spec as Record<string, unknown>);
-    } catch {
-      return reply.code(502).send(problem('Database unavailable', 502));
+    } catch (err) {
+      return databaseFailure(request, reply, err);
     }
     if (store === devScheduleJobStore) {
       void runQueuedScheduleJobs(devScheduleJobStore, solverUrl, (err) =>
@@ -1474,8 +1499,8 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
     try {
       return { data: (await store.listJobs()).map((job) => toPublicJob(job)) };
-    } catch {
-      return reply.code(502).send(problem('Database unavailable', 502));
+    } catch (err) {
+      return databaseFailure(request, reply, err);
     }
   });
 
@@ -1488,8 +1513,8 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       const job = await store.getJob(request.params.id);
       if (!job) return reply.code(404).send(problem('Not found', 404));
       return { data: { ...toPublicJob(job), spec: job.spec, solutions: job.solutions } };
-    } catch {
-      return reply.code(502).send(problem('Database unavailable', 502));
+    } catch (err) {
+      return databaseFailure(request, reply, err);
     }
   });
 
@@ -1500,8 +1525,8 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
     try {
       return { data: await store.listGroups() };
-    } catch {
-      return reply.code(502).send(problem('Database unavailable', 502));
+    } catch (err) {
+      return databaseFailure(request, reply, err);
     }
   });
 
@@ -1514,32 +1539,37 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     }
     try {
       return reply.code(201).send({ data: await store.createGroup(name.value) });
-    } catch {
-      return reply.code(502).send(problem('Database unavailable', 502));
+    } catch (err) {
+      return databaseFailure(request, reply, err);
     }
   });
 
   /** The caller's group, or `undefined` with the reply already sent: 404, or 502. */
-  async function groupOrReply(store: GroupStore, id: string, reply: FastifyReply) {
+  async function groupOrReply(
+    store: GroupStore,
+    id: string,
+    request: FastifyRequest,
+    reply: FastifyReply,
+  ) {
     if (!UUID.test(id)) return void reply.code(404).send(problem('Not found', 404));
     try {
       const group = await store.getGroup(id);
       if (!group) return void reply.code(404).send(problem('Not found', 404));
       return group;
-    } catch {
-      return void reply.code(502).send(problem('Database unavailable', 502));
+    } catch (err) {
+      return void (await databaseFailure(request, reply, err));
     }
   }
 
   app.get<{ Params: { id: string } }>('/v1/groups/:id/members', async (request, reply) => {
     const store = groupStoreFor(request);
     if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
-    const group = await groupOrReply(store, request.params.id, reply);
+    const group = await groupOrReply(store, request.params.id, request, reply);
     if (!group) return reply;
     try {
       return { data: await store.listMembers(group.id) };
-    } catch {
-      return reply.code(502).send(problem('Database unavailable', 502));
+    } catch (err) {
+      return databaseFailure(request, reply, err);
     }
   });
 
@@ -1557,7 +1587,7 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       if (!body.ok) {
         return reply.code(400).send(problem('Bad request', 400, body.error, 'validation_error'));
       }
-      const group = await groupOrReply(store, request.params.id, reply);
+      const group = await groupOrReply(store, request.params.id, request, reply);
       if (!group) return reply;
       const parsed = parseRosterCsv(body.value);
       if (!parsed.ok) {
@@ -1578,8 +1608,8 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
         skipped.sort((a, b) => a.line - b.line);
         const imported = await store.addMembers(group.id, fresh);
         return reply.code(201).send({ data: { imported, skipped } });
-      } catch {
-        return reply.code(502).send(problem('Database unavailable', 502));
+      } catch (err) {
+        return databaseFailure(request, reply, err);
       }
     },
   );
@@ -1587,12 +1617,12 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
   app.get<{ Params: { id: string } }>('/v1/groups/:id/resources', async (request, reply) => {
     const store = groupStoreFor(request);
     if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
-    const group = await groupOrReply(store, request.params.id, reply);
+    const group = await groupOrReply(store, request.params.id, request, reply);
     if (!group) return reply;
     try {
       return { data: await store.listResources(group.id) };
-    } catch {
-      return reply.code(502).send(problem('Database unavailable', 502));
+    } catch (err) {
+      return databaseFailure(request, reply, err);
     }
   });
 
@@ -1609,12 +1639,12 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
           .code(400)
           .send(problem('Bad request', 400, resource.error, 'validation_error'));
       }
-      const group = await groupOrReply(store, request.params.id, reply);
+      const group = await groupOrReply(store, request.params.id, request, reply);
       if (!group) return reply;
       try {
         return reply.code(201).send({ data: await store.createResource(group.id, resource.value) });
-      } catch {
-        return reply.code(502).send(problem('Database unavailable', 502));
+      } catch (err) {
+        return databaseFailure(request, reply, err);
       }
     },
   );

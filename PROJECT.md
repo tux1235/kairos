@@ -158,7 +158,7 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    than 2 a day. **#364 stays open until #404 lands and the check is re-run.** The web
    target reached the API only through a local CORS proxy (**#405, Dev B, built — set
    `KAIROS_WEB_ORIGINS` on Railway**, Platform item 1); a bad token
-   reads as 502 (**#406, Dev B**). **P4's first iOS build is built: build 17** (EAS
+   reads as 502 (**#406, Dev B, built**: now 401, so the app can say sign in again). **P4's first iOS build is built: build 17** (EAS
    `61b1948d`, 2026-09-30, at `ef3f693`), carrying everything since build 16. Its TestFlight
    submission (`838dbd71`) was queued the same day. **Next for Dev A: build 17's device pass**
    (owner): the Schedule tab, its rules, the result screen, the choice rows, the password eye
@@ -244,8 +244,12 @@ the phone receives tells them apart. Revisit only if a user trips on it.
    the origins in `KAIROS_WEB_ORIGINS` (comma-separated, never `*`), plus
    `http://localhost:8082` outside production; another origin gets no CORS headers. **Dev A:
    Railway needs `KAIROS_WEB_ORIGINS`** (ADR-017) — `http://localhost:8082` for #405's manual
-   check, since the image runs with `NODE_ENV=production`. **#406**, an invalid bearer token
-   answers 502 "Database unavailable", not 401.
+   check, since the image runs with `NODE_ENV=production`. **#406 is built** (2026-09-30,
+   test-only): once a store call fails, the API asks Supabase Auth (`/auth/v1/user`) whether it
+   accepts the caller's token; a rejected one answers **401** on every authenticated route, and a
+   real database failure stays 502 with its cause logged (`databaseFailure` in `app.ts`, #234's
+   rule for every route). Manual check after Railway redeploys: `curl -H "Authorization: Bearer
+nonsense" …/v1/me` → 401.
    **Railway is Dev A's since 2026-09-28** (ADR-017), including the
    solver deploy (#367); the rest of `infra` stays here; the solver is live there (2026-09-29). P3 closed without the soak (ADR-016);
    **reconnect Google on 2026-10-06** all the same (Testing tokens expire after 7 days; last reconnected 2026-09-29).
