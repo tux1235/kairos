@@ -31,10 +31,11 @@ duplicate or lost event found in use now comes ahead of P4 work** in its stream 
 
 **Migrations.** Everything through **`0014` is applied live**: `0013` (#360's `schedule_job` +
 `schedule_solution`) and `0014` (#360's `app_group`, `membership`, `resource`), both signed by
-all three, were applied by the owner on 2026-09-30 with `migrate:apply`. **But the API on
-Railway still runs `55b272d`** (#361, before #360): Railway's deploys of `bfb852c` (#387) and
-`dcac76c` (#394) have sat at "in progress" on GitHub since that morning, so `/v1/schedule-jobs`
-and `/v1/groups` answer 404 until the API is redeployed from the dashboard (Dev A, ADR-017). **`0012` (#285 tombstones, #161's
+all three, were applied by the owner on 2026-09-30 with `migrate:apply`. **The API on Railway
+runs #360's code since the owner redeployed it the same day**: its automatic deploys of #387 and
+#394 had stuck at "in progress", leaving `55b272d` live and the new paths 404. Now
+`/v1/schedule-jobs` and `/v1/groups` answer 401 unsigned. If a merge to `services/api` does not
+show up live, check the API's Deployments tab first. **`0012` (#285 tombstones, #161's
 COUNTER columns; ADR-015, PR #314, signed by all three) went live 2026-09-26 (owner)**, and the
 laptop's API runs from `main` on it. #285 passed live the same day on Google: a Google event
 deleted in Kairos was gone at Google after `Sync now` and stayed gone after a second sync. Dev A:
@@ -136,8 +137,8 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    work** (ADR-018, owner, 2026-09-29): P4's client flow ends at #364, where the coordinator
    judges a solution usable; publishing builds on Dev B's P5 `published_schedule` and feed. Dev B
    and Dev C to be told. **Dev A's next P4 work is #364, which waits on #360** (its
-   code merged 2026-09-30, #387/#394; `0013`/`0014` live; the API is not yet redeployed with it,
-   and the manual check is pending). Worth
+   code merged 2026-09-30, #387/#394; `0013`/`0014` live and the API redeployed; the manual
+   check is pending). Worth
    knowing: `/validate`'s _Feasible_ is its pre-solve checks only, so rules that together leave no
    slot (e.g. hours shorter than a session) pass it and fail only at solve — #364's to show.
 
@@ -203,7 +204,7 @@ the phone receives tells them apart. Revisit only if a user trips on it.
    doubled; `roster-csv.ts`) and `GET`/`POST /v1/groups/{id}/resources`. A group is its
    creator's alone. Not built, nothing uses them yet: `schedule_job.group_id`, editing or
    removing a member or room, and filling a job from a group — Dev A's wizard picks people and
-   rooms from these lists when it wants to. **To do, in order:** (`0013` and `0014` are live since 2026-09-30) get the API redeployed with #360's code;
+   rooms from these lists when it wants to. **To do, in order:** (`0013` and `0014` are live, and the API redeployed with them, 2026-09-30):
    #360's manual check (submit the 200-student fixture on Railway, poll to `succeeded`, read rank
    1), then close #360 and tell Dev A #364 is unblocked. Railway needs no new variable (the worker uses `SUPABASE_SERVICE_ROLE_KEY` and
    `KAIROS_SOLVER_URL`); like the sync loop it assumes one API instance. Dev A: the API's deploy
