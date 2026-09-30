@@ -203,6 +203,19 @@ describe('where import and export are offered', () => {
     expect(screen.getByRole('button', { name: 'Export a calendar' })).toBeTruthy();
   });
 
+  it('draws a mark before a short word, and speaks the whole action (#385)', async () => {
+    await renderCalendar();
+    for (const [name, word] of [
+      ['Import a file', 'Import'],
+      ['Export a calendar', 'Export'],
+      ['Subscribe to a calendar', 'Subscribe'],
+    ]) {
+      const button = screen.getByRole('button', { name });
+      expect(button.textContent).toBe(word);
+      expect(button.querySelector('[aria-hidden="true"]')).not.toBeNull();
+    }
+  });
+
   it('imports only into a calendar Kairos may write to, and exports any (#295)', async () => {
     // A provider's read-only calendar and a feed are both `writable: false`: an import into the
     // first is refused at the provider's next push, and into the second is rewritten by the
