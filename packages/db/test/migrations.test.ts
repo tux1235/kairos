@@ -464,3 +464,43 @@ describe('schedule jobs and their solutions (0013, #360)', () => {
     expect(sql).toMatch(/schedule_job\.created_by = auth\.uid\(\)/);
   });
 });
+
+describe('groups, their rosters and their rooms (0014, #360)', () => {
+  const sql = read('0014_group_membership_resource.sql').toLowerCase();
+
+  it('names the group table app_group, owned by its creator', () => {
+    expect(sql).toMatch(/create table app_group \(/);
+    expect(sql).toMatch(
+      /created_by\s+uuid not null default auth\.uid\(\) references app_user \(id\) on delete cascade/,
+    );
+  });
+
+  it('lets a rostered person have no account, and one address per group', () => {
+    expect(sql).toMatch(/user_id\s+uuid references app_user \(id\) on delete set null/);
+    expect(sql).toMatch(/email\s+text check \(email = lower\(email\)\)/);
+    expect(sql).toMatch(/unique \(group_id, email\)/);
+    expect(sql).toMatch(/attributes\s+jsonb not null default '\{\}'::jsonb/);
+  });
+
+  it('gives a resource a class and at least one seat', () => {
+    expect(sql).toMatch(/create table resource \(/);
+    expect(sql).toMatch(/class\s+text not null/);
+    expect(sql).toMatch(/capacity\s+integer not null check \(capacity >= 1\)/);
+  });
+
+  it.each(['app_group', 'membership', 'resource'])(
+    'enables row level security on %s, scoped to the group creator',
+    (table) => {
+      expect(sql).toMatch(new RegExp(`alter table ${table} enable row level security`));
+      expect(sql).toMatch(new RegExp(`create policy \\w+ on ${table}\\b`));
+    },
+  );
+
+  it('scopes members and resources through their group, both reading and writing', () => {
+    expect(
+      sql.match(
+        /app_group\.id = (membership|resource)\.group_id and app_group\.created_by = auth\.uid\(\)/g,
+      ),
+    ).toHaveLength(4);
+  });
+});

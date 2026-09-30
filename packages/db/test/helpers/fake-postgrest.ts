@@ -28,6 +28,9 @@ export interface FakePostgrest {
   tombstones: Row[];
   scheduleJobs: Row[];
   scheduleSolutions: Row[];
+  groups: Row[];
+  memberships: Row[];
+  resources: Row[];
   close(): Promise<void>;
 }
 
@@ -86,6 +89,12 @@ export async function startFakePostgrest(
   const tombstones: Row[] = [];
   const scheduleJobs: Row[] = [];
   const scheduleSolutions: Row[] = [];
+  const groups: Row[] = [];
+  const memberships: Row[] = [];
+  const resources: Row[] = [];
+  // 0014: members and resources are scoped through their group's creator.
+  const ownsGroup = (groupId: unknown, sub: string) =>
+    groups.some((row) => row.id === groupId && row.created_by === sub);
 
   const ownsCalendar = (calendarId: unknown, sub: string) =>
     calendars.some((row) => row.id === calendarId && row.owner_id === sub);
@@ -172,7 +181,13 @@ export async function startFakePostgrest(
                         ? scheduleJobs
                         : table === 'schedule_solution'
                           ? scheduleSolutions
-                          : events;
+                          : table === 'app_group'
+                            ? groups
+                            : table === 'membership'
+                              ? memberships
+                              : table === 'resource'
+                                ? resources
+                                : events;
       // The service role bypasses row ownership entirely — real Postgres RLS grants it that way
       // (`0002_rls_policies.sql`'s policies all key off `auth.uid()`, which service-role calls
       // never carry), and it's exactly what the background sync loop needs to see every user's
@@ -201,7 +216,13 @@ export async function startFakePostgrest(
                                 (job) => job.id === row.job_id && job.created_by === sub,
                               ),
                             )
-                          : events.filter((row) => ownsCalendar(row.calendar_id, sub ?? ''));
+                          : table === 'app_group'
+                            ? groups.filter((row) => row.created_by === sub)
+                            : table === 'membership'
+                              ? memberships.filter((row) => ownsGroup(row.group_id, sub ?? ''))
+                              : table === 'resource'
+                                ? resources.filter((row) => ownsGroup(row.group_id, sub ?? ''))
+                                : events.filter((row) => ownsCalendar(row.calendar_id, sub ?? ''));
       const matching = (candidates: Row[]) => {
         const matched = candidates.filter(
           (row) =>
@@ -248,6 +269,25 @@ export async function startFakePostgrest(
             finished_at: null,
             ...input,
           });
+        }
+        const stamp = new Date(Date.now() + rows.length).toISOString();
+        if (table === 'app_group')
+          Object.assign(input, { created_by: sub, created_at: stamp, ...input });
+        if (
+          (table === 'membership' || table === 'resource') &&
+          !isServiceRole &&
+          !inputs.every((each) => ownsGroup(each.group_id, sub!))
+        ) {
+          return respond(403, { code: '42501', message: 'row-level security violation' });
+        }
+        if (table === 'membership' || table === 'resource') {
+          inputs.forEach((each, index) =>
+            Object.assign(each, {
+              user_id: null,
+              created_at: new Date(Date.now() + rows.length + index).toISOString(),
+              ...each,
+            }),
+          );
         }
         if (table === 'schedule_solution' && !isServiceRole) {
           return respond(403, { code: '42501', message: 'row-level security violation' });
@@ -318,6 +358,9 @@ export async function startFakePostgrest(
     tombstones,
     scheduleJobs,
     scheduleSolutions,
+    groups,
+    memberships,
+    resources,
     close: () => new Promise((resolve, reject) => server.close((e) => (e ? reject(e) : resolve()))),
   };
 }

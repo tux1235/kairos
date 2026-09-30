@@ -27,6 +27,7 @@ tags:
   - name: events
   - name: schedule-jobs
   - name: connections
+  - name: groups
 
 paths:
   /health:
@@ -397,6 +398,169 @@ paths:
         '400': { $ref: '#/components/responses/BadRequest' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
 
+  /v1/groups:
+    get:
+      tags: [groups]
+      operationId: listGroups
+      summary: The caller's groups, oldest first (#360)
+      description: |
+        A group (a school, club or team) is its creator's alone in P4; nobody else sees it.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Group' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+    post:
+      tags: [groups]
+      operationId: createGroup
+      summary: Create a group (#360)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GroupInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Group' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /v1/groups/{id}/members:
+    get:
+      tags: [groups]
+      operationId: listGroupMembers
+      summary: The people on a group's roster, in the order they were added (#360)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Member' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /v1/groups/{id}/roster:
+    post:
+      tags: [groups]
+      operationId: importGroupRoster
+      summary: Add people to a group's roster from a CSV file (#360)
+      description: |
+        RFC 4180 CSV, one person per row, the first row naming the columns (any case). `name` is
+        required; `email` and `role` are read when present (`role` defaults to `member`); every
+        other column becomes an attribute of that person, kept as text. A row with no name or an
+        email that is not an address is skipped. So is a person whose email is already on the
+        roster, or earlier in the file: importing the same file twice adds nobody twice. A
+        person with no email cannot be matched and is always added. A file that is not a roster
+        (no `name` column, a column named twice, an unclosed quote) is refused with `400` and
+        `code: invalid_roster`, and nothing is added.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/RosterImportRequest' }
+      responses:
+        '201':
+          description: Imported
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/RosterImportResult' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /v1/groups/{id}/resources:
+    get:
+      tags: [groups]
+      operationId: listGroupResources
+      summary: A group's rooms, pitches and equipment, in the order they were added (#360)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/GroupResource' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+    post:
+      tags: [groups]
+      operationId: createGroupResource
+      summary: Add a room, pitch or piece of equipment to a group (#360)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/GroupResourceInput' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/GroupResource' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
   /v1/connections:
     get:
       tags: [connections]
@@ -738,7 +902,9 @@ components:
             decrypt) and only reconnecting the account fixes it. A `502` without it is transient
             — wait and retry. It also marks `POST /v1/connections/caldav`'s `400` when iCloud
             refused the password, as against a malformed body (`validation_error`). `detail` carries the underlying message for logs, never for display.
-          enum: [validation_error, invalid_calendar, invalid_range, reauth_required]
+            `invalid_roster` (#360) is `POST /v1/groups/{id}/roster`'s `400` for a file that is
+            not a roster (the user chose the wrong file), as against a malformed body.
+          enum: [validation_error, invalid_calendar, invalid_range, reauth_required, invalid_roster]
 
     User:
       description: |
@@ -1030,3 +1196,92 @@ components:
               type: array
               items:
                 $ref: 'https://kairos.app/contracts/solver.schema.json#/$defs/Solution'
+
+    Group:
+      description: A school, club or team (`app_group`, migration `0014`; #360).
+      type: object
+      required: [id, name, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        created_at: { type: string, format: date-time }
+
+    GroupInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string, minLength: 1 }
+
+    Member:
+      description: |
+        One person on a group's roster (`membership`). Most have no Kairos account, so
+        `user_id` is usually null and `id` is what a schedule job's participant is keyed by.
+      type: object
+      required: [id, user_id, name, email, role, attributes]
+      properties:
+        id: { type: string, format: uuid }
+        user_id: { type: [string, 'null'], format: uuid }
+        name: { type: string }
+        email:
+          type: [string, 'null']
+          format: email
+          description: Lower-case; at most one person per address in a group.
+        role:
+          type: string
+          description: The roster's own word for them (student, teacher, coach); `member` if none.
+        attributes:
+          type: object
+          additionalProperties: { type: string }
+          description: |
+            Every other column of the roster, by its heading, as the text it held (subject
+            choices, a cohort, a qualification). Not interpreted by the API.
+
+    GroupResource:
+      description: |
+        A room, pitch or piece of equipment (`resource`). Becomes the solver contract's
+        `Resource`: `class` is what a session's `resource_class` asks for, `capacity` its seats.
+      type: object
+      required: [id, name, class, capacity]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        class: { type: string }
+        capacity: { type: integer, minimum: 1 }
+
+    GroupResourceInput:
+      type: object
+      required: [name, class, capacity]
+      properties:
+        name: { type: string, minLength: 1 }
+        class: { type: string, minLength: 1 }
+        capacity: { type: integer, minimum: 1 }
+
+    RosterImportRequest:
+      type: object
+      required: [csv]
+      properties:
+        csv:
+          type: string
+          description: The whole CSV file's text. A leading byte-order mark is ignored.
+
+    SkippedRosterRow:
+      description: One row of the file that added nobody, and why.
+      type: object
+      required: [line, reason]
+      properties:
+        line:
+          type: integer
+          minimum: 2
+          description: The row's number as a spreadsheet shows it, the heading row being 1.
+        reason: { type: string }
+
+    RosterImportResult:
+      type: object
+      required: [imported, skipped]
+      properties:
+        imported:
+          type: array
+          items: { $ref: '#/components/schemas/Member' }
+        skipped:
+          type: array
+          items: { $ref: '#/components/schemas/SkippedRosterRow' }
