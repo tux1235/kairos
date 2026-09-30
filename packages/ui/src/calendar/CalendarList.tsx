@@ -79,6 +79,8 @@ export function CalendarList({
 }: CalendarListProps) {
   const colour = useColour();
   const repeated = repeatedNames(calendars);
+  const anyDeletable =
+    onDelete !== undefined && calendars.some((it) => deletable?.has(it.id) === true);
 
   return (
     <View>
@@ -134,6 +136,10 @@ export function CalendarList({
                 variant="danger"
                 onPress={() => onDelete(calendar.id)}
               />
+            ) : anyDeletable ? (
+              // The X's place, kept on a row without one, so every pencil and switch in the list
+              // stands in one column (the emulator pass, 2026-09-30: they jumped 54dp row to row).
+              <View style={styles.noDelete} />
             ) : null}
           </View>
         );
@@ -150,6 +156,8 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   // The mark and the name take the room and wrap; the two controls keep their size at the end.
+  // An icon member's width (`Button`'s `iconOnly`).
+  noDelete: { width: 44 },
   identity: {
     flex: 1,
     minHeight: 44,
