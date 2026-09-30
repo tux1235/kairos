@@ -53,12 +53,15 @@ MAX_OPTIMIZING_TOTAL_SECONDS = 20.0
 #: buys no realistic chance of improving on phase one's answer.
 MIN_OPTIMIZE_SECONDS = 0.5
 
-#: CP-SAT's objective needs integer coefficients; `SoftConstraint.weight` is a plain `number`
-#: and may be fractional. Every `_SoftTerm.magnitude_var` is already a clean integer in its own
-#: natural unit (minutes, a day-count, a violated-preference count) — only `weight` itself is
-#: scaled, and only for the internal objective. Reported `penalty` values use the real
-#: (unscaled) weight, so what a caller sees stays proportional to what they declared.
-WEIGHT_SCALE = 1000
+#: Each soft rule's magnitudes are in its own unit (minutes, sessions, a count of avoided
+#: windows), so weighting them raw let a minute-scale rule swamp a session-scale one at any
+#: weights (#404). A rule's cost is therefore `weight × (its magnitudes' sum ÷ their worst
+#: case)`: at most `weight` when every subject is as badly off as the rule allows, so weights
+#: compare across units. CP-SAT's objective needs integer coefficients, so each rule's
+#: `weight ÷ worst case` is scaled by this and rounded; at 10^9 the rounding stays well under
+#: 1% for any horizon and roster this service accepts. Reported `penalty` values are the
+#: unscaled cost, per subject.
+OBJECTIVE_SCALE = 10**9
 
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
@@ -151,19 +154,28 @@ def _scoped_participants(constraint: dict, participants: dict) -> list[str]:
 
 
 class _SoftTerm:
-    """One soft constraint's contribution: `weight * magnitude_var` in the objective, and
-    (constraint_type, subject_id, weight, magnitude_var) for reporting a real violation
-    afterwards. `subject_id` is the participant this term is about, or `None` for a
-    schedule-wide term (`minimise_span`) that isn't about any single entity."""
+    """One soft constraint's contribution for one subject: `magnitude_var` in the rule's own
+    unit, and `worst`, the most it can be. `rule` is the constraint's index in the request's
+    `soft` list, so a rule's terms are scaled together (see `OBJECTIVE_SCALE`). `subject_id` is
+    the participant this term is about, or `None` for a schedule-wide term (`minimise_span`)
+    that isn't about any single entity."""
 
-    __slots__ = ("constraint_type", "magnitude_var", "subject_id", "weight")
+    __slots__ = ("constraint_type", "magnitude_var", "rule", "subject_id", "weight", "worst")
 
     def __init__(
-        self, constraint_type: str, weight: float, magnitude_var: cp_model.IntVar, subject_id: str | None = None
+        self,
+        rule: int,
+        constraint_type: str,
+        weight: float,
+        magnitude_var: cp_model.IntVar,
+        worst: int,
+        subject_id: str | None = None,
     ) -> None:
+        self.rule = rule
         self.constraint_type = constraint_type
         self.weight = weight
         self.magnitude_var = magnitude_var
+        self.worst = worst
         self.subject_id = subject_id
 
 
@@ -402,15 +414,16 @@ def _add_soft_terms(ctx: _Model, request: dict) -> None:
     # shared with the hard max_per_day pass in `_build_model` (see that function's docstring for
     # why), even though the two may cover overlapping sessions.
     fair_load_participants: set[str] = set()
-    max_sessions_soft: list[tuple[dict, list[str]]] = []
-    for constraint in soft:
+    max_sessions_soft: list[tuple[int, dict, list[str]]] = []
+    for rule, constraint in enumerate(soft):
         if constraint["type"] == "fair_load":
             fair_load_participants.update(_scoped_participants(constraint, participants))
         elif constraint["type"] == "max_sessions_per_day":
-            max_sessions_soft.append((constraint, _scoped_participants(constraint, participants)))
+            scoped = _scoped_participants(constraint, participants)
+            max_sessions_soft.append((rule, constraint, scoped))
 
     day_relevant_participants = set(fair_load_participants)
-    for _, scoped in max_sessions_soft:
+    for _, _, scoped in max_sessions_soft:
         day_relevant_participants.update(scoped)
     relevant_sessions = {sid for pid in day_relevant_participants for sid in own_sessions(pid)}
 
@@ -433,7 +446,7 @@ def _add_soft_terms(ctx: _Model, request: dict) -> None:
     # a fixed participant→session assignment can only mean *when*, not *who* — so this
     # minimises each scoped participant's own busiest day, discouraging cramming several of
     # their sessions onto one day even when nothing else forces it).
-    for constraint in soft:
+    for rule, constraint in enumerate(soft):
         if constraint["type"] != "fair_load":
             continue
         weight = constraint["weight"]
@@ -444,13 +457,13 @@ def _add_soft_terms(ctx: _Model, request: dict) -> None:
             peak = model.NewIntVar(0, len(day_ranges), f"peak_{pid}")
             for j in range(len(day_ranges)):
                 model.Add(peak >= sum(day_bools[sid][j] for sid in own))
-            ctx.soft_terms.append(_SoftTerm("fair_load", weight, peak, pid))
+            ctx.soft_terms.append(_SoftTerm(rule, "fair_load", weight, peak, len(own), pid))
 
     # max_sessions_per_day (soft): the same day partition, but penalising the *overage* above a
     # caller-chosen cap rather than forbidding it outright — params.max defaults to 1, the
     # common "no more than one a day" case, matching this file's own convention of small
     # solve.py-internal defaults for constraint params (see min_gap_min).
-    for constraint, scoped in max_sessions_soft:
+    for rule, constraint, scoped in max_sessions_soft:
         weight = constraint["weight"]
         cap = constraint.get("params", {}).get("max", DEFAULT_MAX_SESSIONS_PER_DAY)
         for pid in scoped:
@@ -466,11 +479,14 @@ def _add_soft_terms(ctx: _Model, request: dict) -> None:
             total_overage = _magnitude_var(
                 model, sum(overage_vars), 0, len(own) * len(day_ranges), f"total_overage_{pid}"
             )
-            ctx.soft_terms.append(_SoftTerm("max_sessions_per_day", weight, total_overage, pid))
+            worst = max(len(own) - cap, 0)  # every one of their sessions on a single day
+            ctx.soft_terms.append(
+                _SoftTerm(rule, "max_sessions_per_day", weight, total_overage, worst, pid)
+            )
 
     # compactness (this engine's own interpretation: how tightly one participant's *own*
     # sessions cluster together — distinct from minimise_span's whole-schedule reading below).
-    for constraint in soft:
+    for rule, constraint in enumerate(soft):
         if constraint["type"] != "compactness":
             continue
         weight = constraint["weight"]
@@ -484,11 +500,13 @@ def _add_soft_terms(ctx: _Model, request: dict) -> None:
                 model.Add(max_end >= ctx.session_start[sid] + sessions_by_id[sid]["duration_min"])
                 model.Add(min_start <= ctx.session_start[sid])
             span = _magnitude_var(model, max_end - min_start, 0, horizon_end_min, f"cspan_{pid}")
-            ctx.soft_terms.append(_SoftTerm("compactness", weight, span, pid))
+            ctx.soft_terms.append(
+                _SoftTerm(rule, "compactness", weight, span, horizon_end_min, pid)
+            )
 
     # minimise_span: the whole schedule's own span (or a named subset of sessions via
     # applies_to), not any one participant's — the schedule-wide sibling of compactness above.
-    for constraint in soft:
+    for rule, constraint in enumerate(soft):
         if constraint["type"] != "minimise_span":
             continue
         weight = constraint["weight"]
@@ -504,7 +522,7 @@ def _add_soft_terms(ctx: _Model, request: dict) -> None:
             model.Add(max_end >= ctx.session_start[sid] + sessions_by_id[sid]["duration_min"])
             model.Add(min_start <= ctx.session_start[sid])
         span = _magnitude_var(model, max_end - min_start, 0, horizon_end_min, "span")
-        ctx.soft_terms.append(_SoftTerm("minimise_span", weight, span, None))
+        ctx.soft_terms.append(_SoftTerm(rule, "minimise_span", weight, span, horizon_end_min))
 
     # preferred_time_of_day (this engine's own interpretation: only a participant's declared
     # *avoid* preferences (negative score) are enforced as a real, countable violation. A
@@ -513,7 +531,7 @@ def _add_soft_terms(ctx: _Model, request: dict) -> None:
     # scoring *how much* a preference was honoured, versus simply avoided, is a follow-up: it
     # needs float-valued scores to reach the objective, and this file's other soft terms are
     # all clean integers by construction. Counting avoid-violations needs no such conversion.)
-    for constraint in soft:
+    for rule, constraint in enumerate(soft):
         if constraint["type"] != "preferred_time_of_day":
             continue
         weight = constraint["weight"]
@@ -539,12 +557,35 @@ def _add_soft_terms(ctx: _Model, request: dict) -> None:
                     model.AddBoolOr([before, after, overlap])
                     violated.append(overlap)
             count = _magnitude_var(model, sum(violated), 0, len(violated), f"avoid_count_{pid}")
-            ctx.soft_terms.append(_SoftTerm("preferred_time_of_day", weight, count, pid))
+            ctx.soft_terms.append(
+                _SoftTerm(rule, "preferred_time_of_day", weight, count, len(violated), pid)
+            )
+
+
+def _rule_worst(terms: list[_SoftTerm]) -> dict[int, int]:
+    """Each rule's worst case: the sum of its subjects' `worst`."""
+    worst: dict[int, int] = {}
+    for term in terms:
+        worst[term.rule] = worst.get(term.rule, 0) + term.worst
+    return worst
+
+
+def _penalty(term: _SoftTerm, magnitude: int, rule_worst: dict[int, int]) -> float:
+    """`weight × magnitude` as a share of the rule's worst case (see `OBJECTIVE_SCALE`). A rule
+    whose worst case is 0 can't be broken, so it costs nothing."""
+    worst = rule_worst[term.rule]
+    return term.weight * magnitude / worst if worst else 0.0
 
 
 def _set_objective(ctx: _Model) -> None:
+    rule_worst = _rule_worst(ctx.soft_terms)
     ctx.model.Minimize(
-        sum(round(term.weight * WEIGHT_SCALE) * term.magnitude_var for term in ctx.soft_terms)
+        sum(
+            max(1, round(term.weight * OBJECTIVE_SCALE / rule_worst[term.rule]))
+            * term.magnitude_var
+            for term in ctx.soft_terms
+            if rule_worst[term.rule]
+        )
     )
 
 
@@ -619,12 +660,13 @@ def _solve_model(
 
 def _explanation(request: dict, solver: cp_model.CpSolver, ctx: _Model) -> dict:
     violations = []
+    rule_worst = _rule_worst(ctx.soft_terms)
     for term in ctx.soft_terms:
         magnitude = solver.Value(term.magnitude_var)
         entry = {
             "constraint_type": term.constraint_type,
             "magnitude": magnitude,
-            "penalty": term.weight * magnitude,
+            "penalty": _penalty(term, magnitude, rule_worst),
         }
         if term.subject_id is not None:
             entry["subject_id"] = term.subject_id
