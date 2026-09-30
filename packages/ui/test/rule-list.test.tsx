@@ -6,7 +6,13 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderBoard } from './board';
-import { RULES_OFF, RuleList, rulesOn, type RuleListValue } from '../src/schedule/RuleList';
+import {
+  RULES_OFF,
+  RuleList,
+  coverReading,
+  rulesOn,
+  type OpeningHours,
+} from '../src/schedule/RuleList';
 
 afterEach(cleanup);
 
@@ -14,6 +20,8 @@ function open(overrides: Record<string, unknown> = {}) {
   const props = {
     value: RULES_OFF,
     onChange: vi.fn(),
+    items: ITEMS,
+    onOpenCover: vi.fn(),
     weekStartsOn: 1 as const,
     locale: 'en-GB',
     ...overrides,
@@ -22,10 +30,25 @@ function open(overrides: Record<string, unknown> = {}) {
   return props;
 }
 
-const SCHOOL_HOURS: RuleListValue['openingHours'] = {
+const SET: OpeningHours = {
   days: [1, 2, 3, 4, 5],
   from: { hour: 8, minute: 0 },
   to: { hour: 16, minute: 0 },
+  rooms: null,
+};
+const SCHOOL_HOURS = [SET];
+
+/** The issue's manual check: Hall A and a Lab. */
+const ITEMS = {
+  rooms: [
+    { key: 'r1', name: 'Hall A', detail: 'Exam hall' },
+    { key: 'r2', name: 'Lab', detail: 'Lab' },
+  ],
+  people: [
+    { key: 'ana', name: 'Ana', detail: '2 sessions' },
+    { key: 'ben', name: 'Ben', detail: '1 session' },
+  ],
+  sessions: [{ key: 's1', name: 'Maths', detail: '120 min' }],
 };
 
 describe('the hard rules', () => {
@@ -60,12 +83,12 @@ describe('the hard rules', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Saturday' }));
     expect(props.onChange).toHaveBeenLastCalledWith({
       ...RULES_OFF,
-      openingHours: { ...SCHOOL_HOURS, days: [1, 2, 3, 4, 5, 6] },
+      openingHours: [{ ...SET, days: [1, 2, 3, 4, 5, 6] }],
     });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Friday' }));
     expect(props.onChange).toHaveBeenLastCalledWith({
       ...RULES_OFF,
-      openingHours: { ...SCHOOL_HOURS, days: [1, 2, 3, 4] },
+      openingHours: [{ ...SET, days: [1, 2, 3, 4] }],
     });
   });
 
@@ -112,6 +135,112 @@ describe('the hard rules', () => {
         'Always kept: nobody and no room is in two places at once, and a session with a set time stays inside it.',
       ),
     ).toBeTruthy();
+  });
+});
+
+describe('what a rule covers (#382)', () => {
+  it('reads opening hours over all rooms until narrowed, and opens the Covers sheet', () => {
+    const props = open({ value: { ...RULES_OFF, openingHours: SCHOOL_HOURS } });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Rooms open only at set hours, rooms, All rooms' }),
+    );
+    expect(props.onOpenCover).toHaveBeenLastCalledWith({ rule: 'opening_hours', set: 0 });
+  });
+
+  it('adds hours for other rooms, starting over none of them', () => {
+    const props = open({ value: { ...RULES_OFF, openingHours: SCHOOL_HOURS } });
+    fireEvent.click(screen.getByRole('button', { name: 'Hours for other rooms' }));
+    expect(props.onChange).toHaveBeenLastCalledWith({
+      ...RULES_OFF,
+      openingHours: [SET, { ...SET, rooms: [] }],
+    });
+  });
+
+  it('removes a set after the first with its X, and draws each set’s problem under it', () => {
+    const props = open({
+      value: {
+        ...RULES_OFF,
+        openingHours: [
+          { ...SET, rooms: ['r1'] },
+          { ...SET, rooms: [] },
+        ],
+      },
+      problems: { 'opening_hours.1': 'Choose at least one room, or all rooms.' },
+    });
+    expect(screen.getByRole('button', { name: 'Hours 2, rooms, None chosen' })).toBeTruthy();
+    expect(screen.getByText('Choose at least one room, or all rooms.')).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /^Remove these hours/ })).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove these hours, None chosen' }));
+    expect(props.onChange).toHaveBeenLastCalledWith({
+      ...RULES_OFF,
+      openingHours: [{ ...SET, rooms: ['r1'] }],
+    });
+  });
+
+  it('says a room in two sets is open only when both are', () => {
+    open({
+      value: { ...RULES_OFF, openingHours: [SET, { ...SET, rooms: ['r2'] }] },
+    });
+    expect(
+      screen.getByText('Lab is in two sets of hours, so it’s open only when both are.'),
+    ).toBeTruthy();
+  });
+
+  it('offers the gap no narrowing, and says it covers everyone', () => {
+    open({ value: { ...RULES_OFF, gapMinutes: '30' } });
+    expect(screen.getByText('Covers everyone.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /, people, / })).toBeNull();
+  });
+
+  it('narrows room sharing to rooms, once it is on', () => {
+    const props = open({ value: { ...RULES_OFF, shareRooms: true } });
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Rooms hold several sessions, up to their seats, rooms, All rooms',
+      }),
+    );
+    expect(props.onOpenCover).toHaveBeenLastCalledWith({ rule: 'resource_capacity' });
+  });
+
+  it('narrows a preference to people or sessions only while its priority is not Off', () => {
+    open();
+    expect(screen.queryByRole('button', { name: /, people, Everyone$/ })).toBeNull();
+    cleanup();
+
+    const props = open({
+      value: {
+        ...RULES_OFF,
+        closeTogether: 'low',
+        shortSpan: 'high',
+        covers: { compactness: ['ana'] },
+      },
+    });
+    fireEvent.click(
+      screen.getByRole('button', {
+        name: 'Keep each person’s sessions close together, people, Ana',
+      }),
+    );
+    expect(props.onOpenCover).toHaveBeenLastCalledWith({ rule: 'compactness' });
+    expect(
+      screen.getByRole('button', { name: 'Keep the whole schedule short, sessions, All sessions' }),
+    ).toBeTruthy();
+  });
+});
+
+describe('coverReading', () => {
+  it('reads all, none, one, two, and a count past that', () => {
+    const rooms = [...ITEMS.rooms, { key: 'r3', name: 'Gym' }];
+    expect(coverReading('rooms', null, rooms)).toBe('All rooms');
+    expect(coverReading('people', null, ITEMS.people)).toBe('Everyone');
+    expect(coverReading('rooms', [], rooms)).toBe('None chosen');
+    expect(coverReading('rooms', ['r2'], rooms)).toBe('Lab');
+    expect(coverReading('rooms', ['r2', 'r1'], rooms)).toBe('Hall A, Lab');
+    expect(coverReading('rooms', ['r1', 'r2', 'r3'], rooms)).toBe('3 rooms');
+  });
+
+  it('does not count a room no longer in the job', () => {
+    expect(coverReading('rooms', ['r9'], ITEMS.rooms)).toBe('None chosen');
+    expect(coverReading('rooms', ['r9', 'r1'], ITEMS.rooms)).toBe('Hall A');
   });
 });
 

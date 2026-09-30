@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { Chevron } from '../components/Button';
+import { Button, Chevron } from '../components/Button';
 import { ChoiceMark } from '../components/ChoiceMark';
 import { Field } from '../components/Field';
 import { Switch } from '../components/Switch';
@@ -18,20 +18,39 @@ import { timeOfDayLabel } from './schedule-labels';
 
 export type RulePriority = 'off' | 'low' | 'medium' | 'high';
 
-/** A rule's name as the solver contract spells its type, which is how a problem finds its row. */
-export type RuleName =
-  | 'opening_hours'
-  | 'min_gap_between_sessions'
-  | 'resource_capacity'
-  | 'compactness'
-  | 'max_sessions_per_day'
-  | 'fair_load'
-  | 'minimise_span';
+/** Who or what a rule covers (#382): `null` for all of its kind, or the chosen items' keys. */
+export type Cover = readonly string[] | null;
+
+/** The one kind of thing the solver reads a rule's `applies_to` as. */
+export type CoverKind = 'rooms' | 'people' | 'sessions';
+
+/** Something a rule can cover, as the Covers sheet lists it. */
+export interface CoverItem {
+  key: string;
+  name: string;
+  /** Beside the name, in muted ink: a room's kind, a session's length, a person's sessions. */
+  detail?: string;
+}
+
+/** The rules that can be narrowed and hold once. Opening hours repeat, so each set has its own. */
+export type CoverRule =
+  'resource_capacity' | 'compactness' | 'max_sessions_per_day' | 'fair_load' | 'minimise_span';
+
+/** Whose cover a `CoverSheet` edits: one rule's, or one set of opening hours'. */
+export type CoverTarget = { rule: CoverRule } | { rule: 'opening_hours'; set: number };
+
+/** One set of opening hours. Days count from Sunday as 0, the way `Date` and the week start do. */
+export interface OpeningHours {
+  days: number[];
+  from: TimeOfDay;
+  to: TimeOfDay;
+  rooms: Cover;
+}
 
 /** A job's rules as the list edits them: what was chosen and typed, not yet read. */
 export interface RuleListValue {
-  /** `null` is off. Days count from Sunday as 0, the way `Date` and the week start do. */
-  openingHours: { days: number[]; from: TimeOfDay; to: TimeOfDay } | null;
+  /** Empty is off. The first set starts over every room; each one added, over none yet. */
+  openingHours: OpeningHours[];
   /** As typed. `null` is off. */
   gapMinutes: string | null;
   shareRooms: boolean;
@@ -41,10 +60,12 @@ export interface RuleListValue {
   perDayMax: string;
   evenLoad: RulePriority;
   shortSpan: RulePriority;
+  /** What each rule covers. Absent is all of its kind. */
+  covers: Partial<Record<CoverRule, Cover>>;
 }
 
 export const RULES_OFF: RuleListValue = {
-  openingHours: null,
+  openingHours: [],
   gapMinutes: null,
   shareRooms: false,
   closeTogether: 'off',
@@ -52,12 +73,75 @@ export const RULES_OFF: RuleListValue = {
   perDayMax: '1',
   evenLoad: 'off',
   shortSpan: 'off',
+  covers: {},
 };
+
+export const COVER_KIND: Readonly<Record<CoverTarget['rule'], CoverKind>> = {
+  opening_hours: 'rooms',
+  resource_capacity: 'rooms',
+  compactness: 'people',
+  max_sessions_per_day: 'people',
+  fair_load: 'people',
+  minimise_span: 'sessions',
+};
+
+export function coverOf(value: RuleListValue, target: CoverTarget): Cover {
+  return target.rule === 'opening_hours'
+    ? (value.openingHours[target.set]?.rooms ?? null)
+    : (value.covers[target.rule] ?? null);
+}
+
+export function withCover(value: RuleListValue, target: CoverTarget, cover: Cover): RuleListValue {
+  return target.rule === 'opening_hours'
+    ? {
+        ...value,
+        openingHours: value.openingHours.map((set, index) =>
+          index === target.set ? { ...set, rooms: cover } : set,
+        ),
+      }
+    : { ...value, covers: { ...value.covers, [target.rule]: cover } };
+}
+
+const ALL: Record<CoverKind, string> = {
+  rooms: 'All rooms',
+  people: 'Everyone',
+  sessions: 'All sessions',
+};
+
+const KIND_LABEL: Record<CoverKind, string> = {
+  rooms: 'Rooms',
+  people: 'People',
+  sessions: 'Sessions',
+};
+
+/**
+ * A cover in words: `All rooms`, `Hall A`, `Hall A, Lab`, `3 rooms`. Keys no longer in the job
+ * are not counted, so a deleted room leaves the reading when it leaves the list.
+ */
+export function coverReading(kind: CoverKind, cover: Cover, items: readonly CoverItem[]): string {
+  if (cover === null) return ALL[kind];
+  const chosen = items.filter((item) => cover.includes(item.key));
+  if (chosen.length === 0) return 'None chosen';
+  if (chosen.length <= 2) return chosen.map((item) => item.name).join(', ');
+  return `${chosen.length} ${kind}`;
+}
+
+/** The rule a cover belongs to, in the list's own words: the Covers sheet's lead. */
+export function coverSentence(target: CoverTarget): string {
+  switch (target.rule) {
+    case 'opening_hours':
+      return OPENING;
+    case 'resource_capacity':
+      return SHARE;
+    default:
+      return PREFERENCES.find((it) => it.rule === target.rule)!.sentence;
+  }
+}
 
 /** How many rules are on: the reading beside the section's name. */
 export function rulesOn(value: RuleListValue): number {
   return [
-    value.openingHours !== null,
+    value.openingHours.length > 0,
     value.gapMinutes !== null,
     value.shareRooms,
     value.closeTogether !== 'off',
@@ -70,8 +154,17 @@ export function rulesOn(value: RuleListValue): number {
 export interface RuleListProps {
   value: RuleListValue;
   onChange: (value: RuleListValue) => void;
-  /** What is wrong with a rule, in a sentence, keyed by the rule. */
-  problems?: Partial<Record<RuleName, string>>;
+  /**
+   * What is wrong with a rule, in a sentence, keyed by the rule: its name, or for a set of
+   * opening hours `opening_hours.` and the set's place from 0 (`opening_hours.1`).
+   */
+  problems?: Partial<Record<string, string>>;
+  /** What a rule can cover (#382), each kind in the job's own order. */
+  items: Readonly<Record<CoverKind, readonly CoverItem[]>>;
+  /** A Covers row was pressed. The caller opens `CoverSheet` on it. */
+  onOpenCover: (target: CoverTarget) => void;
+  /** The cover whose sheet is open, so its row reads as open. */
+  covering?: CoverTarget | null;
   /** The user's first day of the week, which the opening days are drawn from. */
   weekStartsOn: WeekStart;
   locale?: string;
@@ -79,7 +172,11 @@ export interface RuleListProps {
 
 type Preference = 'closeTogether' | 'perDay' | 'evenLoad' | 'shortSpan';
 
-const PREFERENCES: readonly { key: Preference; rule: RuleName; sentence: string }[] = [
+const PREFERENCES: readonly {
+  key: Preference;
+  rule: Exclude<CoverRule, 'resource_capacity'>;
+  sentence: string;
+}[] = [
   {
     key: 'closeTogether',
     rule: 'compactness',
@@ -110,15 +207,15 @@ const SCHOOL_HOURS = {
   to: { hour: 16, minute: 0 },
 };
 
-type Opened = 'opens' | 'closes' | Preference | null;
+/** A wheel open under a set of hours (`opens.1`), or a preference's priorities. */
+type Opened = `opens.${number}` | `closes.${number}` | Preference | null;
 
 /**
  * A Schedule Job's rules (#363, D-1, shaped through Impeccable with the owner, 2026-09-30).
  *
- * **Every rule is listed, and turned on in place.** A job holds each rule once and each covers the
- * whole job, so the set is fixed and short; listing all of it teaches what the solver can do,
- * where an "Add a rule" step would hide it behind a choice of type. A rule's settings open under
- * its row, as the editor's choice rows do (#350).
+ * **Every rule is listed, and turned on in place.** The set is fixed and short; listing all of it
+ * teaches what the solver can do, where an "Add a rule" step would hide it behind a choice of
+ * type. A rule's settings open under its row, as the editor's choice rows do (#350).
  *
  * **Two groups, in the product's own terms**: what must hold (hard constraints, a switch each) and
  * what the solver should try to do (soft constraints, a priority each). **A weight is a priority,
@@ -126,82 +223,164 @@ type Opened = 'opens' | 'closes' | Preference | null;
  * so a field for one would ask for a magic number. The priorities open as `RepeatList`'s rings,
  * with Off as the list's zero under the rod.
  *
+ * **A rule covers all of its kind until narrowed** (#382, shaped with the owner, 2026-09-30). Once
+ * on, it gains a Covers row naming the one kind the solver reads for it — rooms, people or
+ * sessions — which opens `CoverSheet`. The gap has none, and says it covers everyone. **Only
+ * opening hours repeat**, because two rooms keeping different hours is the likely first need:
+ * each set added starts over no rooms, so it has to be pointed at one, and a room in two sets is
+ * said to be open only when both are, which is what the solver does with it.
+ *
  * **It says what it binds.** Opening hours close rooms, so a session without one is not held to
  * them; a room's seats count only while rooms are shared; and what the solver keeps whether asked
  * or not closes the list, rather than being offered as switches that would change nothing.
  */
-export function RuleList({ value, onChange, problems = {}, weekStartsOn, locale }: RuleListProps) {
+export function RuleList({
+  value,
+  onChange,
+  problems = {},
+  items,
+  onOpenCover,
+  covering = null,
+  weekStartsOn,
+  locale,
+}: RuleListProps) {
   const colour = useColour();
   const [opened, setOpened] = useState<Opened>(null);
   const toggle = (which: Exclude<Opened, null>) =>
     setOpened((open) => (open === which ? null : which));
-  const hours = value.openingHours;
+  const sets = value.openingHours;
+  const setHours = (index: number, change: Partial<OpeningHours>) =>
+    onChange({
+      ...value,
+      openingHours: sets.map((set, at) => (at === index ? { ...set, ...change } : set)),
+    });
+  const isCovering = (target: CoverTarget) =>
+    covering !== null &&
+    covering.rule === target.rule &&
+    (target.rule !== 'opening_hours' ||
+      (covering.rule === 'opening_hours' && covering.set === target.set));
+  const coverRow = (target: CoverTarget, name: string, onRemove?: () => void, last = true) => {
+    const kind = COVER_KIND[target.rule];
+    return (
+      <CoverRow
+        kind={kind}
+        name={name}
+        reading={coverReading(kind, coverOf(value, target), items[kind])}
+        open={isCovering(target)}
+        onPress={() => onOpenCover(target)}
+        onRemove={onRemove}
+        last={last}
+      />
+    );
+  };
+  const twice = roomsInTwoSets(sets, items.rooms);
 
   return (
     <View>
       <GroupHead title="Must hold" />
-      <RuleBlock problem={problems.opening_hours}>
+      <RuleBlock>
         <SwitchRow
           sentence={OPENING}
-          problem={problems.opening_hours}
-          value={hours !== null}
+          value={sets.length > 0}
           onChange={(on) => {
-            if (!on) setOpened(null);
-            onChange({ ...value, openingHours: on ? SCHOOL_HOURS : null });
+            setOpened(null);
+            onChange({ ...value, openingHours: on ? [{ ...SCHOOL_HOURS, rooms: null }] : [] });
           }}
         />
-        {hours === null ? null : (
+        {sets.map((hours, index) => {
+          const problem = problems[`opening_hours.${index}`];
+          const opens = `opens.${index}` as const;
+          const closes = `closes.${index}` as const;
+          return (
+            <View key={index} style={index > 0 && [styles.set, { borderTopColor: colour.border }]}>
+              <Settings>
+                {coverRow(
+                  { rule: 'opening_hours', set: index },
+                  index === 0 ? `${OPENING}, rooms` : `Hours ${index + 1}, rooms`,
+                  index === 0
+                    ? undefined
+                    : () => {
+                        setOpened(null);
+                        onChange({ ...value, openingHours: sets.filter((_, at) => at !== index) });
+                      },
+                  false,
+                )}
+                <DayCells
+                  days={hours.days}
+                  weekStartsOn={weekStartsOn}
+                  locale={locale}
+                  onChange={(days) => setHours(index, { days })}
+                />
+                <Field
+                  label="Opens"
+                  below={
+                    opened === opens ? (
+                      <TimeWheel
+                        label="Opening time"
+                        value={hours.from}
+                        onChange={(from) => setHours(index, { from })}
+                        locale={locale}
+                      />
+                    ) : undefined
+                  }
+                >
+                  <Disclosure
+                    name="Opening time"
+                    value={timeOfDayLabel(hours.from, locale)}
+                    open={opened === opens}
+                    onPress={() => toggle(opens)}
+                  />
+                </Field>
+                <Field
+                  label="Closes"
+                  last
+                  below={
+                    opened === closes ? (
+                      <TimeWheel
+                        label="Closing time"
+                        value={hours.to}
+                        onChange={(to) => setHours(index, { to })}
+                        locale={locale}
+                      />
+                    ) : undefined
+                  }
+                >
+                  <Disclosure
+                    name="Closing time"
+                    value={timeOfDayLabel(hours.to, locale)}
+                    open={opened === closes}
+                    onPress={() => toggle(closes)}
+                  />
+                </Field>
+                {problem === undefined ? null : (
+                  <Text variant="body" tone="danger">
+                    {problem}
+                  </Text>
+                )}
+              </Settings>
+            </View>
+          );
+        })}
+        {sets.length === 0 ? null : (
           <Settings>
-            <DayCells
-              days={hours.days}
-              weekStartsOn={weekStartsOn}
-              locale={locale}
-              onChange={(days) => onChange({ ...value, openingHours: { ...hours, days } })}
-            />
-            <Field
-              label="Opens"
-              below={
-                opened === 'opens' ? (
-                  <TimeWheel
-                    label="Opening time"
-                    value={hours.from}
-                    onChange={(from) => onChange({ ...value, openingHours: { ...hours, from } })}
-                    locale={locale}
-                  />
-                ) : undefined
-              }
-            >
-              <Disclosure
-                name="Opening time"
-                value={timeOfDayLabel(hours.from, locale)}
-                open={opened === 'opens'}
-                onPress={() => toggle('opens')}
-              />
-            </Field>
-            <Field
-              label="Closes"
-              last
-              below={
-                opened === 'closes' ? (
-                  <TimeWheel
-                    label="Closing time"
-                    value={hours.to}
-                    onChange={(to) => onChange({ ...value, openingHours: { ...hours, to } })}
-                    locale={locale}
-                  />
-                ) : undefined
-              }
-            >
-              <Disclosure
-                name="Closing time"
-                value={timeOfDayLabel(hours.to, locale)}
-                open={opened === 'closes'}
-                onPress={() => toggle('closes')}
-              />
-            </Field>
+            {twice === null ? null : (
+              <Text variant="caption" tone="muted">
+                {twice}
+              </Text>
+            )}
             <Text variant="caption" tone="muted">
               Applies to rooms. A session that needs no room isn’t limited.
             </Text>
+            <View style={styles.add}>
+              <Button
+                label="Hours for other rooms"
+                leading="plus"
+                variant="quiet"
+                onPress={() =>
+                  onChange({ ...value, openingHours: [...sets, { ...SCHOOL_HOURS, rooms: [] }] })
+                }
+              />
+            </View>
           </Settings>
         )}
       </RuleBlock>
@@ -224,6 +403,9 @@ export function RuleList({ value, onChange, problems = {}, weekStartsOn, locale 
                 placeholder="30"
               />
             </Field>
+            <Text variant="caption" tone="muted">
+              Covers everyone.
+            </Text>
           </Settings>
         )}
       </RuleBlock>
@@ -235,6 +417,9 @@ export function RuleList({ value, onChange, problems = {}, weekStartsOn, locale 
           value={value.shareRooms}
           onChange={(shareRooms) => onChange({ ...value, shareRooms })}
         />
+        {value.shareRooms ? (
+          <Settings>{coverRow({ rule: 'resource_capacity' }, `${SHARE}, rooms`)}</Settings>
+        ) : null}
         <Text variant="caption" tone="muted" style={styles.note}>
           A room can hold several sessions at once, up to its seats. Off, it holds one at a time,
           whatever its seats.
@@ -270,19 +455,22 @@ export function RuleList({ value, onChange, problems = {}, weekStartsOn, locale 
                   />
                 </Settings>
               ) : null}
-              {key === 'perDay' && priority !== 'off' ? (
+              {priority === 'off' ? null : (
                 <Settings>
-                  <Field label="At most" last>
-                    <TextField
-                      label="At most, sessions a day"
-                      kind="number"
-                      value={value.perDayMax}
-                      onChange={(perDayMax) => onChange({ ...value, perDayMax })}
-                      placeholder="1"
-                    />
-                  </Field>
+                  {key === 'perDay' ? (
+                    <Field label="At most">
+                      <TextField
+                        label="At most, sessions a day"
+                        kind="number"
+                        value={value.perDayMax}
+                        onChange={(perDayMax) => onChange({ ...value, perDayMax })}
+                        placeholder="1"
+                      />
+                    </Field>
+                  ) : null}
+                  {coverRow({ rule }, `${sentence}, ${COVER_KIND[rule]}`)}
                 </Settings>
-              ) : null}
+              )}
             </RuleBlock>
           );
         })}
@@ -293,6 +481,68 @@ export function RuleList({ value, onChange, problems = {}, weekStartsOn, locale 
         stays inside it.
       </Text>
     </View>
+  );
+}
+
+/**
+ * The rooms more than one set of hours covers, in a sentence, or `null`. The solver closes a room
+ * outside each of its sets, so it is open only where they all agree — worth saying, since two
+ * sets read as two ways in.
+ */
+function roomsInTwoSets(sets: readonly OpeningHours[], rooms: readonly CoverItem[]): string | null {
+  if (sets.length < 2) return null;
+  const counted = rooms
+    .map((room) => ({
+      name: room.name,
+      count: sets.filter((set) => set.rooms === null || set.rooms.includes(room.key)).length,
+    }))
+    .filter((room) => room.count > 1);
+  if (counted.length === 0) return null;
+  if (counted.length === 1) {
+    const [{ name, count }] = counted as [{ name: string; count: number }];
+    return count === 2
+      ? `${name} is in two sets of hours, so it’s open only when both are.`
+      : `${name} is in ${count} sets of hours, so it’s open only when all of them are.`;
+  }
+  const names = counted.map((room) => room.name);
+  return `${names.slice(0, -1).join(', ')} and ${names.at(-1)} are each in more than one set of hours, so each is open only when all its sets are.`;
+}
+
+/**
+ * What a rule covers, read in the cord, opening `CoverSheet` (#382). Named by its kind in tracked
+ * caps, since the label names a thing; the reading is the job's own names. A set of hours after
+ * the first ends in an X that removes it.
+ */
+function CoverRow({
+  kind,
+  name,
+  reading,
+  open,
+  onPress,
+  onRemove,
+  last,
+}: {
+  kind: CoverKind;
+  name: string;
+  reading: string;
+  open: boolean;
+  onPress: () => void;
+  onRemove?: () => void;
+  /** Closing its rule's settings, which the rule's own hairline already ends. */
+  last: boolean;
+}) {
+  return (
+    <Field label={KIND_LABEL[kind]} last={last}>
+      <Disclosure name={name} value={reading} open={open} onPress={onPress} />
+      {onRemove === undefined ? null : (
+        <Button
+          label={`Remove these hours, ${reading}`}
+          icon="close"
+          variant="danger"
+          onPress={onRemove}
+        />
+      )}
+    </Field>
   );
 }
 
@@ -541,6 +791,9 @@ const styles = StyleSheet.create({
   settings: { paddingLeft: spacing.md, paddingBottom: spacing.xs, gap: spacing.xs },
   note: { paddingBottom: spacing.xs },
   kept: { paddingTop: spacing.md, paddingBottom: spacing.sm },
+  // A set of hours after the first starts under a hairline, so each reads as its own.
+  set: { borderTopWidth: 1, paddingTop: spacing.xs },
+  add: { alignItems: 'flex-start' },
   list: { borderWidth: 1, borderRadius: radius.sm, overflow: 'hidden' },
   choice: {
     minHeight: WHEEL_ITEM_HEIGHT,

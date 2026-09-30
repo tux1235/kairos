@@ -275,6 +275,46 @@ describe('the Schedule tab', () => {
     expect(server.sent).toHaveLength(0);
   });
 
+  // #382's manual check, on the screen: a second room, and opening hours on Hall A only.
+  it('narrows opening hours to one room, and sends that room by its key', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    addRoom('Lab', 'Lab', '20');
+    fireEvent.click(screen.getByRole('switch', { name: 'Rooms open only at set hours' }));
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Rooms open only at set hours, rooms, All rooms' }),
+    );
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Hall A, Exam hall' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    expect(
+      screen.getByRole('button', { name: 'Rooms open only at set hours, rooms, Hall A' }),
+    ).toBeTruthy();
+
+    fireEvent.click(checkButton());
+    await screen.findByText(/^Feasible/);
+    const [request] = server.sent;
+    const hall = request!.resources!.find((room) => room.class === 'Exam hall')!.id;
+    expect(request!.hard).toEqual([
+      {
+        type: 'opening_hours',
+        applies_to: [hall],
+        params: { days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '08:00', end: '16:00' },
+      },
+    ]);
+  });
+
+  it('refuses a rule narrowed to nothing on the rule, without asking the server', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    fireEvent.click(screen.getByRole('switch', { name: 'Rooms open only at set hours' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hours for other rooms' }));
+    fireEvent.click(checkButton());
+
+    expect(await screen.findByText('1 to fix before it can be checked.')).toBeTruthy();
+    expect(screen.getByText('Choose at least one room, or all rooms.')).toBeTruthy();
+    expect(server.sent).toHaveLength(0);
+  });
+
   it('edits and deletes a session from its row', async () => {
     await renderSchedule();
     buildSmallJob();
