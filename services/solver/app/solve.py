@@ -1,18 +1,19 @@
 """The CP-SAT model over the contract's five hard-constraint types (#306), plus the five
-soft-constraint types and a real explanation object (#320, SSD §10 P4).
+soft-constraint types and a real explanation object (#320, SSD §10 P4), the job's `objective`
+and up to three ranked solutions (#413).
 
 Replaces the P0 greedy placer. Hard constraints are always satisfied when a schedule is
 returned at all; soft constraints are genuinely optimised (weighted, minimised) when any are
-declared, rather than merely reported as unevaluated. Multiple ranked solutions and consuming
-the `objective` enum (`compact`/`max_attendance`/`balanced`) are their own follow-up — neither
-is needed to get real value out of the weighted soft constraints alone, and both deserve
-deliberate design (an async multi-solve strategy for ranking; considered semantics for
-`objective`) this issue doesn't have to invent.
+declared, rather than merely reported as unevaluated. The `objective` breaks the ties they
+leave open (see `_soft_rules`), and each alternative rank differs from the earlier ones by day
+(see `_alternatives`).
 """
 
 from __future__ import annotations
 
+import math
 import uuid
+from bisect import bisect_right
 from datetime import datetime, timedelta
 from datetime import time as clock_time
 from itertools import pairwise
@@ -52,6 +53,20 @@ MAX_OPTIMIZING_TOTAL_SECONDS = 20.0
 #: Below this, phase two isn't worth attempting — the overhead of standing up a second solver
 #: buys no realistic chance of improving on phase one's answer.
 MIN_OPTIMIZE_SECONDS = 0.5
+
+#: Ranks 2 and 3 (#413). Each alternative gets up to `ALTERNATIVE_SECONDS` after rank 1's own
+#: budget, so a full solve stays inside NFR-4's 60 s for an optimised answer (~20 + 2 × 10 s).
+ALTERNATIVES = 2
+ALTERNATIVE_SECONDS = 10.0
+
+#: An alternative moves at least this share of the movable sessions (and at least one) to a
+#: different local day than every earlier rank, so it's a schedule a coordinator can tell
+#: apart, not the same one nudged by minutes.
+ALTERNATIVE_MOVED_SHARE = 0.2
+
+#: The job's `objective` weighs this share of the lowest declared rule's weight (of 1 when none
+#: is declared), so it mostly shapes what the rules leave open (#413).
+OBJECTIVE_TIE_BREAK = 0.1
 
 #: Each soft rule's magnitudes are in its own unit (minutes, sessions, a count of avoided
 #: windows), so weighting them raw let a minute-scale rule swamp a session-scale one at any
@@ -391,6 +406,21 @@ def _build_model(request: dict) -> _Model:
     return ctx
 
 
+def _soft_rules(request: dict) -> list[dict]:
+    """The declared soft rules, then the job's `objective` as one more (#413): `compact` is the
+    whole schedule's span, as `minimise_span` measures it, and `balanced` each person's busiest
+    day, as `fair_load` does. `max_attendance` adds nothing: every listed participant is
+    required, so every valid schedule already has full attendance; optional attendance is P5's
+    (SSD §10). A rule past the declared ones is never reported as a violation, since nobody
+    declared it, but it counts in `score`."""
+    declared = request.get("soft", [])
+    implicit = {"compact": "minimise_span", "balanced": "fair_load"}.get(request["objective"])
+    if implicit is None:
+        return declared
+    weight = OBJECTIVE_TIE_BREAK * min((c["weight"] for c in declared), default=1)
+    return [*declared, {"type": implicit, "weight": weight}]
+
+
 def _add_soft_terms(ctx: _Model, request: dict) -> None:
     """Adds every soft constraint's variables, linking constraints and `ctx.soft_terms` entries
     to `ctx.model` — called only once phase one has already found a feasible schedule (see
@@ -403,7 +433,7 @@ def _add_soft_terms(ctx: _Model, request: dict) -> None:
     sessions = request["sessions"]
     sessions_by_id = ctx.sessions_by_id
     participants = {p["id"]: p for p in request["participants"]}
-    soft = request.get("soft", [])
+    soft = _soft_rules(request)
     model = ctx.model
 
     def own_sessions(pid: str) -> list[str]:
@@ -454,7 +484,7 @@ def _add_soft_terms(ctx: _Model, request: dict) -> None:
             own = [sid for sid in own_sessions(pid) if sid in day_bools]
             if not own:
                 continue
-            peak = model.NewIntVar(0, len(day_ranges), f"peak_{pid}")
+            peak = model.NewIntVar(0, len(own), f"peak_{pid}")  # all on one day at worst
             for j in range(len(day_ranges)):
                 model.Add(peak >= sum(day_bools[sid][j] for sid in own))
             ctx.soft_terms.append(_SoftTerm(rule, "fair_load", weight, peak, len(own), pid))
@@ -681,7 +711,10 @@ RELAXATION_ADVICE = {
 def _explanation(request: dict, solver: cp_model.CpSolver, ctx: _Model) -> dict:
     violations = []
     rule_worst = _rule_worst(ctx.soft_terms)
+    declared_rules = len(request.get("soft", []))
     for term in ctx.soft_terms:
+        if term.rule >= declared_rules:  # the objective's own rule (see `_soft_rules`)
+            continue
         magnitude = solver.Value(term.magnitude_var)
         entry = {
             "constraint_type": term.constraint_type,
@@ -743,8 +776,91 @@ def _explanation(request: dict, solver: cp_model.CpSolver, ctx: _Model) -> dict:
     return explanation
 
 
+def _score(solver: cp_model.CpSolver, ctx: _Model) -> float:
+    """−(every rule's cost, the objective's included): 0 when nothing is given up, and higher
+    is better, so ranks follow it."""
+    rule_worst = _rule_worst(ctx.soft_terms)
+    cost = sum(
+        _penalty(term, solver.Value(term.magnitude_var), rule_worst) for term in ctx.soft_terms
+    )
+    return -cost if cost else 0
+
+
+def _solution(request: dict, solver: cp_model.CpSolver, ctx: _Model) -> dict:
+    """One `Solution` read off `solver`, without its rank."""
+    assignments: list[dict] = []
+    for sid, start_var in ctx.session_start.items():
+        start_min = solver.Value(start_var)
+        end_min = start_min + ctx.sessions_by_id[sid]["duration_min"]
+
+        assignment = {
+            "session_id": sid,
+            "start": _instant_from_minutes(start_min, ctx.horizon_start),
+            "end": _instant_from_minutes(end_min, ctx.horizon_start),
+        }
+        chosen = ctx.resource_choice.get(sid)
+        if chosen is not None:
+            for rid, choose in chosen.items():
+                if solver.Value(choose):
+                    assignment["resource_id"] = rid
+                    break
+        assignments.append(assignment)
+
+    assignments.sort(key=lambda a: a["start"])
+    return {
+        "score": _score(solver, ctx),
+        "assignments": assignments,
+        "explanation": _explanation(request, solver, ctx),
+    }
+
+
+def _alternatives(
+    ctx: _Model, request: dict, previous: cp_model.CpSolver, optimizing: bool
+) -> list[dict]:
+    """Up to `ALTERNATIVES` more schedules (#413). Each keeps every hard rule and moves at least
+    `ALTERNATIVE_MOVED_SHARE` of the movable sessions to a different local day than every
+    earlier one; the constraints accumulate on the model, so rank 3 differs from both. Each is
+    optimised as rank 1 was, within `ALTERNATIVE_SECONDS`. The first that can't be found ends
+    the search, since a later one could only be harder to find."""
+    if optimizing and not ctx.soft_terms_evaluated:
+        return []  # rank 1's own penalties weren't weighed, so no alternative could be ranked
+    movable = [sid for sid, session in ctx.sessions_by_id.items() if "fixed_at" not in session]
+    if not movable:
+        return []
+    needed = max(1, math.ceil(ALTERNATIVE_MOVED_SHARE * len(movable)))
+    horizon_end_min = _minutes_from_instant(request["horizon"]["end"], ctx.horizon_start)
+    boundaries = _day_boundaries(
+        ctx.horizon_start, horizon_end_min, ZoneInfo(request["horizon"]["tz"])
+    )
+
+    found: list[dict] = []
+    for n in range(ALTERNATIVES):
+        moved: list[cp_model.IntVar] = []
+        for sid in movable:
+            start_var = ctx.session_start[sid]
+            day = bisect_right(boundaries, previous.Value(start_var)) - 1
+            earlier = ctx.model.NewBoolVar(f"alt{n}_earlier_{sid}")
+            later = ctx.model.NewBoolVar(f"alt{n}_later_{sid}")
+            ctx.model.Add(start_var < boundaries[day]).OnlyEnforceIf(earlier)
+            ctx.model.Add(start_var >= boundaries[day + 1]).OnlyEnforceIf(later)
+            moved += [earlier, later]
+        ctx.model.Add(sum(moved) >= needed)
+
+        solver = _new_solver(ALTERNATIVE_SECONDS, stop_after_first_solution=not optimizing)
+        if solver.Solve(ctx.model) not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+            break
+        found.append(_solution(request, solver, ctx))
+        previous = solver
+    return found
+
+
 def _result_from_solution(
-    request: dict, solver: cp_model.CpSolver, status: cp_model.CpSolverStatus, ctx: _Model, job_id: str
+    request: dict,
+    solver: cp_model.CpSolver,
+    status: cp_model.CpSolverStatus,
+    ctx: _Model,
+    job_id: str,
+    optimizing: bool,
 ) -> dict:
     if status == cp_model.INFEASIBLE:
         return {
@@ -769,43 +885,16 @@ def _result_from_solution(
             "error": "The solver exceeded its time budget without finding or ruling out a feasible schedule.",
         }
 
-    assignments: list[dict] = []
-    starts: list[int] = []
-    ends: list[int] = []
-    for sid, start_var in ctx.session_start.items():
-        start_min = solver.Value(start_var)
-        end_min = start_min + ctx.sessions_by_id[sid]["duration_min"]
-        starts.append(start_min)
-        ends.append(end_min)
-
-        assignment = {
-            "session_id": sid,
-            "start": _instant_from_minutes(start_min, ctx.horizon_start),
-            "end": _instant_from_minutes(end_min, ctx.horizon_start),
-        }
-        chosen = ctx.resource_choice.get(sid)
-        if chosen is not None:
-            for rid, choose in chosen.items():
-                if solver.Value(choose):
-                    assignment["resource_id"] = rid
-                    break
-        assignments.append(assignment)
-
-    assignments.sort(key=lambda a: a["start"])
-    span_minutes = max(ends) - min(starts)
-
+    solutions = [_solution(request, solver, ctx), *_alternatives(ctx, request, solver, optimizing)]
+    # Stable, so on a tie the schedule found first keeps the higher rank.
+    solutions.sort(key=lambda solution: -solution["score"])
     return {
         "job_id": job_id,
         "status": "succeeded",
         "progress": 1.0,
         "solver_version": solver_version(),
         "solutions": [
-            {
-                "rank": 1,
-                "score": -span_minutes,
-                "assignments": assignments,
-                "explanation": _explanation(request, solver, ctx),
-            }
+            {"rank": rank, **solution} for rank, solution in enumerate(solutions, start=1)
         ],
     }
 
@@ -825,5 +914,6 @@ def solve(request: dict) -> dict:
         }
 
     ctx = _build_model(request)
-    solver, status = _solve_model(ctx, request, optimizing=bool(request.get("soft")))
-    return _result_from_solution(request, solver, status, ctx, job_id)
+    optimizing = bool(_soft_rules(request))
+    solver, status = _solve_model(ctx, request, optimizing=optimizing)
+    return _result_from_solution(request, solver, status, ctx, job_id, optimizing)

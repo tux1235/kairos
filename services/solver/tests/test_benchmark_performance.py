@@ -55,9 +55,9 @@ def test_school_200_students_reaches_a_first_feasible_schedule_within_ten_second
 
 def test_school_200_students_optimises_within_a_generous_budget() -> None:
     # NFR-4's other number: "optimised < 60s". Goes through the full public solve() — the two
-    # time-boxed phases, the hint hand-off, everything a real request would hit — with a
-    # CI-friendly ceiling that leaves real margin under 60s for process/model-build overhead and
-    # hardware variance, rather than waiting the full budget every run.
+    # time-boxed phases, the hint hand-off, the two alternative ranks (#413), everything a real
+    # request would hit. Their budgets add to about 40s; the ceiling leaves margin under 60s
+    # for process/model-build overhead and hardware variance.
     request = _load("school-200-students.json")
 
     started = time.perf_counter()
@@ -65,7 +65,7 @@ def test_school_200_students_optimises_within_a_generous_budget() -> None:
     elapsed = time.perf_counter() - started
 
     assert result["status"] == "succeeded", result.get("error")
-    assert elapsed < 30, f"took {elapsed:.1f}s, NFR-4 asks for under 60s"
+    assert elapsed < 55, f"took {elapsed:.1f}s, NFR-4 asks for under 60s"
 
 
 def test_club_6_coaches_also_solves_promptly() -> None:

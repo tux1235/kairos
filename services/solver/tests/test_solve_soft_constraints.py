@@ -263,3 +263,20 @@ def test_no_soft_constraints_declared_reports_no_violations() -> None:
     explanation = result["solutions"][0]["explanation"]
     assert explanation["violations"] == []
     assert "binding_participant_id" not in explanation
+
+
+def test_fair_load_is_weighed_when_someone_has_more_sessions_than_days() -> None:
+    # #413 found it: the busiest-day count was capped at the number of days, so two sessions
+    # on a one-day horizon made the optimising pass infeasible and nothing was weighed.
+    result = solve(
+        {
+            "horizon": HORIZON_4H,
+            "sessions": [
+                {"id": f"s{i}", "duration_min": 60, "participants": ["p1"]} for i in range(2)
+            ],
+            "participants": [{"id": "p1", "busy": []}],
+            "soft": [{"type": "fair_load", "weight": 1}],
+            "objective": "max_attendance",
+        }
+    )
+    assert _violation(result, "fair_load", "p1")["magnitude"] == 2
