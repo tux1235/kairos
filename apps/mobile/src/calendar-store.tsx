@@ -148,8 +148,14 @@ export interface CalendarStore {
    * at all, where the row is not drawn anyway.
    */
   defaultCalendarId: string | null;
-  /** Change a calendar's colour or whether the views draw it. Queued for the account like any write. */
-  updateCalendar: (id: string, change: Partial<Pick<Calendar, 'colour' | 'visible'>>) => void;
+  /**
+   * Change a calendar's colour, whether the views draw it, or — for one made in the app, #385 —
+   * its name. Queued for the account like any write.
+   */
+  updateCalendar: (
+    id: string,
+    change: Partial<Pick<Calendar, 'colour' | 'visible' | 'name'>>,
+  ) => void;
   /**
    * Make a calendar of this account's own (#236, FR-2). Queued like any other write; the
    * subscription replaces the optimistic row with what SQLite holds a moment later.

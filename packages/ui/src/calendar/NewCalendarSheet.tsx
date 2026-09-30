@@ -29,7 +29,7 @@ const DEFAULT_COLOUR = calendarColours[0].hex;
  * `Colour`'s zero defers to: an event reading `Calendar colour` is reading this choice, so
  * leaving the colour to a second visit would create the calendar in a blue the reader never
  * chose and then ask them to find it again. `ColourPalette` is the same grid
- * `CalendarColourSheet` and the editor use — one palette, three places.
+ * `CalendarEditSheet` and the editor use — one palette, three places.
  *
  * **The action names the calendar** — `Create Reading group` — the rule `ClearCalendarSheet` set
  * and `TransferSheet` repeats. It is disabled until there is a name, because a calendar with no
@@ -86,7 +86,7 @@ export function NewCalendarSheet({
       </Field>
 
       {/* The colour is read in words beside the grid, never carried by the swatch alone (NFR-6) —
-          `CalendarColourSheet`'s own line, which is where a reader has met this pair before. */}
+          `CalendarEditSheet`'s own line, which is where a reader has met this pair before. */}
       <Text variant="body" tone="muted" style={styles.reading}>
         {taken
           ? `A calendar is already called ${trimmed}. · ${calendarColourName(colour) ?? 'Custom'}`

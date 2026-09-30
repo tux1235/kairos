@@ -59,7 +59,7 @@ export * from './calendar/CalendarList';
 export * from './calendar/TransferSheet';
 export * from './calendar/CalendarChoiceList';
 export * from './calendar/ColourPalette';
-export * from './calendar/CalendarColourSheet';
+export * from './calendar/CalendarEditSheet';
 export * from './calendar/NewCalendarSheet';
 export * from './calendar/DeleteCalendarSheet';
 export * from './calendar/EventColourList';

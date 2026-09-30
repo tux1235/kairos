@@ -685,7 +685,7 @@ reason in its failure strip, because both ways to try again (another link, or th
 same mail) are on that sheet, and a shell-level strip would only have sent the reader looking for
 them.
 
-### CalendarList and CalendarColourSheet
+### CalendarList and CalendarEditSheet
 
 An account's calendars, in the second group of Settings' Calendar screen (FR-13, owner
 2026-09-16). The group is **absent** where there are no calendar rows — a signed-out phone and the
@@ -693,9 +693,11 @@ web target — rather than a row about a feature they cannot use.
 
 **A row cannot be a `Field`**, because a calendar's name is the person's own words and caps are
 never for those. Each row is a 3dp mark in the calendar's colour, one body line tall like a month
-chip's leading edge; the name in body text, wrapping; the colour's **name** as a quiet button
-(`BLUE`, or `CUSTOM` for a provider's colour off the palette) — a reading in the cord here did not
-look pressable on the Android dev build (owner, 2026-09-16); and a switch, `Show Personal`. Hidden is the switch and the name in muted ink. The caption says the one thing nobody
+chip's leading edge; the name in body text, wrapping; a **pencil** (the icons pass, owner,
+2026-09-30, #385) that opens the calendar's edit sheet and names its colour to a reader —
+`Edit Personal, colour Blue`, or `Custom` for a provider's colour off the palette — replacing the
+colour's name drawn as a quiet button (2026-09-16), which could not say "rename"; and a switch,
+`Show Personal`. Hidden is the switch and the name in muted ink. The caption says the one thing nobody
 could guess: `Hidden calendars leave the board and search, and still send their alerts.`
 
 **A name two calendars share is not a name** (#250). Two connected accounts each with a `Work`
@@ -714,7 +716,11 @@ rule from the same helper (`repeatedNames`) — is a plane somebody chooses quic
 it cannot answer is two calendars with one name **inside one account**, which the provider allows
 and which nothing on the wire tells apart.
 
-**The sheet** is titled `COLOUR`, reads `Personal · Blue` in words, and lays the palette out in
+**The sheet** is titled `EDIT CALENDAR`. For a calendar made in the app (ADR-019) it leads with a
+`Name` field, committed when the sheet closes rather than per key, and says before it happens that
+an emptied name keeps the old one; for any other it reads `Personal · Blue` in words and says
+`Only a calendar made in Kairos can be renamed.` Either way the colour is named in words, and the
+palette is laid out in
 five even columns: 26dp discs in 44dp `radio` targets, the chosen one wearing a 2dp collar in the
 cord, the ring that marks today. A press applies at once, so the board behind is already redrawn,
 and `Done` commits nothing. An off-palette colour leads the grid as `Current colour` until another

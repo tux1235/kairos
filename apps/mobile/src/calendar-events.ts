@@ -439,7 +439,7 @@ export function useCalendarEvents(): CalendarStore {
   }, [report, clear]);
 
   const updateCalendar = useCallback(
-    (id: string, change: Partial<Pick<Calendar, 'colour' | 'visible'>>) => {
+    (id: string, change: Partial<Pick<Calendar, 'colour' | 'visible' | 'name'>>) => {
       // Optimistic like `save`; the subscription re-reads the calendar and its events' colour.
       setCalendars((current) => current.map((it) => (it.id === id ? { ...it, ...change } : it)));
       // #252 on this path. Re-reading "the calendar *and its events' colour*" is what this used

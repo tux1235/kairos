@@ -26,6 +26,7 @@ part of the record.
 | [016](ADR-016-p3-closes-without-the-soak.md)    | P3 closes without its two-week soak; P4 opens         | Accepted |
 | [017](ADR-017-railway-is-dev-a.md)              | Railway is Dev A's                                    | Accepted |
 | [018](ADR-018-publishing-moves-to-p5.md)        | The publishing flow moves from P4 to P5               | Accepted |
+| [019](ADR-019-renaming-a-calendar.md)           | FR-2 includes renaming a calendar the user made       | Accepted |
 
 ## Writing one
 

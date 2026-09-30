@@ -893,6 +893,17 @@ describe('the calendars on this device', () => {
     expect((await readSyncedEvents(db, 'Europe/Zagreb')).events[0]?.colour).toBe('#10B981');
   });
 
+  it('renames a calendar, and changes nothing else about it (#385)', async () => {
+    await seedCalendar('c1', '#3B82F6');
+
+    await updateSyncedCalendar(db, 'c1', { name: 'Reading group' });
+
+    const [calendar] = await readCalendars(db);
+    expect(calendar?.name).toBe('Reading group');
+    expect(calendar?.colour).toBe('#3B82F6');
+    expect(calendar?.visible).toBe(true);
+  });
+
   it('still reads a hidden calendar’s events, because their reminders still fire', async () => {
     // Hiding changes what the board draws, not what the person is told (the owner's call,
     // 2026-09-16). The views leave these out; the store and the reminder planner do not.
