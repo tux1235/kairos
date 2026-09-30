@@ -658,6 +658,26 @@ def _solve_model(
     return fast_solver, fast_status
 
 
+#: `Explanation.most_valuable_relaxation` for the soft rule costing the schedule most (#402):
+#: plain language, since the contract promises it. The solver knows only keys, so it names the
+#: rule and never a person; a client names people from `binding_participant_id`.
+RELAXATION_ADVICE = {
+    "compactness": (
+        "Letting each person's sessions sit further apart would help this schedule most."
+    ),
+    "minimise_span": "Letting the schedule run over a longer stretch would help it most.",
+    "max_sessions_per_day": (
+        "Allowing more sessions per person in one day would help this schedule most."
+    ),
+    "fair_load": (
+        "Letting some people have more sessions on their busiest day would help this schedule most."
+    ),
+    "preferred_time_of_day": (
+        "Letting some sessions fall in times people asked to avoid would help this schedule most."
+    ),
+}
+
+
 def _explanation(request: dict, solver: cp_model.CpSolver, ctx: _Model) -> dict:
     violations = []
     rule_worst = _rule_worst(ctx.soft_terms)
@@ -681,8 +701,8 @@ def _explanation(request: dict, solver: cp_model.CpSolver, ctx: _Model) -> dict:
         return {
             "violations": [],
             "most_valuable_relaxation": (
-                "Soft constraints were declared but not evaluated for this schedule — the "
-                "optimising pass didn't complete in time. A fresh solve may do better."
+                "There wasn't time to weigh the preferences for this schedule. "
+                "Making it again may do better."
             ),
         }
 
@@ -697,20 +717,25 @@ def _explanation(request: dict, solver: cp_model.CpSolver, ctx: _Model) -> dict:
 
     violations.sort(key=lambda v: -v["penalty"])
 
-    binding_participant_id = None
-    if violations and violations[0]["penalty"] > 0:
-        top = violations[0]
-        binding_participant_id = top.get("subject_id")
-        subject_clause = f"For {top['subject_id']}, " if "subject_id" in top else "Overall, "
-        most_valuable_relaxation = (
-            f"{subject_clause}`{top['constraint_type']}` carries the largest penalty "
-            f"({top['penalty']:g}, magnitude {top['magnitude']:g}) of the soft constraints "
-            f"declared — loosening its weight, window or cap would improve this schedule the most."
+    # The rule to loosen is the one costing most in all, not the one with the single costliest
+    # subject: a rule over one subject (`minimise_span`) would otherwise always outrank one
+    # spread over many. Its costliest subject is the binding participant.
+    cost_by_type: dict[str, float] = {}
+    for violation in violations:
+        cost_by_type[violation["constraint_type"]] = (
+            cost_by_type.get(violation["constraint_type"], 0) + violation["penalty"]
         )
+    top_type = max(cost_by_type, key=cost_by_type.__getitem__, default=None)
+
+    binding_participant_id = None
+    if top_type is not None and cost_by_type[top_type] > 0:
+        top = next(v for v in violations if v["constraint_type"] == top_type)
+        binding_participant_id = top.get("subject_id")
+        most_valuable_relaxation = RELAXATION_ADVICE[top_type]
     elif declared_types:
-        most_valuable_relaxation = "Every declared soft constraint was fully satisfied."
+        most_valuable_relaxation = "Every preference was met in full."
     else:
-        most_valuable_relaxation = "No soft constraint was declared to optimise."
+        most_valuable_relaxation = "No preferences were given to weigh."
 
     explanation = {"violations": violations, "most_valuable_relaxation": most_valuable_relaxation}
     if binding_participant_id is not None:
