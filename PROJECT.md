@@ -61,7 +61,7 @@ both confirmed on iOS build 16 and closed (2026-09-28) — and #299 (mirrored ca
 **Builds.** Android `development` build **`c472057c`** (2026-09-19, at `eb5791d`) — dev client,
 JS from Metro, so a reload picks up `main`. **Installed on `kairos-pixel-7` only. The phone still
 has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
-'ExpoDocumentPicker'` — install `c472057c` before using it.** iOS: **build 16** (EAS `a3860f61`, 2026-09-27, at `3748d36`) is **installed on the iPhone** from TestFlight (2026-09-28) and is **P3's last build — no new builds in P3** (owner, 2026-09-28); Google, Outlook and iCloud are reconnected on it; build 15 points at the retired ngrok tunnel and no longer reaches an API. From P4's first build, `ITSAppUsesNonExemptEncryption: false` (#338) skips TestFlight's Missing Compliance step. **The API runs on Railway** (owner, 2026-09-27, #318; SSD §6.2) at `https://kairosapi-production-2a59.up.railway.app`: one always-on instance from `services/api/Dockerfile`, the sync loop running, `/health` `database: ok` and `solver: ok` (the solver is its own private service since 2026-09-29, #367). EAS `production`'s `EXPO_PUBLIC_API_URL` points there. Setup, variables and restart are in `infra/README.md`. **The laptop API and ngrok are retired** — don't run them with the service-role key, or two sync loops run. **The token key was rotated** (the old one was lost); every account has been reconnected since.
+'ExpoDocumentPicker'` — install `c472057c` before using it.** iOS: **build 17** (EAS `61b1948d`, 2026-09-30, at `ef3f693`) is P4's first, sent to TestFlight and not yet installed. **Build 16** (EAS `a3860f61`, 2026-09-27, at `3748d36`) is **installed on the iPhone** from TestFlight (2026-09-28) and was P3's last build; Google, Outlook and iCloud are reconnected on it; build 15 points at the retired ngrok tunnel and no longer reaches an API. From P4's first build, `ITSAppUsesNonExemptEncryption: false` (#338) skips TestFlight's Missing Compliance step. **The API runs on Railway** (owner, 2026-09-27, #318; SSD §6.2) at `https://kairosapi-production-2a59.up.railway.app`: one always-on instance from `services/api/Dockerfile`, the sync loop running, `/health` `database: ok` and `solver: ok` (the solver is its own private service since 2026-09-29, #367). EAS `production`'s `EXPO_PUBLIC_API_URL` points there. Setup, variables and restart are in `infra/README.md`. **The laptop API and ngrok are retired** — don't run them with the service-role key, or two sync loops run. **The token key was rotated** (the old one was lost); every account has been reconnected since.
 
 ---
 
@@ -157,8 +157,12 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    whatever the priorities: **#404, Dev C**. With close together off (owner), nobody had more
    than 2 a day. **#364 stays open until #404 lands and the check is re-run.** The web
    target reached the API only through a local CORS proxy (**#405, Dev B**); a bad token
-   reads as 502 (**#406, Dev B**). **Next for Dev A: P4's first iOS build**, which carries
-   everything since build 16. **Filed for Dev C: #402**: the solver's
+   reads as 502 (**#406, Dev B**). **P4's first iOS build is built: build 17** (EAS
+   `61b1948d`, 2026-09-30, at `ef3f693`), carrying everything since build 16. Its TestFlight
+   submission (`838dbd71`) was queued the same day. **Next for Dev A: build 17's device pass**
+   (owner): the Schedule tab, its rules, the result screen, the choice rows, the password eye
+   and the icons on the iPhone. Then re-run #364's check once #404 lands; no new build is needed
+   for it unless #404 changes what `weight` means. **Filed for Dev C: #402**: the solver's
    `most_valuable_relaxation` is a debug string; the app never shows it. Seen on the emulator,
    not chased: typing via `adb input text` into a number field dropped its last digit (`90` →
    `9`); check by hand before calling it a bug.
