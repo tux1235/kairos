@@ -147,9 +147,18 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    decision** (on #364): choosing a rank (#365), and listing past jobs (no names without the
    draft). Checked in tests, on the web at 390/1280 on both benches (API faked), and on the
    emulator at 1.3× against Railway (2 sessions, Try-to on: _Runs on 1 day_, the week grid
-   scrolls inside the list). **Next for Dev A: #364's own manual check, the 200-student fixture
-   from the app** (the P4 exit's "a coordinator judges it usable"; owner), then P4's first iOS
-   build, which carries everything since build 16. **Filed for Dev C: #402**: the solver's
+   scrolls inside the list). **#364's manual check ran 2026-09-30 against Railway, and the
+   view did its job; the schedule is not usable yet.** The 200-student fixture was entered
+   through the form on the web (Oct 5–19, six 60-seat halls, Mon–Fri 08:00–18:00, 60 min gap,
+   Try-to: close together Low, a day's limit 1 High, busiest day Medium). It was _Feasible_,
+   progressed "Waiting…" → "Working · N s of about 20." and finished in 24 s. Rank 1 broke no
+   hard rule, and each How-it-went sentence matched the raw job. But every student had 2–3
+   exams on some day, because close together (minutes) outweighs the day limit (sessions)
+   whatever the priorities: **#404, Dev C**. With close together off (owner), nobody had more
+   than 2 a day. **#364 stays open until #404 lands and the check is re-run.** The web
+   target reached the API only through a local CORS proxy (**#405, Dev B**); a bad token
+   reads as 502 (**#406, Dev B**). **Next for Dev A: P4's first iOS build**, which carries
+   everything since build 16. **Filed for Dev C: #402**: the solver's
    `most_valuable_relaxation` is a debug string; the app never shows it. Seen on the emulator,
    not chased: typing via `adb input text` into a number field dropped its last digit (`90` →
    `9`); check by hand before calling it a bug.
@@ -225,7 +234,10 @@ the phone receives tells them apart. Revisit only if a user trips on it.
    feasible answer's own time (NFR-4's 10 s) is not visible through the API, only the total.
    Railway needs no new variable (the worker uses `SUPABASE_SERVICE_ROLE_KEY` and
    `KAIROS_SOLVER_URL`); like the sync loop it assumes one API instance. Dev A: the API's deploy
-   log now also says `schedule job worker started`. **Railway is Dev A's since 2026-09-28** (ADR-017), including the
+   log now also says `schedule job worker started`. **Filed from #364's check (2026-09-30):
+   #405**, the API answers no CORS preflight (`OPTIONS` → 404), so the web target cannot call
+   it; **#406**, an invalid bearer token answers 502 "Database unavailable", not 401.
+   **Railway is Dev A's since 2026-09-28** (ADR-017), including the
    solver deploy (#367); the rest of `infra` stays here; the solver is live there (2026-09-29). P3 closed without the soak (ADR-016);
    **reconnect Google on 2026-10-06** all the same (Testing tokens expire after 7 days; last reconnected 2026-09-29).
 2. **Railway runs the API** (#318 closed 2026-09-28; ADR-016 dropped its soak condition). **The
@@ -278,7 +290,11 @@ plane like Tags with each reply, and a save that writes only a changed list.
    `opening_hours` window whose `end` is not after `start` fails there too. `test_contract.py`
    pins the schema's defaults to `solve.py`'s. **Dev A's #363 is unblocked.** Known and
    documented, not changed: `min_gap_between_sessions` ignores `applies_to`.
-1. **#306 and #320 are merged.** Next, as its own follow-up issue (not yet filed): consume the
+1. **#404 first — it blocks the P4 exit** (found in #364's check, 2026-09-30): soft penalties
+   are `weight × magnitude` in each rule's own unit, so `compactness` (minutes) at weight 1 cost
+   1,267,980 against `max_sessions_per_day` (sessions) at weight 9 costing 5,607, and rank 1
+   gave every student 2–3 exams on some day. A higher weight has to win whatever the units.
+   **#306 and #320 are merged.** Next, as its own follow-up issue (not yet filed): consume the
    `objective` enum (`compact`/`max_attendance`/`balanced` — still read but ignored) and return
    more than one `rank: 1` solution. Both need real design (an async multi-solve strategy for
    ranking; considered semantics for `objective` given the contract has no optional-attendance
