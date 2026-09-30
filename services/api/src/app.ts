@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import Fastify, { type FastifyInstance, type FastifyRequest } from 'fastify';
+import Fastify, { type FastifyInstance, type FastifyReply, type FastifyRequest } from 'fastify';
 import {
   createInMemoryEventStore,
   createSupabaseEventStore,
@@ -8,6 +8,8 @@ import {
   createInMemoryConnectionStore,
   createSupabaseConnectionStore,
   createInMemoryScheduleJobStore,
+  createInMemoryGroupStore,
+  createSupabaseGroupStore,
   createSupabaseScheduleJobStore,
   seedCalendars,
   seedEvents,
@@ -17,6 +19,9 @@ import {
   type EventInput,
   type EventPatch,
   type EventStore,
+  type GroupStore,
+  type NewGroupResource,
+  type NewMember,
   type ScheduleJob,
   type ScheduleJobStore,
   type StoredEvent,
@@ -53,6 +58,7 @@ import {
   toNewProviderCalendars,
 } from './sync-loop.js';
 import { runQueuedScheduleJobs } from './schedule-worker.js';
+import { parseRosterCsv } from './roster-csv.js';
 
 export interface BuildOptions {
   /** Base URL of the solver service. Requests are proxied, never re-implemented here. */
@@ -82,7 +88,8 @@ export const API_VERSION = '0.1.0';
 
 /** Only where one status covers more than one cause a client must handle differently — see the
  * `code` property's description in `openapi.yaml` (Dev A's #17 review finding 3). */
-type ProblemCode = 'validation_error' | 'invalid_calendar' | 'invalid_range' | 'reauth_required';
+type ProblemCode =
+  'validation_error' | 'invalid_calendar' | 'invalid_range' | 'reauth_required' | 'invalid_roster';
 
 function problem(title: string, status: number, detail?: string, code?: ProblemCode) {
   return {
@@ -330,6 +337,36 @@ function validateIcsImportBody(body: unknown): ValidationResult<string> {
   return { ok: true, value: b.ics };
 }
 
+// #360: a group's name, and a room's name, kind and seats.
+function validateGroupBody(body: unknown): ValidationResult<string> {
+  const name = (body as { name?: unknown } | null)?.name;
+  if (typeof name !== 'string' || name.trim() === '') {
+    return { ok: false, error: '`name` is required and must be a non-empty string' };
+  }
+  return { ok: true, value: name.trim() };
+}
+
+function validateResourceBody(body: unknown): ValidationResult<NewGroupResource> {
+  const b = (typeof body === 'object' && body !== null ? body : {}) as Record<string, unknown>;
+  if (typeof b.name !== 'string' || b.name.trim() === '') {
+    return { ok: false, error: '`name` is required and must be a non-empty string' };
+  }
+  if (typeof b.class !== 'string' || b.class.trim() === '') {
+    return { ok: false, error: '`class` is required and must be a non-empty string' };
+  }
+  if (typeof b.capacity !== 'number' || !Number.isInteger(b.capacity) || b.capacity < 1) {
+    return { ok: false, error: '`capacity` must be a whole number, at least 1' };
+  }
+  return { ok: true, value: { name: b.name.trim(), class: b.class.trim(), capacity: b.capacity } };
+}
+
+function validateRosterBody(body: unknown): ValidationResult<string> {
+  const csv = (body as { csv?: unknown } | null)?.csv;
+  if (typeof csv !== 'string')
+    return { ok: false, error: '`csv` is required and must be a string' };
+  return { ok: true, value: csv };
+}
+
 // #160: a feed URL is fetched from this server, so only the three schemes a calendar feed is
 // published under — never `file:` or anything else a URL parser accepts.
 function validateSubscriptionBody(body: unknown): ValidationResult<{ url: string; name?: string }> {
@@ -473,6 +510,16 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     const token = bearerToken(request.headers.authorization);
     if (token === undefined) return undefined;
     return createSupabaseScheduleJobStore(supabaseUrl, supabaseAnonKey, token);
+  }
+
+  const devGroupStore = createInMemoryGroupStore();
+
+  // Same selection rule again: the caller's own token, so RLS (0014) scopes every group.
+  function groupStoreFor(request: FastifyRequest): GroupStore | undefined {
+    if (supabaseUrl === undefined || supabaseAnonKey === undefined) return devGroupStore;
+    const token = bearerToken(request.headers.authorization);
+    if (token === undefined) return undefined;
+    return createSupabaseGroupStore(supabaseUrl, supabaseAnonKey, token);
   }
 
   // `POST /v1/connections/google/start` has the caller's bearer token (an ordinary authenticated
@@ -1413,6 +1460,132 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       return reply.code(502).send(problem('Database unavailable', 502));
     }
   });
+
+  // #360: where a job's people and rooms come from. A group is its creator's alone (0014's RLS);
+  // an id that is not a group of the caller's is 404 everywhere below.
+  app.get('/v1/groups', async (request, reply) => {
+    const store = groupStoreFor(request);
+    if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+    try {
+      return { data: await store.listGroups() };
+    } catch {
+      return reply.code(502).send(problem('Database unavailable', 502));
+    }
+  });
+
+  app.post<{ Body: unknown }>('/v1/groups', async (request, reply) => {
+    const store = groupStoreFor(request);
+    if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+    const name = validateGroupBody(request.body);
+    if (!name.ok) {
+      return reply.code(400).send(problem('Bad request', 400, name.error, 'validation_error'));
+    }
+    try {
+      return reply.code(201).send({ data: await store.createGroup(name.value) });
+    } catch {
+      return reply.code(502).send(problem('Database unavailable', 502));
+    }
+  });
+
+  /** The caller's group, or `undefined` with the reply already sent: 404, or 502. */
+  async function groupOrReply(store: GroupStore, id: string, reply: FastifyReply) {
+    if (!UUID.test(id)) return void reply.code(404).send(problem('Not found', 404));
+    try {
+      const group = await store.getGroup(id);
+      if (!group) return void reply.code(404).send(problem('Not found', 404));
+      return group;
+    } catch {
+      return void reply.code(502).send(problem('Database unavailable', 502));
+    }
+  }
+
+  app.get<{ Params: { id: string } }>('/v1/groups/:id/members', async (request, reply) => {
+    const store = groupStoreFor(request);
+    if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+    const group = await groupOrReply(store, request.params.id, reply);
+    if (!group) return reply;
+    try {
+      return { data: await store.listMembers(group.id) };
+    } catch {
+      return reply.code(502).send(problem('Database unavailable', 502));
+    }
+  });
+
+  // The roster CSV (`roster-csv.ts`) is added to the group. A person whose email is already on
+  // the roster, or earlier in the same file, is skipped, not doubled; a person with no email
+  // cannot be matched and is always added. Nothing is written unless the file reads as a roster.
+  app.post<{ Params: { id: string }; Body: unknown }>(
+    '/v1/groups/:id/roster',
+    async (request, reply) => {
+      const store = groupStoreFor(request);
+      if (!store) {
+        return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+      }
+      const body = validateRosterBody(request.body);
+      if (!body.ok) {
+        return reply.code(400).send(problem('Bad request', 400, body.error, 'validation_error'));
+      }
+      const group = await groupOrReply(store, request.params.id, reply);
+      if (!group) return reply;
+      const parsed = parseRosterCsv(body.value);
+      if (!parsed.ok) {
+        return reply.code(400).send(problem('Not a roster', 400, parsed.error, 'invalid_roster'));
+      }
+      try {
+        const known = new Set((await store.listMembers(group.id)).map((member) => member.email));
+        const skipped = [...parsed.skipped];
+        const fresh: NewMember[] = [];
+        for (const { line, ...person } of parsed.people) {
+          if (person.email !== null && known.has(person.email)) {
+            skipped.push({ line, reason: 'Already on the roster' });
+            continue;
+          }
+          if (person.email !== null) known.add(person.email);
+          fresh.push(person);
+        }
+        skipped.sort((a, b) => a.line - b.line);
+        const imported = await store.addMembers(group.id, fresh);
+        return reply.code(201).send({ data: { imported, skipped } });
+      } catch {
+        return reply.code(502).send(problem('Database unavailable', 502));
+      }
+    },
+  );
+
+  app.get<{ Params: { id: string } }>('/v1/groups/:id/resources', async (request, reply) => {
+    const store = groupStoreFor(request);
+    if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+    const group = await groupOrReply(store, request.params.id, reply);
+    if (!group) return reply;
+    try {
+      return { data: await store.listResources(group.id) };
+    } catch {
+      return reply.code(502).send(problem('Database unavailable', 502));
+    }
+  });
+
+  app.post<{ Params: { id: string }; Body: unknown }>(
+    '/v1/groups/:id/resources',
+    async (request, reply) => {
+      const store = groupStoreFor(request);
+      if (!store) {
+        return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+      }
+      const resource = validateResourceBody(request.body);
+      if (!resource.ok) {
+        return reply
+          .code(400)
+          .send(problem('Bad request', 400, resource.error, 'validation_error'));
+      }
+      const group = await groupOrReply(store, request.params.id, reply);
+      if (!group) return reply;
+      try {
+        return reply.code(201).send({ data: await store.createResource(group.id, resource.value) });
+      } catch {
+        return reply.code(502).send(problem('Database unavailable', 502));
+      }
+    },
+  );
 
   return app;
 }
