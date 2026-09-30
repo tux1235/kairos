@@ -74,9 +74,9 @@ export default function CalendarSettings() {
   // settings list has room for neither a text field nor the palette.
   const [naming, setNaming] = useState(false);
   // #239: only a calendar somebody made can go, and the sheet names how many events go with it.
-  // What is not offered is said — here when nothing can go, in the sheet when something can.
+  // Since #385 its row's X asks; what has no X is said under the list.
   const { userId } = useAuth();
-  const [deleting, setDeleting] = useState(false);
+  const [deleting, setDeleting] = useState<string | null>(null);
   const deletable = useMemo(
     () =>
       deletableCalendars(named, userId).map((it) => ({
@@ -85,6 +85,7 @@ export default function CalendarSettings() {
       })),
     [named, userId, store.events],
   );
+  const deletableIds = useMemo(() => new Set(deletable.map((it) => it.id)), [deletable]);
   const kept = keptCalendarsNote(
     store.calendars.find((it) => it.id === userId)?.name ?? null,
     store.calendars.some((it) => it.connectionId !== undefined),
@@ -148,14 +149,12 @@ export default function CalendarSettings() {
             topInset={insets.top}
           />
           <DeleteCalendarSheet
-            visible={deleting}
-            calendars={deletable}
-            note={kept}
+            calendar={deletable.find((it) => it.id === deleting) ?? null}
             onDelete={(id) => {
               store.deleteCalendar(id);
-              setDeleting(false);
+              setDeleting(null);
             }}
-            onDismiss={() => setDeleting(false)}
+            onDismiss={() => setDeleting(null)}
             bottomInset={insets.bottom}
             topInset={insets.top}
           />
@@ -222,12 +221,30 @@ export default function CalendarSettings() {
 
       {store.calendars.length > 0 || signedIn ? (
         <View style={[settingsStyles.group, { borderTopColor: colour.border }]}>
+          {/* **The + is on the head of what it adds to** (#385), where `New calendar` was a button
+              under the list (#236). Signed in only: a calendar is an account's row, and a
+              signed-out phone has none to add to. */}
+          <View style={styles.head}>
+            <Text variant="heading" accessibilityRole="header" style={styles.headTitle}>
+              Calendars
+            </Text>
+            {signedIn ? (
+              <Button
+                label="New calendar"
+                icon="plus"
+                variant="quiet"
+                onPress={() => setNaming(true)}
+              />
+            ) : null}
+          </View>
           {store.calendars.length > 0 ? (
             <>
               <CalendarList
                 calendars={named}
                 onEdit={setEditing}
                 onVisibleChange={(id, visible) => store.updateCalendar(id, { visible })}
+                deletable={signedIn ? deletableIds : undefined}
+                onDelete={setDeleting}
               />
               {/* Hiding tidies the board; it does not silence anything, and that is the one thing
                   about it nobody could guess (owner, 2026-09-16). */}
@@ -243,27 +260,11 @@ export default function CalendarSettings() {
             </Text>
           )}
 
-          {/* **Under the list it acts on** (#236, FR-2), as a button rather than a row, because a
-              row inside `CalendarList` would be the one row in it that is not a calendar. Signed
-              in only: a calendar is an account's row, and a signed-out phone has none to add to. */}
-          {signedIn ? (
-            <>
-              <View style={styles.transfer}>
-                <Button label="New calendar" variant="quiet" onPress={() => setNaming(true)} />
-                {deletable.length > 0 ? (
-                  <Button
-                    label="Delete a calendar"
-                    variant="quiet"
-                    onPress={() => setDeleting(true)}
-                  />
-                ) : null}
-              </View>
-              {deletable.length === 0 && kept !== null ? (
-                <Text variant="caption" tone="muted" style={styles.kept}>
-                  {`A calendar you make can be deleted here. ${kept}`}
-                </Text>
-              ) : null}
-            </>
+          {/* The rows without an X, said as a rule rather than left to read as a bug (#239). */}
+          {signedIn && kept !== null ? (
+            <Text variant="caption" tone="muted" style={styles.kept}>
+              {`A calendar you make can be deleted from its row. ${kept}`}
+            </Text>
           ) : null}
         </View>
       ) : null}
@@ -292,6 +293,14 @@ export default function CalendarSettings() {
 const styles = StyleSheet.create({
   // `settingsStyles.lead` already puts a step of air under the sentence.
   transfer: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingBottom: spacing.md },
-  // Under the button it explains the absence of, closing the group the way a note does.
+  // Under the list whose missing X's it explains, closing the group the way a note does.
   kept: { paddingBottom: spacing.md },
+  head: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingTop: spacing.sm,
+  },
+  // The name yields; the + keeps its size at the end.
+  headTitle: { flex: 1 },
 });

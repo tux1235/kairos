@@ -95,6 +95,25 @@ describe('CalendarList', () => {
     expect(onEdit).toHaveBeenCalledWith('c2');
   });
 
+  it('puts an X only on the calendars somebody made, and reports the one pressed (#385)', () => {
+    const onDelete = vi.fn();
+    renderBoard(
+      <CalendarList
+        calendars={CALENDARS}
+        onEdit={vi.fn()}
+        onVisibleChange={vi.fn()}
+        deletable={new Set(['c2'])}
+        onDelete={onDelete}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Delete Personal' })).toBeNull();
+    const x = screen.getByRole('button', { name: 'Delete Kids’ school' });
+    expect(x.textContent).toBe('');
+    fireEvent.click(x);
+    expect(onDelete).toHaveBeenCalledWith('c2');
+  });
+
   // #250: Settings lists the same pair the editor's picker does, so it needs the same answer —
   // and here a row carries two controls of its own, which would otherwise be two identical names.
   describe('two calendars sharing a name (#250)', () => {

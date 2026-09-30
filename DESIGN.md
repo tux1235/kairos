@@ -697,7 +697,13 @@ chip's leading edge; the name in body text, wrapping; a **pencil** (the icons pa
 2026-09-30, #385) that opens the calendar's edit sheet and names its colour to a reader —
 `Edit Personal, colour Blue`, or `Custom` for a provider's colour off the palette — replacing the
 colour's name drawn as a quiet button (2026-09-16), which could not say "rename"; and a switch,
-`Show Personal`. Hidden is the switch and the name in muted ink. The caption says the one thing nobody
+`Show Personal`. A calendar somebody made ends in an **X** — `close` in `danger` ink on a ruled
+danger member, `Delete Test` to a reader — which opens a confirmation naming the calendar and its
+event count (`Delete Test and 3 events`); the rows without one are explained under the list as a
+rule (`A calendar you make can be deleted from its row. Personal is your account's own calendar,
+so it stays.`). The group is headed `Calendars` in `heading`, with a quiet **+** (`New calendar`)
+at its end: what adds to a list sits on the list's head (#385). Hidden is the switch and the name
+in muted ink. The caption says the one thing nobody
 could guess: `Hidden calendars leave the board and search, and still send their alerts.`
 
 **A name two calendars share is not a name** (#250). Two connected accounts each with a `Work`
