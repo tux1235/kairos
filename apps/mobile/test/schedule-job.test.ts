@@ -11,7 +11,9 @@ import {
   placeConflicts,
   rosterOf,
   validateJob,
+  PRIORITY_WEIGHT,
   type JobDraft,
+  type RuleDraft,
 } from '../src/schedule-job';
 
 // ajv and ajv-formats are CommonJS; `packages/contracts/test/schema.test.ts` explains the `.default`.
@@ -40,6 +42,7 @@ function smallJob(overrides: Partial<JobDraft> = {}): JobDraft {
       { key: 's2', name: 'Physics', durationMin: 90, people: ['Ben', 'Cleo'] },
     ],
     rooms: [{ key: 'r1', name: 'Hall A', kind: 'Exam hall', capacity: 60 }],
+    rules: [],
     ...overrides,
   };
 }
@@ -74,7 +77,7 @@ describe('buildSolveRequest', () => {
     });
   });
 
-  it('declares no constraints, leaving the solver its own defaults', () => {
+  it('declares no constraints for a job with no rules, leaving the solver its own defaults', () => {
     const request = built(smallJob());
     expect(request).not.toHaveProperty('hard');
     expect(request).not.toHaveProperty('soft');
@@ -185,6 +188,85 @@ describe('buildSolveRequest', () => {
     expect(request.sessions[0]!.resource_class).toBe('Exam hall');
   });
 
+  describe('the rules', () => {
+    /** The issue's manual check: rooms open Mon–Fri 08:00–16:00, an hour between sessions. */
+    const MANUAL_CHECK: RuleDraft[] = [
+      {
+        type: 'opening_hours',
+        days: ['mon', 'tue', 'wed', 'thu', 'fri'],
+        start: '08:00',
+        end: '16:00',
+      },
+      { type: 'min_gap_between_sessions', minutes: 60 },
+    ];
+
+    it('sends the manual check’s rules as hard constraints the contract accepts', () => {
+      const request = built(smallJob({ rules: MANUAL_CHECK }));
+      expect(acceptedBySchema(request), JSON.stringify(acceptedBySchema.errors)).toBe(true);
+      expect(request.hard).toEqual([
+        {
+          type: 'opening_hours',
+          params: { days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '08:00', end: '16:00' },
+        },
+        { type: 'min_gap_between_sessions', params: { min_gap_min: 60 } },
+      ]);
+      expect(request).not.toHaveProperty('soft');
+    });
+
+    it('sends sharing rooms by seats as resource_capacity, with no params', () => {
+      const request = built(smallJob({ rules: [{ type: 'resource_capacity' }] }));
+      expect(acceptedBySchema(request)).toBe(true);
+      expect(request.hard).toEqual([{ type: 'resource_capacity' }]);
+    });
+
+    it('sends each preference as a soft constraint weighted by its priority', () => {
+      const request = built(
+        smallJob({
+          rules: [
+            { type: 'compactness', priority: 'low' },
+            { type: 'max_sessions_per_day', max: 2, priority: 'high' },
+            { type: 'fair_load', priority: 'medium' },
+            { type: 'minimise_span', priority: 'low' },
+          ],
+        }),
+      );
+      expect(acceptedBySchema(request), JSON.stringify(acceptedBySchema.errors)).toBe(true);
+      expect(request).not.toHaveProperty('hard');
+      expect(request.soft).toEqual([
+        { type: 'compactness', weight: PRIORITY_WEIGHT.low },
+        { type: 'max_sessions_per_day', weight: PRIORITY_WEIGHT.high, params: { max: 2 } },
+        { type: 'fair_load', weight: PRIORITY_WEIGHT.medium },
+        { type: 'minimise_span', weight: PRIORITY_WEIGHT.low },
+      ]);
+    });
+
+    it('weighs the priorities as increasing, and every one above zero', () => {
+      expect(PRIORITY_WEIGHT.low).toBeGreaterThan(0);
+      expect(PRIORITY_WEIGHT.medium).toBeGreaterThan(PRIORITY_WEIGHT.low);
+      expect(PRIORITY_WEIGHT.high).toBeGreaterThan(PRIORITY_WEIGHT.medium);
+    });
+
+    it('sends opening days in week order, whatever order they were chosen in', () => {
+      const request = built(
+        smallJob({
+          rules: [
+            { type: 'opening_hours', days: ['fri', 'mon', 'wed'], start: '08:00', end: '16:00' },
+          ],
+        }),
+      );
+      expect(request.hard![0]).toMatchObject({ params: { days: ['mon', 'wed', 'fri'] } });
+    });
+
+    it('narrows no rule: each covers the whole job', () => {
+      const request = built(
+        smallJob({ rules: [...MANUAL_CHECK, { type: 'fair_load', priority: 'low' }] }),
+      );
+      for (const constraint of [...request.hard!, ...request.soft!]) {
+        expect(constraint).not.toHaveProperty('applies_to');
+      }
+    });
+  });
+
   describe('refuses, rather than emit, what the contract would reject', () => {
     it('a job with no sessions', () => {
       expect(buildSolveRequest(smallJob({ sessions: [] }))).toEqual({
@@ -250,10 +332,54 @@ describe('buildSolveRequest', () => {
       });
     });
 
+    it.each([
+      ['16:00', '08:00'],
+      ['08:00', '08:00'],
+      ['8:00', '16:00'],
+      ['08:00', '24:00'],
+    ])('opening hours from %s to %s', (start, end) => {
+      const draft = smallJob({
+        rules: [{ type: 'opening_hours', days: ['mon'], start, end }],
+      });
+      expect(buildSolveRequest(draft)).toEqual({
+        ok: false,
+        problems: [{ step: 'rules', key: 'opening_hours', field: 'hours' }],
+      });
+    });
+
+    it('opening hours on no day', () => {
+      const draft = smallJob({
+        rules: [{ type: 'opening_hours', days: [], start: '08:00', end: '16:00' }],
+      });
+      expect(buildSolveRequest(draft)).toEqual({
+        ok: false,
+        problems: [{ step: 'rules', key: 'opening_hours', field: 'days' }],
+      });
+    });
+
+    it.each([-15, 7.5, Number.NaN])('a gap of %s minutes', (minutes) => {
+      const draft = smallJob({ rules: [{ type: 'min_gap_between_sessions', minutes }] });
+      expect(buildSolveRequest(draft)).toEqual({
+        ok: false,
+        problems: [{ step: 'rules', key: 'min_gap_between_sessions', field: 'minutes' }],
+      });
+    });
+
+    it.each([-1, 1.5, Number.NaN])('at most %s sessions a day', (max) => {
+      const draft = smallJob({
+        rules: [{ type: 'max_sessions_per_day', max, priority: 'medium' }],
+      });
+      expect(buildSolveRequest(draft)).toEqual({
+        ok: false,
+        problems: [{ step: 'rules', key: 'max_sessions_per_day', field: 'max' }],
+      });
+    });
+
     it('every problem at once, in step order', () => {
       const draft = smallJob({
         timeZone: 'Nowhere',
         rooms: [{ key: 'r1', name: 'Hall A', kind: '', capacity: 0 }],
+        rules: [{ type: 'min_gap_between_sessions', minutes: -1 }],
       });
       draft.sessions[0] = { ...draft.sessions[0]!, durationMin: 0 };
       expect(buildSolveRequest(draft)).toEqual({
@@ -263,6 +389,7 @@ describe('buildSolveRequest', () => {
           { step: 'sessions', key: 's1', field: 'durationMin' },
           { step: 'rooms', key: 'r1', field: 'kind' },
           { step: 'rooms', key: 'r1', field: 'capacity' },
+          { step: 'rules', key: 'min_gap_between_sessions', field: 'minutes' },
         ],
       });
     });

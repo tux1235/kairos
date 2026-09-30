@@ -1333,8 +1333,9 @@ text worked out at the moment it fires, which a local notification cannot do.
 
 A third bar destination, **Calendar · Schedule · Settings** (owner, 2026-09-28): a Schedule Job is
 the product's second task, and Settings stays last. It stands in the Settings screen's frame — the
-board header closed by the 2dp rule, no way back — and is **one scrolling form of four ruled
-sections: When, Sessions, Rooms, People** (shaped through Impeccable, 2026-09-28).
+board header closed by the 2dp rule, no way back — and is **one scrolling form of five ruled
+sections: When, Sessions, Rooms, Rules, People** (shaped through Impeccable, 2026-09-28; Rules
+2026-09-30).
 
 - **A section is named in `heading`, with what it holds beside it in muted body** (`People 200
 people across 25 sessions`). What is wrong in it is said in words, `2 to fix`, in `danger`.
@@ -1356,6 +1357,22 @@ people across 25 sessions`). What is wrong in it is said in words, `2 to fix`, i
 - **`SessionSheet`'s window is one day and the hours on it**, set on the docked plane with the
   editor's own `Disclosure` and `PickerPlane`. Minutes and seats are a `TextField` of kind
   `number`.
+- **Rules (`RuleList`, #363) list every rule, each turned on in place** (owner, through Impeccable
+  `shape`, 2026-09-30). A job holds each rule once and each covers the whole job, so the set is
+  fixed and short, and listing it teaches what the solver can do. Two groups under tracked-caps
+  heads, in the product's terms: **Must hold** (a switch each; its settings open under it, set a
+  step in) and **Try to** (a priority each). A rule is a sentence in body, not a `Field` name: the
+  sentence wraps and the control keeps its size.
+- **A preference's weight is a priority, never a number**: Off · Low · Medium · High, read in the
+  cord with the chevron (Off in muted ink), opened under the row as `RepeatList`'s rings with Off
+  the zero under the rod. The whole row is the target. The lead says a higher priority wins.
+- **Opening days are seven cells in the user's own week**: a day that is open is a loaded member
+  (`field`, `onField` ink), a closed one the same end-capped shape outlined in `textMuted`, named
+  in full to a reader. A cell stops growing at 64dp, so a wide screen does not draw 170dp bars.
+- **The list says what it binds.** Opening hours say a session with no room isn't limited; room
+  sharing says, on or off, what a room does with its seats; and what the solver keeps whether asked
+  or not (no double-booking, a set time kept) closes the list as a sentence rather than as
+  switches that would change nothing.
 
 ## Do's and Don'ts
 
