@@ -21,6 +21,7 @@ const fakeStore = vi.hoisted(() => ({
   calendars: [] as Calendar[],
   events: [] as StoredEvent[],
   deleteCalendar: (() => {}) as (id: string) => void,
+  updateCalendar: (() => {}) as CalendarStore['updateCalendar'],
 }));
 
 vi.mock('../src/calendar-store', async (importOriginal) => {
@@ -34,6 +35,7 @@ vi.mock('../src/calendar-store', async (importOriginal) => {
         calendars: fakeStore.calendars,
         events: fakeStore.events,
         deleteCalendar: fakeStore.deleteCalendar,
+        updateCalendar: fakeStore.updateCalendar,
       }) as CalendarStore,
   };
 });
@@ -116,6 +118,7 @@ beforeEach(() => {
     }),
   );
   fakeStore.deleteCalendar = vi.fn();
+  fakeStore.updateCalendar = vi.fn();
 });
 
 afterEach(() => {
@@ -154,5 +157,34 @@ describe('deleting a calendar from Settings (#239)', () => {
 
     expect(screen.queryByRole('button', { name: 'Delete a calendar' })).toBeNull();
     expect(screen.getByText(/Personal is your account’s own calendar, so it stays\./)).toBeTruthy();
+  });
+});
+
+describe('editing a calendar from Settings (#385)', () => {
+  it('renames a calendar somebody made, from its pencil, when the sheet closes', async () => {
+    fakeStore.calendars = [PERSONAL, TEST, GOOGLE];
+    fakeStore.events = [];
+    await renderCalendar();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Edit Test, colour / }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Reading group' } });
+    expect(fakeStore.updateCalendar).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+
+    expect(fakeStore.updateCalendar).toHaveBeenCalledWith(TEST.id, { name: 'Reading group' });
+  });
+
+  it('offers only the colour of a calendar made elsewhere, or the account’s own', async () => {
+    fakeStore.calendars = [PERSONAL, TEST, GOOGLE];
+    fakeStore.events = [];
+    await renderCalendar();
+
+    for (const pencil of [/^Edit Holidays, colour/, /^Edit Personal, colour/]) {
+      fireEvent.click(screen.getByRole('button', { name: pencil }));
+      expect(screen.queryByLabelText('Name')).toBeNull();
+      expect(screen.getByText('Only a calendar made in Kairos can be renamed.')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    }
+    expect(fakeStore.updateCalendar).not.toHaveBeenCalled();
   });
 });

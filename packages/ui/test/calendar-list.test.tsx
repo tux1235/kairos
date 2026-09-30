@@ -44,28 +44,24 @@ describe('a calendar that is not working (#160)', () => {
 });
 
 function list(calendars: CalendarListProps['calendars'] = CALENDARS) {
-  const onOpenColour = vi.fn();
+  const onEdit = vi.fn();
   const onVisibleChange = vi.fn();
   renderBoard(
-    <CalendarList
-      calendars={calendars}
-      onOpenColour={onOpenColour}
-      onVisibleChange={onVisibleChange}
-    />,
+    <CalendarList calendars={calendars} onEdit={onEdit} onVisibleChange={onVisibleChange} />,
   );
-  return { onOpenColour, onVisibleChange };
+  return { onEdit, onVisibleChange };
 }
 
 describe('CalendarList', () => {
   it('reads each calendar by its name and its colour’s name', () => {
     list();
 
-    // The colour is its own button, drawn as one (owner, 2026-09-16): a name in the cord beside a
-    // switch did not read as something to press.
-    expect(screen.getByRole('button', { name: 'Personal, colour Blue' }).textContent).toBe('Blue');
+    // A pencil edits the calendar (#385), and names its colour to a reader: the mark alone would
+    // be colour alone (NFR-6).
+    expect(screen.getByRole('button', { name: 'Edit Personal, colour Blue' }).textContent).toBe('');
     expect(screen.getByText('Personal')).toBeTruthy();
     // A colour a provider chose that the palette does not have is still stated, not left blank.
-    expect(screen.getByRole('button', { name: 'Kids’ school, colour Custom' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Edit Kids’ school, colour Custom' })).toBeTruthy();
   });
 
   it('says whether each calendar is shown, on its own switch', () => {
@@ -91,12 +87,12 @@ describe('CalendarList', () => {
     ]);
   });
 
-  it('opens the colour of the calendar that was pressed', () => {
-    const { onOpenColour } = list();
+  it('opens the calendar whose pencil was pressed', () => {
+    const { onEdit } = list();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Kids’ school, colour Custom' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit Kids’ school, colour Custom' }));
 
-    expect(onOpenColour).toHaveBeenCalledWith('c2');
+    expect(onEdit).toHaveBeenCalledWith('c2');
   });
 
   // #250: Settings lists the same pair the editor's picker does, so it needs the same answer —
@@ -114,32 +110,34 @@ describe('CalendarList', () => {
       list(TWO_WORKS);
 
       // `Disconnect Google` twice names neither of them (#211). Two `Show Work` switches and two
-      // `Work, colour ...` buttons are the same defect one screen over.
+      // `Edit Work` buttons are the same defect one screen over.
       expect(screen.getByRole('switch', { name: 'Show Work, maya@gmail.com' })).toBeTruthy();
       expect(screen.getByRole('switch', { name: 'Show Work, maya.work@company.com' })).toBeTruthy();
       expect(
-        screen.getByRole('button', { name: 'Work, maya@gmail.com, colour Blue' }),
+        screen.getByRole('button', { name: 'Edit Work, maya@gmail.com, colour Blue' }),
       ).toBeTruthy();
       expect(
-        screen.getByRole('button', { name: 'Work, maya.work@company.com, colour Green' }),
+        screen.getByRole('button', { name: 'Edit Work, maya.work@company.com, colour Green' }),
       ).toBeTruthy();
     });
 
     it('still reports the right calendar from a qualified control', () => {
-      const { onVisibleChange, onOpenColour } = list(TWO_WORKS);
+      const { onVisibleChange, onEdit } = list(TWO_WORKS);
 
       fireEvent.click(screen.getByRole('switch', { name: 'Show Work, maya.work@company.com' }));
       expect(onVisibleChange).toHaveBeenCalledWith('c2', false);
 
-      fireEvent.click(screen.getByRole('button', { name: 'Work, maya@gmail.com, colour Blue' }));
-      expect(onOpenColour).toHaveBeenCalledWith('c1');
+      fireEvent.click(
+        screen.getByRole('button', { name: 'Edit Work, maya@gmail.com, colour Blue' }),
+      );
+      expect(onEdit).toHaveBeenCalledWith('c1');
     });
 
     it('leaves a calendar whose name is its own exactly as it was', () => {
       list(TWO_WORKS);
 
       expect(screen.getByRole('switch', { name: 'Show Birthdays' })).toBeTruthy();
-      expect(screen.getByRole('button', { name: 'Birthdays, colour Gold' })).toBeTruthy();
+      expect(screen.getByRole('button', { name: 'Edit Birthdays, colour Gold' })).toBeTruthy();
       expect(screen.queryByText('maya@gmail.com')).toBeTruthy();
       // …and says nothing about its account under its name: only the colliding pair earns that.
       expect(screen.queryAllByText('maya@gmail.com')).toHaveLength(1);

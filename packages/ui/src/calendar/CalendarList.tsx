@@ -25,8 +25,8 @@ export interface CalendarListItem {
 
 export interface CalendarListProps {
   calendars: readonly CalendarListItem[];
-  /** The calendar whose colour button was pressed. The caller opens `CalendarColourSheet`. */
-  onOpenColour: (id: string) => void;
+  /** The calendar whose pencil was pressed. The caller opens `CalendarEditSheet`. */
+  onEdit: (id: string) => void;
   onVisibleChange: (id: string, visible: boolean) => void;
 }
 
@@ -38,14 +38,14 @@ export interface CalendarListProps {
  * The name is body text, read as written, and wraps rather than truncating.
  *
  * **The colour is a mark, the way a month chip states its calendar**: 3dp at the leading side,
- * as tall as the name's first line, never a ground. The colour is also **named**, so the choice is
- * never the colour alone (NFR-6), and a colour a provider chose off the palette reads `Custom`.
+ * as tall as the name's first line, never a ground. The colour is also **named** — on the pencil,
+ * to a reader, and in words on the sheet it opens — so the choice is never the colour alone
+ * (NFR-6), and a colour a provider chose off the palette reads `Custom`.
  *
- * **The name of the colour is a quiet button, drawn as one** (owner, 2026-09-16, from the Android
- * dev build). It was a reading in the cord, the way a working-hours value is, and beside a switch
- * on a row of body text it did not look like something to press. An outlined member is what every
- * other control on Settings is — `Sign in`, `Clear calendar` — so the row now holds two controls
- * that both look like controls, and the name is only read.
+ * **A pencil edits the calendar** (the icons pass, owner, 2026-09-30, #385). It replaced the
+ * colour's name drawn as a quiet button (2026-09-16), because the sheet it opens now holds the
+ * name as well as the colour, for a calendar made in the app, and a button reading `Blue` does not
+ * say "rename". Every calendar has one: every calendar has a colour to change.
  *
  * **Hidden is two channels**: the switch's position and `aria-checked`, and the name going to
  * muted ink, the slack a member takes when it is carrying nothing. The mark keeps its colour —
@@ -59,7 +59,7 @@ export interface CalendarListProps {
  * is unambiguous and whose controls are not has only moved the problem. Only a repeated name
  * earns it: a line under all ten of an account's calendars answers nothing.
  */
-export function CalendarList({ calendars, onOpenColour, onVisibleChange }: CalendarListProps) {
+export function CalendarList({ calendars, onEdit, onVisibleChange }: CalendarListProps) {
   const colour = useColour();
   const repeated = repeatedNames(calendars);
 
@@ -100,10 +100,10 @@ export function CalendarList({ calendars, onOpenColour, onVisibleChange }: Calen
               </View>
             </View>
             <Button
-              label={colourName}
+              label={`Edit ${named}, colour ${colourName}`}
+              icon="pencil"
               variant="quiet"
-              accessibilityLabel={`${named}, colour ${colourName}`}
-              onPress={() => onOpenColour(calendar.id)}
+              onPress={() => onEdit(calendar.id)}
             />
             <Switch
               label={`Show ${named}`}

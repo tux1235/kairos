@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Button,
-  CalendarColourSheet,
+  CalendarEditSheet,
   CalendarList,
   DeleteCalendarSheet,
   Field,
@@ -50,9 +50,9 @@ export default function CalendarSettings() {
   const colour = useColour();
   const settings = useSettings();
   const store = useCalendarStore();
-  // The calendar whose colour sheet is open, by id, so a replicated rename reaches the open sheet.
-  const [colouring, setColouring] = useState<string | null>(null);
-  const colouringCalendar = store.calendars.find((it) => it.id === colouring) ?? null;
+  // The calendar whose edit sheet is open, by id, so a replicated change reaches the open sheet.
+  const [editing, setEditing] = useState<string | null>(null);
+  const editingCalendar = store.calendars.find((it) => it.id === editing) ?? null;
   const allHidden = store.calendars.length > 0 && store.calendars.every((it) => !it.visible);
   // #250: each calendar carries the account it came from, which the list draws — and puts on the
   // row's own controls — **only** where two calendars share a name. Two `Show Work` switches and
@@ -106,12 +106,25 @@ export default function CalendarSettings() {
             onDismiss={() => setPickingHours(false)}
             bottomInset={insets.bottom}
           />
-          <CalendarColourSheet
-            calendar={colouringCalendar}
+          <CalendarEditSheet
+            key={editing ?? 'none'}
+            calendar={
+              editingCalendar === null
+                ? null
+                : {
+                    ...editingCalendar,
+                    // #385: the ones that can be deleted are the ones made here — a feed's name
+                    // is set once, at subscribe, so a new one holds.
+                    renamable: deletable.some((it) => it.id === editingCalendar.id),
+                  }
+            }
             onChange={(hex) => {
-              if (colouring !== null) store.updateCalendar(colouring, { colour: hex });
+              if (editing !== null) store.updateCalendar(editing, { colour: hex });
             }}
-            onDismiss={() => setColouring(null)}
+            onRename={(name) => {
+              if (editing !== null) store.updateCalendar(editing, { name });
+            }}
+            onDismiss={() => setEditing(null)}
             bottomInset={insets.bottom}
           />
           <SubscribeSheet
@@ -213,7 +226,7 @@ export default function CalendarSettings() {
             <>
               <CalendarList
                 calendars={named}
-                onOpenColour={setColouring}
+                onEdit={setEditing}
                 onVisibleChange={(id, visible) => store.updateCalendar(id, { visible })}
               />
               {/* Hiding tidies the board; it does not silence anything, and that is the one thing

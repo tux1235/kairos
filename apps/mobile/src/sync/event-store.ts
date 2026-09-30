@@ -449,10 +449,16 @@ export async function deleteSyncedCalendar(
 export async function updateSyncedCalendar(
   db: AbstractPowerSyncDatabase,
   id: string,
-  change: Partial<Pick<Calendar, 'colour' | 'visible'>>,
+  change: Partial<Pick<Calendar, 'colour' | 'visible' | 'name'>>,
 ): Promise<void> {
   const sets: string[] = [];
   const values: (string | number)[] = [];
+  // #385: only a calendar made in the app is offered a new name; `calendar_all_own` (0002) lets
+  // the owner write it, and a feed's name is set once, at subscribe, so it holds.
+  if (change.name !== undefined) {
+    sets.push('name = ?');
+    values.push(change.name);
+  }
   if (change.colour !== undefined) {
     sets.push('colour = ?');
     values.push(change.colour);
