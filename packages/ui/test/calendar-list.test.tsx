@@ -25,6 +25,17 @@ const TWO_WORKS = [
   { id: 'c3', name: 'Birthdays', colour: '#B7791F', visible: true, account: 'maya@gmail.com' },
 ];
 
+describe('the provider a calendar mirrors (#385)', () => {
+  it('follows the name in brackets, and a calendar with none has no brackets', () => {
+    list([
+      { id: 'c1', name: 'Work', colour: '#3B82F6', visible: true, provider: 'Google' },
+      { id: 'c2', name: 'Personal', colour: '#15803D', visible: true, provider: null },
+    ]);
+    expect(screen.getByText('(Google)', { exact: false })).toBeTruthy();
+    expect(screen.getByText('Personal').textContent).toBe('Personal');
+  });
+});
+
 describe('a calendar that is not working (#160)', () => {
   it('says what is wrong under its name, in words', () => {
     list([

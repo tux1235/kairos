@@ -17,6 +17,11 @@ export interface CalendarListItem {
    */
   account?: string | null;
   /**
+   * The provider it mirrors, in words — `Google`, `Outlook`, `Apple` — drawn after the name in
+   * brackets (owner, 2026-09-30, #385). Absent or `null` for one Kairos holds itself or a feed.
+   */
+  provider?: string | null;
+  /**
    * What is wrong with it, in words — a subscribed feed that did not refresh (#160). Stated under
    * the name in `danger` ink, never the ink alone (NFR-6). Absent or `null` when nothing is.
    */
@@ -47,6 +52,10 @@ export interface CalendarListProps {
  * as tall as the name's first line, never a ground. The colour is also **named** — on the pencil,
  * to a reader, and in words on the sheet it opens — so the choice is never the colour alone
  * (NFR-6), and a colour a provider chose off the palette reads `Custom`.
+ *
+ * **A mirrored calendar says its provider after its name** — `Work (Google)` — in muted ink,
+ * because the brackets are the app's words and the name is the person's (owner, 2026-09-30, #385:
+ * the providers' own marks are not ours to draw). Words, not a logo, on every mirrored row.
  *
  * **A pencil edits the calendar** (the icons pass, owner, 2026-09-30, #385). It replaced the
  * colour's name drawn as a quiet button (2026-09-16), because the sheet it opens now holds the
@@ -105,6 +114,9 @@ export function CalendarList({
               <View style={styles.name}>
                 <Text variant="body" tone={calendar.visible ? 'default' : 'muted'}>
                   {calendar.name}
+                  {calendar.provider == null ? null : (
+                    <Text variant="body" tone="muted">{` (${calendar.provider})`}</Text>
+                  )}
                 </Text>
                 {account === null ? null : (
                   <Text variant="body" tone="muted">

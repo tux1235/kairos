@@ -8,7 +8,7 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { AccountListItem } from '@kairos/ui';
-import { calendarAccount, canInvite } from '../src/calendar-accounts';
+import { calendarAccount, calendarProvider, canInvite } from '../src/calendar-accounts';
 
 const ACCOUNTS: AccountListItem[] = [
   { id: 'a1', provider: 'google', status: 'active', email: 'maya@gmail.com', calendars: [] },
@@ -43,6 +43,18 @@ describe('calendarAccount', () => {
   it('says nothing about a connection it has not been told about yet', () => {
     expect(calendarAccount({ connectionId: 'a9' }, ACCOUNTS)).toBeNull();
     expect(calendarAccount({ connectionId: 'a1' }, [])).toBeNull();
+  });
+});
+
+describe('calendarProvider (#385)', () => {
+  it('names the provider a mirrored calendar comes from, Apple for iCloud', () => {
+    expect(calendarProvider({ connectionId: 'a1' }, ACCOUNTS)).toBe('Google');
+    expect(calendarProvider({ connectionId: 'a3' }, ACCOUNTS)).toBe('Apple');
+  });
+
+  it('says nothing for a calendar Kairos holds, or an account it has not been told about', () => {
+    expect(calendarProvider({}, ACCOUNTS)).toBeNull();
+    expect(calendarProvider({ connectionId: 'a9' }, ACCOUNTS)).toBeNull();
   });
 });
 

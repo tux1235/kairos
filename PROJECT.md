@@ -140,10 +140,11 @@ all, **name for one made in the app** (FR-2 amended, ADR-019); #390 a `+` on the
 an X on each calendar you made; #391 marks before Import/Export/Subscribe; #392 the view mark and a
 down arm on the switcher; #393 Search as a magnifier and New as a large `+` (named `New event`).
 Checked on the web at 320/390/1280 both benches and on the emulator at 1.3×; reaches a phone with
-P4's first build. **Brand marks (item 8) not built — needs the owner's call**: Apple forbids its
-icons without a written licence, Google's product icons need Partner Marketing Hub approval (the
-"G" is only for a spec'd Sign in with Google button), and Microsoft's app icons are not for
-decorative use outside its guidelines. So Google/Outlook/iCloud stay words for now.
+P4's first build. **Brand marks (item 8) stay words** (owner, 2026-09-30): Apple forbids its
+icons without a written licence, Google's product icons need Partner Marketing Hub approval, and
+Microsoft's app icons are not for decorative use. Instead Settings' calendar rows end a mirrored
+calendar's name with its provider in brackets — `(Google)`, `(Outlook)`, `(Apple)` — which closes
+#385.
 
 **#299: a user cannot remove a mirrored calendar from the app** (owner, 2026-09-27) — #313 closed
 the only path that left one behind; a recurrence is a disconnect bug for `services/api`. Closed.

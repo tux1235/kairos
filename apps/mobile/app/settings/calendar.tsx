@@ -23,7 +23,7 @@ import { useSettings } from '../../src/calendar-settings';
 import { deletableCalendars, useCalendarStore } from '../../src/calendar-store';
 import { useAuth } from '../../src/auth/session';
 import { useAccounts } from '../../src/accounts';
-import { calendarAccount } from '../../src/calendar-accounts';
+import { calendarAccount, calendarProvider } from '../../src/calendar-accounts';
 import { useCalendarTransfer } from '../../src/calendar-transfer';
 import { useFeedSubscription } from '../../src/feed-subscription';
 import { SettingsPage, WEEK_START_OPTIONS, settingsStyles } from '../../src/settings-page';
@@ -63,6 +63,7 @@ export default function CalendarSettings() {
       store.calendars.map((it) => ({
         ...it,
         account: calendarAccount(it, accounts.accounts),
+        provider: calendarProvider(it, accounts.accounts),
         failure: it.feedFailed ? 'Didn’t refresh. Showing what it last had.' : null,
       })),
     [store.calendars, accounts.accounts],

@@ -35,6 +35,28 @@ export function calendarAccount(
 }
 
 /**
+ * What Settings' calendar rows say after a mirrored calendar's name (owner, 2026-09-30, #385).
+ *
+ * `Apple` where Accounts says `iCloud`: the owner's word for the bracket. `null` for a calendar
+ * with no account, and — as `calendarAccount` — while `/v1/connections` has not answered.
+ */
+const PROVIDER: Record<AccountListItem['provider'], string> = {
+  google: 'Google',
+  microsoft: 'Outlook',
+  caldav: 'Apple',
+};
+
+export function calendarProvider(
+  calendar: { connectionId?: string },
+  accounts: readonly AccountListItem[],
+): string | null {
+  const account = accounts.find((it) => it.id === calendar.connectionId);
+  return calendar.connectionId === undefined || account === undefined
+    ? null
+    : PROVIDER[account.provider];
+}
+
+/**
  * Whether an event in `calendar` can invite anybody (FR-8, #308).
  *
  * Only where someone will actually send the invitation: #161 routes it through the provider, and
