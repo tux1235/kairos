@@ -72,3 +72,5 @@ export * from './schedule/SessionSheet';
 export * from './schedule/CoverSheet';
 export * from './schedule/RoomSheet';
 export * from './schedule/RuleList';
+export * from './schedule/SessionTimetable';
+export * from './schedule/JobProgress';

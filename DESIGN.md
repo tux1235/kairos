@@ -1422,6 +1422,44 @@ people across 25 sessions`). What is wrong in it is said in words, `2 to fix`, i
   or not (no double-booking, a set time kept) closes the list as a sentence rather than as
   switches that would change nothing.
 
+### The job's result (#364)
+
+Once Check answers _Feasible_, **the strip's one action is Make the schedule** (primary). Check is
+not drawn beside it, since the job has not changed and it would say the same again; any edit
+brings Check back. The job is queued, and **its result is a screen of its own, pushed over the
+form** (`app/schedule/job.tsx`; shaped through Impeccable with the owner, 2026-09-30). Back,
+`Schedule job` with the chevron, returns to the draft untouched. It stands in the Settings frame,
+titled `The schedule`, and reads top down in the order a coordinator asks: did it work, what did it
+cost, when does everything happen.
+
+- **While the solver has it: one sentence over the cord** (`JobProgress`): `Waiting for the
+solver.`, then `Working · 11 s of about 20.`, with the 2dp accent line drawn across a hairline
+  track as the time budget is used. It is time spent, not work done, so it steps with each reading
+  and never sweeps; a smooth fill would claim a precision the solver never reported.
+- **Did it work: one line**, `Runs 4 days · Wed, Sep 30 – Sat, Oct 3 · 6 sessions in 2 rooms`,
+  in place of a score. The solver's `score` is not shown anywhere; only the ratios of penalties
+  mean anything.
+- **What did it cost: How it went.** One entry per Try-to rule the job turned on, in the job's
+  order: the rule as the Rules list names it in `label`, its priority muted at the far end, and
+  the outcome in body, in the coordinator's words (`Ben Horvat’s are furthest apart, 3 days 1 h
+from first to last.`). A kept rule's outcome is muted. The section closes with **What would help
+  most** under the 2dp rule, in tracked caps: the costliest rule, the person it binds hardest, and
+  the change in the form's own terms. **No key, constraint name or number from the solver is shown**;
+  names come from the draft, and `most_valuable_relaxation` is never drawn.
+- **When: the timetable** (`SessionTimetable`), `List · Week` on a `Segmented`. List is the
+  agenda's construction: a tracked-caps head per day with its count, a hairline row per session
+  with the name, a muted `Hall A · 12 people`, and the whole range in tabular figures at the end,
+  since an exam is read by when it ends too. Week is the board's grid at a fixed height, scrolling
+  inside the list, one week at a time, with arrows only when the job runs into a second week. Its
+  members carry the name alone (seven columns leave a phone ~45dp) and the carbon rod on top, since
+  a session has no calendar colour. **Rows and members are not targets**; there is nothing to open.
+- **Several solutions are compared by a `Segmented` of ranks**, each cell with its length
+  (`1 · 4 d`), drawn only when there is more than one. There is nothing to choose: publishing is
+  #365, in P5.
+- **Refused or failed: our sentence first, in `danger`, then the solver's own, muted**, as
+  `The solver said: …`. Infeasible pins a quiet `Change the job` (Back to the form); failed, or a
+  run with no time to weigh the Try-to rules, pins `Make it again`.
+
 ## Do's and Don'ts
 
 ### Do:

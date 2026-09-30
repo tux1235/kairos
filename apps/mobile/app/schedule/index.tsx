@@ -19,6 +19,10 @@
  * People section is the roster that paste reads as, once each. It is where a misspelt name shows
  * up as a second person; nothing here guesses that two spellings are one.
  *
+ * **Once Check says Feasible, the strip's one action is Make the schedule** (#364): the job is
+ * queued (`POST /v1/schedule-jobs`) and its result screen, `job.tsx`, is pushed over this one.
+ * Check is not offered beside it — the job has not changed, so it would say the same again.
+ *
  * **The draft lives in this screen's memory** until #360 gives jobs somewhere to be saved.
  * **The job is read in the home time zone**: there is no zone picker in Kairos to offer.
  *
@@ -28,6 +32,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScrollView } from 'react-native';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router } from 'expo-router';
 import {
   Button,
   COVER_KIND,
@@ -64,9 +69,9 @@ import type {
 } from '@kairos/ui';
 import { civilAt, civilDayNumber, civilKey, instantToZoned } from '@kairos/core';
 import type { ConflictCode, Weekday } from '@kairos/contracts';
-import { useAuth } from '../src/auth/session';
-import { useSettings } from '../src/calendar-settings';
-import { useHomeTimeZone } from '../src/home-time-zone';
+import { useAuth } from '../../src/auth/session';
+import { useSettings } from '../../src/calendar-settings';
+import { useHomeTimeZone } from '../../src/home-time-zone';
 import {
   buildSolveRequest,
   parseNames,
@@ -79,8 +84,10 @@ import {
   type Priority,
   type RuleDraft,
   type WizardStep,
-} from '../src/schedule-job';
-import { SettingsPage, settingsStyles } from '../src/settings-page';
+} from '../../src/schedule-job';
+import { nameBookOf, submitJob } from '../../src/schedule-result';
+import { useScheduleRun } from '../../src/schedule-run';
+import { SettingsPage, settingsStyles } from '../../src/settings-page';
 
 interface JobState {
   firstDay: CivilDate;
@@ -100,7 +107,9 @@ interface Mark {
 type Outcome =
   | { kind: 'idle' }
   | { kind: 'checking' }
-  | { kind: 'feasible' }
+  /** `unsent`: Make the schedule was pressed and the job did not reach the server. */
+  | { kind: 'feasible'; unsent?: boolean }
+  | { kind: 'submitting' }
   /** `checked` is false for what the draft could not even send. */
   | { kind: 'marked'; marks: Mark[]; checked: boolean }
   | { kind: 'signed-out' }
@@ -306,6 +315,7 @@ export default function ScheduleScreen() {
   const auth = useAuth();
   const timeZone = useHomeTimeZone();
   const { weekStartsOn } = useSettings();
+  const { setRun } = useScheduleRun();
 
   const [job, setJob] = useState<JobState>(() => {
     const first = today(timeZone);
@@ -377,6 +387,15 @@ export default function ScheduleScreen() {
     if (first !== 'job' && y !== undefined) scroll.current?.scrollTo({ y, animated: true });
   }, [outcome]);
 
+  /** The caller's token; none is the signed-out answer, which is what a failed read of it is. */
+  const tokenOf = async (): Promise<string | null> => {
+    try {
+      return (await auth.client?.auth.getSession())?.data.session?.access_token ?? null;
+    } catch {
+      return null;
+    }
+  };
+
   const check = async () => {
     const built = buildSolveRequest(draft);
     if (!built.ok) {
@@ -393,12 +412,7 @@ export default function ScheduleScreen() {
     }
     const sent = version.current;
     setOutcome({ kind: 'checking' });
-    let token: string | null = null;
-    try {
-      token = (await auth.client?.auth.getSession())?.data.session?.access_token ?? null;
-    } catch {
-      // No token is the signed-out answer, which is what a failed read of it amounts to.
-    }
+    const token = await tokenOf();
     if (sent !== version.current) return;
     if (token === null) {
       setOutcome({ kind: 'signed-out' });
@@ -426,6 +440,29 @@ export default function ScheduleScreen() {
             : CONFLICT_SENTENCE[placed.code],
       })),
     });
+  };
+
+  /** Queue the checked job and open its result. The request is the one Check was answered for. */
+  const make = async () => {
+    const built = buildSolveRequest(draft);
+    if (!built.ok) return;
+    const sent = version.current;
+    setOutcome({ kind: 'submitting' });
+    const token = await tokenOf();
+    if (sent !== version.current) return;
+    if (token === null) {
+      setOutcome({ kind: 'signed-out' });
+      return;
+    }
+    const answer = await submitJob(token, built.request);
+    if (sent !== version.current) return;
+    if (!answer.ok) {
+      setOutcome({ kind: 'feasible', unsent: true });
+      return;
+    }
+    setRun({ jobId: answer.job.id, request: built.request, names: nameBookOf(draft) });
+    setOutcome({ kind: 'feasible' });
+    router.push('/schedule/job');
   };
 
   const saveSession = () => {
@@ -507,11 +544,19 @@ export default function ScheduleScreen() {
           >
             {said?.sentence ?? ''}
           </Text>
-          <Button
-            label={outcome.kind === 'checking' ? 'Checking…' : 'Check the job'}
-            disabled={job.sessions.length === 0 || outcome.kind === 'checking'}
-            onPress={() => void check()}
-          />
+          {outcome.kind === 'feasible' || outcome.kind === 'submitting' ? (
+            <Button
+              label={outcome.kind === 'submitting' ? 'Sending…' : 'Make the schedule'}
+              disabled={outcome.kind === 'submitting'}
+              onPress={() => void make()}
+            />
+          ) : (
+            <Button
+              label={outcome.kind === 'checking' ? 'Checking…' : 'Check the job'}
+              disabled={job.sessions.length === 0 || outcome.kind === 'checking'}
+              onPress={() => void check()}
+            />
+          )}
         </View>
       }
       sheets={
@@ -776,6 +821,16 @@ function SectionHead({
 function answer(outcome: Outcome, empty: boolean): { sentence: string; failed: boolean } | null {
   switch (outcome.kind) {
     case 'feasible':
+      return outcome.unsent
+        ? {
+            sentence: 'Couldn’t send the job. Nothing was lost; make it again.',
+            failed: true,
+          }
+        : {
+            sentence: 'Feasible: every session fits between the first and last day.',
+            failed: false,
+          };
+    case 'submitting':
       return {
         sentence: 'Feasible: every session fits between the first and last day.',
         failed: false,
