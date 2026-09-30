@@ -127,9 +127,23 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    solution comparison view (on Dev B's #360, submit/status/solutions). **Publishing (#365) is P5
    work** (ADR-018, owner, 2026-09-29): P4's client flow ends at #364, where the coordinator
    judges a solution usable; publishing builds on Dev B's P5 `published_schedule` and feed. Dev B
-   and Dev C to be told. **Dev A's next P4 work is #382 (narrowing); #364 waits on #360.** Worth
+   and Dev C to be told. **Dev A's next P4 work is #382 (narrowing); #364 waits on #360** (its
+   code merged 2026-09-30, #387/#394; `0013`/`0014` not live, manual check pending). Worth
    knowing: `/validate`'s _Feasible_ is its pre-solve checks only, so rules that together leave no
    slot (e.g. hours shorter than a session) pass it and fail only at solve — #364's to show.
+
+**The icons pass (#385, owner, 2026-09-30, shaped through Impeccable) is merged**, one PR per
+change so each reverts alone; **`pre-icon-overhaul` tags `main` before it** (`a307be5`). #386 the
+drawn set (refresh, close, plus, search, pencil, view, import, export, feed) and `Button`'s icon
+forms; #388 Accounts' sync/disconnect as marks; #389 a pencil opens **Edit calendar** — colour for
+all, **name for one made in the app** (FR-2 amended, ADR-019); #390 a `+` on the Calendars head and
+an X on each calendar you made; #391 marks before Import/Export/Subscribe; #392 the view mark and a
+down arm on the switcher; #393 Search as a magnifier and New as a large `+` (named `New event`).
+Checked on the web at 320/390/1280 both benches and on the emulator at 1.3×; reaches a phone with
+P4's first build. **Brand marks (item 8) not built — needs the owner's call**: Apple forbids its
+icons without a written licence, Google's product icons need Partner Marketing Hub approval (the
+"G" is only for a spec'd Sign in with Google button), and Microsoft's app icons are not for
+decorative use outside its guidelines. So Google/Outlook/iCloud stay words for now.
 
 **#299: a user cannot remove a mirrored calendar from the app** (owner, 2026-09-27) — #313 closed
 the only path that left one behind; a recurrence is a disconnect bug for `services/api`. Closed.
@@ -413,6 +427,13 @@ entry, or confirmation it's the identical root cause.
 ## Known problems / debt
 
 **Correctness and product gaps**
+
+- **Two `apps/mobile` tests flake under load (2026-09-30).** CI failed #392 once on
+  `settings-screen.test.tsx` › clearing the calendar (`Delete 46 events` not found); its rerun passed,
+  and it passed 3/3 locally. Locally, `synced-calendar.test.tsx` failed once in a full run and
+  passed alone. Both look like the waits `test/setup.ts` raised to 3s (#275) still being short on
+  a loaded runner. **CI does not gate merging** (no branch protection) and a push to `main` runs no
+  CI, so read a PR's checks before `gh pr merge`.
 
 - **~~A provider win is never recorded, so the NFR-9 notice cannot fire (#253)~~ — fixed
   2026-09-23, test-only.** Found on hardware 2026-09-22: `syncOneConnection` pulled before it
