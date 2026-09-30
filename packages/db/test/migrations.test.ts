@@ -428,3 +428,39 @@ describe('provider tombstones and proposed times (0012, #285 and #161)', () => {
     expect(sql).toMatch(/proposed_end_utc > proposed_start_utc/);
   });
 });
+
+describe('schedule jobs and their solutions (0013, #360)', () => {
+  const sql = read('0013_schedule_job.sql').toLowerCase();
+
+  it("creates schedule_job with the solver contract's five statuses, queued by default", () => {
+    expect(sql).toMatch(/create table schedule_job \(/);
+    expect(sql).toMatch(/status\s+text not null default 'queued'/);
+    expect(sql).toMatch(
+      /check \(status in \('queued', 'running', 'succeeded', 'infeasible', 'failed'\)\)/,
+    );
+    expect(sql).toMatch(/spec\s+jsonb not null/);
+  });
+
+  it('owns a job by its creator, defaulting to the caller', () => {
+    expect(sql).toMatch(
+      /created_by\s+uuid not null default auth\.uid\(\) references app_user \(id\) on delete cascade/,
+    );
+  });
+
+  it('ranks solutions from 1, one per rank per job, gone with their job', () => {
+    expect(sql).toMatch(/create table schedule_solution \(/);
+    expect(sql).toMatch(/job_id\s+uuid not null references schedule_job \(id\) on delete cascade/);
+    expect(sql).toMatch(/check \(rank >= 1\)/);
+    expect(sql).toMatch(/unique \(job_id, rank\)/);
+  });
+
+  it('lets a caller read and queue only their own jobs, and write nothing else', () => {
+    expect(sql).toMatch(/alter table schedule_job enable row level security/);
+    expect(sql).toMatch(/alter table schedule_solution enable row level security/);
+    expect(sql).toMatch(
+      /create policy schedule_job_insert_own on schedule_job\s+for insert with check \(created_by = auth\.uid\(\) and status = 'queued'\)/,
+    );
+    expect(sql).not.toMatch(/for (update|delete|all)/);
+    expect(sql).toMatch(/schedule_job\.created_by = auth\.uid\(\)/);
+  });
+});

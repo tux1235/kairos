@@ -14,7 +14,7 @@ info:
     The Kairos platform API (SSD §6.2, owned by Dev B).
     P0 filled in the read-only surface. Event write paths (create/update/delete) land here
     ahead of schedule to unblock Dev A's editor persistence (FR-3) — external calendar
-    connections are still P3, schedule jobs still P4.
+    connections followed in P3, schedule jobs in P4 (#360).
 
 servers:
   - url: http://localhost:3001
@@ -292,6 +292,82 @@ paths:
       responses:
         '204':
           description: Deleted
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /v1/schedule-jobs:
+    get:
+      tags: [schedule-jobs]
+      operationId: listScheduleJobs
+      summary: The caller's schedule jobs, newest first (#360)
+      description: |
+        Without each job's request or solutions; read one job for those.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/ScheduleJob' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+    post:
+      tags: [schedule-jobs]
+      operationId: submitScheduleJob
+      summary: Queue a solve and answer at once (#360, D-1, NFR-4)
+      description: |
+        Stores the request as a `queued` job and answers `202`; a worker in `services/api` runs
+        it against the solver (SSD §6.5) and records the outcome. Poll `GET
+        /v1/schedule-jobs/{id}` to follow it. The body is governed by
+        `packages/contracts/solver.schema.json`, as for `/validate`. The API checks only that it
+        is an object: the solver judges the rest, and a request it rejects ends `infeasible` with
+        the solver's reason in `error`. Run `/validate` first to catch that before submitting.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: 'https://kairos.app/contracts/solver.schema.json#/$defs/SolveRequest'
+      responses:
+        '202':
+          description: Queued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/ScheduleJob' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /v1/schedule-jobs/{id}:
+    get:
+      tags: [schedule-jobs]
+      operationId: getScheduleJob
+      summary: One schedule job, with its request and ranked solutions (#360)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/ScheduleJobDetail' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
@@ -905,3 +981,52 @@ components:
         skipped:
           type: array
           items: { $ref: '#/components/schemas/SkippedIcsEvent' }
+
+    ScheduleJob:
+      description: |
+        A submitted solve (`schedule_job`, migration `0013`; #360). `queued` until the worker
+        picks it up, `running` while the solver works, then `succeeded`, `infeasible` or
+        `failed`.
+      type: object
+      required: [id, status, progress, solver_version, error, created_at, started_at, finished_at]
+      properties:
+        id: { type: string, format: uuid }
+        status:
+          $ref: 'https://kairos.app/contracts/solver.schema.json#/$defs/JobStatus'
+        progress:
+          type: number
+          minimum: 0
+          maximum: 1
+          description: |
+            0 while `queued`, 1 once finished. While `running`, the share of the solver's time
+            budget used so far, never 1: the solver reports no progress of its own, so this is
+            time elapsed, not work done.
+        solver_version:
+          type: [string, 'null']
+          description: The solver release that ran the job (SSD §6.5); null until it answers.
+        error:
+          type: [string, 'null']
+          description: |
+            Why the job is `infeasible` or `failed`, in a sentence fit to show; null otherwise.
+            `infeasible` carries the solver's own reason. `failed` means the solver gave up on
+            time, could not be reached, or the job was interrupted — submitting again is the
+            remedy.
+        created_at: { type: string, format: date-time }
+        started_at: { type: [string, 'null'], format: date-time }
+        finished_at: { type: [string, 'null'], format: date-time }
+
+    ScheduleJobDetail:
+      allOf:
+        - $ref: '#/components/schemas/ScheduleJob'
+        - type: object
+          required: [spec, solutions]
+          properties:
+            spec:
+              $ref: 'https://kairos.app/contracts/solver.schema.json#/$defs/SolveRequest'
+            solutions:
+              description: |
+                Ranked, best first (`rank` 1). Empty unless the job `succeeded`. The solver
+                returns one solution today; do not assume several.
+              type: array
+              items:
+                $ref: 'https://kairos.app/contracts/solver.schema.json#/$defs/Solution'

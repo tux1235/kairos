@@ -1,4 +1,6 @@
 import { buildApp } from './app.js';
+import { createSupabaseScheduleJobStore } from '@kairos/db';
+import { startScheduleWorker } from './schedule-worker.js';
 import { startSyncLoop } from './sync-loop.js';
 
 const port = Number(process.env.PORT ?? 3001);
@@ -47,6 +49,21 @@ if (supabaseUrl && supabaseServiceRoleKey && tokenEncryptionKey) {
   app.log.info(
     'sync loop not started — SUPABASE_URL/SUPABASE_SERVICE_ROLE_KEY/KAIROS_TOKEN_ENCRYPTION_KEY not all set',
   );
+}
+
+// #360's schedule job worker: runs queued solves against the solver, as the service role so it
+// sees every caller's queued jobs. Dev mode (no Supabase) runs a job in-process instead (app.ts).
+if (supabaseUrl && supabaseServiceRoleKey) {
+  startScheduleWorker({
+    store: createSupabaseScheduleJobStore(
+      supabaseUrl,
+      supabaseServiceRoleKey,
+      supabaseServiceRoleKey,
+    ),
+    solverUrl: process.env.KAIROS_SOLVER_URL ?? 'http://127.0.0.1:8000',
+    onError: (err) => app.log.error(err, 'schedule job worker'),
+  });
+  app.log.info('schedule job worker started (2s interval)');
 }
 
 try {

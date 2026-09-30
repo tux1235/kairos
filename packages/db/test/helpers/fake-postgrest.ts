@@ -26,6 +26,8 @@ export interface FakePostgrest {
   exceptions: Row[];
   participants: Row[];
   tombstones: Row[];
+  scheduleJobs: Row[];
+  scheduleSolutions: Row[];
   close(): Promise<void>;
 }
 
@@ -82,6 +84,8 @@ export async function startFakePostgrest(
   const exceptions = seedExceptions.map((row) => ({ ...row }));
   const participants = seedParticipants.map((row) => ({ ...row }));
   const tombstones: Row[] = [];
+  const scheduleJobs: Row[] = [];
+  const scheduleSolutions: Row[] = [];
 
   const ownsCalendar = (calendarId: unknown, sub: string) =>
     calendars.some((row) => row.id === calendarId && row.owner_id === sub);
@@ -139,6 +143,15 @@ export async function startFakePostgrest(
         .map(([key, value]) => [key, /^in\.\((.*)\)$/.exec(value)?.[1]] as const)
         .filter((pair): pair is [string, string] => pair[1] !== undefined)
         .map(([key, list]) => [key, list.split(',').map((v) => v.replace(/^"|"$/g, ''))] as const);
+      // `.lt(col, value)` on an ISO instant — #360's worker finds jobs left `running`.
+      const ltFilters = [...url.searchParams]
+        .map(([key, value]) => [key, /^lt\.(.*)$/.exec(value)?.[1]] as const)
+        .filter((pair): pair is [string, string] => pair[1] !== undefined);
+      // `.order(col, { ascending })` and `.limit(n)` — #360's lists and its oldest-first claim.
+      const order = /^(\w+)\.(asc|desc)/.exec(url.searchParams.get('order') ?? '');
+      const limit = url.searchParams.has('limit')
+        ? Number(url.searchParams.get('limit'))
+        : undefined;
 
       const rows =
         table === 'calendar'
@@ -155,7 +168,11 @@ export async function startFakePostgrest(
                     ? participants
                     : table === 'provider_tombstone'
                       ? tombstones
-                      : events;
+                      : table === 'schedule_job'
+                        ? scheduleJobs
+                        : table === 'schedule_solution'
+                          ? scheduleSolutions
+                          : events;
       // The service role bypasses row ownership entirely — real Postgres RLS grants it that way
       // (`0002_rls_policies.sql`'s policies all key off `auth.uid()`, which service-role calls
       // never carry), and it's exactly what the background sync loop needs to see every user's
@@ -176,27 +193,73 @@ export async function startFakePostgrest(
                     ? participants.filter((row) => ownsEvent(row.event_id, sub ?? ''))
                     : table === 'provider_tombstone'
                       ? tombstones.filter((row) => ownsCalendar(row.calendar_id, sub ?? ''))
-                      : events.filter((row) => ownsCalendar(row.calendar_id, sub ?? ''));
-      const matching = (candidates: Row[]) =>
-        candidates.filter(
+                      : table === 'schedule_job'
+                        ? scheduleJobs.filter((row) => row.created_by === sub)
+                        : table === 'schedule_solution'
+                          ? scheduleSolutions.filter((row) =>
+                              scheduleJobs.some(
+                                (job) => job.id === row.job_id && job.created_by === sub,
+                              ),
+                            )
+                          : events.filter((row) => ownsCalendar(row.calendar_id, sub ?? ''));
+      const matching = (candidates: Row[]) => {
+        const matched = candidates.filter(
           (row) =>
             eqFilters.every(([key, value]) => String(row[key]) === value) &&
             inFilters.every(([key, values]) => values.includes(String(row[key]))) &&
+            ltFilters.every(([key, value]) => String(row[key]) < value) &&
             isFilters.every(([key, value]) =>
               value === 'null'
                 ? row[key] === null || row[key] === undefined
                 : String(row[key]) === value,
             ),
         );
+        if (order) {
+          const [, column, direction] = order;
+          matched.sort(
+            (a, b) =>
+              (String(a[column!]) < String(b[column!]) ? -1 : 1) * (direction === 'desc' ? -1 : 1),
+          );
+        }
+        return limit === undefined ? matched : matched.slice(0, limit);
+      };
 
       if (req.method === 'GET') return respond(200, matching(scoped));
 
       if (req.method === 'POST') {
-        const input = (Array.isArray(body) ? body[0] : body) as Record<string, unknown>;
+        const inputs = (Array.isArray(body) ? body : [body]) as Record<string, unknown>[];
+        const input = inputs[0]!;
         if (table === 'event' && !isServiceRole && !ownsCalendar(input.calendar_id, sub!)) {
           return respond(403, { code: '42501', message: 'row-level security violation' });
         }
         if (table === 'account_connection' && !isServiceRole) input.user_id = sub;
+        // 0013's column defaults and its insert policy: created_by = auth.uid(), status 'queued'.
+        if (table === 'schedule_job') {
+          if (!isServiceRole && input.status !== undefined && input.status !== 'queued') {
+            return respond(403, { code: '42501', message: 'row-level security violation' });
+          }
+          Object.assign(input, {
+            created_by: sub,
+            status: 'queued',
+            solver_version: null,
+            error: null,
+            created_at: new Date(Date.now() + rows.length).toISOString(),
+            started_at: null,
+            finished_at: null,
+            ...input,
+          });
+        }
+        if (table === 'schedule_solution' && !isServiceRole) {
+          return respond(403, { code: '42501', message: 'row-level security violation' });
+        }
+        if (inputs.length > 1) {
+          const created = inputs.map((each, index) => ({
+            id: `generated-${rows.length + index + 1}`,
+            ...each,
+          })) as Row[];
+          rows.push(...created);
+          return respond(201, created);
+        }
         if (table === 'event_exception' && !isServiceRole && !ownsEvent(input.event_id, sub!)) {
           return respond(403, { code: '42501', message: 'row-level security violation' });
         }
@@ -253,6 +316,8 @@ export async function startFakePostgrest(
     exceptions,
     participants,
     tombstones,
+    scheduleJobs,
+    scheduleSolutions,
     close: () => new Promise((resolve, reject) => server.close((e) => (e ? reject(e) : resolve()))),
   };
 }
