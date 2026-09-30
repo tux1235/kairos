@@ -307,7 +307,7 @@ plane like Tags with each reply, and a save that writes only a changed list.
    documented, not changed: `min_gap_between_sessions` ignores `applies_to`.
 1. **#404 is built** (2026-09-30, solver `0.3.0`; no contract change — `weight`'s "relative
    penalty" description already says this): each soft rule's cost is `weight × (its
-   magnitudes ÷ their worst case)`, so a rule costs at most its weight and weights compare
+magnitudes ÷ their worst case)`, so a rule costs at most its weight and weights compare
    across units. `Violation.magnitude` keeps its unit (minutes, sessions); `penalty` is now that
    share, per subject. On #364's job run locally (fixture, Oct 5–19, Mon–Fri 08–18, 60 min
    gap, close together 1 / a day's limit 9 / busiest day 3): before, 118 students had 3 exams
