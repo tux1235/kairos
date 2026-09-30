@@ -28,6 +28,12 @@ export interface CalendarListProps {
   /** The calendar whose pencil was pressed. The caller opens `CalendarEditSheet`. */
   onEdit: (id: string) => void;
   onVisibleChange: (id: string, visible: boolean) => void;
+  /**
+   * The calendars with an X (#385): the ones somebody made (`deletableCalendars`). Absent, or
+   * without an id, a row has none. The caller confirms before anything is deleted.
+   */
+  deletable?: ReadonlySet<string>;
+  onDelete?: (id: string) => void;
 }
 
 /**
@@ -47,6 +53,11 @@ export interface CalendarListProps {
  * name as well as the colour, for a calendar made in the app, and a button reading `Blue` does not
  * say "rename". Every calendar has one: every calendar has a colour to change.
  *
+ * **A calendar somebody made carries an X at the row's end** (#385), in `danger` ink on a ruled
+ * member, which asks before anything goes (`DeleteCalendarSheet`). It replaced `Delete a calendar`
+ * under the list and its choose-then-confirm sheet: the calendar is chosen on itself now. The rows
+ * without one are explained under the list (`keptCalendarsNote`), by the caller.
+ *
  * **Hidden is two channels**: the switch's position and `aria-checked`, and the name going to
  * muted ink, the slack a member takes when it is carrying nothing. The mark keeps its colour —
  * a hidden calendar still has one, and it comes back in it.
@@ -59,7 +70,13 @@ export interface CalendarListProps {
  * is unambiguous and whose controls are not has only moved the problem. Only a repeated name
  * earns it: a line under all ten of an account's calendars answers nothing.
  */
-export function CalendarList({ calendars, onEdit, onVisibleChange }: CalendarListProps) {
+export function CalendarList({
+  calendars,
+  onEdit,
+  onVisibleChange,
+  deletable,
+  onDelete,
+}: CalendarListProps) {
   const colour = useColour();
   const repeated = repeatedNames(calendars);
 
@@ -110,6 +127,14 @@ export function CalendarList({ calendars, onEdit, onVisibleChange }: CalendarLis
               value={calendar.visible}
               onChange={(visible) => onVisibleChange(calendar.id, visible)}
             />
+            {onDelete !== undefined && deletable?.has(calendar.id) === true ? (
+              <Button
+                label={`Delete ${named}`}
+                icon="close"
+                variant="danger"
+                onPress={() => onDelete(calendar.id)}
+              />
+            ) : null}
           </View>
         );
       })}

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * Settings → Calendar's `Delete a calendar` (#239, FR-2), wired to the store.
+ * Settings → Calendar's deleting (#239, FR-2), from each row's X since #385, wired to the store.
  *
  * What is pinned down: only a calendar somebody made is offered, what is not offered is said, and
  * the press that deletes names the count and reaches the store. What the sheet says in each state
@@ -133,16 +133,15 @@ describe('deleting a calendar from Settings (#239)', () => {
     fakeStore.events = [event('e1', TEST.id), event('e2', TEST.id), event('e3', PERSONAL.id)];
     await renderCalendar();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete a calendar' }));
-    await act(async () => {});
-
-    expect(screen.getByRole('radio', { name: 'Calendar, Test' })).toBeTruthy();
-    expect(screen.queryByRole('radio', { name: 'Calendar, Personal' })).toBeNull();
-    expect(screen.queryByRole('radio', { name: 'Calendar, Holidays' })).toBeNull();
+    // #385: an X on the calendar somebody made, and none on the others — which the note explains.
+    expect(screen.queryByRole('button', { name: 'Delete Personal' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete Holidays' })).toBeNull();
     expect(screen.getByText(/Personal is your account’s own calendar, so it stays\./)).toBeTruthy();
     expect(screen.getByText(/leave with it: disconnect it in Accounts\./)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Calendar, Test' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Test' }));
+    await act(async () => {});
+    expect(fakeStore.deleteCalendar).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Delete Test and 2 events' }));
     await act(async () => {});
 
@@ -155,8 +154,20 @@ describe('deleting a calendar from Settings (#239)', () => {
     fakeStore.events = [];
     await renderCalendar();
 
-    expect(screen.queryByRole('button', { name: 'Delete a calendar' })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Delete / })).toBeNull();
     expect(screen.getByText(/Personal is your account’s own calendar, so it stays\./)).toBeTruthy();
+  });
+
+  it('makes a calendar from the + on the Calendars head (#385)', async () => {
+    fakeStore.calendars = [PERSONAL];
+    fakeStore.events = [];
+    await renderCalendar();
+
+    const plus = screen.getByRole('button', { name: 'New calendar' });
+    expect(plus.textContent).toBe('');
+    fireEvent.click(plus);
+    await act(async () => {});
+    expect(screen.getByRole('button', { name: 'Create' })).toBeTruthy();
   });
 });
 
