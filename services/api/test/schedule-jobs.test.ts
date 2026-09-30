@@ -1,0 +1,248 @@
+import { createServer, type Server } from 'node:http';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { createInMemoryScheduleJobStore } from '@kairos/db';
+import { loadFixture, type SolveRequest, type SolveResult } from '@kairos/contracts';
+import { buildApp } from '../src/app.js';
+import {
+  INTERRUPTED_ERROR,
+  SOLVER_UNREACHABLE_ERROR,
+  STALE_RUNNING_MS,
+  runQueuedScheduleJobs,
+} from '../src/schedule-worker.js';
+
+// #360: a job is queued by the API and run by the worker against the solver's SSD §6.5 surface.
+// This double answers POST /solve with an id and GET /solve/{id} with whatever `next` says.
+const request = loadFixture<SolveRequest>('solve-request.valid.json');
+
+let next: Omit<SolveResult, 'job_id'> = {
+  status: 'succeeded',
+  progress: 1,
+  solver_version: '0.2.0',
+  solutions: [
+    {
+      rank: 1,
+      score: 4,
+      assignments: [
+        {
+          session_id: 'exam-maths',
+          start: '2026-09-08T06:00:00.000Z',
+          end: '2026-09-08T08:00:00.000Z',
+        },
+      ],
+      explanation: { violations: [], most_valuable_relaxation: 'None needed.' },
+    },
+  ],
+};
+const received: unknown[] = [];
+
+let solver: Server;
+let solverUrl: string;
+
+beforeAll(async () => {
+  solver = createServer((req, res) => {
+    const chunks: Buffer[] = [];
+    req.on('data', (chunk: Buffer) => chunks.push(chunk));
+    req.on('end', () => {
+      res.writeHead(req.method === 'POST' ? 202 : 200, { 'content-type': 'application/json' });
+      if (req.method === 'POST' && req.url === '/solve') {
+        received.push(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+        return res.end(JSON.stringify({ job_id: 'solver-1', solver_version: '0.2.0' }));
+      }
+      res.end(JSON.stringify({ job_id: 'solver-1', ...next }));
+    });
+  });
+  await new Promise<void>((resolve) => solver.listen(0, '127.0.0.1', resolve));
+  const address = solver.address();
+  if (address === null || typeof address === 'string') throw new Error('no port');
+  solverUrl = `http://127.0.0.1:${address.port}`;
+});
+
+afterAll(async () => {
+  await new Promise((resolve) => solver.close(resolve));
+});
+
+afterEach(() => {
+  received.length = 0;
+});
+
+async function settled(app: ReturnType<typeof buildApp>, id: string) {
+  for (let attempt = 0; attempt < 100; attempt += 1) {
+    const response = await app.inject({ method: 'GET', url: `/v1/schedule-jobs/${id}` });
+    const job = response.json().data;
+    if (job.status !== 'queued' && job.status !== 'running') return job;
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  }
+  throw new Error('job never finished');
+}
+
+describe('POST /v1/schedule-jobs (#360)', () => {
+  it('answers 202 with a queued job, then the job runs to its solutions', async () => {
+    const app = buildApp({ solverUrl });
+    try {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/v1/schedule-jobs',
+        payload: request,
+      });
+      expect(response.statusCode).toBe(202);
+      const queued = response.json().data;
+      expect(queued).toMatchObject({ status: 'queued', progress: 0, solver_version: null });
+
+      const job = await settled(app, queued.id);
+      expect(job).toMatchObject({
+        id: queued.id,
+        status: 'succeeded',
+        progress: 1,
+        solver_version: '0.2.0',
+        error: null,
+        spec: request,
+        solutions: next.solutions,
+      });
+      expect(received).toEqual([request]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('refuses a body that is not a request object', async () => {
+    const app = buildApp({ solverUrl });
+    try {
+      for (const payload of [[request], 'text']) {
+        const response = await app.inject({
+          method: 'POST',
+          url: '/v1/schedule-jobs',
+          headers: { 'content-type': 'application/json' },
+          payload: JSON.stringify(payload),
+        });
+        expect(response.statusCode).toBe(400);
+        expect(response.json().code).toBe('validation_error');
+      }
+    } finally {
+      await app.close();
+    }
+  });
+
+  it("records an infeasible job with the solver's reason and no solutions", async () => {
+    const app = buildApp({ solverUrl });
+    const saved = next;
+    next = {
+      status: 'infeasible',
+      progress: 1,
+      solver_version: '0.2.0',
+      solutions: [],
+      error: 'CP-SAT proved no schedule satisfies every hard constraint.',
+    };
+    try {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/v1/schedule-jobs',
+        payload: request,
+      });
+      const job = await settled(app, response.json().data.id);
+      expect(job).toMatchObject({
+        status: 'infeasible',
+        error: 'CP-SAT proved no schedule satisfies every hard constraint.',
+        solutions: [],
+      });
+    } finally {
+      next = saved;
+      await app.close();
+    }
+  });
+
+  it('fails the job, saying so, when the solver cannot be reached', async () => {
+    // Port 1 is never listening.
+    const app = buildApp({ solverUrl: 'http://127.0.0.1:1' });
+    try {
+      const response = await app.inject({
+        method: 'POST',
+        url: '/v1/schedule-jobs',
+        payload: request,
+      });
+      const job = await settled(app, response.json().data.id);
+      expect(job).toMatchObject({ status: 'failed', error: SOLVER_UNREACHABLE_ERROR });
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('needs a bearer token once Supabase is configured', async () => {
+    const app = buildApp({
+      solverUrl,
+      supabaseUrl: 'http://127.0.0.1:1',
+      supabaseAnonKey: 'anon',
+    });
+    try {
+      for (const [method, url] of [
+        ['POST', '/v1/schedule-jobs'],
+        ['GET', '/v1/schedule-jobs'],
+        ['GET', '/v1/schedule-jobs/00000000-0000-4000-8000-000000000000'],
+      ] as const) {
+        const response = await app.inject({
+          method,
+          url,
+          payload: method === 'POST' ? request : undefined,
+        });
+        expect(response.statusCode, `${method} ${url}`).toBe(401);
+      }
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+describe('GET /v1/schedule-jobs and /v1/schedule-jobs/{id} (#360)', () => {
+  it('lists jobs newest first, without spec or solutions', async () => {
+    const app = buildApp({ solverUrl });
+    try {
+      const first = (
+        await app.inject({ method: 'POST', url: '/v1/schedule-jobs', payload: request })
+      ).json().data;
+      const second = (
+        await app.inject({ method: 'POST', url: '/v1/schedule-jobs', payload: request })
+      ).json().data;
+      await settled(app, second.id);
+      const jobs = (await app.inject({ method: 'GET', url: '/v1/schedule-jobs' })).json().data;
+      expect(jobs.map((job: { id: string }) => job.id)).toEqual([second.id, first.id]);
+      expect(jobs[0]).not.toHaveProperty('spec');
+      expect(jobs[0]).not.toHaveProperty('solutions');
+      expect(jobs[0]).toHaveProperty('progress');
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('answers 404 for no such job, and for an id that is not one', async () => {
+    const app = buildApp({ solverUrl });
+    try {
+      for (const id of ['00000000-0000-4000-8000-000000000000', 'not-a-uuid']) {
+        const response = await app.inject({ method: 'GET', url: `/v1/schedule-jobs/${id}` });
+        expect(response.statusCode, id).toBe(404);
+      }
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+describe('runQueuedScheduleJobs (#360)', () => {
+  it('fails a job a restart left running, and runs what is still queued', async () => {
+    const store = createInMemoryScheduleJobStore();
+    const stale = await store.createJob(request as unknown as Record<string, unknown>);
+    await store.claimNextQueued();
+    const queued = await store.createJob(request as unknown as Record<string, unknown>);
+
+    await runQueuedScheduleJobs(
+      store,
+      solverUrl,
+      undefined,
+      () => Date.now() + STALE_RUNNING_MS + 1,
+    );
+
+    expect(await store.getJob(stale.id)).toMatchObject({
+      status: 'failed',
+      error: INTERRUPTED_ERROR,
+    });
+    expect((await store.getJob(queued.id))?.status).toBe('succeeded');
+  });
+});

@@ -7,6 +7,8 @@ import {
   createSupabaseUserStore,
   createInMemoryConnectionStore,
   createSupabaseConnectionStore,
+  createInMemoryScheduleJobStore,
+  createSupabaseScheduleJobStore,
   seedCalendars,
   seedEvents,
   seedUser,
@@ -15,6 +17,8 @@ import {
   type EventInput,
   type EventPatch,
   type EventStore,
+  type ScheduleJob,
+  type ScheduleJobStore,
   type StoredEvent,
   type UserStore,
 } from '@kairos/db';
@@ -48,6 +52,7 @@ import {
   syncConnection,
   toNewProviderCalendars,
 } from './sync-loop.js';
+import { runQueuedScheduleJobs } from './schedule-worker.js';
 
 export interface BuildOptions {
   /** Base URL of the solver service. Requests are proxied, never re-implemented here. */
@@ -458,6 +463,16 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       accessToken,
       tokenEncryptionKey,
     );
+  }
+
+  const devScheduleJobStore = createInMemoryScheduleJobStore();
+
+  // Same selection rule as storeFor: the caller's own token, so RLS (0013) scopes every read.
+  function scheduleJobStoreFor(request: FastifyRequest): ScheduleJobStore | undefined {
+    if (supabaseUrl === undefined || supabaseAnonKey === undefined) return devScheduleJobStore;
+    const token = bearerToken(request.headers.authorization);
+    if (token === undefined) return undefined;
+    return createSupabaseScheduleJobStore(supabaseUrl, supabaseAnonKey, token);
   }
 
   // `POST /v1/connections/google/start` has the caller's bearer token (an ordinary authenticated
@@ -1343,5 +1358,81 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     }
   });
 
+  // #360: submit, follow and read back a solve. `POST` only queues the job; the worker
+  // (`schedule-worker.ts`, started in `main.ts` with the service role) runs it, so no request
+  // waits on the solver (NFR-4). In dev mode there is no service role, so the in-memory job runs
+  // in this process straight after it is queued.
+  app.post<{ Body: unknown }>('/v1/schedule-jobs', async (request, reply) => {
+    const store = scheduleJobStoreFor(request);
+    if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+    const spec = request.body;
+    // The solver judges the request itself and says why in the job's `error`; the API checks
+    // only that there is a request to store (SSD §6.5, as for `/validate` above).
+    if (typeof spec !== 'object' || spec === null || Array.isArray(spec)) {
+      return reply
+        .code(400)
+        .send(
+          problem('Bad request', 400, 'Body must be a SolveRequest object', 'validation_error'),
+        );
+    }
+
+    let job: ScheduleJob;
+    try {
+      job = await store.createJob(spec as Record<string, unknown>);
+    } catch {
+      return reply.code(502).send(problem('Database unavailable', 502));
+    }
+    if (store === devScheduleJobStore) {
+      void runQueuedScheduleJobs(devScheduleJobStore, solverUrl, (err) =>
+        app.log.error(err, 'schedule job failed to reach the solver'),
+      ).catch((err: unknown) => app.log.error(err, 'schedule job run failed'));
+    }
+    return reply.code(202).send({ data: toPublicJob(job) });
+  });
+
+  app.get('/v1/schedule-jobs', async (request, reply) => {
+    const store = scheduleJobStoreFor(request);
+    if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+    try {
+      return { data: (await store.listJobs()).map((job) => toPublicJob(job)) };
+    } catch {
+      return reply.code(502).send(problem('Database unavailable', 502));
+    }
+  });
+
+  app.get<{ Params: { id: string } }>('/v1/schedule-jobs/:id', async (request, reply) => {
+    const store = scheduleJobStoreFor(request);
+    if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+    // Not a uuid is no such job, rather than Postgres's cast error surfacing as a 502.
+    if (!UUID.test(request.params.id)) return reply.code(404).send(problem('Not found', 404));
+    try {
+      const job = await store.getJob(request.params.id);
+      if (!job) return reply.code(404).send(problem('Not found', 404));
+      return { data: { ...toPublicJob(job), spec: job.spec, solutions: job.solutions } };
+    } catch {
+      return reply.code(502).send(problem('Database unavailable', 502));
+    }
+  });
+
   return app;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** How long a solve is expected to take at most: the solver's own budget for an optimised
+ * answer (NFR-4's 60 s names the ceiling; `MAX_OPTIMIZING_TOTAL_SECONDS` in `services/solver`
+ * is what it runs to). `progress` while running is the share of it used, never 1. */
+const EXPECTED_SOLVE_MS = 20_000;
+
+/** A job as `openapi.yaml`'s `ScheduleJob`: the row, plus `progress`. The solver reports no
+ * progress of its own, so it is 0 while queued, 1 once finished, and elapsed time in between. */
+function toPublicJob(job: ScheduleJob, now = Date.now()): ScheduleJob & { progress: number } {
+  const { id, status, solver_version, error, created_at, started_at, finished_at } = job;
+  const progress =
+    status === 'queued'
+      ? 0
+      : status === 'running'
+        ? Math.min(0.95, (now - Date.parse(started_at ?? created_at)) / EXPECTED_SOLVE_MS)
+        : 1;
+  return { id, status, progress, solver_version, error, created_at, started_at, finished_at };
 }

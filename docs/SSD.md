@@ -289,7 +289,7 @@ Simplified; the authoritative schema lives in `packages/db/migrations`. **Times 
 | `group` | `id, name, org_id, join_policy` | A school, club or team. |
 | `membership` | `group_id, user_id, role, attributes (jsonb)` | `attributes` hold subject choices, qualifications, cohort. |
 | `resource` | `id, group_id, name, capacity, availability_calendar_id` | Rooms, pitches, equipment. |
-| `schedule_job` | `id, group_id, status, spec (jsonb), created_by, solver_version` | The full CSP definition. |
+| `schedule_job` | `id, group_id, status, spec (jsonb), created_by, solver_version` | The full CSP definition. *(Amended 2026-09-30, #360: the table is also the job queue (§6.2) — a worker in the API claims `queued` rows; it adds `error` and `created_at`/`started_at`/`finished_at`, and `group_id` arrives with `group`.)* |
 | `availability_response` | `id, job_id, respondent_token, respondent_label, slots (bitmap), expires_at` | Account-free responses; auto-expiring per NFR-5. |
 | `schedule_solution` | `id, job_id, rank, assignments (jsonb), score, explanation (jsonb)` | Multiple candidates per job. |
 | `published_schedule` | `id, solution_id, ics_feed_token, version, published_at` | Backs the subscribable ICS feed (D-3). |
