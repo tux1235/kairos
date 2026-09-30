@@ -1385,7 +1385,8 @@ people across 25 sessions`). What is wrong in it is said in words, `2 to fix`, i
   it described the job as it was.
 - **`SessionSheet`'s window is one day and the hours on it**, set on the docked plane with the
   editor's own `Disclosure` and `PickerPlane`. Minutes and seats are a `TextField` of kind
-  `number`.
+  `number`, which takes digits only: anything else is dropped as it is typed, since a hardware
+  keyboard, a paste or the web can type what the number pad cannot (owner, 2026-09-30).
 - **Rules (`RuleList`, #363) list every rule, each turned on in place** (owner, through Impeccable
   `shape`, 2026-09-30). A job holds each rule once, except opening hours (#382), so the set is
   fixed and short, and listing it teaches what the solver can do. Two groups under tracked-caps

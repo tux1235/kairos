@@ -129,7 +129,8 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    nothing is refused before sending; the gap says it covers everyone. People are kept by name
    and keyed at build. Checked on the web at 390/1280 both benches; on the emulator against
    Railway, Hall A + Lab with hours on Hall A only was _Feasible_, and an empty second set was
-   refused. Blocked: **#364**
+   refused. Number fields (minutes, seats, gap, at most) now drop anything not a digit as typed
+   (owner, 2026-09-30); checked on the emulator, `9a0` reads `90`. Blocked: **#364**
    solution comparison view (on Dev B's #360, submit/status/solutions). **Publishing (#365) is P5
    work** (ADR-018, owner, 2026-09-29): P4's client flow ends at #364, where the coordinator
    judges a solution usable; publishing builds on Dev B's P5 `published_schedule` and feed. Dev B
