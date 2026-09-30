@@ -60,11 +60,20 @@ function queryFor(text: string) {
 }
 
 describe('getting there from the board', () => {
-  it('offers Search in the title row, as a word rather than a glyph', async () => {
+  it('offers Search in the title row as a magnifier, named Search to a reader (#385)', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
 
     const search = screen.getByRole('button', { name: 'Search' });
-    expect(search.textContent).toBe('Search');
+    expect(search.textContent).toBe('');
+    expect(search.querySelector('[aria-hidden="true"]')).not.toBeNull();
+  });
+
+  it('offers New as a large + on the loaded plate, named New event (#385)', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+
+    const create = screen.getByRole('button', { name: 'New event' });
+    expect(create.textContent).toBe('');
+    expect(Number.parseInt(getComputedStyle(create).minHeight, 10)).toBe(52);
   });
 
   it('goes to the search screen when it is pressed', async () => {
@@ -80,7 +89,7 @@ describe('getting there from the board', () => {
     // The row that was already full stays as it was: the segmented control and three pager
     // members. Search joined the title row, which held one control.
     expect(screen.getByRole('button', { name: 'Today' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'New' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'New event' })).toBeTruthy();
   });
 });
 

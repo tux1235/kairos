@@ -599,7 +599,7 @@ describe('the board header on a small phone', () => {
 
     // Nothing is dropped or collapsed at the small end — the row rewraps, it does not thin out.
     // The two arrows are reached by name, which is the only thing a reader has of them.
-    for (const name of ['New', 'Today', /^Previous /, /^Next /]) {
+    for (const name of ['New event', 'Search', 'Today', /^Previous /, /^Next /]) {
       expect(screen.getByRole('button', { name })).toBeTruthy();
     }
     expect(shownDayKeys()).toHaveLength(7);
@@ -652,7 +652,7 @@ describe('the settings the board reads (FR-15)', () => {
       ...DEFAULT_SETTINGS,
       workingHours: { startHour: 7, endHour: 15 },
     });
-    press('New');
+    press('New event');
 
     expect(screen.getByRole('button', { name: /^Start time, / }).textContent).toBe('07:00');
   });

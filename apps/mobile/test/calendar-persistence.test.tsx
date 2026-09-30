@@ -72,7 +72,7 @@ describe('across a relaunch', () => {
    */
   it('stores only what the person made on a fresh device', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
-    press('New');
+    press('New event');
     fireEvent.change(titleInput(), { target: { value: 'Dentist' } });
     press('Save');
 
@@ -82,7 +82,7 @@ describe('across a relaunch', () => {
 
   it('keeps an event that was created', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
-    press('New');
+    press('New event');
     fireEvent.change(titleInput(), { target: { value: 'Dentist' } });
     press('Save');
 
@@ -153,12 +153,12 @@ describe('across a relaunch', () => {
    */
   it('does not mint an id a stored event already has', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
-    press('New');
+    press('New event');
     fireEvent.change(titleInput(), { target: { value: 'First' } });
     press('Save');
 
     await relaunch();
-    press('New');
+    press('New event');
     fireEvent.change(titleInput(), { target: { value: 'Second' } });
     press('Save');
 
