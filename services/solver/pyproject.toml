@@ -1,6 +1,6 @@
 [project]
 name = "kairos-solver"
-version = "0.2.0"
+version = "0.3.0"
 description = "Kairos scheduling service (SSD §6.5). CP-SAT model over the five hard constraints (#306); soft constraints and ranked solutions are a follow-up."
 requires-python = ">=3.11"
 dependencies = [

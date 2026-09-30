@@ -10,6 +10,8 @@ would have no reason to land on that exact value.
 
 from __future__ import annotations
 
+import pytest
+
 from app.solve import solve
 
 HORIZON_4H = {
@@ -52,7 +54,7 @@ def test_minimise_span_pulls_every_session_into_the_tightest_possible_window() -
     assert result["status"] == "succeeded", result.get("error")
     violation = _violation(result, "minimise_span")
     assert violation["magnitude"] == 60  # the true minimum: both sessions occupy the same 60min
-    assert violation["penalty"] == 60
+    assert violation["penalty"] == pytest.approx(60 / 240)  # weight 1 × 60 of a possible 240 min
     assert "subject_id" not in violation
 
 
@@ -78,7 +80,7 @@ def test_compactness_keeps_one_participants_own_sessions_close_together() -> Non
     assert result["status"] == "succeeded", result.get("error")
     violation = _violation(result, "compactness", "p1")
     assert violation["magnitude"] == 90
-    assert violation["penalty"] == 90
+    assert violation["penalty"] == pytest.approx(90 / 240)  # weight 1 × 90 of a possible 240 min
 
 
 def test_fair_load_spreads_sessions_across_days_instead_of_stacking_one_day() -> None:
@@ -101,7 +103,7 @@ def test_fair_load_spreads_sessions_across_days_instead_of_stacking_one_day() ->
     assert result["status"] == "succeeded", result.get("error")
     violation = _violation(result, "fair_load", "p1")
     assert violation["magnitude"] == 1  # peak sessions in any one day: one-per-day is achievable
-    assert violation["penalty"] == 1
+    assert violation["penalty"] == pytest.approx(1 / 3)  # weight 1 × a peak of 1 of a possible 3
 
 
 def test_max_sessions_per_day_reports_the_unavoidable_overage() -> None:
@@ -133,7 +135,7 @@ def test_max_sessions_per_day_reports_the_unavoidable_overage() -> None:
     assert result["status"] == "succeeded", result.get("error")
     violation = _violation(result, "max_sessions_per_day", "p1")
     assert violation["magnitude"] == 1
-    assert violation["penalty"] == 2  # weight 2 * magnitude 1
+    assert violation["penalty"] == 1  # weight 2 × 1 over of a possible 2 (all three on one day)
 
 
 def test_preferred_time_of_day_reports_an_unavoidable_avoid_violation() -> None:
@@ -168,7 +170,7 @@ def test_preferred_time_of_day_reports_an_unavoidable_avoid_violation() -> None:
     assert result["status"] == "succeeded", result.get("error")
     violation = _violation(result, "preferred_time_of_day", "p1")
     assert violation["magnitude"] == 1  # one avoid-window violated
-    assert violation["penalty"] == 3  # weight 3 * magnitude 1
+    assert violation["penalty"] == 3  # weight 3 × 1 of a possible 1 avoided window
 
 
 def test_preferred_time_of_day_avoids_the_window_when_a_free_slot_exists() -> None:

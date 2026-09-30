@@ -18,7 +18,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 SOLVER_SCHEMA_PATH = REPO_ROOT / "packages" / "contracts" / "solver.schema.json"
 FIXTURES_DIR = REPO_ROOT / "packages" / "contracts" / "fixtures"
 
-SERVICE_VERSION = "0.2.0"
+SERVICE_VERSION = "0.3.0"
 
 
 @lru_cache(maxsize=1)
