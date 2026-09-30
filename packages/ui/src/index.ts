@@ -70,3 +70,4 @@ export * from './calendar/EventPicker';
 export * from './schedule/schedule-labels';
 export * from './schedule/SessionSheet';
 export * from './schedule/RoomSheet';
+export * from './schedule/RuleList';

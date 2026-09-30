@@ -15,8 +15,12 @@
  * `subject_id` has to lead back to exactly one row. Sessions and rooms carry the draft's own keys;
  * people are pasted per session (`parseNames`) and keyed by `rosterOf`.
  *
- * No constraints are declared. The solver always keeps people and rooms from being double-booked
- * and sessions inside their windows; the rest is the constraint editor's (#363).
+ * **Rules are the constraint editor's (#363)**, each type at most once and each over the whole
+ * job: no `applies_to` yet. The solver keeps people and rooms from being double-booked and
+ * sessions inside their windows whether asked or not, so `no_double_booking` and `session_window`
+ * are never sent — there is nothing to switch. `preferred_time_of_day` reads people's preferences,
+ * which the wizard does not collect, so it is not offered. A preference's weight is a priority,
+ * not a number anyone types (`PRIORITY_WEIGHT`).
  */
 import {
   civilAt,
@@ -29,9 +33,12 @@ import {
 import type {
   Conflict,
   ConflictCode,
+  HardConstraint,
   Session,
+  SoftConstraint,
   SolveRequest,
   ValidateResult,
+  Weekday,
 } from '@kairos/contracts';
 import { apiFetch } from './auth/api';
 
@@ -54,6 +61,28 @@ export interface RoomDraft {
   capacity: number;
 }
 
+export type Priority = 'low' | 'medium' | 'high';
+
+/**
+ * A preference's weight in the solver's objective. Only the ratios mean anything, and each step is
+ * three times the one below, so one `high` outweighs two `medium`s.
+ */
+export const PRIORITY_WEIGHT: Readonly<Record<Priority, number>> = { low: 1, medium: 3, high: 9 };
+
+export const WEEK: readonly Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
+
+/** One rule of the job. Its `type` is its key: a job holds each type at most once. */
+export type RuleDraft =
+  /** Rooms are open only inside [start, end) on `days`; `HH:MM` in the job's zone. */
+  | { type: 'opening_hours'; days: Weekday[]; start: string; end: string }
+  | { type: 'min_gap_between_sessions'; minutes: number }
+  /** A room may hold several sessions at once, up to its seats. */
+  | { type: 'resource_capacity' }
+  | { type: 'max_sessions_per_day'; max: number; priority: Priority }
+  | { type: 'compactness' | 'fair_load' | 'minimise_span'; priority: Priority };
+
+export type RuleType = RuleDraft['type'];
+
 export interface JobDraft {
   /** IANA zone every date and time in the draft is read in. */
   timeZone: string;
@@ -63,6 +92,7 @@ export interface JobDraft {
   lastDay: string;
   sessions: SessionDraft[];
   rooms: RoomDraft[];
+  rules: RuleDraft[];
 }
 
 function tidy(name: string): string {
@@ -112,7 +142,7 @@ export function rosterOf(draft: JobDraft): RosterEntry[] {
 }
 
 /** Where the wizard shows something: one of its steps, or the job as a whole. */
-export type WizardStep = 'when' | 'sessions' | 'people' | 'rooms' | 'job';
+export type WizardStep = 'when' | 'sessions' | 'people' | 'rooms' | 'rules' | 'job';
 
 /** A draft field the contract cannot carry as it stands. `key` names the row, when there is one. */
 export interface DraftProblem {
@@ -176,6 +206,60 @@ function positiveInteger(value: number): boolean {
   return Number.isInteger(value) && value > 0;
 }
 
+function wholeNumber(value: number): boolean {
+  return Number.isInteger(value) && value >= 0;
+}
+
+const CLOCK_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
+
+/**
+ * The rules as the contract carries them, or what it would reject. An `opening_hours` whose end is
+ * not after its start is one: the schema cannot compare the two, so `/validate` reports it as
+ * Kairos's own `schema_invalid`, which would blame us for the coordinator's hours.
+ */
+function buildRules(rules: RuleDraft[], problems: DraftProblem[]) {
+  const hard: HardConstraint[] = [];
+  const soft: SoftConstraint[] = [];
+  const problem = (rule: RuleDraft, field: string) =>
+    problems.push({ step: 'rules', key: rule.type, field });
+  for (const rule of rules) {
+    switch (rule.type) {
+      case 'opening_hours':
+        if (!CLOCK_TIME.test(rule.start) || !CLOCK_TIME.test(rule.end) || rule.end <= rule.start) {
+          problem(rule, 'hours');
+        }
+        if (rule.days.length === 0) problem(rule, 'days');
+        hard.push({
+          type: rule.type,
+          params: {
+            days: WEEK.filter((day) => rule.days.includes(day)),
+            start: rule.start,
+            end: rule.end,
+          },
+        });
+        break;
+      case 'min_gap_between_sessions':
+        if (!wholeNumber(rule.minutes)) problem(rule, 'minutes');
+        hard.push({ type: rule.type, params: { min_gap_min: rule.minutes } });
+        break;
+      case 'resource_capacity':
+        hard.push({ type: rule.type });
+        break;
+      case 'max_sessions_per_day':
+        if (!wholeNumber(rule.max)) problem(rule, 'max');
+        soft.push({
+          type: rule.type,
+          weight: PRIORITY_WEIGHT[rule.priority],
+          params: { max: rule.max },
+        });
+        break;
+      default:
+        soft.push({ type: rule.type, weight: PRIORITY_WEIGHT[rule.priority] });
+    }
+  }
+  return { hard, soft };
+}
+
 function instant(fields: ZonedFields, timeZone: string): string {
   return new Date(zonedToInstant(fields, timeZone)).toISOString();
 }
@@ -229,6 +313,8 @@ export function buildSolveRequest(draft: JobDraft): BuildResult {
     }
   }
 
+  const { hard, soft } = buildRules(draft.rules, problems);
+
   if (problems.length > 0 || firstDay === undefined || lastDay === undefined) {
     return { ok: false, problems };
   }
@@ -249,6 +335,8 @@ export function buildSolveRequest(draft: JobDraft): BuildResult {
         class: room.kind.trim(),
         capacity: room.capacity,
       })),
+      ...(hard.length > 0 && { hard }),
+      ...(soft.length > 0 && { soft }),
       // The solver reads `objective` but does not act on it yet (Dev C's follow-up to #320), so
       // the wizard offers no choice that would change nothing.
       objective: 'balanced',

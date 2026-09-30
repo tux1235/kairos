@@ -11,6 +11,9 @@
  * down, behind a roster nobody needs to read to press it — so it is pinned, beside one sentence
  * saying what the last check found, and People, the longest and the only derived section, is last.
  *
+ * **Rules (#363) sit between Rooms and People**: they act on the sessions and rooms above them.
+ * Every rule is listed and turned on in place (`RuleList`); what a rule cannot send is marked on it.
+ *
  * **People are pasted per session**, the way a school holds them — a list per subject — and the
  * People section is the roster that paste reads as, once each. It is where a misspelt name shows
  * up as a second person; nothing here guesses that two spellings are one.
@@ -30,18 +33,30 @@ import {
   Disclosure,
   Field,
   LinkList,
+  RULES_OFF,
   RoomSheet,
+  RuleList,
   SessionSheet,
   Text,
   civilDayLabel,
+  rulesOn,
   spacing,
   timeOfDayLabel,
   useColour,
 } from '@kairos/ui';
-import type { CivilDate, RoomSheetValue, SessionSheetValue, TimeOfDay } from '@kairos/ui';
+import type {
+  CivilDate,
+  RoomSheetValue,
+  RuleListValue,
+  RuleName,
+  RulePriority,
+  SessionSheetValue,
+  TimeOfDay,
+} from '@kairos/ui';
 import { civilAt, civilDayNumber, civilKey, instantToZoned } from '@kairos/core';
-import type { ConflictCode } from '@kairos/contracts';
+import type { ConflictCode, Weekday } from '@kairos/contracts';
 import { useAuth } from '../src/auth/session';
+import { useSettings } from '../src/calendar-settings';
 import { useHomeTimeZone } from '../src/home-time-zone';
 import {
   buildSolveRequest,
@@ -51,6 +66,8 @@ import {
   validateJob,
   type DraftProblem,
   type JobDraft,
+  type Priority,
+  type RuleDraft,
   type WizardStep,
 } from '../src/schedule-job';
 import { SettingsPage, settingsStyles } from '../src/settings-page';
@@ -60,6 +77,7 @@ interface JobState {
   lastDay: CivilDate;
   sessions: { key: string; value: SessionSheetValue }[];
   rooms: { key: string; value: RoomSheetValue }[];
+  rules: RuleListValue;
 }
 
 /** Something to fix, on the step and row it belongs to, in words. */
@@ -90,7 +108,7 @@ const NEW_SESSION: SessionSheetValue = {
 };
 const NEW_ROOM: RoomSheetValue = { name: '', kind: '', seats: '' };
 
-const STEP_ORDER: readonly WizardStep[] = ['when', 'sessions', 'rooms', 'people', 'job'];
+const STEP_ORDER: readonly WizardStep[] = ['when', 'sessions', 'rooms', 'rules', 'people', 'job'];
 
 function problemSentence(problem: DraftProblem): string {
   switch (problem.field) {
@@ -102,6 +120,14 @@ function problemSentence(problem: DraftProblem): string {
       return 'Say what kind of room this is.';
     case 'capacity':
       return 'Give it at least one seat.';
+    case 'hours':
+      return 'Closing time must be after opening time.';
+    case 'days':
+      return 'Choose at least one day.';
+    case 'minutes':
+      return 'Give it in whole minutes.';
+    case 'max':
+      return 'Give a whole number.';
     default:
       // A zone, a day or a window time the wheels could not have produced.
       return 'This can’t be read. Set it again.';
@@ -122,8 +148,48 @@ function pad(value: number): string {
   return String(value).padStart(2, '0');
 }
 
+function clock(time: TimeOfDay): string {
+  return `${pad(time.hour)}:${pad(time.minute)}`;
+}
+
 function naiveLocal(day: CivilDate, time: TimeOfDay): string {
-  return `${civilKey(day.year, day.month, day.day)}T${pad(time.hour)}:${pad(time.minute)}`;
+  return `${civilKey(day.year, day.month, day.day)}T${clock(time)}`;
+}
+
+/** Counted from Sunday, as `RuleList` and `Date` count them. */
+const WEEKDAY: readonly Weekday[] = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
+
+/** A blank field is not zero: an empty gap would otherwise send no gap without a word. */
+function typedNumber(value: string): number {
+  return value.trim() === '' ? Number.NaN : Number(value);
+}
+
+function toRules(rules: RuleListValue): RuleDraft[] {
+  const drafts: RuleDraft[] = [];
+  if (rules.openingHours !== null) {
+    drafts.push({
+      type: 'opening_hours',
+      days: rules.openingHours.days.map((day) => WEEKDAY[day]!),
+      start: clock(rules.openingHours.from),
+      end: clock(rules.openingHours.to),
+    });
+  }
+  if (rules.gapMinutes !== null) {
+    drafts.push({ type: 'min_gap_between_sessions', minutes: typedNumber(rules.gapMinutes) });
+  }
+  if (rules.shareRooms) drafts.push({ type: 'resource_capacity' });
+  const on = (priority: RulePriority): priority is Priority => priority !== 'off';
+  if (on(rules.closeTogether)) drafts.push({ type: 'compactness', priority: rules.closeTogether });
+  if (on(rules.perDay)) {
+    drafts.push({
+      type: 'max_sessions_per_day',
+      max: typedNumber(rules.perDayMax),
+      priority: rules.perDay,
+    });
+  }
+  if (on(rules.evenLoad)) drafts.push({ type: 'fair_load', priority: rules.evenLoad });
+  if (on(rules.shortSpan)) drafts.push({ type: 'minimise_span', priority: rules.shortSpan });
+  return drafts;
 }
 
 function toDraft(job: JobState, timeZone: string): JobDraft {
@@ -151,6 +217,7 @@ function toDraft(job: JobState, timeZone: string): JobDraft {
       kind: value.kind,
       capacity: value.seats.trim() === '' ? 0 : Number(value.seats),
     })),
+    rules: toRules(job.rules),
   };
 }
 
@@ -190,10 +257,17 @@ export default function ScheduleScreen() {
   const insets = useSafeAreaInsets();
   const auth = useAuth();
   const timeZone = useHomeTimeZone();
+  const { weekStartsOn } = useSettings();
 
   const [job, setJob] = useState<JobState>(() => {
     const first = today(timeZone);
-    return { firstDay: first, lastDay: addDays(first, 4), sessions: [], rooms: [] };
+    return {
+      firstDay: first,
+      lastDay: addDays(first, 4),
+      sessions: [],
+      rooms: [],
+      rules: RULES_OFF,
+    };
   });
   const [outcome, setOutcome] = useState<Outcome>({ kind: 'idle' });
   const [picking, setPicking] = useState<'first' | 'last' | null>(null);
@@ -493,6 +567,22 @@ export default function ScheduleScreen() {
             onPress={() => setRoom({ key: null, value: NEW_ROOM })}
           />
         </View>
+      </View>
+
+      <View style={[settingsStyles.group, { borderTopColor: colour.border }]} {...section('rules')}>
+        <SectionHead
+          title="Rules"
+          reading={rulesOn(job.rules) > 0 ? `${rulesOn(job.rules)} on` : undefined}
+          count={marksOn('rules').length}
+        />
+        <RuleList
+          value={job.rules}
+          onChange={(rules) => edit((it) => ({ ...it, rules }))}
+          problems={Object.fromEntries(
+            marksOn('rules').map((mark) => [mark.key as RuleName, mark.sentence]),
+          )}
+          weekStartsOn={weekStartsOn}
+        />
       </View>
 
       <View

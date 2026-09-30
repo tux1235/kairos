@@ -232,6 +232,49 @@ describe('the Schedule tab', () => {
     await waitFor(() => expect(screen.getByText(/^Feasible/)).toBeTruthy());
   });
 
+  it('sends the issue’s rules: rooms open Mon–Fri 08:00–16:00, an hour between sessions', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    fireEvent.click(screen.getByRole('switch', { name: 'Rooms open only at set hours' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'A gap between a person’s sessions' }));
+    type('Gap in minutes', '60');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Limit each person’s sessions a day, priority Off' }),
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'High' }));
+    expect(screen.getByText('3 on')).toBeTruthy();
+
+    fireEvent.click(checkButton());
+    await screen.findByText(/^Feasible/);
+    const [request] = server.sent;
+    expect(request!.hard).toEqual([
+      {
+        type: 'opening_hours',
+        params: { days: ['mon', 'tue', 'wed', 'thu', 'fri'], start: '08:00', end: '16:00' },
+      },
+      { type: 'min_gap_between_sessions', params: { min_gap_min: 60 } },
+    ]);
+    expect(request!.soft).toEqual([
+      { type: 'max_sessions_per_day', weight: 9, params: { max: 1 } },
+    ]);
+  });
+
+  it('marks a rule that cannot be sent on the rule, without asking the server', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    fireEvent.click(screen.getByRole('switch', { name: 'A gap between a person’s sessions' }));
+    type('Gap in minutes', '');
+    fireEvent.click(checkButton());
+
+    expect(await screen.findByText('1 to fix before it can be checked.')).toBeTruthy();
+    expect(
+      screen.getByRole('switch', {
+        name: 'A gap between a person’s sessions, Give it in whole minutes.',
+      }),
+    ).toBeTruthy();
+    expect(server.sent).toHaveLength(0);
+  });
+
   it('edits and deletes a session from its row', async () => {
     await renderSchedule();
     buildSmallJob();
