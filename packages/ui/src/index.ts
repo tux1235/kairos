@@ -69,5 +69,6 @@ export * from './calendar/EventEditor';
 export * from './calendar/EventPicker';
 export * from './schedule/schedule-labels';
 export * from './schedule/SessionSheet';
+export * from './schedule/CoverSheet';
 export * from './schedule/RoomSheet';
 export * from './schedule/RuleList';

@@ -120,14 +120,20 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    High (weights 1 / 3 / 9, `PRIORITY_WEIGHT`). **By owner decision, and against the issue's
    literal AC:** `no_double_booking` and `session_window` are a closing sentence, not switches (the
    solver keeps both unasked); `preferred_time_of_day` is not offered (nothing to act on until
-   people's preferences exist — **#383**, P5); no rule is narrowed (`applies_to`) — **#382**.
+   people's preferences exist — **#383**, P5).
    Checked on the web at 390/1280 on both benches and on the emulator at 1.3×; the issue's manual
    check (Mon–Fri 08:00–16:00 + a 60-min gap) was _Feasible_ against Railway, and again with two
-   preferences on. Blocked: **#364**
+   preferences on. **#382 is built** (2026-09-30, shaped through Impeccable with the owner): a
+   rule on gains a Covers row (rooms, people or sessions, the kind the solver reads for it) opening
+   `CoverSheet`; only opening hours repeat, as sets (`+ Hours for other rooms`); a rule covering
+   nothing is refused before sending; the gap says it covers everyone. People are kept by name
+   and keyed at build. Checked on the web at 390/1280 both benches; on the emulator against
+   Railway, Hall A + Lab with hours on Hall A only was _Feasible_, and an empty second set was
+   refused. Blocked: **#364**
    solution comparison view (on Dev B's #360, submit/status/solutions). **Publishing (#365) is P5
    work** (ADR-018, owner, 2026-09-29): P4's client flow ends at #364, where the coordinator
    judges a solution usable; publishing builds on Dev B's P5 `published_schedule` and feed. Dev B
-   and Dev C to be told. **Dev A's next P4 work is #382 (narrowing); #364 waits on #360** (its
+   and Dev C to be told. **Dev A's next P4 work is #364, which waits on #360** (its
    code merged 2026-09-30, #387/#394; `0013`/`0014` not live, manual check pending). Worth
    knowing: `/validate`'s _Feasible_ is its pre-solve checks only, so rules that together leave no
    slot (e.g. hours shorter than a session) pass it and fail only at solve — #364's to show.

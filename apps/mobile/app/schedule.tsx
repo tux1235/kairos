@@ -13,6 +13,7 @@
  *
  * **Rules (#363) sit between Rooms and People**: they act on the sessions and rooms above them.
  * Every rule is listed and turned on in place (`RuleList`); what a rule cannot send is marked on it.
+ * What a rule covers (#382) is chosen on `CoverSheet`, from the job's own rooms, people and sessions.
  *
  * **People are pasted per session**, the way a school holds them — a list per subject — and the
  * People section is the roster that paste reads as, once each. It is where a misspelt name shows
@@ -29,6 +30,8 @@ import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
   Button,
+  COVER_KIND,
+  CoverSheet,
   DateWheel,
   Disclosure,
   Field,
@@ -39,16 +42,22 @@ import {
   SessionSheet,
   Text,
   civilDayLabel,
+  coverOf,
+  coverSentence,
   rulesOn,
   spacing,
   timeOfDayLabel,
   useColour,
+  withCover,
 } from '@kairos/ui';
 import type {
   CivilDate,
+  Cover,
+  CoverItem,
+  CoverKind,
+  CoverTarget,
   RoomSheetValue,
   RuleListValue,
-  RuleName,
   RulePriority,
   SessionSheetValue,
   TimeOfDay,
@@ -61,6 +70,7 @@ import { useHomeTimeZone } from '../src/home-time-zone';
 import {
   buildSolveRequest,
   parseNames,
+  personOf,
   placeConflicts,
   rosterOf,
   validateJob,
@@ -110,7 +120,17 @@ const NEW_ROOM: RoomSheetValue = { name: '', kind: '', seats: '' };
 
 const STEP_ORDER: readonly WizardStep[] = ['when', 'sessions', 'rooms', 'rules', 'people', 'job'];
 
+/** A rule narrowed to nothing (#382), which the solver would read as everything. */
+const COVERS_NOTHING: Record<CoverKind, string> = {
+  rooms: 'Choose at least one room, or all rooms.',
+  people: 'Choose at least one person, or everyone.',
+  sessions: 'Choose at least one session, or all sessions.',
+};
+
 function problemSentence(problem: DraftProblem): string {
+  if (problem.step === 'rules' && problem.field in COVERS_NOTHING) {
+    return COVERS_NOTHING[problem.field as CoverKind];
+  }
   switch (problem.field) {
     case 'sessions':
       return 'Add at least one session.';
@@ -164,31 +184,59 @@ function typedNumber(value: string): number {
   return value.trim() === '' ? Number.NaN : Number(value);
 }
 
+/** A cover as the draft carries it (#382): absent for all of its kind, or the chosen keys. */
+function covered<K extends string>(field: K, cover: Cover | undefined) {
+  return cover == null ? {} : ({ [field]: [...cover] } as Record<K, string[]>);
+}
+
 function toRules(rules: RuleListValue): RuleDraft[] {
   const drafts: RuleDraft[] = [];
-  if (rules.openingHours !== null) {
+  const { covers } = rules;
+  for (const set of rules.openingHours) {
     drafts.push({
       type: 'opening_hours',
-      days: rules.openingHours.days.map((day) => WEEKDAY[day]!),
-      start: clock(rules.openingHours.from),
-      end: clock(rules.openingHours.to),
+      days: set.days.map((day) => WEEKDAY[day]!),
+      start: clock(set.from),
+      end: clock(set.to),
+      ...covered('rooms', set.rooms),
     });
   }
   if (rules.gapMinutes !== null) {
     drafts.push({ type: 'min_gap_between_sessions', minutes: typedNumber(rules.gapMinutes) });
   }
-  if (rules.shareRooms) drafts.push({ type: 'resource_capacity' });
+  if (rules.shareRooms) {
+    drafts.push({ type: 'resource_capacity', ...covered('rooms', covers.resource_capacity) });
+  }
   const on = (priority: RulePriority): priority is Priority => priority !== 'off';
-  if (on(rules.closeTogether)) drafts.push({ type: 'compactness', priority: rules.closeTogether });
+  if (on(rules.closeTogether)) {
+    drafts.push({
+      type: 'compactness',
+      priority: rules.closeTogether,
+      ...covered('people', covers.compactness),
+    });
+  }
   if (on(rules.perDay)) {
     drafts.push({
       type: 'max_sessions_per_day',
       max: typedNumber(rules.perDayMax),
       priority: rules.perDay,
+      ...covered('people', covers.max_sessions_per_day),
     });
   }
-  if (on(rules.evenLoad)) drafts.push({ type: 'fair_load', priority: rules.evenLoad });
-  if (on(rules.shortSpan)) drafts.push({ type: 'minimise_span', priority: rules.shortSpan });
+  if (on(rules.evenLoad)) {
+    drafts.push({
+      type: 'fair_load',
+      priority: rules.evenLoad,
+      ...covered('people', covers.fair_load),
+    });
+  }
+  if (on(rules.shortSpan)) {
+    drafts.push({
+      type: 'minimise_span',
+      priority: rules.shortSpan,
+      ...covered('sessions', covers.minimise_span),
+    });
+  }
   return drafts;
 }
 
@@ -273,6 +321,7 @@ export default function ScheduleScreen() {
   const [picking, setPicking] = useState<'first' | 'last' | null>(null);
   const [session, setSession] = useState<Editing<SessionSheetValue>>(null);
   const [room, setRoom] = useState<Editing<RoomSheetValue>>(null);
+  const [covering, setCovering] = useState<CoverTarget | null>(null);
 
   const nextKey = useRef(0);
   const newKey = (prefix: string) => `${prefix}${++nextKey.current}`;
@@ -283,6 +332,27 @@ export default function ScheduleScreen() {
 
   const draft = useMemo(() => toDraft(job, timeZone), [job, timeZone]);
   const roster = useMemo(() => rosterOf(draft), [draft]);
+  // What a rule can cover (#382). A person is kept by name, since their key is positional.
+  const coverable = useMemo<Record<CoverKind, CoverItem[]>>(
+    () => ({
+      rooms: job.rooms.map(({ key, value }) => ({
+        key,
+        name: value.name.trim() || 'Untitled room',
+        detail: value.kind.trim() || undefined,
+      })),
+      people: roster.map((person) => ({
+        key: personOf(person.name),
+        name: person.name,
+        detail: plural(person.sessions, 'session', 'sessions'),
+      })),
+      sessions: job.sessions.map(({ key, value }) => ({
+        key,
+        name: value.name.trim() || 'Untitled session',
+        detail: value.minutes.trim() === '' ? undefined : `${value.minutes.trim()} min`,
+      })),
+    }),
+    [job.rooms, job.sessions, roster],
+  );
 
   const edit = (change: (job: JobState) => JobState) => {
     version.current += 1;
@@ -478,6 +548,21 @@ export default function ScheduleScreen() {
             bottomInset={insets.bottom}
             topInset={insets.top}
           />
+          <CoverSheet
+            visible={covering !== null}
+            kind={COVER_KIND[covering?.rule ?? 'resource_capacity']}
+            sentence={covering === null ? '' : coverSentence(covering)}
+            items={coverable[COVER_KIND[covering?.rule ?? 'resource_capacity']]}
+            value={covering === null ? null : coverOf(job.rules, covering)}
+            onChange={(cover) => {
+              if (covering !== null) {
+                edit((it) => ({ ...it, rules: withCover(it.rules, covering, cover) }));
+              }
+            }}
+            onDismiss={() => setCovering(null)}
+            bottomInset={insets.bottom}
+            topInset={insets.top}
+          />
         </>
       }
     >
@@ -579,8 +664,14 @@ export default function ScheduleScreen() {
           value={job.rules}
           onChange={(rules) => edit((it) => ({ ...it, rules }))}
           problems={Object.fromEntries(
-            marksOn('rules').map((mark) => [mark.key as RuleName, mark.sentence]),
+            [...new Set(marksOn('rules').map((mark) => mark.key!))].map((key) => [
+              key,
+              markFor('rules', key),
+            ]),
           )}
+          items={coverable}
+          onOpenCover={setCovering}
+          covering={covering}
           weekStartsOn={weekStartsOn}
         />
       </View>

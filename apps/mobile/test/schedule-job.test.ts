@@ -257,13 +257,132 @@ describe('buildSolveRequest', () => {
       expect(request.hard![0]).toMatchObject({ params: { days: ['mon', 'wed', 'fri'] } });
     });
 
-    it('narrows no rule: each covers the whole job', () => {
+    it('sends no applies_to for a rule that covers all of its kind', () => {
       const request = built(
         smallJob({ rules: [...MANUAL_CHECK, { type: 'fair_load', priority: 'low' }] }),
       );
       for (const constraint of [...request.hard!, ...request.soft!]) {
         expect(constraint).not.toHaveProperty('applies_to');
       }
+    });
+  });
+
+  describe('what a rule covers (#382)', () => {
+    /** The issue's manual check: a second room, Lab, and a session that needs it. */
+    function withLab(rules: RuleDraft[]): JobDraft {
+      const job = smallJob({ rules });
+      return {
+        ...job,
+        sessions: [
+          ...job.sessions,
+          { key: 's3', name: 'Chemistry', durationMin: 60, people: ['Cleo'], roomKind: 'Lab' },
+        ],
+        rooms: [...job.rooms, { key: 'r2', name: 'Lab', kind: 'Lab', capacity: 20 }],
+      };
+    }
+    const WEEKDAYS = ['mon', 'tue', 'wed', 'thu', 'fri'] as const;
+
+    it('limits opening hours to the rooms chosen, by their keys', () => {
+      const request = built(
+        withLab([
+          {
+            type: 'opening_hours',
+            days: [...WEEKDAYS],
+            start: '08:00',
+            end: '16:00',
+            rooms: ['r1'],
+          },
+        ]),
+      );
+      expect(acceptedBySchema(request), JSON.stringify(acceptedBySchema.errors)).toBe(true);
+      expect(request.hard).toEqual([
+        {
+          type: 'opening_hours',
+          applies_to: ['r1'],
+          params: { days: [...WEEKDAYS], start: '08:00', end: '16:00' },
+        },
+      ]);
+    });
+
+    it('sends two sets of opening hours, one per room', () => {
+      const request = built(
+        withLab([
+          {
+            type: 'opening_hours',
+            days: [...WEEKDAYS],
+            start: '08:00',
+            end: '16:00',
+            rooms: ['r1'],
+          },
+          { type: 'opening_hours', days: ['sat'], start: '10:00', end: '14:00', rooms: ['r2'] },
+        ]),
+      );
+      expect(acceptedBySchema(request)).toBe(true);
+      expect(request.hard!.map((it) => it.applies_to)).toEqual([['r1'], ['r2']]);
+    });
+
+    it('names people by their participant keys, however their names were typed', () => {
+      const request = built(
+        smallJob({
+          rules: [{ type: 'compactness', priority: 'high', people: ['  cleo ', 'Ben'] }],
+        }),
+      );
+      expect(acceptedBySchema(request)).toBe(true);
+      // Ana p1, Ben p2, Cleo p3, in the order they first appear.
+      expect(request.soft).toEqual([
+        { type: 'compactness', weight: PRIORITY_WEIGHT.high, applies_to: ['p3', 'p2'] },
+      ]);
+    });
+
+    it('limits each rule to the kind the solver reads for it', () => {
+      const request = built(
+        smallJob({
+          rules: [
+            { type: 'resource_capacity', rooms: ['r1'] },
+            { type: 'max_sessions_per_day', max: 1, priority: 'low', people: ['Ana'] },
+            { type: 'fair_load', priority: 'low', people: ['Ben'] },
+            { type: 'minimise_span', priority: 'low', sessions: ['s2'] },
+          ],
+        }),
+      );
+      expect(acceptedBySchema(request), JSON.stringify(acceptedBySchema.errors)).toBe(true);
+      expect(request.hard).toEqual([{ type: 'resource_capacity', applies_to: ['r1'] }]);
+      expect(request.soft!.map((it) => it.applies_to)).toEqual([['p1'], ['p2'], ['s2']]);
+    });
+
+    it('leaves out a room, session or person no longer in the job', () => {
+      const request = built(
+        smallJob({
+          rules: [
+            { type: 'resource_capacity', rooms: ['r1', 'r9'] },
+            { type: 'minimise_span', priority: 'low', sessions: ['s9', 's1'] },
+            { type: 'compactness', priority: 'low', people: ['Dora', 'Ana'] },
+          ],
+        }),
+      );
+      expect(request.hard![0]!.applies_to).toEqual(['r1']);
+      expect(request.soft!.map((it) => it.applies_to)).toEqual([['s1'], ['p1']]);
+    });
+
+    it('refuses a rule that covers nothing, which the solver would read as everything', () => {
+      const result = buildSolveRequest(
+        withLab([
+          { type: 'opening_hours', days: ['mon'], start: '08:00', end: '16:00' },
+          { type: 'opening_hours', days: ['sat'], start: '10:00', end: '14:00', rooms: [] },
+          { type: 'resource_capacity', rooms: ['r9'] },
+          { type: 'compactness', priority: 'low', people: [] },
+          { type: 'minimise_span', priority: 'low', sessions: [] },
+        ]),
+      );
+      expect(result).toEqual({
+        ok: false,
+        problems: [
+          { step: 'rules', key: 'opening_hours.1', field: 'rooms' },
+          { step: 'rules', key: 'resource_capacity', field: 'rooms' },
+          { step: 'rules', key: 'compactness', field: 'people' },
+          { step: 'rules', key: 'minimise_span', field: 'sessions' },
+        ],
+      });
     });
   });
 
@@ -343,7 +462,7 @@ describe('buildSolveRequest', () => {
       });
       expect(buildSolveRequest(draft)).toEqual({
         ok: false,
-        problems: [{ step: 'rules', key: 'opening_hours', field: 'hours' }],
+        problems: [{ step: 'rules', key: 'opening_hours.0', field: 'hours' }],
       });
     });
 
@@ -353,7 +472,7 @@ describe('buildSolveRequest', () => {
       });
       expect(buildSolveRequest(draft)).toEqual({
         ok: false,
-        problems: [{ step: 'rules', key: 'opening_hours', field: 'days' }],
+        problems: [{ step: 'rules', key: 'opening_hours.0', field: 'days' }],
       });
     });
 

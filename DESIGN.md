@@ -1387,7 +1387,7 @@ people across 25 sessions`). What is wrong in it is said in words, `2 to fix`, i
   editor's own `Disclosure` and `PickerPlane`. Minutes and seats are a `TextField` of kind
   `number`.
 - **Rules (`RuleList`, #363) list every rule, each turned on in place** (owner, through Impeccable
-  `shape`, 2026-09-30). A job holds each rule once and each covers the whole job, so the set is
+  `shape`, 2026-09-30). A job holds each rule once, except opening hours (#382), so the set is
   fixed and short, and listing it teaches what the solver can do. Two groups under tracked-caps
   heads, in the product's terms: **Must hold** (a switch each; its settings open under it, set a
   step in) and **Try to** (a priority each). A rule is a sentence in body, not a `Field` name: the
@@ -1398,6 +1398,24 @@ people across 25 sessions`). What is wrong in it is said in words, `2 to fix`, i
 - **Opening days are seven cells in the user's own week**: a day that is open is a loaded member
   (`field`, `onField` ink), a closed one the same end-capped shape outlined in `textMuted`, named
   in full to a reader. A cell stops growing at 64dp, so a wide screen does not draw 170dp bars.
+- **A rule covers all of its kind until narrowed** (#382, owner, through Impeccable `shape`,
+  2026-09-30). Once on, its settings gain a **Covers row**, a `Field` named for the one kind the
+  solver reads for that rule (`ROOMS`, `PEOPLE`, `SESSIONS`), its `Disclosure` reading
+  `All rooms` / `Everyone` / `All sessions`, a name, two names, or a count. It closes the rule's
+  settings, so it draws no rule of its own under the rule's hairline. The gap has none and says
+  `Covers everyone.`
+- **The row opens `CoverSheet`**: one sheet for every kind, because a job's 200 people cannot open
+  under a row. It is `TagList`'s construction: the kind in the title, the rule's sentence as the
+  lead, **all of the kind as the list's zero** (a square, as `None` is on `TagList`) closed off by
+  the rod, then a 44dp checkbox row per item with what tells it apart in muted ink (a room's kind,
+  a session's length, a person's sessions). A filter field stands over lists longer than eight.
+  Changes apply as made; `Done` closes. Ticking one item leaves all; ticking all clears the items.
+- **Only opening hours repeat**, as sets, since two rooms keeping different hours is the likely
+  first need. `+ Hours for other rooms` (quiet, leading `plus`) ends the rule; a set after the
+  first starts under a hairline, over no rooms, and its Covers row ends in a danger X
+  (`Remove these hours, Lab`). A room in two sets is said to be open only when both are, which is
+  what the solver does with it. **A rule covering nothing is refused before sending**, on its row
+  (`Choose at least one room, or all rooms.`), since the solver reads no list as everything.
 - **The list says what it binds.** Opening hours say a session with no room isn't limited; room
   sharing says, on or off, what a room does with its seats; and what the solver keeps whether asked
   or not (no double-booking, a set time kept) closes the list as a sentence rather than as

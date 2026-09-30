@@ -15,8 +15,10 @@
  * `subject_id` has to lead back to exactly one row. Sessions and rooms carry the draft's own keys;
  * people are pasted per session (`parseNames`) and keyed by `rosterOf`.
  *
- * **Rules are the constraint editor's (#363)**, each type at most once and each over the whole
- * job: no `applies_to` yet. The solver keeps people and rooms from being double-booked and
+ * **Rules are the constraint editor's (#363)**, each type at most once except opening hours, which
+ * two rooms may keep differently (#382). A rule covers the whole job unless it names which rooms,
+ * people or sessions it covers: the one kind the solver reads for that rule (`applies_to`). The
+ * solver keeps people and rooms from being double-booked and
  * sessions inside their windows whether asked or not, so `no_double_booking` and `session_window`
  * are never sent — there is nothing to switch. `preferred_time_of_day` reads people's preferences,
  * which the wizard does not collect, so it is not offered. A preference's weight is a priority,
@@ -71,15 +73,24 @@ export const PRIORITY_WEIGHT: Readonly<Record<Priority, number>> = { low: 1, med
 
 export const WEEK: readonly Weekday[] = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 
-/** One rule of the job. Its `type` is its key: a job holds each type at most once. */
+/**
+ * One rule of the job (#363). A job holds each type at most once, except `opening_hours`.
+ *
+ * **What a rule covers (#382)** is absent for all of its kind, or a list: room and session keys,
+ * or people as named, since a person's key is positional (`rosterOf`) and cannot be kept. An
+ * empty list, or one naming only rows since deleted, covers nothing and is refused: the solver
+ * reads no `applies_to` as everything.
+ */
 export type RuleDraft =
   /** Rooms are open only inside [start, end) on `days`; `HH:MM` in the job's zone. */
-  | { type: 'opening_hours'; days: Weekday[]; start: string; end: string }
+  | { type: 'opening_hours'; days: Weekday[]; start: string; end: string; rooms?: string[] }
+  /** Between every person's sessions: the solver does not read `applies_to` for it. */
   | { type: 'min_gap_between_sessions'; minutes: number }
   /** A room may hold several sessions at once, up to its seats. */
-  | { type: 'resource_capacity' }
-  | { type: 'max_sessions_per_day'; max: number; priority: Priority }
-  | { type: 'compactness' | 'fair_load' | 'minimise_span'; priority: Priority };
+  | { type: 'resource_capacity'; rooms?: string[] }
+  | { type: 'max_sessions_per_day'; max: number; priority: Priority; people?: string[] }
+  | { type: 'compactness' | 'fair_load'; priority: Priority; people?: string[] }
+  | { type: 'minimise_span'; priority: Priority; sessions?: string[] };
 
 export type RuleType = RuleDraft['type'];
 
@@ -100,7 +111,7 @@ function tidy(name: string): string {
 }
 
 /** Names that differ only in case or spacing are one person; different spellings are not. */
-function personOf(name: string): string {
+export function personOf(name: string): string {
   return tidy(name).toLocaleLowerCase();
 }
 
@@ -143,6 +154,14 @@ export function rosterOf(draft: JobDraft): RosterEntry[] {
 
 /** Where the wizard shows something: one of its steps, or the job as a whole. */
 export type WizardStep = 'when' | 'sessions' | 'people' | 'rooms' | 'rules' | 'job';
+
+/**
+ * The key a rule's problems carry: its type, and for opening hours which set, counted from 0 in
+ * the order the rules list them (`opening_hours.1`).
+ */
+export function ruleKey(type: RuleType, set = 0): string {
+  return type === 'opening_hours' ? `${type}.${set}` : type;
+}
 
 /** A draft field the contract cannot carry as it stands. `key` names the row, when there is one. */
 export interface DraftProblem {
@@ -217,20 +236,45 @@ const CLOCK_TIME = /^([01]\d|2[0-3]):[0-5]\d$/;
  * not after its start is one: the schema cannot compare the two, so `/validate` reports it as
  * Kairos's own `schema_invalid`, which would blame us for the coordinator's hours.
  */
-function buildRules(rules: RuleDraft[], problems: DraftProblem[]) {
+/** The job's own ids for what a rule may cover. */
+interface Coverable {
+  rooms: ReadonlySet<string>;
+  sessions: ReadonlySet<string>;
+  /** `personOf(name)` to the participant's key. */
+  people: ReadonlyMap<string, string>;
+}
+
+function buildRules(rules: RuleDraft[], problems: DraftProblem[], coverable: Coverable) {
   const hard: HardConstraint[] = [];
   const soft: SoftConstraint[] = [];
-  const problem = (rule: RuleDraft, field: string) =>
-    problems.push({ step: 'rules', key: rule.type, field });
+  let sets = 0;
   for (const rule of rules) {
+    const key = ruleKey(rule.type, rule.type === 'opening_hours' ? sets++ : 0);
+    const problem = (field: string) => problems.push({ step: 'rules', key, field });
+    /** `applies_to`, to spread into the constraint: nothing for all, or the ids still in the job. */
+    const covers = (field: keyof Coverable, listed: string[] | undefined) => {
+      if (listed === undefined) return {};
+      const ids = listed.flatMap((it) => {
+        const id =
+          field === 'people'
+            ? coverable.people.get(personOf(it))
+            : coverable[field].has(it)
+              ? it
+              : undefined;
+        return id === undefined ? [] : [id];
+      });
+      if (ids.length === 0) problem(field);
+      return { applies_to: [...new Set(ids)] };
+    };
     switch (rule.type) {
       case 'opening_hours':
         if (!CLOCK_TIME.test(rule.start) || !CLOCK_TIME.test(rule.end) || rule.end <= rule.start) {
-          problem(rule, 'hours');
+          problem('hours');
         }
-        if (rule.days.length === 0) problem(rule, 'days');
+        if (rule.days.length === 0) problem('days');
         hard.push({
           type: rule.type,
+          ...covers('rooms', rule.rooms),
           params: {
             days: WEEK.filter((day) => rule.days.includes(day)),
             start: rule.start,
@@ -239,22 +283,34 @@ function buildRules(rules: RuleDraft[], problems: DraftProblem[]) {
         });
         break;
       case 'min_gap_between_sessions':
-        if (!wholeNumber(rule.minutes)) problem(rule, 'minutes');
+        if (!wholeNumber(rule.minutes)) problem('minutes');
         hard.push({ type: rule.type, params: { min_gap_min: rule.minutes } });
         break;
       case 'resource_capacity':
-        hard.push({ type: rule.type });
+        hard.push({ type: rule.type, ...covers('rooms', rule.rooms) });
         break;
       case 'max_sessions_per_day':
-        if (!wholeNumber(rule.max)) problem(rule, 'max');
+        if (!wholeNumber(rule.max)) problem('max');
         soft.push({
           type: rule.type,
           weight: PRIORITY_WEIGHT[rule.priority],
+          ...covers('people', rule.people),
           params: { max: rule.max },
         });
         break;
+      case 'minimise_span':
+        soft.push({
+          type: rule.type,
+          weight: PRIORITY_WEIGHT[rule.priority],
+          ...covers('sessions', rule.sessions),
+        });
+        break;
       default:
-        soft.push({ type: rule.type, weight: PRIORITY_WEIGHT[rule.priority] });
+        soft.push({
+          type: rule.type,
+          weight: PRIORITY_WEIGHT[rule.priority],
+          ...covers('people', rule.people),
+        });
     }
   }
   return { hard, soft };
@@ -313,7 +369,11 @@ export function buildSolveRequest(draft: JobDraft): BuildResult {
     }
   }
 
-  const { hard, soft } = buildRules(draft.rules, problems);
+  const { hard, soft } = buildRules(draft.rules, problems, {
+    rooms: new Set(draft.rooms.map((room) => room.key)),
+    sessions: new Set(draft.sessions.map((it) => it.key)),
+    people: keyOf,
+  });
 
   if (problems.length > 0 || firstDay === undefined || lastDay === undefined) {
     return { ok: false, problems };
