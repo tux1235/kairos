@@ -55,4 +55,26 @@ describe('TextField', () => {
 
     expect(getComputedStyle(field()).borderTopColor).toBe(rgb(night.textMuted));
   });
+
+  // Owner, 2026-09-30: letters could be typed into Minutes. The number pad has none, but a
+  // hardware keyboard, a paste or the web does.
+  it('keeps a number field to whole numbers, dropping whatever is not a digit', () => {
+    const onChange = vi.fn();
+    renderBoard(<TextField label="Minutes" kind="number" value="" onChange={onChange} />);
+    const minutes = screen.getByLabelText('Minutes');
+
+    fireEvent.change(minutes, { target: { value: '9a0' } });
+    expect(onChange).toHaveBeenLastCalledWith('90');
+    fireEvent.change(minutes, { target: { value: '-1.5' } });
+    expect(onChange).toHaveBeenLastCalledWith('15');
+    fireEvent.change(minutes, { target: { value: 'abc' } });
+    expect(onChange).toHaveBeenLastCalledWith('');
+  });
+
+  it('leaves any other kind as typed', () => {
+    const onChange = vi.fn();
+    renderBoard(<TextField label="Name" value="" onChange={onChange} />);
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Hall 2b' } });
+    expect(onChange).toHaveBeenLastCalledWith('Hall 2b');
+  });
 });

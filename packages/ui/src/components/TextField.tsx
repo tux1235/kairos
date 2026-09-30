@@ -26,7 +26,9 @@ export interface TextFieldProps {
    * phone's password manager, which offers a saved password for the first and a generated one for
    * the second. Both are hidden unless `revealed`.
    *
-   * `number` is a whole number on the number pad. `names` is people's names, one per line (#362):
+   * `number` is a whole number on the number pad, and nothing else: the pad has no letters, but a
+   * hardware keyboard, a paste or the web does, so anything not a digit is dropped as it is typed
+   * (owner, 2026-09-30). `names` is people's names, one per line (#362):
    * each word capitalised and nothing corrected, because a phone "fixing" `Kovač` is a different
    * person to the solver.
    */
@@ -86,7 +88,7 @@ export function TextField({
     <TextInput
       accessibilityLabel={label}
       value={value}
-      onChangeText={onChange}
+      onChangeText={kind === 'number' ? (text) => onChange(text.replace(/\D/g, '')) : onChange}
       placeholder={placeholder}
       placeholderTextColor={colour.textMuted}
       selectionColor={colour.accent}
