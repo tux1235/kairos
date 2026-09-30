@@ -242,6 +242,10 @@ export function TimeGridView({
         ref={scroller}
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
+        // A solved job's week (#364) stands inside the result's own list. Android hands a
+        // vertical drag to the outer list unless the inner one asks for it; alone on the board
+        // there is no outer list, and this changes nothing.
+        nestedScrollEnabled
       >
         <View
           testID="time-grid-body"

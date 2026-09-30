@@ -22,6 +22,8 @@ export interface SettingsPageProps {
   title: string;
   /** Draws the way back to the Settings index. The index itself has nowhere to go back to. */
   back?: boolean;
+  /** What the way back returns to, when it is not Settings: the Schedule job's form (#364). */
+  backLabel?: string;
   children: ReactNode;
   sheets?: ReactNode;
   /** The list, for a screen that brings a row into view itself: Schedule's first conflict (#362). */
@@ -36,6 +38,7 @@ export interface SettingsPageProps {
 export function SettingsPage({
   title,
   back = false,
+  backLabel = 'Settings',
   children,
   sheets,
   scrollRef,
@@ -55,10 +58,10 @@ export function SettingsPage({
         {back ? (
           <View style={styles.backRow}>
             <Button
-              label="Settings"
+              label={backLabel}
               leading="previous"
               variant="quiet"
-              accessibilityLabel="Back to Settings"
+              accessibilityLabel={`Back to ${backLabel}`}
               onPress={() => router.back()}
             />
           </View>

@@ -1,0 +1,35 @@
+/**
+ * The Schedule Job last submitted from the form (#364), handed to the result screen.
+ *
+ * It is held above both screens by the Schedule stack (`app/schedule/_layout.tsx`) rather than
+ * passed as route params: the result needs the request, to make it again, and the draft's names,
+ * which run to 200 people. It lives in memory only, like the draft it came from.
+ */
+import { createContext, useContext, useMemo, useState, type ReactNode } from 'react';
+import type { SolveRequest } from '@kairos/contracts';
+import type { NameBook } from './schedule-result';
+
+export interface ScheduleRun {
+  jobId: string;
+  request: SolveRequest;
+  names: NameBook;
+}
+
+interface RunState {
+  run: ScheduleRun | null;
+  setRun: (run: ScheduleRun) => void;
+}
+
+const RunContext = createContext<RunState | null>(null);
+
+export function ScheduleRunProvider({ children }: { children: ReactNode }) {
+  const [run, setRun] = useState<ScheduleRun | null>(null);
+  const value = useMemo(() => ({ run, setRun }), [run]);
+  return <RunContext.Provider value={value}>{children}</RunContext.Provider>;
+}
+
+export function useScheduleRun(): RunState {
+  const state = useContext(RunContext);
+  if (state === null) throw new Error('useScheduleRun needs the Schedule stack’s provider');
+  return state;
+}

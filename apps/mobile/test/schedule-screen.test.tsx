@@ -9,7 +9,9 @@ import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { SolveRequest, ValidateResult } from '@kairos/contracts';
-import ScheduleScreen from '../app/schedule';
+import ScheduleScreen from '../app/schedule/index';
+import { ScheduleRunProvider, useScheduleRun, type ScheduleRun } from '../src/schedule-run';
+import { navigation, resetNavigation } from './expo-router';
 import { renderScreen } from './screen';
 
 const API_URL = 'http://api.test';
@@ -34,24 +36,48 @@ function fakeSupabase(signedIn: boolean): SupabaseClient {
   } as unknown as SupabaseClient;
 }
 
-/** `services/api`: sign-in's reads, and the validate endpoint answering `server.answer`. */
+/**
+ * `services/api`: sign-in's reads, the validate endpoint answering `server.answer`, and the
+ * submit endpoint answering `server.submitStatus` (#364).
+ */
 const server = {
   status: 200,
   answer: { feasible: true, conflicts: [] } as ValidateResult,
   sent: [] as SolveRequest[],
+  submitStatus: 202,
+  submitted: [] as SolveRequest[],
 };
+
+/** What the Schedule stack holds for the result screen, read back by the test. */
+let heldRun: ScheduleRun | null = null;
+
+function RunProbe() {
+  heldRun = useScheduleRun().run;
+  return null;
+}
 
 beforeEach(() => {
   process.env.EXPO_PUBLIC_API_URL = API_URL;
   server.status = 200;
   server.answer = { feasible: true, conflicts: [] };
   server.sent = [];
+  server.submitStatus = 202;
+  server.submitted = [];
+  heldRun = null;
+  resetNavigation();
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
       if (url.endsWith('/v1/schedule-jobs/validate')) {
         server.sent.push(JSON.parse(init?.body as string) as SolveRequest);
         return Response.json(server.answer, { status: server.status });
+      }
+      if (url.endsWith('/v1/schedule-jobs') && init?.method === 'POST') {
+        server.submitted.push(JSON.parse(init.body as string) as SolveRequest);
+        return Response.json(
+          { data: { id: 'job-1', status: 'queued', progress: 0 } },
+          { status: server.submitStatus },
+        );
       }
       // The accounts the shell reads for every screen since #250.
       if (url.endsWith('/v1/connections')) return Response.json({ data: [] });
@@ -68,7 +94,10 @@ afterEach(() => {
 
 async function renderSchedule(signedIn = true) {
   renderScreen(
-    <ScheduleScreen />,
+    <ScheduleRunProvider>
+      <ScheduleScreen />
+      <RunProbe />
+    </ScheduleRunProvider>,
     390,
     undefined,
     undefined,
@@ -149,6 +178,53 @@ describe('the Schedule tab', () => {
     ]);
     expect(request!.resources).toEqual([{ id: 'r3', class: 'Exam hall', capacity: 60 }]);
     expect(request!.horizon.tz).toBe('Europe/Zagreb');
+  });
+
+  it('offers to make a feasible job, queues it, and opens its result with the draft’s names', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    fireEvent.click(checkButton());
+    await screen.findByText(/^Feasible/);
+    expect(screen.queryByRole('button', { name: 'Check the job' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Make the schedule' }));
+
+    await waitFor(() => expect(navigation().push).toHaveBeenCalledWith('/schedule/job'));
+    expect(server.submitted).toEqual(server.sent);
+    expect(heldRun).toEqual({
+      jobId: 'job-1',
+      request: server.sent[0],
+      names: {
+        sessions: { s1: 'Maths', s2: 'Physics' },
+        rooms: { r3: 'Hall A' },
+        people: { p1: 'Ana', p2: 'Ben', p3: 'Cleo' },
+      },
+    });
+  });
+
+  it('says when the job could not be sent, keeping it ready to make again', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    server.submitStatus = 502;
+    fireEvent.click(checkButton());
+    await screen.findByText(/^Feasible/);
+    fireEvent.click(screen.getByRole('button', { name: 'Make the schedule' }));
+
+    expect(
+      await screen.findByText('Couldn’t send the job. Nothing was lost; make it again.'),
+    ).toBeTruthy();
+    expect(navigation().push).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Make the schedule' })).toBeTruthy();
+  });
+
+  it('goes back to Check once a feasible job changes', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    fireEvent.click(checkButton());
+    await screen.findByText(/^Feasible/);
+    addRoom('Hall B', 'Exam hall', '30');
+    expect(checkButton()).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Make the schedule' })).toBeNull();
   });
 
   it('draws a conflict on the session it concerns, and counts it on the section', async () => {

@@ -1,0 +1,379 @@
+// @vitest-environment jsdom
+/**
+ * The result of making a Schedule Job (#364, D-1): the run while the solver has it, then the
+ * schedule — how long it runs, how it went, and its timetable.
+ *
+ * What the words say is `schedule-result.test.ts`; this is what the coordinator sees, and when.
+ */
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
+import { useEffect } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Solution, SolveRequest } from '@kairos/contracts';
+import ScheduleJobScreen, { POLL_MS } from '../app/schedule/job';
+import { buildSolveRequest } from '../src/schedule-job';
+import { nameBookOf, type ScheduleJobDetail } from '../src/schedule-result';
+import { ScheduleRunProvider, useScheduleRun, type ScheduleRun } from '../src/schedule-run';
+import { navigation, resetNavigation } from './expo-router';
+import { renderScreen } from './screen';
+
+const API_URL = 'http://api.test';
+const USER = { id: 'user-1', email: 'tomas@school.example' };
+
+function fakeSupabase(): SupabaseClient {
+  const session = { access_token: 'token-1', refresh_token: 'r', expires_at: 1, user: USER };
+  return {
+    auth: {
+      onAuthStateChange(callback: (event: string, next: typeof session) => void) {
+        callback('INITIAL_SESSION', session);
+        return { data: { subscription: { unsubscribe: () => {} } } };
+      },
+      startAutoRefresh: async () => {},
+      stopAutoRefresh: async () => {},
+      getSession: async () => ({ data: { session }, error: null }),
+    },
+    from: () => ({ upsert: async () => ({ error: null }) }),
+    rpc: async () => ({ data: false, error: null }),
+  } as unknown as SupabaseClient;
+}
+
+const DRAFT = {
+  timeZone: 'Europe/Zagreb',
+  firstDay: '2026-09-07',
+  lastDay: '2026-09-11',
+  sessions: [
+    { key: 's1', name: 'Maths', durationMin: 120, people: ['Ana', 'Ben'], roomKind: 'Exam hall' },
+    { key: 's2', name: 'Physics', durationMin: 90, people: ['Ben', 'Cleo'] },
+  ],
+  rooms: [{ key: 'r1', name: 'Hall A', kind: 'Exam hall', capacity: 60 }],
+  rules: [{ type: 'compactness' as const, priority: 'medium' as const }],
+};
+
+function runOf(jobId = 'job-1'): ScheduleRun {
+  const built = buildSolveRequest(DRAFT);
+  if (!built.ok) throw new Error('the fixture draft should build');
+  return { jobId, request: built.request, names: nameBookOf(DRAFT) };
+}
+
+/** Maths Monday 09:00–11:00 in Hall A, Physics Wednesday 13:00–14:30, Zagreb time. */
+function solution(rank = 1, physicsDay = '2026-09-09'): Solution {
+  return {
+    rank,
+    score: -3210,
+    assignments: [
+      {
+        session_id: 's1',
+        start: '2026-09-07T07:00:00Z',
+        end: '2026-09-07T09:00:00Z',
+        resource_id: 'r1',
+      },
+      { session_id: 's2', start: `${physicsDay}T11:00:00Z`, end: `${physicsDay}T12:30:00Z` },
+    ],
+    explanation: {
+      violations: [
+        { constraint_type: 'compactness', subject_id: 'p2', magnitude: 3210, penalty: 9630 },
+      ],
+      binding_participant_id: 'p2',
+      most_valuable_relaxation: 'For p2, `compactness` carries the largest penalty (9630).',
+    },
+  };
+}
+
+function detail(overrides: Partial<ScheduleJobDetail> = {}): ScheduleJobDetail {
+  return {
+    id: 'job-1',
+    status: 'queued',
+    progress: 0,
+    solver_version: null,
+    error: null,
+    created_at: '2026-09-30T10:00:00Z',
+    started_at: null,
+    finished_at: null,
+    spec: runOf().request,
+    solutions: [],
+    ...overrides,
+  };
+}
+
+/** What `GET /v1/schedule-jobs/{id}` answers, by job id; each read takes the next, then keeps the last. */
+const server = {
+  reads: {} as Record<string, ScheduleJobDetail[]>,
+  submitted: [] as SolveRequest[],
+};
+
+beforeEach(() => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  process.env.EXPO_PUBLIC_API_URL = API_URL;
+  server.reads = {};
+  server.submitted = [];
+  resetNavigation();
+  vi.stubGlobal(
+    'fetch',
+    vi.fn(async (url: string, init?: RequestInit) => {
+      const job = /\/v1\/schedule-jobs\/([^/]+)$/.exec(url);
+      if (job) {
+        const queue = server.reads[job[1]!] ?? [];
+        const next = queue.length > 1 ? queue.shift()! : queue[0];
+        return next === undefined
+          ? Response.json({}, { status: 404 })
+          : Response.json({ data: next });
+      }
+      if (url.endsWith('/v1/schedule-jobs') && init?.method === 'POST') {
+        server.submitted.push(JSON.parse(init.body as string) as SolveRequest);
+        return Response.json({ data: detail({ id: 'job-2' }) }, { status: 202 });
+      }
+      if (url.endsWith('/v1/connections')) return Response.json({ data: [] });
+      return Response.json({ data: { ...USER, display_name: null, home_tz: 'UTC', tier: 'free' } });
+    }),
+  );
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+  delete process.env.EXPO_PUBLIC_API_URL;
+});
+
+/** The Schedule stack holding `run`, as the form leaves it after Make the schedule. */
+function Seeded({ run }: { run: ScheduleRun | null }) {
+  const { run: held, setRun } = useScheduleRun();
+  useEffect(() => {
+    if (run !== null) setRun(run);
+  }, [run, setRun]);
+  return run !== null && held === null ? null : <ScheduleJobScreen />;
+}
+
+async function renderJob(run: ScheduleRun | null = runOf()) {
+  renderScreen(
+    <ScheduleRunProvider>
+      <Seeded run={run} />
+    </ScheduleRunProvider>,
+    390,
+    undefined,
+    undefined,
+    undefined,
+    undefined,
+    false,
+    fakeSupabase(),
+  );
+  await act(async () => {});
+}
+
+/**
+ * A civil day as the screen writes it. `Intl` follows the machine's locale, so the expected
+ * reading is formatted the same way rather than written out in one language.
+ */
+function day(key: string, month: 'short' | 'long' = 'short'): string {
+  return new Intl.DateTimeFormat(undefined, {
+    weekday: 'short',
+    day: 'numeric',
+    month,
+    timeZone: 'UTC',
+  }).format(new Date(`${key}T00:00:00Z`));
+}
+
+async function beat() {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(POLL_MS);
+  });
+}
+
+describe('the result of making a Schedule Job', () => {
+  it('follows the job from queued through running to its schedule', async () => {
+    server.reads['job-1'] = [
+      detail(),
+      detail({ status: 'running', progress: 0.55 }),
+      detail({ status: 'succeeded', progress: 1, solutions: [solution()] }),
+    ];
+    await renderJob();
+
+    expect(await screen.findByText('Waiting for the solver.')).toBeTruthy();
+    await beat();
+    expect(await screen.findByText('Working · 11 s of about 20.')).toBeTruthy();
+    expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('55');
+    await beat();
+
+    expect(
+      await screen.findByText(
+        `Runs 3 days · ${day('2026-09-07')} – ${day('2026-09-09')} · 2 sessions in 1 room`,
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('progressbar')).toBeNull();
+    // Rank 1 alone: nothing to compare, and nothing to choose.
+    expect(screen.queryByRole('tablist', { name: 'Schedule' })).toBeNull();
+  });
+
+  it('stops following once the job has ended', async () => {
+    server.reads['job-1'] = [detail({ status: 'succeeded', progress: 1, solutions: [solution()] })];
+    await renderJob();
+    await screen.findByText(/^Runs 3 days/);
+    const reads = () =>
+      vi.mocked(fetch).mock.calls.filter(([url]) => String(url).includes('/schedule-jobs/')).length;
+    const before = reads();
+    await beat();
+    await beat();
+    expect(reads()).toBe(before);
+  });
+
+  it('says how it went in the coordinator’s words, never the solver’s keys', async () => {
+    server.reads['job-1'] = [detail({ status: 'succeeded', progress: 1, solutions: [solution()] })];
+    await renderJob();
+    await screen.findByText(/^Runs 3 days/);
+
+    expect(
+      screen.getByLabelText(
+        'Keep each person’s sessions close together, priority Medium. Ben’s run over 2 days 5 h from first to last.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        '“Keep each person’s sessions close together” costs this schedule the most, and Ben most of all. Setting it lower, or covering fewer people, gives the solver the most room.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/p2|compactness|penalty/)).toBeNull();
+  });
+
+  it('lists the timetable by day, each session with its range, room and how many sit it', async () => {
+    server.reads['job-1'] = [detail({ status: 'succeeded', progress: 1, solutions: [solution()] })];
+    await renderJob();
+    await screen.findByText(/^Runs 3 days/);
+
+    expect(screen.getByLabelText('Maths, 09:00–11:00, Hall A · 2 people')).toBeTruthy();
+    expect(screen.getByLabelText('Physics, 13:00–14:30, 2 people')).toBeTruthy();
+    // Only the days a session falls on have a head.
+    expect(screen.getByText(day('2026-09-07', 'long'))).toBeTruthy();
+    expect(screen.getByText(day('2026-09-09', 'long'))).toBeTruthy();
+    expect(screen.queryByText(day('2026-09-08', 'long'))).toBeNull();
+  });
+
+  it('draws the timetable as the week, a week at a time across the job', async () => {
+    server.reads['job-1'] = [
+      detail({ status: 'succeeded', progress: 1, solutions: [solution(1, '2026-09-15')] }),
+    ];
+    await renderJob();
+    await screen.findByText(/^Runs 9 days/);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Week' }));
+    expect(screen.getByText(`${day('2026-09-07')} – ${day('2026-09-13')}`)).toBeTruthy();
+    expect(
+      screen.getByRole('button', { name: 'Previous week' }).getAttribute('aria-disabled'),
+    ).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
+    expect(screen.getByText(`${day('2026-09-14')} – ${day('2026-09-20')}`)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Next week' }).getAttribute('aria-disabled')).toBe(
+      'true',
+    );
+  });
+
+  it('draws no arrows for a job inside one week', async () => {
+    server.reads['job-1'] = [detail({ status: 'succeeded', progress: 1, solutions: [solution()] })];
+    await renderJob();
+    await screen.findByText(/^Runs 3 days/);
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Week' }));
+    expect(screen.getByText(`${day('2026-09-07')} – ${day('2026-09-13')}`)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Previous week' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Next week' })).toBeNull();
+  });
+
+  it('compares several solutions by rank, each with its length', async () => {
+    server.reads['job-1'] = [
+      detail({
+        status: 'succeeded',
+        progress: 1,
+        solutions: [solution(1), solution(2, '2026-09-07')],
+      }),
+    ];
+    await renderJob();
+    await screen.findByText(/^Runs 3 days/);
+
+    fireEvent.click(screen.getByRole('tab', { name: '2 · 1 d' }));
+    expect(
+      await screen.findByText(`Runs on 1 day · ${day('2026-09-07')} · 2 sessions in 1 room`),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Use this/ })).toBeNull();
+  });
+
+  it('says an infeasible job cannot be made, with what the solver said, and leads back to it', async () => {
+    server.reads['job-1'] = [
+      detail({
+        status: 'infeasible',
+        progress: 1,
+        error: 'CP-SAT proved no schedule satisfies every hard constraint.',
+      }),
+    ];
+    await renderJob();
+
+    expect(
+      await screen.findByText(
+        'No schedule keeps every Must-hold rule. Loosen opening hours, the gap or the dates, then make it again.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'The solver said: CP-SAT proved no schedule satisfies every hard constraint.',
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Change the job' }));
+    expect(navigation().back).toHaveBeenCalled();
+  });
+
+  it('makes a failed job again and follows the new one', async () => {
+    server.reads['job-1'] = [
+      detail({
+        status: 'failed',
+        progress: 0,
+        error: 'The solver exceeded its time budget.',
+      }),
+    ];
+    server.reads['job-2'] = [
+      detail({ id: 'job-2', status: 'succeeded', progress: 1, solutions: [solution()] }),
+    ];
+    await renderJob();
+    expect(await screen.findByText(/^This run didn’t finish/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Make it again' }));
+
+    expect(await screen.findByText(/^Runs 3 days/)).toBeTruthy();
+    expect(server.submitted).toEqual([runOf().request]);
+  });
+
+  it('offers to make it again when the solver had no time to weigh the preferences', async () => {
+    const unweighed = solution();
+    unweighed.explanation = { violations: [] };
+    server.reads['job-1'] = [detail({ status: 'succeeded', progress: 1, solutions: [unweighed] })];
+    await renderJob();
+
+    expect(
+      await screen.findByText(
+        'There wasn’t time to weigh your Try-to rules. Make it again for a schedule that does.',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Make it again' })).toBeTruthy();
+  });
+
+  it('keeps following through a read that fails, saying so', async () => {
+    server.reads['job-1'] = [];
+    await renderJob();
+    expect(
+      await screen.findByText('Couldn’t reach the server. The job is safe there; trying again.'),
+    ).toBeTruthy();
+
+    server.reads['job-1'] = [detail({ status: 'succeeded', progress: 1, solutions: [solution()] })];
+    await beat();
+    expect(await screen.findByText(/^Runs 3 days/)).toBeTruthy();
+  });
+
+  it('says there is nothing to show when no job has been made', async () => {
+    await renderJob(null);
+    expect(
+      screen.getByText('No job has been made yet. Make one from the Schedule job form.'),
+    ).toBeTruthy();
+    await waitFor(() =>
+      expect(
+        vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('/schedule-jobs')),
+      ).toBe(false),
+    );
+  });
+});
