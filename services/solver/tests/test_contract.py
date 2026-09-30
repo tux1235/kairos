@@ -37,7 +37,7 @@ def test_contract_version_is_semver() -> None:
 def test_solver_version_pins_both_service_and_contract() -> None:
     version = solver_version()
     assert contract_version() in version
-    assert version.startswith("0.3.0")
+    assert version.startswith("0.4.0")
 
 
 def test_valid_fixture_passes_schema() -> None:
