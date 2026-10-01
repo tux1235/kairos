@@ -211,10 +211,11 @@ the phone receives tells them apart. Revisit only if a user trips on it.
 0. **New, from build 17's device pass (owner, 2026-10-01): #420.** `Sync now` sometimes fails
    (`Last sync failed`) on Google, Outlook and iCloud alike; other taps succeed. **The logs say
    why:** `duplicate key value violates unique constraint "event_provider_event_id_idx"`. A pull
-   inserts an event that is already stored, because the row was missing from `listEvents`. The
-   likelier lead: `listEvents` has no `.range()`, so Supabase's 1000-row default truncates a big
-   calendar (details on #420). It aborts the whole connection's pass, so it comes ahead of P4
-   work (ADR-016).
+   inserts an event that is already stored. Not the 1000-row cap (no calendar has over 1000).
+   Leads, on #420: Outlook's pull never adds a row it just created to its own map, so an item
+   Graph's delta repeats is created twice; and `Sync now` or a connect's first sync racing the
+   sweep, with no lock. It aborts the whole connection's pass, so it comes ahead of P4 work
+   (ADR-016).
    **The live pass is done (2026-09-27, owner, on the laptop's API) — everything passed**, results
    on each issue: #299 (cause confirmed — two calendars behind a revoked connection, cleaned up by
    that connection's id; `error` connections are not orphans), #284 (colour and tags on all three,
