@@ -2,7 +2,7 @@ import { createServer, type Server } from 'node:http';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createInMemoryScheduleJobStore } from '@kairos/db';
 import { loadFixture, type SolveRequest, type SolveResult } from '@kairos/contracts';
-import { buildApp } from '../src/app.js';
+import { buildApp, toPublicJob } from '../src/app.js';
 import {
   INTERRUPTED_ERROR,
   SOLVER_UNREACHABLE_ERROR,
@@ -222,6 +222,26 @@ describe('GET /v1/schedule-jobs and /v1/schedule-jobs/{id} (#360)', () => {
     } finally {
       await app.close();
     }
+  });
+});
+
+describe('a running job’s progress (#415)', () => {
+  const started = '2026-10-01T10:00:00.000Z';
+  const running = {
+    id: '00000000-0000-4000-8000-000000000000',
+    status: 'running' as const,
+    solver_version: null,
+    error: null,
+    created_at: started,
+    started_at: started,
+    finished_at: null,
+  };
+
+  it('counts against #413’s 40 s solve, reaching its cap only at the end', () => {
+    const at = (seconds: number) => toPublicJob(running, Date.parse(started) + seconds * 1000);
+    expect(at(20).progress).toBeCloseTo(0.5);
+    expect(at(36).progress).toBeCloseTo(0.9);
+    expect(at(40).progress).toBe(0.95);
   });
 });
 
