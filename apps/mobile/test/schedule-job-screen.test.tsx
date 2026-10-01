@@ -190,7 +190,7 @@ describe('the result of making a Schedule Job', () => {
 
     expect(await screen.findByText('Waiting for the solver.')).toBeTruthy();
     await beat();
-    expect(await screen.findByText('Working · 11 s of about 20.')).toBeTruthy();
+    expect(await screen.findByText('Working · 22 s of about 40.')).toBeTruthy();
     expect(screen.getByRole('progressbar').getAttribute('aria-valuenow')).toBe('55');
     await beat();
 

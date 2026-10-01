@@ -1433,7 +1433,7 @@ titled `The schedule`, and reads top down in the order a coordinator asks: did i
 cost, when does everything happen.
 
 - **While the solver has it: one sentence over the cord** (`JobProgress`): `Waiting for the
-solver.`, then `Working · 11 s of about 20.`, with the 2dp accent line drawn across a hairline
+solver.`, then `Working · 22 s of about 40.`, with the 2dp accent line drawn across a hairline
   track as the time budget is used. It is time spent, not work done, so it steps with each reading
   and never sweeps; a smooth fill would claim a precision the solver never reported.
 - **Did it work: one line**, `Runs 4 days · Wed, Sep 30 – Sat, Oct 3 · 6 sessions in 2 rooms`,

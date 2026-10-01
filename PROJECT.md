@@ -164,6 +164,9 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    (owner): the Schedule tab, its rules, the result screen, the choice rows, the password eye
    and the icons on the iPhone. Then re-run #364's check: **#404 is merged** and did not change
    what `weight` means, so no new build is needed, only the solver redeployed on Railway.
+   **#415's app half is merged** (2026-10-01): `SOLVER_BUDGET_SECONDS` is 40 (#413's 20 s for rank
+   1 + 2 × 10 s), so the screen reads `Working · N s of about 40.`; Dev B's `EXPECTED_SOLVE_MS`
+   is the other half, and #415 stays open for it. Not on the iPhone until the next build.
    **#402 is built** (Dev C): `most_valuable_relaxation` is plain language now. Seen on the emulator,
    not chased: typing via `adb input text` into a number field dropped its last digit (`90` →
    `9`); check by hand before calling it a bug.
