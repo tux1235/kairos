@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SoftConstraintType, Solution, SolveRequest, Violation } from '@kairos/contracts';
 import { buildSolveRequest, type JobDraft } from '../src/schedule-job';
 import {
+  compareSolutions,
   explainSolution,
   lengthLabel,
   nameBookOf,
@@ -335,6 +336,145 @@ describe('explainSolution', () => {
     );
     expect(said.rules[0]!.outcome).toBe('One person’s run over 1 h from first to last.');
     expect(said.help).not.toContain('p99');
+  });
+});
+
+describe('compareSolutions', () => {
+  /** `solution`'s sessions as rank `rank`, Physics moved to `physicsDay`. */
+  function ranked(rank: number, violations: Violation[], physicsDay = '2026-09-09'): Solution {
+    const base = solution(violations);
+    return {
+      ...base,
+      rank,
+      assignments: base.assignments.map((assignment) =>
+        assignment.session_id === 's2'
+          ? {
+              ...assignment,
+              start: `${physicsDay}T11:00:00Z`,
+              end: `${physicsDay}T12:30:00Z`,
+            }
+          : assignment,
+      ),
+    };
+  }
+
+  function compare(soft: SolveRequest['soft'], solutions: Solution[]) {
+    return compareSolutions(solutions, request(soft), NAMES, ruleName);
+  }
+
+  it('lists how long each runs, then each rule the job asked for, a figure per rank', () => {
+    const rows = compare(
+      [
+        { type: 'max_sessions_per_day', weight: 9, params: { max: 1 } },
+        { type: 'fair_load', weight: 3 },
+        { type: 'compactness', weight: 1 },
+      ],
+      [
+        ranked(1, [
+          { constraint_type: 'max_sessions_per_day', subject_id: 'p1', magnitude: 1, penalty: 9 },
+          { constraint_type: 'max_sessions_per_day', subject_id: 'p2', magnitude: 0, penalty: 0 },
+          { constraint_type: 'fair_load', subject_id: 'p1', magnitude: 2, penalty: 6 },
+          { constraint_type: 'fair_load', subject_id: 'p2', magnitude: 1, penalty: 3 },
+          { constraint_type: 'compactness', subject_id: 'p1', magnitude: 3070, penalty: 1 },
+          { constraint_type: 'compactness', subject_id: 'p2', magnitude: 120, penalty: 1 },
+          { constraint_type: 'compactness', subject_id: 'p3', magnitude: 90, penalty: 1 },
+        ]),
+        ranked(
+          2,
+          [
+            { constraint_type: 'max_sessions_per_day', subject_id: 'p1', magnitude: 1, penalty: 9 },
+            {
+              constraint_type: 'max_sessions_per_day',
+              subject_id: 'p2',
+              magnitude: 2,
+              penalty: 18,
+            },
+            { constraint_type: 'fair_load', subject_id: 'p1', magnitude: 3, penalty: 9 },
+            { constraint_type: 'fair_load', subject_id: 'p2', magnitude: 2, penalty: 6 },
+            { constraint_type: 'compactness', subject_id: 'p1', magnitude: 60, penalty: 1 },
+          ],
+          '2026-09-07',
+        ),
+      ],
+    );
+    expect(rows).toEqual([
+      {
+        key: 'runs',
+        name: 'Runs',
+        measure: null,
+        priority: null,
+        figures: ['3 days', '1 day'],
+        same: null,
+      },
+      {
+        key: 'max_sessions_per_day',
+        name: 'Limit each person’s sessions a day',
+        measure: 'people over 1',
+        priority: 'high',
+        figures: ['1', '2'],
+        same: null,
+      },
+      {
+        key: 'fair_load',
+        name: 'Even out each person’s busiest day',
+        measure: 'most on one day',
+        priority: 'medium',
+        figures: ['2', '3'],
+        same: null,
+      },
+      {
+        key: 'compactness',
+        name: 'Keep each person’s sessions close together',
+        measure: 'half within',
+        priority: 'low',
+        figures: ['2 h', '1 h'],
+        same: null,
+      },
+    ]);
+  });
+
+  it('reads a figure that is the same for every rank as one, in both or in all', () => {
+    const span = (magnitude: number): Violation[] => [
+      { constraint_type: 'minimise_span', magnitude, penalty: 1 },
+    ];
+    const soft: SolveRequest['soft'] = [{ type: 'minimise_span', weight: 3 }];
+
+    const two = compare(soft, [ranked(1, span(3070)), ranked(2, span(3070))]);
+    expect(two.map((row) => row.same)).toEqual(['3 days in both', '2 days 3 h in both']);
+    expect(two[1]).toMatchObject({
+      measure: 'first to last',
+      figures: ['2 days 3 h', '2 days 3 h'],
+    });
+
+    const three = compare(soft, [ranked(1, span(60)), ranked(2, span(60)), ranked(3, span(90))]);
+    expect(three.map((row) => row.same)).toEqual(['3 days in all three', null]);
+  });
+
+  it('has no figure for a rank the solver had no time to weigh, and so no tie', () => {
+    const rows = compare(
+      [{ type: 'compactness', weight: 3 }],
+      [
+        ranked(1, [
+          { constraint_type: 'compactness', subject_id: 'p1', magnitude: 60, penalty: 1 },
+        ]),
+        ranked(2, []),
+      ],
+    );
+    expect(rows[1]).toMatchObject({ figures: ['1 h', null], same: null });
+  });
+
+  it('counts who has a session at a time they asked to avoid', () => {
+    const rows = compare(
+      [{ type: 'preferred_time_of_day', weight: 3 }],
+      [
+        ranked(1, [
+          { constraint_type: 'preferred_time_of_day', subject_id: 'p1', magnitude: 2, penalty: 1 },
+          { constraint_type: 'preferred_time_of_day', subject_id: 'p2', magnitude: 0, penalty: 0 },
+        ]),
+        ranked(2, [{ constraint_type: 'preferred_time_of_day', magnitude: 0, penalty: 0 }]),
+      ],
+    );
+    expect(rows[1]).toMatchObject({ measure: 'people at a time they avoid', figures: ['1', '0'] });
   });
 });
 

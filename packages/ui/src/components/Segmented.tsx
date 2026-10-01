@@ -41,6 +41,8 @@ export type SegmentedValue = string | number;
 export interface SegmentedOption<T extends SegmentedValue> {
   value: T;
   label: string;
+  /** What a reader hears, when the label alone does not say it (`1` → `Schedule 1`). */
+  accessibilityLabel?: string;
 }
 
 export interface SegmentedProps<T extends SegmentedValue> {
@@ -135,6 +137,7 @@ export function Segmented<T extends SegmentedValue>({
           <Pressable
             key={option.value}
             accessibilityRole="tab"
+            accessibilityLabel={option.accessibilityLabel}
             // `aria-selected` rather than `accessibilityState`: `react-native-web` maps the
             // `disabled` state but silently drops `selected`, which would leave the live view
             // unannounced on the target most likely to be read with a screen reader.
