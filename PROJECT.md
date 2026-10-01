@@ -158,8 +158,8 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    compares headcount with seats unless shared seats is on, and the fixture's halls are smaller
    than 9 of its subjects: **#426, Dev C**. **#364 stays open until #426 is settled and the check
    is re-run.** On the first run the web target reached the API only through a local CORS proxy
-   (**#405, Dev B, built; Railway's `KAIROS_WEB_ORIGINS` is set**, Platform item 1); a bad token
-   reads as 502 (**#406, Dev B, built**: now 401, so the app can say sign in again). **P4's first iOS build is built: build 17** (EAS
+   (**#405, Dev B, done and passed live**); a bad token read as 502 (**#406, Dev B, done**: now
+   401, so the app can say sign in again). **P4's first iOS build is built: build 17** (EAS
    `61b1948d`, 2026-09-30, at `ef3f693`), carrying everything since build 16. Its TestFlight
    submission (`838dbd71`) was queued the same day. **Build 17's device pass is done** (owner,
    2026-10-01, #418 closed): installed over 16 with all three accounts still connected,
@@ -168,9 +168,9 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    reads `Last sync failed` on all three accounts; fixed in code, needs the API redeployed) and **#421** (Dev A: a Text Size change shows
    only after the view type changes; NFR-6). **Next for Dev A: #421**, then #364's check again
    once #426 lands.
-   **#415's app half is merged** (2026-10-01): `SOLVER_BUDGET_SECONDS` is 40 (#413's 20 s for rank
-   1 + 2 × 10 s), so the screen reads `Working · N s of about 40.`; Dev B's `EXPECTED_SOLVE_MS`
-   is the other half, and #415 stays open for it. Not on the iPhone until the next build.
+   **#415 is done** (2026-10-01): the app's `SOLVER_BUDGET_SECONDS` and the API's
+   `EXPECTED_SOLVE_MS` are both 40 s (#413's 20 s for rank 1 + 2 × 10 s), so `Working · N s of
+about 40.` counts in step once the API redeploys. Not on the iPhone until the next build.
    **#402 is built** (Dev C): `most_valuable_relaxation` is plain language now. Seen on the emulator,
    not chased: typing via `adb input text` into a number field dropped its last digit (`90` →
    `9`); check by hand before calling it a bug.
@@ -262,13 +262,16 @@ violates unique constraint "event_provider_event_id_idx"`: a pull inserted an ev
    `http://localhost:8082` outside production; another origin gets no CORS headers. **Railway's
    `KAIROS_WEB_ORIGINS` is `http://localhost:8082`** (owner, 2026-09-30, ADR-017; the image runs
    with `NODE_ENV=production`): a preflight from it answers 204 with the CORS headers, one from
-   another origin gets none. Left: #405's manual check, the web target against Railway with no
-   proxy. **#406 is built** (2026-09-30,
+   another origin gets none. **#405 passed live 2026-10-01**: #364's re-run used the web target
+   against Railway with no proxy, and a preflight from `http://localhost:8082` answers 204 with
+   `access-control-allow-origin`. **#406 is done** (2026-09-30,
    test-only): once a store call fails, the API asks Supabase Auth (`/auth/v1/user`) whether it
    accepts the caller's token; a rejected one answers **401** on every authenticated route, and a
    real database failure stays 502 with its cause logged (`databaseFailure` in `app.ts`, #234's
-   rule for every route). Manual check after Railway redeploys: `curl -H "Authorization: Bearer
-nonsense" …/v1/me` → 401.
+   rule for every route). **Passed live 2026-10-01:** `curl -H "Authorization: Bearer nonsense"
+…/v1/me` → 401. **#415 is done** (2026-10-01, test-only): `EXPECTED_SOLVE_MS` is 40 s, so a
+   running job's `progress` reaches 0.95 at 40 s, not 20 s. Its manual check (the fixture's
+   `progress` climbing to ~0.95 over ~40 s) needs the API redeployed, like #420.
    **Railway is Dev A's since 2026-09-28** (ADR-017), including the
    solver deploy (#367); the rest of `infra` stays here; the solver is live there (2026-09-29). P3 closed without the soak (ADR-016);
    **reconnect Google on 2026-10-06** all the same (Testing tokens expire after 7 days; last reconnected 2026-09-29).
@@ -345,8 +348,7 @@ magnitudes ÷ their worst case)`, so a rule costs at most its weight and weights
    sessions to another day than every earlier rank; `score` = −(penalties + the objective's).
    On #364's job: 3 ranks in 40.6 s, rank 1 71 over the limit, ranks 2–3 117 and 122. Also
    fixed: `fair_load`'s busiest-day count was capped at the number of days, so anyone with
-   more sessions than days made the optimising pass infeasible. **Filed #415** (Dev B, Dev A):
-   the API's `EXPECTED_SOLVE_MS` and the app's `SOLVER_BUDGET_SECONDS` still say 20 s.
+   more sessions than days made the optimising pass infeasible. #415 (both halves now 40 s) is done.
 2. `services/solver/benchmarks/generate_fixtures.py`'s `SCHOOL_STREAM_COUNT = 2` was tuned
    empirically to make the school fixture solvable at all (see above) — revisit if the fixture
    ever changes shape (subject/student counts, load range), since a different shape can need a

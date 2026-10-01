@@ -1655,13 +1655,17 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 /** How long a solve is expected to take at most: the solver's own budget for an optimised
- * answer (NFR-4's 60 s names the ceiling; `MAX_OPTIMIZING_TOTAL_SECONDS` in `services/solver`
- * is what it runs to). `progress` while running is the share of it used, never 1. */
-const EXPECTED_SOLVE_MS = 20_000;
+ * answer (NFR-4's 60 s names the ceiling). Since #413 that is rank 1's
+ * `MAX_OPTIMIZING_TOTAL_SECONDS` (20 s) plus `ALTERNATIVES` × `ALTERNATIVE_SECONDS` (2 × 10 s)
+ * in `services/solver`. `progress` while running is the share of it used, never 1. */
+const EXPECTED_SOLVE_MS = 40_000;
 
 /** A job as `openapi.yaml`'s `ScheduleJob`: the row, plus `progress`. The solver reports no
  * progress of its own, so it is 0 while queued, 1 once finished, and elapsed time in between. */
-function toPublicJob(job: ScheduleJob, now = Date.now()): ScheduleJob & { progress: number } {
+export function toPublicJob(
+  job: ScheduleJob,
+  now = Date.now(),
+): ScheduleJob & { progress: number } {
   const { id, status, solver_version, error, created_at, started_at, finished_at } = job;
   const progress =
     status === 'queued'
