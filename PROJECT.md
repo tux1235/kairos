@@ -165,7 +165,7 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    2026-10-01, #418 closed): installed over 16 with all three accounts still connected,
    compliance skipped (#339), and the Schedule tab, rules, result screen, choice rows, password
    eye, icons and 1.3× text all passed on the iPhone. **Found:** #420 (Dev B: `Sync now` sometimes
-   reads `Last sync failed` on all three accounts; fixed in code, needs the API redeployed) and **#421** (Dev A: a Text Size change shows
+   read `Last sync failed` on all three accounts; fixed, passed live 2026-10-01, closed) and **#421** (Dev A: a Text Size change shows
    only after the view type changes; NFR-6). **Next for Dev A: #421**, then #364's check again
    once #426 lands.
    **#415's app half is merged** (2026-10-01): `SOLVER_BUDGET_SECONDS` is 40 (#413's 20 s for rank
@@ -208,16 +208,13 @@ the phone receives tells them apart. Revisit only if a user trips on it.
 
 **Platform (Dev B)**
 
-0. **#420 is fixed in code, waiting on Railway** (2026-10-01, from build 17's device pass). `Sync now`
-   sometimes read `Last sync failed` on all three accounts. The logs showed `duplicate key value
-violates unique constraint "event_provider_event_id_idx"`: a pull inserted an event that was
-   already stored, and that aborted the connection's whole pass. Both leads are fixed, each with a
-   test. (1) Outlook's pull now adds each row it writes to its own map, so an item Graph lists
-   twice is created once. (2) `syncConnection` now runs one sync at a time per connection. That is
-   an in-process lock, which is enough because the API is one process. A `Sync now` or a
-   connect's first sync that lands during the sweep waits for it. **Next:** the owner redeploys
-   the API on Railway, then runs #420's manual check (about ten taps per account over two
-   minutes, and no `syncOneConnection` errors in Deploy Logs) and closes it.
+0. **#420 is closed** (2026-10-01, from build 17's device pass). `Sync now` sometimes read `Last
+   sync failed` on all three accounts: a pull inserted an event that was already stored
+   (`event_provider_event_id_idx`), which aborted the connection's whole pass. Fixed (#425):
+   Outlook's pull adds each row it writes to its own map, and `syncConnection` runs one sync at a
+   time per connection (an in-process lock; the API is one process). **Passed live** (owner,
+   2026-10-01): after the redeploy, repeated `Sync now` on all three accounts alongside the sweep,
+   no failure in the app and no `syncOneConnection` error in Deploy Logs.
    **The live pass is done (2026-09-27, owner, on the laptop's API) — everything passed**, results
    on each issue: #299 (cause confirmed — two calendars behind a revoked connection, cleaned up by
    that connection's id; `error` connections are not orphans), #284 (colour and tags on all three,
