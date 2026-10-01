@@ -266,6 +266,15 @@ describe('pullMicrosoftCalendar', () => {
     expect(await all(eventStore)).toEqual([]);
   });
 
+  it('creates an item Graph lists twice in one pull only once (#420)', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(200, { value: [lunch, lunch] })));
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+
+    const summary = await pullMicrosoftCalendar('a1', calendar, TZ, eventStore, undefined, NOW);
+    expect(summary).toMatchObject({ created: 1, updated: 0 });
+    expect((await all(eventStore)).map((event) => event.provider_event_id)).toEqual(['ms-lunch']);
+  });
+
   it('records a provider win when Outlook changed an event also edited locally', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue(json(200, { value: [lunch] })));
     const eventStore = createInMemoryEventStore(seedCalendars, []);

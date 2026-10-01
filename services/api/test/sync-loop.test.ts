@@ -101,7 +101,7 @@ vi.mock('@kairos/integrations', async (importOriginal) => {
   };
 });
 
-const { runSyncSweep, DISCOVERY_INTERVAL_MS, FEED_REFRESH_INTERVAL_MS } =
+const { runSyncSweep, syncConnection, DISCOVERY_INTERVAL_MS, FEED_REFRESH_INTERVAL_MS } =
   await import('../src/sync-loop.js');
 // A dynamic import, not a static one: `@kairos/integrations` is mocked above, and a static
 // import of it here would force that module (and the `pullCalendarMock` etc. its factory
@@ -522,5 +522,62 @@ describe('runSyncSweep', () => {
     expect(pullMicrosoftCalendarMock).toHaveBeenCalledTimes(1);
     expect(pushMicrosoftCalendarMock).toHaveBeenCalledTimes(1);
     expect(connectionStoreMock.setConnectionStatus).toHaveBeenCalledWith('conn-ms', 'active');
+  });
+});
+
+describe('syncConnection', () => {
+  const connectionStore = connectionStoreMock as unknown as KairosDb.ConnectionStore;
+  const eventStore = eventStoreMock as unknown as KairosDb.EventStore;
+
+  // #420: `Sync now` landing while the sweep syncs the same connection read the calendar's events
+  // before either had inserted, and the second insert of a new event hit the unique index.
+  it('runs one connection one sync at a time, so a second waits for the first (#420)', async () => {
+    connectionStoreMock.getConnectionTokens.mockResolvedValue(activeTokens);
+    connectionStoreMock.listSyncCalendars.mockResolvedValue([
+      {
+        id: 'cal-1',
+        account_connection_id: 'conn-1',
+        provider_calendar_id: 'primary',
+        name: 'Work',
+        colour: '#fff',
+        writable: true,
+        sync_token: null,
+        pushed_at: 'then',
+      },
+    ]);
+    let release!: () => void;
+    const pulled = await pullCalendarMock();
+    pullCalendarMock.mockReturnValueOnce(
+      new Promise((resolve) => (release = () => resolve(pulled))),
+    );
+    const connection = { id: 'conn-1', provider: 'google' as const, account_email: null };
+    const oauth = { google: options.googleOAuth };
+
+    const sweep = syncConnection(connectionStore, eventStore, connection, oauth, 'UTC', false);
+    const syncNow = syncConnection(connectionStore, eventStore, connection, oauth, 'UTC', false);
+    await vi.waitFor(() => expect(pullCalendarMock).toHaveBeenCalledTimes(2));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+    // The first call above was this test's own; the sweep's pull is the second, still waiting.
+    expect(pullCalendarMock).toHaveBeenCalledTimes(2);
+
+    release();
+    await Promise.all([sweep, syncNow]);
+    expect(pullCalendarMock).toHaveBeenCalledTimes(3);
+    expect(pushCalendarMock.mock.invocationCallOrder[0]).toBeLessThan(
+      pullCalendarMock.mock.invocationCallOrder[2]!,
+    );
+  });
+
+  it('lets the next sync run after one that threw (#420)', async () => {
+    connectionStoreMock.getConnectionTokens.mockRejectedValueOnce(new Error('boom'));
+    connectionStoreMock.getConnectionTokens.mockResolvedValue(activeTokens);
+    connectionStoreMock.listSyncCalendars.mockResolvedValue([]);
+    const connection = { id: 'conn-1', provider: 'google' as const, account_email: null };
+    const oauth = { google: options.googleOAuth };
+
+    const first = syncConnection(connectionStore, eventStore, connection, oauth, 'UTC', false);
+    const second = syncConnection(connectionStore, eventStore, connection, oauth, 'UTC', false);
+    await expect(first).rejects.toThrow('boom');
+    await expect(second).resolves.toBe(0);
   });
 });

@@ -227,13 +227,50 @@ interface Engine {
   push(calendar: SyncCalendar, pulled: PullSummary): Promise<PushSummary>;
 }
 
+// #420: the sync running (or last queued) for each connection. `Sync now`, a connect's first sync
+// and the sweep share one process, so this is the whole lock: two passes over one connection
+// would both read a new event as missing and both insert it.
+const syncing = new Map<string, Promise<number>>();
+
 /**
  * #158: one connection's sync, whatever its provider — discovery when asked, then every calendar
  * pulled, `pushed_at` seeded on a calendar's first sync (#215's cause 1: what was just pulled is
  * not written straight back), and pushed. Throws what the provider threw; the caller decides the
- * connection's status (`isCredentialFailure`). Returns how many calendars it synced.
+ * connection's status (`isCredentialFailure`). Returns how many calendars it synced. A second call
+ * for a connection already syncing waits for that one to finish (#420).
  */
 export async function syncConnection(
+  connectionStore: ConnectionStore,
+  eventStore: EventStore,
+  connection: Pick<AccountConnection, 'id' | 'provider' | 'account_email'>,
+  oauth: ProviderOAuth,
+  calendarTz: string,
+  discover: boolean,
+  onPushFailed?: (message: string) => void,
+): Promise<number> {
+  const previous = syncing.get(connection.id);
+  const run = (previous ?? Promise.resolve(0))
+    .catch(() => 0)
+    .then(() =>
+      syncConnectionNow(
+        connectionStore,
+        eventStore,
+        connection,
+        oauth,
+        calendarTz,
+        discover,
+        onPushFailed,
+      ),
+    );
+  syncing.set(connection.id, run);
+  try {
+    return await run;
+  } finally {
+    if (syncing.get(connection.id) === run) syncing.delete(connection.id);
+  }
+}
+
+async function syncConnectionNow(
   connectionStore: ConnectionStore,
   eventStore: EventStore,
   connection: Pick<AccountConnection, 'id' | 'provider' | 'account_email'>,
