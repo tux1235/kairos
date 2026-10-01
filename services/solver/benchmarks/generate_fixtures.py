@@ -42,6 +42,9 @@ def _chunks(items: list[str], count: int) -> list[list[str]]:
 SCHOOL_SUBJECT_COUNT = 25
 SCHOOL_STUDENT_COUNT = 200
 SCHOOL_ROOM_COUNT = 6
+# Every hall seats the largest subject (71 students), because a room never takes more people
+# than it seats (#426). At 60, 9 of the 25 subjects fit no hall and the job is refused.
+SCHOOL_HALL_SEATS = 80
 SCHOOL_EXAM_DURATION_MIN = 120
 SCHOOL_HORIZON_START = "2026-09-07T06:00:00.000Z"
 SCHOOL_HORIZON_END = "2026-09-21T18:00:00.000Z"  # two weeks
@@ -111,7 +114,7 @@ def generate_school_fixture() -> dict:
     ]
 
     resources = [
-        {"id": f"hall-{chr(ord('a') + i)}", "class": "exam_hall", "capacity": 60, "busy": []}
+        {"id": f"hall-{chr(ord('a') + i)}", "class": "exam_hall", "capacity": SCHOOL_HALL_SEATS, "busy": []}
         for i in range(SCHOOL_ROOM_COUNT)
     ]
 

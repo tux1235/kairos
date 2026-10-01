@@ -2675,37 +2675,37 @@
     {
       "id": "hall-a",
       "class": "exam_hall",
-      "capacity": 60,
+      "capacity": 80,
       "busy": []
     },
     {
       "id": "hall-b",
       "class": "exam_hall",
-      "capacity": 60,
+      "capacity": 80,
       "busy": []
     },
     {
       "id": "hall-c",
       "class": "exam_hall",
-      "capacity": 60,
+      "capacity": 80,
       "busy": []
     },
     {
       "id": "hall-d",
       "class": "exam_hall",
-      "capacity": 60,
+      "capacity": 80,
       "busy": []
     },
     {
       "id": "hall-e",
       "class": "exam_hall",
-      "capacity": 60,
+      "capacity": 80,
       "busy": []
     },
     {
       "id": "hall-f",
       "class": "exam_hall",
-      "capacity": 60,
+      "capacity": 80,
       "busy": []
     }
   ],

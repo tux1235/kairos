@@ -287,13 +287,18 @@ def _build_model(request: dict) -> _Model:
     # A session only names a resource_class; the model picks one concrete resource per session
     # via an exactly-one boolean over that class's candidates, each carrying an optional
     # interval (same timing as the session, only "present" in its resource's NoOverlap/
-    # Cumulative group when chosen).
+    # Cumulative group when chosen). A room seating fewer than the session's people is no
+    # candidate on either path (#426): NoOverlap alone never compared the two.
     for session in sessions:
         resource_class = session.get("resource_class")
         if resource_class is None:
             continue
         sid = session["id"]
-        candidates = resources_by_class.get(resource_class, [])
+        candidates = [
+            rid
+            for rid in resources_by_class.get(resource_class, [])
+            if resources[rid]["capacity"] >= len(session["participants"])
+        ]
         chosen: dict[str, cp_model.IntVar] = {}
         for rid in candidates:
             choose = model.NewBoolVar(f"choose_{sid}_{rid}")
@@ -899,18 +904,40 @@ def _result_from_solution(
     }
 
 
+def _unseated(request: dict) -> list[str]:
+    """Sessions no room of their class can seat (#426), refused before solving with a reason
+    rather than a bare "infeasible". `/validate` has no conflict code for this yet — a new one
+    is a contract change — so Check passes it and the job says why."""
+    largest: dict[str, int] = {}
+    for resource in request.get("resources", []):
+        largest[resource["class"]] = max(largest.get(resource["class"], 0), resource["capacity"])
+    reasons = []
+    for session in request["sessions"]:
+        resource_class = session.get("resource_class")
+        headcount = len(session["participants"])
+        if resource_class is not None and headcount > largest[resource_class]:
+            reasons.append(
+                f"Session {session['id']} has {headcount} people, but the largest room of "
+                f"class '{resource_class}' seats {largest[resource_class]}"
+            )
+    return reasons
+
+
 def solve(request: dict) -> dict:
     """Return a SolveResult body. Synchronous here; the async job queue is Dev B's own P4 work."""
     job_id = str(uuid.uuid4())
     verdict = validate(request)
-    if not verdict["feasible"]:
+    reasons = [conflict["message"] for conflict in verdict["conflicts"]]
+    if verdict["feasible"]:
+        reasons = _unseated(request)
+    if reasons:
         return {
             "job_id": job_id,
             "status": "infeasible",
             "progress": 1.0,
             "solver_version": solver_version(),
             "solutions": [],
-            "error": "; ".join(conflict["message"] for conflict in verdict["conflicts"]),
+            "error": "; ".join(reasons),
         }
 
     ctx = _build_model(request)
