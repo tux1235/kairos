@@ -160,7 +160,7 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    `KAIROS_WEB_ORIGINS` is set**, Platform item 1); a bad token
    reads as 502 (**#406, Dev B, built**: now 401, so the app can say sign in again). **P4's first iOS build is built: build 17** (EAS
    `61b1948d`, 2026-09-30, at `ef3f693`), carrying everything since build 16. Its TestFlight
-   submission (`838dbd71`) was queued the same day. **Next for Dev A: build 17's device pass**
+   submission (`838dbd71`) was queued the same day. **Next for Dev A: build 17's device pass (#418)**
    (owner): the Schedule tab, its rules, the result screen, the choice rows, the password eye
    and the icons on the iPhone. Then re-run #364's check: **#404 is merged** and did not change
    what `weight` means, so no new build is needed, only the solver redeployed on Railway.
