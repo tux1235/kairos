@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import type { TextStyle } from 'react-native';
 import { useColour } from '../theme';
+import { useFontScaleMultiplierCap } from './Text';
 import { radius, spacing, typography } from '../tokens';
 
 export interface TextFieldProps {
@@ -83,9 +84,11 @@ export function TextField({
 }: TextFieldProps) {
   const colour = useColour();
   const [focused, setFocused] = useState(false);
+  const maxFontSizeMultiplier = useFontScaleMultiplierCap();
 
   const input = (
     <TextInput
+      maxFontSizeMultiplier={maxFontSizeMultiplier}
       accessibilityLabel={label}
       value={value}
       onChangeText={kind === 'number' ? (text) => onChange(text.replace(/\D/g, '')) : onChange}
