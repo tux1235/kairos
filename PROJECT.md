@@ -209,7 +209,7 @@ the phone receives tells them apart. Revisit only if a user trips on it.
 **Platform (Dev B)**
 
 0. **#420 is closed** (2026-10-01, from build 17's device pass). `Sync now` sometimes read `Last
-   sync failed` on all three accounts: a pull inserted an event that was already stored
+sync failed` on all three accounts: a pull inserted an event that was already stored
    (`event_provider_event_id_idx`), which aborted the connection's whole pass. Fixed (#425):
    Outlook's pull adds each row it writes to its own map, and `syncConnection` runs one sync at a
    time per connection (an in-process lock; the API is one process). **Passed live** (owner,
