@@ -181,10 +181,10 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
 put` while the app is in front truncates `Button` labels (`SA…`); through Home and back
    it doesn't (seen, not traced in React Native), and a user changes Text Size from Settings.
    #421 stays open for the iPhone check on the next build. **Next for Dev A:** #364's check
-   again with 80-seat halls once the solver redeploys (`0.5.0`).
-   **#415 is done** (2026-10-01): the app's `SOLVER_BUDGET_SECONDS` and the API's
+   again with 80-seat halls; solver `0.5.0` is live on Railway (2026-10-01).
+   **#415 passed live** (2026-10-01): the app's `SOLVER_BUDGET_SECONDS` and the API's
    `EXPECTED_SOLVE_MS` are both 40 s (#413's 20 s for rank 1 + 2 × 10 s), so `Working · N s of
-about 40.` counts in step once the API redeploys. Not on the iPhone until the next build.
+about 40.` counts in step. Not on the iPhone until the next build.
    **#402 is built** (Dev C): `most_valuable_relaxation` is plain language now. Seen on the emulator,
    not chased: typing via `adb input text` into a number field dropped its last digit (`90` →
    `9`); check by hand before calling it a bug.
@@ -281,8 +281,9 @@ sync failed` on all three accounts: a pull inserted an event that was already st
    real database failure stays 502 with its cause logged (`databaseFailure` in `app.ts`, #234's
    rule for every route). **Passed live 2026-10-01:** `curl -H "Authorization: Bearer nonsense"
 …/v1/me` → 401. **#415 is done** (2026-10-01, test-only): `EXPECTED_SOLVE_MS` is 40 s, so a
-   running job's `progress` reaches 0.95 at 40 s, not 20 s. Its manual check (the fixture's
-   `progress` climbing to ~0.95 over ~40 s) needs the API redeployed, like #420.
+   running job's `progress` reaches 0.95 at 40 s, not 20 s. **Passed live 2026-10-01** (job
+   `463c2a70…`, the fixture with 80-seat halls): `progress` rose evenly, 0.40 at 18 s, 0.93 at
+   39 s, 0.95 at 42 s, then `succeeded` (41.0 s on the server, 3 ranks).
    **Railway is Dev A's since 2026-09-28** (ADR-017), including the
    solver deploy (#367); the rest of `infra` stays here; the solver is live there (2026-09-29). P3 closed without the soak (ADR-016);
    **reconnect Google on 2026-10-06** all the same (Testing tokens expire after 7 days; last reconnected 2026-09-29).
@@ -352,7 +353,8 @@ the largest room of class 'exam_hall' seats 60` (one clause per session). **Chec
    says _Feasible_ for that case**, because `/validate` has no code for it; adding one
    (`room_too_small`) is a contract change for all three plus a sentence from Dev A, not filed
    yet. The fixture's halls seat 80 (`SCHOOL_HALL_SEATS`; largest subject 71). **#364's
-   re-run:** six 60-seat halls are now refused with 9 reasons; six 80-seat halls should
+   re-run:** six 60-seat halls are now refused with 9 reasons (seen live 2026-10-01, `0.5.0`,
+   in 3.9 s); six 80-seat halls should
    give a usable schedule.
    **#402 is merged** (PR #414, 2026-09-30): `most_valuable_relaxation` is plain language, naming the
    rule to loosen and never a key, type or number. It names the rule costing most _in all_;
