@@ -166,8 +166,17 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    compliance skipped (#339), and the Schedule tab, rules, result screen, choice rows, password
    eye, icons and 1.3× text all passed on the iPhone. **Found:** #420 (Dev B: `Sync now` sometimes
    read `Last sync failed` on all three accounts; fixed, passed live 2026-10-01, closed) and **#421** (Dev A: a Text Size change shows
-   only after the view type changes; NFR-6). **Next for Dev A: #421**, then #364's check again
-   once #426 lands.
+   only after the view type changes; NFR-6). **#421's iOS fix is built** (2026-10-01, logic only,
+   not yet on the iPhone): a React Native 0.86 bug — on a Text Size change `SurfaceHandler` marks
+   text for measuring but leaves the root clean, so nothing is laid out again. `packages/ui`'s
+   `Text` (and `CodeField`'s slots) now pass a `maxFontSizeMultiplier` that never caps but changes
+   with the scale (`useFontScaleMultiplierCap`, one shared `Dimensions` listener), so React sends
+   the change itself and no state is lost; remove once React Native lays out on its own. Rejected:
+   patching React Native, which needs `ios.buildReactNativeFromSource`. **Android differs** (the
+   emulator, 2026-10-01): a font-scale change relaunches `MainActivity`, so the text resizes at
+   once but an open editor and its unsaved fields are lost; the fix (`fontScale` in its
+   `configChanges`, a config plugin) needs a new Android dev build to check. #421 stays open for
+   the iPhone check on the next build. **Next for Dev A:** #364's check again once #426 lands.
    **#415 is done** (2026-10-01): the app's `SOLVER_BUDGET_SECONDS` and the API's
    `EXPECTED_SOLVE_MS` are both 40 s (#413's 20 s for rank 1 + 2 × 10 s), so `Working · N s of
 about 40.` counts in step once the API redeploys. Not on the iPhone until the next build.

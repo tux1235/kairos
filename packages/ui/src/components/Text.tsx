@@ -1,4 +1,5 @@
-import { Platform, Text as RNText } from 'react-native';
+import { useSyncExternalStore } from 'react';
+import { Dimensions, Platform, Text as RNText } from 'react-native';
 import type { TextProps as RNTextProps, TextStyle } from 'react-native';
 import { useColour } from '../theme';
 import { CAPS_LETTER_SPACING, typography } from '../tokens';
@@ -56,6 +57,42 @@ function toneColour(palette: Palette, tone: TextTone): string {
 }
 
 /**
+ * A `maxFontSizeMultiplier` that never caps anything (iOS's largest Text Size is 3.571×) but
+ * changes whenever the system font scale does (#421).
+ *
+ * React Native 0.86 takes a Text Size change on board but lays nothing out again: `SurfaceHandler`
+ * marks the text as needing measurement and leaves the root clean, so text already on screen keeps
+ * its old size until some other change reaches the root. A changed prop on every text makes React
+ * send that change itself, and no state is lost. Remove once React Native lays out on its own.
+ */
+export function useFontScaleMultiplierCap(): number {
+  return 100 + useSyncExternalStore(subscribeToFontScale, readFontScale);
+}
+
+// One `Dimensions` listener for every text on screen, not one each: hundreds of them slowed every
+// mount. A size change that keeps the scale returns the same snapshot, so nothing re-renders.
+const fontScaleListeners = new Set<() => void>();
+let fontScaleSubscription: { remove: () => void } | null = null;
+
+function subscribeToFontScale(listener: () => void): () => void {
+  fontScaleListeners.add(listener);
+  fontScaleSubscription ??= Dimensions.addEventListener('change', () =>
+    fontScaleListeners.forEach((notify) => notify()),
+  );
+  return () => {
+    fontScaleListeners.delete(listener);
+    if (fontScaleListeners.size === 0) {
+      fontScaleSubscription?.remove();
+      fontScaleSubscription = null;
+    }
+  };
+}
+
+function readFontScale(): number {
+  return Dimensions.get('window').fontScale;
+}
+
+/**
  * Every string on screen goes through here, so the type scale stays a scale and the board stays
  * on one board.
  *
@@ -70,9 +107,11 @@ export function Text({
   ...rest
 }: TextProps) {
   const palette = useColour();
+  const maxFontSizeMultiplier = useFontScaleMultiplierCap();
 
   return (
     <RNText
+      maxFontSizeMultiplier={maxFontSizeMultiplier}
       style={[
         typography[variant],
         { color: toneColour(palette, tone) },

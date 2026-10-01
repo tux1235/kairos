@@ -3,6 +3,7 @@ import { Platform, Pressable, StyleSheet, Text as NativeText, TextInput, View } 
 import type { TextStyle } from 'react-native';
 import { useColour } from '../theme';
 import { spacing, typography } from '../tokens';
+import { useFontScaleMultiplierCap } from './Text';
 
 /**
  * Tabular figures, on every target — `Text`'s own fork, for the one input that holds digits.
@@ -47,6 +48,7 @@ export function CodeField({ label, value, onChange, length, testID }: CodeFieldP
   const colour = useColour();
   const [focused, setFocused] = useState(false);
   const input = useRef<TextInput>(null);
+  const maxFontSizeMultiplier = useFontScaleMultiplierCap();
 
   return (
     <Pressable accessible={false} onPress={() => input.current?.focus()} style={styles.row}>
@@ -56,6 +58,7 @@ export function CodeField({ label, value, onChange, length, testID }: CodeFieldP
           const next = focused && index === value.length;
           return (
             <NativeText
+              maxFontSizeMultiplier={maxFontSizeMultiplier}
               key={index}
               style={[
                 styles.slot,

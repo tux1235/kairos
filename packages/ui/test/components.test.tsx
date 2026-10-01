@@ -9,14 +9,15 @@
  * the variant. The emitted rule is correct in a real browser; jsdom is the unreliable narrator.
  * The scale itself is asserted against the token table in `tokens.test.ts`.
  */
-import { Pressable } from 'react-native';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { Dimensions, Pressable } from 'react-native';
+import type { ScaledSize } from 'react-native';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button } from '../src/components/Button';
 import { ChoiceMark } from '../src/components/ChoiceMark';
 import { Icon, type IconName } from '../src/components/Icon';
 import { Segmented, segmentWidth } from '../src/components/Segmented';
-import { Text } from '../src/components/Text';
+import { Text, useFontScaleMultiplierCap } from '../src/components/Text';
 import { ThemeProvider, useTheme } from '../src/theme';
 import { radius } from '../src/tokens';
 import { day, night, renderBoard, renderOn, rgb } from './board';
@@ -74,6 +75,31 @@ describe('Text', () => {
     const node = screen.getByText('Coffee with Ana');
     expect(node.style.textTransform).toBe('');
     expect(node.style.fontVariantNumeric).toBe('');
+  });
+});
+
+describe('a system font scale change (#421)', () => {
+  // The cap is a native-only prop, so the hook is asserted on its own: web never changes scale.
+  function Probe() {
+    return <Text>{`cap ${useFontScaleMultiplierCap()}`}</Text>;
+  }
+
+  it('changes the cap with the scale, never to one that limits the text', () => {
+    let emit: () => void = () => {};
+    const get = vi.spyOn(Dimensions, 'get').mockReturnValue({ fontScale: 1 } as ScaledSize);
+    vi.spyOn(Dimensions, 'addEventListener').mockImplementation((_type, handler) => {
+      emit = handler as typeof emit;
+      return { remove: () => {} } as ReturnType<typeof Dimensions.addEventListener>;
+    });
+
+    renderBoard(<Probe />);
+    expect(screen.getByText('cap 101')).toBeTruthy();
+
+    get.mockReturnValue({ fontScale: 3.571 } as ScaledSize);
+    act(() => emit());
+    expect(screen.getByText('cap 103.571')).toBeTruthy();
+
+    vi.restoreAllMocks();
   });
 });
 
