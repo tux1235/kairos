@@ -50,8 +50,11 @@ export interface ScheduleJobDetail extends ScheduleJob {
   solutions: Solution[];
 }
 
-/** How long the API lets the solver run (`services/api`'s worker), for the progress reading. */
-export const SOLVER_BUDGET_SECONDS = 20;
+/**
+ * How long the solver takes at most, for the progress reading: 20 s for rank 1 and 10 s for each
+ * of two alternatives (`services/solver/app/solve.py`; the API's `EXPECTED_SOLVE_MS`, #415).
+ */
+export const SOLVER_BUDGET_SECONDS = 40;
 
 /** Every key a request carries, to the name the coordinator gave it. */
 export interface NameBook {
