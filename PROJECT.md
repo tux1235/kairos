@@ -160,10 +160,14 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    `KAIROS_WEB_ORIGINS` is set**, Platform item 1); a bad token
    reads as 502 (**#406, Dev B, built**: now 401, so the app can say sign in again). **P4's first iOS build is built: build 17** (EAS
    `61b1948d`, 2026-09-30, at `ef3f693`), carrying everything since build 16. Its TestFlight
-   submission (`838dbd71`) was queued the same day. **Next for Dev A: build 17's device pass (#418)**
-   (owner): the Schedule tab, its rules, the result screen, the choice rows, the password eye
-   and the icons on the iPhone. Then re-run #364's check: **#404 is merged** and did not change
-   what `weight` means, so no new build is needed, only the solver redeployed on Railway.
+   submission (`838dbd71`) was queued the same day. **Build 17's device pass is done** (owner,
+   2026-10-01, #418 closed): installed over 16 with all three accounts still connected,
+   compliance skipped (#339), and the Schedule tab, rules, result screen, choice rows, password
+   eye, icons and 1.3× text all passed on the iPhone. **Found:** #420 (Dev B: `Sync now` sometimes
+   reads `Last sync failed` on all three accounts) and **#421** (Dev A: a Text Size change shows
+   only after the view type changes; NFR-6). **Next for Dev A: re-run #364's check**: **#404 is
+   merged** and did not change what `weight` means, so no new build is needed, only the solver
+   redeployed on Railway. Then #421.
    **#415's app half is merged** (2026-10-01): `SOLVER_BUDGET_SECONDS` is 40 (#413's 20 s for rank
    1 + 2 × 10 s), so the screen reads `Working · N s of about 40.`; Dev B's `EXPECTED_SOLVE_MS`
    is the other half, and #415 stays open for it. Not on the iPhone until the next build.
@@ -204,7 +208,11 @@ the phone receives tells them apart. Revisit only if a user trips on it.
 
 **Platform (Dev B)**
 
-0. **The live pass is done (2026-09-27, owner, on the laptop's API) — everything passed**, results
+0. **New, from build 17's device pass (owner, 2026-10-01): #420.** `Sync now` sometimes fails
+   (`Last sync failed`) on Google, Outlook and iCloud alike; other taps succeed. The reason is
+   only in the API's Railway logs (`syncOneConnection: …`). A lead to check first: `Sync now`
+   and the 30 s sweep can run `syncConnection` on one connection at once, with no lock.
+   **The live pass is done (2026-09-27, owner, on the laptop's API) — everything passed**, results
    on each issue: #299 (cause confirmed — two calendars behind a revoked connection, cleaned up by
    that connection's id; `error` connections are not orphans), #284 (colour and tags on all three,
    after `MailboxSettings.Read` and an Outlook reconnect), #294 (gov.uk feed), #205 on Google and
