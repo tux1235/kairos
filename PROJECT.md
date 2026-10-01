@@ -156,8 +156,8 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    **nobody has 3 exams on a day (#404 works**; rank 1: 118 with at most 1, 82 with 2). **Not
    usable (owner):** every rank seats 63–71 people in 9 of the 60-seat halls. The solver never
    compares headcount with seats unless shared seats is on, and the fixture's halls are smaller
-   than 9 of its subjects: **#426, Dev C**. **#364 stays open until #426 is settled and the check
-   is re-run.** On the first run the web target reached the API only through a local CORS proxy
+   than 9 of its subjects: **#426, Dev C, now built** (a hard rule; see Scheduling). **#364 stays
+   open until the check is re-run with 80-seat halls.** On the first run the web target reached the API only through a local CORS proxy
    (**#405, Dev B, done and passed live**); a bad token read as 502 (**#406, Dev B, done**: now
    401, so the app can say sign in again). **P4's first iOS build is built: build 17** (EAS
    `61b1948d`, 2026-09-30, at `ef3f693`), carrying everything since build 16. Its TestFlight
@@ -181,7 +181,7 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
 put` while the app is in front truncates `Button` labels (`SA…`); through Home and back
    it doesn't (seen, not traced in React Native), and a user changes Text Size from Settings.
    #421 stays open for the iPhone check on the next build. **Next for Dev A:** #364's check
-   again once #426 lands.
+   again with 80-seat halls once the solver redeploys (`0.5.0`).
    **#415 is done** (2026-10-01): the app's `SOLVER_BUDGET_SECONDS` and the API's
    `EXPECTED_SOLVE_MS` are both 40 s (#413's 20 s for rank 1 + 2 × 10 s), so `Working · N s of
 about 40.` counts in step once the API redeploys. Not on the iPhone until the next build.
@@ -344,9 +344,16 @@ magnitudes ÷ their worst case)`, so a rule costs at most its weight and weights
    gap, close together 1 / a day's limit 9 / busiest day 3): before, 118 students had 3 exams
    on a day (610 over the limit); after, nobody has 3, 128 have at most one a day (78 over).
    **Confirmed live 2026-10-01** (#364's re-run on Railway, solver `0.4.0`): nobody has 3 a
-   day. **New for Dev C: #426.** Every rank seats 63–71 people in 60-seat halls: an exclusive
-   room never checks headcount, and the school fixture's halls are smaller than 9 of its
-   subjects. #364 waits on it.
+   day. **#426 is built** (2026-10-01, solver `0.5.0`, no contract change; Dev C chose a hard
+   rule, SSD §5.2's "room capacity not exceeded"). A room seating fewer than a session's people
+   is never chosen for it, exclusive or `resource_capacity`. A session no room of its class can
+   seat is refused before solving: the job is `infeasible` with `Session X has 71 people, but
+the largest room of class 'exam_hall' seats 60` (one clause per session). **Check still
+   says _Feasible_ for that case**, because `/validate` has no code for it; adding one
+   (`room_too_small`) is a contract change for all three plus a sentence from Dev A, not filed
+   yet. The fixture's halls seat 80 (`SCHOOL_HALL_SEATS`; largest subject 71). **#364's
+   re-run:** six 60-seat halls are now refused with 9 reasons; six 80-seat halls should
+   give a usable schedule.
    **#402 is merged** (PR #414, 2026-09-30): `most_valuable_relaxation` is plain language, naming the
    rule to loosen and never a key, type or number. It names the rule costing most _in all_;
    the app picks the single costliest violation, so on #364's job the solver says close
@@ -363,7 +370,9 @@ magnitudes ÷ their worst case)`, so a rule costs at most its weight and weights
 2. `services/solver/benchmarks/generate_fixtures.py`'s `SCHOOL_STREAM_COUNT = 2` was tuned
    empirically to make the school fixture solvable at all (see above) — revisit if the fixture
    ever changes shape (subject/student counts, load range), since a different shape can need a
-   different stream count to stay under the horizon's day budget.
+   different stream count to stay under the horizon's day budget. #426 changed only the halls'
+   seats, not the subjects, students or load, so the sessions are byte-identical and 2 stands
+   (checked 2026-10-01).
 3. On call for P3's merged calendar: a duplicate found in use that traces to ADR-009's identity
    rules comes first (ADR-016).
 

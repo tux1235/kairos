@@ -64,6 +64,15 @@ def test_school_fixture_subjects_are_not_suspiciously_uniform() -> None:
     assert all(size > 0 for size in [len(s["participants"]) for s in request["sessions"]])
 
 
+def test_school_fixture_halls_seat_every_subject() -> None:
+    # A room never takes more people than it seats (#426), so a subject bigger than every hall
+    # would make NFR-4's benchmark time a job that is refused before it is solved.
+    request = load_benchmark_fixture("school-200-students.json")
+    largest_hall = max(r["capacity"] for r in request["resources"])
+    largest_subject = max(len(s["participants"]) for s in request["sessions"])
+    assert largest_subject <= largest_hall
+
+
 def test_club_fixture_is_schema_valid() -> None:
     assert schema_errors(load_benchmark_fixture("club-6-coaches.json")) == []
 
