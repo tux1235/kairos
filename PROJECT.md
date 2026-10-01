@@ -147,17 +147,18 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    decision** (on #364): choosing a rank (#365), and listing past jobs (no names without the
    draft). Checked in tests, on the web at 390/1280 on both benches (API faked), and on the
    emulator at 1.3× against Railway (2 sessions, Try-to on: _Runs on 1 day_, the week grid
-   scrolls inside the list). **#364's manual check ran 2026-09-30 against Railway, and the
-   view did its job; the schedule is not usable yet.** The 200-student fixture was entered
-   through the form on the web (Oct 5–19, six 60-seat halls, Mon–Fri 08:00–18:00, 60 min gap,
-   Try-to: close together Low, a day's limit 1 High, busiest day Medium). It was _Feasible_,
-   progressed "Waiting…" → "Working · N s of about 20." and finished in 24 s. Rank 1 broke no
-   hard rule, and each How-it-went sentence matched the raw job. But every student had 2–3
-   exams on some day, because close together (minutes) outweighs the day limit (sessions)
-   whatever the priorities: **#404, Dev C**. With close together off (owner), nobody had more
-   than 2 a day. **#364 stays open until #404 lands and the check is re-run.** The web
-   target reached the API only through a local CORS proxy (**#405, Dev B, built; Railway's
-   `KAIROS_WEB_ORIGINS` is set**, Platform item 1); a bad token
+   scrolls inside the list). **#364's check was re-run 2026-10-01 against Railway (solver
+   `0.4.0`, job `09816586…`): the days spread now, but it is not usable yet because of the
+   seats.** Same job as 2026-09-30, entered on the web target with no proxy (the 200-student
+   fixture, Oct 5–19, six 60-seat halls, Mon–Fri 08:00–18:00, 60 min gap; close together Low,
+   at most 1 a day High, busiest day Medium). It took 44.6 s (41.1 s on the server), inside
+   NFR-4. Three ranks came back, so the rank switcher is drawn. No rank breaks a hard rule, and
+   **nobody has 3 exams on a day (#404 works**; rank 1: 118 with at most 1, 82 with 2). **Not
+   usable (owner):** every rank seats 63–71 people in 9 of the 60-seat halls. The solver never
+   compares headcount with seats unless shared seats is on, and the fixture's halls are smaller
+   than 9 of its subjects: **#426, Dev C**. **#364 stays open until #426 is settled and the check
+   is re-run.** On the first run the web target reached the API only through a local CORS proxy
+   (**#405, Dev B, built; Railway's `KAIROS_WEB_ORIGINS` is set**, Platform item 1); a bad token
    reads as 502 (**#406, Dev B, built**: now 401, so the app can say sign in again). **P4's first iOS build is built: build 17** (EAS
    `61b1948d`, 2026-09-30, at `ef3f693`), carrying everything since build 16. Its TestFlight
    submission (`838dbd71`) was queued the same day. **Build 17's device pass is done** (owner,
@@ -165,9 +166,8 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    compliance skipped (#339), and the Schedule tab, rules, result screen, choice rows, password
    eye, icons and 1.3× text all passed on the iPhone. **Found:** #420 (Dev B: `Sync now` sometimes
    reads `Last sync failed` on all three accounts; fixed in code, needs the API redeployed) and **#421** (Dev A: a Text Size change shows
-   only after the view type changes; NFR-6). **Next for Dev A: re-run #364's check**: **#404 is
-   merged** and did not change what `weight` means, so no new build is needed, only the solver
-   redeployed on Railway. Then #421.
+   only after the view type changes; NFR-6). **Next for Dev A: #421**, then #364's check again
+   once #426 lands.
    **#415's app half is merged** (2026-10-01): `SOLVER_BUDGET_SECONDS` is 40 (#413's 20 s for rank
    1 + 2 × 10 s), so the screen reads `Working · N s of about 40.`; Dev B's `EXPECTED_SOLVE_MS`
    is the other half, and #415 stays open for it. Not on the iPhone until the next build.
@@ -329,7 +329,10 @@ magnitudes ÷ their worst case)`, so a rule costs at most its weight and weights
    share, per subject. On #364's job run locally (fixture, Oct 5–19, Mon–Fri 08–18, 60 min
    gap, close together 1 / a day's limit 9 / busiest day 3): before, 118 students had 3 exams
    on a day (610 over the limit); after, nobody has 3, 128 have at most one a day (78 over).
-   **Left: Dev A re-runs #364's check once the solver redeploys on Railway** (no app build).
+   **Confirmed live 2026-10-01** (#364's re-run on Railway, solver `0.4.0`): nobody has 3 a
+   day. **New for Dev C: #426.** Every rank seats 63–71 people in 60-seat halls: an exclusive
+   room never checks headcount, and the school fixture's halls are smaller than 9 of its
+   subjects. #364 waits on it.
    **#402 is merged** (PR #414, 2026-09-30): `most_valuable_relaxation` is plain language, naming the
    rule to loosen and never a key, type or number. It names the rule costing most _in all_;
    the app picks the single costliest violation, so on #364's job the solver says close
