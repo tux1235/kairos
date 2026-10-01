@@ -277,7 +277,7 @@ describe('the result of making a Schedule Job', () => {
     expect(screen.queryByRole('button', { name: 'Next week' })).toBeNull();
   });
 
-  it('compares several solutions by rank, each with its length', async () => {
+  it('compares several solutions under their ranks, before one is opened', async () => {
     server.reads['job-1'] = [
       detail({
         status: 'succeeded',
@@ -287,8 +287,16 @@ describe('the result of making a Schedule Job', () => {
     ];
     await renderJob();
     await screen.findByText(/^Runs 3 days/);
+    expect(screen.getByLabelText('Runs: schedule 1, 3 days; schedule 2, 1 day')).toBeTruthy();
+    // Both keep Ben's sessions as far apart, so the rule reads as a tie, said once.
+    expect(
+      screen.getByLabelText(
+        'Keep each person’s sessions close together, priority Medium, half within: 2 days 5 h in both',
+      ),
+    ).toBeTruthy();
+    expect(screen.getByText('2 days 5 h in both')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('tab', { name: '2 · 1 d' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Schedule 2' }));
     expect(
       await screen.findByText(`Runs on 1 day · ${day('2026-09-07')} · 2 sessions in 1 room`),
     ).toBeTruthy();

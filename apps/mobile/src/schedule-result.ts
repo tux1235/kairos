@@ -305,6 +305,99 @@ function outcomeOf(
   }
 }
 
+/**
+ * One measure across every rank (#434), so ranks can be told apart before one is opened: how
+ * long each runs, then one figure per Try-to rule the job asked for, in the rule's own unit.
+ */
+export interface ComparisonRow {
+  key: 'runs' | SoftConstraintType;
+  /** `Runs`, or the rule as the Rules list names it. */
+  name: string;
+  /** What the figures count (`people over 1`); `null` for Runs, whose figures say it. */
+  measure: string | null;
+  priority: Priority | null;
+  /** One per solution, in the order given; `null` where the solver had no time to weigh it. */
+  figures: (string | null)[];
+  /** The one figure every rank shares, said once (`15 days in all three`); `null` otherwise. */
+  same: string | null;
+}
+
+function measureOf(constraint: SoftConstraint): string {
+  switch (constraint.type) {
+    case 'compactness':
+      return 'half within';
+    case 'max_sessions_per_day':
+      return `people over ${constraint.params?.max ?? 1}`;
+    case 'fair_load':
+      return 'most on one day';
+    case 'minimise_span':
+      return 'first to last';
+    case 'preferred_time_of_day':
+      return 'people at a time they avoid';
+  }
+}
+
+/** The rule's one figure for a schedule, from the same violations its outcome is written from. */
+function figureOf(type: SoftConstraintType, violations: readonly Violation[]): string {
+  const byPerson = violations
+    .filter((violation) => violation.subject_id !== undefined)
+    .sort((a, b) => b.magnitude - a.magnitude);
+  switch (type) {
+    case 'compactness':
+      return lengthLabel(byPerson[Math.floor(byPerson.length / 2)]?.magnitude ?? 0);
+    case 'fair_load':
+      return String(byPerson[0]?.magnitude ?? 0);
+    case 'minimise_span':
+      return lengthLabel(violations[0]?.magnitude ?? 0);
+    case 'max_sessions_per_day':
+    case 'preferred_time_of_day':
+      return String(byPerson.filter((violation) => violation.magnitude > 0).length);
+  }
+}
+
+function sameOf(figures: readonly (string | null)[]): string | null {
+  const [first] = figures;
+  if (figures.length < 2 || first == null || figures.some((figure) => figure !== first)) {
+    return null;
+  }
+  return `${first} ${figures.length === 2 ? 'in both' : figures.length === 3 ? 'in all three' : `in all ${figures.length}`}`;
+}
+
+export function compareSolutions(
+  solutions: readonly Solution[],
+  request: SolveRequest,
+  names: NameBook,
+  ruleName: (rule: SoftConstraintType) => string,
+): ComparisonRow[] {
+  const runs = solutions.map((solution) => {
+    const days = spanOf(timetableOf(solution, request, names), request.horizon.tz)?.days;
+    return days === undefined ? null : `${days} ${days === 1 ? 'day' : 'days'}`;
+  });
+  const asked = request.soft ?? [];
+  return [
+    { key: 'runs', name: 'Runs', measure: null, priority: null, figures: runs, same: sameOf(runs) },
+    ...asked.map((constraint): ComparisonRow => {
+      const figures = solutions.map(({ explanation: { violations } }) =>
+        // A solution with no violations at all was never weighed (see `explainSolution`).
+        violations.length === 0
+          ? null
+          : figureOf(
+              constraint.type,
+              violations.filter((violation) => violation.constraint_type === constraint.type),
+            ),
+      );
+      return {
+        key: constraint.type,
+        name: ruleName(constraint.type),
+        measure: measureOf(constraint),
+        priority: priorityOf(constraint.weight),
+        figures,
+        same: sameOf(figures),
+      };
+    }),
+  ];
+}
+
 /** Which of its kind a rule covers, as the Covers row names it. */
 const COVERS: Record<SoftConstraintType, string> = {
   compactness: 'people',

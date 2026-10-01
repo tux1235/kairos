@@ -12,8 +12,9 @@
  * everything happen (the timetable, List or Week). The solver's own sentences are shown only
  * where it refused or gave up, as what it said, under ours.
  *
- * **One solution is the normal case** (the solver returns rank 1 only). Several are compared by a
- * `Segmented` of ranks, each cell with its length; choosing one to publish is #365's, in P5.
+ * **One solution is the normal case** (the solver returns rank 1 only). Several are switched by a
+ * `Segmented` of ranks and compared under it by `RankComparison` (#434): how long each runs and one
+ * figure per Try-to rule, under each rank's cell. Choosing one to publish is #365's, in P5.
  *
  * The words are `src/schedule-result.ts`'s; the timetable is `SessionTimetable`.
  */
@@ -23,6 +24,7 @@ import { router } from 'expo-router';
 import {
   Button,
   JobProgress,
+  RankComparison,
   Segmented,
   SessionTimetable,
   Text,
@@ -35,6 +37,7 @@ import { useAuth } from '../../src/auth/session';
 import { useSettings } from '../../src/calendar-settings';
 import {
   SOLVER_BUDGET_SECONDS,
+  compareSolutions,
   explainSolution,
   readJob,
   spanOf,
@@ -147,6 +150,14 @@ export default function ScheduleJobScreen() {
     () => (solution && run ? explainSolution(solution, run.request, run.names, ruleName) : null),
     [solution, run],
   );
+  const solutions = job?.solutions;
+  const comparison = useMemo(
+    () =>
+      solutions && solutions.length > 1 && run
+        ? compareSolutions(solutions, run.request, run.names, ruleName)
+        : null,
+    [solutions, run],
+  );
 
   const status = job?.status;
   const footer =
@@ -210,20 +221,28 @@ export default function ScheduleJobScreen() {
                   ? ` in ${plural(roomsUsed(entries), 'room', 'rooms')}`
                   : '')}
             </Text>
-            {job.solutions.length > 1 ? (
-              <Segmented
-                label="Schedule"
-                value={solution.rank}
-                onChange={setRank}
-                options={job.solutions.map((it) => {
-                  const days = spanOf(timetableOf(it, run.request, run.names), timeZone)?.days;
-                  return {
+            {comparison === null ? null : (
+              <View>
+                <Segmented
+                  label="Schedule"
+                  value={solution.rank}
+                  onChange={setRank}
+                  options={job.solutions.map((it) => ({
                     value: it.rank,
-                    label: days === undefined ? String(it.rank) : `${it.rank} · ${days} d`,
-                  };
-                })}
-              />
-            ) : null}
+                    label: String(it.rank),
+                    accessibilityLabel: `Schedule ${it.rank}`,
+                  }))}
+                />
+                <RankComparison
+                  ranks={job.solutions.map((it) => it.rank)}
+                  selected={job.solutions.indexOf(solution)}
+                  rows={comparison.map((row) => ({
+                    ...row,
+                    priority: row.priority === null ? null : PRIORITY_LABEL[row.priority],
+                  }))}
+                />
+              </View>
+            )}
           </View>
 
           <View style={[settingsStyles.group, { borderTopColor: colour.border }]}>

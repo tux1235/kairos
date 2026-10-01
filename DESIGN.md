@@ -1453,9 +1453,17 @@ from first to last.`). A kept rule's outcome is muted. The section closes with *
   inside the list, one week at a time, with arrows only when the job runs into a second week. Its
   members carry the name alone (seven columns leave a phone ~45dp) and the carbon rod on top, since
   a session has no calendar colour. **Rows and members are not targets**; there is nothing to open.
-- **Several solutions are compared by a `Segmented` of ranks**, each cell with its length
-  (`1 · 4 d`), drawn only when there is more than one. There is nothing to choose: publishing is
-  #365, in P5.
+- **Several solutions are switched by a `Segmented` of ranks and compared under it**
+  (`RankComparison`, #434; owner, through Impeccable `shape`, 2026-10-01), drawn only when there
+  is more than one. A cell carries its rank alone (`Schedule 2` to a reader). Under the switcher,
+  one row per measure, hairlines between: **Runs** first, then each Try-to rule in the job's
+  order, named as the Rules list names it with its priority muted at the far end, what the figures
+  count in muted caption (`people over 1`, `most on one day`, `half within`, `first to last`),
+  and **each rank's figure in tabular body directly under its own cell** — read across to compare
+  a rule, down for a rank. The shown rank's figures are ink, the rest muted. **No figure is
+  marked best**: which trade-off is worth it is the coordinator's call. A row every rank ties on is
+  said once, centred (`15 days in all three`), so a tie reads as one; a rank never weighed reads
+  `–`. Rows are not targets. There is nothing to choose: publishing is #365, in P5.
 - **Refused or failed: our sentence first, in `danger`, then the solver's own, muted**, as
   `The solver said: …`. Infeasible pins a quiet `Change the job` (Back to the form); failed, or a
   run with no time to weigh the Try-to rules, pins `Make it again`.
