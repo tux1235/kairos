@@ -549,6 +549,8 @@ export async function pullMicrosoftCalendar(
     if (!saved.ok) continue;
     if (existing === undefined) summary.created++;
     else summary.updated++;
+    // #420: Graph can list one item twice in a pull; the second copy must find this row.
+    byId.set(item.id, saved.value);
     pulledIds.add(saved.value.id);
     written.push({ event: saved.value, attendees: item.attendees ?? [] });
   }

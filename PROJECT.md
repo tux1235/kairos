@@ -164,7 +164,7 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    2026-10-01, #418 closed): installed over 16 with all three accounts still connected,
    compliance skipped (#339), and the Schedule tab, rules, result screen, choice rows, password
    eye, icons and 1.3× text all passed on the iPhone. **Found:** #420 (Dev B: `Sync now` sometimes
-   reads `Last sync failed` on all three accounts) and **#421** (Dev A: a Text Size change shows
+   reads `Last sync failed` on all three accounts; fixed in code, needs the API redeployed) and **#421** (Dev A: a Text Size change shows
    only after the view type changes; NFR-6). **Next for Dev A: re-run #364's check**: **#404 is
    merged** and did not change what `weight` means, so no new build is needed, only the solver
    redeployed on Railway. Then #421.
@@ -208,14 +208,16 @@ the phone receives tells them apart. Revisit only if a user trips on it.
 
 **Platform (Dev B)**
 
-0. **New, from build 17's device pass (owner, 2026-10-01): #420.** `Sync now` sometimes fails
-   (`Last sync failed`) on Google, Outlook and iCloud alike; other taps succeed. **The logs say
-   why:** `duplicate key value violates unique constraint "event_provider_event_id_idx"`. A pull
-   inserts an event that is already stored. Not the 1000-row cap (no calendar has over 1000).
-   Leads, on #420: Outlook's pull never adds a row it just created to its own map, so an item
-   Graph's delta repeats is created twice; and `Sync now` or a connect's first sync racing the
-   sweep, with no lock. It aborts the whole connection's pass, so it comes ahead of P4 work
-   (ADR-016).
+0. **#420 is fixed in code, waiting on Railway** (2026-10-01, from build 17's device pass). `Sync now`
+   sometimes read `Last sync failed` on all three accounts. The logs showed `duplicate key value
+violates unique constraint "event_provider_event_id_idx"`: a pull inserted an event that was
+   already stored, and that aborted the connection's whole pass. Both leads are fixed, each with a
+   test. (1) Outlook's pull now adds each row it writes to its own map, so an item Graph lists
+   twice is created once. (2) `syncConnection` now runs one sync at a time per connection. That is
+   an in-process lock, which is enough because the API is one process. A `Sync now` or a
+   connect's first sync that lands during the sweep waits for it. **Next:** the owner redeploys
+   the API on Railway, then runs #420's manual check (about ten taps per account over two
+   minutes, and no `syncOneConnection` errors in Deploy Logs) and closes it.
    **The live pass is done (2026-09-27, owner, on the laptop's API) — everything passed**, results
    on each issue: #299 (cause confirmed — two calendars behind a revoked connection, cleaned up by
    that connection's id; `error` connections are not orphans), #284 (colour and tags on all three,
@@ -592,7 +594,8 @@ entry, or confirmation it's the identical root cause.
   - Token encryption (`token-crypto.ts`, AES-256-GCM keyed by `KAIROS_TOKEN_ENCRYPTION_KEY`) is a
     stated stand-in for SSD §12.2's "managed KMS key" — no KMS exists in `infra/` yet.
   - The automatic sync loop (`sync-loop.ts`) is a plain `setInterval` inside `services/api`'s own
-    process under the Supabase service-role key — single-process, no distributed lock, a stand-in
+    process under the Supabase service-role key — single-process, no distributed lock (only an in-process
+    per-connection one, #420), a stand-in
     for a real worker/queue. It's also the one deliberate place RLS is bypassed; every user-facing
     route still goes through a caller's own token as before.
   - The automatic loop maps a Google all-day event's date using `'UTC'` as "the calendar's own
