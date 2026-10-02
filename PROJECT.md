@@ -189,9 +189,13 @@ put` while the app is in front truncates `Button` labels (`SA…`); through Home
    manual check passed against Railway** (job `0cb3a9f9…`, the 200-student fixture, 44.4 s):
    without opening a rank, Schedule 1 has the fewest people over 1 a day (83 / 110 / 112),
    matching a recount from the assignments. Rank 1's "half within" read 11 days 8 h where the
-   assignments give 10 days 21 h: the solver's, **#437** (Dev C, built 2026-10-02, solver
-   `0.6.0`, merged 2026-10-02 in #440). **Next for Dev A:** #437's manual check — confirm the
-   `solver` service redeployed on Railway, make #364's job again and recount with #434's script.
+   assignments give 10 days 21 h: the solver's, **#437** (Dev C, solver `0.6.0`, PR #440).
+   **#437's manual check passed live** (2026-10-02; results and the recount script on #437):
+   `0.6.0` is on Railway, and #364's job, made twice (`094a79af…`, `1d6d2ee4…`), had every
+   magnitude match its assignments in every rank; rank 1's "half within" reads 10 days 21 h.
+   **Found:** the same job's schedules are worse on `0.6.0` — **#442** (Dev C, below). **Next
+   for Dev A:** the P4 exit (a real school or club to judge "usable"); P4's client issues are
+   all closed.
    **#415 passed live** (2026-10-01): the app's `SOLVER_BUDGET_SECONDS` and the API's
    `EXPECTED_SOLVE_MS` are both 40 s (#413's 20 s for rank 1 + 2 × 10 s), so `Working · N s of
 about 40.` counts in step. On the iPhone with build 18.
@@ -339,7 +343,12 @@ plane like Tags with each reply, and a save that writes only a changed list.
 
 **Scheduling (Dev C)**
 
-0. **#437 is merged** (2026-10-02, PR #440, solver `0.6.0`, no contract change; not yet confirmed live).
+0. **#442 is open** (filed 2026-10-02 from #437's manual check): on #364's identical job,
+   `0.6.0` gives worse schedules than `0.5.0` — rank 1 had 103 and 108 people over 1 a day
+   (67 and 83 before), and one alternative per job put 21–24 people on 3 a day (none before).
+   Likely #437's equalities slowing phase two within its fixed time; unverified. Keeping the
+   one-sided bounds and reading magnitudes from the assignments would keep #437's guarantee.
+   **#437 is merged and passed live** (2026-10-02, PR #440, solver `0.6.0`, no contract change).
    Some `compactness` violations had reported a longer span than the assignments give (job
    `0cb3a9f9…`). Cause confirmed: `compactness`, `minimise_span`, `fair_load`'s peak,
    `max_sessions_per_day`'s overage and `preferred_time_of_day`'s overlap were bounded on one
@@ -348,9 +357,8 @@ plane like Tags with each reply, and a save that writes only a changed list.
    both ways). `test_solve_exact_magnitudes.py`: with every session pinned, each magnitude has
    one value (this failed before the fix), and #364's job on the school fixture recounts every
    rank's magnitudes from its assignments (this passed before the fix on the laptop, where the
-   time limit falls elsewhere). Both NFR-4 benchmarks still pass. **Left:** the issue's manual
-   check, once the solver redeploys on Railway (Dev A): make #364's job again and recount with
-   #434's script; "half within" should equal the recount's median.
+   time limit falls elsewhere). Both NFR-4 benchmarks still pass. Its manual check passed on
+   Railway (Dev A, above under Client).
    **#361 is merged** (PR #380, 2026-09-30, signed by all three; a `solver.schema.json`
    change, contract `1.0.0` → `1.1.0`). Each constraint type's `params` is a schema
    (`OpeningHoursParams`, `MinGapBetweenSessionsParams`, `MaxSessionsPerDayParams`, `NoParams`),
