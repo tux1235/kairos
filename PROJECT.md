@@ -21,8 +21,10 @@ Dev C had been overlapping into P4 since 2026-09-26 (#306, #320).
 **P4 exit** (SSD §10, amended by ADR-020, accepted 2026-10-02): `gimnazija-mock-matura.json`
 (#444, a school built from public Matura data) produces a valid, conflict-free schedule within
 NFR-4 timing that the team, acting as coordinator, judges usable. The real school or club moves
-to P7's closed beta. Before that judgement: #442 fixed, #446 (the weekly limit) merged, and the
-job run once through the API on Railway.
+to P7's closed beta. Before that judgement: #442 fixed and #446 (the weekly limit) merged. **The
+live run passed 2026-10-02** (job `df129db7…`, solver `0.6.0`, 1.5 s on the server; results on
+#444): every hard rule held in all 3 ranks, but ranks 1 and 3 had 12 and 6 student-weeks over
+four exams, which is #446. Re-run it once #446 is live.
 
 **P3 closed 2026-09-28 without its two-week soak** (ADR-016; SSD §10 amended): the team judged
 the testing sufficient. The merged calendar and the 60 s propagation were met on build 16 against
