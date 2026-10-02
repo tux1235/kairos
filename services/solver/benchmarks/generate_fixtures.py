@@ -206,11 +206,162 @@ def generate_club_fixture() -> dict:
     }
 
 
+# ---------------------------------------------------------------------------------------------
+# Gimnazija mock Matura — the P4 exit's school, from public data rather than a partner (#444).
+# A Croatian gimnazija schedules its own fortnight of mock Matura papers for its final year.
+# Everything below is either an official published figure (source named beside it) or an
+# assumption marked as one; no person's data is used — students are anonymous class seats.
+#
+#   - Papers and durations: NCVVO, "Kalendar i vremenik provedbe ispita – prvi rok 2025./2026."
+#   - Who sits what: NCVVO, "Konačni rezultati državne mature 2025." (16 July 2025) — 28,481
+#     candidates; maths A 10,555 / B 16,415; English A 15,951 / B 10,176; German A 235 / B 625;
+#     elective counts as in MATURA_ELECTIVES; 4.5 subjects per gimnazija candidate.
+#   - Class size: Državni pedagoški standard, NN 63/2008 — 20 to 28 pupils a class.
+#   - One written exam a day: Pravilnik o načinima, postupcima i elementima vrednovanja
+#     učenika, čl. 8. The same article allows at most four a week; the contract cannot say
+#     that, so it is not in the fixture (ADR-020).
+#   - Start time: every Matura paper starts at 09:00 or 14:00 (NCVVO's conduct rules); with one
+#     exam a day, a school's own mock runs them all at 09:00.
+# ---------------------------------------------------------------------------------------------
+
+MATURA_CLASS_COUNT = 8  # assumed: a large gimnazija (III. gimnazija Osijek has 6, XVI. Zagreb 5)
+MATURA_CLASS_SIZE = 25  # inside NN 63/2008's 20–28
+MATURA_START = "09:00"
+MATURA_DAYS = ["mon", "tue", "wed", "thu", "fri"]
+# Mon 12 – Fri 23 April 2027, midnight to midnight in Zagreb (CEST, UTC+2): two school weeks.
+MATURA_HORIZON_START = "2027-04-11T22:00:00.000Z"
+MATURA_HORIZON_END = "2027-04-23T22:00:00.000Z"
+
+# Compulsory papers: (session id, duration in minutes). Both Croatian papers are sat by all.
+MATURA_CROATIAN = [("hrvatski-test", 180), ("hrvatski-esej", 160)]
+MATURA_MATHS = {"A": ("matematika-a", 180), "B": ("matematika-b", 150)}
+MATURA_LANGUAGES = {
+    ("engleski", "A"): ("engleski-a", 180),
+    ("engleski", "B"): ("engleski-b", 105),
+    ("njemacki", "A"): ("njemacki-a", 180),
+    ("njemacki", "B"): ("njemacki-b", 130),
+}
+MATURA_MATHS_A_SHARE = 0.55  # assumed: above the national 39%, which counts vocational schools
+MATURA_GERMAN_SHARE = 0.04  # assumed: German in place of English; nationally 860 of 27k
+MATURA_ENGLISH_A_SHARE = 0.85  # assumed: above the national 61%, as for maths
+MATURA_GERMAN_A_SHARE = 235 / (235 + 625)  # national
+
+# Electives: session id → (duration in minutes, candidates who sat it in 2025, nationally).
+MATURA_ELECTIVES = {
+    "fizika": (180, 6905),
+    "biologija": (150, 4720),
+    "politika-i-gospodarstvo": (90, 3919),
+    "kemija": (180, 3453),
+    "informatika": (100, 2498),
+    "psihologija": (90, 2328),
+    "likovna-umjetnost": (120, 1337),
+    "sociologija": (90, 657),
+    "povijest": (135, 498),
+    "geografija": (90, 252),
+}
+# Assumed: how many electives a student takes, 0–4. Gives a mean of 4.55 subjects with the
+# three compulsory ones, against the published gimnazija mean of 4.5.
+MATURA_ELECTIVE_COUNT_WEIGHTS = [20, 30, 30, 15, 5]
+# Assumed: which electives go together is not published. Each student follows a track and
+# draws an elective from it with MATURA_IN_TRACK odds, otherwise from all of them; either way
+# weighted by the national counts.
+MATURA_TRACKS = {
+    "engineering": (30, ["fizika", "informatika", "kemija"]),
+    "biomedical": (25, ["biologija", "kemija", "fizika", "psihologija"]),
+    "social": (35, ["politika-i-gospodarstvo", "psihologija", "sociologija", "povijest", "geografija"]),
+    "arts": (10, ["likovna-umjetnost", "psihologija", "povijest"]),
+}
+MATURA_IN_TRACK = 0.85
+
+# Rooms. The sports hall seats the whole year at once: NN 63/2008 gives a school of this size a
+# 30 × 20 m two-part hall, about 3 m² a candidate (assumed). Two classrooms at exam spacing
+# (assumed 14 of their 28 seats) take small papers. A room holds several papers at once up to
+# its seats (`resource_capacity`), as a Matura hall does.
+MATURA_ROOMS = [("sportska-dvorana", 200), ("ucionica-1", 14), ("ucionica-2", 14)]
+
+
+def _end_of(start: str, duration_min: int) -> str:
+    hours, minutes = map(int, start.split(":"))
+    total = hours * 60 + minutes + duration_min
+    return f"{total // 60:02d}:{total % 60:02d}"
+
+
+def generate_gimnazija_fixture() -> dict:
+    rng = random.Random(20270412)  # the fortnight's first day
+
+    students = [
+        f"4{chr(ord('a') + c)}-{n + 1:02d}" for c in range(MATURA_CLASS_COUNT) for n in range(MATURA_CLASS_SIZE)
+    ]
+    durations = dict(MATURA_CROATIAN)
+    durations.update(MATURA_MATHS.values())
+    durations.update(MATURA_LANGUAGES.values())
+    durations.update({sid: duration for sid, (duration, _) in MATURA_ELECTIVES.items()})
+    rosters: dict[str, list[str]] = {sid: [] for sid in durations}
+
+    tracks = list(MATURA_TRACKS)
+    track_weights = [weight for weight, _ in MATURA_TRACKS.values()]
+    electives = list(MATURA_ELECTIVES)
+    for student in students:
+        papers = [sid for sid, _ in MATURA_CROATIAN]
+        papers.append(MATURA_MATHS["A" if rng.random() < MATURA_MATHS_A_SHARE else "B"][0])
+        if rng.random() < MATURA_GERMAN_SHARE:
+            level = "A" if rng.random() < MATURA_GERMAN_A_SHARE else "B"
+            papers.append(MATURA_LANGUAGES[("njemacki", level)][0])
+        else:
+            level = "A" if rng.random() < MATURA_ENGLISH_A_SHARE else "B"
+            papers.append(MATURA_LANGUAGES[("engleski", level)][0])
+
+        track = MATURA_TRACKS[rng.choices(tracks, weights=track_weights)[0]][1]
+        count = rng.choices(range(len(MATURA_ELECTIVE_COUNT_WEIGHTS)), weights=MATURA_ELECTIVE_COUNT_WEIGHTS)[0]
+        chosen: list[str] = []
+        for _ in range(count):
+            pool = [e for e in (track if rng.random() < MATURA_IN_TRACK else electives) if e not in chosen]
+            pool = pool or [e for e in electives if e not in chosen]
+            chosen.append(rng.choices(pool, weights=[MATURA_ELECTIVES[e][1] for e in pool])[0])
+
+        for sid in papers + chosen:
+            rosters[sid].append(student)
+
+    # A paper nobody chose is not sat, so it is not scheduled.
+    sessions = [
+        {"id": sid, "duration_min": durations[sid], "participants": roster, "resource_class": "exam_room"}
+        for sid, roster in rosters.items()
+        if roster
+    ]
+
+    # Every paper starts at 09:00: a window exactly as long as the paper leaves it one start a
+    # day. One constraint per duration, naming the papers that last it.
+    by_duration: dict[int, list[str]] = {}
+    for session in sessions:
+        by_duration.setdefault(session["duration_min"], []).append(session["id"])
+    start_at_nine = [
+        {
+            "type": "opening_hours",
+            "params": {"days": MATURA_DAYS, "start": MATURA_START, "end": _end_of(MATURA_START, duration)},
+            "applies_to": sids,
+        }
+        for duration, sids in sorted(by_duration.items())
+    ]
+
+    return {
+        "horizon": {"start": MATURA_HORIZON_START, "end": MATURA_HORIZON_END, "tz": "Europe/Zagreb"},
+        "sessions": sessions,
+        "participants": [{"id": student, "busy": [], "max_per_day": 1} for student in students],
+        "resources": [
+            {"id": rid, "class": "exam_room", "capacity": seats, "busy": []} for rid, seats in MATURA_ROOMS
+        ],
+        "hard": [{"type": "no_double_booking"}, {"type": "resource_capacity"}, *start_at_nine],
+        "soft": [],
+        "objective": "balanced",
+    }
+
+
 def main() -> None:
     FIXTURES_DIR.mkdir(parents=True, exist_ok=True)
     fixtures = {
         "school-200-students.json": generate_school_fixture(),
         "club-6-coaches.json": generate_club_fixture(),
+        "gimnazija-mock-matura.json": generate_gimnazija_fixture(),
     }
     for filename, payload in fixtures.items():
         path = FIXTURES_DIR / filename
