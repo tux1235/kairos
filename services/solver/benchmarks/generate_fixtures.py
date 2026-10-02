@@ -346,7 +346,10 @@ def generate_gimnazija_fixture() -> dict:
     return {
         "horizon": {"start": MATURA_HORIZON_START, "end": MATURA_HORIZON_END, "tz": "Europe/Zagreb"},
         "sessions": sessions,
-        "participants": [{"id": student, "busy": [], "max_per_day": 1} for student in students],
+        # At most four written exams a week, too (the same Pravilnik, čl. 8.; #446).
+        "participants": [
+            {"id": student, "busy": [], "max_per_day": 1, "max_per_week": 4} for student in students
+        ],
         "resources": [
             {"id": rid, "class": "exam_room", "capacity": seats, "busy": []} for rid, seats in MATURA_ROOMS
         ],

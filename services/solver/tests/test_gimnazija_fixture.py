@@ -83,8 +83,10 @@ def test_fixture_matches_its_published_sources() -> None:
     subjects = [sum(student in roster for roster in papers.values()) - 1 for student in students]
     assert abs(statistics.mean(subjects) - 4.5) <= 0.2
 
-    # One written exam a day (Pravilnik o vrednovanju, čl. 8.), over two school weeks.
+    # One written exam a day and four a week (Pravilnik o vrednovanju, čl. 8.), over two
+    # school weeks.
     assert all(p["max_per_day"] == 1 for p in request["participants"])
+    assert all(p["max_per_week"] == 4 for p in request["participants"])
     start, end = _local(request["horizon"]["start"]), _local(request["horizon"]["end"])
     assert (start.weekday(), (end - start).days) == (0, 12)
 
@@ -131,9 +133,11 @@ def test_every_rank_keeps_every_hard_rule() -> None:
             for student in session["participants"]:
                 days_of.setdefault(student, []).append(begin.date())
 
-        # One exam a day per student (which also rules out two at once).
+        # One exam a day per student (which also rules out two at once), four a week (#446).
         for student, days in days_of.items():
             assert len(days) == len(set(days)), (rank, student, sorted(days))
+            per_week = Counter(day.isocalendar()[:2] for day in days)
+            assert max(per_week.values()) <= 4, (rank, student, sorted(days))
 
         # No room seats more than its capacity at once. Every paper starts at 09:00, so papers
         # on the same day in the same room overlap.
@@ -149,9 +153,8 @@ def test_every_rank_keeps_every_hard_rule() -> None:
         begin, finish = _local(a["start"]), _local(a["end"])
         headcount = len(sessions[a["session_id"]]["participants"])
         print(f"  {begin:%a %d %b %H:%M}-{finish:%H:%M}  {a['session_id']:<24} {headcount:>3}  {a['resource_id']}")
-    # Not asserted: the Pravilnik's four a week has no place in the contract (ADR-020).
     per_week = Counter(
-        (student, _local(a["start"]).isocalendar().week)
+        (student, _local(a["start"]).isocalendar()[:2])
         for a in rank_one
         for student in sessions[a["session_id"]]["participants"]
     )
