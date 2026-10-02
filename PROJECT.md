@@ -355,7 +355,10 @@ plane like Tags with each reply, and a save that writes only a changed list.
    `test_gimnazija_fixture.py` holds it to its sources and recounts every rank's hard rules from
    its assignments; phase one and the full solve take about 2 s. The contract cannot state three
    rules a real school needs — one exam in several rooms at once, two start times a day, at most
-   four exams a week (rank 1 had 9 student-weeks with 5) — recorded on ADR-020, not filed.
+   four exams a week (rank 1 had 9 student-weeks with 5) — recorded on ADR-020. **#446** (filed
+   2026-10-02, a contract change for all three): `Participant.max_per_week`, the weekly limit,
+   since it is the law for Croatian schools and 3 of the first 4 ranks broke it. To land
+   before P4 closes, with #442.
    **#442 is open** (filed 2026-10-02 from #437's manual check): on #364's identical job,
    `0.6.0` gives worse schedules than `0.5.0` — rank 1 had 103 and 108 people over 1 a day
    (67 and 83 before), and one alternative per job put 21–24 people on 3 a day (none before).
