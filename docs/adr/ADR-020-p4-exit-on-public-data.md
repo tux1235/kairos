@@ -58,8 +58,10 @@ each of them:
   sports hall seats the whole year. A school without such a hall cannot sit Croatian at all.
 - **Two start times a day** (Matura's 09:00 and 14:00). A session's daily window is a single
   range, so the fixture runs everything at 09:00.
-- **At most four written exams a week.** There is only a per-day limit. The first run had 9
-  student-weeks with 5.
+- **At most four written exams a week.** There is only a per-day limit. Three of the first four
+  ranks broke it (9, 3 and 3 student-weeks with 5). It is the one rule of the three that the law
+  requires, so it is filed to be fixed before P4 closes: **#446**, `Participant.max_per_week`, a
+  contract change.
 
 Which subjects a student takes together is assumed, not measured.
 
