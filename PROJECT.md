@@ -194,8 +194,10 @@ put` while the app is in front truncates `Button` labels (`SA…`); through Home
    `0.6.0` is on Railway, and #364's job, made twice (`094a79af…`, `1d6d2ee4…`), had every
    magnitude match its assignments in every rank; rank 1's "half within" reads 10 days 21 h.
    **Found:** the same job's schedules are worse on `0.6.0` — **#442** (Dev C, below). **Next
-   for Dev A:** the P4 exit (a real school or club to judge "usable"); P4's client issues are
-   all closed.
+   for Dev A:** the P4 exit; P4's client issues are all closed. With no real school or club in
+   reach, **ADR-020 (proposed)** judges it on #444's public-data gimnazija instead (Scheduling,
+   below): once all three sign, the team reads the rank 1 that `test_gimnazija_fixture.py`
+   prints as the coordinator, and the real school moves to P7's beta.
    **#415 passed live** (2026-10-01): the app's `SOLVER_BUDGET_SECONDS` and the API's
    `EXPECTED_SOLVE_MS` are both 40 s (#413's 20 s for rank 1 + 2 × 10 s), so `Working · N s of
 about 40.` counts in step. On the iPhone with build 18.
@@ -343,7 +345,18 @@ plane like Tags with each reply, and a save that writes only a changed list.
 
 **Scheduling (Dev C)**
 
-0. **#442 is open** (filed 2026-10-02 from #437's manual check): on #364's identical job,
+0. **#444 is built** (2026-10-02, by Dev A at the owner's direction; Dev C to review; no
+   contract change): `gimnazija-mock-matura.json`, a Croatian gimnazija's own mock Matura
+   fortnight from public NCVVO data — 200 students in 8 classes, 18 papers at their real
+   durations, subject choice matching NCVVO 2025 (4.45 subjects a student against the published
+   4.5), one exam a day, every paper at 09:00 (a per-session `opening_hours` as long as the
+   paper), a 200-seat sports hall and two 14-seat classrooms sharing by seats. Which subjects go
+   together is assumed (four tracks), and marked so in `generate_fixtures.py`.
+   `test_gimnazija_fixture.py` holds it to its sources and recounts every rank's hard rules from
+   its assignments; phase one and the full solve take about 2 s. The contract cannot state three
+   rules a real school needs — one exam in several rooms at once, two start times a day, at most
+   four exams a week (rank 1 had 9 student-weeks with 5) — recorded on ADR-020, not filed.
+   **#442 is open** (filed 2026-10-02 from #437's manual check): on #364's identical job,
    `0.6.0` gives worse schedules than `0.5.0` — rank 1 had 103 and 108 people over 1 a day
    (67 and 83 before), and one alternative per job put 21–24 people on 3 a day (none before).
    Likely #437's equalities slowing phase two within its fixed time; unverified. Keeping the
@@ -433,7 +446,9 @@ the largest room of class 'exam_hall' seats 60` (one clause per session). **Chec
 - **Ratify ADR-001, ADR-002 and ADR-004** (ADR-004 commits the team to one component tree);
   ADR-002's amendment, the store/AsyncStorage split (#69), is proposed and not signed.
 - **Was SDK 57 chosen, or is it what the scaffold produced?** Either answer deserves an ADR.
-- Find one real school / club / team as the P4 validation partner; record the part-time effort
+- **ADR-020 (proposed, #444): judge P4's exit on the public-data gimnazija** and move the real
+  school or club to P7's closed beta. Needs all three; SSD §10 is amended only once signed.
+- Record the part-time effort
   multiplier against the SSD's ~23 focused weeks; keep the hand-rolled `Intl` layer or adopt
   Temporal / Luxon.
 
