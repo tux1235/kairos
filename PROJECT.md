@@ -61,7 +61,7 @@ both confirmed on iOS build 16 and closed (2026-09-28) — and #299 (mirrored ca
 **Builds.** Android `development` build **`807afe08`** (2026-10-01, #421's `fontScale` plugin) — dev client,
 JS from Metro, so a reload picks up `main`. **Installed on `kairos-pixel-7` only. The phone still
 has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
-'ExpoDocumentPicker'` — install `807afe08` before using it.** iOS: **build 17** (EAS `61b1948d`, 2026-09-30, at `ef3f693`) is P4's first, sent to TestFlight and not yet installed. **Build 16** (EAS `a3860f61`, 2026-09-27, at `3748d36`) is **installed on the iPhone** from TestFlight (2026-09-28) and was P3's last build; Google, Outlook and iCloud are reconnected on it; build 15 points at the retired ngrok tunnel and no longer reaches an API. From P4's first build, `ITSAppUsesNonExemptEncryption: false` (#338) skips TestFlight's Missing Compliance step. **The API runs on Railway** (owner, 2026-09-27, #318; SSD §6.2) at `https://kairosapi-production-2a59.up.railway.app`: one always-on instance from `services/api/Dockerfile`, the sync loop running, `/health` `database: ok` and `solver: ok` (the solver is its own private service since 2026-09-29, #367). EAS `production`'s `EXPO_PUBLIC_API_URL` points there. Setup, variables and restart are in `infra/README.md`. **The laptop API and ngrok are retired** — don't run them with the service-role key, or two sync loops run. **The token key was rotated** (the old one was lost); every account has been reconnected since.
+'ExpoDocumentPicker'` — install `807afe08` before using it.** iOS: **build 18** (EAS `461e36de`, 2026-10-02, at `f2ef5fa`) is built and carries #421's iOS fix, #415 and #434; its TestFlight submission (`3af1dea0`) is scheduled and it is not yet installed. **Build 17** (EAS `61b1948d`, 2026-09-30, at `ef3f693`) is **installed on the iPhone** (its device pass is done); build 15 points at the retired ngrok tunnel and no longer reaches an API. From P4's first build, `ITSAppUsesNonExemptEncryption: false` (#338) skips TestFlight's Missing Compliance step. **The API runs on Railway** (owner, 2026-09-27, #318; SSD §6.2) at `https://kairosapi-production-2a59.up.railway.app`: one always-on instance from `services/api/Dockerfile`, the sync loop running, `/health` `database: ok` and `solver: ok` (the solver is its own private service since 2026-09-29, #367). EAS `production`'s `EXPO_PUBLIC_API_URL` points there. Setup, variables and restart are in `infra/README.md`. **The laptop API and ngrok are retired** — don't run them with the service-role key, or two sync loops run. **The token key was rotated** (the old one was lost); every account has been reconnected since.
 
 ---
 
@@ -179,7 +179,7 @@ has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
    `TextField` takes the same cap (its typed text had stayed at the old size). An `adb settings
 put` while the app is in front truncates `Button` labels (`SA…`); through Home and back
    it doesn't (seen, not traced in React Native), and a user changes Text Size from Settings.
-   #421 stays open for the iPhone check on the next build.
+   #421 stays open for the iPhone check on **build 18** (below).
    **#434 is closed** (2026-10-01, owner; shaped through Impeccable `shape`, DESIGN.md "The job's
    result"): the rank cells read the rank alone, and `RankComparison` under them sets each rank's
    figure under its cell, one row per measure (Runs, then each Try-to rule; `compareSolutions` in
@@ -188,7 +188,8 @@ put` while the app is in front truncates `Button` labels (`SA…`); through Home
    without opening a rank, Schedule 1 has the fewest people over 1 a day (83 / 110 / 112),
    matching a recount from the assignments. Rank 1's "half within" read 11 days 8 h where the
    assignments give 10 days 21 h: the solver's, **#437** (Dev C). **Next for Dev A:** #421's
-   iPhone check on the next iOS build.
+   iPhone check on build 18 (Week view → Text Size two steps up → back: larger at once; again
+   with an unsaved event open: the fields keep what was typed).
    **#415 passed live** (2026-10-01): the app's `SOLVER_BUDGET_SECONDS` and the API's
    `EXPECTED_SOLVE_MS` are both 40 s (#413's 20 s for rank 1 + 2 × 10 s), so `Working · N s of
 about 40.` counts in step. Not on the iPhone until the next build.
