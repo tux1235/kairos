@@ -506,7 +506,7 @@ Eight phases. Each has an explicit **exit criterion** — the phase is not compl
 - **Dev B:** job queue, solver orchestration, groups/memberships/resources API, roster bulk import (CSV).
 - **Dev A:** Schedule Job creation wizard, constraint editor, solution comparison view. *(Amended 2026-09-29, ADR-018: the publishing flow moved to P5.)*
 
-**Exit:** the synthetic 200-student exam-week fixture produces a valid, conflict-free schedule that a human coordinator judges usable, within NFR-4 timing. Run it past one real school or club before declaring the phase closed.
+**Exit:** the synthetic 200-student exam-week fixture produces a valid, conflict-free schedule that a human coordinator judges usable, within NFR-4 timing. Run it past one real school or club before declaring the phase closed. *(Amended 2026-10-02, ADR-020: judged on `gimnazija-mock-matura.json`, a school built from public Matura data, by the team acting as coordinator; the real school or club moves to P7's closed beta.)*
 
 ### P5 — Coordination & sharing (≈3 weeks)
 

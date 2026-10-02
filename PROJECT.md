@@ -18,9 +18,11 @@
 **P4 — The solver** (SSD §10), **started 2026-09-28**, agreed by all three (relayed by the owner).
 Dev C had been overlapping into P4 since 2026-09-26 (#306, #320).
 
-**P4 exit** (SSD §10): the synthetic 200-student exam-week fixture produces a valid,
-conflict-free schedule that a human coordinator judges usable, within NFR-4 timing — and it is
-run past one real school or club before the phase closes.
+**P4 exit** (SSD §10, amended by ADR-020, accepted 2026-10-02): `gimnazija-mock-matura.json`
+(#444, a school built from public Matura data) produces a valid, conflict-free schedule within
+NFR-4 timing that the team, acting as coordinator, judges usable. The real school or club moves
+to P7's closed beta. Before that judgement: #442 fixed, #446 (the weekly limit) merged, and the
+job run once through the API on Railway.
 
 **P3 closed 2026-09-28 without its two-week soak** (ADR-016; SSD §10 amended): the team judged
 the testing sufficient. The merged calendar and the 60 s propagation were met on build 16 against
@@ -195,9 +197,9 @@ put` while the app is in front truncates `Button` labels (`SA…`); through Home
    magnitude match its assignments in every rank; rank 1's "half within" reads 10 days 21 h.
    **Found:** the same job's schedules are worse on `0.6.0` — **#442** (Dev C, below). **Next
    for Dev A:** the P4 exit; P4's client issues are all closed. With no real school or club in
-   reach, **ADR-020 (proposed)** judges it on #444's public-data gimnazija instead (Scheduling,
-   below): once all three sign, the team reads the rank 1 that `test_gimnazija_fixture.py`
-   prints as the coordinator, and the real school moves to P7's beta.
+   reach, **ADR-020 (accepted 2026-10-02)** judges it on #444's public-data gimnazija instead
+   (Scheduling, below): the team reads the rank 1 that `test_gimnazija_fixture.py` prints as
+   the coordinator (see "Current phase" for what comes first).
    **#415 passed live** (2026-10-01): the app's `SOLVER_BUDGET_SECONDS` and the API's
    `EXPECTED_SOLVE_MS` are both 40 s (#413's 20 s for rank 1 + 2 × 10 s), so `Working · N s of
 about 40.` counts in step. On the iPhone with build 18.
@@ -449,8 +451,6 @@ the largest room of class 'exam_hall' seats 60` (one clause per session). **Chec
 - **Ratify ADR-001, ADR-002 and ADR-004** (ADR-004 commits the team to one component tree);
   ADR-002's amendment, the store/AsyncStorage split (#69), is proposed and not signed.
 - **Was SDK 57 chosen, or is it what the scaffold produced?** Either answer deserves an ADR.
-- **ADR-020 (proposed, #444): judge P4's exit on the public-data gimnazija** and move the real
-  school or club to P7's closed beta. Needs all three; SSD §10 is amended only once signed.
 - Record the part-time effort
   multiplier against the SSD's ~23 focused weeks; keep the hand-rolled `Intl` layer or adopt
   Temporal / Luxon.

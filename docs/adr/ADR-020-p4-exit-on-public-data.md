@@ -1,6 +1,6 @@
 # ADR-020 — P4's exit is judged on a school built from public data
 
-- **Status:** Proposed — needs Dev A, Dev B and Dev C
+- **Status:** Accepted — signed by Dev A, Dev B and Dev C on 2026-10-02 (relayed by the owner)
 - **Date:** 2026-10-02
 - **Deciders:** Dev A, Dev B, Dev C
 - **Related:** SSD §10 (P4, P7), D-1, NFR-4, issue #444
@@ -31,7 +31,7 @@ tracks. The generator marks each assumption beside its number.
 On it, the solver places all 18 papers at 09:00 on weekdays, one a day per student, in about 2 s.
 `test_gimnazija_fixture.py` recounts every rank from its assignments.
 
-## Decision (proposed)
+## Decision
 
 **P4's exit is met when `gimnazija-mock-matura.json` produces a valid, conflict-free schedule
 within NFR-4 timing that the team, acting as the coordinator, judges usable.** The real school or
@@ -73,11 +73,11 @@ all three to sign) ahead of launch.
 
 ## Consequences
 
-Once accepted, SSD §10's P4 exit gains this note:
+SSD §10's P4 exit carries this note:
 
-> _(Amended <date>, ADR-020: judged on `gimnazija-mock-matura.json`, a school built from public
+> _(Amended 2026-10-02, ADR-020: judged on `gimnazija-mock-matura.json`, a school built from public
 > Matura data, by the team acting as coordinator; the real school or club moves to P7's closed
 > beta.)_
 
-PROJECT.md then records P4's exit as the team's judgement of that schedule. Until it is accepted,
-the SSD is unchanged, and the real-school clause still stands.
+PROJECT.md records P4's exit as the team's judgement of that schedule. #446 (the weekly limit)
+and #442 come before that judgement.
