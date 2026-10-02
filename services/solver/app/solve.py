@@ -490,8 +490,9 @@ def _add_soft_terms(ctx: _Model, request: dict) -> None:
             if not own:
                 continue
             peak = model.NewIntVar(0, len(own), f"peak_{pid}")  # all on one day at worst
-            for j in range(len(day_ranges)):
-                model.Add(peak >= sum(day_bools[sid][j] for sid in own))
+            model.AddMaxEquality(
+                peak, [sum(day_bools[sid][j] for sid in own) for j in range(len(day_ranges))]
+            )
             ctx.soft_terms.append(_SoftTerm(rule, "fair_load", weight, peak, len(own), pid))
 
     # max_sessions_per_day (soft): the same day partition, but penalising the *overage* above a
@@ -509,7 +510,7 @@ def _add_soft_terms(ctx: _Model, request: dict) -> None:
             for j in range(len(day_ranges)):
                 day_count = sum(day_bools[sid][j] for sid in own)
                 overage = model.NewIntVar(0, len(own), f"overage_{pid}_{j}")
-                model.Add(overage >= day_count - cap)
+                model.AddMaxEquality(overage, [0, day_count - cap])
                 overage_vars.append(overage)
             total_overage = _magnitude_var(
                 model, sum(overage_vars), 0, len(own) * len(day_ranges), f"total_overage_{pid}"
@@ -531,9 +532,10 @@ def _add_soft_terms(ctx: _Model, request: dict) -> None:
                 continue
             max_end = model.NewIntVar(0, horizon_end_min, f"cmax_{pid}")
             min_start = model.NewIntVar(0, horizon_end_min, f"cmin_{pid}")
-            for sid in own:
-                model.Add(max_end >= ctx.session_start[sid] + sessions_by_id[sid]["duration_min"])
-                model.Add(min_start <= ctx.session_start[sid])
+            model.AddMaxEquality(
+                max_end, [ctx.session_start[sid] + sessions_by_id[sid]["duration_min"] for sid in own]
+            )
+            model.AddMinEquality(min_start, [ctx.session_start[sid] for sid in own])
             span = _magnitude_var(model, max_end - min_start, 0, horizon_end_min, f"cspan_{pid}")
             ctx.soft_terms.append(
                 _SoftTerm(rule, "compactness", weight, span, horizon_end_min, pid)
@@ -553,9 +555,11 @@ def _add_soft_terms(ctx: _Model, request: dict) -> None:
             continue
         max_end = model.NewIntVar(0, horizon_end_min, "span_max")
         min_start = model.NewIntVar(0, horizon_end_min, "span_min")
-        for sid in scoped_sessions:
-            model.Add(max_end >= ctx.session_start[sid] + sessions_by_id[sid]["duration_min"])
-            model.Add(min_start <= ctx.session_start[sid])
+        model.AddMaxEquality(
+            max_end,
+            [ctx.session_start[sid] + sessions_by_id[sid]["duration_min"] for sid in scoped_sessions],
+        )
+        model.AddMinEquality(min_start, [ctx.session_start[sid] for sid in scoped_sessions])
         span = _magnitude_var(model, max_end - min_start, 0, horizon_end_min, "span")
         ctx.soft_terms.append(_SoftTerm(rule, "minimise_span", weight, span, horizon_end_min))
 
@@ -590,6 +594,8 @@ def _add_soft_terms(ctx: _Model, request: dict) -> None:
                     model.Add(start_var >= w_hi).OnlyEnforceIf(after)
                     overlap = model.NewBoolVar(f"avoid_{sid}_{pid}_{k}")
                     model.AddBoolOr([before, after, overlap])
+                    model.Add(start_var + duration > w_lo).OnlyEnforceIf(overlap)
+                    model.Add(start_var < w_hi).OnlyEnforceIf(overlap)
                     violated.append(overlap)
             count = _magnitude_var(model, sum(violated), 0, len(violated), f"avoid_count_{pid}")
             ctx.soft_terms.append(
