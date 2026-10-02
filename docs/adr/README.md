@@ -27,7 +27,7 @@ part of the record.
 | [017](ADR-017-railway-is-dev-a.md)              | Railway is Dev A's                                    | Accepted |
 | [018](ADR-018-publishing-moves-to-p5.md)        | The publishing flow moves from P4 to P5               | Accepted |
 | [019](ADR-019-renaming-a-calendar.md)           | FR-2 includes renaming a calendar the user made       | Accepted |
-| [020](ADR-020-p4-exit-on-public-data.md)        | P4's exit is judged on a school from public data      | Proposed |
+| [020](ADR-020-p4-exit-on-public-data.md)        | P4's exit is judged on a school from public data      | Accepted |
 
 ## Writing one
 
