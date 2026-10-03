@@ -69,9 +69,9 @@ import type {
 } from '@kairos/ui';
 import { civilAt, civilDayNumber, civilKey, instantToZoned } from '@kairos/core';
 import type { ConflictCode, Weekday } from '@kairos/contracts';
-import { useAuth } from '../../src/auth/session';
-import { useSettings } from '../../src/calendar-settings';
-import { useHomeTimeZone } from '../../src/home-time-zone';
+import { useAuth } from '../../../src/auth/session';
+import { useSettings } from '../../../src/calendar-settings';
+import { useHomeTimeZone } from '../../../src/home-time-zone';
 import {
   buildSolveRequest,
   parseNames,
@@ -84,10 +84,10 @@ import {
   type Priority,
   type RuleDraft,
   type WizardStep,
-} from '../../src/schedule-job';
-import { nameBookOf, submitJob } from '../../src/schedule-result';
-import { useScheduleRun } from '../../src/schedule-run';
-import { SettingsPage, settingsStyles } from '../../src/settings-page';
+} from '../../../src/schedule-job';
+import { nameBookOf, submitJob } from '../../../src/schedule-result';
+import { useScheduleRun } from '../../../src/schedule-run';
+import { SettingsPage, settingsStyles } from '../../../src/settings-page';
 
 interface JobState {
   firstDay: CivilDate;

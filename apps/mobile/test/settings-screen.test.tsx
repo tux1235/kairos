@@ -10,11 +10,11 @@
  */
 import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import SettingsIndex from '../app/settings/index';
-import CalendarSettings from '../app/settings/calendar';
-import NotificationSettings from '../app/settings/notifications';
-import SystemSettings from '../app/settings/system';
-import AccountSettings from '../app/settings/account';
+import SettingsIndex from '../app/(app)/settings/index';
+import CalendarSettings from '../app/(app)/settings/calendar';
+import NotificationSettings from '../app/(app)/settings/notifications';
+import SystemSettings from '../app/(app)/settings/system';
+import AccountSettings from '../app/(app)/settings/account';
 import { navigation, resetNavigation } from './expo-router';
 import { DEFAULT_SETTINGS } from '../src/settings-storage';
 import { notificationState } from './expo-notifications';

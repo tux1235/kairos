@@ -10,7 +10,7 @@ import { act, cleanup, screen } from '@testing-library/react';
 import { useSyncExternalStore } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import AccountsSettings from '../app/settings/accounts';
+import AccountsSettings from '../app/(app)/settings/accounts';
 import type { Calendar, CalendarStore } from '../src/calendar-store';
 import type * as CalendarStoreModule from '../src/calendar-store';
 import type { AccountConnection } from '../src/connections';

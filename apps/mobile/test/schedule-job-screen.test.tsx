@@ -10,7 +10,7 @@ import { useEffect } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Solution, SolveRequest } from '@kairos/contracts';
-import ScheduleJobScreen, { POLL_MS } from '../app/schedule/job';
+import ScheduleJobScreen, { POLL_MS } from '../app/(app)/schedule/job';
 import { buildSolveRequest } from '../src/schedule-job';
 import { nameBookOf, type ScheduleJobDetail } from '../src/schedule-result';
 import { ScheduleRunProvider, useScheduleRun, type ScheduleRun } from '../src/schedule-run';

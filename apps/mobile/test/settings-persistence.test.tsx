@@ -7,7 +7,7 @@
  * one's choices, and that a choice made on the Settings tab reaches the board on the other one.
  *
  * Both screens are mounted under one `SettingsProvider`, which is the shell's own arrangement —
- * `app/_layout.tsx` puts the provider above the tabs precisely so the two cannot disagree. The
+ * `app/(app)/_layout.tsx` puts the provider above the tabs precisely so the two cannot disagree. The
  * device between two mounts is `window.localStorage`, which is what AsyncStorage is on the web
  * target this harness runs; `test/setup.ts` empties it between tests.
  */
@@ -16,9 +16,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { render } from '@testing-library/react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider } from '@kairos/ui';
-import CalendarScreen from '../app/index';
-import CalendarSettings from '../app/settings/calendar';
-import NotificationSettings from '../app/settings/notifications';
+import CalendarScreen from '../app/(app)/index';
+import CalendarSettings from '../app/(app)/settings/calendar';
+import NotificationSettings from '../app/(app)/settings/notifications';
 import { SettingsProvider } from '../src/calendar-settings';
 import { CalendarStoreProvider } from '../src/calendar-store';
 import { AccountsProvider } from '../src/accounts';

@@ -9,7 +9,7 @@ import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { SolveRequest, ValidateResult } from '@kairos/contracts';
-import ScheduleScreen from '../app/schedule/index';
+import ScheduleScreen from '../app/(app)/schedule/index';
 import { ScheduleRunProvider, useScheduleRun, type ScheduleRun } from '../src/schedule-run';
 import { navigation, resetNavigation } from './expo-router';
 import { renderScreen } from './screen';

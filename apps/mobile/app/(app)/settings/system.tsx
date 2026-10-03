@@ -1,8 +1,8 @@
 import { View } from 'react-native';
 import { Field, Switch, Text, useColour, useTheme } from '@kairos/ui';
-import { deviceTimeZone } from '../../src/device-time-zone';
-import { useHomeTimeZone } from '../../src/home-time-zone';
-import { SettingsPage, settingsStyles } from '../../src/settings-page';
+import { deviceTimeZone } from '../../../src/device-time-zone';
+import { useHomeTimeZone } from '../../../src/home-time-zone';
+import { SettingsPage, settingsStyles } from '../../../src/settings-page';
 
 /**
  * The phone's side of things: how the board is lit, and the two zones it is read in.

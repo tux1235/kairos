@@ -13,7 +13,7 @@
  */
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import CalendarScreen from '../app/index';
+import CalendarScreen from '../app/(app)/index';
 import { DEFAULT_SETTINGS } from '../src/settings-storage';
 import { renderScreenReady, shownDayKeys } from './screen';
 import { seedDemoCalendar } from './fixtures/calendar';

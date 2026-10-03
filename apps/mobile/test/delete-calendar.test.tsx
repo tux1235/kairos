@@ -10,7 +10,7 @@
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import CalendarSettings from '../app/settings/calendar';
+import CalendarSettings from '../app/(app)/settings/calendar';
 import type { Calendar, CalendarStore, StoredEvent } from '../src/calendar-store';
 import type * as CalendarStoreModule from '../src/calendar-store';
 import { renderScreen } from './screen';

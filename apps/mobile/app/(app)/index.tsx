@@ -38,13 +38,13 @@ import type {
   TimeGridColumn,
   WeekStart,
 } from '@kairos/ui';
-import { clashesWith } from '../src/conflicts';
-import { useHomeTimeZone } from '../src/home-time-zone';
-import { useSettings } from '../src/calendar-settings';
-import { NEW_EVENT_COLOUR, shownEvents, useCalendarStore } from '../src/calendar-store';
-import { useAccounts } from '../src/accounts';
-import { calendarAccount, canInvite } from '../src/calendar-accounts';
-import { useReminders } from '../src/reminder-scheduler';
+import { clashesWith } from '../../src/conflicts';
+import { useHomeTimeZone } from '../../src/home-time-zone';
+import { useSettings } from '../../src/calendar-settings';
+import { NEW_EVENT_COLOUR, shownEvents, useCalendarStore } from '../../src/calendar-store';
+import { useAccounts } from '../../src/accounts';
+import { calendarAccount, canInvite } from '../../src/calendar-accounts';
+import { useReminders } from '../../src/reminder-scheduler';
 import {
   applyPlan,
   occurrenceScopes,
@@ -52,7 +52,7 @@ import {
   openEvent as openStored,
   planDelete,
   planSave,
-} from '../src/occurrences';
+} from '../../src/occurrences';
 
 /**
  * The calendar screen (P2, FR-4): the six views over the same fixture data, set as a standing

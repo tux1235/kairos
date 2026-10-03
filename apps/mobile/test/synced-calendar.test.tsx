@@ -117,7 +117,7 @@ function draft() {
 }
 
 /**
- * The shell's own nesting: auth above the calendar, exactly as `app/_layout.tsx` has it.
+ * The shell's own nesting: auth above the calendar, exactly as `app/(app)/_layout.tsx` has it.
  *
  * The client is the one built in `beforeEach` rather than a fresh one per render. On a device
  * `supabaseClient()` is a singleton, and handing the provider a new object every render would

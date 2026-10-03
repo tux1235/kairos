@@ -14,8 +14,8 @@ import {
   useColour,
   type AccountProvider,
 } from '@kairos/ui';
-import { useAccounts } from '../../src/accounts';
-import { SettingsPage, settingsStyles } from '../../src/settings-page';
+import { useAccounts } from '../../../src/accounts';
+import { SettingsPage, settingsStyles } from '../../../src/settings-page';
 
 /** The providers, in the order they are offered. */
 const PROVIDERS: readonly AccountProvider[] = ['google', 'microsoft', 'caldav'];

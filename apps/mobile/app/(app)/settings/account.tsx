@@ -12,13 +12,13 @@ import {
   useColour,
 } from '@kairos/ui';
 import type { ClearReach, SignInMail, SignInRoute } from '@kairos/ui';
-import { useAuth } from '../../src/auth/session';
-import { AppleButton } from '../../src/auth/apple-button';
-import { useCalendarStore } from '../../src/calendar-store';
-import type { DataSource } from '../../src/calendar-store';
-import { useNotices } from '../../src/notices';
-import { dataSourceReading } from '../../src/data-source';
-import { SettingsPage, settingsStyles } from '../../src/settings-page';
+import { useAuth } from '../../../src/auth/session';
+import { AppleButton } from '../../../src/auth/apple-button';
+import { useCalendarStore } from '../../../src/calendar-store';
+import type { DataSource } from '../../../src/calendar-store';
+import { useNotices } from '../../../src/notices';
+import { dataSourceReading } from '../../../src/data-source';
+import { SettingsPage, settingsStyles } from '../../../src/settings-page';
 
 /**
  * The account, and the calendar it holds: who is signed in, where the board's events come from,

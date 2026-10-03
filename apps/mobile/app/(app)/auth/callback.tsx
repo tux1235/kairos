@@ -24,7 +24,7 @@ import { useEffect } from 'react';
 import { router } from 'expo-router';
 import * as Linking from 'expo-linking';
 import * as WebBrowser from 'expo-web-browser';
-import { authCodeFromUrl, authErrorFromUrl, isAuthPopup } from '../../src/auth/callback';
+import { authCodeFromUrl, authErrorFromUrl, isAuthPopup } from '../../../src/auth/callback';
 
 export default function AuthCallback() {
   const url = Linking.useURL();

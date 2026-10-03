@@ -33,8 +33,8 @@ import {
   useColour,
 } from '@kairos/ui';
 import type { SoftConstraintType } from '@kairos/contracts';
-import { useAuth } from '../../src/auth/session';
-import { useSettings } from '../../src/calendar-settings';
+import { useAuth } from '../../../src/auth/session';
+import { useSettings } from '../../../src/calendar-settings';
 import {
   SOLVER_BUDGET_SECONDS,
   compareSolutions,
@@ -45,9 +45,9 @@ import {
   submitJob,
   timetableOf,
   type ScheduleJobDetail,
-} from '../../src/schedule-result';
-import { useScheduleRun } from '../../src/schedule-run';
-import { SettingsPage, settingsStyles } from '../../src/settings-page';
+} from '../../../src/schedule-result';
+import { useScheduleRun } from '../../../src/schedule-run';
+import { SettingsPage, settingsStyles } from '../../../src/settings-page';
 
 /** How often a job still with the solver is read again. */
 export const POLL_MS = 2000;

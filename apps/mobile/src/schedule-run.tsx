@@ -1,7 +1,7 @@
 /**
  * The Schedule Job last submitted from the form (#364), handed to the result screen.
  *
- * It is held above both screens by the Schedule stack (`app/schedule/_layout.tsx`) rather than
+ * It is held above both screens by the Schedule stack (`app/(app)/schedule/_layout.tsx`) rather than
  * passed as route params: the result needs the request, to make it again, and the draft's names,
  * which run to 200 people. It lives in memory only, like the draft it came from.
  */

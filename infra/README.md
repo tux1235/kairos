@@ -61,6 +61,24 @@ CI token, more than two services need.
   `/v1/schedule-jobs/validate` with `packages/contracts/fixtures/solve-request.valid.json`
   answers `200`.
 
+## The web target on Railway (#468) — [Dev A, ADR-017, ADR-021]
+
+The static web export of `apps/mobile`, served by `apps/mobile/scripts/serve-web.mjs`. It is what
+an availability link opens (`/availability/<token>`, every token answered with the one exported
+link page), and the signed-in web app at the same origin. Built from `apps/mobile/Dockerfile`,
+from the repository root; that Dockerfile has its own `Dockerfile.dockerignore`, because the root
+`.dockerignore` leaves `apps/` out of the API's and the solver's builds.
+
+- **Build:** `RAILWAY_DOCKERFILE_PATH=apps/mobile/Dockerfile`; Watch Paths `/apps/mobile/**`,
+  `/packages/ui/**`, `/packages/core/**`, `/packages/contracts/**` and `/pnpm-lock.yaml`.
+- **Variables** — read **at build time**, since Metro inlines them into the bundle, so a change
+  needs a redeploy: `EXPO_PUBLIC_API_URL` (the API's public URL), and for the signed-in app
+  `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`. `PORT` is Railway's.
+- **Deploy:** a public domain; Healthcheck Path `/`. Any number of replicas: it holds no state.
+- **Then, on the API:** add this service's origin to `KAIROS_WEB_ORIGINS`, or the browser is refused
+  every call (#405).
+- **Running** means `/availability/anything` answers 200 with `X-Robots-Tag: noindex, nofollow`.
+
 ## What lands later
 
 | Phase | Item                                                                                |

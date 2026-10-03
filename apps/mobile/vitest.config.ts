@@ -14,7 +14,7 @@ import { defineConfig } from 'vitest/config';
  * dropped inset or a missing `push` is still a failing test.
  *
  * Why this exists at all: `packages/ui` is well covered, but view switching, paging and the
- * week-start snap live in `app/index.tsx` and had no automated guard. That was not theoretical —
+ * week-start snap live in `app/(app)/index.tsx` and had no automated guard. That was not theoretical —
  * the week view's Prev/Next were a silent no-op on any screen under 600dp, because the anchor
  * was re-derived every render, and only a browser pass caught it. `calendar-screen.test.tsx`
  * pins that behaviour down.

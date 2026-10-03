@@ -2,9 +2,9 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, DefaultAlertsPicker, Field, Text, summariseAlerts } from '@kairos/ui';
-import { useSettings } from '../../src/calendar-settings';
-import { useReminders } from '../../src/reminder-scheduler';
-import { PERMISSION_READING, SettingsPage, settingsStyles } from '../../src/settings-page';
+import { useSettings } from '../../../src/calendar-settings';
+import { useReminders } from '../../../src/reminder-scheduler';
+import { PERMISSION_READING, SettingsPage, settingsStyles } from '../../../src/settings-page';
 
 /**
  * What the phone does when nobody is looking at the board (FR-6, FR-15).

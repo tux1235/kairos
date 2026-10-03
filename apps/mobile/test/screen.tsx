@@ -21,7 +21,7 @@ const INSETS = { top: 47, left: 0, right: 0, bottom: 34 };
 const FIXTURE_TIME_ZONE = 'Europe/Zagreb';
 
 /**
- * Render a screen inside the providers `app/_layout.tsx` puts above every route.
+ * Render a screen inside the providers `app/(app)/_layout.tsx` puts above every route.
  *
  * `CalendarStoreProvider` is one of them: the board and the search screen read one calendar
  * through it, so a screen rendered without it throws rather than quietly holding its own copy.
@@ -58,7 +58,7 @@ const FIXTURE_TIME_ZONE = 'Europe/Zagreb';
  * capabilities move together: today a platform that has an alarm channel screen is exactly one
  * that delivers alarms, and no test needs to separate them.
  *
- * `NoticeHost` is drawn below the screen, as `app/_layout.tsx` draws it below every route. It
+ * `NoticeHost` is drawn below the screen, as `app/(app)/_layout.tsx` draws it below every route. It
  * renders nothing while nothing has failed and nothing has been said, so it costs the suite
  * nothing and makes the strip reachable from the tests that are about it.
  *

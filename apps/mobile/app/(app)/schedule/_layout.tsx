@@ -1,6 +1,6 @@
 import { Stack } from 'expo-router';
 import { useColour } from '@kairos/ui';
-import { ScheduleRunProvider } from '../../src/schedule-run';
+import { ScheduleRunProvider } from '../../../src/schedule-run';
 
 /**
  * The Schedule tab is a stack (#364): the job's form, and over it the result of making it.

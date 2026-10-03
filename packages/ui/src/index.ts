@@ -75,3 +75,5 @@ export * from './schedule/RuleList';
 export * from './schedule/SessionTimetable';
 export * from './schedule/JobProgress';
 export * from './schedule/RankComparison';
+export * from './availability/availability-grid';
+export * from './availability/AvailabilityGrid';

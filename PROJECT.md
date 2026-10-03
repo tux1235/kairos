@@ -24,8 +24,10 @@ sync (B), views (A), tasks in D-4 free time (C); if P5 can't hold them, they go 
 #457 → #468 (a link answered) and #456 → #365 (a feed subscribed). **Link pages are routes in
 the Expo web target** (ADR-021, #461): Dev A builds and hosts them, Dev B builds the public API
 behind them. Measured cold load: 4.7 s on emulated Fast 3G, 14.1 s on Slow 3G. **Decisions inside
-issues block work:** #457's slot encoding, #456's whole-schedule or per-person feed, #460's
-"subscriber", and #464's working hours (an open decision below).
+issues block work:** #457's contract (Dev A's proposal is on #457: path `/availability/<token>`,
+30-minute slots, a base64 bitmap from `horizon.start`, a coordinator-set daily window; B and C to
+agree), #456's whole-schedule or per-person feed, #460's "subscriber", and #464's working hours
+(an open decision below).
 
 **P4 closed 2026-10-03**: the team, acting as coordinator, judged the gimnazija schedule usable
 (relayed by the owner; ADR-020). The live run: job `4e93e2fe…`, solver `0.7.0`, 2.8 s on the
@@ -66,11 +68,11 @@ skips TestFlight's compliance step.
 
 ## Where each stream stands
 
-| Stream     | Dev | State                                                                                                                                                                                                                                                                                                                               |
-| ---------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | A   | **P2–P4 done.** P4: the Schedule tab (#362), rules and what they cover (#363, #382), the job's result (#364) and comparing ranks (#434), all passed against Railway; Text Size applies at once (#421, NFR-6); the icon set (#385). Every look went through Impeccable; `DESIGN.md` has "The Schedule tab" and "The job's result".   |
-| Platform   | B   | **P2–P4 done.** P4: schedule jobs and the job worker (`/v1/schedule-jobs`, `0013`), groups, rosters and rooms (`/v1/groups`, roster CSV, `0014`), CORS for the web target (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                      |
-| Scheduling | C   | **P2–P4 done.** Solver `0.7.0`: CP-SAT with all five hard and five soft constraint types, weights comparable across units (#404), up to three ranked solutions (#413), exact violation magnitudes (#437), room capacity as a hard rule (#426), the weekly limit (#446), plain-language advice (#402). Both NFR-4 checkpoints in CI. |
+| Stream     | Dev | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ---------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | A   | **P2–P4 done.** P4: the Schedule tab (#362), rules and what they cover (#363, #382), the job's result (#364) and comparing ranks (#434), all passed against Railway; Text Size applies at once (#421, NFR-6); the icon set (#385). Every look went through Impeccable; `DESIGN.md` has "The Schedule tab" and "The job's result". **P5:** #468's link page is built (see Next); the calendar's routes moved into the `app/(app)/` group so the link page sits outside the tab shell (URLs unchanged). |
+| Platform   | B   | **P2–P4 done.** P4: schedule jobs and the job worker (`/v1/schedule-jobs`, `0013`), groups, rosters and rooms (`/v1/groups`, roster CSV, `0014`), CORS for the web target (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                                                                                                                                                                                        |
+| Scheduling | C   | **P2–P4 done.** Solver `0.7.0`: CP-SAT with all five hard and five soft constraint types, weights comparable across units (#404), up to three ranked solutions (#413), exact violation magnitudes (#437), room capacity as a hard rule (#426), the weekly limit (#446), plain-language advice (#402). Both NFR-4 checkpoints in CI.                                                                                                                                                                   |
 
 ---
 
@@ -82,8 +84,13 @@ skips TestFlight's compliance step.
    a fourth tab, Tasks, and due tasks in the all-day band. Standalone tasks are the first PR; a
    task belonging to an event, from the editor, is the second (owner, beyond FR-14's text).
 2. **#468, the account-free availability grid** (D-2, the exit's first half: under 60 s on a
-   phone, timed), including the Railway service that serves the web export (ADR-021), then **#469**, collecting responses in the Schedule tab. #383 (preferred
-   times) follows from the same responses.
+   phone, timed). **Built against #457's proposed contract** (shaped through Impeccable;
+   `AvailabilityGrid`, `app/availability/[token].tsx`, `src/availability-link.ts`, the web
+   image `apps/mobile/Dockerfile`). Left: **create the Railway `web` service**
+   (`infra/README.md`) and add its origin to `KAIROS_WEB_ORIGINS`; when #457 lands, match
+   `availability-link.ts` to what was agreed; then the timed three-person test. Then **#469**,
+   collecting responses in the Schedule tab. #383 (preferred times) follows from the same
+   responses.
 3. **#365, publishing** (ADR-018), on #456's feed — the exit's second half. Later: #470
    (overlays) and #471 (showing D-4 and D-5, after #464 and #466).
 

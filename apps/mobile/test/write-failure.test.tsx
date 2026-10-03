@@ -16,8 +16,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactNode } from 'react';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ThemeProvider } from '@kairos/ui';
-import CalendarScreen from '../app/index';
-import CalendarSettings from '../app/settings/calendar';
+import CalendarScreen from '../app/(app)/index';
+import CalendarSettings from '../app/(app)/settings/calendar';
 import { SettingsProvider } from '../src/calendar-settings';
 import { CalendarStoreProvider } from '../src/calendar-store';
 import { AccountsProvider } from '../src/accounts';
@@ -68,7 +68,7 @@ function fixStorage() {
  * The shell's own composition, including the host, minus the navigator.
  *
  * `NoticeProvider` is above the three stores and `NoticeHost` is below them, which is exactly
- * what `app/_layout.tsx` does and the reason the two are separate components: a provider mounted
+ * what `app/(app)/_layout.tsx` does and the reason the two are separate components: a provider mounted
  * above `AppearanceProvider` has no palette to draw a strip with.
  */
 function App({ screen: which = 'calendar' }: { screen?: 'calendar' | 'settings' } = {}) {

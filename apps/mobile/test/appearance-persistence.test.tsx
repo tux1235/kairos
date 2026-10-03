@@ -17,7 +17,7 @@
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import type { ColourScheme } from '@kairos/ui';
-import SystemSettings from '../app/settings/system';
+import SystemSettings from '../app/(app)/settings/system';
 import { APPEARANCE_KEY, AppearanceProvider } from '../src/appearance';
 import { SettingsProvider } from '../src/calendar-settings';
 import { CalendarStoreProvider } from '../src/calendar-store';
@@ -37,7 +37,7 @@ const INSETS = { top: 47, left: 0, right: 0, bottom: 34 };
 /**
  * The shell's own composition, minus the navigator.
  *
- * `app/_layout.tsx` is `SafeAreaProvider` → `AppearanceProvider` → `SettingsProvider` → the tabs;
+ * `app/(app)/_layout.tsx` is `SafeAreaProvider` → `AppearanceProvider` → `SettingsProvider` → the tabs;
  * mounting expo-router here would test the navigator rather than the setting, so the provider
  * under test is mounted the way the layout mounts it and Settings stands in for the screen below.
  *
