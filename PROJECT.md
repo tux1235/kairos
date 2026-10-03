@@ -38,7 +38,10 @@ four times** (`r442.mjs`; results to compare on #442).
 **P3 closed 2026-09-28 without its soak** (ADR-016). **A duplicate or lost event found in use
 comes ahead of phase work** in its stream — event identity (ADR-009) first.
 
-**Migrations.** Everything through **`0014` is applied live** (2026-09-30). Without corepack:
+**Migrations.** Everything through **`0014` is applied live** (2026-09-30). **`0015` (`task`,
+#455) is on `main` and not yet live** — apply it, deploy `sync-streams.yaml`'s new `owned_task`
+stream in the PowerSync dashboard, and check that the replication publication covers `task`
+(ADR-022). Without corepack:
 from `packages/db`, `npx tsc -p tsconfig.build.json`, then `node dist/migrate-cli.js
 status|apply` with `DATABASE_URL` set. **Contracts:** `solver.schema.json` is at `1.2.0`.
 
@@ -69,7 +72,7 @@ skips TestFlight's compliance step.
 | Stream     | Dev | State                                                                                                                                                                                                                                                                                                                               |
 | ---------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Client     | A   | **P2–P4 done.** P4: the Schedule tab (#362), rules and what they cover (#363, #382), the job's result (#364) and comparing ranks (#434), all passed against Railway; Text Size applies at once (#421, NFR-6); the icon set (#385). Every look went through Impeccable; `DESIGN.md` has "The Schedule tab" and "The job's result".   |
-| Platform   | B   | **P2–P4 done.** P4: schedule jobs and the job worker (`/v1/schedule-jobs`, `0013`), groups, rosters and rooms (`/v1/groups`, roster CSV, `0014`), CORS for the web target (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                      |
+| Platform   | B   | **P5 started:** the `task` table, RLS and sync (#455, `0015`, ADR-022), merged, not yet live. P4: schedule jobs (`0013`), groups, rosters and rooms (`0014`), CORS (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                             |
 | Scheduling | C   | **P2–P4 done.** Solver `0.7.0`: CP-SAT with all five hard and five soft constraint types, weights comparable across units (#404), up to three ranked solutions (#413), exact violation magnitudes (#437), room capacity as a hard rule (#426), the weekly limit (#446), plain-language advice (#402). Both NFR-4 checkpoints in CI. |
 
 ---
@@ -89,10 +92,10 @@ skips TestFlight's compliance step.
 
 **Platform (Dev B)**
 
-1. **Reconnect Google on 2026-10-06** (above). **#455, the task table and sync** (FR-14, a
-   migration — all three sign); first, because all three streams start with tasks. **The owner
-   adds an event link** (one occurrence; its due follows the event; the task survives the
-   event's deletion): the proposal is on #455.
+1. **Reconnect Google on 2026-10-06** (above). **Take #455 live** (above): `0015` and the
+   `owned_task` stream, then the issue's two-device check, once Dev A's device schema
+   declares `task` (#467). The table and its event link are merged (ADR-022, signed by all
+   three).
 2. **#456, published schedules and versioned ICS feeds** (unblocks #365; the exit's second
    half).
 3. **#457, availability links** (the exit's first half), then #458 (sharing free/busy), #459
@@ -109,6 +112,10 @@ skips TestFlight's compliance step.
 
 **Known limits and follow-ups, kept until they're acted on:**
 
+- **Tasks (ADR-022):** shortening or moving a whole series doesn't release the tasks linked to
+  its occurrences, because SQL can't expand an RRULE. The client shows such a task as
+  standalone, due at `occurrence_start_utc`. A linked task created offline is refused on upload
+  if its event was deleted in the meantime.
 - Not built from #360, until something needs them: `schedule_job.group_id`, editing or
   removing a member or room, filling a job from a group. The first feasible answer's own time
   (NFR-4's 10 s) isn't visible through the API, only the total.
@@ -179,7 +186,9 @@ skips TestFlight's compliance step.
 
 ## Contract changes since last phase boundary
 
-**None yet in P5.** P4's were pruned at its close and live in git: `solver.schema.json` `1.1.0`
+**P5:** migration **`0015_task.sql`** (#455, ADR-022): the `task` table, its RLS and three
+triggers. Additive; signed by all three with the event link (relayed by the owner, 2026-10-03).
+No `openapi.yaml` change: tasks sync through PowerSync only. P4's were pruned at its close and live in git: `solver.schema.json` `1.1.0`
 (#361, per-type `params`) and `1.2.0` (#446, `max_per_week`, `participant_over_limit`);
 migrations `0013`–`0014` and `openapi.yaml`'s `/v1/schedule-jobs` and `/v1/groups` surfaces
 (#360). All additive; #446's sign-off was incomplete (Open decisions).

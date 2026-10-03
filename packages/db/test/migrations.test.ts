@@ -504,3 +504,67 @@ describe('groups, their rosters and their rooms (0014, #360)', () => {
     ).toHaveLength(4);
   });
 });
+
+describe('tasks (0015, #455, ADR-022)', () => {
+  const sql = read('0015_task.sql').toLowerCase();
+
+  it('owns a task by its user, defaulting to the caller, with a non-blank title', () => {
+    expect(sql).toMatch(/create table task \(/);
+    expect(sql).toMatch(
+      /owner_id\s+uuid not null default auth\.uid\(\) references app_user \(id\) on delete cascade/,
+    );
+    expect(sql).toMatch(/title\s+text not null check \(length\(trim\(title\)\) > 0\)/);
+    expect(sql).toMatch(/completed_at\s+timestamptz,/);
+  });
+
+  it('pairs a due instant with its zone, and an all-day due needs one (ADR-008)', () => {
+    expect(sql).toMatch(/due_utc\s+timestamptz,/);
+    expect(sql).toMatch(/check \(\(due_utc is null\) = \(due_tz is null\)\)/);
+    expect(sql).toMatch(/check \(not due_all_day or due_utc is not null\)/);
+  });
+
+  it('links a task to one occurrence, never with a due of its own', () => {
+    expect(sql).toMatch(/event_id\s+uuid references event \(id\) on delete set null/);
+    expect(sql).toMatch(/check \(\(event_id is null\) = \(occurrence_start_utc is null\)\)/);
+    expect(sql).toMatch(/check \(event_id is null or due_utc is null\)/);
+  });
+
+  it('lets the owner write only their own tasks, linked only to their own events', () => {
+    expect(sql).toMatch(/alter table task enable row level security/);
+    expect(sql).toMatch(
+      /create policy task_all_own on task\s+for all\s+using \(owner_id = auth\.uid\(\)\)/,
+    );
+    expect(sql).toMatch(/where event\.id = task\.event_id and calendar\.owner_id = auth\.uid\(\)/);
+  });
+
+  it('keeps a task, standalone, when its event or its occurrence goes', () => {
+    expect(sql).toMatch(/create trigger event_release_tasks\s+before delete on event\b/);
+    expect(sql).toMatch(
+      /create trigger event_exception_release_tasks\s+after insert or update of cancelled on event_exception\s+for each row\s+when \(new\.cancelled\)/,
+    );
+    // The due is the moved start when an override moved the occurrence.
+    expect(sql.match(/->> 'start_utc'\)::timestamptz/g)).toHaveLength(2);
+    expect(sql.match(/event_id = null,\s+occurrence_start_utc = null/g)).toHaveLength(2);
+  });
+
+  it("follows a non-repeating event's move, so its key stays the event's start", () => {
+    expect(sql).toMatch(
+      /create trigger event_tasks_follow_move\s+after update of start_utc on event/,
+    );
+    expect(sql).toMatch(/when \(old\.rrule is null and new\.rrule is null/);
+  });
+
+  it('pins the search path of every security definer trigger', () => {
+    expect(sql.match(/security definer set search_path = public/g)).toHaveLength(3);
+  });
+
+  it('replicates through its own stream, scoped to the owner like RLS', () => {
+    const streams = readFileSync(
+      join(MIGRATIONS_DIR, '../../../infra/powersync/sync-streams.yaml'),
+      'utf8',
+    );
+    expect(streams).toMatch(
+      /owned_task:\s+auto_subscribe: true\s+query: SELECT \* FROM task WHERE owner_id = auth\.user_id\(\)/,
+    );
+  });
+});
