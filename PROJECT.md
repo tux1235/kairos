@@ -50,8 +50,12 @@ status|apply` with `DATABASE_URL` set. **Contracts:** `solver.schema.json` is at
 **Hosting (Railway, Dev A's since ADR-017).** The API runs at
 `https://kairosapi-production-2a59.up.railway.app` (one always-on instance, sync loop and job
 worker in it; `/health` reports `database` and `solver`). The solver is its own private service
-(#367). Settings live in the dashboard, not `railway.json` (#373; `infra/README.md`).
-`KAIROS_WEB_ORIGINS` is `http://localhost:8082`. **If a merge doesn't show up live, check the
+(#367). The web export is the `web` service at **`https://web-production-1176b.up.railway.app`**
+(2026-10-03, #468): the link pages and the signed-in web app, whose `EXPO_PUBLIC_*` are read at
+build time, so changing one needs a redeploy. Settings live in the dashboard, not `railway.json`
+(#373; `infra/README.md`). `KAIROS_WEB_ORIGINS` is `http://localhost:8082` and that domain.
+Signing in on the `web` domain isn't set up (Supabase's redirect URLs don't name it).
+**If a merge doesn't show up live, check the
 service's Deployments tab first** (automatic deploys have stuck at "in progress"). The laptop
 API and ngrok are retired — don't run them with the service-role key, or two sync loops run.
 **Trial plan: 2 vCPU per service**; the owner is moving to Hobby.
@@ -89,9 +93,9 @@ skips TestFlight's compliance step.
 2. **#468, the account-free availability grid** (D-2, the exit's first half: under 60 s on a
    phone, timed). **Built against #457's proposed contract** (shaped through Impeccable;
    `AvailabilityGrid`, `app/availability/[token].tsx`, `src/availability-link.ts`, the web
-   image `apps/mobile/Dockerfile`). Left: **create the Railway `web` service**
-   (`infra/README.md`) and add its origin to `KAIROS_WEB_ORIGINS`; when #457 lands, match
-   `availability-link.ts` to what was agreed; then the timed three-person test. Then **#469**,
+   image `apps/mobile/Dockerfile`), and **live on the `web` service** (it reaches the API; a
+   link answers "closed" until #457 exists). Left: when #457 lands, match `availability-link.ts`
+   to what was agreed; then the timed three-person test. Then **#469**,
    collecting responses in the Schedule tab. #383 (preferred times) follows from the same
    responses.
 3. **#365, publishing** (ADR-018), on #456's feed — the exit's second half. Later: #470
