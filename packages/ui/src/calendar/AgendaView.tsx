@@ -46,7 +46,8 @@ export interface AgendaViewProps {
  * not, and that difference survives a monochrome bench and a colour-blind reader (NFR-6).
  *
  * **A day's tasks come before its events** (#467), as `TaskRow`s with their 44dp checkbox, and
- * the head's count is both. A day with only tasks due on it is drawn.
+ * the head's count is both. A day with only tasks due on it is drawn. **An event's own tasks are
+ * under its row**, stepped in, with the same checkbox.
  *
  * The row shows when an event *starts* and not how long it runs. Under a dated head the question
  * a scan is asking is "what, and when" — the duration is one tap away in the editor, and a second
@@ -124,12 +125,27 @@ export function AgendaView({
           ))}
 
           {day.events.map((event) => (
-            <EventRow
-              key={event.id}
-              event={event}
-              time={event.allDay ? 'All-day' : clock.format(new Date(event.startMs))}
-              onPress={() => onSelect(event)}
-            />
+            <View key={event.id}>
+              <EventRow
+                event={event}
+                time={event.allDay ? 'All-day' : clock.format(new Date(event.startMs))}
+                onPress={() => onSelect(event)}
+              />
+              {/* The event's own tasks (#467), under it and stepped in, so they read as its.
+                  No time: they are due when the event above them starts. */}
+              {event.tasks === undefined || event.tasks.length === 0 ? null : (
+                <View style={styles.eventTasks}>
+                  {event.tasks.map((task) => (
+                    <TaskRow
+                      key={task.id}
+                      task={task}
+                      onToggle={() => onToggleTask?.(task)}
+                      onPress={() => onSelectTask?.(task)}
+                    />
+                  ))}
+                </View>
+              )}
+            </View>
           ))}
         </View>
       ))}
@@ -156,5 +172,7 @@ const styles = StyleSheet.create({
   // list does not step in and out as today passes.
   cord: { width: 3, alignSelf: 'stretch', minHeight: 14, backgroundColor: 'transparent' },
   headName: { flexShrink: 1, flexGrow: 1 },
+  // One step in from the event's row, so its tasks hang from it.
+  eventTasks: { paddingLeft: spacing.md },
   empty: { padding: spacing.md, paddingTop: spacing.xl, gap: spacing.xs },
 });

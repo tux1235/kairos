@@ -39,10 +39,9 @@ four times** (`r442.mjs`; results to compare on #442).
 **P3 closed 2026-09-28 without its soak** (ADR-016). **A duplicate or lost event found in use
 comes ahead of phase work** in its stream — event identity (ADR-009) first.
 
-**Migrations.** Everything through **`0014` is applied live** (2026-09-30). **`0015` (`task`,
-#455) is on `main` and not yet live** — apply it, deploy `sync-streams.yaml`'s new `owned_task`
-stream in the PowerSync dashboard, and check that the replication publication covers `task`
-(ADR-022). Without corepack:
+**Migrations.** Everything through **`0015` (`task`, #455) is applied live** (2026-10-03, by the
+owner), with the `owned_task` stream deployed and `task` in the replication publication; the
+emulator round trip passed (#467). Without corepack:
 from `packages/db`, `npx tsc -p tsconfig.build.json`, then `node dist/migrate-cli.js
 status|apply` with `DATABASE_URL` set. **Contracts:** `solver.schema.json` is at `1.2.0`.
 
@@ -77,7 +76,7 @@ skips TestFlight's compliance step.
 | Stream     | Dev | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | ---------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Client     | A   | **P2–P4 done.** P4: the Schedule tab (#362), rules and what they cover (#363, #382), the job's result (#364) and comparing ranks (#434), all passed against Railway; Text Size applies at once (#421, NFR-6); the icon set (#385). Every look went through Impeccable; `DESIGN.md` has "The Schedule tab" and "The job's result". **P5:** #468's link page is built (see Next); the calendar's routes moved into the `app/(app)/` group so the link page sits outside the tab shell (URLs unchanged); #467's tasks, standalone and an event's, are built (see Next). |
-| Platform   | B   | **P5 started:** the `task` table, RLS and sync (#455, `0015`, ADR-022), merged, not yet live. P4: schedule jobs (`0013`), groups, rosters and rooms (`0014`), CORS (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                                                                                                                                                                                                                                                              |
+| Platform   | B   | **P5 started:** the `task` table, RLS and sync (#455, `0015`, ADR-022), live 2026-10-03. P4: schedule jobs (`0013`), groups, rosters and rooms (`0014`), CORS (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                                                                                                                                                                                                                                                                   |
 | Scheduling | C   | **P5 started:** availability aggregation (#462) merged: link bitmaps and shared free/busy into `Participant.busy`, on Dev A's slot encoding (agreed on #457). True free time (#464) and task suggestions (#465) merged; conflict radar's detectors (#466) in review. P2–P4: solver `0.7.0`, CP-SAT with all hard and soft types, ranked solutions, the weekly limit (#446), plain-language advice.                                                                                                                                                                   |
 
 ---
@@ -86,17 +85,17 @@ skips TestFlight's compliance step.
 
 **Client (Dev A)** — every look through Impeccable, `shape` first (CLAUDE.md §5).
 
-1. **#467, tasks on the calendar surface** (FR-14). **Both PRs built** (through Impeccable):
-   standalone tasks (#483: Tasks tab, task sheet, band, Month, Agenda, `Done tasks`), then an
-   event's tasks: the editor's TASKS group (saved with the event's Save), a linked task's due
-   read from its occurrence (`event-tasks.ts`), `With Chemistry lab` on the sheet, and Delete
-   confirming only when the event has tasks, which then stay standalone (owner, 2026-10-03).
-   Series moved or split keep only the opened occurrence's tasks linked (ADR-022's trade-off).
-   **Left: the manual check** on #467 (emulator and iPhone, once Dev B takes `0015` live), with
-   the finish reviews' device list: compact Month at real heights, four tab labels at 320dp
+1. **#467, tasks on the calendar surface** (FR-14). **Built** (through Impeccable): standalone
+   tasks (#483), an event's tasks in its editor (#484: due read from the occurrence, Delete
+   confirming only when the event has tasks, which then stay standalone), and, owner 2026-10-03,
+   **an event's tasks drawn inside the event** (listed in a wide block, counted in a narrow one
+   or an all-day chip, nested under its agenda row; the band and Month carry only standalone
+   tasks). **Emulator check passed** (2026-10-03, on #467). **Left:** the iPhone half, which needs
+   a new iOS build (build 18 predates tasks); the in-event look on a device, not yet seen;
+   and the finish reviews' device list (compact Month at real heights, four tab labels at 320dp
    under large font scale, Android's 48dp guidance against the 44dp checkbox and 24dp band chip,
-   the sheet over the keyboard, the empty Tasks tab, the editor's TASKS group with the keyboard
-   up. Not built: tasks on a read-only event's record sheet.
+   the sheets over the keyboard, the empty Tasks tab). Not built: tasks on a read-only event's
+   record sheet.
 2. **#468, the account-free availability grid** (D-2, the exit's first half: under 60 s on a
    phone, timed). **Built against #457's proposed contract** (shaped through Impeccable;
    `AvailabilityGrid`, `app/availability/[token].tsx`, `src/availability-link.ts`, the web
@@ -110,10 +109,8 @@ skips TestFlight's compliance step.
 
 **Platform (Dev B)**
 
-1. **Reconnect Google on 2026-10-06** (above). **Take #455 live** (above): `0015` and the
-   `owned_task` stream, then the issue's two-device check: the device schema declares `task`
-   since #467's first PR. The table and its event link are merged (ADR-022, signed by all
-   three).
+1. **Reconnect Google on 2026-10-06** (above). **#455 is live** (the owner applied `0015`); its
+   two-device check can run (the emulator half passed on #467).
 2. **#456, published schedules and versioned ICS feeds** (unblocks #365; the exit's second
    half).
 3. **#457, availability links** (the exit's first half), then #458 (sharing free/busy), #459

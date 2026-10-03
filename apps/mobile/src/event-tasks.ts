@@ -15,7 +15,7 @@
  */
 import type { EventTaskDraft, OccurrenceScope } from '@kairos/ui';
 import type { StoredEvent } from './calendar-store';
-import { occurrenceAt } from './occurrences';
+import { occurrenceAt, occurrenceId } from './occurrences';
 import type { OpenedEvent } from './occurrences';
 import type { StoredTask } from './task-store';
 
@@ -47,6 +47,37 @@ export function resolveTasks(
       eventTitle: shown.title.trim() === '' ? 'Untitled' : shown.title,
     };
   });
+}
+
+/**
+ * The board's occurrences, each carrying its own tasks (#467): an event's tasks are drawn inside
+ * it, not in the day's band. An occurrence is found by the id the board draws it under — the
+ * event's own for one that does not repeat, `series@start` for one that does. Events with none
+ * are passed through as they are, so a memo over them is not defeated by a copy.
+ */
+export function withTasks<E extends { id: string }>(
+  occurrences: readonly E[],
+  tasks: readonly StoredTask[],
+): E[] {
+  const byId = new Map<string, StoredTask[]>();
+  for (const task of tasks) {
+    if (task.eventTitle === undefined || task.eventId === undefined) continue;
+    const keys = [task.eventId, occurrenceId(task.eventId, task.occurrenceStartMs!)];
+    for (const key of keys) byId.set(key, [...(byId.get(key) ?? []), task]);
+  }
+  if (byId.size === 0) return occurrences as E[];
+  return occurrences.map((event) => {
+    const own = byId.get(event.id);
+    return own === undefined ? event : { ...event, tasks: own };
+  });
+}
+
+/**
+ * The tasks a day draws on its own: every one but an event's found task, which `withTasks` puts
+ * in its event. One whose event cannot be found is standalone (ADR-022) and is drawn here.
+ */
+export function standaloneTasks(tasks: readonly StoredTask[]): StoredTask[] {
+  return tasks.filter((task) => task.eventTitle === undefined);
 }
 
 /**

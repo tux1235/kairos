@@ -48,6 +48,7 @@ import { useAccounts } from '../../src/accounts';
 import { calendarAccount, canInvite } from '../../src/calendar-accounts';
 import { useReminders } from '../../src/reminder-scheduler';
 import { useEventTaskEditor } from '../../src/event-task-editor';
+import { standaloneTasks, withTasks } from '../../src/event-tasks';
 import { useTaskEditor } from '../../src/task-editor';
 import { useTaskStore } from '../../src/task-store';
 import {
@@ -91,6 +92,8 @@ export default function CalendarScreen() {
     () => (doneTasks === 'hide' ? taskStore.tasks.filter((task) => !task.done) : taskStore.tasks),
     [taskStore.tasks, doneTasks],
   );
+  // An event's tasks are drawn inside it (owner, 2026-10-03), so a day's own are the rest.
+  const dayTasks = useMemo(() => standaloneTasks(tasks), [tasks]);
   // Offered on the editor's Tags plane, from every event rather than the shown ones: a hidden
   // calendar's tags are still the words this person files things under (FR-13).
   const knownTags = useMemo(() => tagsIn(store.events), [store.events]);
@@ -184,9 +187,9 @@ export default function CalendarScreen() {
         dayCount,
         timeZone: homeTimeZone,
         events: expanded(anchorKey, dayCount),
-        tasks,
+        tasks: dayTasks,
       }),
-    [anchorKey, dayCount, shown, tasks],
+    [anchorKey, dayCount, shown, tasks, dayTasks],
   );
 
   const monthGrid = useMemo(() => {
@@ -197,10 +200,10 @@ export default function CalendarScreen() {
       timeZone: homeTimeZone,
       // Six weeks of cells, and the lead week can start before the first.
       events: expanded(dayKey(year, month, 1), MONTH_CELLS, MONTH_CELLS - daysInMonth(year, month)),
-      tasks,
+      tasks: dayTasks,
       weekStartsOn: settings.weekStartsOn,
     });
-  }, [anchorKey, shown, tasks, settings.weekStartsOn]);
+  }, [anchorKey, shown, tasks, dayTasks, settings.weekStartsOn]);
 
   // The agenda lists the anchored month, so the pager, the Today button and the header reading
   // all keep the meaning they have for the month view beside it.
@@ -211,9 +214,9 @@ export default function CalendarScreen() {
       dayCount: daysInMonth(year, month),
       timeZone: homeTimeZone,
       events: expanded(dayKey(year, month, 1), daysInMonth(year, month)),
-      tasks,
+      tasks: dayTasks,
     });
-  }, [anchorKey, shown, tasks]);
+  }, [anchorKey, shown, tasks, dayTasks]);
 
   const yearGrid = useMemo(() => {
     const [year] = civilParts(anchorKey);
@@ -248,7 +251,7 @@ export default function CalendarScreen() {
     const [year, month, day] = civilParts(fromKey);
     const from = Date.UTC(year, month - 1, day) - (leadDays + 1) * DAY_MS;
     const to = Date.UTC(year, month - 1, day) + (dayCount + 1) * DAY_MS;
-    return occurrencesIn(shown, from, to, homeTimeZone);
+    return withTasks(occurrencesIn(shown, from, to, homeTimeZone), tasks);
   }
 
   const up = levelUp(view, anchorKey, settings.weekStartsOn);

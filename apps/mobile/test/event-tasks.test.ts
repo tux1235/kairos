@@ -17,7 +17,9 @@ import {
   linkUnchanged,
   occurrenceTasks,
   resolveTasks,
+  standaloneTasks,
   taskChanges,
+  withTasks,
 } from '../src/event-tasks';
 import { applyPlan, openEvent, planSave } from '../src/occurrences';
 import type { OpenedEvent } from '../src/occurrences';
@@ -382,5 +384,50 @@ describe('a save that changed only the tasks', () => {
       eventId: 'lab',
       occurrenceStartMs: TUE_20_OCT_1400,
     });
+  });
+});
+
+describe('an event’s tasks on the board', () => {
+  const weekly = event({ rrule: 'FREQ=WEEKLY' });
+  const resolved = resolveTasks(
+    [
+      linked('this-week', TUE_20_OCT_1400),
+      linked('next-week', TUE_27_OCT_1400),
+      { id: 'other', title: 'Lab report', dueMs: null, allDay: false, done: false },
+      // Its occurrence was cancelled, so it is drawn on its own.
+      linked('gone', TUE_27_OCT_1400 + 7 * DAY),
+    ],
+    [{ ...weekly, exdates: [TUE_27_OCT_1400 + 7 * DAY] }],
+    ZAGREB,
+  );
+
+  it('go inside their own occurrence and no other', () => {
+    const drawn = withTasks(
+      [
+        { id: `lab@${TUE_20_OCT_1400}`, title: 'Chemistry lab' },
+        { id: `lab@${TUE_27_OCT_1400}`, title: 'Chemistry lab' },
+      ],
+      resolved,
+    );
+    expect(
+      drawn.map((it) => (it as { tasks?: StoredTask[] }).tasks?.map((task) => task.id)),
+    ).toEqual([['this-week'], ['next-week']]);
+  });
+
+  it('go inside an event that does not repeat, by its own id', () => {
+    const [drawn] = withTasks(
+      [{ id: 'lab' }],
+      resolveTasks([linked('t', TUE_20_OCT_1400)], [event()], ZAGREB),
+    );
+    expect((drawn as { tasks?: StoredTask[] }).tasks?.map((task) => task.id)).toEqual(['t']);
+  });
+
+  it('leave the day’s own list to the standalone ones and those whose occurrence is gone', () => {
+    expect(standaloneTasks(resolved).map((it) => it.id)).toEqual(['other', 'gone']);
+  });
+
+  it('pass an event with none through as it is', () => {
+    const plain = { id: 'standup' };
+    expect(withTasks([plain], resolved)[0]).toBe(plain);
   });
 });
