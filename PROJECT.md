@@ -78,7 +78,7 @@ skips TestFlight's compliance step.
 | ---------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Client     | A   | **P2–P4 done.** P4: the Schedule tab (#362), rules and what they cover (#363, #382), the job's result (#364) and comparing ranks (#434), all passed against Railway; Text Size applies at once (#421, NFR-6); the icon set (#385). Every look went through Impeccable; `DESIGN.md` has "The Schedule tab" and "The job's result". **P5:** #468's link page is built (see Next); the calendar's routes moved into the `app/(app)/` group so the link page sits outside the tab shell (URLs unchanged). |
 | Platform   | B   | **P5 started:** the `task` table, RLS and sync (#455, `0015`, ADR-022), merged, not yet live. P4: schedule jobs (`0013`), groups, rosters and rooms (`0014`), CORS (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                                                                                                                                                                                               |
-| Scheduling | C   | **P5 started:** availability aggregation (#462) merged: link bitmaps and shared free/busy into `Participant.busy`, on Dev A's slot encoding (agreed on #457). True free time (#464) merged; tasks in it (#465) in review. P2–P4: solver `0.7.0`, CP-SAT with all hard and soft types, ranked solutions, the weekly limit (#446), plain-language advice.                                                                                                                                               |
+| Scheduling | C   | **P5 started:** availability aggregation (#462) merged: link bitmaps and shared free/busy into `Participant.busy`, on Dev A's slot encoding (agreed on #457). True free time (#464) and task suggestions (#465) merged; conflict radar's detectors (#466) in review. P2–P4: solver `0.7.0`, CP-SAT with all hard and soft types, ranked solutions, the weekly limit (#446), plain-language advice.                                                                                                    |
 
 ---
 
@@ -113,17 +113,17 @@ skips TestFlight's compliance step.
 
 **Scheduling (Dev C)**
 
-1. **#465, tasks in true free time**: PR open (`suggestTaskSlots`, `taskDeadline`). Suggestions
-   only. An all-day due allows its whole date; a task with no estimate takes
-   `DEFAULT_TASK_MINUTES` (30), because `task` has no estimate column. Then **review #444's
-   fixture**.
-2. **#464, merged** (`computeTrueFreeTime`, `findFreeSlots`, `freeTimePreferences`): working
-   hours in the DB's shape, travel a fixed buffer, buffers and recovery plain numbers. **Confirm
-   its reading of "recovery needs"** (a rest after N minutes of continuous busy time). #462,
-   merged: #457 can validate a bitmap with `decodeSlotBitmap`; Dev A's grid should offer slots
-   by core's `isSlotOffered`.
-3. **#463, `max_attendance`** (optional participants; a `solver.schema.json` change, all three
-   sign), then **#466, conflict radar**.
+1. **#466, conflict radar**: detectors in review (`detectClashes`, `detectTightTravel`,
+   `detectInvalidatedSessions`). **Open, all three: where the radar runs** (on the device, or
+   on the server with a push, #460), recorded on #466; the issue stays open until then. Dev A
+   to confirm the resolutions per role (in the PR). Then **review #444's fixture**.
+2. **#463, `max_attendance`** (optional participants): a `solver.schema.json` change, so **all
+   three sign before it starts** (contract `1.3.0`).
+3. **Waiting on others:** confirm #464's reading of "recovery needs" (a rest after N minutes
+   of continuous busy time). Merged this phase: #462 (#457 can validate a bitmap with
+   `decodeSlotBitmap`; Dev A's grid should offer slots by core's `isSlotOffered`), #464 (true
+   free time; working hours in the DB's shape, travel a fixed buffer) and #465 (task slots;
+   an estimate-less task takes 30 minutes).
 
 **Known limits and follow-ups, kept until they're acted on:**
 
