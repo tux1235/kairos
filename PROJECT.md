@@ -63,11 +63,12 @@ refresh tokens expire after 7 days. **Reconnect Google on 2026-10-06** (last 202
 **Reconnect**, never disconnect, which deletes the mirrored calendars.
 `KAIROS_OAUTH_REDIRECT_ALLOWLIST` must include `kairos://`.
 
-**Builds.** iOS **build 18** (EAS `461e36de`, 2026-10-02, at `f2ef5fa`) is on the iPhone and has
-everything through #421 and #434. Android dev build **`807afe08`** (2026-10-01) is on
-`kairos-pixel-7`; **the phone still has `49d11fd3`, which crashes on `main`
-(`ExpoDocumentPicker`) — install `807afe08` first.** `ITSAppUsesNonExemptEncryption: false`
-skips TestFlight's compliance step.
+**Builds.** **Started 2026-10-04 at `0eb086a`** (everything through #485, tasks included) for
+#467's device pass on 2026-10-05: iOS **build 19** (EAS `6b630566`, production, auto-submitted to
+TestFlight) and Android dev build **`96b0b75c`**. Install both before the pass; until then the
+iPhone has build 18 (`461e36de`, at `f2ef5fa`, no tasks) and `kairos-pixel-7` has `807afe08`.
+**The phone still has `49d11fd3`, which crashes on `main` (`ExpoDocumentPicker`).**
+`ITSAppUsesNonExemptEncryption: false` skips TestFlight's compliance step.
 
 ---
 
@@ -90,9 +91,9 @@ skips TestFlight's compliance step.
    confirming only when the event has tasks, which then stay standalone), and, owner 2026-10-03,
    **an event's tasks drawn inside the event** (listed in a wide block, counted in a narrow one
    or an all-day chip, nested under its agenda row; the band and Month carry only standalone
-   tasks). **Emulator check passed** (2026-10-03, on #467). **Left:** the iPhone half, which needs
-   a new iOS build (build 18 predates tasks); the in-event look on a device, not yet seen;
-   and the finish reviews' device list (compact Month at real heights, four tab labels at 320dp
+   tasks, #485). **Emulator check passed** (2026-10-03, on #467). **Left: the device pass,
+   2026-10-05,** on build 19 and `96b0b75c` (Builds, above): the iPhone half of the check, the
+   in-event look (not yet seen on any screen), and the finish reviews' device list (compact Month at real heights, four tab labels at 320dp
    under large font scale, Android's 48dp guidance against the 44dp checkbox and 24dp band chip,
    the sheets over the keyboard, the empty Tasks tab). Not built: tasks on a read-only event's
    record sheet.
@@ -114,14 +115,18 @@ skips TestFlight's compliance step.
 2. **#456, published schedules and versioned ICS feeds** (unblocks #365; the exit's second
    half).
 3. **#457, availability links** (the exit's first half), then #458 (sharing free/busy), #459
-   (invitation emails; picks the email provider) and #460 (notifying subscribers).
+   (invitation emails; picks the email provider) and #460 (notifying subscribers). **New:**
+   **#486, replying to an invitation** (FR-8's RSVP and propose-new-time, never built; the
+   radar's invitee fixes wait on it). **#466 asks Dev B one thing:** agree that invalidated
+   sessions are checked on the server (below).
 
 **Scheduling (Dev C)**
 
-1. **#466, conflict radar**: detectors in review (`detectClashes`, `detectTightTravel`,
-   `detectInvalidatedSessions`). **Open, all three: where the radar runs** (on the device, or
-   on the server with a push, #460), recorded on #466; the issue stays open until then. Dev A
-   to confirm the resolutions per role (in the PR). #444's fixture is reviewed (comment on #444).
+1. **#466, conflict radar**: detectors merged (#481). **Dev A answered** (2026-10-04, on #466):
+   the resolutions per role are agreed, the client offering only what it can do (an invitee's
+   wait on #486); and Dev C's split for where it runs, clashes and travel on the device,
+   invalidated sessions on the server with #460's push. **Dev B's yes** is the last one; the
+   issue stays open until then. #444's fixture is reviewed (comment on #444).
 2. **#463, `max_attendance`** (optional participants): a `solver.schema.json` change, so **all
    three sign before it starts** (contract `1.3.0`).
 3. **Waiting on others:** confirm #464's reading of "recovery needs" (a rest after N minutes
