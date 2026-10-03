@@ -3,7 +3,7 @@
   "$id": "https://kairos.app/contracts/solver.schema.json",
   "title": "Kairos solver contract",
   "description": "The versioned JSON boundary between the TypeScript world and the Python OR-Tools solver (SSD §6.5). Changing this file requires sign-off from all three developers (SSD §7.3).",
-  "x-contract-version": "1.1.0",
+  "x-contract-version": "1.2.0",
 
   "$defs": {
     "Instant": {
@@ -251,7 +251,12 @@
             "additionalProperties": false
           }
         },
-        "max_per_day": { "type": "integer", "minimum": 0 }
+        "max_per_day": { "type": "integer", "minimum": 0 },
+        "max_per_week": {
+          "description": "Hard: at most this many of the participant's sessions start in one calendar week, Monday 00:00 to Sunday 24:00 in the horizon's tz. A week the horizon only partly covers still counts as a week. Omitted means no limit.",
+          "type": "integer",
+          "minimum": 0
+        }
       },
       "required": ["id", "busy"],
       "additionalProperties": false
@@ -413,7 +418,8 @@
             "session_window_too_short",
             "unknown_participant",
             "unknown_resource",
-            "participant_fully_busy"
+            "participant_fully_busy",
+            "participant_over_limit"
           ]
         },
         "message": { "type": "string" },
