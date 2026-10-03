@@ -1415,8 +1415,16 @@ colour.
   is nothing to tick off. Delete is the ruled `danger` button on a task that exists. Ticking is
   not the sheet's job.
 - **An event's tasks belong to one occurrence and have no due of their own**: each is due when its
-  occurrence starts, and is drawn in the band, the month and the agenda like any timed or dated
-  task. When the event is deleted they stay in Tasks, standalone.
+  occurrence starts. When the event is deleted they stay in Tasks, standalone.
+- **On the board an event's tasks are drawn inside the event, not beside it** (owner, 2026-10-03):
+  the band and the month cell carry only standalone tasks. A wide block lists them under its title
+  as `TaskChip` lines, giving up its time range before a task (the grid already says when), and
+  counts what does not fit on its last line (`+2 more`). A narrow block, a block with one line to
+  spare, and an all-day chip draw `TaskCount` instead: the small square and how many are still
+  open, the ticked square alone once all are done. Lines and marks, never targets — the event is
+  the target, and its editor is where they are ticked. The event's name says them (`2 tasks,
+1 done`). In the agenda they hang under the event's row as `TaskRow`s, one step in, with no
+  time of their own.
 - **The editor's `TASKS` group (`EventTaskList`) is `TagList`'s construction**, its own ruled group
   after Location and Notes and before Invitees, open rather than behind a disclosure: the boxed
   `TextField` (`New task`, placeholder `Add a task`) first, a task added on commit (return or

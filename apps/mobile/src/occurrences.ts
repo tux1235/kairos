@@ -37,6 +37,11 @@ const SEARCH_HORIZON_MS = 400 * DAY_MS;
  */
 const SEPARATOR = '@';
 
+/** The id the board draws one occurrence of a series under: the series, and the start the rule gave it. */
+export function occurrenceId(seriesId: string, startMs: number): string {
+  return seriesId + SEPARATOR + startMs;
+}
+
 /** What an occurrence's id says: which series, and which of its starts. `null` for a plain id. */
 export function occurrenceOf(id: string): { seriesId: string; startMs: number } | null {
   const at = id.lastIndexOf(SEPARATOR);
@@ -570,7 +575,7 @@ function isOccurrence(event: StoredEvent, atMs: number, timeZone: string): boole
 function occurrence(series: StoredEvent, startMs: number, timeZone: string): StoredEvent {
   const generated = {
     ...series,
-    id: series.id + SEPARATOR + startMs,
+    id: occurrenceId(series.id, startMs),
     startMs,
     endMs: series.allDay
       ? wholeDaysLater(startMs, series.endMs - series.startMs, timeZone)

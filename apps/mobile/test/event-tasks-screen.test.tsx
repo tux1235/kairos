@@ -10,11 +10,12 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import CalendarScreen from '../app/(app)/index';
 import SearchScreen from '../app/(app)/search';
 import TasksScreen from '../app/(app)/tasks';
 import { EVENTS_KEY } from '../src/event-storage';
 import { TASKS_KEY } from '../src/local-tasks';
-import { renderScreen } from './screen';
+import { renderScreen, renderScreenReady } from './screen';
 import { resetNavigation } from './expo-router';
 
 /** 11:00 on Saturday 3 October 2026 in Europe/Zagreb, the harness's home zone. */
@@ -167,5 +168,24 @@ describe('an event’s task on the Tasks tab', () => {
     fireEvent.click(row);
     expect(screen.getByText('With Chemistry lab')).toBeTruthy();
     expect(screen.queryByRole('switch', { name: 'Due' })).toBeNull();
+  });
+});
+
+describe('an event’s task on the board', () => {
+  it('is drawn inside its event, and not in the day’s band', async () => {
+    // Today, so the week the board opens on has it.
+    const today = Date.UTC(2026, 9, 3, 12);
+    await AsyncStorage.setItem(
+      EVENTS_KEY,
+      JSON.stringify([{ ...lab, startMs: today, endMs: today + 2 * 3_600_000 }]),
+    );
+    await AsyncStorage.setItem(
+      TASKS_KEY,
+      JSON.stringify([{ ...coat, dueMs: today, occurrenceStartMs: today }]),
+    );
+    await renderScreenReady(<CalendarScreen />, 1280);
+
+    expect(await screen.findByRole('button', { name: /^Chemistry lab, .*1 task$/ })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Bring lab coat, task/ })).toBeNull();
   });
 });

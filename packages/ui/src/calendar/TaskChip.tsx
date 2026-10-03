@@ -76,6 +76,37 @@ export function TaskChip({ task, time, showTime = true, onPress }: TaskChipProps
   );
 }
 
+export interface TaskCountProps {
+  tasks: readonly GridTask[];
+}
+
+/**
+ * An event's tasks where there is no room to list them (#467): the square, and how many are still
+ * open. All of them done is the ticked square on its own. Drawn, never a target — the event around
+ * it is — and never spoken here: the event's own name says its tasks.
+ */
+export function TaskCount({ tasks }: TaskCountProps) {
+  const open = tasks.filter((task) => !task.done).length;
+  return (
+    <View style={styles.line}>
+      <ChoiceMark kind="many" chosen={open === 0} small />
+      {open === 0 ? null : (
+        <Text variant="caption" numeric numberOfLines={1} style={styles.title}>
+          {String(open)}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+/** What an event's name says of its tasks: `2 tasks, 1 done`. Empty for none. */
+export function tasksSpoken(tasks: readonly GridTask[] | undefined): string {
+  if (tasks === undefined || tasks.length === 0) return '';
+  const done = tasks.filter((task) => task.done).length;
+  const count = `${tasks.length} ${tasks.length === 1 ? 'task' : 'tasks'}`;
+  return done === 0 ? count : `${count}, ${done} done`;
+}
+
 const styles = StyleSheet.create({
   // The all-day chip's own box — 24dp, the band's radius — with its ground and edge taken away.
   // Tighter inside than that chip: with no ground there is no edge for the type to clear, and at

@@ -23,6 +23,12 @@ export interface GridEvent {
   colour: string;
   /** The names it is filed under (FR-13). Said in every label and drawn where a view has room. */
   tags?: readonly string[];
+  /**
+   * This occurrence's own tasks (#467, ADR-022), drawn inside the event rather than beside it:
+   * listed in a block with room for them, counted on one without, and nested under its agenda row.
+   * They are not in any day's `tasks`, which are the standalone ones.
+   */
+  tasks?: readonly GridTask[];
 }
 
 export interface MonthDayCell {

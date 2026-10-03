@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
 import { radius, spacing, typography } from '../tokens';
@@ -11,7 +11,7 @@ import type { GridEvent } from './month-grid';
 import type { GestureResponderEvent, ViewStyle } from 'react-native';
 import { tagged } from './tags';
 import { slackIntervals } from './time-grid';
-import { TaskChip } from './TaskChip';
+import { TaskChip, TaskCount, tasksSpoken } from './TaskChip';
 import type { GridTask } from './tasks';
 import type { TimeGrid, TimeGridColumn, TimeGridHourRow, TimeGridPlacement } from './time-grid';
 
@@ -51,6 +51,8 @@ const ALL_DAY_LABEL = 'All-\u200Bday';
  * quarter-hour slots tiles against its neighbours instead of overlapping them.
  */
 const MIN_BLOCK_HEIGHT = typography.caption.lineHeight + 4;
+/** What a block's own chrome takes from its height: the 3dp top edge and 1dp padding each end. */
+const BLOCK_CHROME = 5;
 /** Minutes either side of the current-time reading in which an hour label would overlap it. */
 const HOUR_LABEL_CLEARANCE = 20;
 /** Where the view opens when the current time is not on screen (FR-15 makes this a setting). */
@@ -153,6 +155,9 @@ export function TimeGridView({
   // a touch's x into a lane: overlapping events are drawn side by side, and a touch in one lane
   // cannot have meant an event in another.
   const [columnWidth, setColumnWidth] = useState(0);
+  // One caption line at the OS font scale: how many lines a block has room for (#467).
+  const { fontScale } = useWindowDimensions();
+  const lineHeight = typography.caption.lineHeight * fontScale;
   const columns = grid.columns;
   const bodyMinutes = Math.max(...columns.map((column) => column.lengthMinutes));
   // A task is a point in time and never takes space on the grid, so every due task goes in the
@@ -383,6 +388,7 @@ export function TimeGridView({
                     clock={clock}
                     colour={colour}
                     narrow={columnWidth > 0 && columnWidth < RANGE_MIN_WIDTH}
+                    lineHeight={lineHeight}
                     onPress={
                       onSelectEvents === undefined
                         ? undefined
@@ -672,6 +678,8 @@ interface EventBlockProps {
   colour: Palette;
   /** A column too narrow for a title and a time range to both be readable. */
   narrow: boolean;
+  /** One caption line at the OS font scale. */
+  lineHeight: number;
   onPress?: () => void;
 }
 
@@ -687,11 +695,17 @@ interface EventBlockProps {
  * button, so a screen reader and a keyboard get the events themselves rather than one large
  * region whose geometry they cannot see.
  */
-function EventBlock({ placement, clock, colour, narrow, onPress }: EventBlockProps) {
+function EventBlock({ placement, clock, colour, narrow, lineHeight, onPress }: EventBlockProps) {
   const { event, startMinute, endMinute, continuesBefore, continuesAfter } = placement;
   const height = Math.max(MIN_BLOCK_HEIGHT, (endMinute - startMinute) * MINUTE_HEIGHT);
   const width = 100 / placement.columnCount;
   const range = `${clock.format(new Date(event.startMs))} – ${clock.format(new Date(event.endMs))}`;
+  const tasks = event.tasks ?? [];
+  const layout = blockLayout(
+    Math.floor((height - BLOCK_CHROME) / lineHeight),
+    tasks.length,
+    narrow,
+  );
 
   return (
     <Pressable
@@ -721,18 +735,26 @@ function EventBlock({ placement, clock, colour, narrow, onPress }: EventBlockPro
           second line rather than spending it on a time range that truncates to "03:00…". The
           range is on the block's accessible name either way, and the grid behind it is drawn on
           the minute the event actually starts. */}
-      <Text
-        variant="caption"
-        numberOfLines={narrow && height >= MIN_BLOCK_HEIGHT * 2 ? 2 : 1}
-        style={styles.blockTitle}
-      >
+      <Text variant="caption" numberOfLines={layout.titleLines} style={styles.blockTitle}>
         {event.title}
       </Text>
-      {!narrow && height >= MIN_BLOCK_HEIGHT * 2 ? (
+      {layout.range ? (
         <Text variant="caption" tone="muted" numeric numberOfLines={1}>
           {range}
         </Text>
       ) : null}
+      {/* The event's own tasks (#467): listed where the block has the lines, the rest counted,
+          and only the open count where it has one line to spare. Lines, never targets — the
+          block is the target, and the editor it opens is where they are ticked. */}
+      {tasks.slice(0, layout.listed).map((task) => (
+        <TaskChip key={task.id} task={task} />
+      ))}
+      {layout.more > 0 ? (
+        <Text variant="caption" tone="muted" numeric numberOfLines={1}>
+          {`+${layout.more} more`}
+        </Text>
+      ) : null}
+      {layout.count ? <TaskCount tasks={tasks} /> : null}
     </Pressable>
   );
 }
@@ -762,7 +784,9 @@ function AllDayChip({ event, colour, onPress }: AllDayChipProps) {
   return (
     <Pressable
       accessibilityRole={onPress === undefined ? undefined : 'button'}
-      accessibilityLabel={[event.title, 'all day', tagged(event.tags)].filter(Boolean).join(', ')}
+      accessibilityLabel={[event.title, 'all day', tagged(event.tags), tasksSpoken(event.tasks)]
+        .filter(Boolean)
+        .join(', ')}
       disabled={onPress === undefined}
       onPress={onPress}
       style={({ pressed }) => [
@@ -773,11 +797,54 @@ function AllDayChip({ event, colour, onPress }: AllDayChipProps) {
         },
       ]}
     >
-      <Text variant="caption" numberOfLines={1}>
+      <Text variant="caption" numberOfLines={1} style={styles.allDayTitle}>
         {event.title}
       </Text>
+      {/* One line, so an all-day event's tasks are only ever counted (#467). */}
+      {event.tasks === undefined || event.tasks.length === 0 ? null : (
+        <TaskCount tasks={event.tasks} />
+      )}
     </Pressable>
   );
+}
+
+/** What a block draws: how many lines its title takes, and which of its tasks it lists or counts. */
+export interface BlockLayout {
+  titleLines: number;
+  /** The time range, under the title. */
+  range: boolean;
+  /** How many of the event's tasks are listed, one line each, in order. */
+  listed: number;
+  /** How many more there are than were listed: `+2 more`. */
+  more: number;
+  /** The open count instead of a list, where only one line is left. */
+  count: boolean;
+}
+
+/**
+ * What a block of `lines` caption lines draws (#467). The title always comes first.
+ *
+ * - **A narrow column** has no room for a task's title: the event's tasks are its open count, on
+ *   the title's second line or under a two-line title.
+ * - **A wide one lists them**, which matters more than the range — the grid behind the block
+ *   already says when it is. The range comes back once every task is listed; tasks that do not
+ *   fit are counted on the last line, and a block with one line to spare counts them all.
+ * - With no tasks, a block is what it was: the range under the title when there is a line for it,
+ *   or a two-line title in a narrow column.
+ */
+export function blockLayout(lines: number, tasks: number, narrow: boolean): BlockLayout {
+  const room = Math.max(1, lines);
+  const none = { range: false, listed: 0, more: 0, count: false };
+  if (narrow) {
+    if (tasks > 0 && room >= 2) return { ...none, titleLines: room >= 3 ? 2 : 1, count: true };
+    return { ...none, titleLines: room >= 2 ? 2 : 1 };
+  }
+  const below = room - 1;
+  if (tasks === 0) return { ...none, titleLines: 1, range: below >= 1 };
+  if (below >= tasks + 1) return { ...none, titleLines: 1, range: true, listed: tasks };
+  if (below >= tasks) return { ...none, titleLines: 1, listed: tasks };
+  if (below >= 2) return { ...none, titleLines: 1, listed: below - 1, more: tasks - below + 1 };
+  return { ...none, titleLines: 1, count: below === 1 };
 }
 
 function headerLabel(column: TimeGridColumn, weekday: string, isToday: boolean): string {
@@ -791,6 +858,7 @@ function blockLabel(placement: TimeGridPlacement, range: string): string {
     placement.continuesBefore ? 'continues from the previous day' : null,
     placement.continuesAfter ? 'continues into the next day' : null,
     tagged(placement.event.tags),
+    tasksSpoken(placement.event.tasks),
   ]
     .filter(Boolean)
     .join(', ');
@@ -840,8 +908,11 @@ const styles = StyleSheet.create({
     borderLeftWidth: 1,
     paddingHorizontal: spacing.xs,
     minHeight: 24,
-    justifyContent: 'center',
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
+  allDayTitle: { flexShrink: 1 },
   scrollContent: { flexGrow: 1 },
   body: { flexDirection: 'row' },
   hourLabel: { position: 'absolute', right: spacing.xs },
