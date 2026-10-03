@@ -125,13 +125,28 @@ export function computeBusyIntervals(
   events: readonly BusyEvent[],
   range: FreeBusyRange,
 ): Interval[] {
-  requirePositiveRange(range);
   requireWellFormed(events);
+  return unionIntervals(onlyBusy(events), range);
+}
 
-  const clipped = onlyBusy(events)
-    .map((event) => ({
-      startMs: Math.max(event.startMs, range.rangeStart),
-      endMs: Math.min(event.endMs, range.rangeEnd),
+/**
+ * Clip every interval to `range` and merge the overlapping or touching ones: the union of
+ * several busy sources (#462), as the minimal sorted set of blocks. Input order doesn't matter.
+ */
+export function unionIntervals(intervals: readonly Interval[], range: FreeBusyRange): Interval[] {
+  requirePositiveRange(range);
+  for (const interval of intervals) {
+    if (interval.endMs < interval.startMs) {
+      throw new RangeError(
+        `Interval has endMs (${interval.endMs}) before startMs (${interval.startMs})`,
+      );
+    }
+  }
+
+  const clipped = intervals
+    .map((interval) => ({
+      startMs: Math.max(interval.startMs, range.rangeStart),
+      endMs: Math.min(interval.endMs, range.rangeEnd),
     }))
     .filter((interval) => interval.startMs < interval.endMs)
     .sort((a, b) => a.startMs - b.startMs);
