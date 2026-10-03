@@ -21,10 +21,11 @@ publishes a schedule that a Google Calendar user subscribes to without installin
 **First, all three:** tasks with due dates on the calendar surface (FR-14, ADR-006) — schema and
 sync (B), views (A), tasks in D-4 free time (C); if P5 can't hold them, they go to `phase:P8+`.
 **P5 is filed** (2026-10-03, #455–#471 with #365 and #383). The exit's two halves run through
-#457 → #468 (a link answered) and #456 → #365 (a feed subscribed). **Decisions inside issues
-block work:** #461 (where public link pages run, who builds what), #457's slot encoding, #456's
-whole-schedule or per-person feed, #460's "subscriber", and #464's working hours (an open
-decision below).
+#457 → #468 (a link answered) and #456 → #365 (a feed subscribed). **Link pages are routes in
+the Expo web target** (ADR-021, #461): Dev A builds and hosts them, Dev B builds the public API
+behind them. Measured cold load: 4.7 s on emulated Fast 3G, 14.1 s on Slow 3G. **Decisions inside
+issues block work:** #457's slot encoding, #456's whole-schedule or per-person feed, #460's
+"subscriber", and #464's working hours (an open decision below).
 
 **P4 closed 2026-10-03**: the team, acting as coordinator, judged the gimnazija schedule usable
 (relayed by the owner; ADR-020). The live run: job `4e93e2fe…`, solver `0.7.0`, 2.8 s on the
@@ -77,10 +78,10 @@ skips TestFlight's compliance step.
 
 **Client (Dev A)** — every look through Impeccable, `shape` first (CLAUDE.md §5).
 
-1. **#467, tasks on the calendar surface** (FR-14), once #455 lands; meanwhile settle **#461**
-   with Dev B (where the public link pages run and who builds what).
+1. **#467, tasks on the calendar surface** (FR-14), once #455 lands; meanwhile its Impeccable
+   `shape`.
 2. **#468, the account-free availability grid** (D-2, the exit's first half: under 60 s on a
-   phone, timed), then **#469**, collecting responses in the Schedule tab. #383 (preferred
+   phone, timed), including the Railway service that serves the web export (ADR-021), then **#469**, collecting responses in the Schedule tab. #383 (preferred
    times) follows from the same responses.
 3. **#365, publishing** (ADR-018), on #456's feed — the exit's second half. Later: #470
    (overlays) and #471 (showing D-4 and D-5, after #464 and #466).
@@ -90,7 +91,7 @@ skips TestFlight's compliance step.
 1. **Reconnect Google on 2026-10-06** (above). **#455, the task table and sync** (FR-14, a
    migration — all three sign); first, because all three streams start with tasks.
 2. **#456, published schedules and versioned ICS feeds** (unblocks #365; the exit's second
-   half), and **#461** with Dev A.
+   half).
 3. **#457, availability links** (the exit's first half), then #458 (sharing free/busy), #459
    (invitation emails; picks the email provider) and #460 (notifying subscribers).
 
@@ -866,7 +867,7 @@ Migrations are Dev B's alone. Nobody but Dev A creates a `Button`.
 - **P2 (critical)** Local event CRUD through sync, PowerSync configured, client sync schema.
 - **P3 (lead)** Google Calendar two-way sync, Microsoft Graph, CalDAV; incremental sync tokens; invitation send/receive via iTIP (FR-8); ICS import/export (FR-10, from P2 — ADR-005).
 - **P4** Job queue (pgmq / Graphile Worker), solver orchestration, groups/memberships/resources API, roster bulk CSV import.
-- **P5** Public link pages, published ICS feeds with versioning (D-3), notification service, invitation emails.
+- **P5** The public API behind the link pages (ADR-021), published ICS feeds with versioning (D-3), notification service, invitation emails.
 - **P6** RevenueCat + Stripe, entitlement service (server-side, cached on client — never gate in client code alone), org admin console, conversion-funnel analytics.
 - **P7** Load testing, error-budget review, runbooks, on-call rotation.
 

@@ -29,7 +29,8 @@ three-person, part-time team can sustain.
 
 - Mobile: React Native + Expo (New Architecture / Fabric), Expo Router.
 - Web: the Expo Router web target via react-native-web. Next.js is used only for marketing and
-  the public link pages, where SEO and cold-load matter.
+  the public link pages, where SEO and cold-load matter. _(Amended 2026-10-03, ADR-021: the link
+  pages are Expo web routes too; Next.js is for marketing only.)_
 - Everything shares `packages/core`, pure TypeScript with zero I/O.
 
 ## Why

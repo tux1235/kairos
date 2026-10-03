@@ -234,7 +234,7 @@ The reasoning is specific to a three-person team, not a general claim that React
 | Layer | Technology | Why |
 |---|---|---|
 | Mobile app | React Native + Expo (New Architecture / Fabric), Expo Router | iOS and Android from one codebase; OTA updates; managed builds. |
-| Web app | Expo Router web target with react-native-web; Next.js only for marketing and public link pages | Maximum code reuse for the app; real HTML where SEO and cold-load matter. |
+| Web app | Expo Router web target with react-native-web; Next.js only for marketing and public link pages | Maximum code reuse for the app; real HTML where SEO and cold-load matter. *(Amended 2026-10-03, ADR-021: the public link pages are routes in the Expo web target too. Measured cold load meets D-2's budget, and token-only pages have no SEO need. Next.js is for marketing only.)* |
 | Shared logic | `packages/core` — pure TypeScript, zero I/O | Recurrence, time maths, conflict detection, availability algebra. Fully unit tested (NFR-8). |
 | Local database | SQLite, via the PowerSync client SDK's own `op-sqlite` database | Observable local store; components re-render on record change without polling. **Amended 2026-09-10** (ADR-002): this cell read "WatermelonDB (or op-sqlite + Drizzle)"; PowerSync ships its own SQLite and reactive queries, and pairing it with a second local database would mean hand-bridging two of them. |
 | Sync | PowerSync over Postgres | Purpose-built Postgres↔SQLite sync with first-class offline support and bucket-based partial sync; avoids hand-building a sync protocol, which is where small teams lose months. |
@@ -397,6 +397,8 @@ kairos/
 └── CLAUDE.md              # AI assistant working agreement
 ```
 
+*(Amended 2026-10-03, ADR-021: `apps/site` is marketing only and is not created yet. The link pages are routes in `apps/mobile`, Dev A's.)*
+
 ### 8.2 Branching and pull requests
 
 - Trunk-based with short-lived branches. `main` is always releasable. Branch names: `<initials>/<phase>-<issue>-<slug>`, e.g. `ab/p2-114-month-view-density`.
@@ -512,7 +514,7 @@ Eight phases. Each has an explicit **exit criterion** — the phase is not compl
 
 - **All three, first:** lightweight tasks with due dates on the calendar surface (FR-14, ADR-006) — schema and sync (Dev B), views (Dev A), tasks in D-4 free time (Dev C). If P5 cannot hold them, they go to `phase:P8+`.
 - **Dev A:** the account-free availability grid (D-2) — mobile web first, sub-60-second completion, no login; schedule overlay UI (D-3); the publishing flow, on Dev B's published ICS feeds (ADR-018, from P4).
-- **Dev B:** public link pages, published ICS feeds with versioning, notification service, invitation emails.
+- **Dev B:** public link pages, published ICS feeds with versioning, notification service, invitation emails. *(Amended 2026-10-03, ADR-021: Dev B's part of the link pages is the public API behind them. The pages are routes in the Expo web target, built and hosted by Dev A.)*
 - **Dev C:** availability aggregation, max-attendance objective, D-4 true free time, D-5 conflict radar.
 
 **Exit:** an outsider with no account can respond to a link in under 60 seconds on a phone, and the coordinator can publish a schedule that a Google Calendar user subscribes to without installing anything.

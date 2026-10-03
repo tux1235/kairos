@@ -48,6 +48,8 @@ every route.
 - **D-2's account-free availability grid (P5) is mobile-web-first.** If measurement shows the
   RN-Web bundle misses its sub-60-second budget on a cold mobile connection, that page moves to
   `apps/site`, not this package.
+  _(Amended 2026-10-03, ADR-021: measured, it meets the budget, 14.1 s on emulated Slow 3G, so
+  the link pages are routes here. `apps/site` stays for marketing.)_
 
 ## Revisit
 
