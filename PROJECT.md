@@ -127,8 +127,9 @@ iPhone has build 18 (`461e36de`, at `f2ef5fa`, no tasks) and `kairos-pixel-7` ha
    wait on #486); and Dev C's split for where it runs, clashes and travel on the device,
    invalidated sessions on the server with #460's push. **Dev B's yes** is the last one; the
    issue stays open until then. #444's fixture is reviewed (comment on #444).
-2. **#463, `max_attendance`** (optional participants): a `solver.schema.json` change, so **all
-   three sign before it starts** (contract `1.3.0`).
+2. **#463, `max_attendance`**: **Dev C's contract proposal is on #463** (`1.3.0`, additive:
+   `Session.optional_participants`, `Assignment.absent`). **Dev A and Dev B to sign** there;
+   building starts after.
 3. **Waiting on others:** confirm #464's reading of "recovery needs" (a rest after N minutes
    of continuous busy time). Merged this phase: #462 (#457 can validate a bitmap with
    `decodeSlotBitmap`; Dev A's grid should offer slots by core's `isSlotOffered`), #464 (true
