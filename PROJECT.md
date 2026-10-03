@@ -8,332 +8,121 @@
 > **It records _state_, not history.** Git holds the history. **Do not add a session block on
 > top — edit the sections below to say what is true now**, and delete a section the moment it
 > stops being true. Everything above `# Reference` stays under ~150 lines (CLAUDE.md §0).
-> Last pruned: **2026-09-22** — 453 lines down to this. The P2 narrative, the closed P2
-> device-pass checklist and the per-PR history came out; all of it is in git.
+> Last pruned: **2026-10-03**, at P4's close — about 490 lines down to this. The P3 and P4
+> narratives, per-issue checks and per-PR history came out; all of it is in git and on the issues.
 
 ---
 
 ## Current phase
 
-**P4 — The solver** (SSD §10), **started 2026-09-28**, agreed by all three (relayed by the owner).
-Dev C had been overlapping into P4 since 2026-09-26 (#306, #320).
+**P5 — Coordination & sharing** (SSD §10), **opened 2026-10-03** when P4 closed. **Exit:** an
+outsider with no account responds to a link in under 60 seconds on a phone, and the coordinator
+publishes a schedule that a Google Calendar user subscribes to without installing anything.
+**First, all three:** tasks with due dates on the calendar surface (FR-14, ADR-006) — schema and
+sync (B), views (A), tasks in D-4 free time (C); if P5 can't hold them, they go to `phase:P8+`.
+**Only #365 and #383 are filed for P5** — each stream files its own issues from SSD §10 first.
 
-**P4 exit** (SSD §10, amended by ADR-020, accepted 2026-10-02): `gimnazija-mock-matura.json`
-(#444, a school built from public Matura data) produces a valid, conflict-free schedule within
-NFR-4 timing that the team, acting as coordinator, judges usable. The real school or club moves
-to P7's closed beta. #446 (the weekly limit) is live and closed; #442 is closed, not a regression. **The live re-run passed 2026-10-03** (job `4e93e2fe…`, solver `0.7.0`, 2.8 s
-on the server; results and rank 1's timetable on #444): every hard rule held in all 3 ranks,
-the weekly limit included (0 student-weeks over 4; 12 and 6 before #446). **Left:** the team
-reads rank 1 as coordinator.
+**P4 closed 2026-10-03**: the team, acting as coordinator, judged the gimnazija schedule usable
+(relayed by the owner; ADR-020). The live run: job `4e93e2fe…`, solver `0.7.0`, 2.8 s on the
+server, every hard rule held in all 3 ranks including the weekly limit (#446); rank 1's
+timetable is on #444. The real school or club moves to P7's closed beta. #442 (worse schedules
+on `0.6.0`) closed as not a regression: the noise is Railway's trial plan capping the solver at
+2 vCPU against its 4 CP-SAT workers. **When the owner moves to Hobby (8 vCPU), re-run #364's job
+four times** (`r442.mjs`; results to compare on #442).
 
-**P3 closed 2026-09-28 without its two-week soak** (ADR-016; SSD §10 amended): the team judged
-the testing sufficient. The merged calendar and the 60 s propagation were met on build 16 against
-Railway, no `Sync now` (Google 10 s in / 15 s out, Outlook 6 s / 29 s, iCloud 11 s / 18 s). **A
-duplicate or lost event found in use now comes ahead of P4 work** in its stream — event identity
-(ADR-009) first. **Nothing from P3 is open.** #318, #161 and #357 closed, #335 merged and
-#352 closed for now, 2026-09-28, all by the owner.
+**P3 closed 2026-09-28 without its soak** (ADR-016). **A duplicate or lost event found in use
+comes ahead of phase work** in its stream — event identity (ADR-009) first.
 
-**Migrations.** Everything through **`0014` is applied live**: `0013` (#360's `schedule_job` +
-`schedule_solution`) and `0014` (#360's `app_group`, `membership`, `resource`), both signed by
-all three, were applied by the owner on 2026-09-30 with `migrate:apply`. **The API on Railway
-runs #360's code since the owner redeployed it the same day**: its automatic deploys of #387 and
-#394 had stuck at "in progress", leaving `55b272d` live and the new paths 404. Now
-`/v1/schedule-jobs` and `/v1/groups` answer 401 unsigned. If a merge to `services/api` does not
-show up live, check the API's Deployments tab first. **`0012` (#285 tombstones, #161's
-COUNTER columns; ADR-015, PR #314, signed by all three) went live 2026-09-26 (owner)**, and the
-laptop's API runs from `main` on it. #285 passed live the same day on Google: a Google event
-deleted in Kairos was gone at Google after `Sync now` and stayed gone after a second sync. Dev A:
-`participant.proposed_start_utc`/`proposed_end_utc` replicate (`SELECT *`) for the invite UI to
-show an attendee's proposed time with accept/decline (accept = move the event and clear both;
-decline = clear both). `0010` (#205) and `0011` (#160)
-went live 2026-09-24 (owner), with `migrate:status` reporting nothing pending afterwards. That
-run also closed #266's live check. Without corepack: from `packages/db`, `npx tsc -p
-tsconfig.build.json`, then `node dist/migrate-cli.js status|apply` with `DATABASE_URL` set.
+**Migrations.** Everything through **`0014` is applied live** (2026-09-30). Without corepack:
+from `packages/db`, `npx tsc -p tsconfig.build.json`, then `node dist/migrate-cli.js
+status|apply` with `DATABASE_URL` set. **Contracts:** `solver.schema.json` is at `1.2.0`.
 
-**Accounts live above the board**, in `app/_layout.tsx` rather than the Settings stack (#250): a
-`calendar` row carries `account_connection_id` and no address, and `account_connection` is in no
-sync stream, so naming a calendar's account needs `/v1/connections` wherever calendars are drawn.
+**Hosting (Railway, Dev A's since ADR-017).** The API runs at
+`https://kairosapi-production-2a59.up.railway.app` (one always-on instance, sync loop and job
+worker in it; `/health` reports `database` and `solver`). The solver is its own private service
+(#367). Settings live in the dashboard, not `railway.json` (#373; `infra/README.md`).
+`KAIROS_WEB_ORIGINS` is `http://localhost:8082`. **If a merge doesn't show up live, check the
+service's Deployments tab first** (automatic deploys have stuck at "in progress"). The laptop
+API and ngrok are retired — don't run them with the service-role key, or two sync loops run.
+**Trial plan: 2 vCPU per service**; the owner is moving to Hobby.
 
-**iOS build 15's device pass is done 2026-09-25** (owner; results on #163, which is closed).
-Build 14 (2026-09-23) had passed every sign-in route including **Sign in with Apple**. Build 15
-passed Accounts, Google connect and `Sync now`, Outlook, iCloud, two accounts told apart, import
-(no picker hang), #241 offline and #239 on two devices (iPhone + emulator). The feed passed on the
-emulator only. #253's rename conflict is marked passed without being run (owner: won't be done).
-**Found:** #297 (iOS export opens no share sheet) and #298 (iCloud connect shows no progress) —
-both confirmed on iOS build 16 and closed (2026-09-28) — and #299 (mirrored calendars left behind a revoked connection, Dev B; closed 2026-09-27: PR #313, the live cleanup, and no removal from the app). Not tried: iCloud's wrong password.
+**Google OAuth stays in Testing** (publishing needs a privacy policy and terms, a launch task):
+refresh tokens expire after 7 days. **Reconnect Google on 2026-10-06** (last 2026-09-29), with
+**Reconnect**, never disconnect, which deletes the mirrored calendars.
+`KAIROS_OAUTH_REDIRECT_ALLOWLIST` must include `kairos://`.
 
-**Builds.** Android `development` build **`807afe08`** (2026-10-01, #421's `fontScale` plugin) — dev client,
-JS from Metro, so a reload picks up `main`. **Installed on `kairos-pixel-7` only. The phone still
-has `49d11fd3`, which crashes on today's `main` with `Cannot find native module
-'ExpoDocumentPicker'` — install `807afe08` before using it.** iOS: **build 18** (EAS `461e36de`, 2026-10-02, at `f2ef5fa`) is **installed on the iPhone** (owner, 2026-10-02) and carries #421's iOS fix, #415 and #434; #421 passed on it. **Build 17** (EAS `61b1948d`, 2026-09-30, at `ef3f693`) came before it (its device pass is done); build 15 points at the retired ngrok tunnel and no longer reaches an API. From P4's first build, `ITSAppUsesNonExemptEncryption: false` (#338) skips TestFlight's Missing Compliance step. **The API runs on Railway** (owner, 2026-09-27, #318; SSD §6.2) at `https://kairosapi-production-2a59.up.railway.app`: one always-on instance from `services/api/Dockerfile`, the sync loop running, `/health` `database: ok` and `solver: ok` (the solver is its own private service since 2026-09-29, #367). EAS `production`'s `EXPO_PUBLIC_API_URL` points there. Setup, variables and restart are in `infra/README.md`. **The laptop API and ngrok are retired** — don't run them with the service-role key, or two sync loops run. **The token key was rotated** (the old one was lost); every account has been reconnected since.
+**Builds.** iOS **build 18** (EAS `461e36de`, 2026-10-02, at `f2ef5fa`) is on the iPhone and has
+everything through #421 and #434. Android dev build **`807afe08`** (2026-10-01) is on
+`kairos-pixel-7`; **the phone still has `49d11fd3`, which crashes on `main`
+(`ExpoDocumentPicker`) — install `807afe08` first.** `ITSAppUsesNonExemptEncryption: false`
+skips TestFlight's compliance step.
 
 ---
 
 ## Where each stream stands
 
-| Stream     | Dev | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ---------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | A   | **P2 and P3 done; P4 under way: #362 built and checked on the emulator; #367 done: the solver runs on Railway and #362 passed against it (2026-09-29); #363's constraint editor built and passed against Railway (2026-09-30); #364's result view closed 2026-10-01 (correct on the 200-student job; "usable" left to the P4 exit); #434's rank comparison closed 2026-10-01 (manual check passed against Railway); #421 (Text Size applies at once, NFR-6) closed 2026-10-02 after passing on the iPhone (build 18) and the emulator.** P3: **#164** (FR-13 colour/tags), **#72** (ICS import/export), **#236** (create a calendar, choose an event's), **#237** (`redirect_to` + `account_email` wired), **#244** (uncaught `refresh()`), **#251** (a failed sync no longer offers a retry that cannot work), **#248** (a new event's row names the calendar it will go to), **#250** (two calendars sharing a name say which account each is in), **#252** (an optimistic row now carries the colour the re-read will resolve) and **#260** (the editor's `Calendar colour` draws the event's own calendar, not a constant Blue — test-only) are all closed, and **#236's and #237's device passes passed 2026-09-22**. **#275** (a calendar deleted at its provider is named in the notice strip) passed its manual check 2026-09-26. **#308** (invite people from the editor, see their replies — #161's client half) passed its device check on the Android dev client 2026-09-26 (invitation arrived, accepted in Gmail, `Sync now` read `Accepted`; no row on iCloud or Kairos-only), after a fix: choosing someone crashed Android, because a keyed row moved to the top as it gained the wash, so the rows are now keyed by position. **#163 and #165 are closed**: build 15's device pass is done (2026-09-25). Open from it: **#297** (fixed in code, the export now shares once the sheet's modal has gone) and **#298** (fixed in code, the iCloud sheet says `Connecting…` and why while the server works); both await an iOS build.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
-| Platform   | B   | **P2 and P3 done** (P3 without the soak, ADR-016); **P4 under way: #360 is done** (2026-09-30; manual check passed on Railway, closed): schedule jobs (`/v1/schedule-jobs`, a job worker in the API, migration `0013`) and groups, rosters and rooms (`/v1/groups`, roster CSV import, migration `0014`), both migrations live. P3's provider code passed live 2026-09-27. All three providers sync on one loop (`sync-loop.ts`'s `syncConnection`, used by the sweep, `Sync now` and a first sync): **Google** (#157, closed), **iCloud over CalDAV** (#158), **Outlook over Microsoft Graph** (#158, passed live 2026-09-27). Single moved/cancelled occurrences round-trip on all three and in ICS (#205, #223, #159; migration `0010`). ICS feeds can be subscribed (#160, `0011`). Invitations go through the providers (#161; COUNTER passed live, #357). A calendar deleted at the provider goes with its events and the sweep rediscovers hourly (#235). A sync failure says when only reconnecting helps (#257). `schema_migrations` gets RLS (#266). **2026-09-26, test-only:** #293 (PR #310), #294 (PR #311), #284 (PR #312), #299's code half (PR #313), and #285's tombstones with #161's COUNTER (PR #314, migration `0012`, live) are merged. #158 closed 2026-09-28 (live pass passed). **#335 merged 2026-09-28** (owner): connecting answers once the connection and its calendars are stored, and the first sync runs after the answer. #161 closed 2026-09-28 (removing every invitee works); its COUNTER passed live (#357, closed).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
-| Scheduling | C   | **P2 and P3 done; P4 under way** (#306, #320), test-first and fully covered. P3 backlog merged 2026-09-17: ADR-008 wire semantics (#172), free/busy `busyStatus` (#173), ADR-009 `groupByUid` (#174), RRULE-aware `detectSeriesConflicts` (#175), ADR-010 `colour`/`tags` (#188). **Nothing open for P3.** P4 overlap started 2026-09-26 (above): **#306 merged 2026-09-26** — CP-SAT now enforces the contract's full five-hard-constraint enum (`ENFORCED_HARD_CONSTRAINTS` grew 3→5 in the same commit), plus `fixed_at` (a pre-existing, silently-ignored contract field). **Found and fixed the same day:** the benchmark fixture's own generator produced a subject-conflict graph with no valid schedule at all (every one of 25 subjects shared a student with every other, needing 25 clash-free days inside a ~15-day horizon) — not a solver bug, a property of drawing 200 students' subjects uniformly at random; `generate_fixtures.py` now clusters subjects into streams. `SERVICE_VERSION` is `0.2.0`. **#320 merged 2026-09-27** — all five `SoftConstraintType` values are genuinely optimised now (weighted, minimised in the CP-SAT objective), not just reported as unevaluated; `Explanation.binding_participant_id` and `most_valuable_relaxation` are generated from the real solved violations. A request declaring no soft constraints keeps #306's exact fast path unchanged (`MAX_SOLVE_SECONDS = 9.5`). One that does runs two phases against the _same_ `CpModel`: phase one solves the lean, hard-constraints-only model (`_build_model` no longer adds any soft-term machinery at all); only once that succeeds does `_add_soft_terms` add compactness/fair*load/etc.'s variables and an objective, and phase two re-solves, seeded with phase one's answer as a CP-SAT hint so it can never end up with nothing, only "no improvement". **Two real bugs found chasing CI timing failures, both now fixed, not band-aided:** (1) enabling an objective measurably changes CP-SAT's search strategy — attaching `Minimize()` before phase one made it occasionally return `UNKNOWN` within its own 9.5s cap, so the objective and all of `_add_soft_terms`'s variables are now built only \_between* the two phases, never before phase one touches the model; (2) `_build_model` was unconditionally adding #320's soft-term variables and constraints regardless of which phase used them, so even the "objective-free" phase one was solving a measurably bigger model than #306 ever had — split into `_build_model` (hard only) and `_add_soft_terms` (called from `_solve_model`, only after phase one succeeds) fixed it; phase one is back to matching #306's original ~1.6s exactly. Also corrected: NFR-4 names two separate checkpoints — "first feasible < 10s" and "optimised < 60s" — so `test_benchmark_performance.py` tests them separately (phase one's own timing directly; the full `solve()` under a 30s CI-friendly ceiling) rather than squeezing both under the shorter one. `MAX_OPTIMIZING_TOTAL_SECONDS = 20.0`; `num_search_workers` matches GitHub's actual 4 vCPUs rather than the earlier, oversubscribed 8. **After both fixes, the exact same lean model #306 always used still occasionally returned `UNKNOWN` within its 9.5s cap on CI** (confirmed via repeated re-runs of the identical commit) — genuine shared-runner performance variance for this fixture, predating #320 entirely, not a regression either fix could address from the Python side. The benchmark test now allows one retry (a fresh solver against the same already-built model) before failing, the standard mitigation for a timing-sensitive CI check against noisy infrastructure — it still fails if two consecutive attempts both miss. Worth a real backlog item if it keeps needing retries: a smaller school fixture, or a fixture-independent way to prove NFR-4's timing claim. **2026-09-30:** #404 (weights compare across units), #402 (plain-language advice) and #413 (the objective, up to three ranked solutions); **2026-10-02:** #437 (exact violation magnitudes) — see Next 3 below. |
+| Stream     | Dev | State                                                                                                                                                                                                                                                                                                                               |
+| ---------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | A   | **P2–P4 done.** P4: the Schedule tab (#362), rules and what they cover (#363, #382), the job's result (#364) and comparing ranks (#434), all passed against Railway; Text Size applies at once (#421, NFR-6); the icon set (#385). Every look went through Impeccable; `DESIGN.md` has "The Schedule tab" and "The job's result".   |
+| Platform   | B   | **P2–P4 done.** P4: schedule jobs and the job worker (`/v1/schedule-jobs`, `0013`), groups, rosters and rooms (`/v1/groups`, roster CSV, `0014`), CORS for the web target (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                      |
+| Scheduling | C   | **P2–P4 done.** Solver `0.7.0`: CP-SAT with all five hard and five soft constraint types, weights comparable across units (#404), up to three ranked solutions (#413), exact violation magnitudes (#437), room capacity as a hard rule (#426), the weekly limit (#446), plain-language advice (#402). Both NFR-4 checkpoints in CI. |
 
 ---
 
 ## Next 3 issues per stream (ordered — start at the top)
 
-**Client (Dev A)**
+**Client (Dev A)** — every look through Impeccable, `shape` first (CLAUDE.md §5).
 
-1. **Build 16's device pass is done** (owner, 2026-09-28): all three accounts reconnected against
-   Railway, #297 and #298 verified and closed, #322/#324/#326/#327 fine on the phone. **#335's
-   fix passed on the phone 2026-09-29** (owner, build 16): Google, Outlook and iCloud each
-   returned to Accounts within seconds of Reconnect, and their calendars filled in after.
-   Font scaling at 1.3× is clean on the emulator (2026-09-28): #340 (`ALL-D…` gutter label →
-   `ALL-` / `DAY`); #342, #343, #344 were one Android cause — text measured a hair narrow wraps
-   its last glyph out of sight (`22` → `2`, `WEEK` → `WEE`, `WEEK OF JAN 4` → `WEEK OF JAN`). The
-   month date and every `Button` label are now one line. Not on an iPhone until P4's first build.
-   **#350 (owner, 2026-09-28, through Impeccable `shape`):** the editor's choice rows (Repeat,
-   Alerts, Tags, Calendar, Colour, Invitees) open **in place under their row** instead of on the
-   docked plane, every reading ends in a chevron, chosen is a ring (one answer) or a ticked square
-   (a set) — `ChoiceMark` — and Repeat offers **Yearly**. Wheels and the scope question keep the
-   plane. Checked on the emulator; reaches a phone with P4's first build.
-   **The password eye (owner, 2026-09-29, a P2 dogfood find, through Impeccable `layout`):**
-   `Show`/`Hide` beside the password box made it shorter than the email box; an eye now sits
-   inside the box, which spans the full row (358dp at 390, same as email). This introduces the
-   icon set, `Icon`, drawn from `View` borders (no native module, no build). Checked on the web
-   at 390/1280, night bench only. Reaches a phone with P4's first build.
-   **#352, closed for now, not fixed** (owner, 2026-09-28): once on build 16, an `.ics` import's
-   events didn't appear until Kairos was force-quit. No cause found in the code, and not a
-   general background problem. **Reopen if it recurs** and run the check on the issue first.
-2. **P4's client work, filed 2026-09-28** (SSD §10; every look goes through Impeccable, `shape`
-   first). **#362 is built** (2026-09-28, shaped with the owner): a **Schedule** tab between
-   Calendar and Settings, one form (When · Sessions · Rooms · People), people pasted per session,
-   Check pinned under the list, each conflict on its row (`app/schedule.tsx`,
-   `src/schedule-job.ts`, `SessionSheet`/`RoomSheet`; DESIGN.md "The Schedule tab"). Checked in
-   tests and on the web at 390/1280 (night bench only). **Its manual check passed on the emulator
-   2026-09-28** against a local solver, and **again 2026-09-29 against Railway** (_Feasible_),
-   so #362 is closed. **#367 is done** (2026-09-29): the solver runs on Railway as the private
-   service `solver` (`services/solver/Dockerfile`, Dev C signed off), and the API's `/health`
-   reports `solver: ok`, `database: ok`. Railway's `railway.json` is deprecated and closed to
-   new services, so **Railway settings live in the dashboard** for both services (owner,
-   2026-09-29, #373; listed in `infra/README.md`). No `railway.json` is left in the repo; the
-   API redeployed from dashboard settings alone and `/health` stayed `ok`.
-   `apps/mobile/.env` points the dev client at Railway now. Not built, by decision: a zone picker (the job is the home zone), an objective
-   control (the solver ignores it), multi-day session windows, and saving the draft (#360).
-   **#363 is built** (2026-09-30, shaped through Impeccable with the owner): a **Rules** section
-   between Rooms and People (`RuleList`; DESIGN.md "The Schedule tab") lists every rule, each
-   turned on in place — **Must hold**: opening hours (days + hours, rooms only), a gap between a
-   person's sessions, rooms shared by seats; **Try to**: four preferences at Off · Low · Medium ·
-   High (weights 1 / 3 / 9, `PRIORITY_WEIGHT`). **By owner decision, and against the issue's
-   literal AC:** `no_double_booking` and `session_window` are a closing sentence, not switches (the
-   solver keeps both unasked); `preferred_time_of_day` is not offered (nothing to act on until
-   people's preferences exist — **#383**, P5).
-   Checked on the web at 390/1280 on both benches and on the emulator at 1.3×; the issue's manual
-   check (Mon–Fri 08:00–16:00 + a 60-min gap) was _Feasible_ against Railway, and again with two
-   preferences on. **#382 is built** (2026-09-30, shaped through Impeccable with the owner): a
-   rule on gains a Covers row (rooms, people or sessions, the kind the solver reads for it) opening
-   `CoverSheet`; only opening hours repeat, as sets (`+ Hours for other rooms`); a rule covering
-   nothing is refused before sending; the gap says it covers everyone. People are kept by name
-   and keyed at build. Checked on the web at 390/1280 both benches; on the emulator against
-   Railway, Hall A + Lab with hours on Hall A only was _Feasible_, and an empty second set was
-   refused. Number fields (minutes, seats, gap, at most) now drop anything not a digit as typed
-   (owner, 2026-09-30); checked on the emulator, `9a0` reads `90`. **Publishing (#365) is P5
-   work** (ADR-018, owner, 2026-09-29): P4's client flow ends at #364, where the coordinator
-   judges a solution usable; publishing builds on Dev B's P5 `published_schedule` and feed. Dev B
-   and Dev C to be told.
-   **#364 is built** (2026-09-30, shaped through Impeccable with the owner; DESIGN.md "The job's
-   result"). Once Check says _Feasible_, the strip's action is **Make the schedule**
-   (`POST /v1/schedule-jobs`), and `app/schedule/job.tsx` is pushed over the form. Schedule is now
-   a stack (`app/schedule/`), with the submitted job held in `src/schedule-run.tsx`. The screen
-   follows the job every 2 s (the cord, `JobProgress`), then shows how long it runs, How it went
-   (each Try-to rule's outcome and "What would help most", written by `src/schedule-result.ts`
-   from the violations, with names from the draft), and the timetable (`SessionTimetable`, List ·
-   Week). Infeasible and failed jobs show our sentence, then "The solver said: …". **Not built, by
-   decision** (on #364): choosing a rank (#365), and listing past jobs (no names without the
-   draft). Checked in tests, on the web at 390/1280 on both benches (API faked), and on the
-   emulator at 1.3× against Railway (2 sessions, Try-to on: _Runs on 1 day_, the week grid
-   scrolls inside the list). **#364 is closed** (2026-10-01, owner; results on the issue). Its
-   third run against Railway (solver `0.5.0`, job `6d50d81a…`; the 200-student fixture, Oct
-   5–19, six 80-seat halls, Mon–Fri 08:00–18:00, 60 min gap; close together Low, at most 1 a
-   day High, busiest day Medium) took 44.4 s and was correct in every rank: no hard-rule
-   break, no hall over its seats (#426), nobody on 3 a day (rank 1: 133 with at most 1, 67
-   with 2). **"Usable" was not judged** (owner: hard to tell on a synthetic fixture); it stays
-   with the P4 exit and the real school or club. A coordinator would likely flag random start
-   times (week one all 16:00) — **08:00–13:00 opening hours fix that today** (job
-   `f93079d7…`, still _Feasible_, rank 1 at 08:00/11:00 only, 129 / 71) until #383 — and that
-   **the ranks can't be compared** (the switcher reads `1 · 15 D` for all three): **#434**, now
-   closed (below).
-   The web target reaches Railway directly (#405) and a bad token answers 401 (#406). **P4's first iOS build is built: build 17** (EAS
-   `61b1948d`, 2026-09-30, at `ef3f693`), carrying everything since build 16. Its TestFlight
-   submission (`838dbd71`) was queued the same day. **Build 17's device pass is done** (owner,
-   2026-10-01, #418 closed): installed over 16 with all three accounts still connected,
-   compliance skipped (#339), and the Schedule tab, rules, result screen, choice rows, password
-   eye, icons and 1.3× text all passed on the iPhone. **Found:** #420 (Dev B: `Sync now` sometimes
-   read `Last sync failed` on all three accounts; fixed, passed live 2026-10-01, closed) and **#421** (Dev A: a Text Size change shows
-   only after the view type changes; NFR-6). **#421's iOS fix is built** (2026-10-01, logic only,
-   not yet on the iPhone): a React Native 0.86 bug — on a Text Size change `SurfaceHandler` marks
-   text for measuring but leaves the root clean, so nothing is laid out again. `packages/ui`'s
-   `Text` (and `CodeField`'s slots) now pass a `maxFontSizeMultiplier` that never caps but changes
-   with the scale (`useFontScaleMultiplierCap`, one shared `Dimensions` listener), so React sends
-   the change itself and no state is lost; remove once React Native lays out on its own. Rejected:
-   patching React Native, which needs `ios.buildReactNativeFromSource`. **Android's half passed
-   on the emulator** (2026-10-01, dev build **`807afe08`**, installed on `kairos-pixel-7`): a
-   font-scale change used to relaunch `MainActivity` and lose an open editor; a config plugin now
-   puts `fontScale` in its `configChanges`. With a title typed, Home → Text Size 1.0 ↔ 1.3 →
-   back kept the editor and its title, and each screen matched a fresh one at that scale.
-   `TextField` takes the same cap (its typed text had stayed at the old size). An `adb settings
-put` while the app is in front truncates `Button` labels (`SA…`); through Home and back
-   it doesn't (seen, not traced in React Native), and a user changes Text Size from Settings.
-   **#421 passed on the iPhone** (owner, 2026-10-02, build 18) and is closed: Week view → Text
-   Size two steps up → back was larger at once, and an unsaved event's editor kept its typed
-   title through a Text Size change.
-   **#434 is closed** (2026-10-01, owner; shaped through Impeccable `shape`, DESIGN.md "The job's
-   result"): the rank cells read the rank alone, and `RankComparison` under them sets each rank's
-   figure under its cell, one row per measure (Runs, then each Try-to rule; `compareSolutions` in
-   `src/schedule-result.ts`). No best is marked; a row every rank ties on is said once. **Its
-   manual check passed against Railway** (job `0cb3a9f9…`, the 200-student fixture, 44.4 s):
-   without opening a rank, Schedule 1 has the fewest people over 1 a day (83 / 110 / 112),
-   matching a recount from the assignments. Rank 1's "half within" read 11 days 8 h where the
-   assignments give 10 days 21 h: the solver's, **#437** (Dev C, solver `0.6.0`, PR #440).
-   **#437's manual check passed live** (2026-10-02; results and the recount script on #437):
-   `0.6.0` is on Railway, and #364's job, made twice (`094a79af…`, `1d6d2ee4…`), had every
-   magnitude match its assignments in every rank; rank 1's "half within" reads 10 days 21 h.
-   **Found:** the same job's schedules are worse on `0.6.0` — **#442** (Dev C, below). **Next
-   for Dev A:** the P4 exit; P4's client issues are all closed. With no real school or club in
-   reach, **ADR-020 (accepted 2026-10-02)** judges it on #444's public-data gimnazija instead
-   (Scheduling, below): the team reads rank 1 of the 2026-10-03 live run (timetable on #444) as
-   the coordinator. #442 is closed (below).
-   **#415 passed live** (2026-10-01): the app's `SOLVER_BUDGET_SECONDS` and the API's
-   `EXPECTED_SOLVE_MS` are both 40 s (#413's 20 s for rank 1 + 2 × 10 s), so `Working · N s of
-about 40.` counts in step. On the iPhone with build 18.
-   **#402 is built** (Dev C): `most_valuable_relaxation` is plain language now. Seen on the emulator,
-   not chased: typing via `adb input text` into a number field dropped its last digit (`90` →
-   `9`); check by hand before calling it a bug.
-
-**The icons pass (#385, owner, 2026-09-30, shaped through Impeccable) is merged**, one PR per
-change so each reverts alone; **`pre-icon-overhaul` tags `main` before it** (`a307be5`). #386 the
-drawn set (refresh, close, plus, search, pencil, view, import, export, feed) and `Button`'s icon
-forms; #388 Accounts' sync/disconnect as marks; #389 a pencil opens **Edit calendar** — colour for
-all, **name for one made in the app** (FR-2 amended, ADR-019); #390 a `+` on the Calendars head and
-an X on each calendar you made; #391 marks before Import/Export/Subscribe; #392 the view mark and a
-down arm on the switcher; #393 Search as a magnifier and New as a large `+` (named `New event`).
-Checked on the web at 320/390/1280 both benches and on the emulator at 1.3×; reaches a phone with
-P4's first build. **Brand marks (item 8) stay words** (owner, 2026-09-30): Apple forbids its
-icons without a written licence, Google's product icons need Partner Marketing Hub approval, and
-Microsoft's app icons are not for decorative use. Instead Settings' calendar rows end a mirrored
-calendar's name with its provider in brackets — `(Google)`, `(Outlook)`, `(Apple)` — which closes
-#385.
-
-**COUNTER works live; its client UI is not built** (owner, 2026-09-28, #357 closed). With a
-genuine `@outlook.com` organiser (`tuxotrik@outlook.com`), a time proposed from Google Calendar
-reached `participant.proposed_*`, and accepting or declining in Outlook cleared it on the next
-sync. Until there are buttons, the organiser answers in Outlook and Kairos mirrors it. **Before
-building accept/decline:** Graph has no "decline proposal" call, so check live whether a Kairos
-edit clears `proposedNewTime` at Outlook (title only = the decline path; a move to the proposed
-time = the accept path). If it doesn't, a Kairos decline comes back on the next pull. Outlook.com
-throttles a new account's outgoing mail; allow for that.
-
-**#161's last case is a known limit** (owner, 2026-09-28): removing every invitee works, because
-Google lists the organiser and the phone never deletes that `participant` row. Only removing
-everyone within ~30 s of inviting them (before the pull brings the organiser row) is undone.
-
-**#250's last case is a known limit, not a bug** (owner, 2026-09-23): two calendars with one name
-_inside_ one Google account look alike. Google allows it and draws them alike itself, and nothing
-the phone receives tells them apart. Revisit only if a user trips on it.
+1. **File P5's client issues** from SSD §10: task views (FR-14, on Dev B's schema), the
+   account-free availability grid (D-2: mobile web first, under 60 s, no login), the schedule
+   overlay (D-3).
+2. **#365, publishing** (ADR-018): a chosen rank becomes a published schedule and its ICS feed.
+   Waits on Dev B's `published_schedule` and feeds. Choosing a rank on the result screen lands
+   here.
+3. **#383, preferred time of day**, once people's preferences are collected (D-2). Until then,
+   opening hours (08:00–13:00) keep start times sensible.
 
 **Platform (Dev B)**
 
-0. **#420 is closed** (2026-10-01, from build 17's device pass). `Sync now` sometimes read `Last
-sync failed` on all three accounts: a pull inserted an event that was already stored
-   (`event_provider_event_id_idx`), which aborted the connection's whole pass. Fixed (#425):
-   Outlook's pull adds each row it writes to its own map, and `syncConnection` runs one sync at a
-   time per connection (an in-process lock; the API is one process). **Passed live** (owner,
-   2026-10-01): after the redeploy, repeated `Sync now` on all three accounts alongside the sweep,
-   no failure in the app and no `syncOneConnection` error in Deploy Logs.
-   **The live pass is done (2026-09-27, owner, on the laptop's API) — everything passed**, results
-   on each issue: #299 (cause confirmed — two calendars behind a revoked connection, cleaned up by
-   that connection's id; `error` connections are not orphans), #284 (colour and tags on all three,
-   after `MailboxSettings.Read` and an Outlook reconnect), #294 (gov.uk feed), #205 on Google and
-   #278 (an untouched event's `etag` held across three syncs), iCloud (an edit each way, a moved
-   occurrence) and Outlook (an edit each way, a moved and a cancelled occurrence each way) on
-   #158, and #159 (a Kairos export into Google, and Google's export back into Kairos). **Not
-   tried:** Apple Calendar import (iOS adds a `.ics` only from Apple's Mail app or Safari).
-   COUNTER passed later (#357, above under Client). Outlook's Azure app: `Calendars.ReadWrite`, `User.Read`,
-   `offline_access`, `openid`, `email`, `MailboxSettings.Read`, redirect on the ngrok
-   `/v1/connections/microsoft/callback`; `MICROSOFT_OAUTH_*` in the laptop API's window.
-1. **P4's platform work** (SSD §10). **#360 part 1 is built** (2026-09-30, test-only): the job
-   queue and solver orchestration. `POST /v1/schedule-jobs` stores a `SolveRequest` as a `queued`
-   `schedule_job` and answers `202`; `schedule-worker.ts` (started in `main.ts` with the service
-   role, a 2 s poll) claims it, calls the solver's `POST /solve` + `GET /solve/{id}` and writes
-   `schedule_solution` rows, then `succeeded`/`infeasible`/`failed` with the solver's sentence in
-   `error`. `GET /v1/schedule-jobs` lists (newest first), `GET /v1/schedule-jobs/{id}` adds `spec`
-   and ranked `solutions`. `progress` is elapsed time against the solver's 20 s budget, not work
-   done — the solver reports none. A job `running` for 5 min (a restart) is failed, not retried.
-   Dev mode runs a job in-process. **#360 part 2 is built** (2026-09-30, test-only): groups,
-   their rosters and rooms (`0014`; `app_group`, because `group` is reserved). `GET`/`POST
-/v1/groups`, `GET /v1/groups/{id}/members`, `POST /v1/groups/{id}/roster` (CSV: `name`
-   required, `email`/`role` read, every other column an attribute; a known email is skipped, not
-   doubled; `roster-csv.ts`) and `GET`/`POST /v1/groups/{id}/resources`. A group is its
-   creator's alone. Not built, nothing uses them yet: `schedule_job.group_id`, editing or
-   removing a member or room, and filling a job from a group — Dev A's wizard picks people and
-   rooms from these lists when it wants to. **#360's manual check passed on Railway 2026-09-30**
-   (`0013`/`0014` live, API redeployed): signed in as a real account, the 200-student fixture
-   (25 sessions, 200 people, 6 halls) validated _Feasible_, `POST` answered `202` in 0.7 s,
-   the job went `queued` → `running` (progress 0.11 … 0.95) → `succeeded` 25 s after submit
-   (solve 20.6 s, `solver_version` `0.2.0+contract.1.1.0`), and rank 1 placed all 25 sessions
-   with no person in two at once; the list showed the job newest first. #360 is closed. **For
-   Dev C, not #360:** the fixture sets no opening hours, so rank 1 puts exams at 23:59–01:59
-   Zagreb time — legal for its rules, not usable by a coordinator (P4 exit); and rank 1's
-   `score` is negative (−15961) while its violations' penalties are positive. The first
-   feasible answer's own time (NFR-4's 10 s) is not visible through the API, only the total.
-   Railway needs no new variable (the worker uses `SUPABASE_SERVICE_ROLE_KEY` and
-   `KAIROS_SOLVER_URL`); like the sync loop it assumes one API instance. Dev A: the API's deploy
-   log now also says `schedule job worker started`. **Filed from #364's check (2026-09-30):**
-   **#405 is built** (2026-09-30, test-only): the API answers a CORS preflight on `/v1/*` for
-   the origins in `KAIROS_WEB_ORIGINS` (comma-separated, never `*`), plus
-   `http://localhost:8082` outside production; another origin gets no CORS headers. **Railway's
-   `KAIROS_WEB_ORIGINS` is `http://localhost:8082`** (owner, 2026-09-30, ADR-017; the image runs
-   with `NODE_ENV=production`): a preflight from it answers 204 with the CORS headers, one from
-   another origin gets none. **#405 passed live 2026-10-01**: #364's re-run used the web target
-   against Railway with no proxy, and a preflight from `http://localhost:8082` answers 204 with
-   `access-control-allow-origin`. **#406 is done** (2026-09-30,
-   test-only): once a store call fails, the API asks Supabase Auth (`/auth/v1/user`) whether it
-   accepts the caller's token; a rejected one answers **401** on every authenticated route, and a
-   real database failure stays 502 with its cause logged (`databaseFailure` in `app.ts`, #234's
-   rule for every route). **Passed live 2026-10-01:** `curl -H "Authorization: Bearer nonsense"
-…/v1/me` → 401. **#415 is done** (2026-10-01, test-only): `EXPECTED_SOLVE_MS` is 40 s, so a
-   running job's `progress` reaches 0.95 at 40 s, not 20 s. **Passed live 2026-10-01** (job
-   `463c2a70…`, the fixture with 80-seat halls): `progress` rose evenly, 0.40 at 18 s, 0.93 at
-   39 s, 0.95 at 42 s, then `succeeded` (41.0 s on the server, 3 ranks).
-   **Railway is Dev A's since 2026-09-28** (ADR-017), including the
-   solver deploy (#367); the rest of `infra` stays here; the solver is live there (2026-09-29). P3 closed without the soak (ADR-016);
-   **reconnect Google on 2026-10-06** all the same (Testing tokens expire after 7 days; last reconnected 2026-09-29).
-2. **Railway runs the API** (#318 closed 2026-09-28; ADR-016 dropped its soak condition). **The
-   Google OAuth app stays in Testing** (owner, 2026-09-27): publishing needs a privacy policy and
-   terms, a launch task. Testing's refresh tokens expire after 7 days, so reconnect Google with
-   **Reconnect**, never disconnect, which deletes the mirrored calendars.
-   `KAIROS_OAUTH_REDIRECT_ALLOWLIST` must include `kairos://` (`infra/README.md`).
+1. **Reconnect Google on 2026-10-06** (above). Then **file P5's platform issues**: the task
+   schema and sync (FR-14, a migration — all three sign), published ICS feeds with versioning and
+   `published_schedule` (unblocks #365), public link pages, the notification service,
+   invitation emails.
+2. Not built from #360, until something needs them: `schedule_job.group_id`, editing or
+   removing a member or room, filling a job from a group.
+3. The first feasible answer's own time (NFR-4's 10 s) isn't visible through the API, only the
+   total.
 
-**Things Dev A picks up from Dev B's P3 work.** Done, test-only: the `reauth_required` branch
-in `causeOf` (#257), and **connecting iCloud and Outlook from Accounts** (#158's client half):
-three provider buttons side by side, an iCloud sheet (Apple ID + app-specific password, a link
-to account.apple.com), Reconnect going the way each account came in, and `caldav` named
-**iCloud** everywhere. Outlook answers "can't connect Outlook" on a server without
-`MICROSOFT_OAUTH_*`; the laptop's has them.
-Also done, test-only: **subscribing to a feed** (#160's client half) — `Subscribe to a calendar`
-beside import/export, a one-field sheet, and a feed whose `feed_error` is set says "Didn't
-refresh" under its name (the server's words are not shown). Unsubscribing is `Delete a
-calendar`, which already offers a feed. And **#72's occurrence warning is gone** from both
-directions — export and import both carry cancelled and moved occurrences now (#205, #223,
-#159), so the confirm step said something false. **#275** is done, and its manual check
-passed 2026-09-26 on the emulator against iCloud (disconnect's silence left to the tests; results
-on #275): a
-mirrored calendar that stops replicating while its account is still `active` (re-read, so a
-disconnect from any phone stays silent) is named in the notice strip ("Work is no longer in your
-Google account, so Kairos removed it and its events"). The load-only test flakes are
-fixed: `test/setup.ts` sets Testing Library's wait to 3s (the store's first device read came in
-past 1s under the full suite). The invite UI is **#308**, device-checked on Android: an Invitees row
-where `canInvite` holds (a writable Google calendar, not someone else's meeting), a checklist
-plane like Tags with each reply, and a save that writes only a changed list.
+**Scheduling (Dev C)**
+
+1. **File P5's scheduling issues**: tasks in D-4 free time (FR-14), availability aggregation
+   (D-2's backend), the `max_attendance` objective (does nothing until P5; #413), D-4 true free
+   time, D-5 conflict radar.
+2. **Review #444's fixture** (built by Dev A at the owner's direction; no contract change). Its
+   assumed subject tracks are marked in `generate_fixtures.py`.
+3. Known, not filed: `/validate` says _Feasible_ when no room can seat a session (the job then
+   comes back `infeasible`); a `room_too_small` code is a contract change plus Dev A's sentence.
+   `min_gap_between_sessions` ignores `applies_to`. The CI benchmark allows one retry for
+   shared-runner variance; `SCHOOL_STREAM_COUNT = 2` must be revisited if the fixture's shape
+   changes.
+
+**Known limits and follow-ups, kept until they're acted on:**
+
+- **COUNTER works live; its client UI is not built** (#357). Before building accept/decline:
+  Graph has no "decline proposal" call, so check live whether a Kairos edit clears
+  `proposedNewTime` at Outlook (title only = decline, move to the proposed time = accept).
+  `participant.proposed_start_utc`/`proposed_end_utc` replicate for the UI to use.
+- **#161:** removing every invitee within ~30 s of inviting them (before the pull brings
+  Google's organiser row) is undone. **#250:** two calendars with one name inside one Google
+  account look alike; Google draws them alike too.
+- **#352** (an `.ics` import's events appearing only after a force-quit, build 16) is closed for
+  now, not fixed: reopen if it recurs and run the check on the issue first.
+- `most_valuable_relaxation` names the rule costing most in all; the app names the single
+  costliest violation. Either is defensible; Dev A's call.
+- Brand marks stay words (Apple, Google and Microsoft licences): mirrored calendars end with
+  `(Google)`, `(Outlook)` or `(Apple)`.
+- A `calendar` row carries `account_connection_id` and no address, and `account_connection` is
+  in no sync stream, so naming a calendar's account needs `/v1/connections` (#250).
 
 **Design notes worth knowing before touching the sync code:**
 
@@ -347,105 +136,15 @@ plane like Tags with each reply, and a save that writes only a changed list.
 - CalDAV credentials live in `account_connection.tokens` as `ProviderTokens` (password in
   `accessToken`, see that type's comment); the username is `account_email`.
 
-**Scheduling (Dev C)**
-
-0. **#444 is built** (2026-10-02, by Dev A at the owner's direction; Dev C to review; no
-   contract change): `gimnazija-mock-matura.json`, a Croatian gimnazija's own mock Matura
-   fortnight from public NCVVO data — 200 students in 8 classes, 18 papers at their real
-   durations, subject choice matching NCVVO 2025 (4.45 subjects a student against the published
-   4.5), one exam a day, every paper at 09:00 (a per-session `opening_hours` as long as the
-   paper), a 200-seat sports hall and two 14-seat classrooms sharing by seats. Which subjects go
-   together is assumed (four tracks), and marked so in `generate_fixtures.py`.
-   `test_gimnazija_fixture.py` holds it to its sources and recounts every rank's hard rules from
-   its assignments; phase one and the full solve take about 2 s. The contract cannot state three
-   rules a real school needs — one exam in several rooms at once, two start times a day, at most
-   four exams a week (rank 1 had 9 student-weeks with 5) — recorded on ADR-020. **#446 is merged
-   and passed live** (2026-10-03, PR #450, solver `0.7.0`, contract `1.2.0`; results on #446):
-   `Participant.max_per_week`, a hard limit per local Monday-to-Sunday week (DST-aware; a cut
-   week counts), and `/validate` refusing an impossible one as the new conflict code
-   `participant_over_limit`. The gimnazija fixture sets 4; every rank keeps it (rank 1 in 2.5 s,
-   0 student-weeks over 4). The `packages/contracts` half (schema, `types.ts`, README) is
-   applied, and the app has a sentence for the new code (`CONFLICT_SENTENCE`); the app can't set
-   a weekly limit yet. Live, the fixture validates _Feasible_ (so Railway runs `0.7.0`; `0.6.0`
-   would refuse the key) and one student at 0 is refused as `participant_over_limit`.
-   **#442 is closed, not a regression** (2026-10-03, owner). `0.6.0`'s worse live schedules on
-   #364's job (rank 1 103 and 108 people over 1 a day, against 67 and 83) were noise: a local
-   A/B had `0.6.0` match or beat `0.5.0` in 14 paired runs, and four more live runs on `0.7.0`
-   gave 111, 78, 84, 69. **Do not revert #437.** The cause of the noise is **Railway's trial
-   plan, which caps the solver at 2 vCPU** (Metrics: flat at 2.0 through the runs), while the
-   solver runs 4 CP-SAT workers in a fixed 40 s. Rank 3 can still put ~20 people on 3 a day
-   (2 of 4 runs; `0.5.0` did too): a soft rule, never guaranteed. **When the owner moves to
-   Hobby (8 vCPU):** re-run #364's job four times (`r442.mjs`, results on #442) to confirm it
-   steadies.
-   **#437 is merged and passed live** (2026-10-02, PR #440, solver `0.6.0`, no contract change).
-   Some `compactness` violations had reported a longer span than the assignments give (job
-   `0cb3a9f9…`). Cause confirmed: `compactness`, `minimise_span`, `fair_load`'s peak,
-   `max_sessions_per_day`'s overage and `preferred_time_of_day`'s overlap were bounded on one
-   side only, with only the objective pulling them tight, so a solve stopped by its time limit
-   could leave them loose. Now each is pinned exactly (`AddMaxEquality`/`AddMinEquality`, overlap
-   both ways). `test_solve_exact_magnitudes.py`: with every session pinned, each magnitude has
-   one value (this failed before the fix), and #364's job on the school fixture recounts every
-   rank's magnitudes from its assignments (this passed before the fix on the laptop, where the
-   time limit falls elsewhere). Both NFR-4 benchmarks still pass. Its manual check passed on
-   Railway (Dev A, above under Client).
-   **#361 is merged** (PR #380, 2026-09-30, signed by all three; a `solver.schema.json`
-   change, contract `1.0.0` → `1.1.0`). Each constraint type's `params` is a schema
-   (`OpeningHoursParams`, `MinGapBetweenSessionsParams`, `MaxSessionsPerDayParams`, `NoParams`),
-   mirrored in `types.ts` as discriminated unions and tabled in `packages/contracts/README.md`.
-   A wrong, missing or extra key fails `/validate` as `schema_invalid` naming it; an
-   `opening_hours` window whose `end` is not after `start` fails there too. `test_contract.py`
-   pins the schema's defaults to `solve.py`'s. **Dev A's #363 is unblocked.** Known and
-   documented, not changed: `min_gap_between_sessions` ignores `applies_to`.
-1. **#404 is merged** (PR #412, 2026-09-30, solver `0.3.0`; no contract change — `weight`'s "relative
-   penalty" description already says this): each soft rule's cost is `weight × (its
-magnitudes ÷ their worst case)`, so a rule costs at most its weight and weights compare
-   across units. `Violation.magnitude` keeps its unit (minutes, sessions); `penalty` is now that
-   share, per subject. On #364's job run locally (fixture, Oct 5–19, Mon–Fri 08–18, 60 min
-   gap, close together 1 / a day's limit 9 / busiest day 3): before, 118 students had 3 exams
-   on a day (610 over the limit); after, nobody has 3, 128 have at most one a day (78 over).
-   **Confirmed live 2026-10-01** (#364's re-run on Railway, solver `0.4.0`): nobody has 3 a
-   day. **#426 is built** (2026-10-01, solver `0.5.0`, no contract change; Dev C chose a hard
-   rule, SSD §5.2's "room capacity not exceeded"). A room seating fewer than a session's people
-   is never chosen for it, exclusive or `resource_capacity`. A session no room of its class can
-   seat is refused before solving: the job is `infeasible` with `Session X has 71 people, but
-the largest room of class 'exam_hall' seats 60` (one clause per session). **Check still
-   says _Feasible_ for that case**, because `/validate` has no code for it; adding one
-   (`room_too_small`) is a contract change for all three plus a sentence from Dev A, not filed
-   yet. The fixture's halls seat 80 (`SCHOOL_HALL_SEATS`; largest subject 71). **#364's
-   re-run:** six 60-seat halls are now refused with 9 reasons (seen live 2026-10-01, `0.5.0`,
-   in 3.9 s); six 80-seat halls gave a correct schedule (#364, closed).
-   **#402 is merged** (PR #414, 2026-09-30): `most_valuable_relaxation` is plain language, naming the
-   rule to loosen and never a key, type or number. It names the rule costing most _in all_;
-   the app picks the single costliest violation, so on #364's job the solver says close
-   together and the app says the day limit. Either reading is defensible; Dev A's call.
-   **#413 is built** (2026-09-30, solver `0.4.0`, no contract change; design chosen by the
-   owner). The `objective` breaks ties the rules leave open, at a tenth of the lowest declared
-   weight, and is never a violation: `compact` = the schedule's span, `balanced` = each
-   person's busiest day, `max_attendance` = nothing until P5 (every participant is required).
-   After rank 1 (20 s), up to two alternatives (10 s each) each move at least a fifth of the
-   sessions to another day than every earlier rank; `score` = −(penalties + the objective's).
-   On #364's job: 3 ranks in 40.6 s, rank 1 71 over the limit, ranks 2–3 117 and 122. Also
-   fixed: `fair_load`'s busiest-day count was capped at the number of days, so anyone with
-   more sessions than days made the optimising pass infeasible. #415 (both halves now 40 s) is done.
-2. `services/solver/benchmarks/generate_fixtures.py`'s `SCHOOL_STREAM_COUNT = 2` was tuned
-   empirically to make the school fixture solvable at all (see above) — revisit if the fixture
-   ever changes shape (subject/student counts, load range), since a different shape can need a
-   different stream count to stay under the horizon's day budget. #426 changed only the halls'
-   seats, not the subjects, students or load, so the sessions are byte-identical and 2 stands
-   (checked 2026-10-01).
-3. On call for P3's merged calendar: a duplicate found in use that traces to ADR-009's identity
-   rules comes first (ADR-016).
-
 ---
 
 ## Open decisions needing all three
 
-- **⚠️ Enforce the frozen-surface rule or drop it — 1 for 5, and the one that passed left no
-  record.** Four merges skipped the check (`0002`, #17, #63, #70). **#39 is the exception** — Dev C
-  genuinely re-reviewed a migration — **but GitHub shows no review on it either**, because Dev C
-  has no account and signs in person. Two fixes, both undone: **branch protection** on
-  `packages/contracts` and `packages/db/migrations` (needs a paid GitHub plan for a private repo),
-  and **recording Dev C's sign-off on the PR itself**, as #57 did and #39 did not.
+- **⚠️ Enforce the frozen-surface rule or drop it.** Merges have skipped the all-three check
+  (`0002`, #17, #63, #70; **#446 merged without Dev B's sign-off**, owner's call, recorded on PR
+  #450). Two fixes, both undone: **branch protection** on `packages/contracts` and
+  `packages/db/migrations` (needs a paid GitHub plan for a private repo), and **recording every
+  sign-off on the PR itself**, as #57 and #380 did.
 - **⚠️ The typeface for _Tension_.** The build falls through to the platform sans — three faces
   where `PRODUCT.md` commits to one design language. Self-hosting is a licensing commitment for
   the whole team. **The largest single thing between the client and its craft ceiling**, and the
@@ -470,18 +169,10 @@ the largest room of class 'exam_hall' seats 60` (one clause per session). **Chec
 
 ## Contract changes since last phase boundary
 
-**#361** (PR #380, 2026-09-30, signed by all three, recorded on the PR) — `solver.schema.json`
-`1.1.0`, per-type constraint `params`. **#360 part 1** (2026-09-30, signed by all three, relayed by
-the owner) — migration `0013` (`schedule_job`, `schedule_solution`) and `openapi.yaml`'s
-`/v1/schedule-jobs`, `/v1/schedule-jobs/{id}`, `ScheduleJob` and `ScheduleJobDetail`; additive.
-**#360 part 2** (same sign-off) — migration `0014` (`app_group`, `membership`, `resource`) and
-`openapi.yaml`'s `/v1/groups` paths, their schemas and the `invalid_roster` problem code;
-additive. **#446** (PR #450, 2026-10-03) — `solver.schema.json` `1.2.0`,
-`Participant.max_per_week` and the `participant_over_limit` code; additive. Signed by Dev A and
-written by Dev C; **Dev B's sign-off was not relayed**, the owner merged on their call (recorded
-on the PR). Migrations are applied live through **`0014`** (2026-09-30). P2's and P3's contract changes were pruned at their
-boundaries and live in git (P3's: migrations `0005`–`0012`, and `openapi.yaml`'s connections,
-feeds, `reauth_required` and colour/tags surfaces). Their sign-off was uneven — see Open decisions.
+**None yet in P5.** P4's were pruned at its close and live in git: `solver.schema.json` `1.1.0`
+(#361, per-type `params`) and `1.2.0` (#446, `max_per_week`, `participant_over_limit`);
+migrations `0013`–`0014` and `openapi.yaml`'s `/v1/schedule-jobs` and `/v1/groups` surfaces
+(#360). All additive; #446's sign-off was incomplete (Open decisions).
 
 ---
 
@@ -1153,8 +844,8 @@ Migrations are Dev B's alone. Nobody but Dev A creates a `Button`.
 - **P1** Navigation shell, design tokens, `packages/ui` core components, static month view on fixture data. **The design system lands here, before anyone else needs components.**
 - **P2 (critical)** All views (FR-4: day/3-day/week/month/agenda/year + full-density month), event editor, search (FR-7), reminders (FR-6), settings (FR-15), offline states, dark mode.
 - **P3** Multi-account UI, per-calendar and per-event colour, tags & visibility (FR-13, ADR-006), sync status / error surfaces, conflict banners.
-- **P4** Schedule Job creation wizard, constraint editor, solution comparison view, publishing flow.
-- **P5** Tasks on the calendar surface first (FR-14, ADR-006); account-free availability grid (D-2, mobile-web-first, sub-60s, no login); schedule overlay UI (D-3).
+- **P4** Schedule Job creation wizard, constraint editor, solution comparison view. (Publishing moved to P5, ADR-018.)
+- **P5** Tasks on the calendar surface first (FR-14, ADR-006); account-free availability grid (D-2, mobile-web-first, sub-60s, no login); schedule overlay UI (D-3); the publishing flow (#365, ADR-018).
 - **P6** Paywall & upgrade flows, onboarding, widgets + iOS Live Activity + assistant intents + share-sheet capture (FR-11, ADR-006), full accessibility pass (NFR-6).
 - **P7** Beta fixes only; store listings, screenshots, privacy manifests.
 
@@ -1197,7 +888,7 @@ Migrations are Dev B's alone. Nobody but Dev A creates a `Button`.
 - **P2 gates everything.** Exit is _dogfooding_ (the whole team uses Kairos as their only calendar for a week) + NFR-1/NFR-2 met on a mid-range Android — **not** issue closure. A beautiful solver on a mediocre calendar is a product nobody keeps. **Do not start P3 until this holds.**
 - **P3 ↔ P4** may overlap ~1 week if Dev C is ahead — only if the P0 solver contract hasn't changed.
 - **P5** depends on P4 (job model) and P3 (real availability data).
-- **P4 exit:** synthetic 200-student exam fixture solves conflict-free within NFR-4 timing, judged usable by a real coordinator. Run it past a real school/club before closing.
+- **P4 exit** (met 2026-10-03): the gimnazija fixture solves conflict-free within NFR-4 timing, judged usable by the team acting as coordinator (ADR-020); the real school/club moves to P7.
 - Total ≈ 23 focused weeks. Multiply by an honest part-time factor and record it above.
 
 ## Definitions of done that never move
