@@ -25,9 +25,8 @@ sync (B), views (A), tasks in D-4 free time (C); if P5 can't hold them, they go 
 the Expo web target** (ADR-021, #461): Dev A builds and hosts them, Dev B builds the public API
 behind them. Measured cold load: 4.7 s on emulated Fast 3G, 14.1 s on Slow 3G. **Decisions inside
 issues block work:** #457's contract (Dev A's proposal is on #457: path `/availability/<token>`,
-30-minute slots, a base64 bitmap from `horizon.start`, a coordinator-set daily window; B and C to
-agree), #456's whole-schedule or per-person feed, #460's "subscriber", and #464's working hours
-(an open decision below).
+30-minute slots, a base64 bitmap from `horizon.start`, a coordinator-set daily window; C agreed,
+B to agree), #456's whole-schedule or per-person feed, and #460's "subscriber".
 
 **P4 closed 2026-10-03**: the team, acting as coordinator, judged the gimnazija schedule usable
 (relayed by the owner; ADR-020). The live run: job `4e93e2fe…`, solver `0.7.0`, 2.8 s on the
@@ -79,7 +78,7 @@ skips TestFlight's compliance step.
 | ---------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Client     | A   | **P2–P4 done.** P4: the Schedule tab (#362), rules and what they cover (#363, #382), the job's result (#364) and comparing ranks (#434), all passed against Railway; Text Size applies at once (#421, NFR-6); the icon set (#385). Every look went through Impeccable; `DESIGN.md` has "The Schedule tab" and "The job's result". **P5:** #468's link page is built (see Next); the calendar's routes moved into the `app/(app)/` group so the link page sits outside the tab shell (URLs unchanged). |
 | Platform   | B   | **P5 started:** the `task` table, RLS and sync (#455, `0015`, ADR-022), merged, not yet live. P4: schedule jobs (`0013`), groups, rosters and rooms (`0014`), CORS (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                                                                                                                                                                                               |
-| Scheduling | C   | **P5 started:** availability aggregation (#462) in `packages/core`, merged: link bitmaps and shared free/busy into `Participant.busy`, on Dev A's slot encoding (agreed on #457). P2–P4: solver `0.7.0`, CP-SAT with all hard and soft types, ranked solutions, the weekly limit (#446), plain-language advice.                                                                                                                                                                                       |
+| Scheduling | C   | **P5 started:** availability aggregation (#462) merged: link bitmaps and shared free/busy into `Participant.busy`, on Dev A's slot encoding (agreed on #457). True free time (#464) in review. P2–P4: solver `0.7.0`, CP-SAT with all hard and soft types, ranked solutions, the weekly limit (#446), plain-language advice.                                                                                                                                                                          |
 
 ---
 
@@ -114,13 +113,14 @@ skips TestFlight's compliance step.
 
 **Scheduling (Dev C)**
 
-1. **#462, availability aggregation**: merged (PR #477; `aggregateAvailability`, `decodeSlotBitmap`,
-   `isSlotOffered`, `closedTime`, `unionIntervals`). Time outside the link's window is busy for
-   everyone; `answered: false` names who gave nothing. Dev B's #457 can validate a posted
-   bitmap with `decodeSlotBitmap`; Dev A's grid should offer slots by core's `isSlotOffered`
-   (same rule today, kept in two places). **Review #444's fixture.**
-2. **#464, true free time**, then **#465, tasks in it** (FR-14; suggestions only, auto-scheduling
-   is deferred). #464 waits on the working-hours decision; travel can start as a fixed buffer.
+1. **#464, true free time**: PR open (`computeTrueFreeTime`, `findFreeSlots`,
+   `freeTimePreferences`). It decides none of its blockers: working hours come in the DB's
+   per-weekday shape (either reconciliation fits), travel is a fixed buffer
+   (`travelBasis: 'fixed'`), and buffers and recovery are plain numbers. **Confirm its reading of
+   "recovery needs"** (a rest after N minutes of continuous busy time). **Review #444's fixture.**
+2. **#465, tasks in true free time** (FR-14; suggestions only, auto-scheduling deferred), on
+   #464's `findFreeSlots`. #462 is merged: #457 can validate a bitmap with `decodeSlotBitmap`;
+   Dev A's grid should offer slots by core's `isSlotOffered` (the same rule, kept twice).
 3. **#463, `max_attendance`** (optional participants; a `solver.schema.json` change, all three
    sign), then **#466, conflict radar**.
 
@@ -188,7 +188,8 @@ skips TestFlight's compliance step.
 - **Whether iOS applies for Apple's critical-alert entitlement.** Until somebody decides, **iOS has
   no alarm at all**; the flag survives on events, only the control is gone.
 - **Reconcile the two working-hours models** — the DB's per-weekday arrays against `packages/ui`'s
-  single range — before `working_hours` returns to the `User` schema. Needs an issue.
+  single range — before `working_hours` returns to the `User` schema. Needs an issue. Core's
+  true free time (#464) reads the DB's shape, so it no longer waits on this.
 - **Ratify ADR-001, ADR-002 and ADR-004** (ADR-004 commits the team to one component tree);
   ADR-002's amendment, the store/AsyncStorage split (#69), is proposed and not signed.
 - **Was SDK 57 chosen, or is it what the scaffold produced?** Either answer deserves an ADR.

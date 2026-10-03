@@ -12,6 +12,7 @@ export * from './civil-date.js';
 export * from './recurrence.js';
 export * from './availability.js';
 export * from './availability-aggregation.js';
+export * from './free-time.js';
 export * from './nl-parser.js';
 export * from './event-identity.js';
 export * from './series-conflicts.js';
