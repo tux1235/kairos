@@ -63,21 +63,25 @@ CI token, more than two services need.
 
 ## The web target on Railway (#468) — [Dev A, ADR-017, ADR-021]
 
-The static web export of `apps/mobile`, served by `apps/mobile/scripts/serve-web.mjs`. It is what
+The `web` service (live since 2026-10-03 at `https://web-production-1176b.up.railway.app`): the
+static web export of `apps/mobile`, served by `apps/mobile/scripts/serve-web.mjs`. It is what
 an availability link opens (`/availability/<token>`, every token answered with the one exported
 link page), and the signed-in web app at the same origin. Built from `apps/mobile/Dockerfile`,
 from the repository root; that Dockerfile has its own `Dockerfile.dockerignore`, because the root
-`.dockerignore` leaves `apps/` out of the API's and the solver's builds.
+`.dockerignore` leaves `apps/` out of the API's and the solver's builds (Railway honours it).
 
 - **Build:** `RAILWAY_DOCKERFILE_PATH=apps/mobile/Dockerfile`; Watch Paths `/apps/mobile/**`,
   `/packages/ui/**`, `/packages/core/**`, `/packages/contracts/**` and `/pnpm-lock.yaml`.
 - **Variables** — read **at build time**, since Metro inlines them into the bundle, so a change
   needs a redeploy: `EXPO_PUBLIC_API_URL` (the API's public URL), and for the signed-in app
-  `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`. `PORT` is Railway's.
+  `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`, as references to the API's
+  `SUPABASE_*`. `PORT=8080`, which the domain targets.
 - **Deploy:** a public domain; Healthcheck Path `/`. Any number of replicas: it holds no state.
 - **Then, on the API:** add this service's origin to `KAIROS_WEB_ORIGINS`, or the browser is refused
   every call (#405).
-- **Running** means `/availability/anything` answers 200 with `X-Robots-Tag: noindex, nofollow`.
+- **Running** means `/availability/anything` answers 200 with `X-Robots-Tag: noindex, nofollow`,
+  and the page in a browser says the link has closed (the API answered) rather than that Kairos
+  can't be reached (CORS refused it).
 
 ## What lands later
 
