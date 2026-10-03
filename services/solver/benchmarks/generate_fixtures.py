@@ -217,9 +217,9 @@ def generate_club_fixture() -> dict:
 #     candidates; maths A 10,555 / B 16,415; English A 15,951 / B 10,176; German A 235 / B 625;
 #     elective counts as in MATURA_ELECTIVES; 4.5 subjects per gimnazija candidate.
 #   - Class size: Državni pedagoški standard, NN 63/2008 — 20 to 28 pupils a class.
-#   - One written exam a day: Pravilnik o načinima, postupcima i elementima vrednovanja
-#     učenika, čl. 8. The same article allows at most four a week; the contract cannot say
-#     that, so it is not in the fixture (ADR-020).
+#   - One written exam a day, and at most four a week: Pravilnik o načinima, postupcima i
+#     elementima vrednovanja učenika, čl. 8. (`max_per_day: 1`, and `max_per_week: 4` since
+#     #446).
 #   - Start time: every Matura paper starts at 09:00 or 14:00 (NCVVO's conduct rules); with one
 #     exam a day, a school's own mock runs them all at 09:00.
 # ---------------------------------------------------------------------------------------------

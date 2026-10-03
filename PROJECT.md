@@ -116,7 +116,7 @@ skips TestFlight's compliance step.
 1. **#466, conflict radar**: detectors in review (`detectClashes`, `detectTightTravel`,
    `detectInvalidatedSessions`). **Open, all three: where the radar runs** (on the device, or
    on the server with a push, #460), recorded on #466; the issue stays open until then. Dev A
-   to confirm the resolutions per role (in the PR). Then **review #444's fixture**.
+   to confirm the resolutions per role (in the PR). #444's fixture is reviewed (comment on #444).
 2. **#463, `max_attendance`** (optional participants): a `solver.schema.json` change, so **all
    three sign before it starts** (contract `1.3.0`).
 3. **Waiting on others:** confirm #464's reading of "recovery needs" (a rest after N minutes
