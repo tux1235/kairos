@@ -78,7 +78,7 @@ skips TestFlight's compliance step.
 | ---------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Client     | A   | **P2–P4 done.** P4: the Schedule tab (#362), rules and what they cover (#363, #382), the job's result (#364) and comparing ranks (#434), all passed against Railway; Text Size applies at once (#421, NFR-6); the icon set (#385). Every look went through Impeccable; `DESIGN.md` has "The Schedule tab" and "The job's result". **P5:** #468's link page is built (see Next); the calendar's routes moved into the `app/(app)/` group so the link page sits outside the tab shell (URLs unchanged). |
 | Platform   | B   | **P5 started:** the `task` table, RLS and sync (#455, `0015`, ADR-022), merged, not yet live. P4: schedule jobs (`0013`), groups, rosters and rooms (`0014`), CORS (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                                                                                                                                                                                               |
-| Scheduling | C   | **P5 started:** availability aggregation (#462) merged: link bitmaps and shared free/busy into `Participant.busy`, on Dev A's slot encoding (agreed on #457). True free time (#464) in review. P2–P4: solver `0.7.0`, CP-SAT with all hard and soft types, ranked solutions, the weekly limit (#446), plain-language advice.                                                                                                                                                                          |
+| Scheduling | C   | **P5 started:** availability aggregation (#462) merged: link bitmaps and shared free/busy into `Participant.busy`, on Dev A's slot encoding (agreed on #457). True free time (#464) merged; tasks in it (#465) in review. P2–P4: solver `0.7.0`, CP-SAT with all hard and soft types, ranked solutions, the weekly limit (#446), plain-language advice.                                                                                                                                               |
 
 ---
 
@@ -113,14 +113,15 @@ skips TestFlight's compliance step.
 
 **Scheduling (Dev C)**
 
-1. **#464, true free time**: PR open (`computeTrueFreeTime`, `findFreeSlots`,
-   `freeTimePreferences`). It decides none of its blockers: working hours come in the DB's
-   per-weekday shape (either reconciliation fits), travel is a fixed buffer
-   (`travelBasis: 'fixed'`), and buffers and recovery are plain numbers. **Confirm its reading of
-   "recovery needs"** (a rest after N minutes of continuous busy time). **Review #444's fixture.**
-2. **#465, tasks in true free time** (FR-14; suggestions only, auto-scheduling deferred), on
-   #464's `findFreeSlots`. #462 is merged: #457 can validate a bitmap with `decodeSlotBitmap`;
-   Dev A's grid should offer slots by core's `isSlotOffered` (the same rule, kept twice).
+1. **#465, tasks in true free time**: PR open (`suggestTaskSlots`, `taskDeadline`). Suggestions
+   only. An all-day due allows its whole date; a task with no estimate takes
+   `DEFAULT_TASK_MINUTES` (30), because `task` has no estimate column. Then **review #444's
+   fixture**.
+2. **#464, merged** (`computeTrueFreeTime`, `findFreeSlots`, `freeTimePreferences`): working
+   hours in the DB's shape, travel a fixed buffer, buffers and recovery plain numbers. **Confirm
+   its reading of "recovery needs"** (a rest after N minutes of continuous busy time). #462,
+   merged: #457 can validate a bitmap with `decodeSlotBitmap`; Dev A's grid should offer slots
+   by core's `isSlotOffered`.
 3. **#463, `max_attendance`** (optional participants; a `solver.schema.json` change, all three
    sign), then **#466, conflict radar**.
 
