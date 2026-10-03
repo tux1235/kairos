@@ -78,8 +78,9 @@ skips TestFlight's compliance step.
 
 **Client (Dev A)** — every look through Impeccable, `shape` first (CLAUDE.md §5).
 
-1. **#467, tasks on the calendar surface** (FR-14), once #455 lands; meanwhile its Impeccable
-   `shape`.
+1. **#467, tasks on the calendar surface** (FR-14), once #455 lands. **Shaped** (brief on #467):
+   a fourth tab, Tasks, and due tasks in the all-day band. Standalone tasks are the first PR; a
+   task belonging to an event, from the editor, is the second (owner, beyond FR-14's text).
 2. **#468, the account-free availability grid** (D-2, the exit's first half: under 60 s on a
    phone, timed), including the Railway service that serves the web export (ADR-021), then **#469**, collecting responses in the Schedule tab. #383 (preferred
    times) follows from the same responses.
@@ -89,7 +90,9 @@ skips TestFlight's compliance step.
 **Platform (Dev B)**
 
 1. **Reconnect Google on 2026-10-06** (above). **#455, the task table and sync** (FR-14, a
-   migration — all three sign); first, because all three streams start with tasks.
+   migration — all three sign); first, because all three streams start with tasks. **The owner
+   adds an event link** (one occurrence; its due follows the event; the task survives the
+   event's deletion): the proposal is on #455.
 2. **#456, published schedules and versioned ICS feeds** (unblocks #365; the exit's second
    half).
 3. **#457, availability links** (the exit's first half), then #458 (sharing free/busy), #459
