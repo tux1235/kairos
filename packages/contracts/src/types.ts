@@ -96,6 +96,8 @@ export interface Participant {
   busy: Interval[];
   preferences?: Preference[];
   max_per_day?: number;
+  /** Hard: sessions starting in one Monday-to-Sunday week, in the horizon's tz. Omitted: no limit. */
+  max_per_week?: number;
 }
 
 export interface Resource {
@@ -167,7 +169,8 @@ export type ConflictCode =
   | 'session_window_too_short'
   | 'unknown_participant'
   | 'unknown_resource'
-  | 'participant_fully_busy';
+  | 'participant_fully_busy'
+  | 'participant_over_limit';
 
 export interface Conflict {
   code: ConflictCode;

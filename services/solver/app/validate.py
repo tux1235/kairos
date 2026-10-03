@@ -8,6 +8,7 @@ from the closed ``Conflict.code`` enum in the contract.
 from __future__ import annotations
 
 from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
 
 from .contract import schema_errors
 
@@ -56,6 +57,13 @@ def _free_minutes(busy: list[dict], start: datetime, end: datetime) -> float:
         covered += busy_end - max(busy_start, cursor)
         cursor = max(cursor, busy_end)
     return ((end - start) - covered).total_seconds() / 60
+
+
+def _weeks_touched(start: datetime, end: datetime, tz: ZoneInfo) -> int:
+    """Monday-to-Sunday weeks in ``tz`` that [start, end) touches, a cut week counting whole."""
+    first = start.astimezone(tz).date()
+    last = (end - timedelta(microseconds=1)).astimezone(tz).date()
+    return (last - (first - timedelta(days=first.weekday()))).days // 7 + 1
 
 
 def _classify_schema_error(path: str) -> str:
@@ -185,6 +193,21 @@ def validate(request: object) -> dict:
                     "unknown_resource",
                     f"No resource of class '{resource_class}' was supplied",
                     session["id"],
+                )
+            )
+
+    # max_per_week (#446): more sessions than the limit allows in every week touched can't fit.
+    weeks = _weeks_touched(horizon_start, horizon_end, ZoneInfo(request["horizon"]["tz"]))
+    for participant in request["participants"]:
+        limit = participant.get("max_per_week")
+        count = sum(participant["id"] in s["participants"] for s in request["sessions"])
+        if limit is not None and count > limit * weeks:
+            conflicts.append(
+                _conflict(
+                    "participant_over_limit",
+                    f"Participant {participant['id']} has {count} sessions, but at most {limit} "
+                    f"a week fits only {limit * weeks} into {weeks} week(s)",
+                    participant["id"],
                 )
             )
 

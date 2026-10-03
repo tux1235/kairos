@@ -24,7 +24,8 @@ NFR-4 timing that the team, acting as coordinator, judges usable. The real schoo
 to P7's closed beta. Before that judgement: #442 fixed and #446 (the weekly limit) merged. **The
 live run passed 2026-10-02** (job `df129db7…`, solver `0.6.0`, 1.5 s on the server; results on
 #444): every hard rule held in all 3 ranks, but ranks 1 and 3 had 12 and 6 student-weeks over
-four exams, which is #446. Re-run it once #446 is live.
+four exams, which is #446. Re-run it once #446 is live (PR #450, built 2026-10-03, waiting
+only on three sign-offs; locally every rank keeps four a week).
 
 **P3 closed 2026-09-28 without its two-week soak** (ADR-016; SSD §10 amended): the team judged
 the testing sufficient. The merged calendar and the 60 s propagation were met on build 16 against
@@ -359,15 +360,22 @@ plane like Tags with each reply, and a save that writes only a changed list.
    `test_gimnazija_fixture.py` holds it to its sources and recounts every rank's hard rules from
    its assignments; phase one and the full solve take about 2 s. The contract cannot state three
    rules a real school needs — one exam in several rooms at once, two start times a day, at most
-   four exams a week (rank 1 had 9 student-weeks with 5) — recorded on ADR-020. **#446** (filed
-   2026-10-02, a contract change for all three): `Participant.max_per_week`, the weekly limit,
-   since it is the law for Croatian schools and 3 of the first 4 ranks broke it. To land
-   before P4 closes, with #442.
-   **#442 is open** (filed 2026-10-02 from #437's manual check): on #364's identical job,
-   `0.6.0` gives worse schedules than `0.5.0` — rank 1 had 103 and 108 people over 1 a day
-   (67 and 83 before), and one alternative per job put 21–24 people on 3 a day (none before).
-   Likely #437's equalities slowing phase two within its fixed time; unverified. Keeping the
-   one-sided bounds and reading magnitudes from the assignments would keep #437's guarantee.
+   four exams a week (rank 1 had 9 student-weeks with 5) — recorded on ADR-020. **#446 is built,
+   PR #450, waiting only on all three signing it** (2026-10-03, solver `0.7.0`, contract `1.2.0`):
+   `Participant.max_per_week`, a hard limit per local Monday-to-Sunday week (DST-aware; a cut
+   week counts), and `/validate` refusing an impossible one as the new conflict code
+   `participant_over_limit`. The gimnazija fixture sets 4; every rank keeps it (rank 1 in 2.5 s,
+   0 student-weeks over 4). The `packages/contracts` half (schema, `types.ts`, README) is
+   applied, and the app has a sentence for the new code (`CONFLICT_SENTENCE`); the app can't set
+   a weekly limit yet. **After merging:** check Railway's solver reports `0.7.0`, then re-run
+   the gimnazija job live.
+   **#442 is open, waiting on Dev A's Railway runs.** On #364's identical job, `0.6.0` gave
+   worse schedules than `0.5.0` live (rank 1 103 and 108 people over 1 a day, against 67 and
+   83). A local A/B (2026-10-02, results on #442) **rules out #437's equalities**: in 14 paired
+   runs at 12, 2 and 1 cores and at ¼ budget, `0.6.0` matched or beat `0.5.0` every time (rank 1
+   64–76 against 67–89; 116 against 167 at ¼ budget), and `0.5.0` itself put people on 3 a day
+   twice. **Do not revert #437.** Next: 3–4 more runs on Railway, watching the solver's CPU and
+   memory during one.
    **#437 is merged and passed live** (2026-10-02, PR #440, solver `0.6.0`, no contract change).
    Some `compactness` violations had reported a longer span than the assignments give (job
    `0cb3a9f9…`). Cause confirmed: `compactness`, `minimise_span`, `fair_load`'s peak,

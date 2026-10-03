@@ -168,6 +168,7 @@ const CONFLICT_SENTENCE: Record<ConflictCode, string> = {
   session_window_too_short: 'Its set time is shorter than the session.',
   unknown_resource: 'No room of this kind. Add one under Rooms, or clear the room kind.',
   participant_fully_busy: 'Busy for the whole of the job’s dates.',
+  participant_over_limit: 'Has more sessions than a weekly limit allows in these dates.',
   unknown_participant: 'Kairos sent the solver a person it didn’t list. That is our mistake.',
   schema_invalid: 'Kairos sent the solver a job it couldn’t read. That is our mistake.',
   unknown_constraint: 'Kairos asked for a rule the solver doesn’t have. That is our mistake.',

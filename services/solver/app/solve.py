@@ -112,6 +112,19 @@ def _day_boundaries(horizon_start: datetime, horizon_end_min: int, tz: ZoneInfo)
     return boundaries
 
 
+def _week_boundaries(horizon_start: datetime, horizon_end_min: int, tz: ZoneInfo) -> list[int]:
+    """`_day_boundaries` kept only at local Monday midnights, plus the horizon's two ends, so
+    a week the horizon cuts is still one week (#446)."""
+    days = _day_boundaries(horizon_start, horizon_end_min, tz)
+    first = horizon_start.astimezone(tz).date()
+    mondays = [
+        minute
+        for i, minute in enumerate(days[1:-1], start=1)
+        if (first + timedelta(days=i)).weekday() == 0
+    ]
+    return [0, *mondays, horizon_end_min]
+
+
 def _closed_ranges_for_opening_hours(
     params: dict, horizon_start: datetime, horizon_end_min: int, tz: ZoneInfo
 ) -> list[tuple[int, int]]:
@@ -407,6 +420,31 @@ def _build_model(request: dict) -> _Model:
             own = [sid for sid in own_sessions(pid) if sid in day_bools]
             for j in range(len(day_ranges)):
                 model.Add(sum(day_bools[sid][j] for sid in own) <= limit)
+
+    # max_per_week (#446): the same partition by local weeks, Monday to Sunday.
+    week_limited = {
+        pid: participant["max_per_week"]
+        for pid, participant in participants.items()
+        if participant.get("max_per_week") is not None
+    }
+    if week_limited:
+        week_ranges = list(pairwise(_week_boundaries(horizon_start, horizon_end_min, tz)))
+        week_bools: dict[str, list[cp_model.IntVar]] = {}
+        for sid in {sid for pid in week_limited for sid in own_sessions(pid)}:
+            bools = []
+            for j, (lo, hi) in enumerate(week_ranges):
+                in_week = model.NewBoolVar(f"week_{sid}_{j}")
+                model.Add(ctx.session_start[sid] >= lo).OnlyEnforceIf(in_week)
+                model.Add(ctx.session_start[sid] < hi).OnlyEnforceIf(in_week)
+                bools.append(in_week)
+            model.AddExactlyOne(bools)
+            week_bools[sid] = bools
+        for pid, limit in week_limited.items():
+            own = own_sessions(pid)
+            if not own:
+                continue
+            for j in range(len(week_ranges)):
+                model.Add(sum(week_bools[sid][j] for sid in own) <= limit)
 
     return ctx
 

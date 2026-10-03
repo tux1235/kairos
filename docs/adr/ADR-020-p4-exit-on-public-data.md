@@ -62,6 +62,9 @@ each of them:
   ranks broke it (9, 3 and 3 student-weeks with 5). It is the one rule of the three that the law
   requires, so it is filed to be fixed before P4 closes: **#446**, `Participant.max_per_week`, a
   contract change.
+  _(Amended 2026-10-03, #446: the contract states it now, `Participant.max_per_week`, contract
+  `1.2.0`, a hard rule. The fixture sets 4 for every student, and every rank keeps it. Two rules
+  of the three remain unstated.)_
 
 Which subjects a student takes together is assumed, not measured.
 

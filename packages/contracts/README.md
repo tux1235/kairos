@@ -38,6 +38,19 @@ keys, and `services/solver/tests/test_contract.py` checks the defaults match.
 `opening_hours` itself needs `params`. `min_gap_between_sessions` covers every participant and
 does not read `applies_to`; with several, the largest gap wins.
 
+## Participant limits (#446)
+
+Hard, per participant, on `Participant` itself rather than a constraint. Days and weeks are
+local calendar ones in the horizon's tz, so they follow DST.
+
+| Key            | Type        | Counts                                                            | Omitted  |
+| -------------- | ----------- | ----------------------------------------------------------------- | -------- |
+| `max_per_day`  | integer ≥ 0 | sessions starting on one local day                                | no limit |
+| `max_per_week` | integer ≥ 0 | sessions starting Monday 00:00 to Sunday 24:00; a cut week counts | no limit |
+
+`/validate` refuses a weekly limit it can prove impossible (more sessions than the limit × the
+weeks the horizon touches) as `participant_over_limit`, naming the participant.
+
 ## Verifying
 
 ```
