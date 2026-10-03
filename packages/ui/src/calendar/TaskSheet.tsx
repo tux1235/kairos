@@ -1,0 +1,198 @@
+import { useMemo, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
+import { Button } from '../components/Button';
+import { Field } from '../components/Field';
+import { Sheet } from '../components/Sheet';
+import { Switch } from '../components/Switch';
+import { TextField } from '../components/TextField';
+import { clockFormat } from './clock';
+import { DateWheel, TimeWheel } from './DateTimeWheels';
+import { Disclosure, PickerPlane } from './EventEditor';
+import {
+  setTaskDate,
+  setTaskDue,
+  setTaskTime,
+  setTaskTimed,
+  taskDueDate,
+  taskDueTime,
+} from './tasks';
+import type { TaskDraft } from './tasks';
+
+/** What the docked plane is setting, and the name its reading and its wheel carry. */
+type Plane = 'day' | 'time';
+const PLANE_NAME: Record<Plane, string> = { day: 'Due date', time: 'Due time' };
+
+export interface TaskSheetProps {
+  /** The task being edited, or `null` for no sheet. */
+  draft: TaskDraft | null;
+  onChange: (draft: TaskDraft) => void;
+  onSave: () => void;
+  onDismiss: () => void;
+  /** Offered only for a task that exists. */
+  onDelete?: () => void;
+  /** The viewer's IANA zone: the due's date and time are read and set in it. */
+  timeZone: string;
+  locale?: string;
+  bottomInset?: number;
+  topInset?: number;
+}
+
+/**
+ * A task, on the editor's sheet (#467, FR-14): a title, and when it is due.
+ *
+ * **The rows are the editor's own**, because a task's due is a date and maybe a time, which the
+ * event editor already sets: a `Due` switch, and once it is on, the date as a `Disclosure` over
+ * the docked date wheel and a `Time` switch. Left off, the task is due that date, all day; turned
+ * on, it is due at a time, set on the docked time wheel. Turning either switch on opens its
+ * wheel, since the switch was the question "when?" and the wheel is the answer.
+ *
+ * Save stays the one loaded member and is held back until there is a title: a task with no words
+ * is nothing to tick off, and the server refuses an empty one. Delete is the ruled `danger`
+ * button, on a task that exists. Ticking a task done is the row's checkbox, on the Tasks tab and
+ * in the agenda, not this sheet's.
+ */
+export function TaskSheet({
+  draft,
+  onChange,
+  onSave,
+  onDismiss,
+  onDelete,
+  timeZone,
+  locale,
+  bottomInset,
+  topInset,
+}: TaskSheetProps) {
+  const [showing, setShowing] = useState<Plane | null>(null);
+  const clock = useMemo(() => clockFormat(locale, timeZone), [locale, timeZone]);
+  const dayLabel = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale, {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'long',
+        year: 'numeric',
+        timeZone,
+      }),
+    [locale, timeZone],
+  );
+
+  if (draft === null) return null;
+
+  const close = () => setShowing(null);
+  const toggle = (plane: Plane) => setShowing((current) => (current === plane ? null : plane));
+  const dismiss = () => {
+    close();
+    onDismiss();
+  };
+  const hasDue = draft.dueMs !== null;
+  const timed = hasDue && !draft.allDay;
+
+  return (
+    <Sheet
+      visible
+      title={draft.id === null ? 'New task' : 'Edit task'}
+      onDismiss={dismiss}
+      bottomInset={bottomInset}
+      topInset={topInset}
+      onPlaneClose={close}
+      plane={
+        showing === null || !hasDue ? undefined : (
+          <PickerPlane title={PLANE_NAME[showing]} onDone={close}>
+            {showing === 'day' ? (
+              <DateWheel
+                label={PLANE_NAME.day}
+                value={taskDueDate(draft, timeZone)}
+                onChange={(date) => onChange(setTaskDate(draft, date, timeZone))}
+                locale={locale}
+              />
+            ) : timed ? (
+              <TimeWheel
+                label={PLANE_NAME.time}
+                value={taskDueTime(draft, timeZone)}
+                onChange={(time) => onChange(setTaskTime(draft, time, timeZone))}
+                locale={locale}
+              />
+            ) : null}
+          </PickerPlane>
+        )
+      }
+      footer={
+        <>
+          {onDelete === undefined ? null : (
+            <View style={styles.deleteSlot}>
+              <Button label="Delete" variant="danger" onPress={onDelete} />
+            </View>
+          )}
+          <Button label="Cancel" variant="quiet" onPress={dismiss} />
+          <Button
+            label="Save"
+            disabled={draft.title.trim() === ''}
+            onPress={() => {
+              close();
+              onSave();
+            }}
+          />
+        </>
+      }
+    >
+      <Field label="Title">
+        <TextField
+          label="Title"
+          value={draft.title}
+          onChange={(title) => onChange({ ...draft, title })}
+          placeholder="What needs doing"
+        />
+      </Field>
+
+      <Field label="Due" last={!hasDue}>
+        <Switch
+          label="Due"
+          value={hasDue}
+          onChange={(on) => {
+            onChange(setTaskDue(draft, on, timeZone, Date.now()));
+            setShowing(on ? 'day' : null);
+          }}
+        />
+      </Field>
+
+      {hasDue ? (
+        <>
+          <Field label="Date">
+            <Disclosure
+              name={PLANE_NAME.day}
+              value={dayLabel.format(new Date(draft.dueMs!))}
+              open={showing === 'day'}
+              onPress={() => toggle('day')}
+            />
+          </Field>
+
+          <Field label="Time" last={!timed}>
+            <Switch
+              label="Time"
+              value={timed}
+              onChange={(on) => {
+                onChange(setTaskTimed(draft, on, timeZone));
+                setShowing(on ? 'time' : null);
+              }}
+            />
+          </Field>
+
+          {timed ? (
+            <Field label="At" last>
+              <Disclosure
+                name={PLANE_NAME.time}
+                value={clock.format(new Date(draft.dueMs!))}
+                open={showing === 'time'}
+                onPress={() => toggle('time')}
+              />
+            </Field>
+          ) : null}
+        </>
+      ) : null}
+    </Sheet>
+  );
+}
+
+const styles = StyleSheet.create({
+  deleteSlot: { marginRight: 'auto' },
+});

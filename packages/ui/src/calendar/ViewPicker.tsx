@@ -24,6 +24,14 @@ const DENSITY_OPTIONS = [
   { value: 'full', label: 'Full' },
 ] as const satisfies readonly { value: MonthDensity; label: string }[];
 
+/** Whether the board draws tasks that are done (#467). The Tasks tab always keeps them. */
+export type DoneTasks = 'show' | 'hide';
+
+const DONE_TASK_OPTIONS = [
+  { value: 'show', label: 'Show' },
+  { value: 'hide', label: 'Hide' },
+] as const satisfies readonly { value: DoneTasks; label: string }[];
+
 export interface ViewPickerProps {
   visible: boolean;
   value: CalendarView;
@@ -31,6 +39,12 @@ export interface ViewPickerProps {
   /** Offered under Month, because it is a property of that view and of no other. */
   density: MonthDensity;
   onDensityChange: (density: MonthDensity) => void;
+  /**
+   * Whether done tasks are drawn (#467). Unlike density it is offered under every view, after
+   * them, because it applies to the whole board: the band, the month and the agenda.
+   */
+  doneTasks?: DoneTasks;
+  onDoneTasksChange?: (doneTasks: DoneTasks) => void;
   onDismiss: () => void;
   bottomInset?: number;
 }
@@ -69,6 +83,8 @@ export function ViewPicker({
   onChange,
   density,
   onDensityChange,
+  doneTasks = 'show',
+  onDoneTasksChange,
   onDismiss,
   bottomInset,
 }: ViewPickerProps) {
@@ -130,6 +146,24 @@ export function ViewPicker({
           </View>
         );
       })}
+
+      {/* After the six views and under a hairline, not under one of them: done tasks are a
+          property of the whole board, where density is a property of the month alone. Changing
+          it closes the plane, as density does, to show the board it produces. */}
+      {onDoneTasksChange === undefined ? null : (
+        <View style={[styles.board, { borderTopColor: colour.border }]}>
+          <Field label="Done tasks" last>
+            <View style={styles.densityControl}>
+              <Segmented
+                label="Done tasks"
+                options={DONE_TASK_OPTIONS}
+                value={doneTasks}
+                onChange={onDoneTasksChange}
+              />
+            </View>
+          </Field>
+        </View>
+      )}
     </Sheet>
   );
 }
@@ -159,4 +193,5 @@ const styles = StyleSheet.create({
   // rather than as a seventh view.
   density: { paddingLeft: spacing.md, paddingBottom: spacing.sm, gap: spacing.xs },
   densityControl: { flex: 1 },
+  board: { borderTopWidth: 1, marginTop: spacing.xs },
 });

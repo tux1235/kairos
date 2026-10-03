@@ -29,7 +29,9 @@ import {
 } from '@kairos/ui';
 import type {
   CalendarView,
+  DoneTasks,
   EventDraft,
+  GridTask,
   GridEvent,
   MonthDayCell,
   MonthDensity,
@@ -45,6 +47,8 @@ import { NEW_EVENT_COLOUR, shownEvents, useCalendarStore } from '../../src/calen
 import { useAccounts } from '../../src/accounts';
 import { calendarAccount, canInvite } from '../../src/calendar-accounts';
 import { useReminders } from '../../src/reminder-scheduler';
+import { useTaskEditor } from '../../src/task-editor';
+import { useTaskStore } from '../../src/task-store';
 import {
   applyPlan,
   occurrenceScopes,
@@ -75,6 +79,15 @@ export default function CalendarScreen() {
   const shown = useMemo(
     () => shownEvents(store.events, store.calendars),
     [store.events, store.calendars],
+  );
+  // Tasks due on the board's days (#467). Every view but the year draws them — a task does not book
+  // time — and the view panel's Done tasks setting decides whether a done one is drawn at all.
+  const taskStore = useTaskStore();
+  const taskEditor = useTaskEditor();
+  const [doneTasks, setDoneTasks] = useState<DoneTasks>('show');
+  const tasks = useMemo(
+    () => (doneTasks === 'hide' ? taskStore.tasks.filter((task) => !task.done) : taskStore.tasks),
+    [taskStore.tasks, doneTasks],
   );
   // Offered on the editor's Tags plane, from every event rather than the shown ones: a hidden
   // calendar's tags are still the words this person files things under (FR-13).
@@ -157,8 +170,9 @@ export default function CalendarScreen() {
         dayCount,
         timeZone: homeTimeZone,
         events: expanded(anchorKey, dayCount),
+        tasks,
       }),
-    [anchorKey, dayCount, shown],
+    [anchorKey, dayCount, shown, tasks],
   );
 
   const monthGrid = useMemo(() => {
@@ -169,9 +183,10 @@ export default function CalendarScreen() {
       timeZone: homeTimeZone,
       // Six weeks of cells, and the lead week can start before the first.
       events: expanded(dayKey(year, month, 1), MONTH_CELLS, MONTH_CELLS - daysInMonth(year, month)),
+      tasks,
       weekStartsOn: settings.weekStartsOn,
     });
-  }, [anchorKey, shown, settings.weekStartsOn]);
+  }, [anchorKey, shown, tasks, settings.weekStartsOn]);
 
   // The agenda lists the anchored month, so the pager, the Today button and the header reading
   // all keep the meaning they have for the month view beside it.
@@ -182,8 +197,9 @@ export default function CalendarScreen() {
       dayCount: daysInMonth(year, month),
       timeZone: homeTimeZone,
       events: expanded(dayKey(year, month, 1), daysInMonth(year, month)),
+      tasks,
     });
-  }, [anchorKey, shown]);
+  }, [anchorKey, shown, tasks]);
 
   const yearGrid = useMemo(() => {
     const [year] = civilParts(anchorKey);
@@ -229,7 +245,7 @@ export default function CalendarScreen() {
   // Nothing is drawn until the device's copy of the calendar is in. This is the gate the store
   // documents, not a loading state: an empty board followed by events appearing would be a
   // designed moment and this is not one — it is the bench, for the frame it takes to read.
-  if (!store.ready) {
+  if (!store.ready || !taskStore.ready) {
     return <View style={[styles.screen, { backgroundColor: colour.background }]} />;
   }
 
@@ -343,6 +359,8 @@ export default function CalendarScreen() {
           todayKey={todayKey}
           timeZone={homeTimeZone}
           onSelect={openEvent}
+          onSelectTask={openTask}
+          onToggleTask={(task) => taskStore.setDone(task.id, !task.done)}
         />
       ) : view === 'year' ? (
         <YearView grid={yearGrid} todayKey={todayKey} onSelectMonth={openMonth} />
@@ -354,6 +372,7 @@ export default function CalendarScreen() {
           onSelectDay={openColumnDay}
           onSelectSlot={openSlot}
           onSelectEvents={openEvents}
+          onSelectTask={openTask}
         />
       )}
 
@@ -412,6 +431,11 @@ export default function CalendarScreen() {
           setDensity(next);
           setPickingView(false);
         }}
+        doneTasks={doneTasks}
+        onDoneTasksChange={(next) => {
+          setDoneTasks(next);
+          setPickingView(false);
+        }}
         onDismiss={() => setPickingView(false)}
         bottomInset={insets.bottom}
       />
@@ -426,8 +450,16 @@ export default function CalendarScreen() {
         timeZone={homeTimeZone}
         bottomInset={insets.bottom}
       />
+
+      {taskEditor.sheet}
     </View>
   );
+
+  /** A task chip in the band or a task row in the agenda: open the task sheet on it (#467). */
+  function openTask(task: GridTask) {
+    const stored = taskStore.tasks.find((it) => it.id === task.id);
+    if (stored !== undefined) taskEditor.open(stored);
+  }
 
   /**
    * A date in the month view: open that day.

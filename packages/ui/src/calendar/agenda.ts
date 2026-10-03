@@ -7,7 +7,8 @@
  *
  * **A day with nothing on it is not in the list.** That is the whole difference between an
  * agenda and a grid: a grid draws time and lets emptiness show, and an agenda draws events. A
- * run of dated heads with nothing under them is a calendar pretending to be busy.
+ * run of dated heads with nothing under them is a calendar pretending to be busy. A day with only
+ * tasks due on it has something on it (#467), so it is drawn.
  *
  * There are no day *starts* here, only civil fields. A head is written from `year`/`month`/`day`
  * formatted in UTC — the board header's own trick — so the reading cannot drift by a day, and
@@ -16,9 +17,11 @@
 import { civilAt, civilDayNumber, civilKey, localDayNumber } from '@kairos/core';
 import { compareGridEvents } from './month-grid';
 import type { GridEvent } from './month-grid';
+import { tasksByDayNumber } from './tasks';
+import type { GridTask } from './tasks';
 
-/** One day of the list. Only days with at least one event are built. */
-export interface AgendaDay<T extends GridEvent = GridEvent> {
+/** One day of the list. Only days with at least one event or task are built. */
+export interface AgendaDay<T extends GridEvent = GridEvent, K extends GridTask = GridTask> {
   /** Local civil date, `YYYY-MM-DD`, in the viewer's zone. */
   key: string;
   year: number;
@@ -29,9 +32,11 @@ export interface AgendaDay<T extends GridEvent = GridEvent> {
   weekday: number;
   /** All-day first, then by start — the month grid's order, because it is the same question. */
   events: T[];
+  /** Tasks due this day (#467), listed before its events, in `compareGridTasks`' order. */
+  tasks: K[];
 }
 
-export interface BuildAgendaOptions<T extends GridEvent> {
+export interface BuildAgendaOptions<T extends GridEvent, K extends GridTask = GridTask> {
   /** First local day listed, `YYYY-MM-DD` in `timeZone`. */
   from: string;
   /** How many consecutive local days the list covers. */
@@ -39,6 +44,8 @@ export interface BuildAgendaOptions<T extends GridEvent> {
   /** IANA zone the list is read in — the viewer's zone, not the event's. */
   timeZone: string;
   events?: readonly T[];
+  /** Tasks to file under the day they are due on. One without a due is on no day. */
+  tasks?: readonly K[];
 }
 
 /**
@@ -49,14 +56,17 @@ export interface BuildAgendaOptions<T extends GridEvent> {
  * each of them: an agenda that showed a three-day conference only on the Monday would be hiding
  * it on the two days a reader is most likely to be checking.
  */
-export function buildAgenda<T extends GridEvent>(options: BuildAgendaOptions<T>): AgendaDay<T>[] {
-  const { from, dayCount, timeZone, events = [] } = options;
+export function buildAgenda<T extends GridEvent, K extends GridTask = GridTask>(
+  options: BuildAgendaOptions<T, K>,
+): AgendaDay<T, K>[] {
+  const { from, dayCount, timeZone, events = [], tasks = [] } = options;
 
   const [year, month, day] = from.split('-').map(Number) as [number, number, number];
   const firstDay = civilDayNumber(year, month, day);
   const lastDay = firstDay + dayCount - 1;
 
   const byDayNumber = new Map<number, T[]>();
+  const dueByDay = tasksByDayNumber(tasks, timeZone);
 
   for (const event of events) {
     const start = localDayNumber(event.startMs, timeZone);
@@ -75,11 +85,12 @@ export function buildAgenda<T extends GridEvent>(options: BuildAgendaOptions<T>)
     }
   }
 
-  const days: AgendaDay<T>[] = [];
+  const days: AgendaDay<T, K>[] = [];
 
   for (let dayNumber = firstDay; dayNumber <= lastDay; dayNumber += 1) {
     const bucket = byDayNumber.get(dayNumber);
-    if (bucket === undefined) continue;
+    const due = dueByDay.get(dayNumber);
+    if (bucket === undefined && due === undefined) continue;
 
     const civil = civilAt(dayNumber);
     days.push({
@@ -88,7 +99,8 @@ export function buildAgenda<T extends GridEvent>(options: BuildAgendaOptions<T>)
       month: civil.month,
       day: civil.day,
       weekday: civil.weekday,
-      events: bucket.sort(compareGridEvents),
+      events: bucket === undefined ? [] : bucket.sort(compareGridEvents),
+      tasks: due ?? [],
     });
   }
 

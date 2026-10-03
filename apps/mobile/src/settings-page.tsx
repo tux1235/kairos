@@ -24,6 +24,8 @@ export interface SettingsPageProps {
   back?: boolean;
   /** What the way back returns to, when it is not Settings: the Schedule job's form (#364). */
   backLabel?: string;
+  /** A control at the far end of the title's row: the Tasks tab's `+` plate (#467). */
+  action?: ReactNode;
   children: ReactNode;
   sheets?: ReactNode;
   /** The list, for a screen that brings a row into view itself: Schedule's first conflict (#362). */
@@ -39,6 +41,7 @@ export function SettingsPage({
   title,
   back = false,
   backLabel = 'Settings',
+  action,
   children,
   sheets,
   scrollRef,
@@ -66,9 +69,18 @@ export function SettingsPage({
             />
           </View>
         ) : null}
-        <Text variant="title" accessibilityRole="header">
-          {title}
-        </Text>
+        {action === undefined ? (
+          <Text variant="title" accessibilityRole="header">
+            {title}
+          </Text>
+        ) : (
+          <View style={styles.titleRow}>
+            <Text variant="title" accessibilityRole="header" style={styles.title}>
+              {title}
+            </Text>
+            {action}
+          </View>
+        )}
       </View>
       {/* The list scrolls. A section clears a 780dp phone today and does not at the top of the
           OS font scale, and Dynamic Type is a commitment rather than a best effort. */}
@@ -132,6 +144,9 @@ const styles = StyleSheet.create({
   },
   // Left-aligned and sized to its word, the way the board's back-up control is.
   backRow: { flexDirection: 'row' },
+  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  // The title yields to the action rather than pushing it off at a large font scale.
+  title: { flex: 1 },
   footer: {
     borderTopWidth: 2,
     paddingHorizontal: spacing.md,

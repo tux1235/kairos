@@ -33,7 +33,7 @@ import { Notice } from '@kairos/ui';
  * Which store failed to write. The key, so a second failure from the same store replaces its own
  * entry rather than stacking a duplicate of the same sentence.
  */
-export type NoticeSource = 'sync' | 'events' | 'connection' | 'settings' | 'appearance';
+export type NoticeSource = 'sync' | 'events' | 'tasks' | 'connection' | 'settings' | 'appearance';
 
 /**
  * What the user is told, per store, in their own terms rather than the exception's.
@@ -46,6 +46,9 @@ export type NoticeSource = 'sync' | 'events' | 'connection' | 'settings' | 'appe
 const MESSAGE: Record<NoticeSource, string> = {
   sync: 'Some changes could not be synced to your account, and have been discarded.',
   events: 'Your calendar could not be saved to this device.',
+  // Its own source rather than `events`', because each source keeps one retry (#467): a task's
+  // retry would replace the calendar's, and the calendar's write would never be tried again.
+  tasks: 'Your tasks could not be saved to this device.',
   // A connection the account keeps refusing (#117, `sync/refusal.ts`). Nothing is lost, and the
   // second sentence is there to say so; the first is the only sign it is not ordinary offline.
   connection:
@@ -69,7 +72,7 @@ const MESSAGE: Record<NoticeSource, string> = {
  * `connection` comes after `events`: a refused connection loses nothing, while a calendar that did
  * not reach the device's own storage is at risk now.
  */
-const ORDER: NoticeSource[] = ['sync', 'events', 'connection', 'settings', 'appearance'];
+const ORDER: NoticeSource[] = ['sync', 'events', 'tasks', 'connection', 'settings', 'appearance'];
 
 /** Re-runs the write that failed, against whatever the store holds **now**. */
 type Retry = () => Promise<boolean>;

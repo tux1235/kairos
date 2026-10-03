@@ -134,6 +134,32 @@ const sync_conflict = new Table({
 });
 
 /**
+ * A task (#455, #467, `0015_task.sql`, ADR-022): a title, an optional due, and `completed_at`.
+ *
+ * The due is `due_utc` plus `due_tz`, both or neither, with `due_all_day` for a date — ADR-008's
+ * all-day rule, read across by `mapping.ts`'s `toStoredTask`. `event_id` and
+ * `occurrence_start_utc` link it to one occurrence of an event, and the server releases it when
+ * that occurrence goes. Replicated on its own `owned_task` stream; it never reaches a provider.
+ */
+const task = new Table({
+  owner_id: column.text,
+  title: column.text,
+  /** UTC instant as ISO-8601 text, or null for no due. */
+  due_utc: column.text,
+  /** IANA zone the due was set in. Null exactly when `due_utc` is. */
+  due_tz: column.text,
+  /** Postgres `boolean` → 0/1. */
+  due_all_day: column.integer,
+  event_id: column.text,
+  /** The occurrence's original start, ISO-8601 text — the key `event_exception.recurrence_id` uses. */
+  occurrence_start_utc: column.text,
+  /** When it was ticked done, or null while it is open. */
+  completed_at: column.text,
+  created_at: column.text,
+  updated_at: column.text,
+});
+
+/**
  * **Retired: nothing reads or writes it except the move that empties it.**
  *
  * Until `0005` gave `event` its `alerts` and `alarm` columns, reminders lived here, local-only,
@@ -160,12 +186,13 @@ export const schema = new Schema({
   event_exception,
   participant,
   sync_conflict,
+  task,
   event_local,
 });
 
 /**
  * The tables PowerSync replicates, in migration order — `0001_init.sql`'s five, then `0009`'s
- * `sync_conflict`. `event_local` never was.
+ * `sync_conflict` and `0015`'s `task`. `event_local` never was.
  */
 export const SYNCED_TABLES = [
   'app_user',
@@ -174,4 +201,5 @@ export const SYNCED_TABLES = [
   'event_exception',
   'participant',
   'sync_conflict',
+  'task',
 ] as const;

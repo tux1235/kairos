@@ -1,9 +1,10 @@
-import { useMemo } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
 import { radius, spacing, typography } from '../tokens';
 import { isoWeekNumber, mondayIndex } from './month-grid';
+import { TaskChip } from './TaskChip';
 import type { MonthDayCell, MonthGrid } from './month-grid';
 
 /**
@@ -164,8 +165,31 @@ interface DayCellProps {
  */
 function DayCell({ day, isToday, maxEvents, onPress }: DayCellProps) {
   const colour = useColour();
-  const shown = day.events.slice(0, maxEvents);
-  const hidden = day.events.length - shown.length;
+  const { fontScale } = useWindowDimensions();
+  // The height the cell has for its lines, once measured. A compact month divides the screen
+  // between six rows, so on a phone a cell holds fewer lines than `maxEvents` plus `+N more`;
+  // drawing them anyway clipped the last line and the `+N more` with it, and whatever was counted
+  // there vanished without trace (#467's finish review). Unmeasured — the first frame, or a test
+  // with no layout — it is the cap alone.
+  const [room, setRoom] = useState<{ width: number; height: number } | null>(null);
+  const compact = Number.isFinite(maxEvents);
+  // Events first in a cell (owner, 2026-10-03, #467): a booking is what a month is read for, and a
+  // day with three things due must not push its bookings behind the `+N more`. Tasks count like
+  // events. Open tasks before done ones, so a scarce line goes to what is still to do.
+  const items = [
+    ...day.events.map((event) => ({ kind: 'event' as const, event })),
+    ...[...day.tasks.filter((task) => !task.done), ...day.tasks.filter((task) => task.done)].map(
+      (task) => ({ kind: 'task' as const, task }),
+    ),
+  ];
+  const lineHeight = typography.caption.lineHeight * fontScale + LINE_GAP;
+  const lines =
+    compact && room !== null ? Math.floor((room.height + LINE_GAP) / lineHeight) : maxEvents + 1;
+  const shown = items.slice(0, shownInCell(items.length, maxEvents, lines));
+  const hidden = items.length - shown.length;
+  // Where `+N more` does not fit on one line the count stands alone, so the line that says what
+  // is hidden never ends in an ellipsis of its own. The cell's name says the counts in words.
+  const countFits = room === null || room.width >= COUNT_MIN_WIDTH * fontScale;
 
   return (
     <Pressable
@@ -204,19 +228,33 @@ function DayCell({ day, isToday, maxEvents, onPress }: DayCellProps) {
             </View>
           </View>
 
-          {shown.map((event) => (
-            <View key={event.id} style={[styles.chip, { borderLeftColor: event.colour }]}>
-              <Text variant="caption" numberOfLines={1} style={styles.chipLabel}>
-                {event.title}
-              </Text>
-            </View>
-          ))}
+          <View
+            style={compact ? styles.lines : styles.linesFull}
+            onLayout={compact ? (event) => setRoom(event.nativeEvent.layout) : undefined}
+          >
+            {shown.map((item) =>
+              item.kind === 'task' ? (
+                <TaskChip key={'t' + item.task.id} task={item.task} />
+              ) : (
+                <View
+                  key={'e' + item.event.id}
+                  style={[styles.chip, { borderLeftColor: item.event.colour }]}
+                >
+                  <Text variant="caption" numberOfLines={1} style={styles.chipLabel}>
+                    {item.event.title}
+                  </Text>
+                </View>
+              ),
+            )}
 
-          {hidden > 0 ? (
-            <Text variant="caption" tone="muted" numeric>
-              +{hidden} more
-            </Text>
-          ) : null}
+            {/* One line, counted as one: in a 37dp cell `more` wrapped under the number and the
+                line the count was given became two. */}
+            {hidden > 0 ? (
+              <Text variant="caption" tone="muted" numeric numberOfLines={1}>
+                {countFits ? `+${hidden} more` : `+${hidden}`}
+              </Text>
+            ) : null}
+          </View>
 
           {pressed ? (
             <View style={[styles.pressRule, { borderColor: colour.borderStrong }]} />
@@ -230,7 +268,9 @@ function DayCell({ day, isToday, maxEvents, onPress }: DayCellProps) {
 function cellLabel(day: MonthDayCell, isToday: boolean): string {
   const count = day.events.length;
   const events = count === 1 ? '1 event' : count + ' events';
-  return [day.key, isToday ? 'today' : null, events].filter(Boolean).join(', ');
+  const due = day.tasks.length;
+  const tasks = due === 0 ? null : due === 1 ? '1 task' : due + ' tasks';
+  return [day.key, isToday ? 'today' : null, events, tasks].filter(Boolean).join(', ');
 }
 
 /** Short weekday names in the viewer's locale, rotated to the configured week start. */
@@ -243,7 +283,30 @@ function weekdayNames(weekStartsOn: number, locale?: string): string[] {
   );
 }
 
+/**
+ * How many of a cell's items are drawn, given at most `cap` of them and room for `lines` lines.
+ *
+ * All of them when they fit; otherwise as many as leave a line for `+N more`, so what is not
+ * drawn is always counted where it can be seen (FR-4, Principle 3). On a desktop a compact cell
+ * has room for `cap` and the `+N more` under them; on a phone it may have room for three lines
+ * in all, and then two items and the count is the honest reading.
+ */
+export function shownInCell(total: number, cap: number, lines: number): number {
+  if (total <= Math.min(cap, lines)) return total;
+  return Math.max(0, Math.min(cap, lines - 1));
+}
+
+/** The width `+99 more` takes in caption type, with a little air: below it the count stands alone. */
+const COUNT_MIN_WIDTH = 50;
+
+/** The gap between a cell's lines, which is the cell's own `gap`. */
+const LINE_GAP = 2;
+
 const styles = StyleSheet.create({
+  // A compact cell's lines take what the date leaves, and are measured to decide how many fit.
+  // `overflow: hidden` is the backstop for a font scale the estimate under-reads, never the plan.
+  lines: { flex: 1, minHeight: 0, gap: LINE_GAP, overflow: 'hidden' },
+  linesFull: { gap: LINE_GAP },
   // Sized from the type it holds, so the OS font scale grows the collar instead of clipping it.
   collar: {
     minWidth: typography.label.lineHeight + spacing.sm,

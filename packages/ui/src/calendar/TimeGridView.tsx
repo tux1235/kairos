@@ -11,6 +11,8 @@ import type { GridEvent } from './month-grid';
 import type { GestureResponderEvent, ViewStyle } from 'react-native';
 import { tagged } from './tags';
 import { slackIntervals } from './time-grid';
+import { TaskChip } from './TaskChip';
+import type { GridTask } from './tasks';
 import type { TimeGrid, TimeGridColumn, TimeGridHourRow, TimeGridPlacement } from './time-grid';
 
 /**
@@ -119,6 +121,8 @@ export interface TimeGridViewProps {
    * target that does nothing.
    */
   onSelectDay?: (column: TimeGridColumn) => void;
+  /** A task chip in the all-day band was pressed: open the task sheet (#467). */
+  onSelectTask?: (task: GridTask) => void;
 }
 
 /**
@@ -141,6 +145,7 @@ export function TimeGridView({
   onSelectDay,
   onSelectSlot,
   onSelectEvents,
+  onSelectTask,
 }: TimeGridViewProps) {
   const colour = useColour();
   const scroller = useRef<ScrollView>(null);
@@ -150,7 +155,9 @@ export function TimeGridView({
   const [columnWidth, setColumnWidth] = useState(0);
   const columns = grid.columns;
   const bodyMinutes = Math.max(...columns.map((column) => column.lengthMinutes));
-  const hasAllDay = columns.some((column) => column.allDay.length > 0);
+  // A task is a point in time and never takes space on the grid, so every due task goes in the
+  // band (#467): a day with only tasks on it still opens the band.
+  const hasAllDay = columns.some((column) => column.allDay.length > 0 || column.tasks.length > 0);
 
   const clock = useMemo(() => clockFormat(locale, grid.timeZone), [locale, grid.timeZone]);
 
@@ -226,6 +233,20 @@ export function TimeGridView({
                   event={event}
                   colour={colour}
                   onPress={onSelectEvents === undefined ? undefined : () => onSelectEvents([event])}
+                />
+              ))}
+              {/* A day's bookings first, then what is due, as in a month cell (owner, 2026-10-03,
+                  #467): date-only tasks, then timed ones with the time in front. A narrow column
+                  leaves the time out, as a narrow block leaves out its range: at seven columns on
+                  a phone `15:00` would take the whole chip and the title none of it. The time is
+                  still in the chip's name and on the sheet it opens. */}
+              {column.tasks.map((task) => (
+                <TaskChip
+                  key={task.id}
+                  task={task}
+                  time={task.allDay ? undefined : clock.format(new Date(task.dueMs!))}
+                  showTime={columnWidth === 0 || columnWidth >= RANGE_MIN_WIDTH}
+                  onPress={onSelectTask === undefined ? undefined : () => onSelectTask(task)}
                 />
               ))}
             </View>

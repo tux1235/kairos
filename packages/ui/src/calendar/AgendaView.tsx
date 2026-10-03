@@ -5,8 +5,10 @@ import { useColour } from '../theme';
 import { spacing } from '../tokens';
 import { clockFormat } from './clock';
 import { EventRow } from './EventRow';
+import { TaskRow } from './TaskRow';
 import type { AgendaDay } from './agenda';
 import type { SearchableEvent } from './search';
+import type { GridTask } from './tasks';
 
 export interface AgendaViewProps {
   /** Already bucketed and ordered by `buildAgenda`. This view draws them; it does not sort. */
@@ -17,6 +19,10 @@ export interface AgendaViewProps {
   timeZone: string;
   locale?: string;
   onSelect: (event: SearchableEvent) => void;
+  /** A task's row was pressed: open the task sheet (#467). */
+  onSelectTask?: (task: GridTask) => void;
+  /** A task's checkbox was pressed: tick it done, or open it again. */
+  onToggleTask?: (task: GridTask) => void;
 }
 
 /**
@@ -39,11 +45,22 @@ export interface AgendaViewProps {
  * the picker puts beside the live view. Shape rather than tint: a head either has the cord or has
  * not, and that difference survives a monochrome bench and a colour-blind reader (NFR-6).
  *
+ * **A day's tasks come before its events** (#467), as `TaskRow`s with their 44dp checkbox, and
+ * the head's count is both. A day with only tasks due on it is drawn.
+ *
  * The row shows when an event *starts* and not how long it runs. Under a dated head the question
  * a scan is asking is "what, and when" — the duration is one tap away in the editor, and a second
  * tabular reading on every row would cost the title the width it needs at 320dp.
  */
-export function AgendaView({ days, todayKey, timeZone, locale, onSelect }: AgendaViewProps) {
+export function AgendaView({
+  days,
+  todayKey,
+  timeZone,
+  locale,
+  onSelect,
+  onSelectTask,
+  onToggleTask,
+}: AgendaViewProps) {
   const colour = useColour();
   // The events' own zone is the viewer's, and `EventRow` reads instants — so the clock is zoned
   // and the head is not. A head is written from civil fields formatted in UTC, the board
@@ -92,9 +109,19 @@ export function AgendaView({ days, todayKey, timeZone, locale, onSelect }: Agend
               {headLabel.format(utcDate(day))}
             </Text>
             <Text variant="label" tone="muted" numeric>
-              {String(day.events.length)}
+              {String(day.tasks.length + day.events.length)}
             </Text>
           </View>
+
+          {day.tasks.map((task) => (
+            <TaskRow
+              key={task.id}
+              task={task}
+              time={task.allDay ? undefined : clock.format(new Date(task.dueMs!))}
+              onToggle={() => onToggleTask?.(task)}
+              onPress={() => onSelectTask?.(task)}
+            />
+          ))}
 
           {day.events.map((event) => (
             <EventRow

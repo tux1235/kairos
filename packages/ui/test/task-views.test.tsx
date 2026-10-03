@@ -1,0 +1,301 @@
+// @vitest-environment jsdom
+/**
+ * Tasks on the board's views and on their own sheet (#467, FR-14).
+ *
+ * `tasks.test.ts` proves which day a task lands on. What is these views' own: a task is told
+ * from an event by its square rather than by colour (NFR-6), done is said in words as well as
+ * drawn, a chip in the band opens the sheet and never ticks in place, a row's checkbox is a target
+ * of its own, and the sheet sets a due through the editor's rows.
+ */
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { useState } from 'react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { renderBoard } from './board';
+import { AgendaView } from '../src/calendar/AgendaView';
+import { MonthView, shownInCell } from '../src/calendar/MonthView';
+import { TaskRow } from '../src/calendar/TaskRow';
+import { TaskSheet } from '../src/calendar/TaskSheet';
+import { TimeGridView } from '../src/calendar/TimeGridView';
+import { ViewPicker } from '../src/calendar/ViewPicker';
+import { buildAgenda } from '../src/calendar/agenda';
+import { buildMonthGrid } from '../src/calendar/month-grid';
+import { buildTimeGrid } from '../src/calendar/time-grid';
+import { newTaskDraft } from '../src/calendar/tasks';
+import type { GridTask, TaskDraft } from '../src/calendar/tasks';
+
+afterEach(cleanup);
+
+const ZAGREB = 'Europe/Zagreb';
+const HOUR = 3_600_000;
+/** Local Zagreb midnight, Tuesday 6 October 2026 (CEST). */
+const OCT_6 = Date.UTC(2026, 9, 5, 22);
+
+function task(overrides: Partial<GridTask> & { id: string }): GridTask {
+  return { title: 'Lab report', dueMs: OCT_6, allDay: true, done: false, ...overrides };
+}
+
+describe('a task in the all-day band', () => {
+  function board(tasks: GridTask[], onSelectTask = vi.fn()) {
+    const grid = buildTimeGrid({ start: '2026-10-05', dayCount: 7, timeZone: ZAGREB, tasks });
+    renderBoard(<TimeGridView grid={grid} locale="en-GB" onSelectTask={onSelectTask} />);
+    return onSelectTask;
+  }
+
+  it('opens the band on a day with only a task, and puts a timed one’s time in front', () => {
+    board([task({ id: 'a', title: 'Hand in', dueMs: OCT_6 + 15 * HOUR, allDay: false })]);
+
+    expect(screen.getByText('All-​day')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Hand in, task, 15:00' })).toBeTruthy();
+  });
+
+  it('opens the sheet when pressed, and never ticks in place', () => {
+    const open = board([task({ id: 'a' })]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lab report, task' }));
+
+    expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }));
+    expect(screen.queryByRole('checkbox')).toBeNull();
+  });
+
+  it('says a done task is done', () => {
+    board([task({ id: 'a', done: true })]);
+
+    expect(screen.getByRole('button', { name: 'Lab report, task, done' })).toBeTruthy();
+  });
+});
+
+describe('a task in a month cell', () => {
+  function month(tasks: GridTask[], events = 0) {
+    const grid = buildMonthGrid({
+      year: 2026,
+      month: 10,
+      timeZone: ZAGREB,
+      tasks,
+      events: Array.from({ length: events }, (_, index) => ({
+        id: `e${index}`,
+        title: `Event ${index}`,
+        startMs: OCT_6 + (9 + index) * HOUR,
+        endMs: OCT_6 + (10 + index) * HOUR,
+        allDay: false,
+        colour: '#3B82F6',
+      })),
+    });
+    renderBoard(<MonthView grid={grid} onSelectDay={vi.fn()} />);
+  }
+
+  it('counts towards the cell’s name and its +N more, after the day’s events', () => {
+    month([task({ id: 'a' }), task({ id: 'b', title: 'Pack' })], 3);
+
+    expect(screen.getByRole('button', { name: '2026-10-06, 3 events, 2 tasks' })).toBeTruthy();
+    // Events first (owner, 2026-10-03): three bookings fill the cell and both tasks are counted.
+    expect(screen.getByText('Event 2')).toBeTruthy();
+    expect(screen.queryByText('Lab report')).toBeNull();
+    expect(screen.getByText('+2 more')).toBeTruthy();
+  });
+
+  it('gives a scarce line to an open task before a done one', () => {
+    month(
+      [
+        task({ id: 'a', title: 'Already done', done: true }),
+        task({ id: 'b', title: 'Still to do' }),
+      ],
+      2,
+    );
+
+    expect(screen.getByText('Still to do')).toBeTruthy();
+    expect(screen.queryByText('Already done')).toBeNull();
+    expect(screen.getByText('+1 more')).toBeTruthy();
+  });
+
+  it('gives a scarce line to an open task before a done one', () => {
+    month(
+      [
+        task({ id: 'a', title: 'Already done', done: true }),
+        task({ id: 'b', title: 'Still to do' }),
+      ],
+      2,
+    );
+
+    expect(screen.getByText('Still to do')).toBeTruthy();
+    expect(screen.queryByText('Already done')).toBeNull();
+    expect(screen.getByText('+1 more')).toBeTruthy();
+  });
+
+  it('draws a task after the day’s event', () => {
+    month([task({ id: 'a' })], 1);
+
+    const cell = screen.getByRole('button', { name: '2026-10-06, 1 event, 1 task' });
+    const text = cell.textContent ?? '';
+    expect(text.indexOf('Event 0')).toBeLessThan(text.indexOf('Lab report'));
+  });
+
+  it('is a line in the cell, not a target of its own', () => {
+    month([task({ id: 'a' })]);
+
+    expect(screen.queryByRole('button', { name: /Lab report/ })).toBeNull();
+  });
+});
+
+describe('a task in the agenda', () => {
+  function agenda(tasks: GridTask[]) {
+    const onToggleTask = vi.fn();
+    const onSelectTask = vi.fn();
+    const days = buildAgenda({ from: '2026-10-01', dayCount: 31, timeZone: ZAGREB, tasks });
+    renderBoard(
+      <AgendaView
+        days={days}
+        timeZone={ZAGREB}
+        locale="en-GB"
+        onSelect={vi.fn()}
+        onSelectTask={onSelectTask}
+        onToggleTask={onToggleTask}
+      />,
+    );
+    return { onToggleTask, onSelectTask };
+  }
+
+  it('draws a day with only a task on it, and counts it', () => {
+    agenda([task({ id: 'a' })]);
+
+    const head = screen.getByText('Tue 6 October').parentElement;
+    expect(head?.textContent).toContain('1');
+  });
+
+  it('ticks from the checkbox and opens from the rest of the row', () => {
+    const { onToggleTask, onSelectTask } = agenda([task({ id: 'a' })]);
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Lab report' }));
+    expect(onToggleTask).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }));
+    expect(onSelectTask).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lab report' }));
+    expect(onSelectTask).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }));
+  });
+});
+
+describe('a task row', () => {
+  it('says done three ways: the tick, the struck title, and the word', () => {
+    renderBoard(
+      <TaskRow
+        task={task({ id: 'a', done: true })}
+        detail="Tue 6 Oct"
+        onToggle={vi.fn()}
+        onPress={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByRole('checkbox', { name: 'Lab report' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+    // jsdom reports the longhand through the shorthand.
+    expect(getComputedStyle(screen.getByText('Lab report')).textDecoration).toBe('line-through');
+    expect(screen.getByRole('button', { name: 'Lab report, Tue 6 Oct, done' })).toBeTruthy();
+  });
+});
+
+describe('the task sheet', () => {
+  /** The sheet over a draft it owns, the way the screens hold one. */
+  function sheet(initial: TaskDraft, extra: Record<string, unknown> = {}) {
+    let draft = initial;
+    const onSave = vi.fn();
+    function Held() {
+      const [held, setHeld] = useState(initial);
+      return (
+        <TaskSheet
+          draft={held}
+          onChange={(next) => {
+            draft = next;
+            setHeld(next);
+          }}
+          onSave={onSave}
+          onDismiss={vi.fn()}
+          timeZone={ZAGREB}
+          locale="en-GB"
+          {...extra}
+        />
+      );
+    }
+    renderBoard(<Held />);
+    return { onSave, current: () => draft };
+  }
+
+  it('holds Save back until there is a title', () => {
+    const { onSave } = sheet(newTaskDraft());
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).not.toHaveBeenCalled();
+
+    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Lab report' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(onSave).toHaveBeenCalled();
+  });
+
+  it('offers the date and the Time switch once Due is on, and opens the date wheel', () => {
+    const { current } = sheet({ ...newTaskDraft(), title: 'Lab report' });
+
+    expect(screen.queryByText('Time')).toBeNull();
+    fireEvent.click(screen.getByRole('switch', { name: 'Due' }));
+
+    expect(current().allDay).toBe(true);
+    expect(screen.getByRole('switch', { name: 'Time' })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /^Due date day/ }).length).toBeGreaterThan(0);
+  });
+
+  it('sets a time once Time is on, reading 09:00', () => {
+    const { current } = sheet({ ...task({ id: 'a' }), id: 'a' });
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Time' }));
+
+    expect(current().allDay).toBe(false);
+    expect(screen.getByRole('button', { name: 'Due time, 09:00' })).toBeTruthy();
+  });
+
+  it('offers Delete only on a task that exists', () => {
+    sheet({ ...newTaskDraft(), title: 'New one' }, { onDelete: vi.fn() });
+    expect(screen.getByText('New task')).toBeTruthy();
+    cleanup();
+
+    const onDelete = vi.fn();
+    sheet({ ...task({ id: 'a' }), id: 'a' }, { onDelete });
+    expect(screen.getByText('Edit task')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(onDelete).toHaveBeenCalled();
+  });
+});
+
+describe('the view panel’s done-tasks setting', () => {
+  it('is offered for the whole board, and reports a change', () => {
+    const onDoneTasksChange = vi.fn();
+    renderBoard(
+      <ViewPicker
+        visible
+        value="week"
+        onChange={vi.fn()}
+        density="compact"
+        onDensityChange={vi.fn()}
+        doneTasks="show"
+        onDoneTasksChange={onDoneTasksChange}
+        onDismiss={vi.fn()}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Hide' }));
+
+    expect(onDoneTasksChange).toHaveBeenCalledWith('hide');
+  });
+});
+
+describe('how many lines a compact month cell draws', () => {
+  it('draws everything that fits, up to the cap', () => {
+    expect(shownInCell(3, 3, 4)).toBe(3);
+    expect(shownInCell(3, 3, 3)).toBe(3);
+  });
+
+  it('keeps a line for +N more when there is more than fits', () => {
+    // A desktop cell: three items and the count under them.
+    expect(shownInCell(5, 3, 6)).toBe(3);
+    // A phone cell with room for three lines: two items and the count, never a clipped count.
+    expect(shownInCell(4, 3, 3)).toBe(2);
+    expect(shownInCell(4, 3, 1)).toBe(0);
+  });
+});

@@ -1,0 +1,219 @@
+/**
+ * Tasks on the calendar surface (#467, FR-14): which local day a task is due on, the order a
+ * day's tasks take, the Tasks tab's groups, and the task sheet's due.
+ *
+ * View logic, not domain logic — the seam `month-grid.ts`, `time-grid.ts` and `agenda.ts` sit on.
+ * **A task is a point in time, not a member**: it has no duration, so it never takes space on the
+ * time grid and only ever lands on one day.
+ *
+ * A due arrives as an instant already read for the board, the way an all-day event's does
+ * (ADR-008): a timed due is the instant itself, and a date-only one is that date's midnight in the
+ * home zone (`apps/mobile`'s mapping carries a due set in another zone across). So one rule places
+ * both — the instant's local day in the viewer's zone — and nothing here reads a naive local time.
+ */
+import { civilAt, civilKey, instantToZoned, localDayNumber, zonedToInstant } from '@kairos/core';
+import { clockFormat } from './clock';
+import type { CivilDate, TimeOfDay } from './event-draft';
+
+/** A task as the views consume it. */
+export interface GridTask {
+  id: string;
+  title: string;
+  /** UTC instant it is due at, read for the board (see the file header), or `null` for none. */
+  dueMs: number | null;
+  /** Due on a date rather than at a time: `dueMs` is that date's local midnight. */
+  allDay: boolean;
+  done: boolean;
+}
+
+/** The local day a task is due on, `YYYY-MM-DD` in `timeZone`, or `null` when it has no due. */
+export function taskDayKey(task: GridTask, timeZone: string): string | null {
+  if (task.dueMs === null) return null;
+  const civil = civilAt(localDayNumber(task.dueMs, timeZone));
+  return civilKey(civil.year, civil.month, civil.day);
+}
+
+/**
+ * The order a day's tasks take: date-only first, then timed ones by time, then by title and id so
+ * a morning of tasks does not shuffle between renders. Undated tasks sort last.
+ *
+ * Time order already puts a date-only due first, because it is its day's midnight; only a timed
+ * due at that same instant needs telling apart.
+ */
+export function compareGridTasks(a: GridTask, b: GridTask): number {
+  if ((a.dueMs === null) !== (b.dueMs === null)) return a.dueMs === null ? 1 : -1;
+  if (a.dueMs !== null && b.dueMs !== null) {
+    if (a.dueMs !== b.dueMs) return a.dueMs - b.dueMs;
+    if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
+  }
+  const byTitle = a.title.localeCompare(b.title);
+  return byTitle !== 0 ? byTitle : a.id.localeCompare(b.id);
+}
+
+/**
+ * The tasks due on each local day, keyed by day number and in `compareGridTasks`' order. A task
+ * with no due is on no day. The three builders file these under their own days.
+ */
+export function tasksByDayNumber<T extends GridTask>(
+  tasks: readonly T[],
+  timeZone: string,
+): Map<number, T[]> {
+  const byDay = new Map<number, T[]>();
+  for (const task of [...tasks].sort(compareGridTasks)) {
+    if (task.dueMs === null) continue;
+    const day = localDayNumber(task.dueMs, timeZone);
+    const bucket = byDay.get(day);
+    if (bucket === undefined) byDay.set(day, [task]);
+    else bucket.push(task);
+  }
+  return byDay;
+}
+
+/** One group of the Tasks tab: `overdue`, `today`, a later `YYYY-MM-DD`, or `none` for no date. */
+export interface TaskGroup<T extends GridTask = GridTask> {
+  key: 'overdue' | 'today' | 'none' | string;
+  tasks: T[];
+}
+
+/**
+ * The Tasks tab's open tasks in groups — **Overdue**, **Today**, one per later date, **No date** —
+ * and its done tasks kept apart, for the collapsed `Done` group.
+ *
+ * An open task past its day goes to Overdue here, which is where it gets attention. On the board
+ * it stays on the day it was due and is never moved to today.
+ */
+export function groupTasks<T extends GridTask>(
+  tasks: readonly T[],
+  todayKey: string,
+  timeZone: string,
+): { open: TaskGroup<T>[]; done: T[] } {
+  const overdue: T[] = [];
+  const today: T[] = [];
+  const later = new Map<string, T[]>();
+  const none: T[] = [];
+  const done: T[] = [];
+
+  for (const task of [...tasks].sort(compareGridTasks)) {
+    if (task.done) {
+      done.push(task);
+      continue;
+    }
+    const day = taskDayKey(task, timeZone);
+    if (day === null) none.push(task);
+    else if (day < todayKey) overdue.push(task);
+    else if (day === todayKey) today.push(task);
+    else later.set(day, [...(later.get(day) ?? []), task]);
+  }
+
+  const open: TaskGroup<T>[] = [
+    { key: 'overdue', tasks: overdue },
+    { key: 'today', tasks: today },
+    ...[...later].map(([key, dayTasks]) => ({ key, tasks: dayTasks })),
+    { key: 'none', tasks: none },
+  ];
+  return { open: open.filter((group) => group.tasks.length > 0), done };
+}
+
+/**
+ * How a due reads on a row: `Tue 6 Oct`, or `Tue 6 Oct · 15:00` when it has a time. Empty for no
+ * due. The date is the due's local day in `timeZone`; the time is the one clock (`clock.ts`).
+ */
+export function taskDueLabel(task: GridTask, timeZone: string, locale?: string): string {
+  if (task.dueMs === null) return '';
+  const date = new Intl.DateTimeFormat(locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone,
+  }).format(new Date(task.dueMs));
+  if (task.allDay) return date;
+  return `${date} · ${clockFormat(locale, timeZone).format(new Date(task.dueMs))}`;
+}
+
+/** What the task sheet edits. `id` is `null` for a task that does not exist yet. */
+export interface TaskDraft {
+  id: string | null;
+  title: string;
+  dueMs: number | null;
+  allDay: boolean;
+  done: boolean;
+}
+
+/** A new task: no title, no due, open. */
+export function newTaskDraft(): TaskDraft {
+  return { id: null, title: '', dueMs: null, allDay: false, done: false };
+}
+
+/**
+ * The sheet's `Due` switch. On, the task is due today, as a date; off, it has no due.
+ *
+ * Today rather than tomorrow or the next working day: the switch says "this has a day", and the
+ * date row under it is one press away from any other.
+ */
+export function setTaskDue(
+  draft: TaskDraft,
+  on: boolean,
+  timeZone: string,
+  nowMs: number,
+): TaskDraft {
+  if (!on) return { ...draft, dueMs: null, allDay: false };
+  if (draft.dueMs !== null) return draft;
+  const today = instantToZoned(nowMs, timeZone);
+  return { ...draft, dueMs: midnight(today, timeZone), allDay: true };
+}
+
+/**
+ * The sheet's `Time` switch. On, the task is due at 09:00 on its day — the hour an event takes
+ * when it stops being all-day (`event-draft.ts`); off, it is due on that date, all day.
+ */
+export function setTaskTimed(draft: TaskDraft, on: boolean, timeZone: string): TaskDraft {
+  if (draft.dueMs === null || on === !draft.allDay) return draft;
+  const day = taskDueDate(draft, timeZone);
+  if (!on) return { ...draft, dueMs: midnight(day, timeZone), allDay: true };
+  return {
+    ...draft,
+    dueMs: zonedToInstant({ ...day, hour: TIMED_HOUR, minute: 0, second: 0 }, timeZone),
+    allDay: false,
+  };
+}
+
+/**
+ * Move the due to another civil date. A timed due keeps its wall-clock time, resolved through the
+ * zone rather than by adding days of milliseconds, so it survives a DST change.
+ */
+export function setTaskDate(draft: TaskDraft, date: CivilDate, timeZone: string): TaskDraft {
+  if (draft.dueMs === null) return draft;
+  if (draft.allDay) return { ...draft, dueMs: midnight(date, timeZone) };
+  const time = taskDueTime(draft, timeZone);
+  return { ...draft, dueMs: zonedToInstant({ ...date, ...time, second: 0 }, timeZone) };
+}
+
+/** Set the time of day a timed due is at, on the day it is already on. */
+export function setTaskTime(draft: TaskDraft, time: TimeOfDay, timeZone: string): TaskDraft {
+  if (draft.dueMs === null || draft.allDay) return draft;
+  const day = taskDueDate(draft, timeZone);
+  return { ...draft, dueMs: zonedToInstant({ ...day, ...time, second: 0 }, timeZone) };
+}
+
+/** The civil date the due is on, in the viewer's zone. Today's, for a draft with no due. */
+export function taskDueDate(draft: TaskDraft, timeZone: string): CivilDate {
+  const zoned = instantToZoned(draft.dueMs ?? Date.now(), timeZone);
+  return { year: zoned.year, month: zoned.month, day: zoned.day };
+}
+
+/** The wall-clock time the due is at, in the viewer's zone. */
+export function taskDueTime(draft: TaskDraft, timeZone: string): TimeOfDay {
+  const zoned = instantToZoned(draft.dueMs ?? Date.now(), timeZone);
+  return { hour: zoned.hour, minute: zoned.minute };
+}
+
+/** Where a due lands when its time is turned on. */
+const TIMED_HOUR = 9;
+
+/**
+ * A civil date's local midnight. In the zones that spring forward at midnight, 00:00 does not
+ * exist; `zonedToInstant` lands on 01:00, which is when that day genuinely starts.
+ */
+function midnight(date: CivilDate, timeZone: string): number {
+  return zonedToInstant({ ...date, hour: 0, minute: 0, second: 0 }, timeZone);
+}

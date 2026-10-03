@@ -74,11 +74,11 @@ skips TestFlight's compliance step.
 
 ## Where each stream stands
 
-| Stream     | Dev | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| ---------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | A   | **P2–P4 done.** P4: the Schedule tab (#362), rules and what they cover (#363, #382), the job's result (#364) and comparing ranks (#434), all passed against Railway; Text Size applies at once (#421, NFR-6); the icon set (#385). Every look went through Impeccable; `DESIGN.md` has "The Schedule tab" and "The job's result". **P5:** #468's link page is built (see Next); the calendar's routes moved into the `app/(app)/` group so the link page sits outside the tab shell (URLs unchanged). |
-| Platform   | B   | **P5 started:** the `task` table, RLS and sync (#455, `0015`, ADR-022), merged, not yet live. P4: schedule jobs (`0013`), groups, rosters and rooms (`0014`), CORS (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                                                                                                                                                                                               |
-| Scheduling | C   | **P5 started:** availability aggregation (#462) merged: link bitmaps and shared free/busy into `Participant.busy`, on Dev A's slot encoding (agreed on #457). True free time (#464) and task suggestions (#465) merged; conflict radar's detectors (#466) in review. P2–P4: solver `0.7.0`, CP-SAT with all hard and soft types, ranked solutions, the weekly limit (#446), plain-language advice.                                                                                                    |
+| Stream     | Dev | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| ---------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | A   | **P2–P4 done.** P4: the Schedule tab (#362), rules and what they cover (#363, #382), the job's result (#364) and comparing ranks (#434), all passed against Railway; Text Size applies at once (#421, NFR-6); the icon set (#385). Every look went through Impeccable; `DESIGN.md` has "The Schedule tab" and "The job's result". **P5:** #468's link page is built (see Next); the calendar's routes moved into the `app/(app)/` group so the link page sits outside the tab shell (URLs unchanged); #467's standalone tasks are built (see Next). |
+| Platform   | B   | **P5 started:** the `task` table, RLS and sync (#455, `0015`, ADR-022), merged, not yet live. P4: schedule jobs (`0013`), groups, rosters and rooms (`0014`), CORS (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                                                                                                                                                                                                                                             |
+| Scheduling | C   | **P5 started:** availability aggregation (#462) merged: link bitmaps and shared free/busy into `Participant.busy`, on Dev A's slot encoding (agreed on #457). True free time (#464) and task suggestions (#465) merged; conflict radar's detectors (#466) in review. P2–P4: solver `0.7.0`, CP-SAT with all hard and soft types, ranked solutions, the weekly limit (#446), plain-language advice.                                                                                                                                                  |
 
 ---
 
@@ -86,9 +86,18 @@ skips TestFlight's compliance step.
 
 **Client (Dev A)** — every look through Impeccable, `shape` first (CLAUDE.md §5).
 
-1. **#467, tasks on the calendar surface** (FR-14), once #455 lands. **Shaped** (brief on #467):
-   a fourth tab, Tasks, and due tasks in the all-day band. Standalone tasks are the first PR; a
-   task belonging to an event, from the editor, is the second (owner, beyond FR-14's text).
+1. **#467, tasks on the calendar surface** (FR-14). **First PR, standalone tasks, is built**
+   (through Impeccable): the Tasks tab (`Calendar · Tasks · Schedule · Settings`), the task
+   sheet, due tasks in the all-day band, Month and Agenda, and `Done tasks: Show / Hide` on the
+   view panel. The device schema declares `task`; tasks live where the calendar does (SQLite
+   signed in, AsyncStorage otherwise and on the web). **Next: the second PR**, the event editor's
+   TASKS group, which also reads a linked task's due from its event (until then a linked row is
+   drawn standalone at `occurrence_start_utc`, ADR-022). Then the manual check on #467 (emulator
+   and iPhone, once Dev B takes `0015` live), with the finish review's device list: compact Month
+   at real heights, four tab labels at 320dp under large font scale, Android's 48dp guidance
+   against the 44dp checkbox and 24dp band chip, the view panel from Month, the sheet over the
+   keyboard, the empty Tasks tab, 3-day and full-density Month. Owner, 2026-10-03: Month cells
+   and the band put events before tasks; OVERDUE is red (recorded in `DESIGN.md`).
 2. **#468, the account-free availability grid** (D-2, the exit's first half: under 60 s on a
    phone, timed). **Built against #457's proposed contract** (shaped through Impeccable;
    `AvailabilityGrid`, `app/availability/[token].tsx`, `src/availability-link.ts`, the web
@@ -103,8 +112,8 @@ skips TestFlight's compliance step.
 **Platform (Dev B)**
 
 1. **Reconnect Google on 2026-10-06** (above). **Take #455 live** (above): `0015` and the
-   `owned_task` stream, then the issue's two-device check, once Dev A's device schema
-   declares `task` (#467). The table and its event link are merged (ADR-022, signed by all
+   `owned_task` stream, then the issue's two-device check: the device schema declares `task`
+   since #467's first PR. The table and its event link are merged (ADR-022, signed by all
    three).
 2. **#456, published schedules and versioned ICS feeds** (unblocks #365; the exit's second
    half).

@@ -6,6 +6,11 @@ export interface ChoiceMarkProps {
   /** `one` for a choice that takes the last one away (a radio), `many` for one of a set. */
   kind: 'one' | 'many';
   chosen: boolean;
+  /**
+   * The square at the size of a caption line, for a task chip on the board (#467), where the
+   * mark sits inside a 24dp chip or a month cell's line rather than at a row's leading edge.
+   */
+  small?: boolean;
 }
 
 /** The mark's box, and the stroke it is drawn at — the rod weight the chevron is cut at. */
@@ -29,7 +34,7 @@ const STROKE = 2;
  * Drawn, not a glyph, for the reason the chevron is: `☐` and `✓` are whatever the platform sans
  * decides they are.
  */
-export function ChoiceMark({ kind, chosen }: ChoiceMarkProps) {
+export function ChoiceMark({ kind, chosen, small = false }: ChoiceMarkProps) {
   const colour = useColour();
 
   if (kind === 'one') {
@@ -53,12 +58,15 @@ export function ChoiceMark({ kind, chosen }: ChoiceMarkProps) {
       style={[
         styles.box,
         styles.square,
+        small && styles.smallBox,
         chosen
           ? { backgroundColor: colour.field, borderColor: colour.field }
           : { borderColor: colour.textMuted },
       ]}
     >
-      {chosen ? <View style={[styles.tick, { borderColor: colour.onField }]} /> : null}
+      {chosen ? (
+        <View style={[styles.tick, small && styles.smallTick, { borderColor: colour.onField }]} />
+      ) : null}
     </View>
   );
 }
@@ -74,6 +82,9 @@ const styles = StyleSheet.create({
   ring: { borderRadius: radius.pill },
   dot: { width: 10, height: 10, borderRadius: radius.pill },
   square: { borderRadius: 4 },
+  // A caption line is 14dp, so the small square is 12 with its stroke at the hairline's weight
+  // above 1dp: thinner and the outline falls under 3:1 against the band at a glance.
+  smallBox: { width: 12, height: 12, borderWidth: 1.5, borderRadius: 3 },
   // Two borders of a box turned an eighth: the short arm and the long one of a tick, lifted a
   // hair so the turned box sits on the square's optical centre.
   tick: {
@@ -82,5 +93,12 @@ const styles = StyleSheet.create({
     borderRightWidth: STROKE,
     borderBottomWidth: STROKE,
     transform: [{ translateY: -1 }, { rotate: '45deg' }],
+  },
+  smallTick: {
+    width: 4,
+    height: 7,
+    borderRightWidth: 1.5,
+    borderBottomWidth: 1.5,
+    transform: [{ translateY: -0.5 }, { rotate: '45deg' }],
   },
 });

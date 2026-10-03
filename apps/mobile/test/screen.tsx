@@ -5,6 +5,7 @@ import { ThemeProvider } from '@kairos/ui';
 import { SettingsProvider } from '../src/calendar-settings';
 import { DEFAULT_SETTINGS } from '../src/settings-storage';
 import { CalendarStoreProvider } from '../src/calendar-store';
+import { TaskStoreProvider } from '../src/task-store';
 import { AccountsProvider } from '../src/accounts';
 import { RemindersProvider } from '../src/reminder-scheduler';
 import { NoticeHost, NoticeProvider } from '../src/notices';
@@ -25,6 +26,7 @@ const FIXTURE_TIME_ZONE = 'Europe/Zagreb';
  *
  * `CalendarStoreProvider` is one of them: the board and the search screen read one calendar
  * through it, so a screen rendered without it throws rather than quietly holding its own copy.
+ * `TaskStoreProvider` sits inside it for the same reason, as the shell puts it (#467).
  *
  * `SafeAreaProvider` is given `initialMetrics` rather than left to measure: jsdom never fires
  * the native measurement, so without them every inset is zero and the one thing the top inset
@@ -87,19 +89,22 @@ export function renderScreen(
             <NoticeProvider>
               <SettingsProvider initial={settings}>
                 <CalendarStoreProvider>
-                  <AccountsProvider>
-                    <RemindersProvider
-                      initialPermission={permission}
-                      canOpenAlarmSettings={canOpenAlarmSettings}
-                      deliversAlarms={deliversAlarms}
-                    >
-                      {ui}
-                      {/* The shell draws it below every route, and it draws nothing until
-                          something is reported or said — so every screen gets it, the way every
-                          screen has it, and no test that is not about the strip sees a change. */}
-                      <NoticeHost />
-                    </RemindersProvider>
-                  </AccountsProvider>
+                  <TaskStoreProvider>
+                    <AccountsProvider>
+                      <RemindersProvider
+                        initialPermission={permission}
+                        canOpenAlarmSettings={canOpenAlarmSettings}
+                        deliversAlarms={deliversAlarms}
+                      >
+                        {ui}
+                        {/* The shell draws it below every route, and it draws nothing until
+                            something is reported or said — so every screen gets it, the way
+                            every screen has it, and no test that is not about the strip sees a
+                            change. */}
+                        <NoticeHost />
+                      </RemindersProvider>
+                    </AccountsProvider>
+                  </TaskStoreProvider>
                 </CalendarStoreProvider>
               </SettingsProvider>
             </NoticeProvider>

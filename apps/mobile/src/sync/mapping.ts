@@ -10,6 +10,7 @@
 import { instantToZoned, zonedToInstant } from '@kairos/core';
 import { normaliseTags } from '@kairos/ui';
 import type { OccurrenceOverride, OccurrencePatch, StoredEvent } from '../calendar-store';
+import type { StoredTask } from '../task-store';
 
 /** One replicated `event` row, as SQLite hands it back. Every column may be null (0001 allows). */
 export interface EventRow {
@@ -336,5 +337,85 @@ export function toEventWrite(event: StoredEvent, calendarId: string, tz: string)
     alarm: event.alarm ? 1 : 0,
     colour: event.ownColour,
     tags: JSON.stringify(event.tags),
+  };
+}
+
+/** One replicated `task` row (`0015`, #455), as SQLite hands it back. */
+export interface TaskRow {
+  id: string;
+  title: string | null;
+  due_utc: string | null;
+  due_tz: string | null;
+  /** Postgres `boolean` → 0/1. */
+  due_all_day: number | null;
+  event_id: string | null;
+  occurrence_start_utc: string | null;
+  completed_at: string | null;
+}
+
+/**
+ * A replicated task, as the board's (#467, ADR-022).
+ *
+ * **A date-only due is a date, read in the zone it was set in** — ADR-008's all-day rule, which
+ * `0015` follows: it is stored as midnight in `due_tz`, and is carried to the home zone's midnight
+ * of the same date, as `boardInstant` carries an all-day event. A timed due is one instant for
+ * everybody and is left alone. Done is `completed_at` being set.
+ *
+ * **A linked task has no due of its own** (ADR-022 decision 4): its due is its occurrence's start.
+ * Until the event editor's tasks read it with the event (#467's second PR), it is drawn the way
+ * ADR-022 says to draw one whose occurrence cannot be found: standalone, due at
+ * `occurrence_start_utc`.
+ *
+ * `null` for a row that cannot be drawn: no title, or a due that does not parse.
+ */
+export function toStoredTask(row: TaskRow, homeZone: string): StoredTask | null {
+  if (row.title === null || row.title.trim() === '') return null;
+  const linked = row.event_id !== null;
+  const raw = linked ? row.occurrence_start_utc : row.due_utc;
+  const due = parseInstant(raw);
+  if (raw !== null && due === null) return null;
+  const allDay = !linked && row.due_all_day === 1;
+  const zone = row.due_tz;
+  let dueMs = due;
+  if (due !== null && allDay && zone !== null && zone !== homeZone) {
+    try {
+      dueMs = zonedToInstant(instantToZoned(due, zone), homeZone);
+    } catch {
+      // A zone this client cannot read keeps the instant: possibly a day off, never lost.
+    }
+  }
+  return {
+    id: row.id,
+    title: row.title,
+    dueMs,
+    allDay,
+    done: row.completed_at !== null,
+    ...(linked ? { eventId: row.event_id! } : {}),
+  };
+}
+
+/** The columns of a `task` row a save writes. `completed_at` is the tick's own write. */
+export interface TaskWrite {
+  title: string;
+  due_utc?: string | null;
+  due_tz?: string | null;
+  due_all_day?: number;
+}
+
+/**
+ * The board's task, as the columns a save writes.
+ *
+ * The due is written in the home zone, which is what setting it in the app means — the zone
+ * `toEventWrite` is handed for an event. Instant and zone come together or not at all (`0015`'s
+ * `task_due_whole`). **A linked task writes its title alone**: its due is its event's, and
+ * `task_linked_has_no_due` refuses one of its own.
+ */
+export function toTaskWrite(task: StoredTask, tz: string): TaskWrite {
+  if (task.eventId !== undefined) return { title: task.title };
+  return {
+    title: task.title,
+    due_utc: task.dueMs === null ? null : formatInstant(task.dueMs),
+    due_tz: task.dueMs === null ? null : tz,
+    due_all_day: task.dueMs !== null && task.allDay ? 1 : 0,
   };
 }
