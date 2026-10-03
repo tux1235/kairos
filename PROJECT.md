@@ -75,7 +75,7 @@ skips TestFlight's compliance step.
 | ---------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Client     | A   | **P2–P4 done.** P4: the Schedule tab (#362), rules and what they cover (#363, #382), the job's result (#364) and comparing ranks (#434), all passed against Railway; Text Size applies at once (#421, NFR-6); the icon set (#385). Every look went through Impeccable; `DESIGN.md` has "The Schedule tab" and "The job's result". **P5:** #468's link page is built (see Next); the calendar's routes moved into the `app/(app)/` group so the link page sits outside the tab shell (URLs unchanged). |
 | Platform   | B   | **P5 started:** the `task` table, RLS and sync (#455, `0015`, ADR-022), merged, not yet live. P4: schedule jobs (`0013`), groups, rosters and rooms (`0014`), CORS (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                                                                                                                                                                                               |
-| Scheduling | C   | **P2–P4 done.** Solver `0.7.0`: CP-SAT with all five hard and five soft constraint types, weights comparable across units (#404), up to three ranked solutions (#413), exact violation magnitudes (#437), room capacity as a hard rule (#426), the weekly limit (#446), plain-language advice (#402). Both NFR-4 checkpoints in CI.                                                                                                                                                                   |
+| Scheduling | C   | **P5 started:** availability aggregation (#462) in `packages/core`, merged: link bitmaps and shared free/busy into `Participant.busy`, on Dev A's slot encoding (agreed on #457). P2–P4: solver `0.7.0`, CP-SAT with all hard and soft types, ranked solutions, the weekly limit (#446), plain-language advice.                                                                                                                                                                                       |
 
 ---
 
@@ -110,8 +110,11 @@ skips TestFlight's compliance step.
 
 **Scheduling (Dev C)**
 
-1. **#462, availability aggregation** in `packages/core` (on the exit's path, after #457's slot
-   encoding); **review #444's fixture**.
+1. **#462, availability aggregation**: merged (PR #477; `aggregateAvailability`, `decodeSlotBitmap`,
+   `isSlotOffered`, `closedTime`, `unionIntervals`). Time outside the link's window is busy for
+   everyone; `answered: false` names who gave nothing. Dev B's #457 can validate a posted
+   bitmap with `decodeSlotBitmap`; Dev A's grid should offer slots by core's `isSlotOffered`
+   (same rule today, kept in two places). **Review #444's fixture.**
 2. **#464, true free time**, then **#465, tasks in it** (FR-14; suggestions only, auto-scheduling
    is deferred). #464 waits on the working-hours decision; travel can start as a fixed buffer.
 3. **#463, `max_attendance`** (optional participants; a `solver.schema.json` change, all three
