@@ -7,6 +7,8 @@
  *
  */
 import { civilAt, civilDayNumber, civilKey, localDayNumber } from '@kairos/core';
+import { tasksByDayNumber } from './tasks';
+import type { GridTask } from './tasks';
 
 /** An event as the views consume it: a UTC half-open interval plus display fields. */
 export interface GridEvent {
@@ -34,6 +36,8 @@ export interface MonthDayCell {
   weekday: number;
   inDisplayedMonth: boolean;
   events: GridEvent[];
+  /** Tasks due this day (#467), in `compareGridTasks`' order. */
+  tasks: GridTask[];
 }
 
 export interface MonthGrid {
@@ -59,6 +63,8 @@ export interface BuildMonthGridOptions {
   /** IANA zone the grid is rendered in — the viewer's zone, not the event's. */
   timeZone: string;
   events?: readonly GridEvent[];
+  /** Tasks to file under the day they are due on (#467). One without a due is on no day. */
+  tasks?: readonly GridTask[];
   weekStartsOn?: WeekStart;
 }
 
@@ -85,7 +91,7 @@ export function compareGridEvents(a: GridEvent, b: GridEvent): number {
  * zero-length event still occupies its own day.
  */
 export function buildMonthGrid(options: BuildMonthGridOptions): MonthGrid {
-  const { year, month, timeZone, events = [], weekStartsOn = 1 } = options;
+  const { year, month, timeZone, events = [], tasks = [], weekStartsOn = 1 } = options;
 
   const firstOfMonth = civilDayNumber(year, month, 1);
   const lead = (civilAt(firstOfMonth).weekday - weekStartsOn + 7) % 7;
@@ -93,6 +99,7 @@ export function buildMonthGrid(options: BuildMonthGridOptions): MonthGrid {
 
   const cells: MonthDayCell[] = [];
   const byDayNumber = new Map<number, MonthDayCell>();
+  const dueByDay = tasksByDayNumber(tasks, timeZone);
 
   for (let index = 0; index < CELLS; index += 1) {
     const dayNumber = firstCell + index;
@@ -105,6 +112,7 @@ export function buildMonthGrid(options: BuildMonthGridOptions): MonthGrid {
       weekday: civil.weekday,
       inDisplayedMonth: civil.year === year && civil.month === month,
       events: [],
+      tasks: dueByDay.get(dayNumber) ?? [],
     };
     cells.push(cell);
     byDayNumber.set(dayNumber, cell);

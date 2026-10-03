@@ -236,7 +236,9 @@ yellow — a yellow dark enough for the day bench is `Gold`. `Blue` is `0001`'s 
 
 **The Stated-Not-Amplified Rule.** Destructive is a ruled button in `danger` ink, never a filled
 red plate. Red here means a _failed_ member; a solid one would shout from a footer whose other
-action is the one the user probably wants.
+action is the one the user probably wants. **One stated exception:** the Tasks tab's `OVERDUE` head is
+set in `danger` ink (owner, 2026-10-03), because an overdue task is a commitment that has slipped —
+see Tasks (#467).
 
 ## Typography
 
@@ -424,7 +426,7 @@ than two that happen to look alike.
 `Wheel` · `DateTimeWheels` · `MonthView` · `TimeGridView` · `EventEditor` · `EventPicker` ·
 `WorkingHoursPicker` · `AlertList` · `RepeatList` · `ScopeList` · `DefaultAlertsPicker` ·
 `CalendarList` · `CalendarColourSheet` · `ColourPalette` · `EventColourList` · `TagList` ·
-`AvailabilityGrid`.
+`AvailabilityGrid` · `TaskRow` · `TaskChip` · `TaskSheet`.
 
 ### Buttons
 
@@ -545,6 +547,9 @@ which kind of list it is before the press; the row's `radio`/`checkbox` role say
 the chosen words go bold — never colour alone (NFR-6). The row itself stays `surface`: washed in
 `field`, a column of chosen rows between the form's own rows read as more form. A single choice
 closes its list once made; a set stays open while it is ticked, its reading updating above it.
+`ChoiceMark` has one other size, **`small`** (#467): the square at a caption line's height, 12dp
+with a 1.5dp stroke and a 3dp radius, for a task chip on the board. Any thinner and the outline
+falls under 3:1 against the band.
 
 **A notice docks below the plane and above the footer.** Fixed, for the reason the footer is:
 a strip offering to undo something is worth nothing if the form it reports on can scroll it out
@@ -933,13 +938,23 @@ over every ground, and an overlay rather than the cell's own border, so the day 
 shift 2dp under the finger.
 
 **Density is a mode of the view, not of a cell.** `compact` divides the height it has between six
-equal rows and collapses a busy day to three chips plus a `+N more` line; `full` — FR-4's named
+equal rows and collapses a busy day to at most three chips plus a `+N more` line; `full` — FR-4's named
 requirement and one of the six competitor complaints in SSD §4 — measures each week by its busiest
 day and scrolls. A month where some rows scrolled and others did not would be six little lists
 rather than a month. The two are **two complete styles, one chosen**, never one laid over the
 other: merged, they set `flex` twice, and `react-native-web` compiles each shorthand into its own
 atomic class — the losing one kept `flex-basis: 0`, every row measured 88dp whatever was in it, and
 the chips a busy day could not fit were painted outside the grid, over the tab bar.
+
+**A compact cell measures the room under its date** (#467). Six equal rows on a phone hold fewer
+lines than three chips and a count, and drawing them anyway clipped the last line and the
+`+N more` with it, so whatever was counted there vanished without trace. So a cell draws every item
+when they all fit, and otherwise as many as leave one line for the count — what fits, less one,
+then `+N more` — capped at three (`shownInCell`). The count is one line and counted as one: below
+about 50dp, where `+N more` would wrap, it stands alone as `+N`, and the cell's name says the
+events and tasks in words. **Events come first, then tasks, open tasks before done ones**; a task
+counts towards `+N more` like an event. Unmeasured (the first frame) it is the cap alone, and the
+cell's clip is a backstop for a font scale the estimate under-reads, never the plan.
 
 Titles still clip to one line at full density. The mode promises every _event_, not every full
 title: a cell is a seventh of the screen, and the day view one press away is where a title is read.
@@ -1016,7 +1031,8 @@ because the head above has already said the date.
 
 The month as a list. **A day with nothing on it is not drawn** — that is the whole difference
 between this and the grid beside it: a grid draws time and lets emptiness show, a list draws
-events. Heads carry the date and a tabular count at the far end, the search screen's own group
+what is on a day. A day with only tasks due on it has something on it, and is drawn, its tasks
+before its events (#467). Heads carry the date and a tabular count at the far end, the search screen's own group
 head. Today's head carries the cord.
 
 ### YearView
@@ -1049,6 +1065,8 @@ lives on this plane, under Month**, because it is a property of one view and bel
 control that chooses that view — FR-4's "explicit show-everything mode", reachable at the moment
 the user is thinking about months and costing nothing on a control row already measured as full.
 Changing it closes the plane, because the point of the press is to see the month it produces.
+`Done tasks: Show / Hide` sits after the six views rather than under one of them (#467), because it
+belongs to the whole board — see Tasks.
 
 Replacing the segmented control gave the pager its whole row back: at 320dp the control row now
 holds the view mark, the switcher and all three pager members on one line for the shorter view
@@ -1359,10 +1377,75 @@ three clauses: quiet hours has no answer yet to what an alert inside the window 
 alerts need a geocoder and a background-location permission, and a daily agenda push needs its
 text worked out at the moment it fires, which a local notification cannot do.
 
+### Tasks (#467)
+
+Standalone tasks on the calendar surface (FR-14; shaped through Impeccable with the owner,
+2026-10-03). No new world: the Tension world reading one more object, and the idea every choice
+follows from is that **a task is a point in time, not a member.** It has no duration, so it never
+takes space on the time grid and never takes a member's shape — no plate, no ground, no calendar
+colour.
+
+- **The mark is `ChoiceMark`'s square**: outlined in `textMuted` while open, a `field` plate with
+  a drawn tick when done. It stands where an event's 3dp colour edge does, so a task is told from
+  an event by shape rather than by colour (NFR-6). On the board it is the `small` square.
+- **Done is said three ways**: the tick, the title struck through in muted ink, and `done` in what
+  a screen reader hears. Never the mark alone.
+- **The chip (`TaskChip`) is bare**: the small square and the title in caption, with no ground and
+  no colour edge. An all-day event's chip is tinted with its hue and a task's is type on the band,
+  so the two never read as one object. In the all-day band it is that chip's box, 24dp at
+  `radius.sm`, and **a button that opens the task sheet; it never ticks in place**, because a
+  target inside 24dp would have to guess between ticking and opening. A timed task sets its time
+  in front in muted tabular caption (`15:00 Lab report`); a column under 96dp drops it, where a
+  block drops its range, and the chip's name still says it. **In a month cell the chip is a line,
+  not a target** (The Cell Is The Target Rule).
+- **The row (`TaskRow`) is two targets side by side, never nested.** A 44dp checkbox at the
+  leading edge, the square at its centre and `surfaceMuted` under a finger, ticks and opens
+  nothing; the rest of the row opens the sheet, pressed as `EventRow` is. Hairline-divided, no
+  fixed height. The Tasks tab and the agenda draw the same row, as search and the agenda share
+  `EventRow`. On the tab a muted caption under the title says the due (`Sat 3 Oct · 15:00`); the
+  agenda leaves it out under the day's head and puts a timed task's time at the row's end, in the
+  column the events' times use.
+- **The sheet (`TaskSheet`) is built from the editor's own rows**: `Title` in a boxed `TextField`;
+  a `Due` switch that, turned on, opens the date wheel on the docked plane and grows a `Date`
+  disclosure; a `Time` switch that opens the time wheel the same way and grows an `At` disclosure.
+  Left off, the task is due on that date, all day. The switch asks "when?" and the wheel answers,
+  so turning one on opens its wheel. **Save is held until there is a title** — a task with no words
+  is nothing to tick off. Delete is the ruled `danger` button on a task that exists. Ticking is
+  not the sheet's job.
+- **The Tasks tab stands in the Settings frame** (`app/(app)/tasks.tsx`), its title closed by the
+  2dp rule, with **the `+` plate on the title row** (`SettingsPage`'s `action`): the board's 52dp
+  `New`, named `New task`, the one loaded control on the screen, and the title yields to it at a
+  large font scale. Groups run in the order a person asks: **Overdue**, **Today**, one per later
+  date, **No date**, then **Done**, collapsed. Each head is the agenda's — a tracked-caps label
+  with a tabular count at the far end, more air above than below — and Today carries the 3dp cord
+  at its leading edge. `Done` is the one head that is a control: a 44dp row ending in the chevron,
+  down while closed and up while open. Done tasks are always kept there, whatever the board shows.
+- **Order on the board** (owner, 2026-10-03): a Month cell and the all-day band put **a day's events
+  before its tasks**, because a booking is what a month is read for and three things due must not
+  push a day's bookings behind `+N more`. A day's tasks run date-only first, then timed by time,
+  and a Month cell puts open tasks before done ones, so a scarce line goes to what is still to do.
+  **The agenda keeps tasks first**, as the brief has it: there a task is a row with room to be
+  ticked. Year is unchanged: it marks whether a day is booked, and a task books no time.
+- **`Done tasks: Show / Hide` is on the view panel**, a `Segmented` in a `Field` after the six
+  views and under a hairline: it applies to the band, the month and the agenda, where density
+  belongs to Month alone. Changing it closes the plane, as density does.
+- **An overdue task stays on its day on the board**, never moved to today. The tab's Overdue group
+  is where it gets attention.
+
+**The `OVERDUE` head is set in `danger` ink** (owner, 2026-10-03). It is **the one stated
+exception to red meaning a failed member** (The Stated-Not-Amplified Rule): an overdue task is a
+commitment that has slipped, the nearest thing a list of tasks has to a failure. It is stated, not
+amplified — the word carries it as well as the ink (NFR-6), the rows under it keep ordinary ink,
+and nothing is filled. No other part of a task takes red: on the board an overdue task is only a
+task on a past day.
+
 ### The Schedule tab (#362)
 
-A third bar destination, **Calendar · Schedule · Settings** (owner, 2026-09-28): a Schedule Job is
-the product's second task, and Settings stays last. It stands in the Settings screen's frame — the
+A bar destination between the calendar and Settings (owner, 2026-09-28): a Schedule Job is the
+product's second task, and Settings stays last. Since #467 the bar holds four,
+**Calendar · Tasks · Schedule · Settings** (owner, 2026-10-03): daily use first — what is booked,
+then what is due — and coordination after. Four tracked-caps labels fit at 320dp, measured on the
+web target. Schedule stands in the Settings screen's frame — the
 board header closed by the 2dp rule, no way back — and is **one scrolling form of five ruled
 sections: When, Sessions, Rooms, Rules, People** (shaped through Impeccable, 2026-09-28; Rules
 2026-09-30).
@@ -1549,4 +1632,6 @@ between them:
 
 - A month-view chip is not a target; **its cell is**.
 - An all-day chip is a **24dp** target in a band with no room for the picker that would otherwise
-  ask.
+  ask. **A task chip in the band shares this exception** (#467): the same 24dp box for the same
+  reason, and it only opens the task sheet, so the one small target never guesses between ticking
+  and opening.

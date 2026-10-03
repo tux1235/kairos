@@ -28,6 +28,8 @@ import {
   zonedToInstant,
 } from '@kairos/core';
 import type { GridEvent, WeekStart } from './month-grid';
+import { tasksByDayNumber } from './tasks';
+import type { GridTask } from './tasks';
 
 export type { GridEvent };
 
@@ -74,6 +76,11 @@ export interface TimeGridColumn {
   hours: TimeGridHourRow[];
   /** All-day events touching this day, in the band above the timed area. */
   allDay: GridEvent[];
+  /**
+   * Tasks due this day (#467), in the same band: a task is a point in time and never takes space
+   * on the grid. Date-only first, then timed ones by time (`compareGridTasks`).
+   */
+  tasks: GridTask[];
   timed: TimeGridPlacement[];
 }
 
@@ -90,6 +97,8 @@ export interface BuildTimeGridOptions {
   /** IANA zone the grid is rendered in — the viewer's zone, not the event's. */
   timeZone: string;
   events?: readonly GridEvent[];
+  /** Tasks to file under the day they are due on (#467). One without a due is on no day. */
+  tasks?: readonly GridTask[];
 }
 
 const MS_PER_MINUTE = 60_000;
@@ -176,7 +185,7 @@ function assignLanes(placements: TimeGridPlacement[]): void {
  * zero-length event still occupies its own day.
  */
 export function buildTimeGrid(options: BuildTimeGridOptions): TimeGrid {
-  const { start, dayCount, timeZone, events = [] } = options;
+  const { start, dayCount, timeZone, events = [], tasks = [] } = options;
 
   const parsed = CIVIL_DATE.exec(start);
   if (!parsed) throw new RangeError(`Grid start must be a YYYY-MM-DD civil date, got: ${start}`);
@@ -189,6 +198,7 @@ export function buildTimeGrid(options: BuildTimeGridOptions): TimeGrid {
 
   const columns: TimeGridColumn[] = [];
   const byDayNumber = new Map<number, TimeGridColumn>();
+  const dueByDay = tasksByDayNumber(tasks, timeZone);
   // One midnight is the next column's start, so each is resolved once and reused.
   let dayStart = startOfDay(firstDay, timeZone);
 
@@ -208,6 +218,7 @@ export function buildTimeGrid(options: BuildTimeGridOptions): TimeGrid {
       lengthMinutes: (dayEnd - dayStart) / MS_PER_MINUTE,
       hours: hourRows(dayStart, dayEnd, timeZone),
       allDay: [],
+      tasks: dueByDay.get(dayNumber) ?? [],
       timed: [],
     };
 

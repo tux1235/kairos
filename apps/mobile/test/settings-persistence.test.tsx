@@ -21,6 +21,7 @@ import CalendarSettings from '../app/(app)/settings/calendar';
 import NotificationSettings from '../app/(app)/settings/notifications';
 import { SettingsProvider } from '../src/calendar-settings';
 import { CalendarStoreProvider } from '../src/calendar-store';
+import { TaskStoreProvider } from '../src/task-store';
 import { AccountsProvider } from '../src/accounts';
 import { RemindersProvider } from '../src/reminder-scheduler';
 import { NoticeProvider } from '../src/notices';
@@ -71,15 +72,18 @@ function App() {
             <NoticeProvider>
               <SettingsProvider>
                 <CalendarStoreProvider>
-                  {/* Where the shell puts it since #250: the board's editor names the account a
-                      calendar came from. With no project it asks the server nothing. */}
-                  <AccountsProvider>
-                    <RemindersProvider>
-                      <CalendarScreen />
-                      <CalendarSettings />
-                      <NotificationSettings />
-                    </RemindersProvider>
-                  </AccountsProvider>
+                  {/* Inside the calendar store, where the shell puts it (#467). */}
+                  <TaskStoreProvider>
+                    {/* Where the shell puts it since #250: the board's editor names the account a
+                        calendar came from. With no project it asks the server nothing. */}
+                    <AccountsProvider>
+                      <RemindersProvider>
+                        <CalendarScreen />
+                        <CalendarSettings />
+                        <NotificationSettings />
+                      </RemindersProvider>
+                    </AccountsProvider>
+                  </TaskStoreProvider>
                 </CalendarStoreProvider>
               </SettingsProvider>
             </NoticeProvider>

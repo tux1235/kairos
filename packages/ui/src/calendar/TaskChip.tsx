@@ -1,0 +1,95 @@
+import { Pressable, StyleSheet, View } from 'react-native';
+import { ChoiceMark } from '../components/ChoiceMark';
+import { Text } from '../components/Text';
+import { useColour } from '../theme';
+import { radius, typography } from '../tokens';
+import type { GridTask } from './tasks';
+
+export interface TaskChipProps {
+  task: GridTask;
+  /** A timed task's clock reading, set in front of the title (`15:00 Lab report`). */
+  time?: string;
+  /**
+   * Whether `time` is drawn. It is always spoken; a column too narrow for it and the title draws
+   * the title alone.
+   */
+  showTime?: boolean;
+  /** Opens the task sheet. Without it the chip is a line, not a target: a month cell's. */
+  onPress?: () => void;
+}
+
+/**
+ * A task on the board (#467): **the square and the title, and no calendar colour edge.** An event
+ * chip states its calendar's colour on its leading edge; a task has no calendar, so the chip
+ * leads with `ChoiceMark`'s square instead, and a task is told from an event by shape rather than
+ * by colour (NFR-6). It has no ground either — an all-day event's chip is tinted with its hue, a
+ * task's is bare type on the band — so the two never read as the same object.
+ *
+ * In the all-day band it is a **24dp button that opens the task sheet**, the all-day chip's own
+ * exception to the 44dp floor, for the same reason. It never ticks in place: a target inside a
+ * 24dp chip would have to guess between ticking and opening, so ticking is the Tasks tab's and the
+ * agenda's, where a row has room for a 44dp checkbox. In a month cell it is a line and not a target: the cell is (The Cell Is The Target
+ * Rule).
+ *
+ * Done is the tick, the title struck through in muted ink, and `done` in the spoken name.
+ */
+export function TaskChip({ task, time, showTime = true, onPress }: TaskChipProps) {
+  const colour = useColour();
+  const label = (
+    <>
+      <ChoiceMark kind="many" chosen={task.done} small />
+      <Text
+        variant="caption"
+        tone={task.done ? 'muted' : 'default'}
+        numberOfLines={1}
+        style={styles.title}
+      >
+        {time === undefined || !showTime ? null : (
+          <Text variant="caption" tone="muted" numeric>
+            {time + ' '}
+          </Text>
+        )}
+        <Text
+          variant="caption"
+          tone={task.done ? 'muted' : 'default'}
+          style={task.done ? styles.struck : null}
+        >
+          {task.title}
+        </Text>
+      </Text>
+    </>
+  );
+
+  if (onPress === undefined) return <View style={styles.line}>{label}</View>;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={[task.title, 'task', time, task.done ? 'done' : null]
+        .filter(Boolean)
+        .join(', ')}
+      onPress={onPress}
+      style={({ pressed }) => [styles.chip, pressed && { backgroundColor: colour.surfaceMuted }]}
+    >
+      {label}
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  // The all-day chip's own box — 24dp, the band's radius — with its ground and edge taken away.
+  // Tighter inside than that chip: with no ground there is no edge for the type to clear, and at
+  // seven columns on a 320dp phone every dp the mark does not take is the title's.
+  chip: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    borderRadius: radius.sm,
+    paddingHorizontal: 2,
+    minHeight: 24,
+  },
+  // A month cell's line: one caption line, as an event chip is there.
+  line: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  title: { flexShrink: 1, lineHeight: typography.caption.lineHeight },
+  struck: { textDecorationLine: 'line-through' },
+});

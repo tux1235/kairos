@@ -6,6 +6,7 @@ import { Text, spacing, useTheme } from '@kairos/ui';
 import { AppearanceProvider } from '../../src/appearance';
 import { SettingsProvider } from '../../src/calendar-settings';
 import { CalendarStoreProvider } from '../../src/calendar-store';
+import { TaskStoreProvider } from '../../src/task-store';
 import { RemindersProvider } from '../../src/reminder-scheduler';
 import { HomeTimeZoneProvider } from '../../src/home-time-zone';
 import { AuthProvider } from '../../src/auth/session';
@@ -36,6 +37,10 @@ import { NoticeHost, NoticeProvider } from '../../src/notices';
  * naming the account a calendar came from needs `/v1/connections` wherever a calendar is drawn,
  * and the event editor is on the board. Inside the calendar store because it reads that store's
  * calendars; it gates nothing and asks the server nothing at all until somebody is signed in.
+ *
+ * `TaskStoreProvider` sits **inside `CalendarStoreProvider`** because it follows that store's answer
+ * about where the calendar lives (#467): a phone's tasks are kept wherever its events are, and the
+ * board and the Tasks tab read one set of them. It gates nothing; the screens wait on its `ready`.
  *
  * `RemindersProvider` sits inside the calendar it schedules from (FR-6) and **gates nothing**:
  * it is the one provider here whose answer the board does not need. A missing alert is a
@@ -73,11 +78,13 @@ export default function RootLayout() {
             <AppearanceProvider>
               <SettingsProvider>
                 <CalendarStoreProvider>
-                  <AccountsProvider>
-                    <RemindersProvider>
-                      <Shell />
-                    </RemindersProvider>
-                  </AccountsProvider>
+                  <TaskStoreProvider>
+                    <AccountsProvider>
+                      <RemindersProvider>
+                        <Shell />
+                      </RemindersProvider>
+                    </AccountsProvider>
+                  </TaskStoreProvider>
                 </CalendarStoreProvider>
               </SettingsProvider>
             </AppearanceProvider>
@@ -141,6 +148,9 @@ function Shell() {
         }}
       >
         <Tabs.Screen name="index" options={{ title: 'Calendar' }} />
+        {/* Second (owner, through Impeccable `shape`, 2026-10-03, #467): daily use first —
+            what's booked, then what's due — and coordination after. */}
+        <Tabs.Screen name="tasks" options={{ title: 'Tasks' }} />
         {/* Between the calendar and Settings (owner, 2026-09-28): a Schedule Job is the product's
             second task, and Settings stays last, where a person comes looking for it (#362). */}
         <Tabs.Screen name="schedule" options={{ title: 'Schedule' }} />
