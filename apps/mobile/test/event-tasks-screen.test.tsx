@@ -1,0 +1,171 @@
+// @vitest-environment jsdom
+/**
+ * An event's tasks on the real screens (#467, ADR-022), on a signed-out device.
+ *
+ * `event-tasks.test.ts` proves the rules and `packages/ui` the sheets. What lives only here is the
+ * loop the shape brief asks for: "Bring lab coat" added to Tuesday's lab from the event editor is
+ * kept with the event's Save and nowhere else, shows in the Tasks tab with its event, and stays
+ * there, due when the lab was, when the lab is deleted.
+ */
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import SearchScreen from '../app/(app)/search';
+import TasksScreen from '../app/(app)/tasks';
+import { EVENTS_KEY } from '../src/event-storage';
+import { TASKS_KEY } from '../src/local-tasks';
+import { renderScreen } from './screen';
+import { resetNavigation } from './expo-router';
+
+/** 11:00 on Saturday 3 October 2026 in Europe/Zagreb, the harness's home zone. */
+const NOW = Date.parse('2026-10-03T09:00:00.000Z');
+/** Tuesday 6 October 2026, 14:00 in Zagreb (CEST, +2). */
+const TUE_1400 = Date.UTC(2026, 9, 6, 12);
+
+const lab = {
+  id: 'local-1',
+  title: 'Chemistry lab',
+  startMs: TUE_1400,
+  endMs: TUE_1400 + 2 * 3_600_000,
+  allDay: false,
+  colour: '#3B82F6',
+  location: '',
+  notes: '',
+  alerts: [],
+  alarm: false,
+  ownColour: null,
+  tags: [],
+  rrule: null,
+};
+
+const coat = {
+  id: 'coat',
+  title: 'Bring lab coat',
+  dueMs: TUE_1400,
+  allDay: false,
+  done: false,
+  eventId: 'local-1',
+  occurrenceStartMs: TUE_1400,
+};
+
+beforeEach(async () => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+  resetNavigation();
+  await AsyncStorage.setItem(EVENTS_KEY, JSON.stringify([lab]));
+});
+
+afterEach(async () => {
+  cleanup();
+  vi.useRealTimers();
+  await AsyncStorage.clear();
+});
+
+async function storedTasks(): Promise<Record<string, unknown>[]> {
+  return JSON.parse((await AsyncStorage.getItem(TASKS_KEY)) ?? '[]') as Record<string, unknown>[];
+}
+
+/** Open the lab in the editor, through search: the board's own tap, without a grid to aim at. */
+async function openLab() {
+  renderScreen(<SearchScreen />);
+  await screen.findByRole('button', { name: 'Close' });
+  fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'lab' } });
+  fireEvent.click(screen.getByRole('button', { name: /^Chemistry lab/ }));
+}
+
+function addTask(title: string) {
+  const field = screen.getByLabelText('New task');
+  fireEvent.change(field, { target: { value: title } });
+  fireEvent.blur(field);
+}
+
+describe('a task added in the event editor', () => {
+  it('is kept with the event’s Save, on the occurrence, and not before', async () => {
+    await openLab();
+    addTask('Bring lab coat');
+    expect(await storedTasks()).toEqual([]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await vi.waitFor(async () =>
+      expect(await storedTasks()).toMatchObject([
+        { title: 'Bring lab coat', eventId: 'local-1', occurrenceStartMs: TUE_1400, done: false },
+      ]),
+    );
+  });
+
+  it('is thrown away with Cancel', async () => {
+    await openLab();
+    addTask('Bring lab coat');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    // A beat for a write that must not happen.
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(await storedTasks()).toEqual([]);
+  });
+
+  it('opens with the occurrence’s tasks, and ticks one with the event’s Save', async () => {
+    await AsyncStorage.setItem(TASKS_KEY, JSON.stringify([coat]));
+    await openLab();
+
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Bring lab coat' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await vi.waitFor(async () => expect(await storedTasks()).toMatchObject([{ done: true }]));
+  });
+});
+
+describe('a Save that changed only the tasks', () => {
+  it('leaves a repeating event exactly as stored, one week’s own changes included', async () => {
+    const weekly = {
+      ...lab,
+      rrule: 'FREQ=WEEKLY',
+      overrides: [{ at: TUE_1400 + 7 * 86_400_000, patch: { title: 'Chemistry lab — practical' } }],
+    };
+    await AsyncStorage.setItem(EVENTS_KEY, JSON.stringify([weekly]));
+    const before = await AsyncStorage.getItem(EVENTS_KEY);
+    renderScreen(<SearchScreen />);
+    await screen.findByRole('button', { name: 'Close' });
+    fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'lab' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Chemistry lab/ }));
+
+    addTask('Bring lab coat');
+    // No question about which occurrences: nothing about any of them changed.
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await vi.waitFor(async () => expect(await storedTasks()).toHaveLength(1));
+    expect(await AsyncStorage.getItem(EVENTS_KEY)).toBe(before);
+  });
+});
+
+describe('deleting an event with a task', () => {
+  it('says the task stays, and leaves it standalone, due when the event was', async () => {
+    await AsyncStorage.setItem(TASKS_KEY, JSON.stringify([coat]));
+    await openLab();
+    await screen.findByRole('checkbox', { name: 'Bring lab coat' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    const plane = within(screen.getByTestId('sheet-plane'));
+    expect(plane.getByText('Delete Chemistry lab. Its 1 task stays in Tasks.')).toBeTruthy();
+    fireEvent.click(plane.getByRole('button', { name: 'Delete event' }));
+
+    await vi.waitFor(async () =>
+      expect(await storedTasks()).toEqual([
+        { id: 'coat', title: 'Bring lab coat', dueMs: TUE_1400, allDay: false, done: false },
+      ]),
+    );
+  });
+});
+
+describe('an event’s task on the Tasks tab', () => {
+  it('says its event and when it starts, and the sheet names the event for its due', async () => {
+    await AsyncStorage.setItem(TASKS_KEY, JSON.stringify([coat]));
+    renderScreen(<TasksScreen />);
+
+    // The weekday and time are the machine's locale's, so only the event is asserted exactly.
+    const row = await screen.findByRole('button', { name: /^Bring lab coat, Chemistry lab · / });
+    fireEvent.click(row);
+    expect(screen.getByText('With Chemistry lab')).toBeTruthy();
+    expect(screen.queryByRole('switch', { name: 'Due' })).toBeNull();
+  });
+});

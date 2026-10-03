@@ -6,7 +6,7 @@
  * the same date in Zagreb, which reading its instant in the home zone would not do.
  */
 import { describe, expect, it } from 'vitest';
-import { toStoredTask, toTaskWrite } from '../src/sync/mapping';
+import { toStoredTask, toTaskPut, toTaskWrite } from '../src/sync/mapping';
 import type { TaskRow } from '../src/sync/mapping';
 import type { StoredTask } from '../src/task-store';
 
@@ -60,9 +60,9 @@ describe('toStoredTask', () => {
     expect(task).toMatchObject({ dueMs: Date.UTC(2026, 9, 5, 22), allDay: true });
   });
 
-  it('reads a linked task as due at its occurrence’s start until the editor resolves it', () => {
-    // ADR-022: a linked task has no due of its own. Until the event's tasks are read with the
-    // event (#467's second PR), it is drawn standalone at the start it names.
+  it('reads a linked task as due at its occurrence’s original start, keeping the key', () => {
+    // ADR-022: a linked task has no due of its own. `resolveTasks` reads it from the event; as
+    // stored it is due at the start it names, which is how one whose event is gone is drawn.
     const task = toStoredTask(
       row({ event_id: 'event-1', occurrence_start_utc: '2026-10-06T12:00:00Z' }),
       HOME,
@@ -71,6 +71,7 @@ describe('toStoredTask', () => {
       dueMs: Date.UTC(2026, 9, 6, 12),
       allDay: false,
       eventId: 'event-1',
+      occurrenceStartMs: Date.UTC(2026, 9, 6, 12),
     });
   });
 
@@ -98,6 +99,8 @@ describe('toTaskWrite', () => {
       due_utc: null,
       due_tz: null,
       due_all_day: 0,
+      event_id: null,
+      occurrence_start_utc: null,
     });
   });
 
@@ -108,6 +111,8 @@ describe('toTaskWrite', () => {
       due_utc: '2026-10-05T22:00:00.000Z',
       due_tz: HOME,
       due_all_day: 1,
+      event_id: null,
+      occurrence_start_utc: null,
     });
     expect(toTaskWrite(task({ dueMs: midnight + 15 * HOUR }), HOME).due_all_day).toBe(0);
   });
@@ -116,5 +121,39 @@ describe('toTaskWrite', () => {
     expect(
       toTaskWrite(task({ dueMs: Date.UTC(2026, 9, 6, 12), eventId: 'event-1' }), HOME),
     ).toEqual({ title: 'Lab report' });
+  });
+});
+
+describe('toTaskPut', () => {
+  const task: StoredTask = {
+    id: 'task-1',
+    title: 'Bring lab coat',
+    dueMs: Date.UTC(2026, 9, 6, 12),
+    allDay: false,
+    done: false,
+  };
+
+  it('writes an event’s task as its link and no due, which `0015` requires', () => {
+    expect(
+      toTaskPut({ ...task, eventId: 'event-1', occurrenceStartMs: Date.UTC(2026, 9, 6, 12) }, HOME),
+    ).toEqual({
+      title: 'Bring lab coat',
+      due_utc: null,
+      due_tz: null,
+      due_all_day: 0,
+      event_id: 'event-1',
+      occurrence_start_utc: '2026-10-06T12:00:00.000Z',
+    });
+  });
+
+  it('writes a task its event left as a due and no link', () => {
+    expect(toTaskPut(task, HOME)).toEqual({
+      title: 'Bring lab coat',
+      due_utc: '2026-10-06T12:00:00.000Z',
+      due_tz: HOME,
+      due_all_day: 0,
+      event_id: null,
+      occurrence_start_utc: null,
+    });
   });
 });

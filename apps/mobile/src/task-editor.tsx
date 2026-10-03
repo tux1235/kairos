@@ -40,6 +40,8 @@ export function useTaskEditor(): TaskEditor {
               dueMs: task.dueMs,
               allDay: task.allDay,
               done: task.done,
+              // An event's task is named by its event on the sheet, where the Due rows would be.
+              ...(task.eventTitle === undefined ? {} : { event: task.eventTitle }),
             },
       ),
     sheet: (

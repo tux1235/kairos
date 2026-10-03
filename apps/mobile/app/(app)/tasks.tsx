@@ -6,6 +6,7 @@ import {
   Chevron,
   TaskRow,
   Text,
+  eventTaskLabel,
   groupTasks,
   spacing,
   taskDueLabel,
@@ -30,7 +31,8 @@ import type { StoredTask } from '../../src/task-store';
  * cord, as on the agenda. **An overdue task is moved here and nowhere else**: on the board it stays
  * on the day it was due.
  *
- * A row ticks from its own 44dp checkbox and opens the task sheet from the rest of it. Done tasks
+ * A row ticks from its own 44dp checkbox and opens the task sheet from the rest of it; its muted
+ * line says when it is due, or, for an event's task, the event and when it starts (ADR-022). Done tasks
  * are always kept here, under `Done`, whatever the board's Done tasks setting says.
  */
 export default function TasksScreen() {
@@ -65,7 +67,11 @@ export default function TasksScreen() {
     <TaskRow
       key={task.id}
       task={task}
-      detail={taskDueLabel(task, timeZone)}
+      detail={
+        task.eventTitle === undefined
+          ? taskDueLabel(task, timeZone)
+          : eventTaskLabel(task.eventTitle, task, timeZone)
+      }
       onToggle={() => store.setDone(task.id, !task.done)}
       onPress={() => editor.open(task)}
     />

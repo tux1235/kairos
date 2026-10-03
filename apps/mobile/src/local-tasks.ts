@@ -60,20 +60,45 @@ function isStoredTask(value: unknown): value is StoredTask {
     typeof task.title === 'string' &&
     (task.dueMs === null || Number.isFinite(task.dueMs)) &&
     typeof task.allDay === 'boolean' &&
-    typeof task.done === 'boolean'
+    typeof task.done === 'boolean' &&
+    // An event's task (ADR-022) carries its link whole, or not at all.
+    (task.eventId === undefined
+      ? task.occurrenceStartMs === undefined
+      : typeof task.eventId === 'string' && Number.isFinite(task.occurrenceStartMs))
   );
 }
 
-/** A draft as the task it saves to. A title is required before Save is offered; trimmed here. */
+/**
+ * A draft as the task it saves to. A title is required before Save is offered; trimmed here.
+ *
+ * **An event's task keeps its link, and its due stays its event's** (ADR-022): only the title is
+ * the sheet's to change. One whose event could not be found was drawn standalone, with the Due
+ * rows, so a save of it is what makes it standalone for good.
+ */
 export function taskFromDraft(draft: TaskDraft, id: string, before?: StoredTask): StoredTask {
-  return {
-    id,
-    title: draft.title.trim(),
-    dueMs: draft.dueMs,
-    allDay: draft.dueMs !== null && draft.allDay,
-    done: before?.done ?? draft.done,
-    ...(before?.eventId === undefined ? {} : { eventId: before.eventId }),
-  };
+  const title = draft.title.trim();
+  const done = before?.done ?? draft.done;
+  if (draft.event !== undefined && before !== undefined && before.eventId !== undefined) {
+    return { ...withoutTitle(before), title, done };
+  }
+  return { id, title, dueMs: draft.dueMs, allDay: draft.dueMs !== null && draft.allDay, done };
+}
+
+/** A stored task as it is kept: never the event title the provider reads for the screens. */
+function withoutTitle(task: StoredTask): StoredTask {
+  const kept = { ...task };
+  delete kept.eventTitle;
+  return kept;
+}
+
+/** Replace the tasks with these ids, and add the rest. */
+export function putTasks(
+  current: readonly StoredTask[],
+  tasks: readonly StoredTask[],
+): StoredTask[] {
+  const next = new Map(current.map((task) => [task.id, task]));
+  for (const task of tasks) next.set(task.id, withoutTitle(task));
+  return [...next.values()];
 }
 
 export function useLocalTasks(): TaskStore {
@@ -120,6 +145,11 @@ export function useLocalTasks(): TaskStore {
     [commit],
   );
 
+  const put = useCallback(
+    (tasks: readonly StoredTask[]) => commit((current) => putTasks(current, tasks)),
+    [commit],
+  );
+
   const setDone = useCallback(
     (id: string, done: boolean) => {
       commit((current) => current.map((task) => (task.id === id ? { ...task, done } : task)));
@@ -132,7 +162,7 @@ export function useLocalTasks(): TaskStore {
     [commit],
   );
 
-  return { ready: tasks !== null, tasks: tasks ?? EMPTY, save, setDone, remove };
+  return { ready: tasks !== null, tasks: tasks ?? EMPTY, save, put, setDone, remove };
 }
 
 /** One array rather than a fresh `[]` per render, so a `useMemo` over it is not defeated. */

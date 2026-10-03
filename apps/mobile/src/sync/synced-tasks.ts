@@ -8,7 +8,8 @@
  * only account the device will send it for.
  */
 import type { AbstractPowerSyncDatabase } from '@powersync/react-native';
-import { formatInstant, toStoredTask, toTaskWrite } from './mapping';
+import { formatInstant, toStoredTask, toTaskPut, toTaskWrite } from './mapping';
+import type { TaskWrite } from './mapping';
 import type { TaskRow } from './mapping';
 import type { StoredTask } from '../task-store';
 
@@ -35,24 +36,42 @@ export async function saveSyncedTask(
   task: StoredTask,
   tz: string,
 ): Promise<void> {
-  const write = toTaskWrite(task, tz);
+  await db.writeTransaction((tx) => upsert(tx, task, toTaskWrite(task, tz)));
+}
+
+/**
+ * Write these tasks whole, in one transaction (#467): an event's new tasks, ones that moved with
+ * their occurrence, and ones a delete left standalone. `completed_at` is written only for a new
+ * task; an existing one keeps whatever tick it has.
+ */
+export async function putSyncedTasks(
+  db: AbstractPowerSyncDatabase,
+  tasks: readonly StoredTask[],
+  tz: string,
+): Promise<void> {
+  await db.writeTransaction(async (tx) => {
+    for (const task of tasks) await upsert(tx, task, toTaskPut(task, tz));
+  });
+}
+
+type Transaction = Parameters<Parameters<AbstractPowerSyncDatabase['writeTransaction']>[0]>[0];
+
+async function upsert(tx: Transaction, task: StoredTask, write: TaskWrite): Promise<void> {
   const columns = Object.keys(write);
   const values = Object.values(write) as (string | number | null)[];
-  await db.writeTransaction(async (tx) => {
-    const existing = await tx.getOptional('SELECT 1 FROM task WHERE id = ?', [task.id]);
-    if (existing === null) {
-      await tx.execute(
-        `INSERT INTO task (id, ${columns.join(', ')}, completed_at) ` +
-          `VALUES (?, ${columns.map(() => '?').join(', ')}, ?)`,
-        [task.id, ...values, task.done ? formatInstant(Date.now()) : null],
-      );
-      return;
-    }
+  const existing = await tx.getOptional('SELECT 1 FROM task WHERE id = ?', [task.id]);
+  if (existing === null) {
     await tx.execute(
-      `UPDATE task SET ${columns.map((column) => `${column} = ?`).join(', ')} WHERE id = ?`,
-      [...values, task.id],
+      `INSERT INTO task (id, ${columns.join(', ')}, completed_at) ` +
+        `VALUES (?, ${columns.map(() => '?').join(', ')}, ?)`,
+      [task.id, ...values, task.done ? formatInstant(Date.now()) : null],
     );
-  });
+    return;
+  }
+  await tx.execute(
+    `UPDATE task SET ${columns.map((column) => `${column} = ?`).join(', ')} WHERE id = ?`,
+    [...values, task.id],
+  );
 }
 
 /** Tick a task done now, or open it again. */

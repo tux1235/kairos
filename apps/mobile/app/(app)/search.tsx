@@ -18,6 +18,7 @@ import {
   planDelete,
   planSave,
 } from '../../src/occurrences';
+import { useEventTaskEditor } from '../../src/event-task-editor';
 
 /**
  * Searching the calendar (FR-7) — the screen, over the shell's one store.
@@ -61,9 +62,19 @@ export default function SearchScreen() {
   // See the board: which occurrence of a repeating event the draft was opened on (FR-5).
   const [occurrenceStart, setOccurrenceStart] = useState<number | null>(null);
   const opened = draft === null ? null : { draft, occurrenceStartMs: occurrenceStart };
+  // See the board: the draft as it opened, and the event's tasks beside it until Save (#467).
+  const [openedDraft, setOpenedDraft] = useState<EventDraft | null>(null);
+  const eventTasks = useEventTaskEditor();
 
   const scopes =
-    opened === null ? undefined : occurrenceScopes(opened, opened.draft, store.find, homeTimeZone);
+    opened === null
+      ? undefined
+      : draft === openedDraft
+        ? {
+            save: ['all' as const],
+            remove: occurrenceScopes(opened, opened.draft, store.find, homeTimeZone).remove,
+          }
+        : occurrenceScopes(opened, opened.draft, store.find, homeTimeZone);
   const now = useMemo(() => Date.now(), []);
   // The board's list: less a hidden calendar's events (FR-13), which search and the clash strip
   // both read — an event the views do not draw is not one to name in either.
@@ -144,6 +155,9 @@ export default function SearchScreen() {
         )}
         knownInvitees={knownInvitees}
         clashes={clashes}
+        tasks={eventTasks.tasks}
+        onTasksChange={eventTasks.onTasksChange}
+        keptTasks={eventTasks.keptTasks}
         bottomInset={insets.bottom}
         topInset={insets.top}
       />
@@ -156,22 +170,36 @@ export default function SearchScreen() {
     const opened = openStored(event, store.find);
     setOccurrenceStart(opened.occurrenceStartMs);
     setDraft(opened.draft);
+    setOpenedDraft(opened.draft);
+    eventTasks.open(opened);
   }
 
   function saveDraft(scope: OccurrenceScope = 'all') {
     if (opened === null) return;
-    applyPlan(store, planSave(opened, scope, store.find, homeTimeZone));
+    const series = opened.draft.id === null ? null : (store.find(opened.draft.id) ?? null);
+    // Only the tasks changed (#467): the event is left exactly as stored. Saving it anyway would
+    // write the opened occurrence over the whole series, its own changes included.
+    if (draft === openedDraft && series !== null) {
+      eventTasks.save(opened, scope, series, null);
+      closeEditor();
+      return;
+    }
+    const saved = applyPlan(store, planSave(opened, scope, store.find, homeTimeZone));
+    eventTasks.save(opened, scope, series, saved);
     closeEditor();
   }
 
   function deleteDraft(scope: OccurrenceScope = 'all') {
     if (opened === null) return;
+    // Before the delete, while the tasks can still be read from the event (ADR-022).
+    eventTasks.release(opened, scope);
     applyPlan(store, planDelete(opened, scope, store.find));
     closeEditor();
   }
 
   function closeEditor() {
     setDraft(null);
+    setOpenedDraft(null);
     setOccurrenceStart(null);
   }
 }

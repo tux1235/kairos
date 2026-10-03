@@ -11,6 +11,7 @@ import { PowerSyncDatabase } from '@powersync/react-native';
 import type { AbstractPowerSyncDatabase } from '@powersync/react-native';
 import { schema } from '../src/sync/schema';
 import {
+  putSyncedTasks,
   readSyncedTasks,
   removeSyncedTask,
   saveSyncedTask,
@@ -114,5 +115,61 @@ describe('ticking and removing a task', () => {
 
     const queued = await db.getAll<{ data: string }>('SELECT data FROM ps_crud ORDER BY id');
     expect(queued.map((entry) => JSON.parse(entry.data).type)).toEqual(['task', 'task']);
+  });
+});
+
+describe('writing an event’s tasks whole (#467)', () => {
+  const at = Date.UTC(2026, 9, 6, 12);
+
+  it('creates a task on an event as its link, ticked if it was ticked in the editor', async () => {
+    await putSyncedTasks(
+      db,
+      [
+        task({
+          title: 'Bring lab coat',
+          dueMs: at,
+          eventId: 'event-1',
+          occurrenceStartMs: at,
+          done: true,
+        }),
+      ],
+      HOME,
+    );
+
+    const row = await db.get<Record<string, unknown>>(
+      'SELECT due_utc, due_tz, event_id, occurrence_start_utc, completed_at FROM task',
+    );
+    expect(row).toMatchObject({
+      due_utc: null,
+      due_tz: null,
+      event_id: 'event-1',
+      occurrence_start_utc: '2026-10-06T12:00:00.000Z',
+    });
+    expect(row.completed_at).not.toBeNull();
+  });
+
+  it('leaves a task standalone, due when its event was, without undoing its tick', async () => {
+    await putSyncedTasks(
+      db,
+      [task({ dueMs: at, eventId: 'event-1', occurrenceStartMs: at })],
+      HOME,
+    );
+    await setSyncedTaskDone(db, 'task-1', true);
+
+    await putSyncedTasks(db, [task({ dueMs: at, allDay: false })], HOME);
+
+    expect(await readSyncedTasks(db, HOME)).toEqual([task({ dueMs: at, done: true })]);
+  });
+
+  it('makes a task whose event could not be found standalone when the sheet saves a due', async () => {
+    await putSyncedTasks(
+      db,
+      [task({ dueMs: at, eventId: 'event-1', occurrenceStartMs: at })],
+      HOME,
+    );
+
+    await saveSyncedTask(db, task({ dueMs: at + 3_600_000 }), HOME);
+
+    expect(await readSyncedTasks(db, HOME)).toEqual([task({ dueMs: at + 3_600_000 })]);
   });
 });
