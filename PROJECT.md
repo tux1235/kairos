@@ -20,7 +20,11 @@ outsider with no account responds to a link in under 60 seconds on a phone, and 
 publishes a schedule that a Google Calendar user subscribes to without installing anything.
 **First, all three:** tasks with due dates on the calendar surface (FR-14, ADR-006) — schema and
 sync (B), views (A), tasks in D-4 free time (C); if P5 can't hold them, they go to `phase:P8+`.
-**Only #365 and #383 are filed for P5** — each stream files its own issues from SSD §10 first.
+**P5 is filed** (2026-10-03, #455–#471 with #365 and #383). The exit's two halves run through
+#457 → #468 (a link answered) and #456 → #365 (a feed subscribed). **Decisions inside issues
+block work:** #461 (where public link pages run, who builds what), #457's slot encoding, #456's
+whole-schedule or per-person feed, #460's "subscriber", and #464's working hours (an open
+decision below).
 
 **P4 closed 2026-10-03**: the team, acting as coordinator, judged the gimnazija schedule usable
 (relayed by the owner; ADR-020). The live run: job `4e93e2fe…`, solver `0.7.0`, 2.8 s on the
@@ -73,40 +77,42 @@ skips TestFlight's compliance step.
 
 **Client (Dev A)** — every look through Impeccable, `shape` first (CLAUDE.md §5).
 
-1. **File P5's client issues** from SSD §10: task views (FR-14, on Dev B's schema), the
-   account-free availability grid (D-2: mobile web first, under 60 s, no login), the schedule
-   overlay (D-3).
-2. **#365, publishing** (ADR-018): a chosen rank becomes a published schedule and its ICS feed.
-   Waits on Dev B's `published_schedule` and feeds. Choosing a rank on the result screen lands
-   here.
-3. **#383, preferred time of day**, once people's preferences are collected (D-2). Until then,
-   opening hours (08:00–13:00) keep start times sensible.
+1. **#467, tasks on the calendar surface** (FR-14), once #455 lands; meanwhile settle **#461**
+   with Dev B (where the public link pages run and who builds what).
+2. **#468, the account-free availability grid** (D-2, the exit's first half: under 60 s on a
+   phone, timed), then **#469**, collecting responses in the Schedule tab. #383 (preferred
+   times) follows from the same responses.
+3. **#365, publishing** (ADR-018), on #456's feed — the exit's second half. Later: #470
+   (overlays) and #471 (showing D-4 and D-5, after #464 and #466).
 
 **Platform (Dev B)**
 
-1. **Reconnect Google on 2026-10-06** (above). Then **file P5's platform issues**: the task
-   schema and sync (FR-14, a migration — all three sign), published ICS feeds with versioning and
-   `published_schedule` (unblocks #365), public link pages, the notification service,
-   invitation emails.
-2. Not built from #360, until something needs them: `schedule_job.group_id`, editing or
-   removing a member or room, filling a job from a group.
-3. The first feasible answer's own time (NFR-4's 10 s) isn't visible through the API, only the
-   total.
+1. **Reconnect Google on 2026-10-06** (above). **#455, the task table and sync** (FR-14, a
+   migration — all three sign); first, because all three streams start with tasks.
+2. **#456, published schedules and versioned ICS feeds** (unblocks #365; the exit's second
+   half), and **#461** with Dev A.
+3. **#457, availability links** (the exit's first half), then #458 (sharing free/busy), #459
+   (invitation emails; picks the email provider) and #460 (notifying subscribers).
 
 **Scheduling (Dev C)**
 
-1. **File P5's scheduling issues**: tasks in D-4 free time (FR-14), availability aggregation
-   (D-2's backend), the `max_attendance` objective (does nothing until P5; #413), D-4 true free
-   time, D-5 conflict radar.
-2. **Review #444's fixture** (built by Dev A at the owner's direction; no contract change). Its
-   assumed subject tracks are marked in `generate_fixtures.py`.
-3. Known, not filed: `/validate` says _Feasible_ when no room can seat a session (the job then
-   comes back `infeasible`); a `room_too_small` code is a contract change plus Dev A's sentence.
-   `min_gap_between_sessions` ignores `applies_to`. The CI benchmark allows one retry for
-   shared-runner variance; `SCHOOL_STREAM_COUNT = 2` must be revisited if the fixture's shape
-   changes.
+1. **#462, availability aggregation** in `packages/core` (on the exit's path, after #457's slot
+   encoding); **review #444's fixture**.
+2. **#464, true free time**, then **#465, tasks in it** (FR-14; suggestions only, auto-scheduling
+   is deferred). #464 waits on the working-hours decision; travel can start as a fixed buffer.
+3. **#463, `max_attendance`** (optional participants; a `solver.schema.json` change, all three
+   sign), then **#466, conflict radar**.
 
 **Known limits and follow-ups, kept until they're acted on:**
+
+- Not built from #360, until something needs them: `schedule_job.group_id`, editing or
+  removing a member or room, filling a job from a group. The first feasible answer's own time
+  (NFR-4's 10 s) isn't visible through the API, only the total.
+- Solver, known and not filed: `/validate` says _Feasible_ when no room can seat a session (the
+  job then comes back `infeasible`); a `room_too_small` code is a contract change plus Dev A's
+  sentence. `min_gap_between_sessions` ignores `applies_to`. The CI benchmark allows one retry
+  for shared-runner variance; `SCHOOL_STREAM_COUNT = 2` must be revisited if the fixture's
+  shape changes.
 
 - **COUNTER works live; its client UI is not built** (#357). Before building accept/decline:
   Graph has no "decline proposal" call, so check live whether a Kairos edit clears
