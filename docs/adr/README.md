@@ -29,6 +29,7 @@ part of the record.
 | [019](ADR-019-renaming-a-calendar.md)            | FR-2 includes renaming a calendar the user made       | Accepted |
 | [020](ADR-020-p4-exit-on-public-data.md)         | P4's exit is judged on a school from public data      | Accepted |
 | [021](ADR-021-link-pages-are-expo-web-routes.md) | Public link pages are routes in the Expo web target   | Accepted |
+| [022](ADR-022-task-fields-and-event-link.md)     | A task's fields, and a task on one occurrence         | Accepted |
 
 ## Writing one
 

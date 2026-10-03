@@ -74,3 +74,9 @@ streams:
         JOIN calendar ON calendar.id = event.calendar_id
         WHERE calendar.owner_id = auth.user_id()
         )
+
+  # #455/ADR-022: the caller's own tasks, the same boundary as 0015's task_all_own policy. A task
+  # linked to an event is still the task owner's alone, so it needs no join through calendar.
+  owned_task:
+    auto_subscribe: true
+    query: SELECT * FROM task WHERE owner_id = auth.user_id()
