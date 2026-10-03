@@ -15,7 +15,7 @@
  */
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import CalendarScreen from '../app/index';
+import CalendarScreen from '../app/(app)/index';
 import { EVENTS_KEY, parseStoredEvents } from '../src/event-storage';
 import { renderScreenReady } from './screen';
 import { seedDemoCalendar } from './fixtures/calendar';

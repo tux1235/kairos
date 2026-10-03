@@ -19,14 +19,14 @@ import {
   spacing,
   useColour,
 } from '@kairos/ui';
-import { useSettings } from '../../src/calendar-settings';
-import { deletableCalendars, useCalendarStore } from '../../src/calendar-store';
-import { useAuth } from '../../src/auth/session';
-import { useAccounts } from '../../src/accounts';
-import { calendarAccount, calendarProvider } from '../../src/calendar-accounts';
-import { useCalendarTransfer } from '../../src/calendar-transfer';
-import { useFeedSubscription } from '../../src/feed-subscription';
-import { SettingsPage, WEEK_START_OPTIONS, settingsStyles } from '../../src/settings-page';
+import { useSettings } from '../../../src/calendar-settings';
+import { deletableCalendars, useCalendarStore } from '../../../src/calendar-store';
+import { useAuth } from '../../../src/auth/session';
+import { useAccounts } from '../../../src/accounts';
+import { calendarAccount, calendarProvider } from '../../../src/calendar-accounts';
+import { useCalendarTransfer } from '../../../src/calendar-transfer';
+import { useFeedSubscription } from '../../../src/feed-subscription';
+import { SettingsPage, WEEK_START_OPTIONS, settingsStyles } from '../../../src/settings-page';
 
 /**
  * The calendar's own shape (FR-15): the settings that change what the board draws, and the

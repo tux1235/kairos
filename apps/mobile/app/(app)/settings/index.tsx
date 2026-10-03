@@ -1,12 +1,12 @@
 import { View } from 'react-native';
 import { router } from 'expo-router';
 import { LinkList, accountsReading, formatWorkingHours, spacing, useTheme } from '@kairos/ui';
-import { useSettings } from '../../src/calendar-settings';
-import { useReminders } from '../../src/reminder-scheduler';
-import { useHomeTimeZone } from '../../src/home-time-zone';
-import { useAuth } from '../../src/auth/session';
-import { useAccounts, type AccountsState } from '../../src/accounts';
-import { PERMISSION_READING, SettingsPage, WEEK_START_OPTIONS } from '../../src/settings-page';
+import { useSettings } from '../../../src/calendar-settings';
+import { useReminders } from '../../../src/reminder-scheduler';
+import { useHomeTimeZone } from '../../../src/home-time-zone';
+import { useAuth } from '../../../src/auth/session';
+import { useAccounts, type AccountsState } from '../../../src/accounts';
+import { PERMISSION_READING, SettingsPage, WEEK_START_OPTIONS } from '../../../src/settings-page';
 
 /**
  * The second destination of the shell: five sections, each a way in that reads where it stands.

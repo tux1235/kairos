@@ -15,7 +15,7 @@
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import CalendarScreen from '../app/index';
+import CalendarScreen from '../app/(app)/index';
 import { HomeTimeZoneProvider, useHomeTimeZone } from '../src/home-time-zone';
 import { deviceTimeZone } from '../src/device-time-zone';
 import { AuthProvider } from '../src/auth/session';

@@ -14,7 +14,7 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import AccountSettings from '../app/settings/account';
+import AccountSettings from '../app/(app)/settings/account';
 import { renderScreen } from './screen';
 import { webBrowserState } from './expo-web-browser';
 import { appleState } from './expo-apple-authentication';

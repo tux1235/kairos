@@ -64,9 +64,13 @@ function toneColour(palette: Palette, tone: TextTone): string {
  * marks the text as needing measurement and leaves the root clean, so text already on screen keeps
  * its old size until some other change reaches the root. A changed prop on every text makes React
  * send that change itself, and no state is lost. Remove once React Native lays out on its own.
+ *
+ * The server snapshot is the same read: without one, any text in a statically rendered page throws
+ * and the page arrives empty, to be drawn by script (#468's link page, the first that renders text
+ * on the server).
  */
 export function useFontScaleMultiplierCap(): number {
-  return 100 + useSyncExternalStore(subscribeToFontScale, readFontScale);
+  return 100 + useSyncExternalStore(subscribeToFontScale, readFontScale, readFontScale);
 }
 
 // One `Dimensions` listener for every text on screen, not one each: hundreds of them slowed every

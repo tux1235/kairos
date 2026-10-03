@@ -423,7 +423,8 @@ than two that happen to look alike.
 `SignInSheet` · `ClearCalendarSheet` ·
 `Wheel` · `DateTimeWheels` · `MonthView` · `TimeGridView` · `EventEditor` · `EventPicker` ·
 `WorkingHoursPicker` · `AlertList` · `RepeatList` · `ScopeList` · `DefaultAlertsPicker` ·
-`CalendarList` · `CalendarColourSheet` · `ColourPalette` · `EventColourList` · `TagList`.
+`CalendarList` · `CalendarColourSheet` · `ColourPalette` · `EventColourList` · `TagList` ·
+`AvailabilityGrid`.
 
 ### Buttons
 
@@ -1427,7 +1428,7 @@ people across 25 sessions`). What is wrong in it is said in words, `2 to fix`, i
 Once Check answers _Feasible_, **the strip's one action is Make the schedule** (primary). Check is
 not drawn beside it, since the job has not changed and it would say the same again; any edit
 brings Check back. The job is queued, and **its result is a screen of its own, pushed over the
-form** (`app/schedule/job.tsx`; shaped through Impeccable with the owner, 2026-09-30). Back,
+form** (`app/(app)/schedule/job.tsx`; shaped through Impeccable with the owner, 2026-09-30). Back,
 `Schedule job` with the chevron, returns to the draft untouched. It stands in the Settings frame,
 titled `The schedule`, and reads top down in the order a coordinator asks: did it work, what did it
 cost, when does everything happen.
@@ -1467,6 +1468,40 @@ from first to last.`). A kept rule's outcome is muted. The section closes with *
 - **Refused or failed: our sentence first, in `danger`, then the solver's own, muted**, as
   `The solver said: …`. Infeasible pins a quiet `Change the job` (Back to the form); failed, or a
   run with no time to weigh the Try-to rules, pins `Make it again`.
+
+### The availability link (#468)
+
+`/availability/<token>`, for somebody with no account who answers one link on a phone and leaves
+(D-2; shaped through Impeccable with the owner, 2026-10-03). It sits **outside the tab shell and
+its providers** (ADR-021): no tab bar, nothing started, the theme following the phone. It stands in
+the Settings frame: the job's name as the title over the 2dp rule, then the dates in muted body,
+one instruction (`Tap the times you're busy. Everything else counts as free.`) and, only when the
+phone's zone isn't the job's, which zone the times are in.
+
+- **Busy time is a rigid member** (`AvailabilityGrid`). A busy cell is a carbon plate
+  (`borderStrong`), and busy cells running down a column **fuse into one member**, with end caps
+  only where the run starts and ends. 09:00–11:00 reads as one rod, not four squares. The run is
+  named `BUSY` in tracked caps at its start, so the state never rests on the fill, and every cell's
+  name says busy, free or past in words. Free time is bare: what is left unmarked _is_ the free
+  time. A slot that has begun is slack (`surfaceMuted`) and not a target.
+- **A week of columns**, in the viewer's own week, paged with the pager's arms when the horizon runs
+  past one. Rows are 30 minutes, 44dp at least, with the hour in the 60dp gutter (half hours
+  muted) and a hairline on each hour. The grid is drawn in the viewer's zone, so a window can
+  cross their midnight; the coordinator's window is read in the job's.
+- **Three ways to mark.** A tap toggles a cell. **A day's header** marks all of that day busy, or
+  clears it once it all is ("I can't do Tuesday"). With a mouse or pen, a drag paints the opposite
+  of the first cell's state; touch never drags, because there the gesture scrolls, and the tap is
+  the single-pointer alternative (WCAG 2.5.7). There is no "same every week".
+- **The grid is one tab stop** (`role="grid"`): arrows move, Enter or Space toggles. Keyboard focus
+  (`:focus-visible`, so a tap leaves none) is the cord as a ring drawn **outside** the cell, on
+  the bench: over a carbon plate the cord would fall under 3:1.
+- **Name and Send are pinned** in the strip under the 2dp rule, so the one action is never behind
+  the grid. No name is said on the strip (`Add your name so they know who this is.`) with the marks
+  kept; a failed send says so and keeps them. Sent is a sentence (`Sent. Thanks, Priya.`), what was
+  sent (`Busy for 3 h on 2 days.` or `Free at every time shown.`) and a quiet `Change my answer`.
+  The same browser opening the link again finds its answer and `Save changes`.
+- **The link preview is generic** (`Kairos`, no job name) and the page is `noindex`, since it
+  exists only behind its token.
 
 ## Do's and Don'ts
 

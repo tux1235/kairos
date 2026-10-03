@@ -9,8 +9,8 @@
 import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import AccountsSettings from '../app/settings/accounts';
-import SettingsIndex from '../app/settings/index';
+import AccountsSettings from '../app/(app)/settings/accounts';
+import SettingsIndex from '../app/(app)/settings/index';
 import type { AccountConnection } from '../src/connections';
 import { renderScreen } from './screen';
 import { webBrowserState } from './expo-web-browser';

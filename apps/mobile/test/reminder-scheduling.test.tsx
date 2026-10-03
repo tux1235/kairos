@@ -80,7 +80,7 @@ function launch(events: StoredEvent[]) {
   return render(
     <HomeTimeZoneProvider initial={FIXTURE_TIME_ZONE}>
       <NoticeProvider>
-        {/* The shell puts `AuthProvider` above the calendar (`app/_layout.tsx`), and since #69 the
+        {/* The shell puts `AuthProvider` above the calendar (`app/(app)/_layout.tsx`), and since #69 the
             store reads it to decide whether it is the synced one or the local one. `client={null}`
             is the signed-out build these tests are about: the calendar is AsyncStorage's, which is
             what every assertion below was written against. */}

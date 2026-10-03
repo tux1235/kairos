@@ -3,13 +3,13 @@ import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EventEditor, SearchView, inviteesIn, searchEvents, tagsIn } from '@kairos/ui';
 import type { EventDraft, OccurrenceScope, SearchableEvent } from '@kairos/ui';
-import { useAccounts } from '../src/accounts';
-import { canInvite } from '../src/calendar-accounts';
-import { clashesWith } from '../src/conflicts';
-import { useHomeTimeZone } from '../src/home-time-zone';
-import { NEW_EVENT_COLOUR, shownEvents, useCalendarStore } from '../src/calendar-store';
-import { useSettings } from '../src/calendar-settings';
-import { useReminders } from '../src/reminder-scheduler';
+import { useAccounts } from '../../src/accounts';
+import { canInvite } from '../../src/calendar-accounts';
+import { clashesWith } from '../../src/conflicts';
+import { useHomeTimeZone } from '../../src/home-time-zone';
+import { NEW_EVENT_COLOUR, shownEvents, useCalendarStore } from '../../src/calendar-store';
+import { useSettings } from '../../src/calendar-settings';
+import { useReminders } from '../../src/reminder-scheduler';
 import {
   applyPlan,
   nextOccurrence,
@@ -17,7 +17,7 @@ import {
   openEvent as openStored,
   planDelete,
   planSave,
-} from '../src/occurrences';
+} from '../../src/occurrences';
 
 /**
  * Searching the calendar (FR-7) — the screen, over the shell's one store.

@@ -288,7 +288,7 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
 
     // In the web target's sign-in popup the code belongs to the window that opened it: both
     // windows share an origin and so a verifier, but only the opener is still on screen to be
-    // signed in, and a one-time code spends once. `app/auth/callback.tsx` hands it back there.
+    // signed in, and a one-time code spends once. `app/(app)/auth/callback.tsx` hands it back there.
     if (isAuthPopup()) return;
 
     const refused = authErrorFromUrl(url);
