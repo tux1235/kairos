@@ -21,11 +21,11 @@ Dev C had been overlapping into P4 since 2026-09-26 (#306, #320).
 **P4 exit** (SSD §10, amended by ADR-020, accepted 2026-10-02): `gimnazija-mock-matura.json`
 (#444, a school built from public Matura data) produces a valid, conflict-free schedule within
 NFR-4 timing that the team, acting as coordinator, judges usable. The real school or club moves
-to P7's closed beta. Before that judgement: #442 fixed and #446 (the weekly limit) merged. **The
-live run passed 2026-10-02** (job `df129db7…`, solver `0.6.0`, 1.5 s on the server; results on
-#444): every hard rule held in all 3 ranks, but ranks 1 and 3 had 12 and 6 student-weeks over
-four exams, which is #446. **#446 is live and closed** (2026-10-03, solver `0.7.0` on Railway):
-re-run the job now; it should read 0 student-weeks over 4.
+to P7's closed beta. Before that judgement: #442 fixed and #446 (the weekly limit) merged; #446
+is live and closed. **The live re-run passed 2026-10-03** (job `4e93e2fe…`, solver `0.7.0`, 2.8 s
+on the server; results and rank 1's timetable on #444): every hard rule held in all 3 ranks,
+the weekly limit included (0 student-weeks over 4; 12 and 6 before #446). **Left:** #442, then
+the team reads rank 1 as coordinator.
 
 **P3 closed 2026-09-28 without its two-week soak** (ADR-016; SSD §10 amended): the team judged
 the testing sufficient. The merged calendar and the 60 s propagation were met on build 16 against
@@ -201,8 +201,8 @@ put` while the app is in front truncates `Button` labels (`SA…`); through Home
    **Found:** the same job's schedules are worse on `0.6.0` — **#442** (Dev C, below). **Next
    for Dev A:** the P4 exit; P4's client issues are all closed. With no real school or club in
    reach, **ADR-020 (accepted 2026-10-02)** judges it on #444's public-data gimnazija instead
-   (Scheduling, below): the team reads the rank 1 that `test_gimnazija_fixture.py` prints as
-   the coordinator (see "Current phase" for what comes first).
+   (Scheduling, below): the team reads rank 1 of the 2026-10-03 live run (timetable on #444) as
+   the coordinator, once #442 is settled (Railway runs and the solver's CPU/memory, on #442).
    **#415 passed live** (2026-10-01): the app's `SOLVER_BUDGET_SECONDS` and the API's
    `EXPECTED_SOLVE_MS` are both 40 s (#413's 20 s for rank 1 + 2 × 10 s), so `Working · N s of
 about 40.` counts in step. On the iPhone with build 18.
