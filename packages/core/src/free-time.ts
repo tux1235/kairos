@@ -126,6 +126,25 @@ function place(event: LocatedEvent): string {
   return (event.location ?? '').trim().replace(/\s+/g, ' ').toLowerCase();
 }
 
+/**
+ * Each timed `busy` event whose place differs from the last such event's that had one, paired
+ * with that earlier event: the trips travel time is reserved for (here and in #466's radar).
+ * Ordered by start.
+ */
+export function placeChanges<E extends LocatedEvent>(events: readonly E[]): Array<[E, E]> {
+  const changes: Array<[E, E]> = [];
+  let last: E | undefined;
+  for (const event of events
+    .filter((e) => !e.allDay && e.busyStatus === 'busy')
+    .sort((a, b) => a.startMs - b.startMs)) {
+    const here = place(event);
+    if (!here) continue;
+    if (last && here !== place(last)) changes.push([last, event]);
+    last = event;
+  }
+  return changes;
+}
+
 /** The parts of `pieces` that `taken` doesn't cover; both sorted and disjoint. */
 function subtract(pieces: readonly Interval[], taken: readonly Interval[]): Interval[] {
   return pieces.flatMap((piece) =>
@@ -157,16 +176,10 @@ export function computeTrueFreeTime(
       ? computeFreeIntervals(workingTime(hours, range, options.timeZone), range)
       : [];
 
-  const trips: Interval[] = [];
-  let lastPlace = '';
-  for (const event of timed) {
-    const here = place(event);
-    if (!here) continue;
-    if (lastPlace && here !== lastPlace) {
-      trips.push({ startMs: event.startMs - travel, endMs: event.startMs });
-    }
-    lastPlace = here;
-  }
+  const trips = placeChanges(timed).map(([, to]) => ({
+    startMs: to.startMs - travel,
+    endMs: to.startMs,
+  }));
 
   const buffers = timed.flatMap((event) => [
     { startMs: event.startMs - buffer, endMs: event.startMs },

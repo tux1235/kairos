@@ -32,6 +32,8 @@ export interface EventSeries {
   busyStatus: 'busy' | 'free' | 'tentative';
   /** Absent means a single, non-recurring occurrence at `dtstart`. */
   rule?: RRule;
+  /** Whether the user organises it, which decides the radar's resolutions (#466). Absent: unknown. */
+  organiser?: boolean;
 }
 
 function occurrenceStarts(series: EventSeries, range: FreeBusyRange): number[] {
