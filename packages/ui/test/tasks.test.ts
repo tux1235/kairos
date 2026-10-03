@@ -11,6 +11,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   compareGridTasks,
+  eventTaskLabel,
   groupTasks,
   newTaskDraft,
   setTaskDate,
@@ -209,5 +210,18 @@ describe('how a due reads', () => {
 
   it('says nothing for a task with no due', () => {
     expect(taskDueLabel(task({ id: 'a' }), ZAGREB, 'en-GB')).toBe('');
+  });
+});
+
+describe('how an event’s task reads', () => {
+  const tuesday = zagrebMidnight(2026, 10, 6, 2);
+
+  it('says the event and when it starts, leaving the date to the head above', () => {
+    const timed = task({ id: 'a', dueMs: tuesday + 14 * HOUR });
+    const dated = task({ id: 'b', dueMs: tuesday, allDay: true });
+    expect(eventTaskLabel('Chemistry lab', timed, ZAGREB, 'en-GB')).toBe(
+      'Chemistry lab · Tue 14:00',
+    );
+    expect(eventTaskLabel('Sports day', dated, ZAGREB, 'en-GB')).toBe('Sports day · Tue');
   });
 });

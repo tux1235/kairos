@@ -426,7 +426,7 @@ than two that happen to look alike.
 `Wheel` · `DateTimeWheels` · `MonthView` · `TimeGridView` · `EventEditor` · `EventPicker` ·
 `WorkingHoursPicker` · `AlertList` · `RepeatList` · `ScopeList` · `DefaultAlertsPicker` ·
 `CalendarList` · `CalendarColourSheet` · `ColourPalette` · `EventColourList` · `TagList` ·
-`AvailabilityGrid` · `TaskRow` · `TaskChip` · `TaskSheet`.
+`AvailabilityGrid` · `TaskRow` · `TaskChip` · `TaskSheet` · `EventTaskList`.
 
 ### Buttons
 
@@ -1281,7 +1281,9 @@ Rule).
 `This and following` is the same thing as `All events`, so it is left out. `This event` is left
 out of a save that changed the Repeat row, because one occurrence cannot repeat on a rule of its
 own. When one answer is left, the sheet saves at once rather than asking a question with one
-answer. **A change to only the colour or tags asks nothing** (owner, 2026-09-17): both belong to the
+answer — except a delete that would leave an event's tasks behind, which asks on one ruled row
+whose words are the action (`Delete event`, through `names`; see Tasks). **A change to only the
+colour or tags asks nothing** (owner, 2026-09-17): both belong to the
 series (ADR-010), so every answer would change every week.
 
 **The way out is `Keep editing`, not `Cancel`.** The footer's `Cancel` throws the whole edit away,
@@ -1412,6 +1414,28 @@ colour.
   so turning one on opens its wheel. **Save is held until there is a title** — a task with no words
   is nothing to tick off. Delete is the ruled `danger` button on a task that exists. Ticking is
   not the sheet's job.
+- **An event's tasks belong to one occurrence and have no due of their own**: each is due when its
+  occurrence starts, and is drawn in the band, the month and the agenda like any timed or dated
+  task. When the event is deleted they stay in Tasks, standalone.
+- **The editor's `TASKS` group (`EventTaskList`) is `TagList`'s construction**, its own ruled group
+  after Location and Notes and before Invitees, open rather than behind a disclosure: the boxed
+  `TextField` (`New task`, placeholder `Add a task`) first, a task added on commit (return or
+  blur), then a hairline surface group of rows. A row is two targets side by side, as `TaskRow` is: the whole left
+  part is the 44dp checkbox (the square, the title never in caps and up to two lines, struck
+  through in muted ink when done), and a separate 44dp remove target at the far end holds the
+  drawn `close` at 16dp in `textMuted` (`Remove <title>`). On a repeating event a muted caption
+  under the list says `For <day> only, not every time it repeats.`
+- **On the sheet, an event's task shows no Due rows**: in their place a `Field` `Due` holds an inert
+  44dp reading, `With Chemistry lab` in body ink — not the cord, since nothing there changes it —
+  over a muted caption with the due (`Sun 4 Oct · 14:00`). On the tab its muted line names the
+  event and leaves the date to the group head (`Chemistry lab · Tue 14:00`; all-day
+  `Sports day · Tue`).
+- **Deleting an event that has tasks asks first, even with one answer** (owner, 2026-10-03; an
+  event without tasks still deletes at once). The docked plane says what happens to them —
+  `Delete Chemistry lab. Its 2 tasks stay in Tasks.` — and the press is `ScopeList`'s ruled
+  `danger` row reading `Delete event`, never a second red pill; a repeating event's sentence
+  (`Its tasks stay in Tasks.`) heads its which-occurrences rows. The footer's `Delete` is held
+  while the plane asks.
 - **The Tasks tab stands in the Settings frame** (`app/(app)/tasks.tsx`), its title closed by the
   2dp rule, with **the `+` plate on the title row** (`SettingsPage`'s `action`): the board's 52dp
   `New`, named `New task`, the one loaded control on the screen, and the title yields to it at a

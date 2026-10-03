@@ -3,6 +3,8 @@
  * day's tasks take, the Tasks tab's groups, and the task sheet's due.
  *
  * View logic, not domain logic — the seam `month-grid.ts`, `time-grid.ts` and `agenda.ts` sit on.
+ * An event's task (ADR-022) reaches the views already due at its occurrence's start; `apps/mobile`
+ * reads that from the event.
  * **A task is a point in time, not a member**: it has no duration, so it never takes space on the
  * time grid and only ever lands on one day.
  *
@@ -118,7 +120,11 @@ export function groupTasks<T extends GridTask>(
  * How a due reads on a row: `Tue 6 Oct`, or `Tue 6 Oct · 15:00` when it has a time. Empty for no
  * due. The date is the due's local day in `timeZone`; the time is the one clock (`clock.ts`).
  */
-export function taskDueLabel(task: GridTask, timeZone: string, locale?: string): string {
+export function taskDueLabel(
+  task: Pick<GridTask, 'dueMs' | 'allDay'>,
+  timeZone: string,
+  locale?: string,
+): string {
   if (task.dueMs === null) return '';
   const date = new Intl.DateTimeFormat(locale, {
     weekday: 'short',
@@ -130,12 +136,47 @@ export function taskDueLabel(task: GridTask, timeZone: string, locale?: string):
   return `${date} · ${clockFormat(locale, timeZone).format(new Date(task.dueMs))}`;
 }
 
+/**
+ * How an event's task reads on a row: `Chemistry lab · Tue 14:00`, the event and when it starts.
+ * An all-day event's has no time. The date is left to the group head above the row.
+ */
+export function eventTaskLabel(
+  eventTitle: string,
+  task: Pick<GridTask, 'dueMs' | 'allDay'>,
+  timeZone: string,
+  locale?: string,
+): string {
+  if (task.dueMs === null) return eventTitle;
+  const day = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone }).format(
+    new Date(task.dueMs),
+  );
+  const when = task.allDay
+    ? day
+    : `${day} ${clockFormat(locale, timeZone).format(new Date(task.dueMs))}`;
+  return `${eventTitle} · ${when}`;
+}
+
 /** What the task sheet edits. `id` is `null` for a task that does not exist yet. */
 export interface TaskDraft {
   id: string | null;
   title: string;
   dueMs: number | null;
   allDay: boolean;
+  done: boolean;
+  /**
+   * The title of the event the task belongs to (ADR-022), or absent for a standalone task. An
+   * event's task has no due of its own, so the sheet names the event where the Due rows would be.
+   */
+  event?: string;
+}
+
+/**
+ * One task in the event editor's TASKS group. `id` is `null` for one added since the sheet
+ * opened: nothing is written until the event's own Save.
+ */
+export interface EventTaskDraft {
+  id: string | null;
+  title: string;
   done: boolean;
 }
 

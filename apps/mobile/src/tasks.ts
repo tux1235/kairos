@@ -9,7 +9,8 @@
  *
  * **Nothing is stranded at sign-in**: the first render signed in moves the local tasks into the
  * account, each under a fresh id, and empties the local list only once every write has landed —
- * the handover `calendar-events.ts` makes for events.
+ * the handover `calendar-events.ts` makes for events. An event's task crosses standalone, due when
+ * its occurrence starts: its event crosses under a fresh id too, which this handover cannot know.
  *
  * The web sibling is `tasks.web.ts`, which has no sync, for the reason `calendar-events.web.ts`
  * gives.
@@ -20,10 +21,13 @@ import type { TaskDraft } from '@kairos/ui';
 import { useAuth } from './auth/session';
 import { useCalendarStore } from './calendar-store';
 import { useHomeTimeZone } from './home-time-zone';
-import { readTasks, taskFromDraft, useLocalTasks, writeTasks } from './local-tasks';
+import { readEvents } from './event-storage';
+import { resolveTasks, standalone } from './event-tasks';
+import { putTasks, readTasks, taskFromDraft, useLocalTasks, writeTasks } from './local-tasks';
 import { useNotices } from './notices';
 import { powerSync } from './sync/system';
 import {
+  putSyncedTasks,
   readSyncedTasks,
   removeSyncedTask,
   saveSyncedTask,
@@ -76,9 +80,19 @@ export function useTasks(): TaskStore {
     const db = powerSync();
     void (async () => {
       try {
-        const stored = await readTasks();
+        // Both read before anything is written: the events' own handover empties their list,
+        // and an event's task needs its event to know when it is due.
+        const [stored, events] = await Promise.all([readTasks(), readEvents()]);
         if (stored.length === 0) return;
-        for (const task of stored) await saveSyncedTask(db, { ...task, id: randomUUID() }, tz);
+        const crossing = resolveTasks(stored, events ?? [], tz).map(standalone);
+        // Kept here first, standalone with their dues, so a crossing that fails and is retried at
+        // the next launch does not need events that have crossed already.
+        if (stored.some((task) => task.eventId !== undefined)) await writeTasks(crossing);
+        await putSyncedTasks(
+          db,
+          crossing.map((task) => ({ ...task, id: randomUUID() })),
+          tz,
+        );
         await writeTasks([]);
       } catch {
         // Left in place, and tried again at the next launch: nothing was lost.
@@ -116,6 +130,15 @@ export function useTasks(): TaskStore {
     [tasks, tz, apply],
   );
 
+  const put = useCallback(
+    (changed: readonly StoredTask[]) =>
+      apply(
+        (current) => putTasks(current, changed),
+        () => putSyncedTasks(powerSync(), changed, tz),
+      ),
+    [tz, apply],
+  );
+
   const setDone = useCallback(
     (id: string, done: boolean) =>
       apply(
@@ -136,7 +159,7 @@ export function useTasks(): TaskStore {
 
   if (!calendar.ready) return { ...local, ready: false, tasks: EMPTY };
   if (!synced) return local;
-  return { ready: tasks !== null, tasks: tasks ?? EMPTY, save, setDone, remove };
+  return { ready: tasks !== null, tasks: tasks ?? EMPTY, save, put, setDone, remove };
 }
 
 /** One array rather than a fresh `[]` per render, so a `useMemo` over it is not defeated. */

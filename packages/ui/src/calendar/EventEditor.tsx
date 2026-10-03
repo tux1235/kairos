@@ -16,6 +16,8 @@ import { AlertList } from './AlertList';
 import { CalendarChoiceList } from './CalendarChoiceList';
 import { CALENDAR_COLOUR, EventColourList } from './EventColourList';
 import { TagList } from './TagList';
+import { EventTaskList } from './EventTaskList';
+import type { EventTaskDraft } from './tasks';
 import { InviteeList } from './InviteeList';
 import { describeInvitees, summariseInvitees } from './invitees';
 import { RepeatList } from './RepeatList';
@@ -266,6 +268,19 @@ export interface EventEditorProps {
    * reader is handed while they are still setting the times, not a validation that blocks Save.
    */
   clashes?: readonly Clash[];
+  /**
+   * The tasks of the occurrence this sheet was opened on (#467, ADR-022), as the editor's draft:
+   * kept or thrown away with the event's own Save and Cancel, so the caller holds them beside the
+   * event's draft and writes both on Save. Absent leaves the TASKS group out.
+   */
+  tasks?: readonly EventTaskDraft[];
+  onTasksChange?: (tasks: EventTaskDraft[]) => void;
+  /**
+   * How many of this event's tasks are stored, on any occurrence. **When an event goes, its tasks
+   * stay** (ADR-022), and Delete says so before it acts: with any, Delete asks on the plane even
+   * where there is only one answer, naming the count for an event that does not repeat.
+   */
+  keptTasks?: number;
 }
 
 /**
@@ -328,6 +343,9 @@ export function EventEditor({
   canInvite = false,
   knownInvitees = [],
   clashes = [],
+  tasks,
+  onTasksChange,
+  keptTasks = 0,
 }: EventEditorProps) {
   const colour = useColour();
   // Which picker is showing is the sheet's own business, not the draft's: it is undone by
@@ -551,9 +569,22 @@ export function EventEditor({
     scopes: readonly OccurrenceScope[] | undefined,
     act: (scope?: OccurrenceScope) => void,
   ) => {
-    if (scopes !== undefined && scopes.length > 1) setOpen(kind);
-    else act(scopes?.[0]);
+    if ((scopes !== undefined && scopes.length > 1) || (kind === 'delete' && keptTasks > 0)) {
+      setOpen(kind);
+    } else act(scopes?.[0]);
   };
+
+  /**
+   * What Delete says before it acts on an event with tasks (#467, ADR-022): that they stay. The
+   * count only where the delete takes all of them; a repeating event's depends on the answer.
+   */
+  const named = draft.title.trim() === '' ? 'this event' : draft.title.trim();
+  const deleteNote =
+    keptTasks === 0
+      ? undefined
+      : (deleteScopes ?? []).length > 1
+        ? `Delete ${named}. Its tasks stay in Tasks.`
+        : `Delete ${named}. Its ${keptTasks} ${keptTasks === 1 ? 'task stays' : 'tasks stay'} in Tasks.`;
 
   /**
    * Read the Title as a sentence (FR-12), on commit rather than per keystroke.
@@ -651,16 +682,37 @@ export function EventEditor({
         showing === null || isChoice(showing) ? undefined : showing === 'save' ||
           showing === 'delete' ? (
           <PickerPlane title={SCOPE_QUESTION[showing]} doneLabel="Keep editing" onDone={close}>
-            <ScopeList
-              label={SCOPE_QUESTION[showing]}
-              scopes={(showing === 'save' ? saveScopes : deleteScopes) ?? []}
-              destructive={showing === 'delete'}
-              onChoose={(scope) => {
-                close();
-                if (showing === 'save') onSave(scope);
-                else onDelete?.(scope);
-              }}
-            />
+            {showing === 'delete' && deleteNote !== undefined ? (
+              <Text variant="body" style={styles.planeNote}>
+                {deleteNote}
+              </Text>
+            ) : null}
+            {showing === 'delete' && (deleteScopes ?? []).length <= 1 ? (
+              // One answer, so the question is only "are you sure". It is asked the way a
+              // repeating event's is — a ruled row in `danger` ink that is the press itself, its
+              // words the action — rather than a second red pill stacked over the footer's Delete.
+              <ScopeList
+                label={SCOPE_QUESTION.delete}
+                scopes={['all']}
+                names={{ all: 'Delete event' }}
+                destructive
+                onChoose={() => {
+                  close();
+                  onDelete?.(deleteScopes?.[0]);
+                }}
+              />
+            ) : (
+              <ScopeList
+                label={SCOPE_QUESTION[showing]}
+                scopes={(showing === 'save' ? saveScopes : deleteScopes) ?? []}
+                destructive={showing === 'delete'}
+                onChoose={(scope) => {
+                  close();
+                  if (showing === 'save') onSave(scope);
+                  else onDelete?.(scope);
+                }}
+              />
+            )}
           </PickerPlane>
         ) : (
           <PickerPlane title={PICKER_NAME[showing]} onDone={close}>
@@ -732,6 +784,9 @@ export function EventEditor({
               <Button
                 label="Delete"
                 variant="danger"
+                // Held while the plane asks: pressing it again would only ask again, and the
+                // answer is the plane's own row.
+                disabled={showing === 'delete'}
                 onPress={() => commit('delete', deleteScopes, onDelete)}
               />
             </View>
@@ -905,6 +960,29 @@ export function EventEditor({
           />
         </Field>
       </View>
+
+      {/* **What has to be done for it follows what happens there** (#467, ADR-022): a group of
+          its own, open rather than behind a reading, because a task is something written and
+          read, not a value picked from a list. A repeating event's tasks are the occurrence's
+          own, which the line under the list says, so "Bring lab coat" is not mistaken for every
+          week's. */}
+      {onTasksChange === undefined ? null : (
+        <View style={[styles.group, { borderTopColor: colour.border }]}>
+          <Field label="Tasks" last>
+            <View style={styles.tasks}>
+              <EventTaskList
+                value={tasks ?? []}
+                onChange={onTasksChange}
+                note={
+                  draft.rrule === null
+                    ? undefined
+                    : `For ${dayLabel.format(new Date(draft.startMs))} only, not every time it repeats.`
+                }
+              />
+            </View>
+          </Field>
+        </View>
+      )}
 
       {/* **Who is coming follows what happens there** (FR-8, #308): a group of its own, because it
           answers neither "when" nor "what kind of thing" — and it sits above the filed-as group
@@ -1236,4 +1314,8 @@ const styles = StyleSheet.create({
   reading: { flexShrink: 1 },
   deleteSlot: { marginRight: 'auto' },
   note: { paddingTop: spacing.sm },
+  // The TASKS group's field and list take the row's whole width, under its label.
+  tasks: { flex: 1 },
+  // Delete's sentence, between the plane's head and what it asks.
+  planeNote: { paddingBottom: spacing.sm },
 });

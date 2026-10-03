@@ -47,6 +47,7 @@ import { NEW_EVENT_COLOUR, shownEvents, useCalendarStore } from '../../src/calen
 import { useAccounts } from '../../src/accounts';
 import { calendarAccount, canInvite } from '../../src/calendar-accounts';
 import { useReminders } from '../../src/reminder-scheduler';
+import { useEventTaskEditor } from '../../src/event-task-editor';
 import { useTaskEditor } from '../../src/task-editor';
 import { useTaskStore } from '../../src/task-store';
 import {
@@ -57,6 +58,7 @@ import {
   planDelete,
   planSave,
 } from '../../src/occurrences';
+import type { OpenedEvent } from '../../src/occurrences';
 
 /**
  * The calendar screen (P2, FR-4): the six views over the same fixture data, set as a standing
@@ -144,6 +146,11 @@ export default function CalendarScreen() {
   // can ask which occurrences they apply to (#116). `null` for anything that does not repeat.
   const [occurrenceStart, setOccurrenceStart] = useState<number | null>(null);
   const opened = draft === null ? null : { draft, occurrenceStartMs: occurrenceStart };
+  // The draft as it opened, so a Save that changed only the event's tasks (#467) does not ask
+  // which occurrences it applies to: nothing about any of them changed.
+  const [openedDraft, setOpenedDraft] = useState<EventDraft | null>(null);
+  // The event's tasks, held beside its draft until Save (#467, ADR-022).
+  const eventTasks = useEventTaskEditor();
   // What the draft overlaps (FR-2, #165), against the calendar the board draws — so it follows
   // the times while they are being set rather than only at Save.
   const clashes = useMemo(
@@ -151,7 +158,14 @@ export default function CalendarScreen() {
     [draft, shown, homeTimeZone],
   );
   const scopes =
-    opened === null ? undefined : occurrenceScopes(opened, opened.draft, store.find, homeTimeZone);
+    opened === null
+      ? undefined
+      : draft === openedDraft
+        ? {
+            save: ['all' as const],
+            remove: occurrenceScopes(opened, opened.draft, store.find, homeTimeZone).remove,
+          }
+        : occurrenceScopes(opened, opened.draft, store.find, homeTimeZone);
   const [ambiguous, setAmbiguous] = useState<readonly GridEvent[]>([]);
 
   // A week is seven days on every screen. The earlier build dropped to three below 600dp to keep
@@ -418,6 +432,9 @@ export default function CalendarScreen() {
         )}
         knownInvitees={knownInvitees}
         clashes={clashes}
+        tasks={eventTasks.tasks}
+        onTasksChange={eventTasks.onTasksChange}
+        keptTasks={eventTasks.keptTasks}
         bottomInset={insets.bottom}
         topInset={insets.top}
       />
@@ -521,9 +538,15 @@ export default function CalendarScreen() {
 
   /** Any tap on an existing event. A repeating one opens on the occurrence that was tapped. */
   function open(event: GridEvent) {
-    const opened = openStored(event, store.find);
+    edit(openStored(event, store.find));
+  }
+
+  /** Open the editor on a draft, with the occurrence it was opened on and that one's tasks. */
+  function edit(opened: OpenedEvent) {
     setOccurrenceStart(opened.occurrenceStartMs);
     setDraft(opened.draft);
+    setOpenedDraft(opened.draft);
+    eventTasks.open(opened);
   }
 
   /**
@@ -534,10 +557,15 @@ export default function CalendarScreen() {
    * setting change reach backwards into events already saved.
    */
   function openSlot(column: TimeGridColumn, startMinute: number) {
-    setOccurrenceStart(null);
-    setDraft(
-      draftAtSlot(column.startMs, startMinute, NEW_EVENT_COLOUR, settings.defaultAlerts.timed),
-    );
+    edit({
+      draft: draftAtSlot(
+        column.startMs,
+        startMinute,
+        NEW_EVENT_COLOUR,
+        settings.defaultAlerts.timed,
+      ),
+      occurrenceStartMs: null,
+    });
   }
 
   /**
@@ -564,31 +592,43 @@ export default function CalendarScreen() {
   function openNewEvent() {
     const column = timeGrid.columns.find((it) => it.key === todayKey) ?? timeGrid.columns[0];
     if (column === undefined) return;
-    setOccurrenceStart(null);
-    setDraft(
-      draftAtSlot(
+    edit({
+      draft: draftAtSlot(
         column.startMs,
         settings.workingHours.startHour * 60,
         NEW_EVENT_COLOUR,
         settings.defaultAlerts.timed,
       ),
-    );
+      occurrenceStartMs: null,
+    });
   }
 
   function saveDraft(scope: OccurrenceScope = 'all') {
     if (opened === null) return;
-    applyPlan(store, planSave(opened, scope, store.find, homeTimeZone));
+    const series = opened.draft.id === null ? null : (store.find(opened.draft.id) ?? null);
+    // Only the tasks changed (#467): the event is left exactly as stored. Saving it anyway would
+    // write the opened occurrence over the whole series, its own changes included.
+    if (draft === openedDraft && series !== null) {
+      eventTasks.save(opened, scope, series, null);
+      closeEditor();
+      return;
+    }
+    const saved = applyPlan(store, planSave(opened, scope, store.find, homeTimeZone));
+    eventTasks.save(opened, scope, series, saved);
     closeEditor();
   }
 
   function deleteDraft(scope: OccurrenceScope = 'all') {
     if (opened === null) return;
+    // Before the delete, while the tasks can still be read from the event (ADR-022).
+    eventTasks.release(opened, scope);
     applyPlan(store, planDelete(opened, scope, store.find));
     closeEditor();
   }
 
   function closeEditor() {
     setDraft(null);
+    setOpenedDraft(null);
     setOccurrenceStart(null);
   }
 

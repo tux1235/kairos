@@ -5,6 +5,7 @@ import { Field } from '../components/Field';
 import { Sheet } from '../components/Sheet';
 import { Switch } from '../components/Switch';
 import { TextField } from '../components/TextField';
+import { Text } from '../components/Text';
 import { clockFormat } from './clock';
 import { DateWheel, TimeWheel } from './DateTimeWheels';
 import { Disclosure, PickerPlane } from './EventEditor';
@@ -14,6 +15,7 @@ import {
   setTaskTime,
   setTaskTimed,
   taskDueDate,
+  taskDueLabel,
   taskDueTime,
 } from './tasks';
 import type { TaskDraft } from './tasks';
@@ -50,6 +52,10 @@ export interface TaskSheetProps {
  * is nothing to tick off, and the server refuses an empty one. Delete is the ruled `danger`
  * button, on a task that exists. Ticking a task done is the row's checkbox, on the Tasks tab and
  * in the agenda, not this sheet's.
+ *
+ * **An event's task has no due of its own** (ADR-022): it is due when its occurrence starts, and
+ * moves when the event does. So where the Due rows would be, the sheet says `With Chemistry lab`
+ * and when that is, in ink rather than the cord, because nothing here changes it.
  */
 export function TaskSheet({
   draft,
@@ -144,55 +150,72 @@ export function TaskSheet({
         />
       </Field>
 
-      <Field label="Due" last={!hasDue}>
-        <Switch
-          label="Due"
-          value={hasDue}
-          onChange={(on) => {
-            onChange(setTaskDue(draft, on, timeZone, Date.now()));
-            setShowing(on ? 'day' : null);
-          }}
-        />
-      </Field>
-
-      {hasDue ? (
+      {draft.event !== undefined ? (
+        <Field label="Due" last>
+          <View accessible style={styles.with}>
+            <Text variant="body" numberOfLines={2}>
+              With {draft.event}
+            </Text>
+            <Text variant="caption" tone="muted" numeric numberOfLines={1}>
+              {taskDueLabel(draft, timeZone, locale)}
+            </Text>
+          </View>
+        </Field>
+      ) : (
         <>
-          <Field label="Date">
-            <Disclosure
-              name={PLANE_NAME.day}
-              value={dayLabel.format(new Date(draft.dueMs!))}
-              open={showing === 'day'}
-              onPress={() => toggle('day')}
-            />
-          </Field>
-
-          <Field label="Time" last={!timed}>
+          <Field label="Due" last={!hasDue}>
             <Switch
-              label="Time"
-              value={timed}
+              label="Due"
+              value={hasDue}
               onChange={(on) => {
-                onChange(setTaskTimed(draft, on, timeZone));
-                setShowing(on ? 'time' : null);
+                onChange(setTaskDue(draft, on, timeZone, Date.now()));
+                setShowing(on ? 'day' : null);
               }}
             />
           </Field>
 
-          {timed ? (
-            <Field label="At" last>
-              <Disclosure
-                name={PLANE_NAME.time}
-                value={clock.format(new Date(draft.dueMs!))}
-                open={showing === 'time'}
-                onPress={() => toggle('time')}
-              />
-            </Field>
+          {hasDue ? (
+            <>
+              <Field label="Date">
+                <Disclosure
+                  name={PLANE_NAME.day}
+                  value={dayLabel.format(new Date(draft.dueMs!))}
+                  open={showing === 'day'}
+                  onPress={() => toggle('day')}
+                />
+              </Field>
+
+              <Field label="Time" last={!timed}>
+                <Switch
+                  label="Time"
+                  value={timed}
+                  onChange={(on) => {
+                    onChange(setTaskTimed(draft, on, timeZone));
+                    setShowing(on ? 'time' : null);
+                  }}
+                />
+              </Field>
+
+              {timed ? (
+                <Field label="At" last>
+                  <Disclosure
+                    name={PLANE_NAME.time}
+                    value={clock.format(new Date(draft.dueMs!))}
+                    open={showing === 'time'}
+                    onPress={() => toggle('time')}
+                  />
+                </Field>
+              ) : null}
+            </>
           ) : null}
         </>
-      ) : null}
+      )}
     </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
   deleteSlot: { marginRight: 'auto' },
+  // The Due row's reading for an event's task: `Disclosure`'s 44dp row with no control in it.
+  with: { flex: 1, minHeight: 44, justifyContent: 'center', gap: 2 },
 });

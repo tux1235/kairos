@@ -26,6 +26,11 @@ export interface ScopeListProps {
   onChoose: (scope: OccurrenceScope) => void;
   /** A delete draws its rows in `danger` ink: every one of them takes something away. */
   destructive?: boolean;
+  /**
+   * A row's own words, in place of the scope's name and the label before it: the one-answer
+   * delete of an event with tasks (#467) says `Delete event`, since there is no "which" to ask.
+   */
+  names?: Partial<Record<OccurrenceScope, string>>;
 }
 
 /**
@@ -39,7 +44,7 @@ export interface ScopeListProps {
  *
  * Delete is stated, not amplified: the same ruled rows with `danger` ink, never a red plate.
  */
-export function ScopeList({ label, scopes, onChoose, destructive = false }: ScopeListProps) {
+export function ScopeList({ label, scopes, onChoose, destructive = false, names }: ScopeListProps) {
   const colour = useColour();
 
   return (
@@ -48,7 +53,7 @@ export function ScopeList({ label, scopes, onChoose, destructive = false }: Scop
         <Pressable
           key={scope}
           accessibilityRole="button"
-          accessibilityLabel={label + ', ' + SCOPE_NAME[scope]}
+          accessibilityLabel={names?.[scope] ?? label + ', ' + SCOPE_NAME[scope]}
           onPress={() => onChoose(scope)}
           style={({ pressed }) => [
             styles.row,
@@ -57,7 +62,7 @@ export function ScopeList({ label, scopes, onChoose, destructive = false }: Scop
           ]}
         >
           <Text variant="body" tone={destructive ? 'danger' : 'default'} numberOfLines={1}>
-            {SCOPE_NAME[scope]}
+            {names?.[scope] ?? SCOPE_NAME[scope]}
           </Text>
         </Pressable>
       ))}

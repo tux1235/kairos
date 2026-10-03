@@ -317,13 +317,19 @@ function changesFrom(generated: StoredEvent, draft: EventDraft): OccurrencePatch
   return patch;
 }
 
-/** Carry a plan out against the store: its saves, then its removals. */
+/**
+ * Carry a plan out against the store: its saves, then its removals. Returns the saved events in
+ * the plan's order, so a new event's id is known to the tasks saved with it (#467).
+ */
 export function applyPlan(
   store: { save: CalendarStore['save']; remove: CalendarStore['remove'] },
   plan: OccurrencePlan,
-): void {
-  for (const { draft, exdates, overrides } of plan.saves) store.save(draft, exdates, overrides);
+): StoredEvent[] {
+  const saved = plan.saves.map(({ draft, exdates, overrides }) =>
+    store.save(draft, exdates, overrides),
+  );
   for (const id of plan.removes) store.remove(id);
+  return saved;
 }
 
 /** What Delete does, pressed on the occurrence `opened` was opened on (#116). */
@@ -525,6 +531,24 @@ function occurrencesOf(
     })
     .map((at) => occurrence(event, at, timeZone))
     .sort((a, b) => a.startMs - b.startMs);
+}
+
+/**
+ * The occurrence of `event` whose original start is `atMs`, as drawn — moved and changed by its
+ * override (ADR-008) — or `null` when the rule makes no such start or it was cancelled. What an
+ * event's task is due at (ADR-022, #467).
+ *
+ * **An event that does not repeat is its own one occurrence, whatever `atMs` says.** The server
+ * keeps a task's key equal to the event's start when it moves, but a move made on this device
+ * reaches the key only once it has been round the server, and a signed-out device has no server.
+ */
+export function occurrenceAt(
+  event: StoredEvent,
+  atMs: number,
+  timeZone: string,
+): StoredEvent | null {
+  if (event.rrule === null) return event;
+  return isOccurrence(event, atMs, timeZone) ? occurrence(event, atMs, timeZone) : null;
 }
 
 /** Whether `event`'s rule makes an occurrence starting at `atMs` that was not cancelled. */

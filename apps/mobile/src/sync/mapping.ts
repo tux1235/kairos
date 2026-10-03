@@ -361,10 +361,9 @@ export interface TaskRow {
  * of the same date, as `boardInstant` carries an all-day event. A timed due is one instant for
  * everybody and is left alone. Done is `completed_at` being set.
  *
- * **A linked task has no due of its own** (ADR-022 decision 4): its due is its occurrence's start.
- * Until the event editor's tasks read it with the event (#467's second PR), it is drawn the way
- * ADR-022 says to draw one whose occurrence cannot be found: standalone, due at
- * `occurrence_start_utc`.
+ * **A linked task has no due of its own** (ADR-022 decision 4): its due is its occurrence's start,
+ * which `resolveTasks` reads from the event. Kept here as ADR-022 says to draw one whose
+ * occurrence cannot be found: due at `occurrence_start_utc`, not all-day.
  *
  * `null` for a row that cannot be drawn: no title, or a due that does not parse.
  */
@@ -390,7 +389,7 @@ export function toStoredTask(row: TaskRow, homeZone: string): StoredTask | null 
     dueMs,
     allDay,
     done: row.completed_at !== null,
-    ...(linked ? { eventId: row.event_id! } : {}),
+    ...(linked && due !== null ? { eventId: row.event_id!, occurrenceStartMs: due } : {}),
   };
 }
 
@@ -400,6 +399,8 @@ export interface TaskWrite {
   due_utc?: string | null;
   due_tz?: string | null;
   due_all_day?: number;
+  event_id?: string | null;
+  occurrence_start_utc?: string | null;
 }
 
 /**
@@ -408,7 +409,8 @@ export interface TaskWrite {
  * The due is written in the home zone, which is what setting it in the app means — the zone
  * `toEventWrite` is handed for an event. Instant and zone come together or not at all (`0015`'s
  * `task_due_whole`). **A linked task writes its title alone**: its due is its event's, and
- * `task_linked_has_no_due` refuses one of its own.
+ * `task_linked_has_no_due` refuses one of its own. A standalone one clears the link, so a task
+ * whose event could not be found becomes standalone when it is saved with a due.
  */
 export function toTaskWrite(task: StoredTask, tz: string): TaskWrite {
   if (task.eventId !== undefined) return { title: task.title };
@@ -417,5 +419,25 @@ export function toTaskWrite(task: StoredTask, tz: string): TaskWrite {
     due_utc: task.dueMs === null ? null : formatInstant(task.dueMs),
     due_tz: task.dueMs === null ? null : tz,
     due_all_day: task.dueMs !== null && task.allDay ? 1 : 0,
+    event_id: null,
+    occurrence_start_utc: null,
+  };
+}
+
+/**
+ * The board's task as every column a whole write sets (`putSyncedTasks`, #467): a linked task's
+ * link and no due, or a standalone one's due and no link.
+ */
+export function toTaskPut(task: StoredTask, tz: string): TaskWrite {
+  if (task.eventId === undefined || task.occurrenceStartMs === undefined) {
+    return toTaskWrite({ ...task, eventId: undefined }, tz);
+  }
+  return {
+    title: task.title,
+    due_utc: null,
+    due_tz: null,
+    due_all_day: 0,
+    event_id: task.eventId,
+    occurrence_start_utc: formatInstant(task.occurrenceStartMs),
   };
 }
