@@ -21,11 +21,10 @@ Dev C had been overlapping into P4 since 2026-09-26 (#306, #320).
 **P4 exit** (SSD §10, amended by ADR-020, accepted 2026-10-02): `gimnazija-mock-matura.json`
 (#444, a school built from public Matura data) produces a valid, conflict-free schedule within
 NFR-4 timing that the team, acting as coordinator, judges usable. The real school or club moves
-to P7's closed beta. Before that judgement: #442 fixed and #446 (the weekly limit) merged; #446
-is live and closed. **The live re-run passed 2026-10-03** (job `4e93e2fe…`, solver `0.7.0`, 2.8 s
+to P7's closed beta. #446 (the weekly limit) is live and closed; #442 is closed, not a regression. **The live re-run passed 2026-10-03** (job `4e93e2fe…`, solver `0.7.0`, 2.8 s
 on the server; results and rank 1's timetable on #444): every hard rule held in all 3 ranks,
-the weekly limit included (0 student-weeks over 4; 12 and 6 before #446). **Left:** #442, then
-the team reads rank 1 as coordinator.
+the weekly limit included (0 student-weeks over 4; 12 and 6 before #446). **Left:** the team
+reads rank 1 as coordinator.
 
 **P3 closed 2026-09-28 without its two-week soak** (ADR-016; SSD §10 amended): the team judged
 the testing sufficient. The merged calendar and the 60 s propagation were met on build 16 against
@@ -202,7 +201,7 @@ put` while the app is in front truncates `Button` labels (`SA…`); through Home
    for Dev A:** the P4 exit; P4's client issues are all closed. With no real school or club in
    reach, **ADR-020 (accepted 2026-10-02)** judges it on #444's public-data gimnazija instead
    (Scheduling, below): the team reads rank 1 of the 2026-10-03 live run (timetable on #444) as
-   the coordinator, once #442 is settled (Railway runs and the solver's CPU/memory, on #442).
+   the coordinator. #442 is closed (below).
    **#415 passed live** (2026-10-01): the app's `SOLVER_BUDGET_SECONDS` and the API's
    `EXPECTED_SOLVE_MS` are both 40 s (#413's 20 s for rank 1 + 2 × 10 s), so `Working · N s of
 about 40.` counts in step. On the iPhone with build 18.
@@ -369,13 +368,15 @@ plane like Tags with each reply, and a save that writes only a changed list.
    applied, and the app has a sentence for the new code (`CONFLICT_SENTENCE`); the app can't set
    a weekly limit yet. Live, the fixture validates _Feasible_ (so Railway runs `0.7.0`; `0.6.0`
    would refuse the key) and one student at 0 is refused as `participant_over_limit`.
-   **#442 is open, waiting on Dev A's Railway runs.** On #364's identical job, `0.6.0` gave
-   worse schedules than `0.5.0` live (rank 1 103 and 108 people over 1 a day, against 67 and
-   83). A local A/B (2026-10-02, results on #442) **rules out #437's equalities**: in 14 paired
-   runs at 12, 2 and 1 cores and at ¼ budget, `0.6.0` matched or beat `0.5.0` every time (rank 1
-   64–76 against 67–89; 116 against 167 at ¼ budget), and `0.5.0` itself put people on 3 a day
-   twice. **Do not revert #437.** Next: 3–4 more runs on Railway, watching the solver's CPU and
-   memory during one.
+   **#442 is closed, not a regression** (2026-10-03, owner). `0.6.0`'s worse live schedules on
+   #364's job (rank 1 103 and 108 people over 1 a day, against 67 and 83) were noise: a local
+   A/B had `0.6.0` match or beat `0.5.0` in 14 paired runs, and four more live runs on `0.7.0`
+   gave 111, 78, 84, 69. **Do not revert #437.** The cause of the noise is **Railway's trial
+   plan, which caps the solver at 2 vCPU** (Metrics: flat at 2.0 through the runs), while the
+   solver runs 4 CP-SAT workers in a fixed 40 s. Rank 3 can still put ~20 people on 3 a day
+   (2 of 4 runs; `0.5.0` did too): a soft rule, never guaranteed. **When the owner moves to
+   Hobby (8 vCPU):** re-run #364's job four times (`r442.mjs`, results on #442) to confirm it
+   steadies.
    **#437 is merged and passed live** (2026-10-02, PR #440, solver `0.6.0`, no contract change).
    Some `compactness` violations had reported a longer span than the assignments give (job
    `0cb3a9f9…`). Cause confirmed: `compactness`, `minimise_span`, `fair_load`'s peak,
