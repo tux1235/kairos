@@ -21,6 +21,7 @@
  */
 import { computeFreeIntervals, unionIntervals } from './availability.js';
 import type { FreeBusyRange, Interval } from './availability.js';
+import { clockMinutes } from './clock.js';
 import { instantToZoned } from './timezone.js';
 
 export interface SlotGrid {
@@ -58,17 +59,6 @@ export interface AggregatedParticipant {
 
 const MS_PER_MINUTE = 60_000;
 const MINUTES_PER_DAY = 24 * 60;
-const CLOCK = /^(\d{2}):(\d{2})$/;
-
-function clockMinutes(clock: string): number {
-  const match = CLOCK.exec(clock);
-  const minutes = match ? Number(match[1]) * 60 + Number(match[2]) : NaN;
-  if (!match || Number(match[2]) > 59 || minutes > MINUTES_PER_DAY) {
-    throw new RangeError(`Window time must be HH:MM up to 24:00, got "${clock}"`);
-  }
-  return minutes;
-}
-
 interface CheckedGrid {
   count: number;
   slotMs: number;
