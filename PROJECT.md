@@ -63,10 +63,9 @@ refresh tokens expire after 7 days. **Reconnect Google on 2026-10-06** (last 202
 **Reconnect**, never disconnect, which deletes the mirrored calendars.
 `KAIROS_OAUTH_REDIRECT_ALLOWLIST` must include `kairos://`.
 
-**Builds.** **Started 2026-10-04 at `0eb086a`** (everything through #485, tasks included) for
-#467's device pass on 2026-10-05: iOS **build 19** (EAS `6b630566`, production, auto-submitted to
-TestFlight) and Android dev build **`96b0b75c`**. Install both before the pass; until then the
-iPhone has build 18 (`461e36de`, at `f2ef5fa`, no tasks) and `kairos-pixel-7` has `807afe08`.
+**Builds.** **At `0eb086a`** (everything through #485, tasks included): the iPhone has iOS
+**build 19** (EAS `6b630566`, production, TestFlight) and `kairos-pixel-7` has Android dev build
+**`96b0b75c`**, both installed for #467's device pass (passed 2026-10-04).
 **The phone still has `49d11fd3`, which crashes on `main` (`ExpoDocumentPicker`).**
 `ITSAppUsesNonExemptEncryption: false` skips TestFlight's compliance step.
 
@@ -76,7 +75,7 @@ iPhone has build 18 (`461e36de`, at `f2ef5fa`, no tasks) and `kairos-pixel-7` ha
 
 | Stream     | Dev | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
 | ---------- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | A   | **P2–P4 done.** P4: the Schedule tab (#362), rules and what they cover (#363, #382), the job's result (#364) and comparing ranks (#434), all passed against Railway; Text Size applies at once (#421, NFR-6); the icon set (#385). Every look went through Impeccable; `DESIGN.md` has "The Schedule tab" and "The job's result". **P5:** #468's link page is built (see Next); the calendar's routes moved into the `app/(app)/` group so the link page sits outside the tab shell (URLs unchanged); #467's tasks, standalone and an event's, are built (see Next). |
+| Client     | A   | **P2–P4 done.** P4: the Schedule tab (#362), rules and what they cover (#363, #382), the job's result (#364) and comparing ranks (#434), all passed against Railway; Text Size applies at once (#421, NFR-6); the icon set (#385). Every look went through Impeccable; `DESIGN.md` has "The Schedule tab" and "The job's result". **P5:** #468's link page is built (see Next); the calendar's routes moved into the `app/(app)/` group so the link page sits outside the tab shell (URLs unchanged); **#467's tasks (FR-14) are done**: standalone and an event's, drawn inside the event, device pass passed on both phones 2026-10-04. |
 | Platform   | B   | **P5 started:** the `task` table, RLS and sync (#455, `0015`, ADR-022), live 2026-10-03. P4: schedule jobs (`0013`), groups, rosters and rooms (`0014`), CORS (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                                                                                                                                                                                                                                                                   |
 | Scheduling | C   | **P5 started:** availability aggregation (#462) merged: link bitmaps and shared free/busy into `Participant.busy`, on Dev A's slot encoding (agreed on #457). True free time (#464) and task suggestions (#465) merged; conflict radar's detectors (#466) in review. P2–P4: solver `0.7.0`, CP-SAT with all hard and soft types, ranked solutions, the weekly limit (#446), plain-language advice.                                                                                                                                                                   |
 
@@ -86,17 +85,11 @@ iPhone has build 18 (`461e36de`, at `f2ef5fa`, no tasks) and `kairos-pixel-7` ha
 
 **Client (Dev A)** — every look through Impeccable, `shape` first (CLAUDE.md §5).
 
-1. **#467, tasks on the calendar surface** (FR-14). **Built** (through Impeccable): standalone
-   tasks (#483), an event's tasks in its editor (#484: due read from the occurrence, Delete
-   confirming only when the event has tasks, which then stay standalone), and, owner 2026-10-03,
-   **an event's tasks drawn inside the event** (listed in a wide block, counted in a narrow one
-   or an all-day chip, nested under its agenda row; the band and Month carry only standalone
-   tasks, #485). **Emulator check passed** (2026-10-03, on #467). **Left: the device pass,
-   2026-10-05,** on build 19 and `96b0b75c` (Builds, above): the iPhone half of the check, the
-   in-event look (not yet seen on any screen), and the finish reviews' device list (compact Month at real heights, four tab labels at 320dp
-   under large font scale, Android's 48dp guidance against the 44dp checkbox and 24dp band chip,
-   the sheets over the keyboard, the empty Tasks tab). Not built: tasks on a read-only event's
-   record sheet.
+1. **#491, tab labels cut off on a narrow phone at larger text** (NFR-6, found in #467's pass):
+   at 320dp from 1.15× font scale, and at 411dp at 2.0×. The fix is a look, so through
+   Impeccable. The owner also decides there: the 44dp task checkbox and 24dp band chip against
+   Android's 48dp guidance. #467 closed 2026-10-04; not built from it: tasks on a read-only
+   event's record sheet. The empty Tasks tab hasn't been seen on a device.
 2. **#468, the account-free availability grid** (D-2, the exit's first half: under 60 s on a
    phone, timed). **Built against #457's proposed contract** (shaped through Impeccable;
    `AvailabilityGrid`, `app/availability/[token].tsx`, `src/availability-link.ts`, the web
@@ -111,7 +104,8 @@ iPhone has build 18 (`461e36de`, at `f2ef5fa`, no tasks) and `kairos-pixel-7` ha
 **Platform (Dev B)**
 
 1. **Reconnect Google on 2026-10-06** (above). **#455 is live** (the owner applied `0015`); its
-   two-device check can run (the emulator half passed on #467).
+   two-device check passed on #467's pass (2026-10-04: ticked offline on one, done on the other);
+   #455 can close.
 2. **#456, published schedules and versioned ICS feeds** (unblocks #365; the exit's second
    half).
 3. **#457, availability links** (the exit's first half), then #458 (sharing free/busy), #459
