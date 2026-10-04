@@ -30,7 +30,7 @@
 -- same boundary; `owner_id` is for replication, not a second rule to keep in step.
 --
 -- Additive. Apply this **before** deploying the sync-streams change in the same PR: the new
--- queries read `owner_id`. Awaiting sign-off from all three developers (#494).
+-- queries read `owner_id`. Signed off by all three developers (relayed by the owner, 2026-10-04).
 
 alter table event_exception
   add column owner_id uuid references app_user (id) on delete cascade;
