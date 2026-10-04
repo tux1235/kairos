@@ -76,7 +76,7 @@ refresh tokens expire after 7 days. **Reconnect Google on 2026-10-06** (last 202
 | Stream     | Dev | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
 | ---------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Client     | A   | **P2–P4 done.** P4: the Schedule tab (#362), rules and what they cover (#363, #382), the job's result (#364) and comparing ranks (#434), all passed against Railway; Text Size applies at once (#421, NFR-6); the icon set (#385). Every look went through Impeccable; `DESIGN.md` has "The Schedule tab" and "The job's result". **P5:** #468's link page is built (see Next); the calendar's routes moved into the `app/(app)/` group so the link page sits outside the tab shell (URLs unchanged); **#467's tasks (FR-14) are done**: standalone and an event's, drawn inside the event, device pass passed on both phones 2026-10-04. |
-| Platform   | B   | **P5 started:** the `task` table, RLS and sync (#455, `0015`, ADR-022), live 2026-10-03. P4: schedule jobs (`0013`), groups, rosters and rooms (`0014`), CORS (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                                                                                                                                                                                                                                                                                                                                        |
+| Platform   | B   | **P5 started:** the `task` table, RLS and sync (#455, `0015`, ADR-022), live 2026-10-03; #494's `0016` live 2026-10-04. **#456's feeds built (#500), awaiting A's and C's signatures.** P4: schedule jobs (`0013`), groups, rosters and rooms (`0014`), CORS (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                                                                                                                                                                                                                                         |
 | Scheduling | C   | **P5 started:** availability aggregation (#462) merged: link bitmaps and shared free/busy into `Participant.busy`, on Dev A's slot encoding (agreed on #457). True free time (#464) and task suggestions (#465) merged; conflict radar's detectors (#466) in review. P2–P4: solver `0.7.0`, CP-SAT with all hard and soft types, ranked solutions, the weekly limit (#446), plain-language advice.                                                                                                                                                                                                                                        |
 
 ---
@@ -108,21 +108,21 @@ event's record sheet; the empty Tasks tab is unseen on a device.
    to what was agreed; then the timed three-person test. Then **#469**,
    collecting responses in the Schedule tab. #383 (preferred times) follows from the same
    responses, and **#489** (optional people and who can't come, #463's client side) after #463.
-2. **#365, publishing** (ADR-018), on #456's feed — the exit's second half.
+2. **#365, publishing** (ADR-018), on #456's feed — the exit's second half. #456's endpoints
+   are proposed on #456 (built on #500); **Dev A to sign there**. Send the draft's names with the publish.
 3. **The next iOS build**, for #470's, #491's and #497's iPhone checks (above), then #471
    (showing D-4 and D-5, after #464 and #466).
 
 **Platform (Dev B)**
 
-1. **#494: sync stops for an account over 1000 events** (`PSYNC_S2305`, found 2026-10-04 on
-   the owner's account after subscribing to a feed). **Built by Dev A** (owner's call): `0016`
-   gives the three per-event tables an `owner_id` set by a trigger, and the streams scope by it;
-   applied cleanly on a local Postgres. **Signed by all three** (2026-10-04, relayed by the owner); applied and deployed in that
-   order: `0016`, then the yaml. **Reconnect Google on 2026-10-06** (above). **#455 is live** (the owner applied `0015`); its
-   two-device check passed on #467's pass (2026-10-04: ticked offline on one, done on the other);
-   #455 can close.
-2. **#456, published schedules and versioned ICS feeds** (unblocks #365; the exit's second
-   half).
+1. **#456, published schedules and versioned ICS feeds: built, awaiting sign-off** on **#500**
+   (`0017`, `openapi.yaml`, ADR-023 proposed; contract summarised on #456). **Dev A and Dev C to
+   sign there**; don't merge before. A feed is the whole schedule (owner, 2026-10-04); names are
+   sent with the publish. `0017` applied cleanly on a local Postgres 16 and was exercised as the
+   real roles. After sign-off: merge, apply `0017` live, then deploy the API (in that order), then
+   #456's manual check (subscribe in Google Calendar "From URL", republish, events move without
+   duplicates). Unblocks #365.
+2. **Reconnect Google on 2026-10-06** (above).
 3. **#457, availability links** (the exit's first half), then #458 (sharing free/busy), #459
    (invitation emails; picks the email provider) and #460 (notifying subscribers). **New:**
    **#486, replying to an invitation** (FR-8's RSVP and propose-new-time, never built; the
