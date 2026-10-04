@@ -31,6 +31,20 @@ from inside the repo and is not:
 into `app_user`/`calendar`/`event` showed up as three replicated operations in the instance
 metrics, and were then deleted.
 
+## The 1000-result limit (#494)
+
+**PowerSync caps a stream's parameter query at 1000 results, and past it the whole stream fails**
+for that user (`PSYNC_S2305 Too many parameter query results`, surfaced as `PSYNC_S2001`), so
+every device of the account stops downloading. `event_exception`, `participant` and
+`sync_conflict` used to scope through a subquery returning one row per event; the owner's account
+crossed 1000 events by subscribing to one holiday feed (2026-10-04). Since `0016` they carry their
+own `owner_id`, set by a trigger, and scope like `task`.
+
+**Before the next table that hangs off `event`** (or off `task`): give it an `owner_id` the same
+way, in its own migration. A subquery is only safe when what it returns stays small — calendars,
+today. Deploying a stream change: **apply the migration first**, then paste and validate the yaml
+(step 5 below), because the new queries read the new column.
+
 ## Credentials
 
 The client's PowerSync connection secret was handed to Dev A on 2026-09-10 and belongs in

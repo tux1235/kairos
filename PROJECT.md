@@ -41,7 +41,9 @@ comes ahead of phase work** in its stream — event identity (ADR-009) first.
 
 **Migrations.** Everything through **`0015` (`task`, #455) is applied live** (2026-10-03, by the
 owner), with the `owned_task` stream deployed and `task` in the replication publication; the
-emulator round trip passed (#467). Without corepack:
+emulator round trip passed (#467). **`0016` (#494, an `owner_id` on `event_exception`,
+`participant` and `sync_conflict`) awaits all three sign-offs**, then apply it **before** pasting
+the new `sync-streams.yaml` (its queries read the column). Without corepack:
 from `packages/db`, `npx tsc -p tsconfig.build.json`, then `node dist/migrate-cli.js
 status|apply` with `DATABASE_URL` set. **Contracts:** `solver.schema.json` is at `1.2.0`.
 
@@ -91,7 +93,7 @@ week and day, one summary line per day in month and agenda, shown or hidden from
 on the board, and left out of the editor's clashes and the year. Asked on #470: Dev B to agree an
 overlay is an `ics` calendar (no contract), Dev B and Dev C to keep overlays out of D-4, D-5 and
 shared free/busy. **Left:** the emulator check of the lanes, blocked by **#494** (an account over
-1000 events stops syncing; Dev A is fixing it with Dev B's sign-off); then the iPhone. A test feed
+1000 events stops syncing; the fix is built, waiting on sign-off); then the iPhone. A test feed
 is a secret gist (`tux1235/8b1c9019…`, `gimnazija.ics`). Done 2026-10-04: **#491**, tab labels
 and `MIN_TARGET`; **awaits the next iOS build**. From #467, not built: tasks on a read-only
 event's record sheet; the empty Tasks tab is unseen on a device.
@@ -105,14 +107,18 @@ event's record sheet; the empty Tasks tab is unseen on a device.
    collecting responses in the Schedule tab. #383 (preferred times) follows from the same
    responses, and **#489** (optional people and who can't come, #463's client side) after #463.
 2. **#365, publishing** (ADR-018), on #456's feed — the exit's second half.
-3. **#494, then #470's emulator check** (above), then #471 (showing D-4 and D-5, after #464 and
+3. **#494's deploy** (once signed: apply `0016`, then the yaml), **then #470's emulator check**
+   (above), then #471 (showing D-4 and D-5, after #464 and
    #466).
 
 **Platform (Dev B)**
 
 1. **#494: sync stops for an account over 1000 events** (`PSYNC_S2305`, found 2026-10-04 on
-   the owner's account after subscribing to a feed). Dev A is building the fix (owner's call);
-   **Dev B to review and sign the migration.** **Reconnect Google on 2026-10-06** (above). **#455 is live** (the owner applied `0015`); its
+   the owner's account after subscribing to a feed). **Built by Dev A** (owner's call): `0016`
+   gives the three per-event tables an `owner_id` set by a trigger, and the streams scope by it;
+   applied cleanly on a local Postgres. **Dev B to review, and all three to sign `0016`**; then
+   the owner applies it and deploys the yaml, in that order. Until then the owner's test account
+   doesn't sync. **Reconnect Google on 2026-10-06** (above). **#455 is live** (the owner applied `0015`); its
    two-device check passed on #467's pass (2026-10-04: ticked offline on one, done on the other);
    #455 can close.
 2. **#456, published schedules and versioned ICS feeds** (unblocks #365; the exit's second

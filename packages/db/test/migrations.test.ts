@@ -568,3 +568,45 @@ describe('tasks (0015, #455, ADR-022)', () => {
     );
   });
 });
+
+describe('an owner on the rows that hang off an event (0016, #494)', () => {
+  const sql = read('0016_child_owner.sql').toLowerCase();
+  const children = ['event_exception', 'participant', 'sync_conflict'];
+
+  it.each(children)('gives %s a required owner, backfilled from its event’s calendar', (table) => {
+    expect(sql).toMatch(
+      new RegExp(
+        String.raw`alter table ${table}\s+add column owner_id uuid references app_user \(id\) on delete cascade`,
+      ),
+    );
+    expect(sql).toMatch(
+      new RegExp(String.raw`update ${table}\s+set owner_id = calendar\.owner_id`),
+    );
+    expect(sql).toMatch(new RegExp(`alter table ${table} alter column owner_id set not null`));
+  });
+
+  it.each(children)('derives %s’s owner on every write, so a writer cannot choose it', (table) => {
+    expect(sql).toMatch(
+      new RegExp(
+        String.raw`create trigger ${table}_set_owner\s+before insert or update on ${table}\s+for each row execute function set_owner_from_event\(\)`,
+      ),
+    );
+  });
+
+  it('pins the search path of the security definer trigger', () => {
+    expect(sql.match(/security definer set search_path = public/g)).toHaveLength(1);
+  });
+
+  it('replicates the three by owner, with no subquery that grows with the caller’s events', () => {
+    const streams = readFileSync(
+      join(MIGRATIONS_DIR, '../../../infra/powersync/sync-streams.yaml'),
+      'utf8',
+    );
+    for (const table of children) {
+      expect(streams).toContain(`SELECT * FROM ${table} WHERE owner_id = auth.user_id()`);
+    }
+    // Only the event query keeps a subquery, and it returns calendars.
+    expect(streams.match(/IN \(/g)).toHaveLength(1);
+    expect(streams).not.toMatch(/SELECT event\.id FROM event/);
+  });
+});
