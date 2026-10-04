@@ -31,6 +31,7 @@ export interface FakePostgrest {
   groups: Row[];
   memberships: Row[];
   resources: Row[];
+  publishedSchedules: Row[];
   close(): Promise<void>;
 }
 
@@ -92,6 +93,7 @@ export async function startFakePostgrest(
   const groups: Row[] = [];
   const memberships: Row[] = [];
   const resources: Row[] = [];
+  const publishedSchedules: Row[] = [];
   // 0014: members and resources are scoped through their group's creator.
   const ownsGroup = (groupId: unknown, sub: string) =>
     groups.some((row) => row.id === groupId && row.created_by === sub);
@@ -120,7 +122,80 @@ export async function startFakePostgrest(
         res.end(payload === undefined ? '' : JSON.stringify(payload));
       };
 
+      // 0017's `published_feed`: granted to anon, so it answers with no signed-in caller at all.
+      if (table === 'rpc/published_feed' && req.method === 'POST') {
+        const { feed_token, feed_version } = body as {
+          feed_token: string;
+          feed_version: number | null;
+        };
+        const row = publishedSchedules
+          .filter(
+            (candidate) =>
+              candidate.ics_feed_token === feed_token &&
+              candidate.revoked_at === null &&
+              (feed_version === null || candidate.version === feed_version),
+          )
+          .sort((a, b) => Number(b.version) - Number(a.version))[0];
+        const solution = scheduleSolutions.find((candidate) => candidate.id === row?.solution_id);
+        return respond(
+          200,
+          row === undefined
+            ? []
+            : [
+                {
+                  job_id: row.job_id,
+                  version: row.version,
+                  published_at: row.published_at,
+                  names: row.names,
+                  assignments: solution?.assignments,
+                },
+              ],
+        );
+      }
+
       if (!sub && !isServiceRole) return respond(401, { message: 'missing bearer token' });
+
+      // 0017's `publish_schedule` and `revoke_schedule_feed`: they check the job's owner themselves.
+      const ownsJob = (jobId: unknown) =>
+        scheduleJobs.some((job) => job.id === jobId && job.created_by === sub);
+      if (table === 'rpc/publish_schedule' && req.method === 'POST') {
+        const { target_job, target_rank, schedule_names } = body as {
+          target_job: string;
+          target_rank: number;
+          schedule_names: unknown;
+        };
+        const solution = scheduleSolutions.find(
+          (candidate) => candidate.job_id === target_job && candidate.rank === target_rank,
+        );
+        if (!ownsJob(target_job) || solution === undefined) {
+          return respond(404, {
+            code: 'P0002',
+            message: `no solution ${target_rank} for this job`,
+          });
+        }
+        const versions = publishedSchedules.filter((row) => row.job_id === target_job);
+        const live = versions.filter((row) => row.revoked_at === null).at(-1);
+        const row: Row = {
+          id: `published-${publishedSchedules.length + 1}`,
+          job_id: target_job,
+          solution_id: solution.id,
+          version: versions.length + 1,
+          ics_feed_token: live?.ics_feed_token ?? `token-${publishedSchedules.length + 1}`,
+          names: schedule_names,
+          published_at: new Date(Date.now() + publishedSchedules.length).toISOString(),
+          revoked_at: null,
+        };
+        publishedSchedules.push(row);
+        return respond(200, row);
+      }
+      if (table === 'rpc/revoke_schedule_feed' && req.method === 'POST') {
+        const { target_job } = body as { target_job: string };
+        const live = ownsJob(target_job)
+          ? publishedSchedules.filter((row) => row.job_id === target_job && row.revoked_at === null)
+          : [];
+        for (const row of live) row.revoked_at = new Date().toISOString();
+        return respond(200, live.length);
+      }
 
       // 0012's `delete_mirrored_*`: security invoker, so the caller's own RLS view applies. The
       // triggers they silence are not simulated here (no Postgres); the in-memory store's are.
@@ -187,7 +262,9 @@ export async function startFakePostgrest(
                               ? memberships
                               : table === 'resource'
                                 ? resources
-                                : events;
+                                : table === 'published_schedule'
+                                  ? publishedSchedules
+                                  : events;
       // The service role bypasses row ownership entirely — real Postgres RLS grants it that way
       // (`0002_rls_policies.sql`'s policies all key off `auth.uid()`, which service-role calls
       // never carry), and it's exactly what the background sync loop needs to see every user's
@@ -222,7 +299,15 @@ export async function startFakePostgrest(
                               ? memberships.filter((row) => ownsGroup(row.group_id, sub ?? ''))
                               : table === 'resource'
                                 ? resources.filter((row) => ownsGroup(row.group_id, sub ?? ''))
-                                : events.filter((row) => ownsCalendar(row.calendar_id, sub ?? ''));
+                                : table === 'published_schedule'
+                                  ? publishedSchedules.filter((row) =>
+                                      scheduleJobs.some(
+                                        (job) => job.id === row.job_id && job.created_by === sub,
+                                      ),
+                                    )
+                                  : events.filter((row) =>
+                                      ownsCalendar(row.calendar_id, sub ?? ''),
+                                    );
       const matching = (candidates: Row[]) => {
         const matched = candidates.filter(
           (row) =>
@@ -361,6 +446,7 @@ export async function startFakePostgrest(
     groups,
     memberships,
     resources,
+    publishedSchedules,
     close: () => new Promise((resolve, reject) => server.close((e) => (e ? reject(e) : resolve()))),
   };
 }

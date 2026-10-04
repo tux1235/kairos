@@ -610,3 +610,60 @@ describe('an owner on the rows that hang off an event (0016, #494)', () => {
     expect(streams).not.toMatch(/SELECT event\.id FROM event/);
   });
 });
+
+describe('published schedules (0017, #456)', () => {
+  const sql = read('0017_published_schedule.sql')
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n')
+    .toLowerCase();
+
+  it('keeps one row per version of a job, with its solution, token and names', () => {
+    expect(sql).toMatch(/create table published_schedule \(/);
+    expect(sql).toMatch(/job_id\s+uuid not null references schedule_job \(id\) on delete cascade/);
+    expect(sql).toMatch(
+      /solution_id\s+uuid not null references schedule_solution \(id\) on delete cascade/,
+    );
+    expect(sql).toMatch(/version\s+integer not null check \(version >= 1\)/);
+    expect(sql).toMatch(/unique \(job_id, version\)/);
+    expect(sql).toMatch(/ics_feed_token\s+text not null/);
+    expect(sql).toMatch(/names\s+jsonb not null/);
+    expect(sql).toMatch(/revoked_at\s+timestamptz,/);
+  });
+
+  it('lets a caller read their own jobs’ versions, and write none directly', () => {
+    expect(sql).toMatch(/alter table published_schedule enable row level security/);
+    expect(sql).toMatch(/create policy published_schedule_select_via_job on published_schedule/);
+    const policies = sql.match(/create policy[^;]*;/g)!;
+    expect(policies).toHaveLength(1);
+    expect(policies[0]).toMatch(/for select/);
+  });
+
+  it('publishes and revokes only the caller’s own job, and only signed in', () => {
+    const publish = /create function publish_schedule[\s\S]*?\$\$;/.exec(sql)![0];
+    const revoke = /create function revoke_schedule_feed[\s\S]*?\$\$;/.exec(sql)![0];
+    expect(publish.match(/created_by = auth\.uid\(\)/g)).toHaveLength(2);
+    expect(publish).toMatch(/for update/);
+    expect(revoke).toMatch(/created_by = auth\.uid\(\)/);
+    expect(sql).toMatch(
+      /revoke execute on function publish_schedule\(uuid, integer, jsonb\) from public, anon/,
+    );
+    expect(sql).toMatch(
+      /revoke execute on function revoke_schedule_feed\(uuid\) from public, anon/,
+    );
+  });
+
+  it('serves a feed signed out, only by a live token', () => {
+    const feed = /create function published_feed[\s\S]*?\$\$;/.exec(sql)![0];
+    expect(feed).toMatch(/published_schedule\.ics_feed_token = feed_token/);
+    expect(feed).toMatch(/published_schedule\.revoked_at is null/);
+    expect(sql).toMatch(
+      /grant execute on function published_feed\(text, integer\) to anon, authenticated/,
+    );
+  });
+
+  it('pins the search path of every security definer function', () => {
+    expect(sql.match(/security definer/g)).toHaveLength(3);
+    expect(sql.match(/security definer set search_path = public/g)).toHaveLength(3);
+  });
+});

@@ -293,7 +293,7 @@ Simplified; the authoritative schema lives in `packages/db/migrations`. **Times 
 | `schedule_job` | `id, group_id, status, spec (jsonb), created_by, solver_version` | The full CSP definition. *(Amended 2026-09-30, #360: the table is also the job queue (§6.2) — a worker in the API claims `queued` rows; it adds `error` and `created_at`/`started_at`/`finished_at`, and `group_id` waits until a job is made from a group.)* |
 | `availability_response` | `id, job_id, respondent_token, respondent_label, slots (bitmap), expires_at` | Account-free responses; auto-expiring per NFR-5. |
 | `schedule_solution` | `id, job_id, rank, assignments (jsonb), score, explanation (jsonb)` | Multiple candidates per job. |
-| `published_schedule` | `id, solution_id, ics_feed_token, version, published_at` | Backs the subscribable ICS feed (D-3). |
+| `published_schedule` | `id, solution_id, ics_feed_token, version, published_at` | Backs the subscribable ICS feed (D-3). *(Amended 2026-10-04, ADR-023, #456: adds `job_id`, the line versions count along, so a republish is version n+1 behind the same token; `names`, the schedule's, sessions' and rooms' names sent at publish time, since the solver contract carries only keys; and `revoked_at`, a withdrawn feed. A feed is the whole schedule.)* |
 | `subscription` | `id, subject_id, plan, source, entitlements, renews_at` | `subject` is a user or a group. |
 
 ### 6.5 The solver contract

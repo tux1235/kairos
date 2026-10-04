@@ -25,7 +25,7 @@
  * `ics-import.ts` reads back.
  */
 import { instantToZoned, type ZonedFields } from '@kairos/core';
-import type { StoredEvent, StoredException } from '@kairos/db';
+import type { ScheduleNames, StoredEvent, StoredException } from '@kairos/db';
 import { icsColourName } from './appearance.js';
 
 const FOLD_COLUMN = 75;
@@ -219,6 +219,61 @@ export function calendarToIcs(
     'CALSCALE:GREGORIAN',
     contentLine('X-WR-CALNAME', escapeIcsText(calendarName)),
     ...events.map((event) => eventToVevent(event, now, exceptions)),
+    'END:VCALENDAR',
+  ];
+  return lines.join('\r\n') + '\r\n';
+}
+
+/** A published schedule's version (#456): the solver contract's `Assignment`s, named. */
+export interface PublishedScheduleIcs {
+  job_id: string;
+  version: number;
+  published_at: string;
+  names: ScheduleNames;
+  assignments: { session_id: string; start: string; end: string; resource_id?: string }[];
+}
+
+/**
+ * A published schedule as the `VCALENDAR` its feed serves (#456, D-3): one `VEVENT` per session.
+ *
+ * A session's `UID` is its key and its job's id, the same in every version, so a subscriber's
+ * calendar app moves the event a new version moves instead of adding a second one. `SEQUENCE` is
+ * the version less one, and `DTSTAMP` the moment it was published, so one version always reads
+ * the same. A session is one placed instant, never a series, so its times are UTC (`Z`) and need
+ * no `TZID`. Unnamed sessions and rooms read as the app shows them.
+ */
+export function scheduleToIcs(schedule: PublishedScheduleIcs): string {
+  const { names } = schedule;
+  const stamp = formatIcsUtcDateTime(new Date(schedule.published_at));
+  const utc = (instant: string) => formatIcsUtcDateTime(new Date(instant));
+  const vevents = schedule.assignments.map((assignment) => {
+    const lines = [
+      'BEGIN:VEVENT',
+      contentLine('UID', escapeIcsText(`${assignment.session_id}.${schedule.job_id}@kairos.app`)),
+      contentLine('DTSTAMP', stamp),
+      contentLine('SEQUENCE', String(schedule.version - 1)),
+      contentLine('DTSTART', utc(assignment.start)),
+      contentLine('DTEND', utc(assignment.end)),
+      contentLine(
+        'SUMMARY',
+        escapeIcsText(names.sessions[assignment.session_id] ?? 'Untitled session'),
+      ),
+    ];
+    if (assignment.resource_id !== undefined) {
+      const room = names.rooms[assignment.resource_id] ?? 'Untitled room';
+      lines.push(contentLine('LOCATION', escapeIcsText(room)));
+    }
+    lines.push('TRANSP:OPAQUE', 'STATUS:CONFIRMED', 'END:VEVENT');
+    return lines.join('\r\n');
+  });
+  const lines = [
+    'BEGIN:VCALENDAR',
+    'VERSION:2.0',
+    'PRODID:-//Kairos//Kairos Calendar//EN',
+    'CALSCALE:GREGORIAN',
+    'METHOD:PUBLISH',
+    contentLine('X-WR-CALNAME', escapeIcsText(names.name.trim() || 'Kairos schedule')),
+    ...vevents,
     'END:VCALENDAR',
   ];
   return lines.join('\r\n') + '\r\n';

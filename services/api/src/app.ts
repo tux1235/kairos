@@ -22,8 +22,10 @@ import {
   type GroupStore,
   type NewGroupResource,
   type NewMember,
+  type PublishedSchedule,
   type ScheduleJob,
   type ScheduleJobStore,
+  type ScheduleNames,
   type StoredEvent,
   type UserStore,
 } from '@kairos/db';
@@ -41,6 +43,8 @@ import {
   ICLOUD_CALDAV_URL,
   refreshIcsFeed,
   revokeGoogleToken,
+  scheduleToIcs,
+  type PublishedScheduleIcs,
   exchangeMicrosoftCode,
   getMicrosoftAccount,
   getMicrosoftAuthUrl,
@@ -384,6 +388,44 @@ function validateSubscriptionBody(body: unknown): ValidationResult<{ url: string
     return { ok: false, error: '`name`, when given, must be a non-empty string' };
   }
   return { ok: true, value: { url: b.url, name: b.name?.trim() } };
+}
+
+function isNameMap(value: unknown): value is Record<string, string> {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    !Array.isArray(value) &&
+    Object.values(value).every((name) => typeof name === 'string')
+  );
+}
+
+// #456: which solution, and the names the feed shows — the job itself carries only keys.
+function validatePublishBody(
+  body: unknown,
+): ValidationResult<{ rank: number; names: ScheduleNames }> {
+  if (typeof body !== 'object' || body === null) {
+    return { ok: false, error: 'Body must be an object' };
+  }
+  const b = body as Record<string, unknown>;
+  if (typeof b.rank !== 'number' || !Number.isInteger(b.rank) || b.rank < 1) {
+    return { ok: false, error: '`rank` must be a whole number, at least 1' };
+  }
+  if (!isNameMap(b.sessions)) {
+    return { ok: false, error: '`sessions` must map each session key to its name' };
+  }
+  if (b.rooms !== undefined && !isNameMap(b.rooms)) {
+    return { ok: false, error: '`rooms`, when given, must map each room key to its name' };
+  }
+  if (b.name !== undefined && typeof b.name !== 'string') {
+    return { ok: false, error: '`name`, when given, must be a string' };
+  }
+  return {
+    ok: true,
+    value: {
+      rank: b.rank,
+      names: { name: b.name?.trim() ?? '', sessions: b.sessions, rooms: b.rooms ?? {} },
+    },
+  };
 }
 
 /** The feed's own `X-WR-CALNAME`, else the host it is served from. */
@@ -1518,6 +1560,109 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     }
   });
 
+  // #456: a job's solution published as a subscribable ICS feed (D-3). Publishing again makes
+  // version n+1 behind the same feed; withdrawing it stops the feed, and the next publish has a
+  // new token (`0017`). Only the job's owner sees it here: RLS, and `0017`'s functions, check.
+  app.post<{ Params: { id: string }; Body: unknown }>(
+    '/v1/schedule-jobs/:id/publish',
+    async (request, reply) => {
+      const store = scheduleJobStoreFor(request);
+      if (!store) {
+        return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+      }
+      if (!UUID.test(request.params.id)) return reply.code(404).send(problem('Not found', 404));
+      const body = validatePublishBody(request.body);
+      if (!body.ok) {
+        return reply.code(400).send(problem('Bad request', 400, body.error, 'validation_error'));
+      }
+      try {
+        const job = await store.getJob(request.params.id);
+        if (!job) return reply.code(404).send(problem('Not found', 404));
+        const { rank, names } = body.value;
+        if (!job.solutions.some((solution) => solution.rank === rank)) {
+          return reply
+            .code(400)
+            .send(
+              problem(
+                'Bad request',
+                400,
+                `The job has no solution ranked ${rank}`,
+                'validation_error',
+              ),
+            );
+        }
+        const published = await store.publishSolution(job.id, rank, names);
+        if (!published) return reply.code(404).send(problem('Not found', 404));
+        return reply.code(201).send({ data: toPublicPublished(published) });
+      } catch (err) {
+        return databaseFailure(request, reply, err);
+      }
+    },
+  );
+
+  app.get<{ Params: { id: string } }>('/v1/schedule-jobs/:id/published', async (request, reply) => {
+    const store = scheduleJobStoreFor(request);
+    if (!store) {
+      return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+    }
+    if (!UUID.test(request.params.id)) return reply.code(404).send(problem('Not found', 404));
+    try {
+      if (!(await store.getJob(request.params.id))) {
+        return reply.code(404).send(problem('Not found', 404));
+      }
+      return { data: (await store.listPublished(request.params.id)).map(toPublicPublished) };
+    } catch (err) {
+      return databaseFailure(request, reply, err);
+    }
+  });
+
+  app.delete<{ Params: { id: string } }>('/v1/schedule-jobs/:id/feed', async (request, reply) => {
+    const store = scheduleJobStoreFor(request);
+    if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+    if (!UUID.test(request.params.id)) return reply.code(404).send(problem('Not found', 404));
+    try {
+      if (!(await store.getJob(request.params.id))) {
+        return reply.code(404).send(problem('Not found', 404));
+      }
+      await store.revokeFeed(request.params.id);
+      return reply.code(204).send();
+    } catch (err) {
+      return databaseFailure(request, reply, err);
+    }
+  });
+
+  // The feed itself: public, no account (SSD §9.3: subscribing is never paywalled or gated). It
+  // reads through `0017`'s `published_feed` with the anon key alone, so the token is the only key.
+  app.get<{ Params: { file: string }; Querystring: { version?: string } }>(
+    '/v1/feeds/:file',
+    async (request, reply) => {
+      const token = /^(.+)\.ics$/.exec(request.params.file)?.[1];
+      if (token === undefined) return reply.code(404).send(problem('Not found', 404));
+      const { version } = request.query;
+      if (version !== undefined && !/^[1-9]\d{0,8}$/.test(version)) {
+        return reply
+          .code(400)
+          .send(problem('Bad request', 400, '`version` must be a whole number, at least 1'));
+      }
+      const store =
+        supabaseUrl === undefined || supabaseAnonKey === undefined
+          ? devScheduleJobStore
+          : createSupabaseScheduleJobStore(supabaseUrl, supabaseAnonKey, supabaseAnonKey);
+      try {
+        const feed = await store.readFeed(
+          token,
+          version === undefined ? undefined : Number(version),
+        );
+        if (!feed) return reply.code(404).send(problem('Not found', 404));
+        return reply
+          .type('text/calendar; charset=utf-8')
+          .send(scheduleToIcs(feed as PublishedScheduleIcs));
+      } catch (err) {
+        return databaseFailure(request, reply, err);
+      }
+    },
+  );
+
   // #360: where a job's people and rooms come from. A group is its creator's alone (0014's RLS);
   // an id that is not a group of the caller's is 404 everywhere below.
   app.get('/v1/groups', async (request, reply) => {
@@ -1659,6 +1804,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
  * `MAX_OPTIMIZING_TOTAL_SECONDS` (20 s) plus `ALTERNATIVES` × `ALTERNATIVE_SECONDS` (2 × 10 s)
  * in `services/solver`. `progress` while running is the share of it used, never 1. */
 const EXPECTED_SOLVE_MS = 40_000;
+
+/** A version as `openapi.yaml`'s `PublishedSchedule`: the row, plus where its feed is served. */
+function toPublicPublished(published: PublishedSchedule) {
+  return { ...published, feed_path: `/v1/feeds/${published.ics_feed_token}.ics` };
+}
 
 /** A job as `openapi.yaml`'s `ScheduleJob`: the row, plus `progress`. The solver reports no
  * progress of its own, so it is 0 while queued, 1 once finished, and elapsed time in between. */

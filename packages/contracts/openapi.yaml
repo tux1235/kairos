@@ -26,6 +26,7 @@ tags:
   - name: calendars
   - name: events
   - name: schedule-jobs
+  - name: feeds
   - name: connections
   - name: groups
 
@@ -371,6 +372,132 @@ paths:
                   data: { $ref: '#/components/schemas/ScheduleJobDetail' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /v1/schedule-jobs/{id}/publish:
+    post:
+      tags: [schedule-jobs]
+      operationId: publishScheduleJob
+      summary: Publish one of the job's solutions as its ICS feed (#456, D-3)
+      description: |
+        Makes the solution at `rank` the job's next published version (`published_schedule`,
+        migration `0017`). Version 1 gets a new feed token; publishing again from the same job
+        is version n+1 behind the same feed URL, so subscribers' events move rather than double
+        (SSD §6.6). A withdrawn feed's next publish gets a new token. Versions never change once
+        published. The feed is the whole schedule, every session (decided on #456).
+
+        The job carries only keys, so the names the feed shows travel with the publish:
+        `sessions` and `rooms` map the request's keys to what the coordinator called them. A
+        session or room without one reads "Untitled session" or "Untitled room". People's names
+        are never sent: the feed is public.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PublishInput' }
+      responses:
+        '201':
+          description: Published
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/PublishedSchedule' }
+        '400':
+          description: A malformed body, or a `rank` the job has no solution for
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /v1/schedule-jobs/{id}/published:
+    get:
+      tags: [schedule-jobs]
+      operationId: listPublishedSchedules
+      summary: Every version the job has published, newest first (#456)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/PublishedSchedule' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /v1/schedule-jobs/{id}/feed:
+    delete:
+      tags: [schedule-jobs]
+      operationId: revokeScheduleFeed
+      summary: Withdraw the job's feed (#456)
+      description: |
+        The feed URL stops answering, for every version behind it. The versions stay listed,
+        with `revoked_at` set. Publishing again starts a new feed URL. A job with no live feed
+        answers 204 too.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204':
+          description: Withdrawn
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /v1/feeds/{token}.ics:
+    get:
+      tags: [feeds]
+      operationId: getScheduleFeed
+      summary: A published schedule as an RFC 5545 feed, signed out (#456, D-3)
+      description: |
+        Public: no account and no bearer token (SSD §9.3, subscribing is never gated). The token
+        is the only key. Serves the newest version, or `version`. One VEVENT per session at its
+        UTC instants, its room in LOCATION; each session's UID is the same in every version and
+        SEQUENCE is the version less one, so a calendar app moves an event instead of adding a
+        second. A `webcal://` link is this URL with its scheme swapped.
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+        - name: version
+          in: query
+          required: false
+          schema: { type: integer, minimum: 1 }
+      responses:
+        '200':
+          description: OK
+          content:
+            text/calendar:
+              schema: { type: string }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404':
+          description: No such feed, a withdrawn one, or no such version
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
 
   /v1/schedule-jobs/validate:
@@ -1196,6 +1323,51 @@ components:
               type: array
               items:
                 $ref: 'https://kairos.app/contracts/solver.schema.json#/$defs/Solution'
+
+    PublishInput:
+      type: object
+      required: [rank, sessions]
+      properties:
+        rank:
+          type: integer
+          minimum: 1
+          description: The solution to publish, by its rank among the job's.
+        name:
+          type: string
+          description: The feed's calendar name (X-WR-CALNAME). Blank or absent reads "Kairos schedule".
+        sessions:
+          type: object
+          additionalProperties: { type: string }
+          description: Each session's key in the job's request, to its name (SUMMARY).
+        rooms:
+          type: object
+          additionalProperties: { type: string }
+          description: Each room's key in the job's request, to its name (LOCATION).
+
+    PublishedSchedule:
+      description: |
+        One version of a job's published schedule (`published_schedule`, migration `0017`;
+        #456). Never changes once published, except `revoked_at`.
+      type: object
+      required: [id, job_id, rank, version, ics_feed_token, published_at, revoked_at, feed_path]
+      properties:
+        id: { type: string, format: uuid }
+        job_id: { type: string, format: uuid }
+        rank: { type: integer, minimum: 1, description: The rank of the solution published. }
+        version: { type: integer, minimum: 1 }
+        ics_feed_token:
+          type: string
+          description: The feed's secret. Whoever has it can read the feed; show it only to the owner.
+        published_at: { type: string, format: date-time }
+        revoked_at:
+          type: [string, 'null']
+          format: date-time
+          description: When the feed was withdrawn; the version is then no longer served.
+        feed_path:
+          type: string
+          description: |
+            `/v1/feeds/{ics_feed_token}.ics`, relative to the API's base URL, which the client
+            already knows.
 
     Group:
       description: A school, club or team (`app_group`, migration `0014`; #360).
