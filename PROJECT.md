@@ -39,8 +39,7 @@ four times** (`r442.mjs`; results to compare on #442).
 **P3 closed 2026-09-28 without its soak** (ADR-016). **A duplicate or lost event found in use
 comes ahead of phase work** in its stream — event identity (ADR-009) first.
 
-**Migrations.** Everything through **`0016` (#494, an `owner_id` on `event_exception`,
-`participant` and `sync_conflict`) is applied live** (2026-10-04), with the streams that read it
+**Migrations.** Everything through **`0017` (#456, `published_schedule`) is applied live** (2026-10-04), with the streams that read it
 deployed. A stream change that reads a new column goes **after** its migration. Without corepack:
 from `packages/db`, `npx tsc -p tsconfig.build.json`, then `node dist/migrate-cli.js
 status|apply` with `DATABASE_URL` set. **Contracts:** `solver.schema.json` is at `1.2.0`.
@@ -73,11 +72,11 @@ refresh tokens expire after 7 days. **Reconnect Google on 2026-10-06** (last 202
 
 ## Where each stream stands
 
-| Stream     | Dev | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ---------- | --- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | A   | **P2–P4 done.** P4: the Schedule tab (#362), rules and what they cover (#363, #382), the job's result (#364) and comparing ranks (#434), all passed against Railway; Text Size applies at once (#421, NFR-6); the icon set (#385). Every look went through Impeccable; `DESIGN.md` has "The Schedule tab" and "The job's result". **P5:** #468's link page is built (see Next); the calendar's routes moved into the `app/(app)/` group so the link page sits outside the tab shell (URLs unchanged); **#467's tasks (FR-14) are done**: standalone and an event's, drawn inside the event, device pass passed on both phones 2026-10-04. **#365's publishing is built**, its live check waiting on `0017`. |
-| Platform   | B   | **P5 started:** the `task` table, RLS and sync (#455, `0015`, ADR-022), live 2026-10-03; #494's `0016` live 2026-10-04. **#456's feeds merged (#500, `0017`); `0017` not yet applied live.** P4: schedule jobs (`0013`), groups, rosters and rooms (`0014`), CORS (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                                                                                                                                                                                                                                                                                                      |
-| Scheduling | C   | **P5 started:** availability aggregation (#462) merged: link bitmaps and shared free/busy into `Participant.busy`, on Dev A's slot encoding (agreed on #457). True free time (#464) and task suggestions (#465) merged; conflict radar's detectors (#466) in review. P2–P4: solver `0.7.0`, CP-SAT with all hard and soft types, ranked solutions, the weekly limit (#446), plain-language advice.                                                                                                                                                                                                                                                                                                          |
+| Stream     | Dev | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ---------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Client     | A   | **P2–P4 done.** P4: the Schedule tab (#362), rules and what they cover (#363, #382), the job's result (#364) and comparing ranks (#434), all passed against Railway; Text Size applies at once (#421, NFR-6); the icon set (#385). Every look went through Impeccable; `DESIGN.md` has "The Schedule tab" and "The job's result". **P5:** #468's link page is built (see Next); the calendar's routes moved into the `app/(app)/` group so the link page sits outside the tab shell (URLs unchanged); **#467's tasks (FR-14) are done**: standalone and an event's, drawn inside the event, device pass passed on both phones 2026-10-04. **#365's publishing is built and live** (`0017` applied by the owner 2026-10-04); Google's move of a republished schedule is checked 2026-10-05. |
+| Platform   | B   | **P5 started:** the `task` table, RLS and sync (#455, `0015`, ADR-022), live 2026-10-03; #494's `0016` live 2026-10-04. **#456's feeds merged (#500) and live**: `0017` applied and the API redeployed by the owner, 2026-10-04. P4: schedule jobs (`0013`), groups, rosters and rooms (`0014`), CORS (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                                                                                                                                                                                                                                                                                                                                                 |
+| Scheduling | C   | **P5 started:** availability aggregation (#462) merged: link bitmaps and shared free/busy into `Participant.busy`, on Dev A's slot encoding (agreed on #457). True free time (#464) and task suggestions (#465) merged; conflict radar's detectors (#466) in review. P2–P4: solver `0.7.0`, CP-SAT with all hard and soft types, ranked solutions, the weekly limit (#446), plain-language advice.                                                                                                                                                                                                                                                                                                                                                                                         |
 
 ---
 
@@ -111,21 +110,22 @@ event's record sheet; the empty Tasks tab is unseen on a device.
 2. **#365, publishing: built** (2026-10-04, through Impeccable; `DESIGN.md` "Publishing"). On
    the job's result screen: the footer publishes the rank shown, under a calendar name; a
    Published section has the https link, Copy and Share, the versions, and Withdraw. Another rank
-   is `Publish schedule N instead` (version n+1, same link). No `webcal://` (owner). **Left: the
-   live check** on #365 (Google Calendar "From URL", republish, withdraw), once Dev B applies `0017`
-   and the API is redeployed (the feed routes are 404 on Railway until then). Coming back to a
-   feed after the app closes waits on **#503** (Dev B: the feed's name in the API).
+   is `Publish schedule N instead` (version n+1, same link). No `webcal://` (owner). **Live check
+   (2026-10-04, on #365):** published, subscribed in the owner's Google Calendar ("Kairos #365
+   check"), and schedule 2 republished as version 2 behind the same link. **Owner checks on
+   2026-10-05** that Google moved English to Tue 6 Oct and Physics to Mon 5 Oct with no duplicates
+   (Maths stays Sun 4). Then withdraw (`DELETE /v1/schedule-jobs/69d31649-0130-4a4b-9250-28fcc9edcd38/feed`;
+   the app's tab is gone), confirm the link answers 404, and close #365. Coming back to a feed
+   after the app closes waits on **#503** (Dev B: the feed's name in the API).
 3. **The next iOS build**, for #470's, #491's and #497's iPhone checks (above), and #365 on a
    phone: it adds `expo-clipboard`, **a native module, so an older build crashes on Copy**. Then
    #471 (showing D-4 and D-5, after #464 and #466).
 
 **Platform (Dev B)**
 
-1. **#456, published schedules and versioned ICS feeds: merged** (#500, ADR-023, signed by all
-   three 2026-10-04, relayed by the owner). **Next: apply `0017` live, then redeploy the API** (in
-   that order; the API's new routes read `0017`'s functions). Then #456's manual check: publish
-   rank 1 of the gimnazija job, subscribe in Google Calendar "From URL", republish another rank,
-   events move without duplicates. A feed is the whole schedule; names come with the publish.
+1. **#456, published schedules and versioned ICS feeds: live** (#500, ADR-023; `0017` applied
+   and the API redeployed by the owner, 2026-10-04). Its manual check runs as #365's (above):
+   publish, subscribe and republish passed on Railway; Google's move is checked 2026-10-05.
 2. **Reconnect Google on 2026-10-06** (above).
 3. **#457, availability links** (the exit's first half), then #458 (sharing free/busy), #459
    (invitation emails; picks the email provider) and #460 (notifying subscribers). **New:**
