@@ -871,6 +871,11 @@ native expectations outrank expression.
   file; one letter apart.
 - **`tokens.ts` is binding.** P2 extends it, never re-picks it. Station Time is gone, not paused —
   do not restore its yellow, its red or its squared-off corners.
+- **Alternative looks before the beta (owner, 2026-10-04):** five Impeccable direction comps
+  (Ruled, Overprint, Mosaic, Divider, Native) on Week, Month, the editor and Tasks, previews only,
+  in one gallery: https://claude.ai/artifact/7suV7pWd5rdj3sQuxGi8tz (ask Dev A for access). **New
+  directions are added to that page, never a new one.** Nothing chosen; Tension stays binding
+  until a pick lands with an ADR.
 - Builds run **code-led** (`.impeccable/config.local.json`, per-machine: no image generation here).
   The direction contract at `.impeccable/build/contract.md` is **local only** — copy it into a PR
   description if the team needs it reviewable.

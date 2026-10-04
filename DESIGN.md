@@ -152,6 +152,10 @@ and the dealt tensegrity challenger was chosen over the roll's assignment. Stati
 day and is gone. Its yellow, its station red and its squared-off corners are anti-references, not
 history to restore._
 
+_Alternatives under review (owner, 2026-10-04): five direction comps, previews only, in one
+gallery at https://claude.ai/artifact/7suV7pWd5rdj3sQuxGi8tz. New directions are added there.
+Tension stays the world this file describes until one is chosen, with an ADR._
+
 **Key Characteristics:**
 
 - One hue, two forms — a ground you press and a line you read, never confusable because never the
