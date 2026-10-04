@@ -4,16 +4,18 @@ import { Text } from '../components/Text';
 import { useColour } from '../theme';
 import { MIN_TARGET, radius, spacing, typography } from '../tokens';
 import type { Palette } from '../tokens';
-import { clampToColumn, hitTest, slotStartMinute } from './time-grid-hit';
+import { clampToColumn, hitColumn, slotStartMinute } from './time-grid-hit';
 import { clockFormat } from './clock';
 import { SLOT_MINUTES } from './event-draft';
 import type { GridEvent } from './month-grid';
 import type { GestureResponderEvent, ViewStyle } from 'react-native';
 import { tagged } from './tags';
 import { slackIntervals } from './time-grid';
+import { OVERLAY_ROD, OverlayMark } from './OverlayMark';
 import { TaskChip, TaskCount, tasksSpoken } from './TaskChip';
 import type { GridTask } from './tasks';
 import type { TimeGrid, TimeGridColumn, TimeGridHourRow, TimeGridPlacement } from './time-grid';
+import type { ColumnLanes } from './time-grid-hit';
 
 /**
  * Minutes of local day per dp. One hour is `HOUR_HEIGHT` tall on every column.
@@ -89,6 +91,24 @@ const TODAY_EDGE = 2;
  */
 const MIN_TOUCH_MINUTES = MIN_TARGET / MINUTE_HEIGHT;
 const MIN_BLOCK_MINUTES = MIN_BLOCK_HEIGHT / MINUTE_HEIGHT;
+/**
+ * An overlay's mark (D-3, #470): a rod in its colour, rounded at both ends. The person's own events
+ * are tinted plates with a top edge; an overlay's are rods, so the two are told apart by shape and
+ * never by colour alone (NFR-6). A rod has nothing set on it, which is the one place a calendar
+ * colour may fill a shape (The Borrowed Colour Rule's swatch).
+ */
+const TRACK_ROD = OVERLAY_ROD;
+/** A lane with no room for titles: the rod and a hair either side. */
+const TRACK_LANE = 8;
+/** All the lanes together take at most this share of a column: the person's own keep the most. */
+const TRACKS_SHARE = 0.4;
+/** A lane wide enough to title its rods is at least this wide, and never wider than the next. */
+const TRACK_TITLED_MIN = 56;
+const TRACK_TITLED_MAX = 96;
+/** How far past a lane's edges a touch on open grid is taken as maybe meaning one of its rods. */
+const TRACK_REACH = spacing.sm;
+/** The shortest rod drawn: a five-minute lesson is still a rod, not a dot. */
+const MIN_ROD_HEIGHT = TRACK_ROD * 2;
 
 export interface TimeGridViewProps {
   grid: TimeGrid;
@@ -159,6 +179,7 @@ export function TimeGridView({
   const { fontScale } = useWindowDimensions();
   const lineHeight = typography.caption.lineHeight * fontScale;
   const columns = grid.columns;
+  const lanes = trackLanes(columnWidth, grid.tracks.length);
   const bodyMinutes = Math.max(...columns.map((column) => column.lengthMinutes));
   // A task is a point in time and never takes space on the grid, so every due task goes in the
   // band (#467): a day with only tasks on it still opens the band.
@@ -332,10 +353,11 @@ export function TimeGridView({
                     return;
                   }
 
-                  const hits = hitTest(
+                  const hits = hitColumn(
                     column,
                     minute,
-                    columnWidth > 0 ? point.x / columnWidth : 0,
+                    point.x,
+                    columnLanes(lanes, grid.tracks.length),
                     { minBlockMinutes: MIN_BLOCK_MINUTES, minTouchMinutes: MIN_TOUCH_MINUTES },
                   );
 
@@ -373,28 +395,65 @@ export function TimeGridView({
                   />
                 ) : null}
 
-                {/* The cord: what holds two appointments apart. It is drawn before the blocks
-                    so a member always sits over its own cord ends rather than under them. */}
-                {slackIntervals(column.timed)
-                  .filter((slack) => slack.endMinute - slack.startMinute >= MIN_SLACK_MINUTES)
-                  .map((slack) => (
-                    <SlackCord key={`slack-${slack.startMinute}`} slack={slack} colour={colour} />
-                  ))}
+                {/* The person's own events, in what the lanes leave of the column (#470): an
+                    overlay never narrows them, so a school day of seven lessons beside a week
+                    of meetings costs the meetings a few dp rather than half their width. */}
+                <View style={[styles.own, { right: lanes.lane * grid.tracks.length }]}>
+                  {/* The cord: what holds two appointments apart. It is drawn before the blocks
+                      so a member always sits over its own cord ends rather than under them. It
+                      is the person's own free time, so an overlay's events never break it. */}
+                  {slackIntervals(column.timed)
+                    .filter((slack) => slack.endMinute - slack.startMinute >= MIN_SLACK_MINUTES)
+                    .map((slack) => (
+                      <SlackCord key={`slack-${slack.startMinute}`} slack={slack} colour={colour} />
+                    ))}
 
-                {column.timed.map((placement) => (
-                  <EventBlock
-                    key={placement.event.id}
-                    placement={placement}
-                    clock={clock}
-                    colour={colour}
-                    narrow={columnWidth > 0 && columnWidth < RANGE_MIN_WIDTH}
-                    lineHeight={lineHeight}
-                    onPress={
-                      onSelectEvents === undefined
-                        ? undefined
-                        : () => onSelectEvents([placement.event])
-                    }
-                  />
+                  {column.timed.map((placement) => (
+                    <EventBlock
+                      key={placement.event.id}
+                      placement={placement}
+                      clock={clock}
+                      colour={colour}
+                      narrow={lanes.ownWidth > 0 && lanes.ownWidth < RANGE_MIN_WIDTH}
+                      lineHeight={lineHeight}
+                      onPress={
+                        onSelectEvents === undefined
+                          ? undefined
+                          : () => onSelectEvents([placement.event])
+                      }
+                    />
+                  ))}
+                </View>
+
+                {/* One lane per overlay at the trailing edge, in the same place in every column,
+                    so a track reads down the week as one thing. */}
+                {column.tracks.map((placements, index) => (
+                  <View
+                    key={grid.tracks[index]?.id ?? index}
+                    style={[
+                      styles.lane,
+                      {
+                        width: lanes.lane,
+                        right: lanes.lane * (grid.tracks.length - 1 - index),
+                      },
+                    ]}
+                  >
+                    {placements.map((placement) => (
+                      <TrackRod
+                        key={placement.event.id}
+                        placement={placement}
+                        clock={clock}
+                        colour={colour}
+                        titled={lanes.titled}
+                        lineHeight={lineHeight}
+                        onPress={
+                          onSelectEvents === undefined
+                            ? undefined
+                            : () => onSelectEvents([placement.event])
+                        }
+                      />
+                    ))}
+                  </View>
                 ))}
 
                 {/* The block rules are drawn *after* the events, in their own token: on a
@@ -759,6 +818,118 @@ function EventBlock({ placement, clock, colour, narrow, lineHeight, onPress }: E
   );
 }
 
+/** How a column is shared between the person's own events and the overlays' lanes (#470). */
+export interface TrackLanes {
+  /** What the person's own events have, in dp. 0 until the column has been measured. */
+  ownWidth: number;
+  /** One lane's width, in dp. */
+  lane: number;
+  /** Whether a lane is wide enough to title its rods. */
+  titled: boolean;
+}
+
+/**
+ * The lanes a column of `columnWidth` dp gives `count` overlays.
+ *
+ * All of them together take at most `TRACKS_SHARE` of it. Where that is wide enough for a title —
+ * the day view, with one or two overlays — each lane is titled; anywhere narrower a lane is the
+ * rod and a hair either side, and the day view one press away is where a lesson is read. A column
+ * not yet measured gets untitled lanes, which is what every column but a day's gets anyway.
+ */
+export function trackLanes(columnWidth: number, count: number): TrackLanes {
+  if (count === 0) return { ownWidth: columnWidth, lane: 0, titled: false };
+  const titled = Math.min(TRACK_TITLED_MAX, Math.floor((columnWidth * TRACKS_SHARE) / count));
+  const lane = titled >= TRACK_TITLED_MIN ? titled : TRACK_LANE;
+  return {
+    ownWidth: Math.max(0, columnWidth - lane * count),
+    lane,
+    titled: lane === titled,
+  };
+}
+
+/** The same lanes as the hit test reads them: in dp from the column's leading edge. */
+function columnLanes(lanes: TrackLanes, count: number): ColumnLanes {
+  return {
+    ownWidth: lanes.ownWidth,
+    tracks: Array.from({ length: count }, (_, index) => ({
+      from: lanes.ownWidth + index * lanes.lane,
+      to: lanes.ownWidth + (index + 1) * lanes.lane,
+    })),
+    reach: TRACK_REACH,
+  };
+}
+
+interface TrackRodProps {
+  placement: TimeGridPlacement;
+  clock: Intl.DateTimeFormat;
+  colour: Palette;
+  titled: boolean;
+  /** One caption line at the OS font scale. */
+  lineHeight: number;
+  onPress?: () => void;
+}
+
+/**
+ * One of an overlay's events, in its lane: the rod, and its title beside it where the lane is
+ * wide enough (D-3, #470).
+ *
+ * **A rod, not a plate.** The person's own events are tinted plates with a 3dp top edge; a rod is
+ * rounded at both ends and carries no tint, so mine and theirs differ in shape before they differ
+ * in colour, and in greyscale too (NFR-6). The title sits on the bench beside it in caption ink,
+ * never on the colour. A rod cut by midnight loses its rounding at the cut, as a block loses its
+ * edge.
+ *
+ * It is a button like a block, for the same reason: a touch on the drawn rod can only have meant
+ * it, and a screen reader reaches each lesson by name — the overlay's, then the event's.
+ */
+function TrackRod({ placement, clock, colour, titled, lineHeight, onPress }: TrackRodProps) {
+  const { event, startMinute, endMinute, continuesBefore, continuesAfter } = placement;
+  const height = Math.max(MIN_ROD_HEIGHT, (endMinute - startMinute) * MINUTE_HEIGHT);
+  const width = 100 / placement.columnCount;
+  const range = `${clock.format(new Date(event.startMs))} – ${clock.format(new Date(event.endMs))}`;
+
+  return (
+    <Pressable
+      accessibilityRole={onPress === undefined ? undefined : 'button'}
+      accessibilityLabel={`${event.overlay?.name ?? ''}: ${blockLabel(placement, range)}`}
+      disabled={onPress === undefined}
+      onPress={onPress}
+      testID="track-rod"
+      style={({ pressed }) => [
+        styles.trackSlot,
+        titled ? styles.trackSlotTitled : styles.trackSlotBare,
+        {
+          top: startMinute * MINUTE_HEIGHT,
+          height,
+          left: `${placement.column * width}%`,
+          width: `${width}%`,
+        },
+        // Pressed is a ground behind the rod, the column header's own press: the rod is already
+        // its colour at full strength and has nothing harder to say.
+        pressed && { backgroundColor: colour.surfaceMuted },
+      ]}
+    >
+      <View
+        style={[
+          styles.rod,
+          { backgroundColor: event.colour },
+          continuesBefore && styles.rodOpenTop,
+          continuesAfter && styles.rodOpenBottom,
+        ]}
+      />
+      {titled ? (
+        <Text
+          variant="caption"
+          numberOfLines={Math.max(1, Math.floor(height / lineHeight))}
+          style={styles.trackTitle}
+        >
+          {event.title}
+        </Text>
+      ) : null}
+    </Pressable>
+  );
+}
+
 interface AllDayChipProps {
   event: GridEvent;
   colour: Palette;
@@ -781,22 +952,33 @@ interface AllDayChipProps {
  * band with no room to ask.
  */
 function AllDayChip({ event, colour, onPress }: AllDayChipProps) {
+  const overlay = event.overlay;
+  const name = [event.title, 'all day', tagged(event.tags), tasksSpoken(event.tasks)]
+    .filter(Boolean)
+    .join(', ');
   return (
     <Pressable
       accessibilityRole={onPress === undefined ? undefined : 'button'}
-      accessibilityLabel={[event.title, 'all day', tagged(event.tags), tasksSpoken(event.tasks)]
-        .filter(Boolean)
-        .join(', ')}
+      accessibilityLabel={overlay === undefined ? name : `${overlay.name}: ${name}`}
       disabled={onPress === undefined}
       onPress={onPress}
       style={({ pressed }) => [
         styles.allDayChip,
-        {
-          backgroundColor: tint(event.colour, pressed ? 0.3 : 0.16, colour),
-          borderLeftColor: event.colour,
-        },
+        overlay === undefined
+          ? {
+              backgroundColor: tint(event.colour, pressed ? 0.3 : 0.16, colour),
+              borderLeftColor: event.colour,
+            }
+          : // An overlay's (#470): no tint and a hairline ring, with the overlay's rod in front —
+            // the track's own mark, so a holiday reads as somebody else's day, not a booking.
+            [
+              styles.allDayOverlay,
+              { borderColor: colour.border },
+              pressed && { backgroundColor: colour.surfaceMuted },
+            ],
       ]}
     >
+      {overlay === undefined ? null : <OverlayMark colour={event.colour} />}
       <Text variant="caption" numberOfLines={1} style={styles.allDayTitle}>
         {event.title}
       </Text>
@@ -913,6 +1095,18 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   allDayTitle: { flexShrink: 1 },
+  allDayOverlay: { borderWidth: StyleSheet.hairlineWidth, paddingLeft: spacing.xs / 2 },
+  // The person's own events: the column less its lanes (#470).
+  own: { position: 'absolute', top: 0, bottom: 0, left: 0, pointerEvents: 'box-none' },
+  lane: { position: 'absolute', top: 0, bottom: 0, pointerEvents: 'box-none' },
+  // A rod's slot is its target and its ground when pressed; the rod is drawn inside it.
+  trackSlot: { position: 'absolute', flexDirection: 'row', borderRadius: radius.sm },
+  trackSlotBare: { justifyContent: 'center' },
+  trackSlotTitled: { gap: spacing.xs, paddingLeft: 2 },
+  rod: { width: TRACK_ROD, borderRadius: radius.pill, alignSelf: 'stretch' },
+  rodOpenTop: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
+  rodOpenBottom: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
+  trackTitle: { flexShrink: 1 },
   scrollContent: { flexGrow: 1 },
   body: { flexDirection: 'row' },
   hourLabel: { position: 'absolute', right: spacing.xs },

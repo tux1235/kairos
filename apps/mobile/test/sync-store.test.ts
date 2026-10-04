@@ -884,6 +884,19 @@ describe('the calendars on this device', () => {
     expect(calendars.find((it) => it.id === 'c2')?.feedFailed).toBeUndefined();
   });
 
+  it('reads a subscribed feed as an overlay, and nothing else as one (#470)', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    await db.execute("UPDATE calendar SET source = 'ics' WHERE id = ?", ['c1']);
+    await seedCalendar('c2', '#10B981');
+    await db.execute("UPDATE calendar SET source = 'google' WHERE id = ?", ['c2']);
+    await seedCalendar('c3', '#DB2777');
+
+    const calendars = await readCalendars(db);
+    expect(calendars.find((it) => it.id === 'c1')?.overlay).toBe(true);
+    expect(calendars.find((it) => it.id === 'c2')?.overlay).toBeUndefined();
+    expect(calendars.find((it) => it.id === 'c3')?.overlay).toBeUndefined();
+  });
+
   it('draws every event in the colour its calendar is changed to', async () => {
     await seedCalendar('c1', '#3B82F6');
     await saveSyncedEvent(db, draft(), 'c1', 'Europe/Zagreb');

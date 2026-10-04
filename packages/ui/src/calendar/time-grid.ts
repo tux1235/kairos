@@ -28,6 +28,8 @@ import {
   zonedToInstant,
 } from '@kairos/core';
 import type { GridEvent, WeekStart } from './month-grid';
+import { compareOverlays } from './overlays';
+import type { Overlay } from './overlays';
 import { tasksByDayNumber } from './tasks';
 import type { GridTask } from './tasks';
 
@@ -81,12 +83,24 @@ export interface TimeGridColumn {
    * on the grid. Date-only first, then timed ones by time (`compareGridTasks`).
    */
   tasks: GridTask[];
+  /** The person's own timed events. An overlay's are in `tracks`; its all-day ones in `allDay`. */
   timed: TimeGridPlacement[];
+  /**
+   * Each track's timed events this day (D-3, #470), index for index with `TimeGrid.tracks` — an
+   * empty list where the overlay has nothing today, so a lane keeps its place across the columns.
+   * Laid out against each other within the track only: a lesson never narrows the person's own.
+   */
+  tracks: TimeGridPlacement[][];
 }
 
 export interface TimeGrid {
   timeZone: string;
   columns: TimeGridColumn[];
+  /**
+   * The overlays with a timed event somewhere in these days, in `compareOverlays`' order: one
+   * lane each, in every column. An overlay of only all-day events (the holidays) takes no lane.
+   */
+  tracks: Overlay[];
 }
 
 export interface BuildTimeGridOptions {
@@ -220,12 +234,17 @@ export function buildTimeGrid(options: BuildTimeGridOptions): TimeGrid {
       allDay: [],
       tasks: dueByDay.get(dayNumber) ?? [],
       timed: [],
+      tracks: [],
     };
 
     columns.push(column);
     byDayNumber.set(dayNumber, column);
     dayStart = dayEnd;
   }
+
+  // Each column's track placements by overlay, until the lanes are known.
+  const tracked = new Map<TimeGridColumn, Map<string, TimeGridPlacement[]>>();
+  const overlays = new Map<string, Overlay>();
 
   for (const event of [...events].sort(compareEvents)) {
     const from = localDayNumber(event.startMs, timeZone);
@@ -246,7 +265,7 @@ export function buildTimeGrid(options: BuildTimeGridOptions): TimeGrid {
         continue;
       }
 
-      column.timed.push({
+      const placement: TimeGridPlacement = {
         event,
         startMinute: Math.max(0, (event.startMs - column.startMs) / MS_PER_MINUTE),
         endMinute: Math.min(column.lengthMinutes, (event.endMs - column.startMs) / MS_PER_MINUTE),
@@ -254,13 +273,30 @@ export function buildTimeGrid(options: BuildTimeGridOptions): TimeGrid {
         continuesAfter: event.endMs > column.endMs,
         column: 0,
         columnCount: 1,
-      });
+      };
+
+      if (event.overlay === undefined) {
+        column.timed.push(placement);
+        continue;
+      }
+      overlays.set(event.overlay.id, event.overlay);
+      const byOverlay = tracked.get(column) ?? new Map<string, TimeGridPlacement[]>();
+      tracked.set(column, byOverlay);
+      byOverlay.set(event.overlay.id, [...(byOverlay.get(event.overlay.id) ?? []), placement]);
     }
   }
 
-  for (const column of columns) assignLanes(column.timed);
+  const tracks = [...overlays.values()].sort(compareOverlays);
 
-  return { timeZone, columns };
+  for (const column of columns) {
+    // The person's own all-day events first, then the overlays' — context after commitment.
+    column.allDay.sort((a, b) => Number(a.overlay !== undefined) - Number(b.overlay !== undefined));
+    assignLanes(column.timed);
+    column.tracks = tracks.map((track) => tracked.get(column)?.get(track.id) ?? []);
+    for (const placements of column.tracks) assignLanes(placements);
+  }
+
+  return { timeZone, columns, tracks };
 }
 
 /**

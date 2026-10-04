@@ -11,6 +11,7 @@ import {
   EventPicker,
   Icon,
   MonthView,
+  OverlayBar,
   Text,
   TimeGridView,
   ViewPicker,
@@ -43,7 +44,14 @@ import type {
 import { clashesWith } from '../../src/conflicts';
 import { useHomeTimeZone } from '../../src/home-time-zone';
 import { useSettings } from '../../src/calendar-settings';
-import { NEW_EVENT_COLOUR, shownEvents, useCalendarStore } from '../../src/calendar-store';
+import {
+  NEW_EVENT_COLOUR,
+  overlayToggles,
+  ownEvents,
+  shownEvents,
+  useCalendarStore,
+  withOverlays,
+} from '../../src/calendar-store';
 import { useAccounts } from '../../src/accounts';
 import { calendarAccount, canInvite } from '../../src/calendar-accounts';
 import { useReminders } from '../../src/reminder-scheduler';
@@ -79,10 +87,15 @@ export default function CalendarScreen() {
   const colour = useColour();
   const store = useCalendarStore();
   // Less a hidden calendar's events (FR-13). Every view draws these; the reminders do not filter.
+  // An overlay's are marked as its (D-3, #470), and every view draws those as a track.
   const shown = useMemo(
-    () => shownEvents(store.events, store.calendars),
+    () => withOverlays(shownEvents(store.events, store.calendars), store.calendars),
     [store.events, store.calendars],
   );
+  // The person's own: what a clash is checked against. An overlay is context, not commitment.
+  const own = useMemo(() => ownEvents(shown), [shown]);
+  // The board's row of overlays, shown and hidden alike, so a hidden one can be turned back on.
+  const overlays = useMemo(() => overlayToggles(store.calendars), [store.calendars]);
   // Tasks due on the board's days (#467). Every view but the year draws them — a task does not book
   // time — and the view panel's Done tasks setting decides whether a done one is drawn at all.
   const taskStore = useTaskStore();
@@ -157,8 +170,8 @@ export default function CalendarScreen() {
   // What the draft overlaps (FR-2, #165), against the calendar the board draws — so it follows
   // the times while they are being set rather than only at Save.
   const clashes = useMemo(
-    () => (draft === null ? [] : clashesWith(draft, shown, homeTimeZone)),
-    [draft, shown, homeTimeZone],
+    () => (draft === null ? [] : clashesWith(draft, own, homeTimeZone)),
+    [draft, own, homeTimeZone],
   );
   const scopes =
     opened === null
@@ -223,7 +236,9 @@ export default function CalendarScreen() {
     return buildYearGrid({
       year,
       timeZone: homeTimeZone,
-      events: expanded(dayKey(year, 1, 1), daysInYear(year)),
+      // The person's own only (#470): the year reads how much of a day is spoken for, and an
+      // overlay's lessons are not the person's commitments.
+      events: ownEvents(expanded(dayKey(year, 1, 1), daysInYear(year))),
       weekStartsOn: settings.weekStartsOn,
     });
   }, [anchorKey, shown, settings.weekStartsOn]);
@@ -360,6 +375,13 @@ export default function CalendarScreen() {
             />
           </View>
         </View>
+
+        {/* The overlays, shown or hidden in place (#470): the same setting as Settings' switch.
+            Absent when there are none. */}
+        <OverlayBar
+          overlays={overlays}
+          onToggle={(id, next) => store.updateCalendar(id, { visible: next })}
+        />
       </View>
 
       {view === 'month' ? (
@@ -378,6 +400,10 @@ export default function CalendarScreen() {
           onSelect={openEvent}
           onSelectTask={openTask}
           onToggleTask={(task) => taskStore.setDone(task.id, !task.done)}
+          onSelectDay={(key) => {
+            setAnchorKey(key);
+            setView('day');
+          }}
         />
       ) : view === 'year' ? (
         <YearView grid={yearGrid} todayKey={todayKey} onSelectMonth={openMonth} />

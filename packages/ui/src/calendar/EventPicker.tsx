@@ -5,6 +5,7 @@ import { Text } from '../components/Text';
 import { useColour } from '../theme';
 import { MIN_TARGET, radius, spacing } from '../tokens';
 import type { GridEvent } from './month-grid';
+import { OverlayMark } from './OverlayMark';
 
 export interface EventPickerProps {
   /** Two or more events whose touch targets overlapped. Empty or one closes the sheet. */
@@ -52,7 +53,7 @@ export function EventPicker({
         <Pressable
           key={event.id}
           accessibilityRole="button"
-          accessibilityLabel={`${event.title}, ${clock.format(new Date(event.startMs))} to ${clock.format(new Date(event.endMs))}`}
+          accessibilityLabel={`${named(event)}, ${clock.format(new Date(event.startMs))} to ${clock.format(new Date(event.endMs))}`}
           onPress={() => onSelect(event)}
           style={({ pressed }) => [
             styles.row,
@@ -61,18 +62,28 @@ export function EventPicker({
           ]}
         >
           {/* The same 3dp edge the block carries on the board, so the row and the thing it
-              refers to are recognisably the same object. */}
-          <View style={[styles.edge, { backgroundColor: event.colour }]} />
+              refers to are recognisably the same object — and an overlay's rod for a lesson in
+              its lane (#470), which is the touch this sheet most often has to settle. */}
+          {event.overlay === undefined ? (
+            <View style={[styles.edge, { backgroundColor: event.colour }]} />
+          ) : (
+            <OverlayMark colour={event.colour} />
+          )}
           <Text variant="body" numeric tone="muted" numberOfLines={1} style={styles.time}>
             {clock.format(new Date(event.startMs))}
           </Text>
           <Text variant="body" numberOfLines={1} style={styles.title}>
-            {event.title}
+            {named(event)}
           </Text>
         </Pressable>
       ))}
     </Sheet>
   );
+}
+
+/** An overlay's event is named with its overlay first, so mine and theirs part in words (#470). */
+function named(event: GridEvent): string {
+  return event.overlay === undefined ? event.title : `${event.overlay.name}: ${event.title}`;
 }
 
 const styles = StyleSheet.create({

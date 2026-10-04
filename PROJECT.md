@@ -85,12 +85,16 @@ refresh tokens expire after 7 days. **Reconnect Google on 2026-10-06** (last 202
 
 **Client (Dev A)** — every look through Impeccable, `shape` first (CLAUDE.md §5).
 
-**The first two wait on Dev B** (#457, #456); **#470 can start now**, on subscribed feeds
-(#160), with followed schedules after #456. Done 2026-10-04: **#491** (through Impeccable): tab
-labels in sentence case, capped together so none is cut; `MIN_TARGET` (44 iOS/web, 48 Android)
-for every target. Checked on the emulator; **awaits the next iOS build** for the iPhone. From
-#467, not built: tasks on a read-only event's record sheet; the empty Tasks tab is unseen on a
-device.
+**The first two wait on Dev B** (#457, #456). **#470 is built** (2026-10-04, through Impeccable;
+`DESIGN.md` "Overlays"): a subscribed feed is an overlay, drawn as rods in its own lane on the
+week and day, one summary line per day in month and agenda, shown or hidden from a row of chips
+on the board, and left out of the editor's clashes and the year. Asked on #470: Dev B to agree an
+overlay is an `ics` calendar (no contract), Dev B and Dev C to keep overlays out of D-4, D-5 and
+shared free/busy. **Left:** the emulator check of the lanes, blocked by **#494** (an account over
+1000 events stops syncing; Dev A is fixing it with Dev B's sign-off); then the iPhone. A test feed
+is a secret gist (`tux1235/8b1c9019…`, `gimnazija.ics`). Done 2026-10-04: **#491**, tab labels
+and `MIN_TARGET`; **awaits the next iOS build**. From #467, not built: tasks on a read-only
+event's record sheet; the empty Tasks tab is unseen on a device.
 
 1. **#468, the account-free availability grid** (D-2, the exit's first half: under 60 s on a
    phone, timed). **Built against #457's proposed contract** (shaped through Impeccable;
@@ -101,11 +105,14 @@ device.
    collecting responses in the Schedule tab. #383 (preferred times) follows from the same
    responses, and **#489** (optional people and who can't come, #463's client side) after #463.
 2. **#365, publishing** (ADR-018), on #456's feed — the exit's second half.
-3. **#470, schedule overlays** (D-3), then #471 (showing D-4 and D-5, after #464 and #466).
+3. **#494, then #470's emulator check** (above), then #471 (showing D-4 and D-5, after #464 and
+   #466).
 
 **Platform (Dev B)**
 
-1. **Reconnect Google on 2026-10-06** (above). **#455 is live** (the owner applied `0015`); its
+1. **#494: sync stops for an account over 1000 events** (`PSYNC_S2305`, found 2026-10-04 on
+   the owner's account after subscribing to a feed). Dev A is building the fix (owner's call);
+   **Dev B to review and sign the migration.** **Reconnect Google on 2026-10-06** (above). **#455 is live** (the owner applied `0015`); its
    two-device check passed on #467's pass (2026-10-04: ticked offline on one, done on the other);
    #455 can close.
 2. **#456, published schedules and versioned ICS feeds** (unblocks #365; the exit's second

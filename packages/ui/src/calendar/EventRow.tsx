@@ -2,6 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
 import { MIN_TARGET, spacing } from '../tokens';
+import { OverlayMark } from './OverlayMark';
 import type { SearchableEvent } from './search';
 import { tagged } from './tags';
 
@@ -47,19 +48,35 @@ export function EventRow({ event, day, time, onPress }: EventRowProps) {
   const place = event.location?.trim() ?? '';
   const tags = event.tags ?? [];
   // Where and what it is filed under share the muted line: both describe the event rather than
-  // time it, and a second caption line would make a list of short rows twice as tall (FR-13).
-  const detail = [place, tags.join(', ')].filter(Boolean).join(' · ');
+  // time it, and a second caption line would make a list of short rows twice as tall (FR-13). An
+  // overlay's event names the overlay first (#470): whose schedule it is, in words (NFR-6).
+  const overlay = event.overlay?.name ?? '';
+  const detail = [overlay, place, tags.join(', ')].filter(Boolean).join(' · ');
 
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[event.title, day, time, place, tagged(tags)].filter(Boolean).join(', ')}
+      accessibilityLabel={[
+        overlay === '' ? event.title : `${overlay}: ${event.title}`,
+        day,
+        time,
+        place,
+        tagged(tags),
+      ]
+        .filter(Boolean)
+        .join(', ')}
       onPress={onPress}
       style={[styles.row, { borderBottomColor: colour.border }]}
     >
       {({ pressed }) => (
         <>
-          <View style={[styles.edge, { backgroundColor: event.colour }]} />
+          {/* An overlay's event leads with the overlay's rod, the person's own with the square
+              edge: two shapes, so mine and theirs part before their colours do (#470). */}
+          {event.overlay === undefined ? (
+            <View style={[styles.edge, { backgroundColor: event.colour }]} />
+          ) : (
+            <OverlayMark colour={event.colour} />
+          )}
           <View style={styles.text}>
             <Text variant="body" numberOfLines={1}>
               {event.title}

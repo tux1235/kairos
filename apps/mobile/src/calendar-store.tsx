@@ -8,7 +8,8 @@
  */
 import { createContext, useContext } from 'react';
 import type { ReactNode } from 'react';
-import type { EventDraft, GridEvent, Invitee } from '@kairos/ui';
+import { compareOverlays } from '@kairos/ui';
+import type { EventDraft, GridEvent, Invitee, OverlayToggle } from '@kairos/ui';
 import { useCalendarEvents } from './calendar-events';
 
 /**
@@ -100,6 +101,11 @@ export interface Calendar {
    * keeps the feed's last good events, so the calendar still draws; this says they may be stale.
    */
   feedFailed?: true;
+  /**
+   * Present, and true, when it is an overlay (D-3, #470): a subscribed feed, which is somebody
+   * else's schedule — drawn as a track beside the person's own events, never a clash or busy time.
+   */
+  overlay?: true;
 }
 
 /**
@@ -114,6 +120,46 @@ export function shownEvents(events: StoredEvent[], calendars: readonly Calendar[
   const hidden = new Set(calendars.filter((it) => !it.visible).map((it) => it.id));
   if (hidden.size === 0) return events;
   return events.filter((event) => event.calendarId === undefined || !hidden.has(event.calendarId));
+}
+
+/**
+ * The events with each overlay's marked as its (D-3, #470), for the views to draw as tracks.
+ *
+ * An event whose calendar has not replicated yet stays the person's own, as it stays drawn. The
+ * same array comes back when there are no overlays, so a memo over it holds.
+ */
+export function withOverlays(events: StoredEvent[], calendars: readonly Calendar[]): StoredEvent[] {
+  const overlays = new Map(
+    calendars
+      .filter((it) => it.overlay)
+      .map((it) => [it.id, { id: it.id, name: it.name, colour: it.colour }]),
+  );
+  if (overlays.size === 0) return events;
+  return events.map((event) => {
+    const overlay = event.calendarId === undefined ? undefined : overlays.get(event.calendarId);
+    return overlay === undefined ? event : { ...event, overlay };
+  });
+}
+
+/** The person's own events: less every overlay's, which are context and never a clash (#470). */
+export function ownEvents(events: StoredEvent[]): StoredEvent[] {
+  return events.some((event) => event.overlay !== undefined)
+    ? events.filter((event) => event.overlay === undefined)
+    : events;
+}
+
+/** The board's row of overlays (#470): every one, shown or hidden, in the lanes' order. */
+export function overlayToggles(calendars: readonly Calendar[]): OverlayToggle[] {
+  return calendars
+    .filter((it) => it.overlay)
+    .map((it) => ({
+      id: it.id,
+      name: it.name,
+      colour: it.colour,
+      shown: it.visible,
+      ...(it.feedFailed ? { failed: true } : {}),
+    }))
+    .sort(compareOverlays);
 }
 
 /**

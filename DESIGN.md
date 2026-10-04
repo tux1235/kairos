@@ -230,7 +230,7 @@ never trusted as a fill. A block states its calendar's colour at its top edge at
 3dp, and nowhere else; the label sits on `colour.text`. An arbitrary hue cannot promise 4.5:1 for
 its label, and a board of filled blocks would put a dozen competing hues beside the one blue that
 means something. The one place a calendar colour fills a shape is a **swatch**, because nothing is
-set on it. The colours themselves are a fixed palette (`calendarColours`, owner 2026-09-16): ten
+set on it — and an overlay's **rod** is a swatch drawn long (#470). The colours themselves are a fixed palette (`calendarColours`, owner 2026-09-16): ten
 named hues, each holding 3:1 as a mark on both benches from one value, which is why there is no
 yellow — a yellow dark enough for the day bench is `Gold`. `Blue` is `0001`'s default.
 
@@ -1481,6 +1481,60 @@ commitment that has slipped, the nearest thing a list of tasks has to a failure.
 amplified — the word carries it as well as the ink (NFR-6), the rows under it keep ordinary ink,
 and nothing is filled. No other part of a task takes red: on the board an overdue task is only a
 task on a past day.
+
+### Overlays (#470)
+
+D-3's schedule overlays, shaped through Impeccable with the owner (2026-10-04). Somebody else's
+schedule laid over the person's own week — a school timetable, a rota, the holidays — and the
+idea every choice follows from is that **an overlay is context, not commitment.** No new world:
+the Tension world drawing a second structure standing beside the first.
+
+**An overlay is a subscribed feed** (a calendar with `source = 'ics'`): read-only, its own colour
+from the palette, shown or hidden with the calendar's own `visible`. Nothing new is stored.
+
+**Its mark is the rod**: a 4dp bar in the overlay's colour, rounded at both ends, untinted. The
+person's own events lead with a square 3dp edge or a tinted plate; an overlay leads with the
+rod — on the board, in a month cell, in the agenda, in search, in the picker and on the board's
+row. Mine and theirs differ in **shape** before they differ in colour, so the difference holds in
+greyscale (NFR-6), and every place an overlay is named it is named **in words** too:
+`Gimnazija: Maths`. The rod is The Borrowed Colour Rule's swatch drawn long — nothing is ever set
+on it.
+
+- **The board: a lane each, at the trailing edge of every day column**, in the same place all
+  week so a track reads down the days as one thing. The person's own events lay out in what the
+  lanes leave, so a school's seven lessons never narrow their meetings, and the cord between their
+  appointments is still only their own free time. All the lanes together take at most 40% of a
+  column; where that gives a lane 56dp or more (the day view, one or two overlays) each rod has its
+  title beside it in caption ink, on the bench. Anywhere narrower a lane is 8dp — the rod and a
+  hair either side — and the day view one press away is where a lesson is read. An overlay with no
+  timed event that week takes no lane.
+- **A rod is a button**, like a block. A touch on open grid within 8dp of a lane may have meant
+  one of its rods; where it is also near one of the person's own events, the picker asks (The
+  Ask, Don't Guess Rule), naming the overlay first. Pressed is a ground behind the rod, the column
+  header's press: the rod is already its colour at full strength. A rod cut by midnight loses its
+  rounding at the cut, as a block loses its edge.
+- **All-day overlay events** (holidays) stay in the band, after the person's own: untinted, a
+  hairline ring, the rod in front.
+- **A month cell and an agenda day summarise each overlay once**, after the person's own: the
+  event's title where it has one thing that day (`Christmas Day`), its name and count where it
+  has several (`Gimnazija 7`). A school feed listed lesson by lesson would push every weekday's own
+  bookings behind `+N more`. In a cell the count never yields to the name. An agenda row with
+  several opens the day; with one, the event. The agenda head counts everything under it.
+- **The year leaves overlays out**, because it reads how much of a day is spoken for. **Search
+  finds them**, the muted line naming the overlay first (`Gimnazija · Room 12`).
+
+**The board's row of overlays** sits under the control row, inside the header's rule, and is
+**absent when there are none**. One chip each: the rod and the name in `label`. **Shown** is the
+rod filled and the name in ink on `surface`; **hidden** is the rod as a ring and the name muted on
+`surfaceMuted` — slack, a member carrying nothing. A reader hears a switch, `Show Gimnazija`, the
+Settings switch's own words, because it is the same setting. It **wraps, never scrolls**: an
+overlay scrolled out of sight is one nobody can find to turn back on. Targets are the floor tall,
+the pill drawn smaller, and wrapped lines touch without overlapping. A feed whose last refresh
+failed says `Didn’t refresh` on its chip.
+
+**Not the person's busy time.** The editor's clash warning leaves overlays out; true free time
+(D-4), the conflict radar (D-5) and shared free/busy are asked to do the same (#470, Dev B and
+Dev C).
 
 ### The Schedule tab (#362)
 
