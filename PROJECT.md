@@ -93,7 +93,9 @@ overlay is an `ics` calendar (no contract), Dev B and Dev C to keep overlays out
 shared free/busy. **Left:** the emulator check of the lanes, blocked by **#494** (an account over
 1000 events stopped syncing; fixed in #496); then the iPhone. A test feed
 is a secret gist (`tux1235/8b1c9019…`, `gimnazija.ics`). Done 2026-10-04: **#491**, tab labels
-and `MIN_TARGET`; **awaits the next iOS build**. From #467, not built: tasks on a read-only
+and `MIN_TARGET`, and **#497**, an event's tasks marked on a one-line block (found on the
+iPhone: a 30-minute event at a larger text size drew them nowhere; `DESIGN.md` Tasks); both
+**await the next iOS build**. From #467, not built: tasks on a read-only
 event's record sheet; the empty Tasks tab is unseen on a device.
 
 1. **#468, the account-free availability grid** (D-2, the exit's first half: under 60 s on a

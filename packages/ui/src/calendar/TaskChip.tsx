@@ -78,6 +78,8 @@ export function TaskChip({ task, time, showTime = true, onPress }: TaskChipProps
 
 export interface TaskCountProps {
   tasks: readonly GridTask[];
+  /** The square alone, open or ticked: the end of a narrow block's only line (#497). */
+  markOnly?: boolean;
 }
 
 /**
@@ -85,12 +87,12 @@ export interface TaskCountProps {
  * open. All of them done is the ticked square on its own. Drawn, never a target — the event around
  * it is — and never spoken here: the event's own name says its tasks.
  */
-export function TaskCount({ tasks }: TaskCountProps) {
+export function TaskCount({ tasks, markOnly = false }: TaskCountProps) {
   const open = tasks.filter((task) => !task.done).length;
   return (
     <View style={styles.line}>
       <ChoiceMark kind="many" chosen={open === 0} small />
-      {open === 0 ? null : (
+      {open === 0 || markOnly ? null : (
         <Text variant="caption" numeric numberOfLines={1} style={styles.title}>
           {String(open)}
         </Text>
