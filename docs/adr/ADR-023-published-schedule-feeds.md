@@ -1,7 +1,6 @@
 # ADR-023 — A published schedule: one feed per job, named at publish time
 
-- **Status:** Proposed — Dev B, 2026-10-04. Needs Dev A's and Dev C's signatures on #456
-  (`0017` and `openapi.yaml` are frozen surfaces, CLAUDE.md §2).
+- **Status:** Accepted — signed by Dev A, Dev B and Dev C on 2026-10-04 (relayed by the owner)
 - **Date:** 2026-10-04
 - **Deciders:** Dev A, Dev B, Dev C
 - **Related:** SSD §5.2 (D-3), §6.4, §6.6, §9.3, §10 (P5), ADR-018, issues #456, #365

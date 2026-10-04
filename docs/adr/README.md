@@ -30,7 +30,7 @@ part of the record.
 | [020](ADR-020-p4-exit-on-public-data.md)         | P4's exit is judged on a school from public data      | Accepted |
 | [021](ADR-021-link-pages-are-expo-web-routes.md) | Public link pages are routes in the Expo web target   | Accepted |
 | [022](ADR-022-task-fields-and-event-link.md)     | A task's fields, and a task on one occurrence         | Accepted |
-| [023](ADR-023-published-schedule-feeds.md)       | A published schedule: one feed per job, named         | Proposed |
+| [023](ADR-023-published-schedule-feeds.md)       | A published schedule: one feed per job, named         | Accepted |
 
 ## Writing one
 
