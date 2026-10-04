@@ -4,6 +4,9 @@ import { Text } from '../components/Text';
 import { useColour } from '../theme';
 import { radius, spacing, typography } from '../tokens';
 import { isoWeekNumber, mondayIndex } from './month-grid';
+import { OverlayMark } from './OverlayMark';
+import { overlayDayLabel, overlayDayTitle } from './overlays';
+import type { OverlayDay } from './overlays';
 import { TaskChip } from './TaskChip';
 import type { MonthDayCell, MonthGrid } from './month-grid';
 
@@ -175,12 +178,15 @@ function DayCell({ day, isToday, maxEvents, onPress }: DayCellProps) {
   const compact = Number.isFinite(maxEvents);
   // Events first in a cell (owner, 2026-10-03, #467): a booking is what a month is read for, and a
   // day with three things due must not push its bookings behind the `+N more`. Tasks count like
-  // events. Open tasks before done ones, so a scarce line goes to what is still to do.
+  // events. Open tasks before done ones, so a scarce line goes to what is still to do. An overlay
+  // is one line however much it holds that day, and comes last (#470): it is somebody else's
+  // schedule, and a school's seven lessons must not push the person's own day behind `+N more`.
   const items = [
     ...day.events.map((event) => ({ kind: 'event' as const, event })),
     ...[...day.tasks.filter((task) => !task.done), ...day.tasks.filter((task) => task.done)].map(
       (task) => ({ kind: 'task' as const, task }),
     ),
+    ...day.overlays.map((overlay) => ({ kind: 'overlay' as const, overlay })),
   ];
   const lineHeight = typography.caption.lineHeight * fontScale + LINE_GAP;
   const lines =
@@ -235,6 +241,8 @@ function DayCell({ day, isToday, maxEvents, onPress }: DayCellProps) {
             {shown.map((item) =>
               item.kind === 'task' ? (
                 <TaskChip key={'t' + item.task.id} task={item.task} />
+              ) : item.kind === 'overlay' ? (
+                <OverlayLine key={'o' + item.overlay.overlay.id} day={item.overlay} />
               ) : (
                 <View
                   key={'e' + item.event.id}
@@ -265,12 +273,38 @@ function DayCell({ day, isToday, maxEvents, onPress }: DayCellProps) {
   );
 }
 
+/**
+ * One overlay's day in a cell (#470): its rod, then the event's title where it has one thing that
+ * day and the overlay's name and count where it has several — `Christmas Day`, `Gimnazija 7`.
+ *
+ * The count never yields to the name: a cell is a seventh of the screen, and `Gimn… 7` still says
+ * how much of the day the school holds, where `Gimnazija…` would say nothing.
+ */
+function OverlayLine({ day }: { day: OverlayDay }) {
+  const count = day.events.length;
+  return (
+    <View style={styles.overlay}>
+      <OverlayMark colour={day.overlay.colour} />
+      <Text variant="caption" numberOfLines={1} style={styles.chipLabel}>
+        {overlayDayTitle(day)}
+      </Text>
+      {count > 1 ? (
+        <Text variant="caption" tone="muted" numeric numberOfLines={1} style={styles.overlayCount}>
+          {String(count)}
+        </Text>
+      ) : null}
+    </View>
+  );
+}
+
 function cellLabel(day: MonthDayCell, isToday: boolean): string {
   const count = day.events.length;
   const events = count === 1 ? '1 event' : count + ' events';
   const due = day.tasks.length;
   const tasks = due === 0 ? null : due === 1 ? '1 task' : due + ' tasks';
-  return [day.key, isToday ? 'today' : null, events, tasks].filter(Boolean).join(', ');
+  return [day.key, isToday ? 'today' : null, events, tasks, ...day.overlays.map(overlayDayLabel)]
+    .filter(Boolean)
+    .join(', ');
 }
 
 /** Short weekday names in the viewer's locale, rotated to the configured week start. */
@@ -362,4 +396,7 @@ const styles = StyleSheet.create({
   // the same edge the time grid puts on the top of a block, turned for a list.
   chip: { borderLeftWidth: 3, paddingLeft: spacing.xs / 2, borderRadius: 1 },
   chipLabel: { flexShrink: 1, lineHeight: typography.caption.lineHeight },
+  // The rod stands where an event's edge does, one step clear of the words (#470).
+  overlay: { flexDirection: 'row', alignItems: 'center', gap: spacing.xs / 2 },
+  overlayCount: { flexShrink: 0, lineHeight: typography.caption.lineHeight },
 });

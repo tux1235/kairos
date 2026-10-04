@@ -1,10 +1,13 @@
 import { useMemo } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
-import { spacing } from '../tokens';
+import { MIN_TARGET, spacing } from '../tokens';
 import { clockFormat } from './clock';
 import { EventRow } from './EventRow';
+import { OverlayMark } from './OverlayMark';
+import { overlayDayLabel, overlayDayTitle } from './overlays';
+import type { OverlayDay } from './overlays';
 import { TaskRow } from './TaskRow';
 import type { AgendaDay } from './agenda';
 import type { SearchableEvent } from './search';
@@ -23,6 +26,11 @@ export interface AgendaViewProps {
   onSelectTask?: (task: GridTask) => void;
   /** A task's checkbox was pressed: tick it done, or open it again. */
   onToggleTask?: (task: GridTask) => void;
+  /**
+   * An overlay's row holding several events was pressed (#470): open that day, where its lane
+   * names each one. A row holding one event opens it, through `onSelect`.
+   */
+  onSelectDay?: (key: string) => void;
 }
 
 /**
@@ -61,6 +69,7 @@ export function AgendaView({
   onSelect,
   onSelectTask,
   onToggleTask,
+  onSelectDay,
 }: AgendaViewProps) {
   const colour = useColour();
   // The events' own zone is the viewer's, and `EventRow` reads instants — so the clock is zoned
@@ -110,7 +119,11 @@ export function AgendaView({
               {headLabel.format(utcDate(day))}
             </Text>
             <Text variant="label" tone="muted" numeric>
-              {String(day.tasks.length + day.events.length)}
+              {String(
+                day.tasks.length +
+                  day.events.length +
+                  day.overlays.reduce((sum, overlay) => sum + overlay.events.length, 0),
+              )}
             </Text>
           </View>
 
@@ -147,9 +160,84 @@ export function AgendaView({
               )}
             </View>
           ))}
+
+          {/* After the person's own (#470): one row per overlay, however much it holds today. */}
+          {day.overlays.map((overlay) => (
+            <OverlayRow
+              key={overlay.overlay.id}
+              day={overlay}
+              clock={clock}
+              onPress={() => {
+                const only = overlay.events.length === 1 ? overlay.events[0] : undefined;
+                if (only !== undefined) onSelect(only);
+                else onSelectDay?.(day.key);
+              }}
+            />
+          ))}
         </View>
       ))}
     </ScrollView>
+  );
+}
+
+interface OverlayRowProps {
+  day: OverlayDay<SearchableEvent>;
+  clock: Intl.DateTimeFormat;
+  onPress: () => void;
+}
+
+/**
+ * One overlay's day as a row (#470): the overlay's rod where an event row has its square edge,
+ * then what it holds, then when.
+ *
+ * One event reads as itself — `Christmas Day`, with `Holidays` under it — and opens as itself.
+ * Several read as the overlay — `Gimnazija`, `7 events`, `08:00 – 14:10` — and open the day, where
+ * each has a place in the lane: seven lessons listed under every weekday would bury the person's
+ * own few rows, which is the agenda failing at the one question it answers.
+ *
+ * The muted line always says the overlay or the count in words, so a row that is somebody else's
+ * schedule says so without its colour (NFR-6). Pressed is the event row's own 2dp rule.
+ */
+function OverlayRow({ day, clock, onPress }: OverlayRowProps) {
+  const colour = useColour();
+  const many = day.events.length > 1;
+  const timed = day.events.filter((event) => !event.allDay);
+  const time =
+    timed.length === 0
+      ? 'All-day'
+      : many
+        ? `${clock.format(new Date(Math.min(...timed.map((it) => it.startMs))))} – ${clock.format(
+            new Date(Math.max(...timed.map((it) => it.endMs))),
+          )}`
+        : clock.format(new Date((timed[0] as SearchableEvent).startMs));
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${overlayDayLabel(day)}, ${time}`}
+      onPress={onPress}
+      style={[styles.overlayRow, { borderBottomColor: colour.border }]}
+    >
+      {({ pressed }) => (
+        <>
+          <OverlayMark colour={day.overlay.colour} />
+          <View style={styles.overlayText}>
+            <Text variant="body" numberOfLines={1}>
+              {overlayDayTitle(day)}
+            </Text>
+            <Text variant="caption" tone="muted" numberOfLines={1}>
+              {many ? `${day.events.length} events` : day.overlay.name}
+            </Text>
+          </View>
+          <Text variant="body" numeric numberOfLines={1} style={styles.overlayTime}>
+            {time}
+          </Text>
+          {pressed ? (
+            <View style={[styles.overlayPressed, { borderColor: colour.borderStrong }]} />
+          ) : null}
+        </>
+      )}
+    </Pressable>
   );
 }
 
@@ -175,4 +263,24 @@ const styles = StyleSheet.create({
   // One step in from the event's row, so its tasks hang from it.
   eventTasks: { paddingLeft: spacing.md },
   empty: { padding: spacing.md, paddingTop: spacing.xl, gap: spacing.xs },
+  // `EventRow`'s measure, so an overlay's row sits in the list as one of its rows.
+  overlayRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    borderBottomWidth: 1,
+    paddingVertical: spacing.sm,
+    minHeight: MIN_TARGET,
+  },
+  overlayText: { flex: 1, gap: 2 },
+  overlayTime: { flexShrink: 0 },
+  overlayPressed: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    borderWidth: 2,
+    pointerEvents: 'none',
+  },
 });

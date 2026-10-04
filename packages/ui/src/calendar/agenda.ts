@@ -17,6 +17,8 @@
 import { civilAt, civilDayNumber, civilKey, localDayNumber } from '@kairos/core';
 import { compareGridEvents } from './month-grid';
 import type { GridEvent } from './month-grid';
+import { splitOverlays } from './overlays';
+import type { OverlayDay } from './overlays';
 import { tasksByDayNumber } from './tasks';
 import type { GridTask } from './tasks';
 
@@ -30,10 +32,18 @@ export interface AgendaDay<T extends GridEvent = GridEvent, K extends GridTask =
   day: number;
   /** 0 = Sunday … 6 = Saturday. */
   weekday: number;
-  /** All-day first, then by start — the month grid's order, because it is the same question. */
+  /**
+   * The person's own, all-day first, then by start — the month grid's order, because it is the
+   * same question. An overlay's events are in `overlays`.
+   */
   events: T[];
   /** Tasks due this day (#467), listed before its events, in `compareGridTasks`' order. */
   tasks: K[];
+  /**
+   * Each overlay's events this day (#470), one summary per overlay, after the person's own. A
+   * day with only an overlay on it has something on it, so it is drawn.
+   */
+  overlays: OverlayDay<T>[];
 }
 
 export interface BuildAgendaOptions<T extends GridEvent, K extends GridTask = GridTask> {
@@ -93,14 +103,18 @@ export function buildAgenda<T extends GridEvent, K extends GridTask = GridTask>(
     if (bucket === undefined && due === undefined) continue;
 
     const civil = civilAt(dayNumber);
+    const { own, overlays } = splitOverlays(
+      bucket === undefined ? [] : bucket.sort(compareGridEvents),
+    );
     days.push({
       key: civilKey(civil.year, civil.month, civil.day),
       year: civil.year,
       month: civil.month,
       day: civil.day,
       weekday: civil.weekday,
-      events: bucket === undefined ? [] : bucket.sort(compareGridEvents),
+      events: own,
       tasks: due ?? [],
+      overlays,
     });
   }
 

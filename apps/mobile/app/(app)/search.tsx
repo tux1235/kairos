@@ -7,7 +7,13 @@ import { useAccounts } from '../../src/accounts';
 import { canInvite } from '../../src/calendar-accounts';
 import { clashesWith } from '../../src/conflicts';
 import { useHomeTimeZone } from '../../src/home-time-zone';
-import { NEW_EVENT_COLOUR, shownEvents, useCalendarStore } from '../../src/calendar-store';
+import {
+  NEW_EVENT_COLOUR,
+  ownEvents,
+  shownEvents,
+  useCalendarStore,
+  withOverlays,
+} from '../../src/calendar-store';
 import { useSettings } from '../../src/calendar-settings';
 import { useReminders } from '../../src/reminder-scheduler';
 import {
@@ -78,10 +84,13 @@ export default function SearchScreen() {
   const now = useMemo(() => Date.now(), []);
   // The board's list: less a hidden calendar's events (FR-13), which search and the clash strip
   // both read — an event the views do not draw is not one to name in either.
+  // An overlay's events are found too, each naming its overlay (#470); a clash is only ever
+  // with the person's own.
   const shown = useMemo(
-    () => shownEvents(store.events, store.calendars),
+    () => withOverlays(shownEvents(store.events, store.calendars), store.calendars),
     [store.events, store.calendars],
   );
+  const own = useMemo(() => ownEvents(shown), [shown]);
 
   // A repeating event is one result, listed at its next occurrence (FR-5) — its first may be
   // years gone, and every occurrence as a row of its own would bury everything else.
@@ -99,8 +108,8 @@ export default function SearchScreen() {
   // What the draft overlaps (FR-2, #165), against the calendar the board draws — so it follows
   // the times while they are being set rather than only at Save.
   const clashes = useMemo(
-    () => (draft === null ? [] : clashesWith(draft, shown, homeTimeZone)),
-    [draft, shown, homeTimeZone],
+    () => (draft === null ? [] : clashesWith(draft, own, homeTimeZone)),
+    [draft, own, homeTimeZone],
   );
 
   return (

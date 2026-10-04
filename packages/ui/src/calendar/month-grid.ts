@@ -7,6 +7,8 @@
  *
  */
 import { civilAt, civilDayNumber, civilKey, localDayNumber } from '@kairos/core';
+import { splitOverlays } from './overlays';
+import type { Overlay, OverlayDay } from './overlays';
 import { tasksByDayNumber } from './tasks';
 import type { GridTask } from './tasks';
 
@@ -29,6 +31,12 @@ export interface GridEvent {
    * They are not in any day's `tasks`, which are the standalone ones.
    */
   tasks?: readonly GridTask[];
+  /**
+   * The overlay it belongs to (D-3, #470), when it is somebody else's schedule rather than the
+   * person's own: drawn as a track, summarised in a month cell and an agenda day, and never a
+   * clash or busy time. Absent on the person's own events.
+   */
+  overlay?: Overlay;
 }
 
 export interface MonthDayCell {
@@ -41,9 +49,12 @@ export interface MonthDayCell {
   /** 0 = Sunday … 6 = Saturday. */
   weekday: number;
   inDisplayedMonth: boolean;
+  /** The person's own events. An overlay's are in `overlays`. */
   events: GridEvent[];
   /** Tasks due this day (#467), in `compareGridTasks`' order. */
   tasks: GridTask[];
+  /** Each overlay's events this day (#470), one summary per overlay, in `compareOverlays`' order. */
+  overlays: OverlayDay[];
 }
 
 export interface MonthGrid {
@@ -119,6 +130,7 @@ export function buildMonthGrid(options: BuildMonthGridOptions): MonthGrid {
       inDisplayedMonth: civil.year === year && civil.month === month,
       events: [],
       tasks: dueByDay.get(dayNumber) ?? [],
+      overlays: [],
     };
     cells.push(cell);
     byDayNumber.set(dayNumber, cell);
@@ -141,7 +153,11 @@ export function buildMonthGrid(options: BuildMonthGridOptions): MonthGrid {
     }
   }
 
-  for (const cell of cells) cell.events.sort(compareGridEvents);
+  for (const cell of cells) {
+    const { own, overlays } = splitOverlays(cell.events.sort(compareGridEvents));
+    cell.events = own;
+    cell.overlays = overlays;
+  }
 
   const weeks: MonthDayCell[][] = [];
   for (let row = 0; row < CELLS / 7; row += 1) {

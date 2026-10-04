@@ -102,3 +102,52 @@ export function slotStartMinute(minute: number, slotMinutes: number): number {
 export function clampToColumn(column: TimeGridColumn, minute: number, slotMinutes: number): number {
   return Math.min(Math.max(0, minute), Math.max(0, column.lengthMinutes - slotMinutes));
 }
+
+/**
+ * Where a column's parts sit across it, in dp from its leading edge (D-3, #470): the person's own
+ * events in the first `ownWidth`, then one lane per track.
+ */
+export interface ColumnLanes {
+  ownWidth: number;
+  /** Each track's lane, index for index with `TimeGridColumn.tracks`. */
+  tracks: readonly { from: number; to: number }[];
+  /**
+   * How far past its drawn edges a lane takes a touch. A lane at week width is a few dp, far under
+   * the target floor, so a touch beside it may have meant it — and where that touch is also near
+   * one of the person's own events, both are returned and the view asks.
+   */
+  reach: number;
+}
+
+/**
+ * Every event a touch at `x` dp across the column could have meant, the person's own and the
+ * tracks' together, nearest centre first — `hitTest`'s promise, kept across the lanes.
+ */
+export function hitColumn(
+  column: TimeGridColumn,
+  minute: number,
+  x: number,
+  lanes: ColumnLanes,
+  options: HitOptions,
+): TimeGridPlacement[] {
+  // Unmeasured (the first frame, or a test with no layout), every touch is in the first lane, as
+  // `hitTest` has always read a column of unknown width, and no lane has a place to be touched.
+  const measured = lanes.ownWidth > 0;
+  const own =
+    !measured || x < lanes.ownWidth
+      ? hitTest(column, minute, measured ? x / lanes.ownWidth : 0, options)
+      : [];
+  const tracked = column.tracks.flatMap((placements, index) => {
+    const lane = lanes.tracks[index];
+    if (!measured || lane === undefined) return [];
+    if (x < lane.from - lanes.reach || x > lane.to + lanes.reach) return [];
+    return placements.filter((placement) => {
+      const band = touchBand(placement, options);
+      return minute >= band.from && minute <= band.to;
+    });
+  });
+  if (tracked.length === 0) return own;
+  const distance = (placement: TimeGridPlacement) =>
+    Math.abs(minute - touchBand(placement, options).centre);
+  return [...own, ...tracked].sort((a, b) => distance(a) - distance(b));
+}

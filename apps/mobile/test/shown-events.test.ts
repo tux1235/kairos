@@ -5,7 +5,7 @@
  * them, so hiding a calendar never silences an alert (the owner's call, 2026-09-16).
  */
 import { describe, expect, it } from 'vitest';
-import { shownEvents } from '../src/calendar-store';
+import { overlayToggles, ownEvents, shownEvents, withOverlays } from '../src/calendar-store';
 import type { Calendar, StoredEvent } from '../src/calendar-store';
 
 function event(id: string, calendarId?: string): StoredEvent {
@@ -57,5 +57,44 @@ describe('shownEvents', () => {
     const events = [event('e1', 'home')];
 
     expect(shownEvents(events, [calendar('home', true)])).toBe(events);
+  });
+});
+
+describe('overlays (D-3, #470)', () => {
+  const feed: Calendar = {
+    ...calendar('school', true),
+    name: 'Gimnazija',
+    colour: '#0D9488',
+    overlay: true,
+  };
+
+  it('marks a feed’s events with their overlay, and leaves the person’s own alone', () => {
+    const events = withOverlays(
+      [event('maths', 'school'), event('standup', 'home')],
+      [feed, calendar('home', true)],
+    );
+
+    expect(events.map((it) => it.overlay?.name)).toEqual(['Gimnazija', undefined]);
+    expect(ownEvents(events).map((it) => it.id)).toEqual(['standup']);
+  });
+
+  it('hands back the same arrays when there are no overlays, so a memo over them holds', () => {
+    const events = [event('standup', 'home')];
+
+    expect(withOverlays(events, [calendar('home', true)])).toBe(events);
+    expect(ownEvents(events)).toBe(events);
+  });
+
+  it('offers every overlay on the board, hidden ones too, by name, with a failing feed said', () => {
+    const toggles = overlayToggles([
+      { ...feed, id: 'rota', name: 'Rota', visible: false },
+      { ...feed, feedFailed: true },
+      calendar('home', true),
+    ]);
+
+    expect(toggles).toEqual([
+      { id: 'school', name: 'Gimnazija', colour: '#0D9488', shown: true, failed: true },
+      { id: 'rota', name: 'Rota', colour: '#0D9488', shown: false },
+    ]);
   });
 });
