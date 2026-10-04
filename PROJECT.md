@@ -104,7 +104,7 @@ iPhone has build 18 (`461e36de`, at `f2ef5fa`, no tasks) and `kairos-pixel-7` ha
    link answers "closed" until #457 exists). Left: when #457 lands, match `availability-link.ts`
    to what was agreed; then the timed three-person test. Then **#469**,
    collecting responses in the Schedule tab. #383 (preferred times) follows from the same
-   responses.
+   responses, and **#489** (optional people and who can't come, #463's client side) after #463.
 3. **#365, publishing** (ADR-018), on #456's feed — the exit's second half. Later: #470
    (overlays) and #471 (showing D-4 and D-5, after #464 and #466).
 
@@ -128,8 +128,8 @@ iPhone has build 18 (`461e36de`, at `f2ef5fa`, no tasks) and `kairos-pixel-7` ha
    invalidated sessions on the server with #460's push. **Dev B's yes** is the last one; the
    issue stays open until then. #444's fixture is reviewed (comment on #444).
 2. **#463, `max_attendance`**: **Dev C's contract proposal is on #463** (`1.3.0`, additive:
-   `Session.optional_participants`, `Assignment.absent`). **Dev A and Dev B to sign** there;
-   building starts after.
+   `Session.optional_participants`, `Assignment.absent`). **Dev A signed** (2026-10-04, both
+   known limits accepted; the client side is #489). **Dev B to sign** there; building starts after.
 3. **Waiting on others:** confirm #464's reading of "recovery needs" (a rest after N minutes
    of continuous busy time). Merged this phase: #462 (#457 can validate a bitmap with
    `decodeSlotBitmap`; Dev A's grid should offer slots by core's `isSlotOffered`), #464 (true
