@@ -90,12 +90,14 @@ refresh tokens expire after 7 days. **Reconnect Google on 2026-10-06** (last 202
 week and day, one summary line per day in month and agenda, shown or hidden from a row of chips
 on the board, and left out of the editor's clashes and the year. Asked on #470: Dev B to agree an
 overlay is an `ics` calendar (no contract), Dev B and Dev C to keep overlays out of D-4, D-5 and
-shared free/busy. **Left:** the emulator check of the lanes, blocked by **#494** (an account over
-1000 events stopped syncing; fixed in #496); then the iPhone. A test feed
-is a secret gist (`tux1235/8b1c9019…`, `gimnazija.ics`). Done 2026-10-04: **#491**, tab labels
-and `MIN_TARGET`, and **#497**, an event's tasks marked on a one-line block (found on the
-iPhone: a 30-minute event at a larger text size drew them nowhere; `DESIGN.md` Tasks); both
-**await the next iOS build**. From #467, not built: tasks on a read-only
+shared free/busy. **The emulator check passed** (2026-10-04, on the owner's synced account):
+lanes on the week and day, chips hide and show, one line per day in month and agenda, left out
+of the year. **Left: the iPhone**, on the next iOS build. Seen there, not filed: the chip's off
+mark reads as a `0` (`0 Gimnazija`), and the chips show on the year, which draws no overlay. A
+test feed is a secret gist (`tux1235/8b1c9019…`, `gimnazija.ics`; its lessons repeat weekly from
+Sep 7). Done 2026-10-04: **#491**, tab labels and `MIN_TARGET`, and **#497**, an event's tasks
+marked on a one-line block (found on the iPhone: a 30-minute event at a larger text size drew
+them nowhere; `DESIGN.md` Tasks); with #470 they **await the next iOS build**. From #467, not built: tasks on a read-only
 event's record sheet; the empty Tasks tab is unseen on a device.
 
 1. **#468, the account-free availability grid** (D-2, the exit's first half: under 60 s on a
@@ -107,8 +109,8 @@ event's record sheet; the empty Tasks tab is unseen on a device.
    collecting responses in the Schedule tab. #383 (preferred times) follows from the same
    responses, and **#489** (optional people and who can't come, #463's client side) after #463.
 2. **#365, publishing** (ADR-018), on #456's feed — the exit's second half.
-3. **#470's emulator check** (above), then #471 (showing D-4 and D-5, after #464 and
-   #466).
+3. **The next iOS build**, for #470's, #491's and #497's iPhone checks (above), then #471
+   (showing D-4 and D-5, after #464 and #466).
 
 **Platform (Dev B)**
 
