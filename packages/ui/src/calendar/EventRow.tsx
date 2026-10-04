@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
-import { spacing } from '../tokens';
+import { MIN_TARGET, spacing } from '../tokens';
 import type { SearchableEvent } from './search';
 import { tagged } from './tags';
 
@@ -96,7 +96,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.sm,
     // The row has no fixed height — Dynamic Type grows it — but it clears the target floor even
     // at the smallest scale, where two caption lines on their own would not.
-    minHeight: 44,
+    minHeight: MIN_TARGET,
   },
   // The calendar's colour, stated once, at the edge the event leads with.
   edge: { width: 3, alignSelf: 'stretch', minHeight: 28 },

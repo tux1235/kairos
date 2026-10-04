@@ -4,7 +4,7 @@ import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import type { TextStyle } from 'react-native';
 import { useColour } from '../theme';
 import { useFontScaleMultiplierCap } from './Text';
-import { radius, spacing, typography } from '../tokens';
+import { MIN_TARGET, radius, spacing, typography } from '../tokens';
 
 export interface TextFieldProps {
   /** The accessible name. The visible label is the `Field` row this sits in. */
@@ -156,8 +156,8 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     ...typography.body,
-    // The row owns its vertical rhythm; the input clears the 44dp target inside it.
-    minHeight: 44,
+    // The row owns its vertical rhythm; the input clears the target floor inside it.
+    minHeight: MIN_TARGET,
     borderWidth: 1,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
@@ -171,6 +171,6 @@ const styles = StyleSheet.create({
   },
   withTrailing: { flex: 1, flexDirection: 'row' },
   // After the focused padding, so the cord's extra dp never lets the text under the control.
-  beforeTrailing: { paddingRight: 44 },
+  beforeTrailing: { paddingRight: MIN_TARGET },
   trailing: { position: 'absolute', top: 0, right: 0, bottom: 0, justifyContent: 'center' },
 });

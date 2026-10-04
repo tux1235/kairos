@@ -85,12 +85,14 @@ refresh tokens expire after 7 days. **Reconnect Google on 2026-10-06** (last 202
 
 **Client (Dev A)** — every look through Impeccable, `shape` first (CLAUDE.md §5).
 
-1. **#491, tab labels cut off on a narrow phone at larger text** (NFR-6, found in #467's pass):
-   at 320dp from 1.15× font scale, and at 411dp at 2.0×. The fix is a look, so through
-   Impeccable. The owner also decides there: the 44dp task checkbox and 24dp band chip against
-   Android's 48dp guidance. #467 closed 2026-10-04; not built from it: tasks on a read-only
-   event's record sheet. The empty Tasks tab hasn't been seen on a device.
-2. **#468, the account-free availability grid** (D-2, the exit's first half: under 60 s on a
+**The first two wait on Dev B** (#457, #456); **#470 can start now**, on subscribed feeds
+(#160), with followed schedules after #456. Done 2026-10-04: **#491** (through Impeccable): tab
+labels in sentence case, capped together so none is cut; `MIN_TARGET` (44 iOS/web, 48 Android)
+for every target. Checked on the emulator; **awaits the next iOS build** for the iPhone. From
+#467, not built: tasks on a read-only event's record sheet; the empty Tasks tab is unseen on a
+device.
+
+1. **#468, the account-free availability grid** (D-2, the exit's first half: under 60 s on a
    phone, timed). **Built against #457's proposed contract** (shaped through Impeccable;
    `AvailabilityGrid`, `app/availability/[token].tsx`, `src/availability-link.ts`, the web
    image `apps/mobile/Dockerfile`), and **live on the `web` service** (it reaches the API; a
@@ -98,8 +100,8 @@ refresh tokens expire after 7 days. **Reconnect Google on 2026-10-06** (last 202
    to what was agreed; then the timed three-person test. Then **#469**,
    collecting responses in the Schedule tab. #383 (preferred times) follows from the same
    responses, and **#489** (optional people and who can't come, #463's client side) after #463.
-3. **#365, publishing** (ADR-018), on #456's feed — the exit's second half. Later: #470
-   (overlays) and #471 (showing D-4 and D-5, after #464 and #466).
+2. **#365, publishing** (ADR-018), on #456's feed — the exit's second half.
+3. **#470, schedule overlays** (D-3), then #471 (showing D-4 and D-5, after #464 and #466).
 
 **Platform (Dev B)**
 

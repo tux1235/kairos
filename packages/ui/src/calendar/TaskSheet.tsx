@@ -19,6 +19,7 @@ import {
   taskDueTime,
 } from './tasks';
 import type { TaskDraft } from './tasks';
+import { MIN_TARGET } from '../tokens';
 
 /** What the docked plane is setting, and the name its reading and its wheel carry. */
 type Plane = 'day' | 'time';
@@ -216,6 +217,6 @@ export function TaskSheet({
 
 const styles = StyleSheet.create({
   deleteSlot: { marginRight: 'auto' },
-  // The Due row's reading for an event's task: `Disclosure`'s 44dp row with no control in it.
-  with: { flex: 1, minHeight: 44, justifyContent: 'center', gap: 2 },
+  // The Due row's reading for an event's task: `Disclosure`'s floor-high row with no control in it.
+  with: { flex: 1, minHeight: MIN_TARGET, justifyContent: 'center', gap: 2 },
 });

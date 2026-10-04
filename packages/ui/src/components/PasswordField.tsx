@@ -3,6 +3,7 @@ import { Pressable, StyleSheet } from 'react-native';
 import { Icon } from './Icon';
 import { TextField } from './TextField';
 import { useColour } from '../theme';
+import { MIN_TARGET } from '../tokens';
 
 export interface PasswordFieldProps {
   /** The accessible name. The visible label is the `Field` row this sits in. */
@@ -57,5 +58,5 @@ export function PasswordField({ label, value, onChange, choosing = false }: Pass
 }
 
 const styles = StyleSheet.create({
-  eye: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  eye: { width: MIN_TARGET, height: MIN_TARGET, alignItems: 'center', justifyContent: 'center' },
 });

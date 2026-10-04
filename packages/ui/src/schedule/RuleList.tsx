@@ -13,7 +13,7 @@ import { Disclosure } from '../calendar/EventEditor';
 import type { TimeOfDay } from '../calendar/event-draft';
 import type { WeekStart } from '../calendar/month-grid';
 import { useColour } from '../theme';
-import { radius, spacing } from '../tokens';
+import { MIN_TARGET, radius, spacing } from '../tokens';
 import { timeOfDayLabel } from './schedule-labels';
 
 export type RulePriority = 'off' | 'low' | 'medium' | 'high';
@@ -774,7 +774,7 @@ const styles = StyleSheet.create({
   lead: { paddingBottom: spacing.xs },
   block: { paddingVertical: spacing.xs, gap: spacing.xs },
   row: {
-    minHeight: 44,
+    minHeight: MIN_TARGET,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
@@ -809,7 +809,7 @@ const styles = StyleSheet.create({
   day: {
     flex: 1,
     maxWidth: 64,
-    minHeight: 44,
+    minHeight: MIN_TARGET,
     borderWidth: 1,
     borderRadius: radius.pill,
     alignItems: 'center',

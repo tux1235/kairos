@@ -6,7 +6,7 @@ import type { IconName } from './Icon';
 import { Text } from './Text';
 import { useColour } from '../theme';
 import { useReducedMotion } from '../motion';
-import { PRESS_SCALE, pressSpring, radius, spacing, wash } from '../tokens';
+import { MIN_TARGET, PRESS_SCALE, pressSpring, radius, spacing, wash } from '../tokens';
 
 /**
  * `plain` is the way round rather than a member: `Forgot password?` under a sign-in plate. It has
@@ -277,15 +277,15 @@ export function Chevron({ direction, ink }: ChevronProps) {
 
 const styles = StyleSheet.create({
   base: {
-    minHeight: 44,
+    minHeight: MIN_TARGET,
     paddingHorizontal: spacing.md,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 1,
   },
-  // A square target for a square mark, still clearing the 44dp floor on its own.
-  iconOnly: { minWidth: 44, paddingHorizontal: spacing.sm },
+  // A square target for a square mark, still clearing the floor on its own.
+  iconOnly: { minWidth: MIN_TARGET, paddingHorizontal: spacing.sm },
   large: { minWidth: 52, minHeight: 52 },
   // `CHEVRON_NUDGE` slides the arm's ink 3.5dp toward the word, so the smaller step left the two
   // touching on the web target. The full step reads as one mark beside one word.

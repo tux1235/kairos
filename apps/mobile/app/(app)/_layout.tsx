@@ -1,5 +1,6 @@
 import { Tabs } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { useCallback, useState, type ReactNode } from 'react';
+import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Text, spacing, useTheme } from '@kairos/ui';
@@ -67,7 +68,10 @@ import { NoticeHost, NoticeProvider } from '../../src/notices';
  * profile, and the zone provider is what will read it.
  *
  * Tabs are labelled, not icon-only, so the destination never depends on recognising a glyph
- * (NFR-6) — and the labels are tracked uppercase, the way every other control names itself.
+ * (NFR-6). The labels are set in sentence case, not the tracked caps every other control names
+ * itself in (#491): four tabs in tracked caps did not fit a 320dp phone at the first larger text
+ * size, and a cut label is a destination without a name. The four grow with the text size together
+ * until the widest fills its tab, and stop there together (`useTabLabelCap`), so none is ever cut.
  */
 export default function RootLayout() {
   return (
@@ -98,10 +102,12 @@ export default function RootLayout() {
 function Shell() {
   const { colour, scheme } = useTheme();
   const insets = useSafeAreaInsets();
+  const { cap, measurer, onRoom } = useTabLabelCap();
 
   return (
     <>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
+      {measurer}
       <Tabs
         screenOptions={{
           // The board header is the first thing on screen: the navigator's own title was a
@@ -117,22 +123,29 @@ function Shell() {
           // on their own — which means the label has to carry *selection* too, on weight and a
           // rule, not on ink value alone (NFR-6).
           tabBarIcon: () => null,
+          // The label sits in a box as wide as its tab leaves it, and that box's width is the room
+          // `useTabLabelCap` sizes the four against.
           tabBarLabel: ({ focused, color, children }) => (
-            <Text
-              variant="caption"
-              caps
-              numberOfLines={1}
-              style={[
-                styles.tabLabel,
-                {
-                  color,
-                  fontWeight: focused ? '700' : '400',
-                  borderTopColor: focused ? colour.accent : 'transparent',
-                },
-              ]}
+            <View
+              style={styles.tabLabelRoom}
+              onLayout={(event) => onRoom(event.nativeEvent.layout.width)}
             >
-              {children}
-            </Text>
+              <Text
+                variant="caption"
+                numberOfLines={1}
+                maxFontSizeMultiplier={cap}
+                style={[
+                  styles.tabLabel,
+                  {
+                    color,
+                    fontWeight: focused ? '700' : '400',
+                    borderTopColor: focused ? colour.accent : 'transparent',
+                  },
+                ]}
+              >
+                {children}
+              </Text>
+            </View>
           ),
           tabBarStyle: {
             backgroundColor: colour.surface,
@@ -140,21 +153,21 @@ function Shell() {
             // The bar is sized here rather than left to the navigator's default. Its default is
             // measured for a label alone, and this label carries a 2dp selection rule and its
             // padding above the type — six pixels the default does not know about, which put the
-            // descenders of CALENDAR and SETTINGS below the bottom edge of the screen on a phone.
+            // descenders of Calendar and Settings below the bottom edge of the screen on a phone.
             // The inset is added rather than assumed: the navigator only pads for its own default.
             height: TAB_BAR_HEIGHT + insets.bottom,
             paddingBottom: insets.bottom,
           },
         }}
       >
-        <Tabs.Screen name="index" options={{ title: 'Calendar' }} />
+        <Tabs.Screen name="index" options={{ title: TAB_TITLES.index }} />
         {/* Second (owner, through Impeccable `shape`, 2026-10-03, #467): daily use first —
             what's booked, then what's due — and coordination after. */}
-        <Tabs.Screen name="tasks" options={{ title: 'Tasks' }} />
+        <Tabs.Screen name="tasks" options={{ title: TAB_TITLES.tasks }} />
         {/* Between the calendar and Settings (owner, 2026-09-28): a Schedule Job is the product's
             second task, and Settings stays last, where a person comes looking for it (#362). */}
-        <Tabs.Screen name="schedule" options={{ title: 'Schedule' }} />
-        <Tabs.Screen name="settings" options={{ title: 'Settings' }} />
+        <Tabs.Screen name="schedule" options={{ title: TAB_TITLES.schedule }} />
+        <Tabs.Screen name="settings" options={{ title: TAB_TITLES.settings }} />
         {/* Search is a destination of the calendar tab, not a third tab: it is reached from the
             board's own title row and returns there. `href: null` is what registers the route
             without giving it a bar entry — the bar names top-level sections, and a screen you
@@ -186,15 +199,91 @@ function Shell() {
   );
 }
 
+/** The bar's destinations, in order. Every one of them is measured by `useTabLabelCap`. */
+const TAB_TITLES = {
+  index: 'Calendar',
+  tasks: 'Tasks',
+  schedule: 'Schedule',
+  settings: 'Settings',
+} as const;
+
 /** The bar without its safe-area inset: 2dp rule + 4dp padding + a caption line, with air. */
 const TAB_BAR_HEIGHT = 58;
+
+/**
+ * How far the tab labels may follow the text size (#491): the user's own scale, until the widest
+ * label fills its tab, and no further. All four share the one cap, so they stay one size, and a
+ * label is never cut. Uncapped, it is `Text`'s own `100 + fontScale`: never a cap, but a value that
+ * changes with the scale, which is what makes React Native lay text out again (#421).
+ *
+ * Measured, not assumed: the face differs on each platform and a translated label is another
+ * width (NFR-7). The `measurer` draws each title once, invisibly and uncapped, in the live label's
+ * bold weight (the widest it is ever drawn). Its natural width at the current scale, against the
+ * narrowest room a label is given (`onRoom`, read off the bar itself rather than worked out from
+ * the screen, because the navigator keeps some of each tab for itself), gives the cap. Neither
+ * measurement reads the cap, so it cannot chase itself.
+ */
+function useTabLabelCap(): {
+  cap: number;
+  measurer: ReactNode;
+  onRoom: (width: number) => void;
+} {
+  const { fontScale } = useWindowDimensions();
+  const [widths, setWidths] = useState<Record<string, number>>({});
+  const [rooms, setRooms] = useState<number[]>([]);
+  const titles = Object.values(TAB_TITLES);
+
+  const room = Math.min(...rooms);
+  const widest = Math.max(0, ...titles.map((title) => widths[title] ?? 0));
+  // Never under 1: React Native ignores a cap below it, and at 1x the four fit with room to spare.
+  const cap =
+    widest > room
+      ? Math.max(1, Math.floor((fontScale * room * 100) / widest) / 100)
+      : 100 + fontScale;
+
+  // One reading per tab, and a resize replaces them: the bar redraws every label when it does.
+  const onRoom = useCallback(
+    (width: number) => {
+      setRooms((current) => {
+        const next = [width, ...current].slice(0, titles.length);
+        return next.every((value, index) => value === current[index]) ? current : next;
+      });
+    },
+    [titles.length],
+  );
+
+  const measurer = (
+    <View style={styles.measurer} pointerEvents="none" aria-hidden>
+      {titles.map((title) => (
+        <Text
+          key={title}
+          variant="caption"
+          style={styles.measured}
+          onLayout={(event) => {
+            const measuredWidth = event.nativeEvent.layout.width;
+            setWidths((current) =>
+              current[title] === measuredWidth ? current : { ...current, [title]: measuredWidth },
+            );
+          }}
+        >
+          {title}
+        </Text>
+      ))}
+    </View>
+  );
+  return { cap, measurer, onRoom };
+}
 
 const styles = StyleSheet.create({
   // The rule above the live destination is the cord: a line under tension marking a selection,
   // which is what the accent means everywhere else in the product.
   tabLabel: { borderTopWidth: 2, paddingTop: spacing.xs, textAlign: 'center' },
+  tabLabelRoom: { alignSelf: 'stretch', alignItems: 'center' },
   // Left and right rather than a width, so the strip spans the shell on every screen size, and
   // no height at all, so a sentence that wraps to two lines grows upward into the board rather
   // than clipping. It draws nothing when there is nothing to say.
   notice: { position: 'absolute', left: 0, right: 0 },
+  // Off screen and invisible, but still laid out: `display: 'none'` would never be measured.
+  measurer: { position: 'absolute', top: 0, left: -10000, opacity: 0 },
+  measured: { alignSelf: 'flex-start', fontWeight: '700' },
 });

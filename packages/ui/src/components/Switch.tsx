@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { Animated, Easing, Pressable, StyleSheet } from 'react-native';
 import { useColour } from '../theme';
 import { useReducedMotion } from '../motion';
-import { duration, radius } from '../tokens';
+import { MIN_TARGET, duration, radius } from '../tokens';
 
 export interface SwitchProps {
   /** The accessible name. The visible label is the `Field` row this sits in. */
@@ -53,9 +53,9 @@ export function Switch({ label, value, onChange }: SwitchProps) {
       aria-checked={value}
       accessibilityState={{ checked: value }}
       onPress={() => onChange(!value)}
-      // The drawn track is 30dp; the target must be 44. Growing the track instead would make a
-      // switch the tallest thing on the sheet, so the hit area grows and the affordance does not.
-      hitSlop={{ top: 7, bottom: 7, left: 0, right: 0 }}
+      // The drawn track is 30dp; the target must be the floor. Growing the track instead would make
+      // a switch the tallest thing on the sheet, so the hit area grows and the affordance does not.
+      hitSlop={{ top: SLOP, bottom: SLOP, left: 0, right: 0 }}
       style={({ pressed }) => [
         styles.track,
         {
@@ -89,6 +89,8 @@ const TRACK_WIDTH = 52;
 const KNOB = 24;
 const PADDING = 3;
 const TRAVEL = TRACK_WIDTH - KNOB - PADDING * 2;
+/** Above and below the track, to bring its 30dp up to the target floor. */
+const SLOP = (MIN_TARGET - (KNOB + PADDING * 2)) / 2;
 
 const styles = StyleSheet.create({
   track: {

@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { ReactNode } from 'react';
 import { useColour } from '../theme';
-import { calendarColourName, calendarColours, radius, spacing } from '../tokens';
+import { calendarColourName, calendarColours, MIN_TARGET, radius, spacing } from '../tokens';
 
 export interface ColourPaletteProps {
   /** The colour chosen, or `null` when none of the swatches is (an event in its calendar's). */
@@ -71,8 +71,8 @@ const styles = StyleSheet.create({
   // Five even columns, so ten colours are two full rows that span the width, and a current colour
   // off the palette starts a third rather than pushing the grid out of line.
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.md, paddingBottom: spacing.md },
-  // A fifth of the row wide and 44dp tall: never under the floor, even on a 320dp phone.
-  target: { width: '20%', height: 44, alignItems: 'center', justifyContent: 'center' },
+  // A fifth of the row wide and the floor tall: never under the floor, even on a 320dp phone.
+  target: { width: '20%', height: MIN_TARGET, alignItems: 'center', justifyContent: 'center' },
   collar: {
     width: 36,
     height: 36,

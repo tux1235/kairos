@@ -3,7 +3,7 @@ import { Sheet } from '../components/Sheet';
 import { clockFormat } from './clock';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
-import { radius, spacing } from '../tokens';
+import { MIN_TARGET, radius, spacing } from '../tokens';
 import type { GridEvent } from './month-grid';
 
 export interface EventPickerProps {
@@ -80,7 +80,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    minHeight: 44,
+    minHeight: MIN_TARGET,
     paddingVertical: spacing.sm,
     borderRadius: radius.sm,
   },

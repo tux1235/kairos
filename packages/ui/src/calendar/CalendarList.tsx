@@ -3,7 +3,7 @@ import { Button } from '../components/Button';
 import { Switch } from '../components/Switch';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
-import { calendarColourName, spacing } from '../tokens';
+import { calendarColourName, MIN_TARGET, spacing } from '../tokens';
 import { repeatedNames } from './calendar-names';
 
 export interface CalendarListItem {
@@ -169,10 +169,10 @@ const styles = StyleSheet.create({
   },
   // The mark and the name take the room and wrap; the two controls keep their size at the end.
   // An icon member's width (`Button`'s `iconOnly`).
-  noDelete: { width: 44 },
+  noDelete: { width: MIN_TARGET },
   identity: {
     flex: 1,
-    minHeight: 44,
+    minHeight: MIN_TARGET,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,

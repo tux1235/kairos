@@ -1,3 +1,5 @@
+import { MIN_TARGET } from '../tokens';
+
 /**
  * The geometry of a wheel column, kept apart from the component that draws it.
  *
@@ -10,11 +12,11 @@
 /**
  * One row of the wheel.
  *
- * 44dp because every row is also a tap target — a wheel that can only be spun is a wheel a
- * screen reader cannot use, and PRODUCT.md's 44dp floor applies to a row of a picker exactly as
- * it applies to a button.
+ * The target floor because every row is also a tap target — a wheel that can only be spun is a
+ * wheel a screen reader cannot use, and PRODUCT.md's 44pt·48dp floor applies to a row of a picker
+ * exactly as it applies to a button.
  */
-export const WHEEL_ITEM_HEIGHT = 44;
+export const WHEEL_ITEM_HEIGHT = MIN_TARGET;
 
 /** Rows on screen. Odd, so one of them is the middle one the selection band sits over. */
 export const WHEEL_VISIBLE_ITEMS = 5;

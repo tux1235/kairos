@@ -10,7 +10,7 @@ import type { GridEvent, WeekStart } from '../calendar/month-grid';
 import { buildTimeGrid, startOfWeekKey } from '../calendar/time-grid';
 import { TimeGridView } from '../calendar/TimeGridView';
 import { useColour } from '../theme';
-import { spacing } from '../tokens';
+import { MIN_TARGET, spacing } from '../tokens';
 
 /** One placed session of a solved Schedule Job (#364), named. */
 export interface TimetableSession {
@@ -241,17 +241,17 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
     borderBottomWidth: 1,
     paddingVertical: spacing.sm,
-    minHeight: 44,
+    minHeight: MIN_TARGET,
   },
   text: { flex: 1, gap: 2 },
   // The range never yields to the name: a timetable whose times are cut has stopped being one.
   time: { flexShrink: 0 },
-  // 44dp whether or not the arrows are drawn, so the grid starts at the same place.
+  // The floor whether or not the arrows are drawn, so the grid starts at the same place.
   pager: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    minHeight: 44,
+    minHeight: MIN_TARGET,
     marginVertical: spacing.sm,
   },
   weekLabel: { flex: 1, textAlign: 'center' },

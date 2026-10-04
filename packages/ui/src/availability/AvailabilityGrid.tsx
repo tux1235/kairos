@@ -5,7 +5,7 @@ import { Button } from '../components/Button';
 import { Text } from '../components/Text';
 import { clockFormat } from '../calendar/clock';
 import { useColour } from '../theme';
-import { radius, spacing } from '../tokens';
+import { MIN_TARGET, radius, spacing } from '../tokens';
 import {
   isCellBusy,
   isDayBusy,
@@ -26,8 +26,8 @@ export interface AvailabilityGridProps {
 
 /** The hour gutter, as the board's: sized against the heaviest thing in it. */
 const GUTTER = 60;
-/** One 30-minute row at its least: the drawing and the target are the same, at the 44dp floor. */
-const ROW = 44;
+/** One 30-minute row at its least: the drawing and the target are the same, at the target floor. */
+const ROW = MIN_TARGET;
 
 function dayDate(day: AvailabilityDay): Date {
   const civil = civilAt(day.dayNumber);
@@ -365,7 +365,7 @@ const styles = StyleSheet.create({
   dayHead: {
     flex: 1,
     minWidth: 0,
-    minHeight: 44,
+    minHeight: MIN_TARGET,
     alignItems: 'center',
     justifyContent: 'center',
     paddingVertical: spacing.xs,

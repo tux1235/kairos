@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ChoiceMark } from '../components/ChoiceMark';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
-import { spacing } from '../tokens';
+import { MIN_TARGET, spacing } from '../tokens';
 import type { GridTask } from './tasks';
 
 export interface TaskRowProps {
@@ -93,11 +93,16 @@ export function TaskRow({ task, detail, time, onToggle, onPress }: TaskRowProps)
 
 const styles = StyleSheet.create({
   // A hairline-divided row, no fixed height: Dynamic Type grows it.
-  row: { flexDirection: 'row', alignItems: 'stretch', borderBottomWidth: 1, minHeight: 44 },
-  // The 44dp target, with the 20dp square at its centre. It stands where an event row's 3dp
+  row: { flexDirection: 'row', alignItems: 'stretch', borderBottomWidth: 1, minHeight: MIN_TARGET },
+  // The target floor, with the 20dp square at its centre. It stands where an event row's 3dp
   // colour edge does, so a task's title starts further in than an event's: the square is what
   // tells the two apart, and it needs the target's width.
-  check: { width: 44, minHeight: 44, alignItems: 'center', justifyContent: 'center' },
+  check: {
+    width: MIN_TARGET,
+    minHeight: MIN_TARGET,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   mark: { width: 32, height: 32, borderRadius: 6, alignItems: 'center', justifyContent: 'center' },
   body: {
     flex: 1,
