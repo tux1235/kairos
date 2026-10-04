@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
-import { radius, spacing, typography } from '../tokens';
+import { MIN_TARGET, radius, spacing, typography } from '../tokens';
 import type { Palette } from '../tokens';
 import { clampToColumn, hitTest, slotStartMinute } from './time-grid-hit';
 import { clockFormat } from './clock';
@@ -87,7 +87,7 @@ const TODAY_EDGE = 2;
  * though they were 37. The block keeps its true height and the *target* grows instead — see
  * `time-grid-hit.ts`, which owns the resolution and the ambiguity it creates.
  */
-const MIN_TOUCH_MINUTES = 44 / MINUTE_HEIGHT;
+const MIN_TOUCH_MINUTES = MIN_TARGET / MINUTE_HEIGHT;
 const MIN_BLOCK_MINUTES = MIN_BLOCK_HEIGHT / MINUTE_HEIGHT;
 
 export interface TimeGridViewProps {

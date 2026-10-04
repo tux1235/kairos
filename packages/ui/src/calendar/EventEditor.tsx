@@ -11,7 +11,7 @@ import { Switch } from '../components/Switch';
 import { TextField } from '../components/TextField';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
-import { calendarColourName, radius, spacing } from '../tokens';
+import { calendarColourName, MIN_TARGET, radius, spacing } from '../tokens';
 import { AlertList } from './AlertList';
 import { CalendarChoiceList } from './CalendarChoiceList';
 import { CALENDAR_COLOUR, EventColourList } from './EventColourList';
@@ -1277,7 +1277,7 @@ const styles = StyleSheet.create({
   group: { borderTopWidth: 1, marginTop: spacing.sm, paddingTop: spacing.sm },
   // The whole width of the row is the target, and it clears 44dp on its own: a reading that has
   // to be hit exactly is a reading nobody edits twice.
-  disclosure: { flex: 1, minHeight: 44, justifyContent: 'center' },
+  disclosure: { flex: 1, minHeight: MIN_TARGET, justifyContent: 'center' },
   // The sheet's own title row, with the way out of the plane at the far end of it: same
   // horizontal rhythm, so the plane reads as part of the sheet rather than as something on it.
   planeHead: {

@@ -4,7 +4,7 @@ import { Segmented } from '../components/Segmented';
 import { Sheet } from '../components/Sheet';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
-import { spacing } from '../tokens';
+import { MIN_TARGET, spacing } from '../tokens';
 import type { MonthDensity } from './MonthView';
 
 /** The six views FR-4 names. The order is the grain: a day, then more of it, then a year. */
@@ -173,7 +173,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
-    minHeight: 44,
+    minHeight: MIN_TARGET,
     paddingVertical: spacing.sm,
   },
   // The cord: present on the live row, absent on the others. It keeps its width either way so

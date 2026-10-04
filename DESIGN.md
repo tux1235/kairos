@@ -271,6 +271,12 @@ rule held on two targets out of three.
 **The Caps Names Things Rule.** Tracked uppercase (`CAPS_LETTER_SPACING`, 0.9) is for labels that
 _name_ a thing: `ALL-DAY`, `STARTS`, `NEW EVENT`, weekday heads, control labels. **Never for
 content the user wrote.** Caps need air that lower case does not, which is what the tracking is.
+**One exception: the tab bar** (#491, owner, 2026-10-04). Four tracked-caps destinations cut off
+at 320dp from the first larger text size, and the labels are the only thing naming a destination,
+so they are set in sentence case (`Calendar · Tasks · Schedule · Settings`), live one in 700 under
+the cord's rule as before. **They grow with the text size together until the widest fills its
+tab, and stop together**: the shell measures each title and the room the bar gives it, and caps
+all four at the one size that fits. A label is never cut, at any width, face or language.
 
 **The One Clock Rule.** `00:00` to `23:59`, two digits, never AM/PM, from a single formatter in
 `calendar/clock.ts`. Read down a column, `09:00` and `21:00` are the same width and differ in one
@@ -322,6 +328,11 @@ different measurements. At 72dp per hour a quarter-hour block is 18dp against th
 `PRODUCT.md` commits to; growing the block to meet the minimum would draw fifteen minutes as
 though they were thirty-seven. The block keeps its true height and carries a **44dp touch band
 centred on the drawn box** instead (`time-grid-hit.ts`).
+
+**The floor is each platform's own** (#491, owner, 2026-10-04): `MIN_TARGET` in `tokens.ts` is
+**44 on iOS and the web, 48 on Android**, and every target minimum reads it — buttons, rows,
+segments, fields, the wheel's rows, the time grid's band. One language, each platform's floor.
+Where this file says 44dp of a target, read `MIN_TARGET`; drawings do not change with it.
 
 **The Ask, Don't Guess Rule.** Where those bands overlap — short consecutive blocks — the hit test
 returns **every** candidate rather than the nearest one, and a picker sheet asks which was meant.
@@ -1476,8 +1487,8 @@ task on a past day.
 A bar destination between the calendar and Settings (owner, 2026-09-28): a Schedule Job is the
 product's second task, and Settings stays last. Since #467 the bar holds four,
 **Calendar · Tasks · Schedule · Settings** (owner, 2026-10-03): daily use first — what is booked,
-then what is due — and coordination after. Four tracked-caps labels fit at 320dp, measured on the
-web target. Schedule stands in the Settings screen's frame — the
+then what is due — and coordination after. The labels are in sentence case and fit together
+(The Caps Names Things Rule, its one exception). Schedule stands in the Settings screen's frame — the
 board header closed by the 2dp rule, no way back — and is **one scrolling form of five ruled
 sections: When, Sessions, Rooms, Rules, People** (shaped through Impeccable, 2026-09-28; Rules
 2026-09-30).
@@ -1628,8 +1639,9 @@ phone's zone isn't the job's, which zone the times are in.
   wash, and the press spring.
 - **Do** state rank with rule weight: hairline `border` to separate, 2dp `borderStrong` to close.
 - **Do** set every time in tabular figures and in the one clock (`00:00`–`23:59`).
-- **Do** grow the **target** rather than the drawing when something falls under 44dp, and ask the
-  user when targets genuinely overlap.
+- **Do** grow the **target** rather than the drawing when something falls under the floor
+  (`MIN_TARGET`: 44 on iOS and the web, 48 on Android), and ask the user when targets genuinely
+  overlap.
 - **Do** carry every state in at least two channels — the live segment has the field _and_
   `aria-selected`; today has the collar _and_ the word wherever it fits _and_ its accessible name.
 - **Do** let rows size to their content, so Dynamic Type grows them instead of clipping them.
@@ -1656,7 +1668,7 @@ phone's zone isn't the job's, which zone the times are in.
 - **Don't** restore anything from _Station Time_ — not the departure-board yellow, not the station
   red, not `radius` 3/6/10, not the stepper, not a 12-hour reading.
 
-### Knowing exceptions to the 44dp floor
+### Knowing exceptions to the target floor
 
 Two, both recorded rather than hidden, and both for the same reason — a chip is one caption line
 in a container barely above the minimum, and a 44dp band on stacked chips would resolve silently

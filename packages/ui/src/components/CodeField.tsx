@@ -2,7 +2,7 @@ import { useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, Text as NativeText, TextInput, View } from 'react-native';
 import type { TextStyle } from 'react-native';
 import { useColour } from '../theme';
-import { spacing, typography } from '../tokens';
+import { MIN_TARGET, spacing, typography } from '../tokens';
 import { useFontScaleMultiplierCap } from './Text';
 
 /**
@@ -94,7 +94,7 @@ export function CodeField({ label, value, onChange, length, testID }: CodeFieldP
 }
 
 const styles = StyleSheet.create({
-  row: { flex: 1, minHeight: 44, justifyContent: 'center' },
+  row: { flex: 1, minHeight: MIN_TARGET, justifyContent: 'center' },
   slots: { flexDirection: 'row', gap: spacing.sm },
   slot: { ...typography.title, flex: 1, maxWidth: 40, textAlign: 'center' },
   input: { opacity: 0, ...typography.title },

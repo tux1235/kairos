@@ -4,12 +4,13 @@ import { instantToZoned } from '@kairos/core';
 import {
   Button,
   Chevron,
-  TaskRow,
-  Text,
   eventTaskLabel,
   groupTasks,
+  MIN_TARGET,
   spacing,
   taskDueLabel,
+  TaskRow,
+  Text,
   useColour,
 } from '@kairos/ui';
 import type { TextTone } from '@kairos/ui';
@@ -180,7 +181,7 @@ const styles = StyleSheet.create({
     paddingTop: spacing.lg,
     paddingBottom: spacing.xs,
   },
-  doneHead: { minHeight: 44 },
+  doneHead: { minHeight: MIN_TARGET },
   cord: { width: 3, alignSelf: 'stretch', minHeight: 14, backgroundColor: 'transparent' },
   headName: { flexShrink: 1, flexGrow: 1 },
   empty: { paddingTop: spacing.xl, gap: spacing.xs },

@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, StyleSheet, View } from 'react-native';
 import { Text } from './Text';
 import { useColour } from '../theme';
-import { duration, radius, spacing, wash } from '../tokens';
+import { duration, MIN_TARGET, radius, spacing, wash } from '../tokens';
 
 /**
  * The rule around the group — and the reason the indicator has to subtract it.
@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
     // either end without a second radius to keep in step.
     borderRadius: radius.pill,
     overflow: 'hidden',
-    minHeight: 44,
+    minHeight: MIN_TARGET,
   },
   indicator: { position: 'absolute', top: 0, bottom: 0, left: 0 },
   cell: {

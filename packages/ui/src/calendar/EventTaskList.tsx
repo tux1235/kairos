@@ -6,7 +6,7 @@ import { Text } from '../components/Text';
 import { TextField } from '../components/TextField';
 import { WHEEL_ITEM_HEIGHT } from '../components/wheel-geometry';
 import { useColour } from '../theme';
-import { radius, spacing } from '../tokens';
+import { MIN_TARGET, radius, spacing } from '../tokens';
 import type { EventTaskDraft } from './tasks';
 
 export interface EventTaskListProps {
@@ -145,9 +145,9 @@ const styles = StyleSheet.create({
   },
   text: { flexShrink: 1 },
   struck: { textDecorationLine: 'line-through' },
-  // The 44dp target, its cross drawn smaller than the square so the tick stays the row's mark.
+  // The floor's target, its cross drawn smaller than the square so the tick stays the row's mark.
   remove: {
-    width: 44,
+    width: MIN_TARGET,
     minHeight: WHEEL_ITEM_HEIGHT,
     alignItems: 'center',
     justifyContent: 'center',

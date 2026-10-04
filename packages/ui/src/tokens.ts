@@ -51,6 +51,13 @@ export const radius = {
 export type Radius = keyof typeof radius;
 
 /**
+ * The touch-target floor `PRODUCT.md` commits to: 44pt on iOS and the web, 48dp on Android
+ * (#491). One language, each platform's own floor. It sizes a **target**, never a drawing — a
+ * thing drawn smaller keeps its drawing and grows its target (The Target Is Not The Drawing Rule).
+ */
+export const MIN_TARGET = Platform.OS === 'android' ? 48 : 44;
+
+/**
  * One palette shape, two benches. Every role is named for the part it plays in the structure, not
  * for what it looks like, so the night bench is a second set of values rather than a second set
  * of components.

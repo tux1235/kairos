@@ -14,7 +14,7 @@ import type { ReactNode, RefObject } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, Text, spacing, useColour } from '@kairos/ui';
+import { Button, MIN_TARGET, spacing, Text, useColour } from '@kairos/ui';
 import type { WeekStart } from '@kairos/ui';
 import type { ReminderPermission } from './reminders';
 
@@ -124,7 +124,7 @@ export const settingsStyles = StyleSheet.create({
   // would put a 60dp control on a 390dp row and leave the rest of it unexplained.
   control: { flex: 1 },
   // The whole width of the row is the target, and it clears 44dp on its own.
-  disclosure: { flex: 1, minHeight: 44, justifyContent: 'center' },
+  disclosure: { flex: 1, minHeight: MIN_TARGET, justifyContent: 'center' },
   // The address yields to the button beside it rather than pushing it off the row: an address is
   // long, and the way out of the account is the part that must stay reachable.
   account: { flexShrink: 1 },
