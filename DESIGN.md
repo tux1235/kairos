@@ -441,7 +441,8 @@ than two that happen to look alike.
 `Wheel` · `DateTimeWheels` · `MonthView` · `TimeGridView` · `EventEditor` · `EventPicker` ·
 `WorkingHoursPicker` · `AlertList` · `RepeatList` · `ScopeList` · `DefaultAlertsPicker` ·
 `CalendarList` · `CalendarColourSheet` · `ColourPalette` · `EventColourList` · `TagList` ·
-`AvailabilityGrid` · `TaskRow` · `TaskChip` · `TaskSheet` · `EventTaskList`.
+`AvailabilityGrid` · `TaskRow` · `TaskChip` · `TaskSheet` · `EventTaskList` · `PublishSheet` ·
+`PublishedFeed` · `WithdrawFeedSheet`.
 
 ### Buttons
 
@@ -1651,10 +1652,48 @@ from first to last.`). A kept rule's outcome is muted. The section closes with *
   a rule, down for a rank. The shown rank's figures are ink, the rest muted. **No figure is
   marked best**: which trade-off is worth it is the coordinator's call. A row every rank ties on is
   said once, centred (`15 days in all three`), so a tie reads as one; a rank never weighed reads
-  `–`. Rows are not targets. There is nothing to choose: publishing is #365, in P5.
+  `–`. Rows are not targets. The rank switched to is the one Publish offers (below).
 - **Refused or failed: our sentence first, in `danger`, then the solver's own, muted**, as
   `The solver said: …`. Infeasible pins a quiet `Change the job` (Back to the form); failed, or a
   run with no time to weigh the Try-to rules, pins `Make it again`.
+
+### Publishing (#365)
+
+D-3's adoption mechanism: the schedule on the result screen becomes a feed people subscribe to in
+the calendar app they already use (ADR-023; shaped through Impeccable with the owner, 2026-10-04).
+No new world and no new mark: the result screen gains one footer action and one section.
+
+- **Publish is the footer's one primary action** once a schedule is on screen:
+  `Publish this schedule`, or `Publish schedule 2` when there are ranks, since **the rank shown is
+  the rank published**. It is offered only here, because the names a feed shows live only in the
+  draft just submitted; a job read back without it could publish keys. A run with no time to weigh
+  the Try-to rules keeps `Make it again` instead.
+- **`PublishSheet` asks one thing, the calendar's name**, what a subscriber's calendar list will
+  call it (blank reads `Kairos schedule`, as the placeholder says), under one sentence saying what
+  goes out: every session with its room, never people's names, to anyone with the link. The name
+  is kept for the next publish.
+- **Published is a section above How it went**, there only once something has been: a sentence
+  (`Schedule 2 is published · version 3 · Sun, Oct 4, 21:14`), **the https link itself**, in ink,
+  selectable and wrapping anywhere, then `Copy link` and `Share` (quiet; Share with the `export`
+  mark, and absent in a browser with no share sheet). The link is shown rather than hidden behind
+  its buttons, because it is the thing being handed out. Copy says `Link copied` while it is still
+  the live link. No `webcal://` (owner): one link that Google's "From URL" takes and every chat app
+  makes tappable.
+- **Versions are listed once there are two**, newest first, under a tracked-caps head, in hairline
+  rows like the timetable's: `Version 2 · Schedule 1` and the time in muted tabular figures, with
+  `· withdrawn` once its link stopped working. Rows are not targets.
+- **Republishing is the same footer, `Publish schedule 1 instead`**, shown when the rank on screen
+  isn't the live one, and its sheet says what subscribers will see: their events move, and the link
+  stays the same. While the rank on screen is the live one, the footer is empty.
+- **Withdraw the feed is a danger outline at the section's foot**, confirmed on
+  `WithdrawFeedSheet` (`DisconnectSheet`'s construction): the link stops working for everyone and
+  publishing again makes a new one. Withdrawn, the section says so and keeps the versions, and the
+  footer offers Publish again.
+- **A new job is a new feed** (ADR-023), the one thing about versions this screen cannot show, so
+  it is said twice: a caption above Withdraw, and the form's strip once the last job made has a
+  live feed (`Feasible. Making it again starts a new feed and link.`).
+- A refused publish or withdrawal is a failure `Notice` inside its sheet, which stays open with the
+  name kept. A list that can't be read says `Couldn’t check whether this job is published.`, muted.
 
 ### The availability link (#468)
 

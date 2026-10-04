@@ -111,6 +111,103 @@ export function readJob(token: string, id: string): Promise<JobCallOutcome<Sched
   return callJobs(token, `/v1/schedule-jobs/${encodeURIComponent(id)}`);
 }
 
+/**
+ * `PublishedSchedule` in `openapi.yaml` (#456, ADR-023): one version of the job's feed. Mirrored by
+ * hand, like `ScheduleJob`. Versions count per job, so publishing another rank of the same job is
+ * the next version behind the same token, and a subscriber's events move rather than double.
+ */
+export interface PublishedSchedule {
+  id: string;
+  job_id: string;
+  /** The rank of the solution this version published. */
+  rank: number;
+  version: number;
+  /** Whoever has it can read the feed; shown only to the coordinator. */
+  ics_feed_token: string;
+  published_at: string;
+  /** When the feed was withdrawn; every version behind the token stops being served. */
+  revoked_at: string | null;
+  /** `/v1/feeds/<token>.ics`, on the API's base. */
+  feed_path: string;
+}
+
+/**
+ * `POST /v1/schedule-jobs/{id}/publish` (#365): the solution at `rank` becomes the job's next
+ * version. The feed shows what the draft called each session and room, so they travel with it;
+ * people's names never do, because the feed is public (ADR-023). A blank name is left out and the
+ * feed reads the server's `Kairos schedule`.
+ */
+export function publishJob(
+  token: string,
+  jobId: string,
+  rank: number,
+  name: string,
+  names: NameBook,
+): Promise<JobCallOutcome<PublishedSchedule>> {
+  const calendarName = name.replace(/\s+/g, ' ').trim();
+  return callJobs(token, `/v1/schedule-jobs/${encodeURIComponent(jobId)}/publish`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      rank,
+      ...(calendarName && { name: calendarName }),
+      sessions: names.sessions,
+      rooms: names.rooms,
+    }),
+  });
+}
+
+/** `GET /v1/schedule-jobs/{id}/published`: every version, newest first. */
+export function listPublished(
+  token: string,
+  jobId: string,
+): Promise<JobCallOutcome<PublishedSchedule[]>> {
+  return callJobs(token, `/v1/schedule-jobs/${encodeURIComponent(jobId)}/published`);
+}
+
+/** `DELETE /v1/schedule-jobs/{id}/feed`: the link stops answering. Answered `204`, no body. */
+export async function withdrawFeed(
+  token: string,
+  jobId: string,
+): Promise<{ ok: true } | Exclude<JobCallOutcome<never>, { ok: true }>> {
+  if (process.env.EXPO_PUBLIC_API_URL === undefined) return { ok: false, reason: 'unconfigured' };
+  try {
+    const response = await apiFetch(`/v1/schedule-jobs/${encodeURIComponent(jobId)}/feed`, token, {
+      method: 'DELETE',
+    });
+    return response.ok ? { ok: true } : { ok: false, reason: 'unavailable' };
+  } catch {
+    return { ok: false, reason: 'unavailable' };
+  }
+}
+
+/**
+ * The address a subscriber is given: https, which Google Calendar's "From URL" takes and every
+ * chat app makes tappable. `null` in a build with no API.
+ */
+export function feedUrl(published: PublishedSchedule): string | null {
+  const base = process.env.EXPO_PUBLIC_API_URL;
+  return base === undefined ? null : new URL(published.feed_path, base).toString();
+}
+
+/** The version subscribers are reading, or `null` when nothing is published or it was withdrawn. */
+export function liveVersion(versions: readonly PublishedSchedule[]): PublishedSchedule | null {
+  const [newest] = versions;
+  return newest !== undefined && newest.revoked_at === null ? newest : null;
+}
+
+/** When a version was published, in the coordinator's own zone: `Mon, 5 Oct, 14:05`. */
+export function publishedAtLabel(iso: string, locale?: string): string {
+  return new Intl.DateTimeFormat(locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    hourCycle: 'h23',
+  }).format(new Date(iso));
+}
+
 /** One placed session, named. */
 export interface TimetableEntry {
   id: string;

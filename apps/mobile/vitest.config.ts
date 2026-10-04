@@ -6,7 +6,8 @@ import { defineConfig } from 'vitest/config';
  * are stubbed — `test/safe-area-context.tsx`, `test/expo-router.tsx`,
  * `test/expo-notifications.ts`, `test/alarm-channel.ts`, `test/expo-secure-store.ts`,
  * `test/expo-linking.ts`, `test/expo-web-browser.ts` and the three file modules #72 brought
- * (`test/expo-document-picker.ts`, `test/expo-file-system.ts`, `test/expo-sharing.ts`) — for much the same reason: the first two are loaded through Node
+ * (`test/expo-document-picker.ts`, `test/expo-file-system.ts`, `test/expo-sharing.ts`), and
+ * `test/expo-clipboard.ts` for #365's Copy link — for much the same reason: the first two are loaded through Node
  * before any Vite transform reaches them, and the rest are native modules whose work does
  * nothing at all in a browser, which is indistinguishable from never being called — or, in the
  * case of the Keychain and the system browser, throws outright. Each stub substitutes
@@ -69,6 +70,10 @@ export default defineConfig({
       {
         find: /^expo-sharing$/,
         replacement: new URL('./test/expo-sharing.ts', import.meta.url).pathname,
+      },
+      {
+        find: /^expo-clipboard$/,
+        replacement: new URL('./test/expo-clipboard.ts', import.meta.url).pathname,
       },
       // The one alias that substitutes a *real* implementation rather than a stub. `@powersync/node`
       // and `@powersync/react-native` are both thin drivers over the same `@powersync/common@2.2.1`
