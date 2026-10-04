@@ -1432,7 +1432,10 @@ colour.
   as `TaskChip` lines, giving up its time range before a task (the grid already says when), and
   counts what does not fit on its last line (`+2 more`). A narrow block, a block with one line to
   spare, and an all-day chip draw `TaskCount` instead: the small square and how many are still
-  open, the ticked square alone once all are done. Lines and marks, never targets — the event is
+  open, the ticked square alone once all are done. **A block with only its title's line** (a
+  30-minute event at a larger text size) ends that line in the mark, the title giving way
+  (owner, 2026-10-04, #497): the square and the open count when wide, the square alone when
+  narrow — hollow while any is open, ticked once all are done. Lines and marks, never targets — the event is
   the target, and its editor is where they are ticked. The event's name says them (`2 tasks,
 1 done`). In the agenda they hang under the event's row as `TaskRow`s, one step in, with no
   time of their own.

@@ -794,9 +794,20 @@ function EventBlock({ placement, clock, colour, narrow, lineHeight, onPress }: E
           second line rather than spending it on a time range that truncates to "03:00…". The
           range is on the block's accessible name either way, and the grid behind it is drawn on
           the minute the event actually starts. */}
-      <Text variant="caption" numberOfLines={layout.titleLines} style={styles.blockTitle}>
-        {event.title}
-      </Text>
+      {layout.inline ? (
+        // No line beyond the title (#497): its tasks are marked at the line's end, the title
+        // giving way. A narrow column has room only for the square, which still says open or done.
+        <View style={styles.blockTitleLine}>
+          <Text variant="caption" numberOfLines={1} style={styles.blockTitleShrinks}>
+            {event.title}
+          </Text>
+          <TaskCount tasks={tasks} markOnly={narrow} />
+        </View>
+      ) : (
+        <Text variant="caption" numberOfLines={layout.titleLines} style={styles.blockTitle}>
+          {event.title}
+        </Text>
+      )}
       {layout.range ? (
         <Text variant="caption" tone="muted" numeric numberOfLines={1}>
           {range}
@@ -1001,6 +1012,8 @@ export interface BlockLayout {
   more: number;
   /** The open count instead of a list, where only one line is left. */
   count: boolean;
+  /** The tasks marked at the end of the title's line, where there is no other (#497). */
+  inline: boolean;
 }
 
 /**
@@ -1011,14 +1024,17 @@ export interface BlockLayout {
  * - **A wide one lists them**, which matters more than the range — the grid behind the block
  *   already says when it is. The range comes back once every task is listed; tasks that do not
  *   fit are counted on the last line, and a block with one line to spare counts them all.
+ * - **A block with only the title's line**, narrow or wide, marks its tasks at that line's end
+ *   (#497): a 30-minute event at a larger text size drew them nowhere at all.
  * - With no tasks, a block is what it was: the range under the title when there is a line for it,
  *   or a two-line title in a narrow column.
  */
 export function blockLayout(lines: number, tasks: number, narrow: boolean): BlockLayout {
   const room = Math.max(1, lines);
-  const none = { range: false, listed: 0, more: 0, count: false };
+  const none = { range: false, listed: 0, more: 0, count: false, inline: false };
+  if (tasks > 0 && room === 1) return { ...none, titleLines: 1, inline: true };
   if (narrow) {
-    if (tasks > 0 && room >= 2) return { ...none, titleLines: room >= 3 ? 2 : 1, count: true };
+    if (tasks > 0) return { ...none, titleLines: room >= 3 ? 2 : 1, count: true };
     return { ...none, titleLines: room >= 2 ? 2 : 1 };
   }
   const below = room - 1;
@@ -1137,6 +1153,14 @@ const styles = StyleSheet.create({
   blockOpenTop: { borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTopWidth: 0 },
   blockOpenBottom: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
   blockTitle: { fontWeight: typography.label.fontWeight },
+  // The title and its tasks' mark on one line (#497): the mark at the end, the title giving way.
+  blockTitleLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 3,
+  },
+  blockTitleShrinks: { fontWeight: typography.label.fontWeight, flexShrink: 1 },
   nowRail: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center' },
   nowNode: { width: NODE, height: NODE, borderRadius: NODE / 2, marginLeft: -NODE / 2 },
   nowLine: { flex: 1, height: 2 },

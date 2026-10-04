@@ -10,6 +10,7 @@ import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderBoard } from './board';
 import { AgendaView } from '../src/calendar/AgendaView';
+import { TaskCount } from '../src/calendar/TaskChip';
 import { TimeGridView, blockLayout } from '../src/calendar/TimeGridView';
 import { buildAgenda } from '../src/calendar/agenda';
 import { buildTimeGrid } from '../src/calendar/time-grid';
@@ -70,6 +71,7 @@ describe('what a block has room for', () => {
       listed: 2,
       more: 0,
       count: false,
+      inline: false,
     });
   });
 
@@ -81,9 +83,18 @@ describe('what a block has room for', () => {
     expect(blockLayout(3, 4, false)).toMatchObject({ range: false, listed: 1, more: 3 });
   });
 
-  it('counts them all where one line is left, and draws nothing where none is', () => {
+  it('counts them all where one line is left', () => {
     expect(blockLayout(2, 3, false)).toMatchObject({ listed: 0, more: 0, count: true });
-    expect(blockLayout(1, 3, false)).toMatchObject({ listed: 0, more: 0, count: false });
+  });
+
+  it('marks them at the end of the title line where there is no other line (#497)', () => {
+    expect(blockLayout(1, 3, false)).toMatchObject({
+      listed: 0,
+      more: 0,
+      count: false,
+      inline: true,
+    });
+    expect(blockLayout(1, 3, true)).toMatchObject({ titleLines: 1, count: false, inline: true });
   });
 
   it('only ever counts them in a narrow column, under a title of one or two lines', () => {
@@ -94,7 +105,7 @@ describe('what a block has room for', () => {
   it('is what it always was with no tasks', () => {
     expect(blockLayout(2, 0, false)).toMatchObject({ titleLines: 1, range: true });
     expect(blockLayout(2, 0, true)).toMatchObject({ titleLines: 2, range: false });
-    expect(blockLayout(1, 0, false)).toMatchObject({ titleLines: 1, range: false });
+    expect(blockLayout(1, 0, false)).toMatchObject({ titleLines: 1, range: false, inline: false });
   });
 });
 
@@ -116,6 +127,19 @@ describe('an event’s tasks on the time grid', () => {
 
     expect(screen.queryByText('Bring lab coat')).toBeNull();
     expect(screen.getByText('2')).toBeTruthy();
+  });
+
+  it('are counted on the title line of a block with no other line (#497)', () => {
+    day([{ ...lab(0.25, [coat, sheet, goggles]) }]);
+
+    expect(screen.queryByText('Bring lab coat')).toBeNull();
+    expect(screen.getByText('Chemistry lab')).toBeTruthy();
+    expect(screen.getByText('2')).toBeTruthy();
+  });
+
+  it('are the square alone at the end of a narrow block’s only line (#497)', () => {
+    renderBoard(<TaskCount tasks={[coat, goggles]} markOnly />);
+    expect(screen.queryByText('2')).toBeNull();
   });
 
   it('are not in the band, which is the standalone tasks’', () => {
