@@ -13,6 +13,11 @@ export interface ScheduleRun {
   jobId: string;
   request: SolveRequest;
   names: NameBook;
+  /**
+   * The job has a live feed (#365). Making the job again starts a new feed rather than a version
+   * of this one (ADR-023), and the form says so before it is pressed.
+   */
+  published?: boolean;
 }
 
 interface RunState {

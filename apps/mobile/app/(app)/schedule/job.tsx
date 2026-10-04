@@ -14,20 +14,32 @@
  *
  * **One solution is the normal case** (the solver returns rank 1 only). Several are switched by a
  * `Segmented` of ranks and compared under it by `RankComparison` (#434): how long each runs and one
- * figure per Try-to rule, under each rank's cell. Choosing one to publish is #365's, in P5.
+ * figure per Try-to rule, under each rank's cell.
+ *
+ * **Publishing (#365, D-3; owner, through Impeccable `shape`, 2026-10-04)** is the footer's one
+ * action once a schedule is on screen: the rank shown is the rank published, as the feed people
+ * subscribe to in their own calendar app. It happens here and nowhere else, because the names the
+ * feed shows live only in the draft just submitted. Once published, a **Published** section above
+ * How it went holds the link, Copy and Share, the versions and Withdraw; showing another rank turns
+ * the footer into `Publish schedule 1 instead`, the next version behind the same link (ADR-023).
  *
  * The words are `src/schedule-result.ts`'s; the timetable is `SessionTimetable`.
  */
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, Share, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Clipboard from 'expo-clipboard';
 import { router } from 'expo-router';
 import {
   Button,
   JobProgress,
+  PublishSheet,
+  PublishedFeed,
   RankComparison,
   Segmented,
   SessionTimetable,
   Text,
+  WithdrawFeedSheet,
   coverSentence,
   spacing,
   useColour,
@@ -39,11 +51,18 @@ import {
   SOLVER_BUDGET_SECONDS,
   compareSolutions,
   explainSolution,
+  feedUrl,
+  listPublished,
+  liveVersion,
+  publishJob,
+  publishedAtLabel,
   readJob,
   spanOf,
   spanReading,
   submitJob,
   timetableOf,
+  withdrawFeed,
+  type PublishedSchedule,
   type ScheduleJobDetail,
 } from '../../../src/schedule-result';
 import { useScheduleRun } from '../../../src/schedule-run';
@@ -67,8 +86,17 @@ function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
+/** The job's published versions: still being read, unreadable, or newest first. */
+type Versions = PublishedSchedule[] | 'loading' | 'failed';
+
+/** A share sheet exists on both phones, and in a browser only where it offers one. */
+const CAN_SHARE =
+  Platform.OS !== 'web' ||
+  (typeof navigator !== 'undefined' && typeof navigator.share === 'function');
+
 export default function ScheduleJobScreen() {
   const colour = useColour();
+  const insets = useSafeAreaInsets();
   const auth = useAuth();
   const { weekStartsOn } = useSettings();
   const { run, setRun } = useScheduleRun();
@@ -76,6 +104,14 @@ export default function ScheduleJobScreen() {
   const [reach, setReach] = useState<Reach>('ok');
   const [rank, setRank] = useState(1);
   const [sending, setSending] = useState(false);
+  const [versions, setVersions] = useState<Versions>('loading');
+  const [publishing, setPublishing] = useState(false);
+  const [calendarName, setCalendarName] = useState('');
+  const [withdrawing, setWithdrawing] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [sheetError, setSheetError] = useState<string | null>(null);
+  /** The link last put on the clipboard: Copy says so only while it is still the live one. */
+  const [copiedLink, setCopiedLink] = useState<string | null>(null);
 
   const tokenOf = async (): Promise<string | null> => {
     try {
@@ -122,6 +158,70 @@ export default function ScheduleJobScreen() {
     // `tokenOf` reads the client at call time; following starts again only for a new job.
   }, [jobId]);
 
+  // What the job has published, read once it has a schedule to publish. A job just made has
+  // published nothing, but one reached again may have.
+  const succeeded = job?.status === 'succeeded' ? job.id : null;
+  useEffect(() => {
+    if (succeeded === null) return;
+    let live = true;
+    setVersions('loading');
+    void (async () => {
+      const token = await tokenOf();
+      const answer = token === null ? null : await listPublished(token, succeeded);
+      if (live) setVersions(answer?.ok ? answer.job : 'failed');
+    })();
+    return () => {
+      live = false;
+    };
+    // `tokenOf` reads the client at call time; the list is read again only for another job.
+  }, [succeeded]);
+
+  const publish = async () => {
+    if (job === null || run === null || solution === undefined) return;
+    setBusy(true);
+    setSheetError(null);
+    const token = await tokenOf();
+    const answer =
+      token === null
+        ? null
+        : await publishJob(token, job.id, solution.rank, calendarName, run.names);
+    setBusy(false);
+    if (answer === null || !answer.ok) {
+      setSheetError(
+        answer === null ? 'Sign in to publish.' : 'Couldn’t publish. Nothing was sent; try again.',
+      );
+      return;
+    }
+    setVersions((it) => [answer.job, ...(Array.isArray(it) ? it : [])]);
+    setPublishing(false);
+  };
+
+  const withdraw = async () => {
+    if (job === null) return;
+    setBusy(true);
+    setSheetError(null);
+    const token = await tokenOf();
+    const answer = token === null ? null : await withdrawFeed(token, job.id);
+    setBusy(false);
+    if (answer === null || !answer.ok) {
+      setSheetError(
+        answer === null
+          ? 'Sign in to withdraw the feed.'
+          : 'Couldn’t withdraw the feed. The link still works; try again.',
+      );
+      return;
+    }
+    const at = new Date().toISOString();
+    setVersions((it) =>
+      Array.isArray(it)
+        ? it.map((version) =>
+            version.revoked_at === null ? { ...version, revoked_at: at } : version,
+          )
+        : it,
+    );
+    setWithdrawing(false);
+  };
+
   const makeAgain = async () => {
     if (run === null) return;
     setSending(true);
@@ -160,6 +260,24 @@ export default function ScheduleJobScreen() {
   );
 
   const status = job?.status;
+  const single = (job?.solutions.length ?? 0) < 2;
+  const live = Array.isArray(versions) ? liveVersion(versions) : null;
+  const link = live === null ? null : feedUrl(live);
+  // The form says making the job again starts a new feed, so it is told whether this one has one.
+  const isLive = live !== null;
+  useEffect(() => {
+    if (run !== null && Array.isArray(versions) && (run.published === true) !== isLive) {
+      setRun({ ...run, published: isLive });
+    }
+    // Only a change in whether a feed is live is news to the form.
+  }, [isLive, versions]);
+  const canPublish =
+    status === 'succeeded' &&
+    solution !== undefined &&
+    reading !== null &&
+    !reading.unweighed &&
+    versions !== 'loading' &&
+    live?.rank !== solution.rank;
   const footer =
     status === 'failed' || reading?.unweighed ? (
       <Button
@@ -169,10 +287,94 @@ export default function ScheduleJobScreen() {
       />
     ) : status === 'infeasible' ? (
       <Button label="Change the job" variant="quiet" onPress={() => router.back()} />
+    ) : canPublish ? (
+      <Button
+        label={
+          (single ? 'Publish this schedule' : `Publish schedule ${solution!.rank}`) +
+          (live === null ? '' : ' instead')
+        }
+        onPress={() => {
+          setSheetError(null);
+          setPublishing(true);
+        }}
+      />
     ) : undefined;
 
+  const which = (rank: number) => (single ? 'This schedule' : `Schedule ${rank}`);
+  const published =
+    !Array.isArray(versions) || versions.length === 0 ? null : (
+      <PublishedFeed
+        sentence={
+          live === null
+            ? 'The feed is withdrawn. Its link no longer works; publishing again makes a new one.'
+            : `${which(live.rank)} is published · version ${live.version} · ${publishedAtLabel(live.published_at)}`
+        }
+        url={link}
+        versions={versions.map((version) => ({
+          key: version.id,
+          label: single
+            ? `Version ${version.version}`
+            : `Version ${version.version} · Schedule ${version.rank}`,
+          detail:
+            publishedAtLabel(version.published_at) +
+            (version.revoked_at === null ? '' : ' · withdrawn'),
+        }))}
+        copied={link !== null && copiedLink === link}
+        onCopy={() => {
+          if (link === null) return;
+          void Clipboard.setStringAsync(link).then(() => setCopiedLink(link));
+        }}
+        onShare={
+          CAN_SHARE
+            ? () => {
+                if (link === null) return;
+                // iOS shares a link as a link; Android's sheet takes text only.
+                void Share.share(Platform.OS === 'ios' ? { url: link } : { message: link }).catch(
+                  () => {},
+                );
+              }
+            : undefined
+        }
+        onWithdraw={() => {
+          setSheetError(null);
+          setWithdrawing(true);
+        }}
+      />
+    );
+
   return (
-    <SettingsPage title="The schedule" back backLabel="Schedule job" footer={footer}>
+    <SettingsPage
+      title="The schedule"
+      back
+      backLabel="Schedule job"
+      footer={footer}
+      sheets={
+        <>
+          <PublishSheet
+            visible={publishing}
+            rank={single ? null : (solution?.rank ?? null)}
+            replacing={live?.rank ?? null}
+            name={calendarName}
+            onChangeName={setCalendarName}
+            busy={busy}
+            error={sheetError}
+            onPublish={() => void publish()}
+            onDismiss={() => setPublishing(false)}
+            bottomInset={insets.bottom}
+            topInset={insets.top}
+          />
+          <WithdrawFeedSheet
+            visible={withdrawing}
+            busy={busy}
+            error={sheetError}
+            onConfirm={() => void withdraw()}
+            onDismiss={() => setWithdrawing(false)}
+            bottomInset={insets.bottom}
+            topInset={insets.top}
+          />
+        </>
+      }
+    >
       {run === null ? (
         <Text variant="body" tone="muted" style={settingsStyles.lead}>
           No job has been made yet. Make one from the Schedule job form.
@@ -244,6 +446,20 @@ export default function ScheduleJobScreen() {
               </View>
             )}
           </View>
+
+          {versions === 'failed' ? (
+            <View style={[settingsStyles.group, { borderTopColor: colour.border }]}>
+              <SectionHead title="Published" />
+              <Text variant="body" tone="muted" style={settingsStyles.note}>
+                Couldn’t check whether this job is published.
+              </Text>
+            </View>
+          ) : published === null ? null : (
+            <View style={[settingsStyles.group, { borderTopColor: colour.border }]}>
+              <SectionHead title="Published" />
+              {published}
+            </View>
+          )}
 
           <View style={[settingsStyles.group, { borderTopColor: colour.border }]}>
             <SectionHead title="How it went" />

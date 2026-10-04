@@ -4,13 +4,20 @@ import { buildSolveRequest, type JobDraft } from '../src/schedule-job';
 import {
   compareSolutions,
   explainSolution,
+  feedUrl,
   lengthLabel,
+  listPublished,
+  liveVersion,
   nameBookOf,
+  publishJob,
+  publishedAtLabel,
   readJob,
+  withdrawFeed,
   spanOf,
   spanReading,
   submitJob,
   timetableOf,
+  type PublishedSchedule,
   type ScheduleJob,
 } from '../src/schedule-result';
 
@@ -544,5 +551,115 @@ describe('submitJob and readJob', () => {
 
     delete process.env.EXPO_PUBLIC_API_URL;
     expect(await submitJob('token-1', request())).toEqual({ ok: false, reason: 'unconfigured' });
+  });
+});
+
+describe('publishing (#365)', () => {
+  const API_URL = 'http://api.test';
+  const VERSION: PublishedSchedule = {
+    id: 'pub-2',
+    job_id: 'job-1',
+    rank: 2,
+    version: 2,
+    ics_feed_token: 'tok',
+    published_at: '2026-10-05T12:05:00Z',
+    revoked_at: null,
+    feed_path: '/v1/feeds/tok.ics',
+  };
+
+  function stubApi(status: number, body?: unknown) {
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: RequestInit) =>
+        new Response(body === undefined ? null : JSON.stringify(body), {
+          status,
+          headers: { 'content-type': 'application/json' },
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  beforeEach(() => {
+    process.env.EXPO_PUBLIC_API_URL = API_URL;
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete process.env.EXPO_PUBLIC_API_URL;
+  });
+
+  it('publishes a rank with the sessions’ and rooms’ names, and never the people’s', async () => {
+    const fetchMock = stubApi(201, { data: VERSION });
+    expect(await publishJob('token-1', 'job-1', 2, '  Exam week  ', NAMES)).toEqual({
+      ok: true,
+      job: VERSION,
+    });
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe(`${API_URL}/v1/schedule-jobs/job-1/publish`);
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(init?.body as string)).toEqual({
+      rank: 2,
+      name: 'Exam week',
+      sessions: { s1: 'Maths', s2: 'Physics' },
+      rooms: { r1: 'Hall A' },
+    });
+  });
+
+  it('leaves a blank name out, so the feed reads the server’s own', async () => {
+    const fetchMock = stubApi(201, { data: VERSION });
+    await publishJob('token-1', 'job-1', 1, '   ', NAMES);
+    expect(JSON.parse(fetchMock.mock.calls[0]![1]?.body as string)).not.toHaveProperty('name');
+  });
+
+  it('lists every version, newest first as the API sends them', async () => {
+    const first = { ...VERSION, id: 'pub-1', rank: 1, version: 1 };
+    const fetchMock = stubApi(200, { data: [VERSION, first] });
+    expect(await listPublished('token-1', 'job-1')).toEqual({ ok: true, job: [VERSION, first] });
+    expect(fetchMock.mock.calls[0]![0]).toBe(`${API_URL}/v1/schedule-jobs/job-1/published`);
+  });
+
+  it('withdraws the feed on a 204 with no body', async () => {
+    const fetchMock = stubApi(204);
+    expect(await withdrawFeed('token-1', 'job-1')).toEqual({ ok: true });
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe(`${API_URL}/v1/schedule-jobs/job-1/feed`);
+    expect(init?.method).toBe('DELETE');
+  });
+
+  it('answers unavailable for a refusal, and unconfigured without an API', async () => {
+    stubApi(502);
+    expect(await publishJob('token-1', 'job-1', 1, '', NAMES)).toEqual({
+      ok: false,
+      reason: 'unavailable',
+    });
+    expect(await withdrawFeed('token-1', 'job-1')).toEqual({ ok: false, reason: 'unavailable' });
+    delete process.env.EXPO_PUBLIC_API_URL;
+    expect(await withdrawFeed('token-1', 'job-1')).toEqual({ ok: false, reason: 'unconfigured' });
+    expect(await listPublished('token-1', 'job-1')).toEqual({ ok: false, reason: 'unconfigured' });
+  });
+
+  it('builds the feed’s https address on the API’s base', () => {
+    expect(feedUrl(VERSION)).toBe(`${API_URL}/v1/feeds/tok.ics`);
+    process.env.EXPO_PUBLIC_API_URL = 'https://api.example/';
+    expect(feedUrl(VERSION)).toBe('https://api.example/v1/feeds/tok.ics');
+    delete process.env.EXPO_PUBLIC_API_URL;
+    expect(feedUrl(VERSION)).toBeNull();
+  });
+
+  it('reads the newest version as live until the feed is withdrawn', () => {
+    const first = { ...VERSION, id: 'pub-1', rank: 1, version: 1 };
+    expect(liveVersion([])).toBeNull();
+    expect(liveVersion([VERSION, first])).toBe(VERSION);
+    const withdrawn = '2026-10-05T13:00:00Z';
+    expect(
+      liveVersion([
+        { ...VERSION, revoked_at: withdrawn },
+        { ...first, revoked_at: withdrawn },
+      ]),
+    ).toBeNull();
+  });
+
+  it('says when a version was published on a 24-hour clock', () => {
+    expect(publishedAtLabel('2026-10-05T12:05:00Z', 'en-GB')).toMatch(/Mon.*5 Oct.*\d{2}:05/);
   });
 });

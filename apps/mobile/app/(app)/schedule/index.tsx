@@ -22,6 +22,7 @@
  * **Once Check says Feasible, the strip's one action is Make the schedule** (#364): the job is
  * queued (`POST /v1/schedule-jobs`) and its result screen, `job.tsx`, is pushed over this one.
  * Check is not offered beside it — the job has not changed, so it would say the same again.
+ * Once the last job made has a live feed (#365), the strip says making it again starts a new one.
  *
  * **The draft lives in this screen's memory** until #360 gives jobs somewhere to be saved.
  * **The job is read in the home time zone**: there is no zone picker in Kairos to offer.
@@ -316,7 +317,7 @@ export default function ScheduleScreen() {
   const auth = useAuth();
   const timeZone = useHomeTimeZone();
   const { weekStartsOn } = useSettings();
-  const { setRun } = useScheduleRun();
+  const { run, setRun } = useScheduleRun();
 
   const [job, setJob] = useState<JobState>(() => {
     const first = today(timeZone);
@@ -529,7 +530,7 @@ export default function ScheduleScreen() {
   };
 
   const whenMarks = marksOn('when');
-  const said = answer(outcome, job.sessions.length === 0);
+  const said = answer(outcome, job.sessions.length === 0, run?.published === true);
 
   return (
     <SettingsPage
@@ -819,7 +820,11 @@ function SectionHead({
  * What the last check says, in one sentence — the pinned strip's words beside Check. A failure is
  * in `danger` and says so in words; its row marks say what, and where.
  */
-function answer(outcome: Outcome, empty: boolean): { sentence: string; failed: boolean } | null {
+function answer(
+  outcome: Outcome,
+  empty: boolean,
+  published: boolean,
+): { sentence: string; failed: boolean } | null {
   switch (outcome.kind) {
     case 'feasible':
       return outcome.unsent
@@ -828,7 +833,9 @@ function answer(outcome: Outcome, empty: boolean): { sentence: string; failed: b
             failed: true,
           }
         : {
-            sentence: 'Feasible: every session fits between the first and last day.',
+            sentence: published
+              ? 'Feasible. Making it again starts a new feed and link.'
+              : 'Feasible: every session fits between the first and last day.',
             failed: false,
           };
     case 'submitting':

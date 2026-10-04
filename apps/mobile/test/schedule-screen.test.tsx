@@ -51,8 +51,12 @@ const server = {
 /** What the Schedule stack holds for the result screen, read back by the test. */
 let heldRun: ScheduleRun | null = null;
 
+let setHeldRun: (run: ScheduleRun) => void = () => {};
+
 function RunProbe() {
-  heldRun = useScheduleRun().run;
+  const state = useScheduleRun();
+  heldRun = state.run;
+  setHeldRun = state.setRun;
   return null;
 }
 
@@ -215,6 +219,19 @@ describe('the Schedule tab', () => {
     ).toBeTruthy();
     expect(navigation().push).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Make the schedule' })).toBeTruthy();
+  });
+
+  it('says making it again starts a new feed once the last job is published (#365)', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    fireEvent.click(checkButton());
+    await screen.findByText(/^Feasible/);
+    fireEvent.click(screen.getByRole('button', { name: 'Make the schedule' }));
+    await waitFor(() => expect(heldRun).not.toBeNull());
+
+    // The result screen says so once the job has a live feed.
+    act(() => setHeldRun({ ...heldRun!, published: true }));
+    expect(screen.getByText('Feasible. Making it again starts a new feed and link.')).toBeTruthy();
   });
 
   it('goes back to Check once a feasible job changes', async () => {

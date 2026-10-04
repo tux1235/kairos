@@ -12,8 +12,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Solution, SolveRequest } from '@kairos/contracts';
 import ScheduleJobScreen, { POLL_MS } from '../app/(app)/schedule/job';
 import { buildSolveRequest } from '../src/schedule-job';
-import { nameBookOf, type ScheduleJobDetail } from '../src/schedule-result';
+import { nameBookOf, type PublishedSchedule, type ScheduleJobDetail } from '../src/schedule-result';
 import { ScheduleRunProvider, useScheduleRun, type ScheduleRun } from '../src/schedule-run';
+import { clipboardState } from './expo-clipboard';
 import { navigation, resetNavigation } from './expo-router';
 import { renderScreen } from './screen';
 
@@ -99,17 +100,54 @@ function detail(overrides: Partial<ScheduleJobDetail> = {}): ScheduleJobDetail {
 const server = {
   reads: {} as Record<string, ScheduleJobDetail[]>,
   submitted: [] as SolveRequest[],
+  /** The job's versions, newest first, as `/published` answers them. */
+  published: [] as PublishedSchedule[],
+  /** Each publish's body. */
+  publishes: [] as unknown[],
+  /** The status a publish or withdrawal answers with. */
+  writeStatus: 201,
 };
+
+/** Version `n` of job-1's feed, behind token `tok`. */
+function version(n: number, rank: number): PublishedSchedule {
+  return {
+    id: `pub-${n}`,
+    job_id: 'job-1',
+    rank,
+    version: n,
+    ics_feed_token: 'tok',
+    published_at: '2026-10-05T12:05:00Z',
+    revoked_at: null,
+    feed_path: '/v1/feeds/tok.ics',
+  };
+}
 
 beforeEach(() => {
   vi.useFakeTimers({ shouldAdvanceTime: true });
   process.env.EXPO_PUBLIC_API_URL = API_URL;
   server.reads = {};
   server.submitted = [];
+  server.published = [];
+  server.publishes = [];
+  server.writeStatus = 201;
+  clipboardState.reset();
   resetNavigation();
   vi.stubGlobal(
     'fetch',
     vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith('/published')) return Response.json({ data: server.published });
+      if (url.endsWith('/publish')) {
+        if (server.writeStatus !== 201) return Response.json({}, { status: server.writeStatus });
+        const body = JSON.parse(init!.body as string) as { rank: number };
+        server.publishes.push(body);
+        const next = version((server.published[0]?.version ?? 0) + 1, body.rank);
+        server.published = [next, ...server.published];
+        return Response.json({ data: next }, { status: 201 });
+      }
+      if (url.endsWith('/feed') && init?.method === 'DELETE') {
+        if (server.writeStatus !== 201) return new Response(null, { status: server.writeStatus });
+        return new Response(null, { status: 204 });
+      }
       const job = /\/v1\/schedule-jobs\/([^/]+)$/.exec(url);
       if (job) {
         const queue = server.reads[job[1]!] ?? [];
@@ -383,5 +421,99 @@ describe('the result of making a Schedule Job', () => {
         vi.mocked(fetch).mock.calls.some(([url]) => String(url).includes('/schedule-jobs')),
       ).toBe(false),
     );
+  });
+});
+
+describe('publishing the schedule (#365)', () => {
+  const succeeded = (solutions = [solution()]) =>
+    detail({ status: 'succeeded', progress: 1, solutions });
+
+  it('publishes the schedule on screen under its name, and hands out its link', async () => {
+    server.reads['job-1'] = [succeeded()];
+    await renderJob();
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish this schedule' }));
+
+    expect(screen.getByText(/^Every session goes into one feed/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Calendar name'), { target: { value: 'Exam week' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+
+    expect(await screen.findByText(/^This schedule is published · version 1 · /)).toBeTruthy();
+    expect(server.publishes).toEqual([
+      {
+        rank: 1,
+        name: 'Exam week',
+        sessions: { s1: 'Maths', s2: 'Physics' },
+        rooms: { r1: 'Hall A' },
+      },
+    ]);
+    expect(screen.getByText(`${API_URL}/v1/feeds/tok.ics`)).toBeTruthy();
+    // Published is what subscribers have; there is nothing more to publish from this rank.
+    expect(screen.queryByRole('button', { name: /^Publish (this|schedule)/ })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+    expect(await screen.findByRole('button', { name: 'Link copied' })).toBeTruthy();
+    expect(clipboardState.copied).toEqual([`${API_URL}/v1/feeds/tok.ics`]);
+  });
+
+  it('publishes another rank as the next version behind the same link', async () => {
+    server.reads['job-1'] = [succeeded([solution(1), solution(2, '2026-09-07')])];
+    server.published = [version(1, 1)];
+    await renderJob();
+
+    expect(await screen.findByText(/^Schedule 1 is published · version 1 · /)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Publish (this|schedule)/ })).toBeNull();
+
+    fireEvent.click(screen.getByRole('tab', { name: 'Schedule 2' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish schedule 2 instead' }));
+    expect(
+      screen.getByText(
+        'Everyone subscribed sees their events move to schedule 2. The link stays the same.',
+      ),
+    ).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+
+    expect(await screen.findByText(/^Schedule 2 is published · version 2 · /)).toBeTruthy();
+    expect(screen.getByLabelText(/^Version 2 · Schedule 2, /)).toBeTruthy();
+    expect(screen.getByLabelText(/^Version 1 · Schedule 1, /)).toBeTruthy();
+  });
+
+  it('withdraws the feed once confirmed, and offers to publish again', async () => {
+    server.reads['job-1'] = [succeeded()];
+    server.published = [version(1, 1)];
+    await renderJob();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Withdraw the feed' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Withdraw' }));
+
+    expect(
+      await screen.findByText(
+        'The feed is withdrawn. Its link no longer works; publishing again makes a new one.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(`${API_URL}/v1/feeds/tok.ics`)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Publish this schedule' })).toBeTruthy();
+  });
+
+  it('keeps the sheet open, with what went wrong, when a publish is refused', async () => {
+    server.reads['job-1'] = [succeeded()];
+    server.writeStatus = 502;
+    await renderJob();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish this schedule' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+
+    expect(await screen.findByText('Couldn’t publish. Nothing was sent; try again.')).toBeTruthy();
+    expect(screen.getByLabelText('Calendar name')).toBeTruthy();
+    expect(screen.queryByText(/is published/)).toBeNull();
+  });
+
+  it('offers nothing to publish while the solver had no time to weigh the preferences', async () => {
+    const unweighed = solution();
+    unweighed.explanation = { violations: [] };
+    server.reads['job-1'] = [succeeded([unweighed])];
+    await renderJob();
+
+    expect(await screen.findByRole('button', { name: 'Make it again' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Publish (this|schedule)/ })).toBeNull();
   });
 });
