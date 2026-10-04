@@ -37,12 +37,20 @@ afterEach(async () => {
 });
 
 // One behaviour, two stores: the in-memory one serves dev mode, the Supabase one production.
-const stores: [string, () => Promise<{ caller: ScheduleJobStore; worker: ScheduleJobStore }>][] = [
+// `signedOut` reads a feed the way `GET /v1/feeds/{token}.ics` does, with the anon key alone.
+const stores: [
+  string,
+  () => Promise<{
+    caller: ScheduleJobStore;
+    worker: ScheduleJobStore;
+    signedOut: ScheduleJobStore;
+  }>,
+][] = [
   [
     'in-memory',
     async () => {
       const store = createInMemoryScheduleJobStore();
-      return { caller: store, worker: store };
+      return { caller: store, worker: store, signedOut: store };
     },
   ],
   [
@@ -53,6 +61,7 @@ const stores: [string, () => Promise<{ caller: ScheduleJobStore; worker: Schedul
       return {
         caller: createSupabaseScheduleJobStore(fake.url, 'anon-key', makeTestToken('user-a')),
         worker: createSupabaseScheduleJobStore(fake.url, service, service),
+        signedOut: createSupabaseScheduleJobStore(fake.url, 'anon-key', 'anon-key'),
       };
     },
   ],
@@ -134,6 +143,70 @@ describe.each(stores)('%s schedule job store (#360)', (_name, make) => {
   });
 });
 
+const names = { name: 'Mocks', sessions: { s1: 'Maths' }, rooms: {} };
+
+describe.each(stores)('%s schedule job store, publishing (#456)', (_name, make) => {
+  async function solvedJob() {
+    const stores = await make();
+    const job = await stores.caller.createJob(spec);
+    await stores.worker.claimNextQueued();
+    await stores.worker.finishJob(job.id, succeeded);
+    return { ...stores, job };
+  }
+
+  it('publishes a rank as version 1, and the feed serves it signed out', async () => {
+    const { caller, signedOut, job } = await solvedJob();
+    const published = await caller.publishSolution(job.id, 1, names);
+    expect(published).toMatchObject({ job_id: job.id, rank: 1, version: 1, revoked_at: null });
+    expect(published!.ics_feed_token).not.toBe('');
+
+    expect(await signedOut.readFeed(published!.ics_feed_token)).toMatchObject({
+      job_id: job.id,
+      version: 1,
+      names,
+      assignments: [{ session_id: 's1', start: '2026-10-05T07:00:00Z' }],
+    });
+  });
+
+  it('publishes again as version n+1 behind the same token, keeping the earlier one', async () => {
+    const { caller, signedOut, job } = await solvedJob();
+    const first = await caller.publishSolution(job.id, 1, names);
+    const second = await caller.publishSolution(job.id, 2, { ...names, name: 'Mocks, again' });
+    expect(second).toMatchObject({ rank: 2, version: 2 });
+    expect(second!.ics_feed_token).toBe(first!.ics_feed_token);
+
+    const token = first!.ics_feed_token;
+    expect(await signedOut.readFeed(token)).toMatchObject({ version: 2, assignments: [] });
+    expect(await signedOut.readFeed(token, 1)).toMatchObject({ version: 1, names });
+    expect(await signedOut.readFeed(token, 3)).toBeUndefined();
+    expect((await caller.listPublished(job.id)).map((row) => [row.version, row.rank])).toEqual([
+      [2, 2],
+      [1, 1],
+    ]);
+  });
+
+  it('publishes nothing for a rank the job does not have, or a job not yet solved', async () => {
+    const { caller, job } = await solvedJob();
+    expect(await caller.publishSolution(job.id, 3, names)).toBeUndefined();
+    const queued = await caller.createJob(spec);
+    expect(await caller.publishSolution(queued.id, 1, names)).toBeUndefined();
+    expect(await caller.listPublished(job.id)).toEqual([]);
+  });
+
+  it('withdraws a feed, and the next publish gets a new token', async () => {
+    const { caller, signedOut, job } = await solvedJob();
+    const first = await caller.publishSolution(job.id, 1, names);
+    expect(await caller.revokeFeed(job.id)).toBe(1);
+    expect(await signedOut.readFeed(first!.ics_feed_token)).toBeUndefined();
+    expect(await caller.revokeFeed(job.id)).toBe(0);
+
+    const next = await caller.publishSolution(job.id, 1, names);
+    expect(next).toMatchObject({ version: 2, revoked_at: null });
+    expect(next!.ics_feed_token).not.toBe(first!.ics_feed_token);
+    expect((await signedOut.readFeed(next!.ics_feed_token))?.version).toBe(2);
+  });
+});
+
 describe('createSupabaseScheduleJobStore — RLS, not a client-side filter', () => {
   it("never shows a caller someone else's job or its solutions", async () => {
     fake = await startFakePostgrest([], []);
@@ -148,5 +221,22 @@ describe('createSupabaseScheduleJobStore — RLS, not a client-side filter', () 
     expect(await theirs.listJobs()).toEqual([]);
     expect(await theirs.getJob(job.id)).toBeUndefined();
     expect(fake.scheduleJobs[0]?.created_by).toBe('user-a');
+  });
+
+  it("never publishes, lists or withdraws someone else's schedule", async () => {
+    fake = await startFakePostgrest([], []);
+    const service = makeServiceRoleToken();
+    const mine = createSupabaseScheduleJobStore(fake.url, 'anon-key', makeTestToken('user-a'));
+    const theirs = createSupabaseScheduleJobStore(fake.url, 'anon-key', makeTestToken('user-b'));
+    const worker = createSupabaseScheduleJobStore(fake.url, service, service);
+    const job = await mine.createJob(spec);
+    await worker.claimNextQueued();
+    await worker.finishJob(job.id, succeeded);
+    await mine.publishSolution(job.id, 1, names);
+
+    expect(await theirs.publishSolution(job.id, 1, names)).toBeUndefined();
+    expect(await theirs.listPublished(job.id)).toEqual([]);
+    expect(await theirs.revokeFeed(job.id)).toBe(0);
+    expect(await mine.listPublished(job.id)).toHaveLength(1);
   });
 });

@@ -41,6 +41,36 @@ export interface ScheduleJobOutcome {
   solutions: ScheduleSolution[];
 }
 
+/** What the coordinator called the schedule, its sessions and its rooms, by the request's keys
+ * (`published_schedule.names`, `0017`, #456). People's names are never part of it. */
+export interface ScheduleNames {
+  name: string;
+  sessions: Record<string, string>;
+  rooms: Record<string, string>;
+}
+
+/** One version of a job's published schedule, as its owner sees it. */
+export interface PublishedSchedule {
+  id: string;
+  job_id: string;
+  /** The rank of the solution published, among the job's. */
+  rank: number;
+  version: number;
+  ics_feed_token: string;
+  published_at: string;
+  /** Set once the feed is withdrawn; the version is then no longer served. */
+  revoked_at: string | null;
+}
+
+/** What a feed serves: one version, with the assignments of the solution it published. */
+export interface PublishedFeed {
+  job_id: string;
+  version: number;
+  published_at: string;
+  names: ScheduleNames;
+  assignments: unknown[];
+}
+
 /**
  * A caller-scoped store (`createJob`, `listJobs`, `getJob`: RLS limits them to the caller's own
  * jobs) and the worker's service-role one (`claimNextQueued`, `finishJob`, `failStaleRunning`)
@@ -53,6 +83,20 @@ export interface ScheduleJobStore {
   listJobs(): Promise<ScheduleJob[]>;
   /** `undefined` for no such job and for someone else's (RLS makes them one case). */
   getJob(id: string): Promise<ScheduleJobDetail | undefined>;
+
+  /** #456: the job's solution at `rank` as the job's next version, behind the job's live token or
+   * a new one. `undefined` for no such job of the caller's, or no such rank. */
+  publishSolution(
+    jobId: string,
+    rank: number,
+    names: ScheduleNames,
+  ): Promise<PublishedSchedule | undefined>;
+  /** Every version of the job's published schedule, newest first. */
+  listPublished(jobId: string): Promise<PublishedSchedule[]>;
+  /** Withdraws the job's live feed. Returns how many versions it withdrew. */
+  revokeFeed(jobId: string): Promise<number>;
+  /** The feed behind a live token: its newest version, or `version`. Read signed out. */
+  readFeed(token: string, version?: number): Promise<PublishedFeed | undefined>;
 
   /** Moves the oldest `queued` job to `running`. `undefined` when none is queued, or when
    * another worker claimed it first. */
@@ -77,10 +121,34 @@ function solutionOf(row: ScheduleSolution): ScheduleSolution {
   return { rank, score, assignments, explanation };
 }
 
+function publishedOf(row: PublishedSchedule): PublishedSchedule {
+  const { id, job_id, rank, version, ics_feed_token, published_at, revoked_at } = row;
+  return { id, job_id, rank, version, ics_feed_token, published_at, revoked_at };
+}
+
+/** 244 random bits, the same form `0017`'s `publish_schedule` makes. */
+function newFeedToken(): string {
+  return `${randomUUID()}${randomUUID()}`.replace(/-/g, '');
+}
+
+/** PostgREST's answer to `0017`'s `P0002`: no such job of the caller's, or no such rank. */
+const NO_SUCH_SOLUTION = 'P0002';
+
+interface PublishedRow {
+  id: string;
+  job_id: string;
+  solution_id: string;
+  version: number;
+  ics_feed_token: string;
+  published_at: string;
+  revoked_at: string | null;
+}
+
 /** The dev-mode counterpart (no Supabase configured): every job in one process-local list. */
 export function createInMemoryScheduleJobStore(): ScheduleJobStore {
   const jobs: (ScheduleJob & { spec: Record<string, unknown> })[] = [];
   const solutions = new Map<string, ScheduleSolution[]>();
+  const published: (PublishedSchedule & { names: ScheduleNames })[] = [];
 
   return {
     async createJob(spec) {
@@ -106,6 +174,57 @@ export function createInMemoryScheduleJobStore(): ScheduleJobStore {
       const job = jobs.find((candidate) => candidate.id === id);
       if (job === undefined) return undefined;
       return { ...jobOf(job), spec: job.spec, solutions: solutions.get(id) ?? [] };
+    },
+
+    async publishSolution(jobId, rank, names) {
+      if (!solutions.get(jobId)?.some((solution) => solution.rank === rank)) return undefined;
+      const versions = published.filter((row) => row.job_id === jobId);
+      const live = versions.findLast((row) => row.revoked_at === null);
+      const row = {
+        id: randomUUID(),
+        job_id: jobId,
+        rank,
+        version: versions.length + 1,
+        ics_feed_token: live?.ics_feed_token ?? newFeedToken(),
+        published_at: new Date().toISOString(),
+        revoked_at: null,
+        names,
+      };
+      published.push(row);
+      return publishedOf(row);
+    },
+
+    async listPublished(jobId) {
+      return published
+        .filter((row) => row.job_id === jobId)
+        .reverse()
+        .map(publishedOf);
+    },
+
+    async revokeFeed(jobId) {
+      const live = published.filter((row) => row.job_id === jobId && row.revoked_at === null);
+      const now = new Date().toISOString();
+      for (const row of live) row.revoked_at = now;
+      return live.length;
+    },
+
+    async readFeed(token, version) {
+      const row = published.findLast(
+        (candidate) =>
+          candidate.ics_feed_token === token &&
+          candidate.revoked_at === null &&
+          (version === undefined || candidate.version === version),
+      );
+      if (row === undefined) return undefined;
+      const solution = solutions.get(row.job_id)?.find((each) => each.rank === row.rank);
+      const { job_id, published_at, names } = row;
+      return {
+        job_id,
+        version: row.version,
+        published_at,
+        names,
+        assignments: solution!.assignments,
+      };
     },
 
     async claimNextQueued() {
@@ -200,6 +319,52 @@ export function createSupabaseScheduleJobStore(
         spec: (job as { spec: Record<string, unknown> }).spec,
         solutions: ((rows ?? []) as ScheduleSolution[]).map(solutionOf),
       };
+    },
+
+    async publishSolution(jobId, rank, names) {
+      const { data, error } = await client.rpc('publish_schedule', {
+        target_job: jobId,
+        target_rank: rank,
+        schedule_names: names,
+      });
+      if (error?.code === NO_SUCH_SOLUTION) return undefined;
+      if (error) throw new Error(error.message);
+      return publishedOf({ ...(data as PublishedRow), rank });
+    },
+
+    async listPublished(jobId) {
+      const { data: rows, error } = await client
+        .from('published_schedule')
+        .select('id, job_id, solution_id, version, ics_feed_token, published_at, revoked_at')
+        .eq('job_id', jobId)
+        .order('version', { ascending: false });
+      if (error) throw new Error(error.message);
+      const { data: ranks, error: ranksError } = await client
+        .from('schedule_solution')
+        .select('id, rank')
+        .eq('job_id', jobId);
+      if (ranksError) throw new Error(ranksError.message);
+      const rankOf = new Map(
+        ((ranks ?? []) as { id: string; rank: number }[]).map((each) => [each.id, each.rank]),
+      );
+      return ((rows ?? []) as PublishedRow[]).map(({ solution_id, ...row }) =>
+        publishedOf({ ...row, rank: rankOf.get(solution_id)! }),
+      );
+    },
+
+    async revokeFeed(jobId) {
+      const { data, error } = await client.rpc('revoke_schedule_feed', { target_job: jobId });
+      if (error) throw new Error(error.message);
+      return data as number;
+    },
+
+    async readFeed(token, version) {
+      const { data, error } = await client.rpc('published_feed', {
+        feed_token: token,
+        feed_version: version ?? null,
+      });
+      if (error) throw new Error(error.message);
+      return ((data ?? []) as PublishedFeed[])[0];
     },
 
     async claimNextQueued() {
