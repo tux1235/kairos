@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Chevron } from './Button';
 import { Text } from './Text';
 import { useColour } from '../theme';
-import { radius, spacing } from '../tokens';
+import { spacing } from '../tokens';
 
 export interface LinkListItem {
   /** The place, in ordinary case: `Calendar`. It is what the row is called, not a caps label. */
@@ -41,19 +41,15 @@ export interface LinkListProps {
  * - **A drawn arm points on**, the pager's own chevron. This world carries no destination on a
  *   glyph; an arm is direction, not destination, which is the exception the pager already made,
  *   and "further in" is a direction.
- * - **The rows stand on one raised plate**, `surface` inside a hairline at `radius.md` — the
- *   construction `AlertList` uses for a set of pressable rows, divided inside by hairlines. One
- *   plate for the set, not a card per row: a grid of cards is the barcode this world avoids.
+ * - **The rows are printed straight on the paper**, divided by hairlines and closed by one below
+ *   the last, the way the comps set the Tasks list and the day's agenda. No plate and no card.
  */
 export function LinkList({ label, items }: LinkListProps) {
   const colour = useColour();
 
   return (
-    <View
-      accessibilityLabel={label}
-      style={[styles.plate, { backgroundColor: colour.surface, borderColor: colour.border }]}
-    >
-      {items.map((item, index) => (
+    <View accessibilityLabel={label} style={[styles.list, { borderBottomColor: colour.border }]}>
+      {items.map((item) => (
         <Pressable
           key={item.key ?? item.label}
           accessibilityRole="button"
@@ -61,7 +57,7 @@ export function LinkList({ label, items }: LinkListProps) {
           onPress={item.onPress}
           style={({ pressed }) => [
             styles.row,
-            index > 0 && { borderTopWidth: 1, borderTopColor: colour.border },
+            { borderTopColor: colour.border },
             pressed && { backgroundColor: colour.surfaceMuted },
           ]}
         >
@@ -86,14 +82,14 @@ export function LinkList({ label, items }: LinkListProps) {
 }
 
 const styles = StyleSheet.create({
-  plate: { borderWidth: 1, borderRadius: radius.md, overflow: 'hidden' },
+  list: { borderBottomWidth: 1 },
   row: {
     minHeight: 64,
+    borderTopWidth: 1,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
     paddingVertical: spacing.sm + spacing.xs,
-    paddingHorizontal: spacing.md,
   },
   // The words take the room and wrap under Dynamic Type; the arm keeps its place at the end.
   text: { flex: 1, gap: 2 },

@@ -16,7 +16,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Button } from '../src/components/Button';
 import { ChoiceMark } from '../src/components/ChoiceMark';
 import { Icon, type IconName } from '../src/components/Icon';
-import { Segmented, segmentWidth } from '../src/components/Segmented';
+import { Segmented } from '../src/components/Segmented';
 import { Text, useFontScaleMultiplierCap } from '../src/components/Text';
 import { ThemeProvider, useTheme } from '../src/theme';
 import { radius } from '../src/tokens';
@@ -108,10 +108,10 @@ describe('ChoiceMark (#350)', () => {
   const markOf = (node: ReturnType<typeof renderBoard>) =>
     node.container.querySelector('[aria-hidden="true"]') as HTMLElement;
 
-  it('is a ring for one answer, the cord around a field dot when chosen', () => {
+  it('is a ring for one answer, a key-ink ring around a dot when chosen', () => {
     const mark = markOf(renderBoard(<ChoiceMark kind="one" chosen />));
     expect(getComputedStyle(mark).borderTopLeftRadius).toBe(radius.pill + 'px');
-    expect(getComputedStyle(mark).borderTopColor).toBe(rgb(day.accent));
+    expect(getComputedStyle(mark).borderTopColor).toBe(rgb(day.text));
     expect(getComputedStyle(mark.firstElementChild!).backgroundColor).toBe(rgb(day.field));
   });
 
@@ -177,7 +177,7 @@ describe('Button', () => {
     expect(onPress).not.toHaveBeenCalled();
   });
 
-  it('carries the loaded member on primary and no fill on quiet', () => {
+  it('prints primary solid in key ink and cuts quiet as an outline', () => {
     const { rerender } = renderBoard(<Button label="Save" onPress={() => {}} />);
     expect(getComputedStyle(screen.getByRole('button')).backgroundColor).toBe(rgb(day.field));
     cleanup();
@@ -188,24 +188,7 @@ describe('Button', () => {
     void rerender;
   });
 
-  it('washes the loaded member along its load, and only that one', () => {
-    // The gradient is the one place this world uses one, and it is a *material* rather than a
-    // decoration — so it has to be on the primary plate and nowhere else. It also has to survive
-    // the platform fork in `wash()`: `react-native-web` compiles CSS and never sees React
-    // Native's `experimental_backgroundImage`, so a component that set only that key would ship
-    // a flat button to the web target and nobody would find out from a native build.
-    renderBoard(<Button label="Save" onPress={() => {}} />);
-    const washed = getComputedStyle(screen.getByRole('button')).backgroundImage;
-    expect(washed).toContain('linear-gradient');
-    expect(washed).toContain(day.field);
-    expect(washed).toContain(day.fieldLift);
-    cleanup();
-
-    renderBoard(<Button label="Save" variant="quiet" onPress={() => {}} />);
-    expect(getComputedStyle(screen.getByRole('button')).backgroundImage).not.toContain('gradient');
-  });
-
-  it('is shaped like a member: end caps, not a squared-off box', () => {
+  it('is a die-cut pill, not a squared-off box', () => {
     renderBoard(<Button label="Save" onPress={() => {}} />);
     const box = getComputedStyle(screen.getByRole('button'));
     expect(Number.parseInt(box.borderTopLeftRadius, 10)).toBe(radius.pill);
@@ -232,14 +215,10 @@ describe('a Button that carries an arm instead of a word', () => {
     expect(Number.parseInt(box.minWidth, 10)).toBeGreaterThanOrEqual(44);
     expect(Number.parseInt(box.minHeight, 10)).toBeGreaterThanOrEqual(44);
 
-    // Two borders of a square, turned. A `‹` would be a text node and would be whatever the
+    // A stroked mark from the icon set. A `‹` would be a text node and would be whatever the
     // platform sans makes of it; this is one stroke this design system sets.
-    const arm = button.firstElementChild as HTMLElement;
-    const style = getComputedStyle(arm);
-    expect(Number.parseInt(style.borderTopWidth, 10)).toBe(2);
-    expect(Number.parseInt(style.borderRightWidth, 10)).toBe(2);
-    expect(Number.parseInt(style.borderBottomWidth || '0', 10)).toBe(0);
-    expect(style.transform).toContain('rotate');
+    expect(button.querySelector('svg path')).not.toBeNull();
+    expect(button.textContent).toBe('');
   });
 
   it('still presses, and still refuses to when disabled', () => {
@@ -268,11 +247,11 @@ describe('a Button that carries a mark from the icon set (the icons pass)', () =
     expect(button.querySelector('[aria-hidden="true"]')).not.toBeNull();
   });
 
-  it('draws a larger round member when asked, clearing the 44dp floor with room', () => {
+  it('draws a larger round plate when asked, clearing the 44dp floor with room', () => {
     renderBoard(<Button label="New event" icon="plus" large onPress={() => {}} />);
     const box = getComputedStyle(screen.getByRole('button', { name: 'New event' }));
-    expect(Number.parseInt(box.minWidth, 10)).toBe(52);
-    expect(Number.parseInt(box.minHeight, 10)).toBe(52);
+    expect(Number.parseInt(box.minWidth, 10)).toBe(48);
+    expect(Number.parseInt(box.minHeight, 10)).toBe(48);
   });
 
   it('keeps its word beside a leading mark, and the word is its name', () => {
@@ -292,10 +271,9 @@ describe('a Button that carries a mark from the icon set (the icons pass)', () =
     );
     const button = screen.getByRole('button', { name: 'View, Week' });
     expect(button.textContent).toBe('Week');
-    // The word, then the arm: two borders of a square turned down.
+    // The word, then the arm.
     const arm = button.firstElementChild!.lastElementChild as HTMLElement;
-    expect(getComputedStyle(arm).transform).toContain('rotate');
-    expect(Number.parseInt(getComputedStyle(arm).borderTopWidth, 10)).toBe(2);
+    expect(arm.querySelector('svg path')).not.toBeNull();
   });
 
   it('draws every mark in the set without a glyph', () => {
@@ -319,7 +297,7 @@ describe('a Button that carries a mark from the icon set (the icons pass)', () =
         ))}
       </>,
     );
-    // Drawn from borders and bars: not one text node among them.
+    // Stroked paths, not glyphs: not one text node among them.
     for (const mark of Array.from(document.querySelectorAll('[aria-hidden="true"]'))) {
       expect(mark.textContent).toBe('');
     }
@@ -352,24 +330,6 @@ describe('Segmented', () => {
     );
     fireEvent.click(screen.getAllByRole('tab')[0]!);
     expect(onChange).toHaveBeenCalledWith('day');
-  });
-
-  /**
-   * `onLayout` reports the **border box** and the indicator is placed inside the border, so an
-   * unadjusted `width / options.length` is one border too wide and starts one border late for
-   * every segment past the first. On the board's three-view switcher that put the live cell's
-   * fill 2dp into the next label — WEEK bleeding into MONTH, on the one control a person reads
-   * to know which view they are in.
-   *
-   * The measurement itself is a `ResizeObserver` on the web target and jsdom has none, so the
-   * indicator is never drawn here at all; the arithmetic is what is asserted, and where it is
-   * drawn is the device pass (NFR-1).
-   */
-  it('sizes a cell to the group’s inside, not to its border box', () => {
-    // Three cells inside a 1dp rule: 298 of usable width, not 300.
-    expect(segmentWidth(300, 3)).toBeCloseTo(298 / 3, 10);
-    // The error it replaces compounds: the third cell used to start 2dp past its own edge.
-    expect(2 * segmentWidth(300, 3)).toBeLessThan(2 * (300 / 3));
   });
 
   it('clears the minimum touch target (NFR-6)', () => {

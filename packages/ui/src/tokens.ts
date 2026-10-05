@@ -2,28 +2,26 @@ import { Platform } from 'react-native';
 import type { ViewStyle } from 'react-native';
 
 /**
- * Design tokens — Tension (Dev A, P2).
+ * Design tokens: Overprint by day, Black Stock by night (Dev A, #507, ADR-024).
  *
- * The world is a tensegrity column: matte carbon rods held apart by cord under tension, standing
- * on a pale concrete bench. Translated rather than themed, three rules do the work:
+ * The world is a risograph print. A riso drum lays one flat ink at a time, and the inks are
+ * translucent: where two cross, the paper shows through both and the overlap darkens. Three rules
+ * come from that:
  *
- * 1. **A day is a structure in balance.** An appointment is a rigid member — matte, bounded, with
- *    a real end cap. The free time between appointments is the **cord**: the member actually
- *    doing the work, and the reason `accent` is a line and never a fill. A calendar that draws
- *    only the busy parts has drawn the rods and left out the thing holding them up.
- * 2. **Compression and tension never wear the same clothes.** `field` is a loaded member — a
- *    solid plate, washed along its load, that you press. `accent` is the cord — **always a line
- *    or a ring, never a ground**. They share the blue because they are the same structure; they
- *    can never be confused because they are never the same shape. This is why today has no tint
- *    behind it: a blue column is a field, and a neutral one that is actually visible against the
- *    bench reads as slack, which is the opposite of what today means. The cord down its leading
- *    edge and the ring around its date carry it instead.
- * 3. **Slack is a state, not an absence.** `surfaceMuted` and `textMuted` are the ash grey a
- *    member takes when it is carrying nothing: disabled, outside the month, an ended day.
+ * 1. **Ink, not paint.** Every coloured thing is a plate laid on the paper and blended with it
+ *    (`blend`: multiply on paper, screen on black stock). Overlaps read as overprint. They never
+ *    hide what is underneath. Clashing events show through each other.
+ * 2. **A calendar is a drum.** Its colour is one of the riso inks (`inks`), printed as a halftone
+ *    screen with a solid edge. The ground is always the paper, and type is always the key ink
+ *    (`text`), so a calendar's colour never has to carry a reading.
+ * 3. **Black is the key plate.** The strong 2dp rules, the selected pill, the primary button and
+ *    the FAB are all solid key ink. Pink is the spot colour: today, now, the poster numeral and
+ *    the active tab, and nothing else.
  *
- * `palettes.light` is the day bench and `palettes.dark` the night bench — the same token names in
- * both, as SSD §10 requires, so a component is written once. Components read the live palette
- * through `useColour()`; nothing imports a palette directly.
+ * `palettes.light` is the paper (Overprint) and `palettes.dark` the black stock: fluorescent inks
+ * over a white underbase, where overlaps add light instead of taking it away. Both use the same
+ * token names, as SSD §10 requires, so a component is written once. Components read the live
+ * palette through `useColour()`. Nothing imports a palette directly.
  */
 export const spacing = {
   xs: 4,
@@ -36,15 +34,18 @@ export const spacing = {
 export type Spacing = keyof typeof spacing;
 
 /**
- * Machined, not squared off. A rod is turned on a lathe and terminates in a radius; a cord loops
- * through a collar. So the shapes here are generous, and `pill` is not a decorative extreme — it
- * is the end cap, and it is what a pressable member is shaped like.
+ * Corners come from the print shop. Pills for anything pressed, from the view switcher to the FAB
+ * (a die-cut tab). A sheet's top corners are the paper's own trim (`lg`). Rubber stamps for tags
+ * keep a nearly square corner (`sm`).
  */
 export const radius = {
-  sm: 6,
-  md: 12,
-  lg: 20,
-  /** A member's end cap: the primary and quiet buttons, and the node collar around today. */
+  /** A rubber stamp: tags. */
+  sm: 3,
+  /** The now reading's pill and other small labels. */
+  md: 8,
+  /** A sheet's trimmed top corners. */
+  lg: 18,
+  /** Everything pressed: buttons, view pills, the FAB, the selected day. */
   pill: 999,
 } as const;
 
@@ -58,112 +59,102 @@ export type Radius = keyof typeof radius;
 export const MIN_TARGET = Platform.OS === 'android' ? 48 : 44;
 
 /**
- * One palette shape, two benches. Every role is named for the part it plays in the structure, not
- * for what it looks like, so the night bench is a second set of values rather than a second set
- * of components.
+ * One palette shape, two stocks. Every role is named for the part it plays on the print, not for
+ * what it looks like, so the black stock is a second set of values rather than a second set of
+ * components.
  */
 export interface Palette {
-  /** The bench: the ground everything stands on. */
+  /** The paper: the ground everything is printed on. */
   background: string;
-  /** Raised: the board, its cards, the header band. */
+  /** A sheet laid over the board: the editor, every modal. The same paper by day. */
   surface: string;
-  /** Slack — carrying nothing: days outside the month, a disabled control, an ended day. */
+  /** Unprinted: a disabled control, a day outside the month, the wheel's well. */
   surfaceMuted: string;
-  /** Hairline rules. The structure is divided by lines, not by boxes. */
+  /** Hairline rules: the hours, the list rows, the tiles. */
   border: string;
-  /** The rod: a rule carrying real load — under the header, and every sixth hour. */
+  /** The key plate's 2dp rule: under the header, above the tabs, around the editor's times. */
   borderStrong: string;
+  /** Key ink. Every reading. */
   text: string;
+  /** Second ink: a row's detail line, the header's month and week. */
   textMuted: string;
-  /** Ink on a saturated fill (`accent` as a mark, `danger`). */
+  /**
+   * Third ink: weekday caps, hour labels, field keys (`REPEAT`), an inactive tab. Still text, so
+   * it clears AA (the comp's `#7D7983` sat at 3.96:1 and was darkened to hold NFR-6).
+   */
+  textFaint: string;
+  /** Ink printed on the key plate: the selected pill's label. */
   textInverse: string;
   /**
-   * **The cord.** Tension, and only tension: the now line, today, selection, focus.
-   *
-   * Always drawn as a line or a mark, never as a field behind content — that is `field`'s job,
-   * and the two are told apart by shape rather than by hue. Legible as text on `background` in
-   * both benches, because the now reading is set in it at 11px.
+   * **The spot colour.** Today, now, the poster numeral, the active tab's disc. Fluorescent pink,
+   * which on paper clears only the 3:1 of large type and graphics, so as text it appears only at
+   * 19dp bold and up. Anything small that sits on it is `onAccent`.
    */
   accent: string;
   accentPressed: string;
+  /** Ink on the spot colour: the now reading's pill. */
+  onAccent: string;
   /**
-   * **A loaded member.** The primary-action plate: solid, radiused, pressed like a rod that gives
-   * a little. Its contrast budget is spent on `onField`, which is the only thing that may sit on
-   * it, and it is washed from here to `fieldLift` along the direction of load.
+   * **The key plate as a ground.** The primary button, the FAB, the selected view pill: solid
+   * key ink with paper showing through as type (`onField`).
    */
   field: string;
-  /** The lit end of that wash. Ink on the plate has to clear AA here too, not only on `field`. */
-  fieldLift: string;
   fieldPressed: string;
-  /** Ink on a loaded member. */
+  /** Ink on the key plate. */
   onField: string;
-  /**
-   * Secondary ink on a loaded member — anything on the plate that ranks below the thing beside it.
-   *
-   * A token rather than `onField` at reduced opacity, because a blend cannot be asserted and the
-   * pair that has to hold is the one over the *lit* end of the wash, which is the lightest ground
-   * on the plate.
-   */
+  /** Secondary ink on the key plate: the FAB's quick-add hint. */
   onFieldMuted: string;
-  /**
-   * The ground a modal is laid over, drawn at `SCRIM_OPACITY`.
-   *
-   * A token rather than a hardcoded black because the two benches need different inks: black over
-   * the night bench's `#101216` is very nearly no scrim at all, and a surface that does not
-   * visibly recede leaves the user unsure which layer their next tap reaches.
-   */
+  /** The ground a modal is laid over, drawn at `SCRIM_OPACITY`. */
   scrim: string;
-  /** **A failed member.** Destructive and error — the one warm colour in the structure. */
+  /** Destructive and error. Riso's bright red, deepened on paper to clear AA as text. */
   danger: string;
 }
 
-/** The day bench: carbon on concrete, under working light. */
+/** Overprint: riso inks on off-white paper. */
 const light: Palette = {
-  background: '#EDEEE9',
-  surface: '#F8F8F5',
-  surfaceMuted: '#DEDFD8',
-  border: '#C6C7BF',
-  borderStrong: '#1A1B1E',
-  text: '#16171A',
-  textMuted: '#54565B',
-  textInverse: '#FFFFFF',
-  accent: '#1A4FD6',
-  accentPressed: '#123CA8',
-  field: '#1B44C4',
-  fieldLift: '#2A57D8',
-  fieldPressed: '#15359C',
-  onField: '#FFFFFF',
-  onFieldMuted: '#DDE6FF',
-  scrim: '#16171A',
-  danger: '#B3261E',
+  background: '#F7F7F3',
+  surface: '#F7F7F3',
+  surfaceMuted: '#ECEBE6',
+  border: '#D9D7D2',
+  borderStrong: '#1D1B20',
+  text: '#1D1B20',
+  textMuted: '#4F4C55',
+  textFaint: '#6E6A74',
+  textInverse: '#F7F7F3',
+  accent: '#F7409F',
+  accentPressed: '#D92F88',
+  onAccent: '#1D1B20',
+  field: '#1D1B20',
+  fieldPressed: '#000000',
+  onField: '#F7F7F3',
+  onFieldMuted: '#BDB9C4',
+  scrim: '#1D1B20',
+  danger: '#CF2C45',
 };
 
 /**
- * The night bench: the same structure under one lamp. Not an inversion — the concrete goes to
- * graphite and the cord is lifted, because a blue that reads on concrete disappears against it.
- *
- * The greys are **neutral**, deliberately. The first pass built them on a blue-slate ramp, which
- * is the dark theme every model reaches for and, worse here, put a second blue on a bench whose
- * whole discipline is that one blue means tension. Carbon is not blue.
+ * Black Stock: the same print pulled on black paper. Fluorescent inks over a white underbase, so
+ * they are lifted a step, and the key plate turns to white.
  */
 const dark: Palette = {
-  background: '#0F0F11',
-  surface: '#17171A',
-  surfaceMuted: '#1F1F23',
-  border: '#2D2D32',
-  borderStrong: '#8C8D93',
-  text: '#EFEFF2',
-  textMuted: '#9A9AA2',
-  textInverse: '#0B0B0D',
-  accent: '#6E9BFF',
-  accentPressed: '#5580E6',
-  field: '#2450D2',
-  fieldLift: '#2E5CE0',
-  fieldPressed: '#1B3EA6',
-  onField: '#FFFFFF',
-  onFieldMuted: '#DDE6FF',
+  background: '#151418',
+  surface: '#1E1D22',
+  surfaceMuted: '#242328',
+  border: '#2E2C33',
+  borderStrong: '#EFECE7',
+  text: '#EFECE7',
+  textMuted: '#B9B4BD',
+  textFaint: '#8F8A95',
+  textInverse: '#151418',
+  accent: '#FF5CC2',
+  accentPressed: '#E04BAA',
+  onAccent: '#151418',
+  field: '#EFECE7',
+  fieldPressed: '#D5D1CB',
+  onField: '#151418',
+  onFieldMuted: '#5A5560',
   scrim: '#000000',
-  danger: '#FF6B5A',
+  danger: '#FF8090',
 };
 
 export const palettes = { light, dark } as const;
@@ -171,25 +162,103 @@ export const palettes = { light, dark } as const;
 export type ColourScheme = keyof typeof palettes;
 
 /**
- * The day bench, for the handful of places that genuinely cannot read context — the Expo splash
- * and `app.json`'s static chrome. Screens and components use `useColour()`; reaching for this
- * instead is how a surface stops following the setting.
+ * The paper, for the handful of places that genuinely cannot read context — the Expo splash and
+ * `app.json`'s static chrome. Screens and components use `useColour()`; reaching for this instead
+ * is how a surface stops following the setting.
  */
 export const colour = light;
 
 export type Colour = keyof Palette;
 
 /**
- * A tight neo-grotesque scale. Rank is carried by weight, case and rule — see `Text`'s `caps`
- * prop for the tracked uppercase treatment, and `numeric` for the tabular lining figures every
- * time and every measured value is set in.
+ * How an ink meets the stock. On paper the inks are translucent and darken where they cross; on
+ * black stock they sit over a white underbase and add light. Every coloured plate (an event's
+ * screen, a month dot, the tab's disc, the poster numeral's second colour) is drawn with this.
+ */
+export const blend = { light: 'multiply', dark: 'screen' } as const;
+
+export type Blend = (typeof blend)[ColourScheme];
+
+/**
+ * The drums: one riso ink per calendar colour, lifted for the black stock.
+ *
+ * These are printed as a **screen** (a halftone tint under key-ink type), never as a ground for
+ * small type and never as type themselves, so the pair that has to hold is the key ink on the
+ * tinted paper. `tokens.test.ts` asserts it for every ink on both stocks.
+ */
+export const inks = {
+  light: {
+    blue: '#0078BF',
+    teal: '#00838A',
+    green: '#00A95C',
+    gold: '#BB8B41',
+    orange: '#FF6C2F',
+    red: '#E8384F',
+    pink: '#FF48B0',
+    plum: '#9E4FA5',
+    violet: '#765BA7',
+    graphite: '#88898A',
+  },
+  dark: {
+    blue: '#4DA6FF',
+    teal: '#24BDB1',
+    green: '#33DB8C',
+    gold: '#F2B84B',
+    orange: '#FF8B3D',
+    red: '#FF6B7E',
+    pink: '#FF5CC2',
+    plum: '#E07EEB',
+    violet: '#A98BF5',
+    graphite: '#A7A3AD',
+  },
+} as const;
+
+export type Ink = keyof (typeof inks)['light'];
+
+/**
+ * The face: Bricolage Grotesque, cut into static instances because React Native cannot set a
+ * variable font's axes. `Text` (opsz 14) carries everything up to 20dp, `Title` (opsz 30) the
+ * bold headings from 20dp, and `Display` (opsz 96) the poster numerals. The app loads the files
+ * under these names (`apps/mobile/assets/fonts`).
+ */
+export const fonts = {
+  text400: 'Bricolage-Text-400',
+  text500: 'Bricolage-Text-500',
+  text600: 'Bricolage-Text-600',
+  text700: 'Bricolage-Text-700',
+  text800: 'Bricolage-Text-800',
+  title700: 'Bricolage-Title-700',
+  title800: 'Bricolage-Title-800',
+  display800: 'Bricolage-Display-800',
+} as const;
+
+/**
+ * The cut a size and weight are set in. Weights round to the five that are cut; the optical size
+ * follows the type size, as the comp's browser did with `font-optical-sizing: auto`.
+ */
+export function fontFamilyFor(weight: string | number | undefined, size: number): string {
+  const w = weight === 'bold' ? 700 : Number(weight ?? 400) || 400;
+  if (size >= 48) return fonts.display800;
+  if (size >= 20 && w >= 700) return w >= 800 ? fonts.title800 : fonts.title700;
+  if (w >= 800) return fonts.text800;
+  if (w >= 700) return fonts.text700;
+  if (w >= 600) return fonts.text600;
+  if (w >= 500) return fonts.text500;
+  return fonts.text400;
+}
+
+/**
+ * The type scale, read off the comps. Rank is carried by weight and size first: a riso poster
+ * shouts in one heavy grotesque and whispers in the same face. `display` is the month's and the
+ * Tasks tab's masthead; the poster numeral is larger still and set by its own component.
  */
 export const typography = {
-  title: { fontSize: 22, lineHeight: 28, fontWeight: '700', letterSpacing: -0.3 },
-  heading: { fontSize: 17, lineHeight: 22, fontWeight: '600', letterSpacing: -0.1 },
-  body: { fontSize: 15, lineHeight: 20, fontWeight: '400', letterSpacing: 0 },
-  label: { fontSize: 13, lineHeight: 16, fontWeight: '600', letterSpacing: 0.2 },
-  caption: { fontSize: 11, lineHeight: 14, fontWeight: '400', letterSpacing: 0.2 },
+  display: { fontSize: 56, lineHeight: 58, fontWeight: '800', letterSpacing: -3 },
+  title: { fontSize: 22, lineHeight: 26, fontWeight: '800', letterSpacing: -0.6 },
+  heading: { fontSize: 16.5, lineHeight: 20, fontWeight: '700', letterSpacing: -0.2 },
+  body: { fontSize: 15, lineHeight: 20, fontWeight: '600', letterSpacing: 0 },
+  label: { fontSize: 13, lineHeight: 16, fontWeight: '700', letterSpacing: 0.1 },
+  caption: { fontSize: 11, lineHeight: 14, fontWeight: '600', letterSpacing: 0.2 },
 } as const;
 
 export type TypographyVariant = keyof typeof typography;
@@ -197,28 +266,23 @@ export type TypographyVariant = keyof typeof typography;
 /**
  * The colours a calendar can be given (FR-13), in the order they are offered.
  *
- * **User data, not a role.** These never become a ground behind type (The Borrowed Colour Rule):
- * a calendar's colour is drawn as a mark — an event's 3dp edge, a swatch — so the pair that has to
- * hold is the mark against the bench, 3:1, on **both** benches from one value. That is a narrow
- * band of lightness, which is why there is no yellow: a yellow dark enough for the day bench is
- * `Gold`. `tokens.test.ts` asserts every one.
- *
- * `Blue` is first and is `0001_init.sql`'s default, so a calendar nobody has touched is on the
- * palette. A fixed palette rather than any colour, so a colour cannot vanish on one bench and the
- * provider mappings (#157, #158) have a small set to map to (owner, 2026-09-16).
+ * **Stored values, not what is drawn.** These hexes are what the database and the provider
+ * mappings (#157, #158) hold, and they stay as they are: `inkFor` turns each into its riso ink on
+ * the stock being shown. `Blue` is first and is `0001_init.sql`'s default, so a calendar nobody
+ * has touched is on the palette.
  */
 export const calendarColours = [
-  { name: 'Blue', hex: '#3B82F6' },
-  { name: 'Teal', hex: '#0D9488' },
-  { name: 'Green', hex: '#15803D' },
-  { name: 'Gold', hex: '#B7791F' },
-  { name: 'Orange', hex: '#EA580C' },
-  { name: 'Red', hex: '#DC2626' },
-  { name: 'Pink', hex: '#DB2777' },
-  { name: 'Plum', hex: '#C026D3' },
-  { name: 'Violet', hex: '#8B5CF6' },
-  { name: 'Graphite', hex: '#71717A' },
-] as const;
+  { name: 'Blue', hex: '#3B82F6', ink: 'blue' },
+  { name: 'Teal', hex: '#0D9488', ink: 'teal' },
+  { name: 'Green', hex: '#15803D', ink: 'green' },
+  { name: 'Gold', hex: '#B7791F', ink: 'gold' },
+  { name: 'Orange', hex: '#EA580C', ink: 'orange' },
+  { name: 'Red', hex: '#DC2626', ink: 'red' },
+  { name: 'Pink', hex: '#DB2777', ink: 'pink' },
+  { name: 'Plum', hex: '#C026D3', ink: 'plum' },
+  { name: 'Violet', hex: '#8B5CF6', ink: 'violet' },
+  { name: 'Graphite', hex: '#71717A', ink: 'graphite' },
+] as const satisfies readonly { name: string; hex: string; ink: Ink }[];
 
 /** A stored colour's name on the palette, or `null` for one a provider chose off it. */
 export function calendarColourName(hex: string): string | null {
@@ -226,8 +290,18 @@ export function calendarColourName(hex: string): string | null {
   return calendarColours.find((it) => it.hex === upper)?.name ?? null;
 }
 
+/**
+ * The ink a stored calendar colour prints in. A colour a provider chose off the palette prints as
+ * itself: it is still somebody's choice, and the screen and blend make it read as ink.
+ */
+export function inkFor(hex: string, scheme: ColourScheme): string {
+  const upper = hex.toUpperCase();
+  const known = calendarColours.find((it) => it.hex === upper);
+  return known ? inks[scheme][known.ink] : hex;
+}
+
 /** Tracking for the uppercase treatment. Caps need air that lower case does not. */
-export const CAPS_LETTER_SPACING = 0.9;
+export const CAPS_LETTER_SPACING = 0.8;
 
 /**
  * How far a modal's ground is pushed back.
@@ -240,7 +314,7 @@ export const SCRIM_OPACITY = 0.5;
 
 /** How long a state change takes. Operate mode: users are in flow, not watching choreography. */
 export const duration = {
-  /** The dip a member takes under load. */
+  /** A press going down. */
   press: 90,
   /** Press release, appearance change. */
   fast: 150,
@@ -249,32 +323,35 @@ export const duration = {
 } as const;
 
 /**
- * How a member behaves when the load comes off it.
- *
- * The source world's column *breathes*: the cords tighten in sequence and the whole structure
- * lengthens. A press is that at a single member's scale — it gives under the finger and rebounds
- * past its rest length before settling. This is the one place in Kairos a spring is used rather
- * than a curve, and it is why a press feels sprung rather than switched.
- *
- * Tuned so the overshoot is felt and not watched: it settles inside 200ms.
+ * A press: the control dips under the finger and springs back, settling inside 200ms. The one
+ * spring in Kairos, so a press feels physical rather than switched.
  */
 export const PRESS_SCALE = 0.96;
 export const pressSpring = { stiffness: 420, damping: 18, mass: 0.7 } as const;
 
 /**
- * A loaded member's wash: deep at the anchored end, lit where the load comes off.
+ * A linear fade from one colour to another, top to bottom: the wheel's masks.
  *
  * Two style keys for one effect, and the fork is real rather than lazy: React Native draws
  * gradients through `experimental_backgroundImage` (0.76+), and `react-native-web` has no such
  * prop — it compiles ordinary CSS, where the same value is `backgroundImage`. Neither target
  * understands the other's key, so a component that set both would ship one dead property to each.
- *
- * A gradient is otherwise absent from this world: it appears on a loaded member and nowhere else,
- * which is what keeps it structural rather than decorative.
  */
 export function wash(from: string, to: string): ViewStyle {
   const value = `linear-gradient(180deg, ${from} 0%, ${to} 100%)`;
   return Platform.OS === 'web'
     ? ({ backgroundImage: value } as unknown as ViewStyle)
     : { experimental_backgroundImage: value };
+}
+
+/**
+ * A halftone screen in one ink: the dot pattern an event, a band chip or a swatch is printed with.
+ * The dots sit on a 3.2dp grid, as in the comp, and the caller lays it at the comp's opacity.
+ */
+export function halftone(ink: string, pitch = 3.2, dot = 0.9): ViewStyle {
+  const value = `radial-gradient(circle at 1px 1px, ${ink} ${dot}px, transparent ${dot + 0.3}px)`;
+  const size = `${pitch}px ${pitch}px`;
+  return Platform.OS === 'web'
+    ? ({ backgroundImage: value, backgroundSize: size } as unknown as ViewStyle)
+    : { experimental_backgroundImage: value, experimental_backgroundSize: size };
 }

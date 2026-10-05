@@ -8,6 +8,7 @@ import {
   Button,
   Text,
   TextField,
+  Grain,
   ThemeProvider,
   busySummary,
   decodeSlots,
@@ -46,6 +47,7 @@ export default function AvailabilityRoute() {
           <meta property="og:description" content="Mark the times you're busy." />
         </Head>
         <AvailabilityPage />
+        <Grain />
       </ThemeProvider>
     </SafeAreaProvider>
   );

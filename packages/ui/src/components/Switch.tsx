@@ -64,9 +64,10 @@ export function Switch({ label, value, onChange }: SwitchProps) {
               ? colour.fieldPressed
               : colour.field
             : pressed
-              ? colour.border
-              : colour.surfaceMuted,
-          borderColor: value ? 'transparent' : colour.border,
+              ? colour.surfaceMuted
+              : 'transparent',
+          // A die-cut pill like every other control: key ink outline off, solid key ink on.
+          borderColor: value ? 'transparent' : colour.text,
         },
       ]}
     >
@@ -74,7 +75,7 @@ export function Switch({ label, value, onChange }: SwitchProps) {
         style={[
           styles.knob,
           {
-            backgroundColor: value ? colour.onField : colour.textMuted,
+            backgroundColor: value ? colour.onField : colour.text,
             transform: [
               { translateX: slide.interpolate({ inputRange: [0, 1], outputRange: [0, TRAVEL] }) },
             ],
@@ -100,8 +101,8 @@ const styles = StyleSheet.create({
     // affordance, not the whole hit area.
     minHeight: 30,
     borderRadius: radius.pill,
-    borderWidth: 1,
-    padding: PADDING,
+    borderWidth: 1.5,
+    padding: PADDING - 0.5,
     justifyContent: 'center',
   },
   knob: { width: KNOB, height: KNOB, borderRadius: radius.pill },

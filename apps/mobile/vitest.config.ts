@@ -1,4 +1,9 @@
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import { defineConfig } from 'vitest/config';
+
+const require = createRequire(import.meta.url);
+const svgRoot = path.dirname(require.resolve('react-native-svg/package.json'));
 
 /**
  * The screen harness for `apps/mobile`, mirroring `packages/ui`'s: screens render through
@@ -25,8 +30,14 @@ import { defineConfig } from 'vitest/config';
  */
 export default defineConfig({
   resolve: {
+    extensions: ['.web.js', '.mjs', '.js', '.mts', '.ts', '.jsx', '.tsx', '.json'],
     alias: [
       { find: /^react-native$/, replacement: 'react-native-web' },
+      // As in `packages/ui`: the package entry is the native build, the web drawing is `.web.js`.
+      {
+        find: /^react-native-svg$/,
+        replacement: path.join(svgRoot, 'lib/module/ReactNativeSVG.web.js'),
+      },
       {
         find: /^react-native-safe-area-context$/,
         replacement: new URL('./test/safe-area-context.tsx', import.meta.url).pathname,
@@ -95,7 +106,7 @@ export default defineConfig({
   test: {
     // `react-native-web` ships untranspiled JSX-free ESM, but its package entry is CJS —
     // Vite needs it pre-bundled rather than externalised.
-    server: { deps: { inline: ['react-native-web'] } },
+    server: { deps: { inline: ['react-native-web', 'react-native-svg'] } },
     setupFiles: ['./test/setup.ts'],
   },
 });

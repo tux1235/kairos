@@ -650,7 +650,7 @@ function PriorityRow({
         >
           {PRIORITY_LABEL[priority]}
         </Text>
-        <Chevron direction={open ? 'up' : 'down'} ink={colour.accent} />
+        <Chevron direction={open ? 'up' : 'down'} ink={colour.text} />
       </View>
     </Pressable>
   );

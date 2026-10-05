@@ -1223,7 +1223,7 @@ export function Disclosure({ name, value, spokenValue, swatch, open, onPress }: 
         )}
         <Text
           variant="body"
-          tone="accent"
+          tone="default"
           numeric
           numberOfLines={1}
           style={[styles.reading, open ? styles.disclosureOpen : null]}
@@ -1231,7 +1231,7 @@ export function Disclosure({ name, value, spokenValue, swatch, open, onPress }: 
           {value}
         </Text>
       </View>
-      <Chevron direction={open ? 'up' : 'down'} ink={colour.accent} />
+      <Chevron direction={open ? 'up' : 'down'} ink={colour.text} />
     </Pressable>
   );
 }

@@ -1,29 +1,45 @@
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import type { ReactNode } from 'react';
 
 /**
- * Kairos's icon set: marks drawn from the same 2dp stroke as the pager's chevron, not a font.
+ * Kairos's icon set: thin stroked marks on a 24-unit grid, the set the Overprint comps were drawn
+ * with (#507). Round caps and joins, one stroke weight per use, no fills: a riso key plate would
+ * print them as one pass of line.
  *
- * **Why a set** (owner, 2026-09-29, the P2 dogfood find). `Show` beside the password box left it
- * shorter than every other box on its form; an eye fits inside the box, where a phone's own
- * password fields already put it.
+ * Every mark sits in a control that names its action to a reader (`Search`, `New event`); the
+ * mark is what the eye reads, the name is what the ear hears. Since the redesign the tab bar's
+ * destinations carry a mark above their label too, as the approved comps draw them.
  *
- * **The icons pass** (owner, 2026-09-30) gave the set the controls that recur across the app —
- * refresh, close, plus, search, edit, the view menu, import, export, subscribe — and retired the
- * old rule that a destination is never carried by a mark. Every mark still sits in a control that
- * names its action to a reader (`Sync maya@gmail.com now`, `Search`); the mark is what the eye
- * reads, the name is what the ear hears.
- *
- * Drawn from `View` borders rather than SVG, as the chevron is, so the set needs no native module
- * and no new build to reach a phone. Every mark is composed in a 20dp box; `size` scales the box.
+ * Drawn with `react-native-svg`, which is a native module: a build from before #507 does not have
+ * it and cannot run this file.
  */
 export type IconName =
+  | 'calendar'
+  | 'tasks'
+  | 'schedule'
+  | 'settings'
+  | 'plus'
+  | 'left'
+  | 'right'
+  | 'up'
+  | 'down'
+  | 'search'
+  | 'check'
+  | 'close'
+  | 'pin'
+  | 'repeat'
+  | 'bell'
+  | 'clock'
+  | 'note'
+  | 'tag'
+  | 'layers'
+  | 'alert'
+  | 'refresh'
+  | 'trash'
+  | 'sparkle'
   | 'eye'
   | 'eye-off'
-  | 'refresh'
-  | 'close'
-  | 'plus'
-  | 'search'
   | 'pencil'
   | 'view'
   | 'import'
@@ -33,280 +49,173 @@ export type IconName =
 export interface IconProps {
   name: IconName;
   ink: string;
-  /** The box's side in dp. Default 20, the size the chevron's box sits at. */
+  /** The box's side in dp. Default 22, the comps' header and toolbar size. */
   size?: number;
+  /** Stroke weight in grid units. Default 1.75; heavier inside small solid controls. */
+  weight?: number;
 }
 
-/** The stroke every mark is drawn in: the rod weight of the chevron and the board header. */
-const STROKE = 2;
-const BOX = 20;
-/**
- * The side of the square the eye's lens is cut from. Rotated a quarter turn, its two sharp
- * corners become the eye's ends: 14 × √2 is a 20dp eye.
- */
-const LENS = 14;
-/** The lids' curve. Less than the full side, so the lens opens to an eye rather than a slit. */
-const LID = 11;
-const PUPIL = 6;
-/** The bar across `eye-off`, corner to corner of the box. */
-const SLASH = 24;
+const ICON_SIZE = 22;
+const ICON_WEIGHT = 1.75;
 
-/** Decorative: the control a mark sits in carries the name. */
-export function Icon({ name, ink, size = BOX }: IconProps) {
-  const scale = size / BOX;
-  return (
-    <View aria-hidden style={{ width: size, height: size }}>
-      {/* Drawn at 20 and scaled about its own centre, which is kept on the outer box's centre. */}
-      <View
-        style={[
-          styles.box,
-          { left: (size - BOX) / 2, top: (size - BOX) / 2 },
-          scale === 1 ? null : { transform: [{ scale }] },
-        ]}
-      >
-        {MARKS[name](ink)}
-      </View>
-    </View>
-  );
-}
-
-/** A bar of the stroke's weight, `length` long, turned `angle` about the box's centre. */
-function bar(ink: string, length: number, angle: string, key?: string) {
-  return (
-    <View
-      key={key}
-      style={[styles.bar, { width: length, backgroundColor: ink, transform: [{ rotate: angle }] }]}
-    />
-  );
-}
-
-/** The arm of the chevron at a smaller size: an arrowhead. */
-function head(ink: string, direction: 'up' | 'down', style: object) {
-  return (
-    <View
-      style={[
-        styles.head,
-        { borderColor: ink, transform: [{ rotate: direction === 'up' ? '-45deg' : '135deg' }] },
-        style,
-      ]}
-    />
-  );
-}
-
-/** Open at the top, the way a tray is: what import fills and export empties. */
-function tray(ink: string) {
-  return <View style={[styles.tray, { borderColor: ink }]} />;
-}
-
-const MARKS: Record<IconName, (ink: string) => ReactNode> = {
-  eye: (ink) => (
+/** The paths, as drawn in the comps (`kit.js`); the marks the comps never needed match them. */
+const MARKS: Record<IconName, ReactNode> = {
+  calendar: (
     <>
-      <View style={[styles.lens, { borderColor: ink }]} />
-      <View style={[styles.pupil, { backgroundColor: ink }]} />
+      <Rect x={3} y={4.5} width={18} height={16.5} rx={2.5} />
+      <Path d="M8 2.5v4M16 2.5v4M3 10h18" />
     </>
   ),
-  'eye-off': (ink) => (
+  tasks: <Path d="m3.5 7 2 2 3.5-3.5M3.5 16l2 2 3.5-3.5M13 7.5h7.5M13 16.5h7.5" />,
+  schedule: (
     <>
-      <View style={[styles.lens, { borderColor: ink }]} />
-      <View style={[styles.pupil, { backgroundColor: ink }]} />
-      <View style={[styles.slash, { backgroundColor: ink }]} />
+      <Rect x={3} y={3} width={7} height={7} rx={1.5} />
+      <Rect x={14} y={3} width={7} height={7} rx={1.5} />
+      <Rect x={3} y={14} width={7} height={7} rx={1.5} />
+      <Path d="M17.5 14v7M14 17.5h7" />
     </>
   ),
-  // Three quarters of a ring, open at the top right, with the head where the ring stops: the
-  // sweep a pull-to-refresh draws, which every phone has taught.
-  refresh: (ink) => (
+  settings: (
     <>
-      <View style={[styles.ring, { borderColor: ink, borderTopColor: 'transparent' }]} />
-      <View style={[styles.refreshHead, { borderColor: ink }]} />
+      <Path d="M4 6h9M17 6h3M4 12h3M11 12h9M4 18h11M19 18h1" />
+      <Circle cx={15} cy={6} r={2} />
+      <Circle cx={9} cy={12} r={2} />
+      <Circle cx={17} cy={18} r={2} />
     </>
   ),
-  close: (ink) => (
+  plus: <Path d="M12 5v14M5 12h14" />,
+  left: <Path d="m15 18-6-6 6-6" />,
+  right: <Path d="m9 18 6-6-6-6" />,
+  up: <Path d="m6 15 6-6 6 6" />,
+  down: <Path d="m6 9 6 6 6-6" />,
+  search: (
     <>
-      {bar(ink, 16, '45deg', 'a')}
-      {bar(ink, 16, '-45deg', 'b')}
+      <Circle cx={11} cy={11} r={7} />
+      <Path d="m20.5 20.5-4.2-4.2" />
     </>
   ),
-  plus: (ink) => (
+  check: <Path d="m5 12.5 4.5 4.5L19 7.5" />,
+  close: <Path d="M6 6l12 12M18 6 6 18" />,
+  pin: (
     <>
-      {bar(ink, 14, '0deg', 'a')}
-      {bar(ink, 14, '90deg', 'b')}
+      <Path d="M12 21s-6.5-5.6-6.5-11a6.5 6.5 0 0 1 13 0c0 5.4-6.5 11-6.5 11z" />
+      <Circle cx={12} cy={10} r={2.3} />
     </>
   ),
-  // A lens up and to the left, and its handle down to the right, the way the hand holds it.
-  search: (ink) => (
+  repeat: (
     <>
-      <View style={[styles.glass, { borderColor: ink }]} />
-      <View style={[styles.handle, { backgroundColor: ink }]} />
+      <Path d="M17 2.5 20.5 6 17 9.5" />
+      <Path d="M3.5 11V9.5A3.5 3.5 0 0 1 7 6h13.5M7 21.5 3.5 18 7 14.5" />
+      <Path d="M20.5 13v1.5A3.5 3.5 0 0 1 17 18H3.5" />
     </>
   ),
-  // A pencil laid on the diagonal, writing toward the bottom left: its barrel, and the nib.
-  pencil: (ink) => (
-    <View style={styles.pencil}>
-      <View style={[styles.barrel, { borderColor: ink }]} />
-      <View style={[styles.nib, { borderTopColor: ink }]} />
-    </View>
-  ),
-  // A board in four: the grid every one of the views lays time out on.
-  view: (ink) => (
-    <View style={[styles.grid, { borderColor: ink }]}>
-      <View style={[styles.gridAcross, { backgroundColor: ink }]} />
-      <View style={[styles.gridDown, { backgroundColor: ink }]} />
-    </View>
-  ),
-  import: (ink) => (
+  bell: (
     <>
-      {tray(ink)}
-      <View style={[styles.shaft, { backgroundColor: ink }]} />
-      {head(ink, 'down', styles.headLow)}
+      <Path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15z" />
+      <Path d="M10 21h4" />
     </>
   ),
-  export: (ink) => (
+  clock: (
     <>
-      {tray(ink)}
-      <View style={[styles.shaft, { backgroundColor: ink }]} />
-      {head(ink, 'up', styles.headHigh)}
+      <Circle cx={12} cy={12} r={8.5} />
+      <Path d="M12 7.5V12l3 2" />
     </>
   ),
-  // A source and the two waves it sends out: a feed, which keeps arriving after you subscribe.
-  feed: (ink) => (
-    <View style={styles.feed}>
-      <View style={[styles.waveOuter, { borderColor: ink }]} />
-      <View style={[styles.waveInner, { borderColor: ink }]} />
-      <View style={[styles.source, { backgroundColor: ink }]} />
-    </View>
+  note: (
+    <>
+      <Path d="M5 4h14v16H5z" />
+      <Path d="M8.5 9h7M8.5 13h7M8.5 17h4" />
+    </>
+  ),
+  tag: (
+    <>
+      <Path d="M3.5 12.5V4.5a1 1 0 0 1 1-1h8l8 8-9 9z" />
+      <Circle cx={8} cy={8} r={1.4} />
+    </>
+  ),
+  layers: (
+    <>
+      <Path d="m12 3 9 5-9 5-9-5z" />
+      <Path d="m3 13 9 5 9-5" />
+    </>
+  ),
+  alert: (
+    <>
+      <Path d="M12 3.5 21.5 20h-19z" />
+      <Path d="M12 10v4.5M12 17.4v.1" />
+    </>
+  ),
+  refresh: (
+    <>
+      <Path d="M20 11A8 8 0 0 0 5.5 6.5L3.5 9M4 13a8 8 0 0 0 14.5 4.5l2-2.5" />
+      <Path d="M3.5 4v5h5M20.5 20v-5h-5" />
+    </>
+  ),
+  trash: <Path d="M4 7h16M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13" />,
+  sparkle: (
+    <Path d="M12 3.5v4M12 16.5v4M3.5 12h4M16.5 12h4M6 6l2.5 2.5M15.5 15.5 18 18M18 6l-2.5 2.5M8.5 15.5 6 18" />
+  ),
+  eye: (
+    <>
+      <Path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+      <Circle cx={12} cy={12} r={3} />
+    </>
+  ),
+  'eye-off': (
+    <>
+      <Path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z" />
+      <Circle cx={12} cy={12} r={3} />
+      <Path d="M4 3.5 20 20.5" />
+    </>
+  ),
+  pencil: (
+    <>
+      <Path d="M15.5 4.5 19.5 8.5 8.5 19.5H4.5v-4z" />
+      <Path d="m13 7 4 4" />
+    </>
+  ),
+  view: (
+    <>
+      <Rect x={3.5} y={3.5} width={17} height={17} rx={2.5} />
+      <Path d="M3.5 9.5h17M9.5 9.5v11" />
+    </>
+  ),
+  import: (
+    <>
+      <Path d="M12 3.5v11M7.5 10l4.5 4.5 4.5-4.5" />
+      <Path d="M4 15.5v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+    </>
+  ),
+  export: (
+    <>
+      <Path d="M12 14.5v-11M7.5 8 12 3.5 16.5 8" />
+      <Path d="M4 15.5v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3" />
+    </>
+  ),
+  feed: (
+    <>
+      <Path d="M5 11a8 8 0 0 1 8 8M5 5a14 14 0 0 1 14 14" />
+      <Circle cx={6} cy={18} r={1.5} />
+    </>
   ),
 };
 
-const styles = StyleSheet.create({
-  box: {
-    position: 'absolute',
-    width: BOX,
-    height: BOX,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  bar: { position: 'absolute', height: STROKE, borderRadius: STROKE / 2 },
-  lens: {
-    position: 'absolute',
-    width: LENS,
-    height: LENS,
-    borderWidth: STROKE,
-    borderTopLeftRadius: LID,
-    borderBottomRightRadius: LID,
-    transform: [{ rotate: '45deg' }],
-  },
-  pupil: { position: 'absolute', width: PUPIL, height: PUPIL, borderRadius: PUPIL / 2 },
-  slash: {
-    position: 'absolute',
-    width: SLASH,
-    height: STROKE,
-    borderRadius: STROKE / 2,
-    transform: [{ rotate: '45deg' }],
-  },
-  ring: {
-    position: 'absolute',
-    width: 15,
-    height: 15,
-    borderRadius: 7.5,
-    borderWidth: STROKE,
-    transform: [{ rotate: '45deg' }],
-  },
-  // A head pointing on round the ring, clockwise, at the end the sweep stops at (twelve o'clock).
-  refreshHead: {
-    position: 'absolute',
-    width: 6,
-    height: 6,
-    left: 7.5,
-    top: 1.5,
-    borderTopWidth: STROKE,
-    borderRightWidth: STROKE,
-    transform: [{ rotate: '45deg' }],
-  },
-  glass: {
-    position: 'absolute',
-    top: 2,
-    left: 2,
-    width: 12,
-    height: 12,
-    borderRadius: 6,
-    borderWidth: STROKE,
-  },
-  handle: {
-    position: 'absolute',
-    width: 7,
-    height: STROKE,
-    borderRadius: STROKE / 2,
-    left: 11.5,
-    top: 14.5,
-    transform: [{ rotate: '45deg' }],
-  },
-  pencil: {
-    position: 'absolute',
-    alignItems: 'center',
-    transform: [{ rotate: '45deg' }],
-  },
-  barrel: { width: 7, height: 12, borderWidth: STROKE, borderRadius: 1 },
-  nib: {
-    width: 0,
-    height: 0,
-    marginTop: 1,
-    borderLeftWidth: 2.5,
-    borderRightWidth: 2.5,
-    borderTopWidth: 4,
-    borderLeftColor: 'transparent',
-    borderRightColor: 'transparent',
-  },
-  grid: {
-    width: 16,
-    height: 16,
-    borderWidth: STROKE,
-    borderRadius: 3,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  gridAcross: { position: 'absolute', width: 12, height: STROKE },
-  gridDown: { position: 'absolute', width: STROKE, height: 12 },
-  tray: {
-    position: 'absolute',
-    bottom: 2,
-    width: 16,
-    height: 6,
-    borderLeftWidth: STROKE,
-    borderRightWidth: STROKE,
-    borderBottomWidth: STROKE,
-    borderBottomLeftRadius: 2,
-    borderBottomRightRadius: 2,
-  },
-  shaft: { position: 'absolute', top: 2, width: STROKE, height: 11 },
-  head: {
-    position: 'absolute',
-    width: 7,
-    height: 7,
-    borderTopWidth: STROKE,
-    borderRightWidth: STROKE,
-  },
-  headLow: { top: 6 },
-  headHigh: { top: 3 },
-  feed: { width: 16, height: 16 },
-  waveOuter: {
-    position: 'absolute',
-    left: 0,
-    bottom: 0,
-    width: 16,
-    height: 16,
-    borderTopWidth: STROKE,
-    borderRightWidth: STROKE,
-    borderTopRightRadius: 16,
-  },
-  waveInner: {
-    position: 'absolute',
-    left: 0,
-    bottom: 0,
-    width: 10,
-    height: 10,
-    borderTopWidth: STROKE,
-    borderRightWidth: STROKE,
-    borderTopRightRadius: 10,
-  },
-  source: { position: 'absolute', left: 0, bottom: 0, width: 4, height: 4, borderRadius: 2 },
-});
+/** Decorative: the control a mark sits in carries the name. */
+export function Icon({ name, ink, size = ICON_SIZE, weight = ICON_WEIGHT }: IconProps) {
+  return (
+    <View aria-hidden style={{ width: size, height: size }}>
+      <Svg
+        width={size}
+        height={size}
+        viewBox="0 0 24 24"
+        fill="none"
+        stroke={ink}
+        strokeWidth={weight}
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        {MARKS[name]}
+      </Svg>
+    </View>
+  );
+}

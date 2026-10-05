@@ -4,7 +4,7 @@ import { Platform, StyleSheet, TextInput, View } from 'react-native';
 import type { TextStyle } from 'react-native';
 import { useColour } from '../theme';
 import { useFontScaleMultiplierCap } from './Text';
-import { MIN_TARGET, radius, spacing, typography } from '../tokens';
+import { MIN_TARGET, radius, spacing, fontFamilyFor, typography } from '../tokens';
 
 export interface TextFieldProps {
   /** The accessible name. The visible label is the `Field` row this sits in. */
@@ -58,15 +58,15 @@ export interface TextFieldProps {
  *
  * **Why a box, in a world that divides by rules** (owner, device pass run 6, both platforms). It
  * was bare text on the row, and on a phone nobody could tell where a field started — a password,
- * which has no placeholder, was nothing at all to aim at. So the input is outlined, 1dp in
+ * which has no placeholder, was nothing at all to aim at. So the input is outlined, 1.5dp in
  * `textMuted`: `border` is a hairline that divides and sits near 1.6:1, where a boundary that
  * identifies a control needs 3:1 (asserted in `tokens.test.ts`). The radius is `md`, the one the
  * wheels' box already has, which also keeps it from reading as a button — a member's end cap is
  * the pill.
  *
- * **Focus is the cord.** While it is typed into, the outline turns `accent` at 2dp, the padding
- * giving up the extra dp so the text does not move. The caret takes the cord too: an unstyled
- * caret is the OS accent, which is a blue this world has its own opinion about.
+ * **Focus is key ink.** While it is typed into, the outline turns `text` at 2dp, the padding
+ * giving up the extra half dp so the text does not move. The caret is the spot pink rather than
+ * the OS accent, a blue this world has its own opinion about.
  *
  * The placeholder is `textMuted`, a token asserted at 4.5:1 in `tokens.test.ts`, rather than the
  * platform's own grey — which is chosen against a white page and fails on the night bench.
@@ -113,7 +113,7 @@ export function TextField({
         multiline && styles.multiline,
         NO_BROWSER_RING,
         focused && (multiline ? styles.focusedMultiline : styles.focused),
-        { color: colour.text, borderColor: focused ? colour.accent : colour.textMuted },
+        { color: colour.text, borderColor: focused ? colour.text : colour.textMuted },
         trailing !== undefined && styles.beforeTrailing,
       ]}
     />
@@ -156,17 +156,19 @@ const styles = StyleSheet.create({
   input: {
     flex: 1,
     ...typography.body,
+    fontFamily: fontFamilyFor(typography.body.fontWeight, typography.body.fontSize),
+    fontWeight: 'normal',
     // The row owns its vertical rhythm; the input clears the target floor inside it.
     minHeight: MIN_TARGET,
-    borderWidth: 1,
+    borderWidth: 1.5,
     borderRadius: radius.md,
     paddingHorizontal: spacing.md,
   },
   multiline: { minHeight: 88, textAlignVertical: 'top', paddingVertical: spacing.sm },
-  focused: { borderWidth: 2, paddingHorizontal: spacing.md - 1 },
+  focused: { borderWidth: 2, paddingHorizontal: spacing.md - 0.5 },
   focusedMultiline: {
     borderWidth: 2,
-    paddingHorizontal: spacing.md - 1,
+    paddingHorizontal: spacing.md - 0.5,
     paddingVertical: spacing.sm - 1,
   },
   withTrailing: { flex: 1, flexDirection: 'row' },

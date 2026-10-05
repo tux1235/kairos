@@ -41,11 +41,7 @@ export function ChoiceMark({ kind, chosen, small = false }: ChoiceMarkProps) {
     return (
       <View
         aria-hidden
-        style={[
-          styles.box,
-          styles.ring,
-          { borderColor: chosen ? colour.accent : colour.textMuted },
-        ]}
+        style={[styles.box, styles.ring, { borderColor: chosen ? colour.text : colour.textMuted }]}
       >
         {chosen ? <View style={[styles.dot, { backgroundColor: colour.field }]} /> : null}
       </View>

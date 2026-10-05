@@ -68,12 +68,12 @@ describe('getting there from the board', () => {
     expect(search.querySelector('[aria-hidden="true"]')).not.toBeNull();
   });
 
-  it('offers New as a large + on the loaded plate, named New event (#385)', async () => {
+  it('offers New as a large + on the key-ink plate, named New event (#385)', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
 
     const create = screen.getByRole('button', { name: 'New event' });
     expect(create.textContent).toBe('');
-    expect(Number.parseInt(getComputedStyle(create).minHeight, 10)).toBe(52);
+    expect(Number.parseInt(getComputedStyle(create).minHeight, 10)).toBe(48);
   });
 
   it('goes to the search screen when it is pressed', async () => {

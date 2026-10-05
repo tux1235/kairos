@@ -13,6 +13,7 @@ import {
 } from 'react-native';
 import type { KeyboardEvent, LayoutChangeEvent } from 'react-native';
 import type { ReactNode, RefObject } from 'react';
+import { Grain } from './Grain';
 import { Text } from './Text';
 import { useColour } from '../theme';
 import { useReducedMotion } from '../motion';
@@ -20,7 +21,7 @@ import { SCRIM_OPACITY, duration, radius, spacing } from '../tokens';
 
 export interface SheetProps {
   visible: boolean;
-  /** Tracked caps, naming the sheet: `NEW EVENT`, `EDIT EVENT`, `TWO EVENTS HERE`. */
+  /** Names the sheet in sentence case, set as its heading: `New task`, `2 events here`. */
   title: string;
   /** The scrim, the system back button and Escape all route here. */
   onDismiss: () => void;
@@ -250,7 +251,6 @@ export function Sheet({
             styles.sheet,
             {
               backgroundColor: colour.surface,
-              borderTopColor: colour.borderStrong,
               // The keyboard covers the home indicator, so its inset is not the sheet's to keep.
               paddingBottom: keyboard > 0 ? 0 : bottomInset,
               ...(maxHeight === undefined ? null : { maxHeight }),
@@ -261,9 +261,7 @@ export function Sheet({
             },
           ]}
         >
-          <View style={[styles.grabber, { backgroundColor: colour.border }]} />
-
-          <Text variant="label" tone="muted" caps numberOfLines={1} style={styles.title}>
+          <Text variant="title" accessibilityRole="header" numberOfLines={2} style={styles.title}>
             {title}
           </Text>
 
@@ -296,6 +294,9 @@ export function Sheet({
           {footer === undefined ? null : (
             <View style={[styles.footer, { borderTopColor: colour.border }]}>{footer}</View>
           )}
+
+          {/* A sheet is its own window, so it carries its own paper. */}
+          <Grain />
         </Animated.View>
       </View>
     </Modal>
@@ -309,17 +310,10 @@ const styles = StyleSheet.create({
     // Never the full height: the board behind has to stay legible, which is the reason this is
     // a sheet rather than a screen.
     maxHeight: '85%',
-    borderTopWidth: 2,
+    // The paper's trimmed corners, and nothing else: the comps' sheet has no rule and no grabber.
     borderTopLeftRadius: radius.lg,
     borderTopRightRadius: radius.lg,
-  },
-  grabber: {
-    width: 36,
-    height: 4,
-    borderRadius: radius.pill,
-    alignSelf: 'center',
-    marginTop: spacing.sm,
-    flexShrink: 0,
+    overflow: 'hidden',
   },
   // **`flexShrink: 0` on everything but the form, and it is load-bearing.** The sheet is capped
   // at 85% and its children want more than that, so something has to give; left to itself the
@@ -327,8 +321,8 @@ const styles = StyleSheet.create({
   // a 220dp wheel. The form is the one part with somewhere to put the loss — it scrolls.
   title: {
     paddingHorizontal: spacing.md,
-    paddingTop: spacing.sm,
-    paddingBottom: spacing.xs,
+    paddingTop: spacing.md + spacing.xs,
+    paddingBottom: spacing.sm,
     flexShrink: 0,
   },
   form: { flexShrink: 1 },

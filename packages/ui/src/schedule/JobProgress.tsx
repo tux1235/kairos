@@ -36,7 +36,7 @@ export function JobProgress({ sentence, progress }: JobProgressProps) {
       <View style={[styles.track, { backgroundColor: colour.border }]}>
         <View
           testID="job-cord"
-          style={[styles.cord, { width: `${share * 100}%`, backgroundColor: colour.accent }]}
+          style={[styles.cord, { width: `${share * 100}%`, backgroundColor: colour.text }]}
         />
       </View>
     </View>
