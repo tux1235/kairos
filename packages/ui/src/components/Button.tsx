@@ -4,7 +4,6 @@ import type { PressableProps } from 'react-native';
 import { Icon } from './Icon';
 import type { IconName } from './Icon';
 import { Text } from './Text';
-import type { TextTone } from './Text';
 import { useColour } from '../theme';
 import { useReducedMotion } from '../motion';
 import { MIN_TARGET, PRESS_SCALE, pressSpring, radius, spacing } from '../tokens';
@@ -93,24 +92,14 @@ export function Button({
         ? colour.danger
         : plain
           ? colour.textMuted
-          : colour.text;
-  const tone: TextTone = disabled
-    ? 'faint'
-    : primary
-      ? 'onField'
-      : danger
-        ? 'danger'
-        : plain
-          ? 'muted'
-          : 'default';
-
+          : colour.outlineInk;
   const give = (to: number) => {
     if (reducedMotion) return;
     Animated.spring(load, { ...pressSpring, toValue: to, useNativeDriver: true }).start();
   };
 
   const word = (
-    <Text variant="body" tone={tone} numberOfLines={1} style={styles.word}>
+    <Text variant="body" numberOfLines={1} style={[styles.word, { color: ink }]}>
       {label}
     </Text>
   );
@@ -149,7 +138,7 @@ export function Button({
                 ? colour.border
                 : danger
                   ? colour.danger
-                  : colour.text,
+                  : colour.outline,
           transform: [
             { scale: load.interpolate({ inputRange: [0, 1], outputRange: [1, PRESS_SCALE] }) },
           ],

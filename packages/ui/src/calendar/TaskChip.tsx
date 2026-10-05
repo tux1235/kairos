@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ChoiceMark } from '../components/ChoiceMark';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
-import { radius, typography } from '../tokens';
+import { radius } from '../tokens';
 import type { GridTask } from './tasks';
 
 export interface TaskChipProps {
@@ -40,19 +40,20 @@ export function TaskChip({ task, time, showTime = true, onPress }: TaskChipProps
       <ChoiceMark kind="many" chosen={task.done} small />
       <Text
         variant="caption"
-        tone={task.done ? 'muted' : 'default'}
+        tone={task.done ? 'faint' : 'default'}
         numberOfLines={1}
+        ellipsizeMode="clip"
         style={styles.title}
       >
         {time === undefined || !showTime ? null : (
-          <Text variant="caption" tone="muted" numeric>
+          <Text variant="caption" tone="faint" numeric style={styles.type}>
             {time + ' '}
           </Text>
         )}
         <Text
           variant="caption"
-          tone={task.done ? 'muted' : 'default'}
-          style={task.done ? styles.struck : null}
+          tone={task.done ? 'faint' : 'default'}
+          style={[styles.type, task.done && styles.struck]}
         >
           {task.title}
         </Text>
@@ -93,7 +94,7 @@ export function TaskCount({ tasks, markOnly = false }: TaskCountProps) {
     <View style={styles.line}>
       <ChoiceMark kind="many" chosen={open === 0} small />
       {open === 0 || markOnly ? null : (
-        <Text variant="caption" numeric numberOfLines={1} style={styles.title}>
+        <Text variant="caption" numeric numberOfLines={1} style={[styles.title, styles.count]}>
           {String(open)}
         </Text>
       )}
@@ -110,19 +111,20 @@ export function tasksSpoken(tasks: readonly GridTask[] | undefined): string {
 }
 
 const styles = StyleSheet.create({
-  // The all-day chip's own box — 24dp, the band's radius — with its ground and edge taken away.
-  // Tighter inside than that chip: with no ground there is no edge for the type to clear, and at
-  // seven columns on a 320dp phone every dp the mark does not take is the title's.
+  // The comps' 14dp line inside an 18dp target. Stacked chips take no slop, so the target is the
+  // chip itself, as `AllDayChip` says.
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 3,
     borderRadius: radius.sm,
-    paddingHorizontal: 2,
-    minHeight: 24,
+    minHeight: 18,
   },
   // A month cell's line: one caption line, as an event chip is there.
   line: { flexDirection: 'row', alignItems: 'center', gap: 3 },
-  title: { flexShrink: 1, lineHeight: typography.caption.lineHeight },
+  // The comps' band type: 9.5dp, heavy.
+  title: { flexShrink: 1, fontSize: 9.5, lineHeight: 14, fontWeight: '700' },
+  type: { fontSize: 9.5, fontWeight: '700' },
+  count: { fontWeight: '800' },
   struck: { textDecorationLine: 'line-through' },
 });

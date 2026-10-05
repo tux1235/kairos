@@ -67,7 +67,7 @@ export function Switch({ label, value, onChange }: SwitchProps) {
               ? colour.surfaceMuted
               : 'transparent',
           // A die-cut pill like every other control: key ink outline off, solid key ink on.
-          borderColor: value ? 'transparent' : colour.text,
+          borderColor: value ? 'transparent' : colour.outline,
         },
       ]}
     >

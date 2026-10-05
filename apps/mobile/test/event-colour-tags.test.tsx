@@ -118,7 +118,7 @@ describe('on this device’s own calendar', () => {
   it('saves a new colour for one week of a series without asking which weeks', async () => {
     seed([{ title: 'Lecture', rrule: 'FREQ=WEEKLY' }]);
     await renderScreenReady(<CalendarScreen />, DESKTOP);
-    fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
+    fireEvent.keyDown(document, { key: 'ArrowRight' });
     fireEvent.click(screen.getByRole('button', { name: /^Lecture/ }));
 
     fireEvent.click(screen.getByRole('button', { name: 'Colour, Calendar colour' }));

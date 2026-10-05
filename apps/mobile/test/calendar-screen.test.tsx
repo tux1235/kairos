@@ -47,52 +47,44 @@ function press(name: string) {
 }
 
 /**
- * A pager arrow.
- *
- * The two are drawn rather than written now, so the label a reader hears is the only name they
- * have — and it names the unit the press actually moves by, which changes with the view beside
- * it. Matched by its direction, so these tests keep asserting *where the board went* rather than
- * what the control happened to be called in that view.
+ * Page the board (#507). A phone swipes it, a screen reader adjusts the header's numeral, and a
+ * keyboard on the web target presses the arrow keys, which is the one of the three jsdom can
+ * drive. All three call the same step, so these tests keep asserting *where the board went*.
  */
 function page(direction: 'Next' | 'Previous') {
-  fireEvent.click(screen.getByRole('button', { name: new RegExp('^' + direction + ' ') }));
+  fireEvent.keyDown(document, { key: direction === 'Next' ? 'ArrowRight' : 'ArrowLeft' });
 }
 
-type ViewName = 'Day' | '3-day' | 'Week' | 'Month' | 'Agenda' | 'Year';
+type ViewName = 'Day' | '3 days' | 'Week' | 'Month' | 'Agenda' | 'Year';
 
-/**
- * Change the view, the way a user does now: the control row discloses a plane and the plane
- * carries the six names. Six of them do not fit a segmented control at 390dp, so what used to be
- * one press is two — which is exactly the cost these tests should be paying, because it is the
- * cost the user pays.
- */
+/** Change the view, the way a user does now: one press on its pill under the header (#507). */
 function switchTo(view: ViewName) {
-  fireEvent.click(screen.getByRole('button', { name: /^View, / }));
-  fireEvent.click(planeRow(view));
+  fireEvent.click(screen.getByRole('tab', { name: view }));
+}
+
+/** The pill that is live. */
+function liveView(): string | null {
+  return (
+    screen.getAllByRole('tab').find((tab) => tab.getAttribute('aria-selected') === 'true')
+      ?.textContent ?? null
+  );
 }
 
 /**
- * One row of the open plane.
- *
- * Matched on `aria-selected`, which only the plane's six rows carry — `getByText` would also
- * find the switcher control itself, whose visible text is the name of the live view. That
- * collision is silent for five views out of six and throws on the sixth.
+ * The way back to today: the poster numeral on the day views, the masthead's name on the month,
+ * the agenda and the year. Inert, and announced as such, while today is already on the board.
  */
-function planeRow(view: ViewName): HTMLElement {
-  const row = planeRows().find((node) => node.textContent === view);
-  if (row === undefined) throw new Error('The plane has no row for ' + view);
-  return row;
+function todayControl(): HTMLElement {
+  return screen.getByTestId('today');
 }
 
-function planeRows(): HTMLElement[] {
-  return screen
-    .getAllByRole('button')
-    .filter((node) => node.getAttribute('aria-selected') !== null);
+function goToday() {
+  fireEvent.click(todayControl());
 }
 
-/** `Button` announces its disabled state with `aria-disabled`; there is no `jest-dom` here. */
+/** `Pressable` announces its disabled state with `aria-disabled`; there is no `jest-dom` here. */
 function todayIsInert(): boolean {
-  return screen.getByRole('button', { name: 'Today' }).getAttribute('aria-disabled') === 'true';
+  return todayControl().getAttribute('aria-disabled') === 'true';
 }
 
 describe('the view it opens on', () => {
@@ -166,22 +158,17 @@ describe('paging', () => {
   });
 });
 
-describe('the pager arrows', () => {
+describe('what a page is called', () => {
   /**
-   * The arrows carry no word, so the accessible name is the only name they have — and "Next"
-   * alone leaves a reader to work out next *what*, on the one control whose answer changes with
-   * the view sitting beside it.
+   * The day views page by swiping, so the unit lives on the numeral's adjustments for a screen
+   * reader; the month, agenda and year keep their arrows. Either way, "next" alone leaves a
+   * reader to work out next *what*, so the name says the unit the step actually moves by.
    */
   it('names each arrow for the unit it actually moves by', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
-    expect(screen.getByRole('button', { name: 'Next week' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Previous week' })).toBeTruthy();
-
-    switchTo('Day');
-    expect(screen.getByRole('button', { name: 'Next day' })).toBeTruthy();
-
     switchTo('Month');
     expect(screen.getByRole('button', { name: 'Previous month' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Next month' })).toBeTruthy();
   });
 });
 
@@ -219,7 +206,7 @@ describe('the Today button', () => {
 
     expect(todayIsInert()).toBe(false);
 
-    press('Today');
+    goToday();
     expect(shownDayKeys()[0]).toBe(WEEK_START);
     expect(shownDayKeys()).toContain(TODAY);
   });
@@ -304,128 +291,13 @@ describe('tapping a date in the month view (FR-4)', () => {
   });
 });
 
-/**
- * Backing up a level (dogfooding, 2026-09-15; the owner chose Apple Calendar's shape).
- *
- * The board drilled down — a month in the year, a date in the month, a header in the week — and
- * the only way back up was the switcher's plane, two presses away. The ladder is fixed rather
- * than a history, so the button says the same thing however the board got where it is.
- */
-describe('backing up a level (FR-4)', () => {
-  /** The back-up button is the only one whose name starts `Back to`. */
-  function backUp() {
-    fireEvent.click(screen.getByRole('button', { name: /^Back to / }));
-  }
-
-  function backUpName(): string | null {
-    return screen.queryByRole('button', { name: /^Back to / })?.getAttribute('aria-label') ?? null;
-  }
-
-  /** A month's name in the machine's own language, which is the one the header writes in. */
-  function monthName(month: number): string {
-    return new Intl.DateTimeFormat(undefined, { month: 'long', timeZone: 'UTC' }).format(
-      Date.UTC(2026, month - 1, 1),
-    );
-  }
-
-  it('climbs from a day to its week, then its month, then its year', async () => {
-    await renderScreenReady(<CalendarScreen />, PHONE);
-    switchTo('Day');
-    page('Next');
-    page('Next');
-    expect(shownDayKeys()).toEqual(['2026-09-09']);
-
-    backUp();
-    expect(screen.getByRole('button', { name: 'View, Week' })).toBeTruthy();
-    expect(shownDayKeys()).toContain('2026-09-09');
-
-    backUp();
-    expect(screen.getByRole('button', { name: 'View, Month' })).toBeTruthy();
-    expect(shownDayKeys()).toContain('2026-09-15');
-
-    backUp();
-    expect(screen.getByRole('button', { name: 'View, Year' })).toBeTruthy();
-    // The top of the ladder: nothing above a year.
-    expect(backUpName()).toBeNull();
-  });
-
-  it('names where it goes', async () => {
-    await renderScreenReady(<CalendarScreen />, DESKTOP);
-    expect(backUpName()).toBe(`Back to ${monthName(9)}`);
-
-    switchTo('Day');
-    expect(backUpName()).toMatch(/^Back to week of /);
-
-    switchTo('Month');
-    expect(backUpName()).toBe('Back to 2026');
-  });
-
-  it('takes a week that straddles two months to the month most of it is in', async () => {
-    // 28 September – 4 October 2026 is four days of October. A month taken from the week's first
-    // day would land on September and lose the dates the reader was looking at.
-    await renderScreenReady(<CalendarScreen />, DESKTOP);
-    page('Next');
-    page('Next');
-    page('Next');
-    expect(shownDayKeys()[0]).toBe('2026-09-28');
-
-    expect(backUpName()).toBe(`Back to ${monthName(10)}`);
-    backUp();
-    expect(shownDayKeys()).toContain('2026-10-15');
-  });
-
-  it('takes 3 days up to the week they start in', async () => {
-    await renderScreenReady(<CalendarScreen />, DESKTOP);
-    switchTo('3-day');
-
-    backUp();
-
-    expect(screen.getByRole('button', { name: 'View, Week' })).toBeTruthy();
-    expect(shownDayKeys()[0]).toBe(WEEK_START);
-  });
-
-  it('takes the agenda, which is already a month, up to the year', async () => {
-    await renderScreenReady(<CalendarScreen />, DESKTOP);
-    switchTo('Agenda');
-    expect(backUpName()).toBe('Back to 2026');
-
-    backUp();
-
-    expect(screen.getByRole('button', { name: 'View, Year' })).toBeTruthy();
-  });
-
-  it('comes back down to where it went up from', async () => {
-    // Up and then down by the drill-down gestures lands on the same day, not on the first.
-    await renderScreenReady(<CalendarScreen />, DESKTOP);
-    switchTo('Day');
-    backUp();
-
-    fireEvent.click(screen.getByRole('button', { name: /^2026-09-07/ }));
-    expect(shownDayKeys()).toEqual([WEEK_START]);
-  });
-});
-
-describe('the switcher (FR-4)', () => {
-  it('reads as a state rather than an action: the name, then the live view', async () => {
+describe('the view pills (FR-4)', () => {
+  it('offer all six, none of them behind anything', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
 
-    expect(screen.getByRole('button', { name: 'View, Week' })).toBeTruthy();
-  });
-
-  it('says which view it is in after the view changes', async () => {
-    await renderScreenReady(<CalendarScreen />, DESKTOP);
-    switchTo('Agenda');
-
-    expect(screen.getByRole('button', { name: 'View, Agenda' })).toBeTruthy();
-  });
-
-  it('offers all six, none of them behind anything', async () => {
-    await renderScreenReady(<CalendarScreen />, DESKTOP);
-    fireEvent.click(screen.getByRole('button', { name: /^View, / }));
-
-    expect(planeRows().map((node) => node.textContent)).toEqual([
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
       'Day',
-      '3-day',
+      '3 days',
       'Week',
       'Month',
       'Agenda',
@@ -433,18 +305,28 @@ describe('the switcher (FR-4)', () => {
     ]);
   });
 
-  it('closes once a view is chosen, so the board it asked for is the next thing seen', async () => {
+  it('say which view is live, and follow it when it changes', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
-    switchTo('Year');
+    expect(liveView()).toBe('Week');
 
-    expect(screen.queryByText('3-day')).toBeNull();
+    switchTo('Agenda');
+    expect(liveView()).toBe('Agenda');
+  });
+
+  it('come back down to where the board was: a header opens its day', async () => {
+    // The drill-down gestures still hand off one level down: a week's header opens that day.
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    fireEvent.click(screen.getByRole('button', { name: /^2026-09-07/ }));
+
+    expect(liveView()).toBe('Day');
+    expect(shownDayKeys()).toEqual([WEEK_START]);
   });
 });
 
 describe('the 3-day view (FR-4)', () => {
   it('shows three days, starting where the board already was', async () => {
     await renderScreenReady(<CalendarScreen />, PHONE);
-    switchTo('3-day');
+    switchTo('3 days');
 
     expect(shownDayKeys()).toEqual(['2026-09-07', '2026-09-08', '2026-09-09']);
   });
@@ -453,17 +335,15 @@ describe('the 3-day view (FR-4)', () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
     switchTo('Day');
     page('Next');
-    switchTo('3-day');
+    switchTo('3 days');
 
     // It starts on the day the board was left on, not on a Monday or on a third of a month.
     expect(shownDayKeys()).toEqual(['2026-09-08', '2026-09-09', '2026-09-10']);
   });
 
-  it('pages by three days, and names the arrow for it', async () => {
+  it('pages by three days', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
-    switchTo('3-day');
-
-    expect(screen.getByRole('button', { name: 'Next 3 days' })).toBeTruthy();
+    switchTo('3 days');
 
     page('Next');
     expect(shownDayKeys()).toEqual(['2026-09-10', '2026-09-11', '2026-09-12']);
@@ -540,68 +420,46 @@ describe('the year view (FR-4)', () => {
 
     // The month view, on November — a mid-month day identifies it unambiguously.
     expect(shownDayKeys()).toContain('2026-11-15');
-    expect(screen.getByRole('button', { name: 'View, Month' })).toBeTruthy();
+    expect(liveView()).toBe('Month');
   });
 });
 
 describe('month density (FR-4)', () => {
-  /** The density control lives under Month on the plane, so the month has to be live first. */
+  /** Density is on the header's layers sheet, with the overlays and done tasks (#507). */
   function setDensity(density: 'Compact' | 'Full') {
-    fireEvent.click(screen.getByRole('button', { name: /^View, / }));
-    fireEvent.click(screen.getByText(density));
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+    fireEvent.click(screen.getByRole('tab', { name: density }));
   }
 
-  it('is offered only once the month is the view being looked at', async () => {
+  it('is offered on the layers sheet, from the day views', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
-    fireEvent.click(screen.getByRole('button', { name: /^View, / }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
 
-    expect(screen.queryByText('Density')).toBeNull();
-
-    fireEvent.click(screen.getByText('Month'));
-    fireEvent.click(screen.getByRole('button', { name: /^View, / }));
-    expect(screen.getByText('Density')).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Compact' })).toBeTruthy();
+    expect(screen.getByRole('tab', { name: 'Full' })).toBeTruthy();
   });
 
-  it('closes the plane when it changes, so the month it produces is what is seen next', async () => {
+  it('closes the sheet when it changes, so the month it produces is what is seen next', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
-    switchTo('Month');
     setDensity('Full');
+    expect(screen.queryByRole('tab', { name: 'Full' })).toBeNull();
 
-    expect(screen.queryByText('Density')).toBeNull();
-    // Still the month, still six weeks of it.
+    switchTo('Month');
+    // The month, six weeks of it.
     expect(shownDayKeys()).toHaveLength(42);
   });
 });
 
 describe('the board header on a small phone', () => {
-  /**
-   * React Native defaults a flex item to `flexShrink: 0`, so a wrapping row inside a wrapping row
-   * does not wrap: the inner one sizes to its contents and overflows instead. That put the
-   * appearance control off the right edge of a 320dp screen — an iPhone SE is exactly that wide —
-   * while every capture taken at 390 and above looked correct.
-   *
-   * jsdom does no layout, so this asserts the property that permits the wrap rather than the wrap
-   * itself. The overflow was found, and the fix confirmed, by measuring in Chrome.
-   */
-  it('lets the pager shrink, so its own wrap can engage', async () => {
-    await renderScreenReady(<CalendarScreen />, 320);
-
-    const pager = screen.getByRole('button', { name: /^Previous / }).parentElement;
-    if (pager === null) throw new Error('The pager row is not the back arrow’s parent');
-
-    const style = getComputedStyle(pager);
-    expect(style.flexWrap).toBe('wrap');
-    expect(style.flexShrink).toBe('1');
-  });
-
   it('still puts every control on the board at 320dp', async () => {
     await renderScreenReady(<CalendarScreen />, 320);
 
-    // Nothing is dropped or collapsed at the small end — the row rewraps, it does not thin out.
-    // The two arrows are reached by name, which is the only thing a reader has of them.
-    for (const name of ['New event', 'Search', 'Today', /^Previous /, /^Next /]) {
+    // Nothing is dropped at the small end: the pills scroll sideways rather than thinning out.
+    for (const name of ['New event', 'Search', 'Show']) {
       expect(screen.getByRole('button', { name })).toBeTruthy();
     }
+    expect(screen.getAllByRole('tab')).toHaveLength(6);
+    expect(todayControl()).toBeTruthy();
     expect(shownDayKeys()).toHaveLength(7);
   });
 });

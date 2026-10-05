@@ -55,9 +55,10 @@ describe('the home time zone', () => {
     expect(shownDayKeys()[0]).toBe('2026-09-07');
   });
 
-  it('names the zone it is reading in', async () => {
+  it('names the zone it is reading in when it is not the phone’s own', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP, undefined, undefined, AUCKLAND);
-    expect(screen.getByText(AUCKLAND)).toBeTruthy();
+    // On the poster's line under the weekday, after the month and the week (#507).
+    expect(screen.getByText((text) => text.endsWith(' · ' + AUCKLAND))).toBeTruthy();
   });
 
   it('falls back to the phone’s own zone when nothing supplies one', () => {

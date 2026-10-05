@@ -68,12 +68,13 @@ describe('getting there from the board', () => {
     expect(search.querySelector('[aria-hidden="true"]')).not.toBeNull();
   });
 
-  it('offers New as a large + on the key-ink plate, named New event (#385)', async () => {
+  it('offers New as the board’s floating pill, named New event (#507)', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
 
     const create = screen.getByRole('button', { name: 'New event' });
-    expect(create.textContent).toBe('');
-    expect(Number.parseInt(getComputedStyle(create).minHeight, 10)).toBe(48);
+    // The word and the sentence it teaches (FR-12), as the Week comp prints it.
+    expect(create.textContent).toBe('New · “dentist thu 15:00”');
+    expect(Number.parseInt(getComputedStyle(create).height, 10)).toBe(52);
   });
 
   it('goes to the search screen when it is pressed', async () => {
@@ -83,12 +84,12 @@ describe('getting there from the board', () => {
     expect(navigation().push).toHaveBeenCalledWith('/search');
   });
 
-  it('leaves the board pager alone — Search is not a fifth control on that row', async () => {
+  it('sits in the masthead beside the layers button, with New on the board', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
 
-    // The row that was already full stays as it was: the segmented control and three pager
-    // members. Search joined the title row, which held one control.
-    expect(screen.getByRole('button', { name: 'Today' })).toBeTruthy();
+    // The comp's header: Search and the layers button at the trailing edge, and New as the
+    // board's floating action (#507).
+    expect(screen.getByRole('button', { name: 'Show' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'New event' })).toBeTruthy();
   });
 });

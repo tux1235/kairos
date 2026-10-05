@@ -181,8 +181,7 @@ describe('across a relaunch', () => {
 
     await relaunch();
 
-    fireEvent.click(screen.getByRole('button', { name: /^View, / }));
-    fireEvent.click(screen.getByRole('button', { name: 'Month' }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Month' }));
     expect(screen.queryAllByLabelText(/^Week \d+$/)).toHaveLength(6);
   });
 

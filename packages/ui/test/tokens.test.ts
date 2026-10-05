@@ -75,6 +75,15 @@ describe.each(Object.entries(palettes))('the %s board', (_name, palette: Palette
     expect(contrast(palette.accent, palette.background)).toBeGreaterThanOrEqual(3);
     expect(contrast(palette.accent, palette.surface)).toBeGreaterThanOrEqual(3);
     expect(contrast(palette.onAccent, palette.accent)).toBeGreaterThanOrEqual(4.5);
+    // The FAB's plus is a graphic on the key plate.
+    expect(contrast(palette.accentOnField, palette.field)).toBeGreaterThanOrEqual(3);
+  });
+
+  it('cuts an outlined pill in a line that marks the control, with a word that reads in it', () => {
+    for (const ground of [palette.background, palette.surface]) {
+      expect(contrast(palette.outline, ground)).toBeGreaterThanOrEqual(3);
+      expect(contrast(palette.outlineInk, ground)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 
   it('spends the field’s contrast budget on its ink, which is all that may sit on it', () => {

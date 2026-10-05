@@ -1,20 +1,21 @@
 import { useEffect, useMemo, useState } from 'react';
 import { router } from 'expo-router';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { instantToZoned } from '@kairos/core';
 import {
   AgendaView,
   Button,
-  CALENDAR_VIEWS,
+  DisplaySheet,
   EventEditor,
   EventPicker,
-  Icon,
+  Masthead,
   MonthView,
-  OverlayBar,
-  Text,
+  NewFab,
+  PosterHeader,
+  SwipePager,
   TimeGridView,
-  ViewPicker,
+  ViewPills,
   YearView,
   buildAgenda,
   buildMonthGrid,
@@ -22,7 +23,6 @@ import {
   buildYearGrid,
   draftAtSlot,
   inviteesIn,
-  spacing,
   startOfWeekKey,
   tagsIn,
   useColour,
@@ -43,6 +43,7 @@ import type {
 } from '@kairos/ui';
 import { clashesWith } from '../../src/conflicts';
 import { useHomeTimeZone } from '../../src/home-time-zone';
+import { deviceTimeZone } from '../../src/device-time-zone';
 import { useSettings } from '../../src/calendar-settings';
 import {
   NEW_EVENT_COLOUR,
@@ -146,9 +147,9 @@ export default function CalendarScreen() {
   // The board is what opens, not the month: the time grid with the current hour and the now rail
   // on screen is the answer to "what is happening", and it is the reason the rest exists.
   const [view, setView] = useState<CalendarView>('week');
-  // Which view the plane offers to change, and how much of a day the month is allowed to show.
-  // Density is the month's alone, and lives beside the control that chooses the month.
-  const [pickingView, setPickingView] = useState(false);
+  // The header's layers button opens what the board shows (#507): overlays, month density and
+  // done tasks.
+  const [showingDisplay, setShowingDisplay] = useState(false);
   const [density, setDensity] = useState<MonthDensity>('compact');
   // The first day on screen for the day and week views, and any day of the shown month for the
   // month view. The week view snaps it to a week start when it is entered, not on every render:
@@ -269,10 +270,33 @@ export default function CalendarScreen() {
     return withTasks(occurrencesIn(shown, from, to, homeTimeZone), tasks);
   }
 
-  const up = levelUp(view, anchorKey, settings.weekStartsOn);
-
   const todayColumn = timeGrid.columns.find((column) => column.key === todayKey);
   const nowMinute = todayColumn ? (minute - todayColumn.startMs) / 60_000 : undefined;
+  const showingToday = isShowingToday(view, timeGrid.columns, anchorKey, todayKey);
+  // The day the poster numeral names: today when it is on the board, else the first day shown.
+  const focus = todayColumn ??
+    timeGrid.columns[0] ?? { key: anchorKey, day: civilParts(anchorKey)[2] };
+
+  /**
+   * The arrow keys page the board on the web target, where there is no swipe under a keyboard
+   * (WCAG 2.1.1). Not while something is being typed into, where they move the caret.
+   */
+  useEffect(() => {
+    if (Platform.OS !== 'web' || typeof document === 'undefined') return;
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      const target = event.target as Partial<Element> | null;
+      if (
+        typeof target?.closest === 'function' &&
+        target.closest('input, textarea, [contenteditable="true"], [role="dialog"]')
+      )
+        return;
+      if (draft !== null || showingDisplay) return;
+      setAnchorKey(step(event.key === 'ArrowRight' ? 1 : -1));
+    };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  });
 
   // Nothing is drawn until the device's copy of the calendar is in. This is the gate the store
   // documents, not a loading state: an empty board followed by events appearing would be a
@@ -281,143 +305,111 @@ export default function CalendarScreen() {
     return <View style={[styles.screen, { backgroundColor: colour.background }]} />;
   }
 
+  // Search and the layers sheet, on every view's masthead (owner, 2026-10-05): the Week comp
+  // draws them, and the month, the agenda and the year carry them beside their arrows.
+  const tools = (
+    <>
+      <Button label="Search" icon="search" variant="quiet" onPress={() => router.push('/search')} />
+      <Button label="Show" icon="layers" variant="quiet" onPress={() => setShowingDisplay(true)} />
+    </>
+  );
+
   return (
     <View style={[styles.screen, { backgroundColor: colour.background }]}>
-      <View
-        style={[
-          styles.board,
-          { borderBottomColor: colour.borderStrong, paddingTop: insets.top + spacing.sm },
-        ]}
-      >
-        {/* The top row holds what leaves the reading: Up a level on the left, where Apple
-            Calendar puts it, above the reading it climbs out of; Search and New on the right.
-            None of them answers "where am I looking" — Up climbs out of it, one makes an event,
-            the other goes looking for one — which is also why they stay off the pager's row.
-            The year has nothing above it, so Up is simply not there and the pair keeps its place.
-
-            The reading used to share its row with Search and New and was cut off at 411dp
-            (`Wednesday 30 September` wants ~270dp and was left ~235dp). On a line of its own it
-            has the board's whole width, and the header is the same height in every view, so
-            nothing jumps while paging.
-
-            Since the icons pass (owner, 2026-09-30, #385) both are marks: a magnifier for Search
-            and a large + on the loaded plate for New, the one filled control in the header and
-            the first thing a thumb should find. The ear hears `Search` and `New event`. */}
-        <View style={styles.topRow}>
-          {up !== null ? (
-            <Button
-              label={up.label}
-              leading="previous"
-              variant="quiet"
-              accessibilityLabel={`Back to ${up.label}`}
-              onPress={() => {
-                setAnchorKey(up.anchorKey);
-                setView(up.view);
-              }}
-            />
-          ) : null}
-          <View style={styles.titleActions}>
-            <Button
-              label="Search"
-              icon="search"
-              variant="quiet"
-              onPress={() => router.push('/search')}
-            />
-            <Button label="New event" icon="plus" large onPress={openNewEvent} />
-          </View>
+      <View style={{ paddingTop: insets.top }}>
+        {/* The masthead (#507). The day views print the date as a poster numeral, which is also
+            the way back to today; the month, the agenda and the year print their name with the
+            pager's arrows. Under it, every view one press away in a row of pills. */}
+        {isTimeGrid(view) ? (
+          <PosterHeader
+            numeral={String(focus.day).padStart(2, '0')}
+            title={format(focus.key, { weekday: 'long' })}
+            meta={posterMeta(focus.key, homeTimeZone)}
+            accessibilityLabel={
+              format(focus.key, { weekday: 'long', day: 'numeric', month: 'long' }) +
+              (focus.key === todayKey ? ', today' : '')
+            }
+            onToday={showingToday ? undefined : goToday}
+            onStep={(direction) => setAnchorKey(step(direction))}
+            unit={PAGER_UNITS[view]}
+            actions={tools}
+          />
+        ) : (
+          <Masthead
+            title={view === 'year' ? anchorKey.slice(0, 4) : format(anchorKey, { month: 'long' })}
+            kicker={view === 'year' ? undefined : anchorKey.slice(0, 4)}
+            onToday={showingToday ? undefined : goToday}
+            actionsAbove
+            accessibilityLabel={
+              view === 'year' ? undefined : format(anchorKey, { month: 'long', year: 'numeric' })
+            }
+            actions={
+              <>
+                {tools}
+                <Button
+                  label={pagerLabel(view, -1)}
+                  icon="previous"
+                  variant="quiet"
+                  onPress={() => setAnchorKey(step(-1))}
+                />
+                <Button
+                  label={pagerLabel(view, 1)}
+                  icon="next"
+                  variant="quiet"
+                  onPress={() => setAnchorKey(step(1))}
+                />
+              </>
+            }
+          />
+        )}
+        <View style={styles.pills}>
+          <ViewPills value={view} onChange={changeView} />
         </View>
-
-        <View style={styles.titleText}>
-          {/* Two lines only as the last resort, at a font scale no width holds: a second line
-              says where the board is, and an ellipsis does not. */}
-          <Text variant="title" numeric numberOfLines={2}>
-            {rangeLabel(view, timeGrid.columns, anchorKey)}
-          </Text>
-          <Text variant="caption" tone="muted" caps numberOfLines={1}>
-            {homeTimeZone}
-          </Text>
-        </View>
-
-        <View style={styles.controlRow}>
-          {/* The switcher discloses its plane rather than holding six cells: `AGENDA` in tracked
-              caps does not fit a sixth of this row at 390dp. Since the icons pass (owner,
-              2026-09-30, #385) the view mark stands where the word `VIEW` did, still making the
-              button a *state* — "view: week", not "go to week" — and the down arm after `WEEK`
-              says it opens a menu. The ear hears `View, Week`. */}
-          <View style={styles.switcher}>
-            <Icon name="view" ink={colour.textMuted} />
-            <Button
-              label={viewLabel(view)}
-              trailing="down"
-              variant="quiet"
-              accessibilityLabel={`View, ${viewLabel(view)}`}
-              onPress={() => setPickingView(true)}
-            />
-          </View>
-          <View style={styles.pager}>
-            <Button
-              label={pagerLabel(view, -1)}
-              icon="previous"
-              variant="quiet"
-              onPress={() => setAnchorKey(step(-1))}
-            />
-            <Button
-              label="Today"
-              variant="primary"
-              disabled={isShowingToday(view, timeGrid.columns, anchorKey, todayKey)}
-              onPress={() => setAnchorKey(snapTo(view, todayKey, settings.weekStartsOn))}
-            />
-            <Button
-              label={pagerLabel(view, 1)}
-              icon="next"
-              variant="quiet"
-              onPress={() => setAnchorKey(step(1))}
-            />
-          </View>
-        </View>
-
-        {/* The overlays, shown or hidden in place (#470): the same setting as Settings' switch.
-            Absent when there are none. */}
-        <OverlayBar
-          overlays={overlays}
-          onToggle={(id, next) => store.updateCalendar(id, { visible: next })}
-        />
       </View>
 
-      {view === 'month' ? (
-        <MonthView
-          grid={monthGrid}
-          todayKey={todayKey}
-          density={density}
-          showWeekNumbers={settings.weekNumbers}
-          onSelectDay={openDay}
-        />
-      ) : view === 'agenda' ? (
-        <AgendaView
-          days={agendaDays}
-          todayKey={todayKey}
-          timeZone={homeTimeZone}
-          onSelect={openEvent}
-          onSelectTask={openTask}
-          onToggleTask={(task) => taskStore.setDone(task.id, !task.done)}
-          onSelectDay={(key) => {
-            setAnchorKey(key);
-            setView('day');
-          }}
-        />
-      ) : view === 'year' ? (
-        <YearView grid={yearGrid} todayKey={todayKey} onSelectMonth={openMonth} />
-      ) : (
-        <TimeGridView
-          grid={timeGrid}
-          todayKey={todayKey}
-          nowMinute={nowMinute}
-          onSelectDay={openColumnDay}
-          onSelectSlot={openSlot}
-          onSelectEvents={openEvents}
-          onSelectTask={openTask}
-        />
-      )}
+      <SwipePager onStep={(direction) => setAnchorKey(step(direction))}>
+        {view === 'month' ? (
+          <MonthView
+            grid={monthGrid}
+            todayKey={todayKey}
+            density={density}
+            showWeekNumbers={settings.weekNumbers}
+            onSelectDay={openDay}
+          />
+        ) : view === 'agenda' ? (
+          <AgendaView
+            days={agendaDays}
+            todayKey={todayKey}
+            timeZone={homeTimeZone}
+            onSelect={openEvent}
+            onSelectTask={openTask}
+            onToggleTask={(task) => taskStore.setDone(task.id, !task.done)}
+            onSelectDay={(key) => {
+              setAnchorKey(key);
+              setView('day');
+            }}
+          />
+        ) : view === 'year' ? (
+          <YearView grid={yearGrid} todayKey={todayKey} onSelectMonth={openMonth} />
+        ) : (
+          <TimeGridView
+            grid={timeGrid}
+            todayKey={todayKey}
+            nowMinute={nowMinute}
+            workingStartMinute={settings.workingHours.startHour * 60}
+            onSelectDay={openColumnDay}
+            onSelectSlot={openSlot}
+            onSelectEvents={openEvents}
+            onSelectTask={openTask}
+          />
+        )}
+      </SwipePager>
+
+      {/* The board's one primary action, over the grid's trailing corner, as the Week comp
+          prints it. The example is a sentence the editor reads (FR-12). */}
+      {isTimeGrid(view) || view === 'agenda' ? (
+        <NewFab onPress={openNewEvent} hint="dentist thu 15:00" />
+      ) : null}
 
       <EventEditor
         draft={draft}
@@ -468,21 +460,21 @@ export default function CalendarScreen() {
         topInset={insets.top}
       />
 
-      <ViewPicker
-        visible={pickingView}
-        value={view}
-        onChange={changeView}
+      <DisplaySheet
+        visible={showingDisplay}
+        overlays={overlays}
+        onToggleOverlay={(id, next) => store.updateCalendar(id, { visible: next })}
         density={density}
         onDensityChange={(next) => {
           setDensity(next);
-          setPickingView(false);
+          setShowingDisplay(false);
         }}
         doneTasks={doneTasks}
         onDoneTasksChange={(next) => {
           setDoneTasks(next);
-          setPickingView(false);
+          setShowingDisplay(false);
         }}
-        onDismiss={() => setPickingView(false)}
+        onDismiss={() => setShowingDisplay(false)}
         bottomInset={insets.bottom}
       />
 
@@ -533,16 +525,15 @@ export default function CalendarScreen() {
     setView('day');
   }
 
-  /**
-   * A view was chosen on the plane.
-   *
-   * The anchor is snapped first and the plane closed last, so the board behind it is already the
-   * view that was asked for by the time it is uncovered.
-   */
+  /** A view was chosen from the pills. The anchor is snapped first, so the view opens whole. */
   function changeView(next: CalendarView) {
     setAnchorKey(snapTo(next, anchorKey, settings.weekStartsOn));
     setView(next);
-    setPickingView(false);
+  }
+
+  /** Back to today, from the poster numeral: the view stays, the anchor moves. */
+  function goToday() {
+    setAnchorKey(snapTo(view, todayKey, settings.weekStartsOn));
   }
 
   /**
@@ -692,47 +683,6 @@ const PAGER_UNITS: Record<CalendarView, string> = {
   year: 'year',
 };
 
-/**
- * The level above the one showing, where the header's back-up control goes: a day or three days
- * to their week, a week to its month, a month or the agenda to its year. `null` at the year.
- *
- * **A fixed ladder, not a history.** The control says the same thing however the board got here,
- * and a cold start on the week can still climb, which a history would have nothing to go back
- * through. It is also the drill-down read backwards: year → month → day is what the taps already
- * do, and the week sits between because it is the size between.
- *
- * **A week goes to the month most of it is in**, its fourth day — the rule ISO uses to give a week
- * to a month. The first day would send 28 September – 4 October to September and lose the four
- * October dates the reader was looking at.
- */
-function levelUp(
-  view: CalendarView,
-  anchorKey: string,
-  weekStartsOn: WeekStart,
-): { view: CalendarView; anchorKey: string; label: string } | null {
-  if (view === 'day' || view === 'three-day') {
-    const weekStart = startOfWeekKey(anchorKey, weekStartsOn);
-    return {
-      view: 'week',
-      anchorKey: weekStart,
-      label: `week of ${format(weekStart, { day: 'numeric', month: 'short' })}`,
-    };
-  }
-  if (view === 'week') {
-    const middle = addDays(anchorKey, 3);
-    return { view: 'month', anchorKey: middle, label: format(middle, { month: 'long' }) };
-  }
-  if (view === 'month' || view === 'agenda') {
-    return { view: 'year', anchorKey, label: anchorKey.slice(0, 4) };
-  }
-  return null;
-}
-
-/** The name the switcher shows, taken from the one list of views the design system owns. */
-function viewLabel(view: CalendarView): string {
-  return CALENDAR_VIEWS.find((option) => option.value === view)?.label ?? view;
-}
-
 /** How many local days a time-grid view shows. The other three views are not measured in days. */
 function gridDayCount(view: CalendarView): number {
   if (view === 'day') return 1;
@@ -813,40 +763,6 @@ function isShowingToday(
   return columns.some((column) => column.key === todayKey);
 }
 
-/**
- * What the header says the user is looking at. The range is named by its dates rather than by
- * the word "week": the dates are what the columns below are, and a person checking which week
- * they have paged to reads them off the header rather than counting columns.
- */
-function rangeLabel(
-  view: CalendarView,
-  columns: readonly { key: string }[],
-  anchorKey: string,
-): string {
-  if (view === 'year') return anchorKey.slice(0, 4);
-  if (view === 'month' || view === 'agenda') {
-    return format(anchorKey, { month: 'long', year: 'numeric' });
-  }
-  const first = columns[0]?.key ?? anchorKey;
-  const last = columns[columns.length - 1]?.key ?? first;
-  if (first === last) return format(first, { weekday: 'long', day: 'numeric', month: 'long' });
-
-  // `Intl` knows how to write a date range in the viewer's language — "Sep 7 – 13, 2026" in
-  // en-US, "7–13 Sept 2026" in en-GB — including which parts to drop when both ends share them.
-  // Composing it by hand produced "7 – Sep 13, 2026": a bare number followed by a real date,
-  // which is how nobody writes a week.
-  const span = { day: 'numeric', month: 'short', year: 'numeric' } as const;
-  const formatter = new Intl.DateTimeFormat(undefined, { ...span, timeZone: 'UTC' });
-
-  // `formatRange` is ES2021 and every browser has it; Hermes ships a partial `Intl`, so on a
-  // release Android build it may not be there. The fallback is the old composition with the
-  // month on the *first* date, which is at least the right way round.
-  if (typeof formatter.formatRange === 'function') {
-    return formatter.formatRange(utcDate(first), utcDate(last));
-  }
-  return format(first, { day: 'numeric', month: 'short' }) + ' – ' + format(last, span);
-}
-
 /** Civil fields formatted in UTC, so the label cannot drift by a day. */
 function format(key: string, options: Intl.DateTimeFormatOptions): string {
   return new Intl.DateTimeFormat(undefined, { ...options, timeZone: 'UTC' }).format(utcDate(key));
@@ -858,40 +774,36 @@ function utcDate(key: string): Date {
   return new Date(Date.UTC(year, month - 1, day));
 }
 
+/** The day, three-day and week views: the time grid, under the poster numeral. */
+function isTimeGrid(view: CalendarView): boolean {
+  return view === 'day' || view === 'three-day' || view === 'week';
+}
+
+/**
+ * The line under the poster's weekday: the month and the ISO week, the comp's
+ * `October · week 41`. The zone joins it only when the board is not drawing the phone's own: a
+ * calendar that hides which zone it is drawing would lie, and one that always says the obvious
+ * spends the line on nothing.
+ */
+function posterMeta(key: string, homeTimeZone: string): string {
+  const parts = [format(key, { month: 'long' }), `week ${isoWeek(key)}`];
+  if (homeTimeZone !== deviceTimeZone()) parts.push(homeTimeZone);
+  return parts.join(' · ');
+}
+
+/** ISO 8601 week number of a civil date: weeks start on Monday, week 1 holds the first Thursday. */
+function isoWeek(key: string): number {
+  const [year, month, day] = civilParts(key);
+  const date = new Date(Date.UTC(year, month - 1, day));
+  const weekday = date.getUTCDay() || 7;
+  date.setUTCDate(date.getUTCDate() + 4 - weekday);
+  const yearStart = Date.UTC(date.getUTCFullYear(), 0, 1);
+  return Math.ceil(((date.getTime() - yearStart) / DAY_MS + 1) / 7);
+}
+
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  board: {
-    paddingHorizontal: spacing.sm,
-    paddingBottom: spacing.sm,
-    borderBottomWidth: 2,
-    gap: spacing.sm,
-  },
-  // Wraps only on the narrowest phones (320dp), where Up's longest label and the pair do not fit.
-  topRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.sm },
-  titleText: { gap: 2 },
-  // The controls stay whole and stay together, pushed to the right edge whether or not Up is
-  // there to their left.
-  titleActions: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    flexShrink: 0,
-    marginLeft: 'auto',
-  },
-  controlRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    flexWrap: 'wrap',
-    gap: spacing.xs,
-  },
-  // The switcher is a name and its value, not a control sized to hold six of them — which is
-  // what gives the pager its whole row back at 320dp, where the segmented control used to crowd
-  // it onto a second line.
-  switcher: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flexShrink: 0 },
-  // `flexShrink: 1` is what makes the wrap above it work. React Native defaults a flex item to
-  // `flexShrink: 0`, so without this the pager sizes to its four controls laid in a line and
-  // simply overflows the board — its own `flexWrap` never engages, because nothing ever asks it
-  // to be narrower. On a 320dp screen that put the appearance control off the right edge.
-  pager: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, flexShrink: 1 },
+  // The pills' targets are taller than their drawing; this sets the drawn row where the comp has
+  // it, 14dp under the masthead and 10dp over the day names.
+  pills: { paddingTop: 7, paddingBottom: 3 },
 });
