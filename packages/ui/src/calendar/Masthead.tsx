@@ -38,9 +38,9 @@ const MIN_SCALE = 0.55;
  * trailing edge.
  *
  * Where the controls are many, they take a row of their own above the name (`actionsAbove`), so
- * the name keeps its full size. **A name still too long gives way** rather than being cut: it is
- * measured at display size and set smaller by exactly as much as its room needs (`September`
- * on a 320dp phone). It never drops below `MIN_SCALE`; past that it is cut at the end.
+ * the name keeps its full size. **A name still too long gives way** rather than being cut: its
+ * natural width is measured and it is set smaller by exactly as much as its room needs
+ * (`September` on a 320dp phone). It never drops below `MIN_SCALE`; past that it is clipped.
  */
 export function Masthead({
   title,
@@ -62,16 +62,6 @@ export function Masthead({
     <View style={styles.masthead}>
       {actionsAbove && actions !== undefined ? <View style={styles.above}>{actions}</View> : null}
       <View style={styles.row}>
-        {/* The name at full size, laid out and never seen, so the fit is measured against it. */}
-        <View style={styles.measure} pointerEvents="none" aria-hidden>
-          <Text
-            variant="display"
-            numberOfLines={1}
-            onLayout={(event) => setNatural(event.nativeEvent.layout.width)}
-          >
-            {title}
-          </Text>
-        </View>
         <Pressable
           accessibilityRole={onToday === undefined ? 'header' : 'button'}
           accessibilityLabel={accessibilityLabel}
@@ -82,10 +72,12 @@ export function Masthead({
           style={styles.words}
           onLayout={(event) => setArea(event.nativeEvent.layout.width)}
         >
+          {/* Clipped, not ellipsised: the name is laid out at its natural width inside, which is
+              what is measured, and set smaller until that width fits. */}
           <View style={styles.titleRoom}>
             <Text
               variant="display"
-              numberOfLines={1}
+              onLayout={(event) => setNatural(event.nativeEvent.layout.width / scale)}
               style={[
                 styles.title,
                 {
@@ -123,10 +115,9 @@ const styles = StyleSheet.create({
   masthead: { paddingTop: spacing.xs, paddingHorizontal: spacing.md },
   above: { flexDirection: 'row', justifyContent: 'flex-end', gap: 2 },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: GAP },
-  measure: { position: 'absolute', top: 0, left: -10000, opacity: 0 },
   words: { flexDirection: 'row', alignItems: 'flex-end', gap: GAP, flex: 1, minWidth: 0 },
-  titleRoom: { flexShrink: 1, minWidth: 0 },
-  title: { alignSelf: 'flex-start' },
+  titleRoom: { flexShrink: 1, minWidth: 0, overflow: 'hidden', flexDirection: 'row' },
+  title: { flexShrink: 0 },
   kicker: { fontSize: 20, letterSpacing: -0.5, paddingBottom: 6, flexShrink: 0 },
   actions: { flexDirection: 'row', flexShrink: 0, alignSelf: 'flex-start', marginTop: 6 },
 });

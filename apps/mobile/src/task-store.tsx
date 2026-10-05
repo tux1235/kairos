@@ -37,6 +37,8 @@ export interface StoredTask extends GridTask {
    * task without it is drawn standalone, at its occurrence's original start.
    */
   eventTitle?: string;
+  /** That event's colour, set and never stored with the title: the Tasks tab's dot (#507). */
+  eventColour?: string;
 }
 
 export interface TaskStore {

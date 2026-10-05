@@ -73,7 +73,13 @@ describe('the Tasks tab', () => {
 
     // A date head is the machine's locale's, so only its day is asserted.
     const heads = screen.getAllByRole('heading').map((head) => head.textContent);
-    expect(heads).toEqual(['Tasks', 'Overdue1', 'Today1', expect.stringMatching(/4/), 'No date1']);
+    expect(heads).toEqual([
+      'Tasks4 open',
+      'Overdue1',
+      'Today1',
+      expect.stringMatching(/4/),
+      'No date1',
+    ]);
     // Done is collapsed until asked for.
     expect(screen.queryByText('Old one')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Done, 1' }));

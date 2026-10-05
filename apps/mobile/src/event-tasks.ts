@@ -45,6 +45,7 @@ export function resolveTasks(
       dueMs: shown.startMs,
       allDay: shown.allDay,
       eventTitle: shown.title.trim() === '' ? 'Untitled' : shown.title,
+      eventColour: shown.colour,
     };
   });
 }
