@@ -120,3 +120,20 @@ export function buildAgenda<T extends GridEvent, K extends GridTask = GridTask>(
 
   return days;
 }
+
+/**
+ * Which of a day's events overlap another of the person's own, by id, with the title of the first
+ * one each overlaps: what a row says as `overlaps Dentist` (FR-2). All-day events and an overlay's
+ * are left out — neither books the time the person's own events clash over.
+ */
+export function overlapsWith<T extends GridEvent>(events: readonly T[]): Map<string, string> {
+  const timed = events.filter((event) => !event.allDay && event.overlay === undefined);
+  const found = new Map<string, string>();
+  for (const event of timed) {
+    const other = timed.find(
+      (it) => it !== event && it.startMs < event.endMs && event.startMs < it.endMs,
+    );
+    if (other !== undefined) found.set(event.id, other.title);
+  }
+  return found;
+}

@@ -12,6 +12,10 @@ export interface ChoiceMarkProps {
    * mark sits inside a 24dp chip or a month cell's line rather than at a row's leading edge.
    */
   small?: boolean;
+  /** The Tasks comp's 22dp square, a heavier stroke, for a list of tasks to tick. */
+  large?: boolean;
+  /** Overdue: the empty square cut in red (#507). */
+  alarm?: boolean;
 }
 
 /** The mark's box, and the stroke it is drawn at — the rod weight the chevron is cut at. */
@@ -35,7 +39,13 @@ const STROKE = 2;
  * Drawn, not a glyph, for the reason the chevron is: `☐` and `✓` are whatever the platform sans
  * decides they are.
  */
-export function ChoiceMark({ kind, chosen, small = false }: ChoiceMarkProps) {
+export function ChoiceMark({
+  kind,
+  chosen,
+  small = false,
+  large = false,
+  alarm = false,
+}: ChoiceMarkProps) {
   const colour = useColour();
 
   if (kind === 'one') {
@@ -53,14 +63,17 @@ export function ChoiceMark({ kind, chosen, small = false }: ChoiceMarkProps) {
         styles.box,
         styles.square,
         small && styles.smallBox,
+        large && styles.largeBox,
         chosen
           ? { backgroundColor: colour.field, borderColor: colour.field }
-          : { borderColor: colour.text },
+          : { borderColor: alarm ? colour.danger : colour.text },
       ]}
     >
       {/* The small square on the board is printed solid when done, as the comps draw it: at 10dp
           a tick would be a smudge. */}
-      {chosen && !small ? <Icon name="check" ink={colour.onField} size={14} weight={3} /> : null}
+      {chosen && !small ? (
+        <Icon name="check" ink={colour.onField} size={large ? 15 : 14} weight={large ? 3.2 : 3} />
+      ) : null}
     </View>
   );
 }
@@ -79,4 +92,5 @@ const styles = StyleSheet.create({
   square: { borderRadius: 0 },
   // The board's square: 10dp with a 1.6dp key-ink stroke, the comps' band and block mark.
   smallBox: { width: 10, height: 10, borderWidth: 1.6 },
+  largeBox: { width: 22, height: 22, borderWidth: 2.2 },
 });

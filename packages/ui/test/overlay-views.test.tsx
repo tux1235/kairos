@@ -101,7 +101,7 @@ describe('the week board', () => {
 });
 
 describe('a month cell', () => {
-  it('gives an overlay one line — its name and count, or its one event’s title', () => {
+  it('says each overlay in the cell’s name, and prints the first as a bar along the bottom', () => {
     const grid = buildMonthGrid({
       year: 2026,
       month: 9,
@@ -110,12 +110,25 @@ describe('a month cell', () => {
     });
     renderBoard(<MonthView grid={grid} onSelectDay={vi.fn()} />);
 
-    expect(screen.getByText('Gimnazija')).toBeTruthy();
-    expect(screen.getByText('Christmas Day')).toBeTruthy();
-    expect(screen.queryByText('Maths')).toBeNull();
     expect(
       labelled('2026-09-14, 1 event, Gimnazija: 2 events, Holidays: Christmas Day'),
     ).toBeTruthy();
+    // A compact cell prints its own events as dots; an overlay is never one of them.
+    expect(labelled('2026-09-14').querySelectorAll('[data-testid="cell-dot"]')).toHaveLength(1);
+  });
+
+  it('gives an overlay one line at full density — its name and count, or its one event’s title', () => {
+    const grid = buildMonthGrid({
+      year: 2026,
+      month: 9,
+      timeZone: ZAGREB,
+      events: [standup, maths, physics, christmas],
+    });
+    renderBoard(<MonthView grid={grid} density="full" onSelectDay={vi.fn()} />);
+
+    expect(screen.getByText('Gimnazija')).toBeTruthy();
+    expect(screen.getByText('Christmas Day')).toBeTruthy();
+    expect(screen.queryByText('Maths')).toBeNull();
   });
 });
 
@@ -136,12 +149,12 @@ describe('an agenda day', () => {
     return { onSelect, onSelectDay };
   }
 
-  it('lists an overlay once, after the person’s own, and opens the day where it holds several', () => {
+  it('sums an overlay up once on the day’s head, and opens the day where it holds several', () => {
     const { onSelectDay } = agenda([standup, maths, physics]);
 
-    fireEvent.click(labelled('Gimnazija: 2 events, 08:00 – 11:00'));
+    fireEvent.click(labelled('Gimnazija: 2 events, 08:00–11:00'));
 
-    expect(screen.getByText('2 events')).toBeTruthy();
+    expect(screen.getByText('Gimnazija · 2 events · 08:00–11:00')).toBeTruthy();
     expect(onSelectDay).toHaveBeenCalledWith('2026-09-14');
   });
 
@@ -150,7 +163,7 @@ describe('an agenda day', () => {
 
     fireEvent.click(labelled('Holidays: Christmas Day, All-day'));
 
-    expect(screen.getByText('Holidays')).toBeTruthy();
+    expect(screen.getByText('Holidays · Christmas Day · All-day')).toBeTruthy();
     expect(onSelect).toHaveBeenCalledWith(christmas);
   });
 });

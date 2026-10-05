@@ -260,21 +260,38 @@ describe('tapping a date in the month view (FR-4)', () => {
     fireEvent.click(cell);
   }
 
-  it('opens that day, not the week around it', async () => {
+  it('selects a day on the first press and lists it under the month, as the comp does', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
     switchTo('Month');
+    pressDay('2026-09-14');
+
+    expect(liveView()).toBe('Month');
+    expect(
+      screen
+        .getAllByRole('button')
+        .find((node) => node.getAttribute('aria-label')?.startsWith('2026-09-14'))
+        ?.getAttribute('aria-label'),
+    ).toContain('selected');
+  });
+
+  it('opens that day, not the week around it, on a press on the day already selected', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    switchTo('Month');
+    pressDay('2026-09-14');
     pressDay('2026-09-14');
 
     // The day itself, and only it: a week would have snapped the anchor back to the Monday.
     expect(shownDayKeys()).toEqual(['2026-09-14']);
   });
 
-  it('follows a lead cell out of the displayed month', async () => {
+  it('follows a lead cell out of the displayed month, into its own', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
     switchTo('Month');
     // September 2026 opens on a Tuesday, so the grid's first cell belongs to August.
     pressDay('2026-08-31');
+    expect(shownDayKeys()).toContain('2026-08-15');
 
+    pressDay('2026-08-31');
     expect(shownDayKeys()).toEqual(['2026-08-31']);
   });
 
@@ -282,7 +299,6 @@ describe('tapping a date in the month view (FR-4)', () => {
     await renderScreenReady(<CalendarScreen />, PHONE);
     switchTo('Month');
     pressDay('2026-09-24');
-    expect(shownDayKeys()).toEqual(['2026-09-24']);
 
     // Entering the week still snaps, which is the existing rule — the point is that it snaps
     // around the day the month view chose rather than around wherever the board had been.
@@ -500,7 +516,8 @@ describe('the settings the board reads (FR-15)', () => {
     });
     switchTo('Month');
 
-    expect(screen.queryAllByLabelText(/^Week \d+$/)).toHaveLength(6);
+    // September 2026's five weeks: the compact month prints only the weeks that hold it.
+    expect(screen.queryAllByLabelText(/^Week \d+$/)).toHaveLength(5);
   });
 
   it('opens a new event at the hour the working day starts', async () => {

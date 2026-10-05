@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { router } from 'expo-router';
-import { Platform, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { instantToZoned } from '@kairos/core';
 import {
@@ -29,6 +29,7 @@ import {
   useMinuteTick,
 } from '@kairos/ui';
 import type {
+  AgendaDay,
   CalendarView,
   DoneTasks,
   EventDraft,
@@ -232,6 +233,20 @@ export default function CalendarScreen() {
     });
   }, [anchorKey, shown, tasks, dayTasks]);
 
+  // The month's selected day, as the agenda builds it, or empty when nothing is on it.
+  const selectedDay: AgendaDay<SearchableEvent> = agendaDays.find(
+    (day) => day.key === anchorKey,
+  ) ?? {
+    key: anchorKey,
+    year: civilParts(anchorKey)[0],
+    month: civilParts(anchorKey)[1],
+    day: civilParts(anchorKey)[2],
+    weekday: new Date(Date.UTC(...ymd(anchorKey))).getUTCDay(),
+    events: [],
+    tasks: [],
+    overlays: [],
+  };
+
   const yearGrid = useMemo(() => {
     const [year] = civilParts(anchorKey);
     return buildYearGrid({
@@ -368,14 +383,40 @@ export default function CalendarScreen() {
       </View>
 
       <SwipePager onStep={(direction) => setAnchorKey(step(direction))}>
-        {view === 'month' ? (
+        {view === 'month' && density === 'full' ? (
           <MonthView
             grid={monthGrid}
             todayKey={todayKey}
-            density={density}
+            density="full"
             showWeekNumbers={settings.weekNumbers}
             onSelectDay={openDay}
           />
+        ) : view === 'month' ? (
+          // The Month comp: the grid, and under it the list of the day it has selected.
+          <ScrollView contentContainerStyle={styles.monthScroll}>
+            <MonthView
+              grid={monthGrid}
+              todayKey={todayKey}
+              selectedKey={anchorKey}
+              showWeekNumbers={settings.weekNumbers}
+              onSelectDay={selectDay}
+            />
+            <AgendaView
+              days={[selectedDay]}
+              todayKey={todayKey}
+              timeZone={homeTimeZone}
+              onSelect={openEvent}
+              onSelectTask={openTask}
+              onToggleTask={(task) => taskStore.setDone(task.id, !task.done)}
+              onSelectDay={(key) => {
+                setAnchorKey(key);
+                setView('day');
+              }}
+              calendarOf={calendarOf}
+              emptyDay="Nothing on this day."
+              embedded
+            />
+          </ScrollView>
         ) : view === 'agenda' ? (
           <AgendaView
             days={agendaDays}
@@ -388,6 +429,7 @@ export default function CalendarScreen() {
               setAnchorKey(key);
               setView('day');
             }}
+            calendarOf={calendarOf}
           />
         ) : view === 'year' ? (
           <YearView grid={yearGrid} todayKey={todayKey} onSelectMonth={openMonth} />
@@ -513,6 +555,22 @@ export default function CalendarScreen() {
   }
 
   /**
+   * A date in the compact month (#507): the first press selects it and lists it under the grid,
+   * as the Month comp does; a press on the day already selected opens it. A date outside the
+   * month selects it in its own month.
+   */
+  function selectDay(day: MonthDayCell) {
+    if (day.key === anchorKey) openDay(day);
+    else setAnchorKey(day.key);
+  }
+
+  /** An event's calendar, by name, for the lists' detail line. A device's own has no calendars. */
+  function calendarOf(event: SearchableEvent): string | undefined {
+    const id = (event as { calendarId?: string }).calendarId;
+    return id === undefined ? undefined : store.calendars.find((it) => it.id === id)?.name;
+  }
+
+  /**
    * A column header in the week or 3-day view: open that day, the same way the month does.
    *
    * The month view has always taught that pressing a date opens it, and until the device pass of
@@ -527,7 +585,10 @@ export default function CalendarScreen() {
 
   /** A view was chosen from the pills. The anchor is snapped first, so the view opens whole. */
   function changeView(next: CalendarView) {
-    setAnchorKey(snapTo(next, anchorKey, settings.weekStartsOn));
+    // Into the month or the agenda from a board showing today, the month opens on today, which
+    // is then its selected day; otherwise on the day the board was on.
+    const from = (next === 'month' || next === 'agenda') && showingToday ? todayKey : anchorKey;
+    setAnchorKey(snapTo(next, from, settings.weekStartsOn));
     setView(next);
   }
 
@@ -712,6 +773,12 @@ const MONTH_CELLS = 42;
 
 const DAY_MS = 86_400_000;
 
+/** A civil date's year, zero-based month and day, for `Date.UTC`. */
+function ymd(key: string): [number, number, number] {
+  const [year, month, day] = civilParts(key);
+  return [year, month - 1, day];
+}
+
 function civilParts(key: string): [number, number, number] {
   return key.split('-').map(Number) as [number, number, number];
 }
@@ -806,4 +873,6 @@ const styles = StyleSheet.create({
   // The pills' targets are taller than their drawing; this sets the drawn row where the comp has
   // it, 14dp under the masthead and 10dp over the day names.
   pills: { paddingTop: 7, paddingBottom: 3 },
+  // Room under the day list for the tab bar's edge; the month itself sets its own top.
+  monthScroll: { paddingBottom: 24 },
 });

@@ -9,7 +9,7 @@
  */
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { renderBoard } from './board';
+import { day, renderBoard, rgb } from './board';
 import { AgendaView } from '../src/calendar/AgendaView';
 import { buildAgenda } from '../src/calendar/agenda';
 import type { SearchableEvent } from '../src/calendar/search';
@@ -57,53 +57,40 @@ describe('the day head', () => {
   it('names the day it is over', () => {
     open([event({ id: 'a' })]);
 
-    expect(screen.getByText('Thu 10 September')).toBeTruthy();
-  });
-
-  it('counts the day at the far end, in tabular figures', () => {
-    open([event({ id: 'a' }), event({ id: 'b', startMs: SEP_10 + 15 * HOUR })]);
-
-    const head = screen.getByText('Thu 10 September').parentElement;
-    expect(head?.textContent).toContain('2');
+    expect(screen.getByText('Thu 10 Sept')).toBeTruthy();
   });
 
   it('draws one head per day and none for the days between', () => {
     open([event({ id: 'a' }), event({ id: 'c', startMs: SEP_10 + 3 * 24 * HOUR })]);
 
-    expect(screen.getByText('Thu 10 September')).toBeTruthy();
-    expect(screen.getByText('Sun 13 September')).toBeTruthy();
-    expect(screen.queryByText('Fri 11 September')).toBeNull();
+    expect(screen.getByText('Thu 10 Sept')).toBeTruthy();
+    expect(screen.getByText('Sun 13 Sept')).toBeTruthy();
+    expect(screen.queryByText('Fri 11 Sept')).toBeNull();
   });
 
-  it('marks today with the cord rather than with tint alone (NFR-6)', () => {
-    const { container } = open(
-      [event({ id: 'a' }), event({ id: 'b', startMs: SEP_10 + 24 * HOUR })],
-      { todayKey: '2026-09-10' },
-    );
+  it('prints today’s head in the spot pink, and says today in its name (NFR-6)', () => {
+    open([event({ id: 'a' }), event({ id: 'b', startMs: SEP_10 + 24 * HOUR })], {
+      todayKey: '2026-09-10',
+    });
 
-    // One cord on the whole list: the day that is today, and no other.
-    expect(container.querySelectorAll('[data-testid="agenda-cord"]')).toHaveLength(1);
-  });
-
-  it('draws no cord at all when today is not in the month being listed', () => {
-    const { container } = open([event({ id: 'a' })], { todayKey: '2026-11-02' });
-
-    expect(container.querySelectorAll('[data-testid="agenda-cord"]')).toHaveLength(0);
+    const today = screen.getByRole('heading', { name: /, today$/ });
+    expect(getComputedStyle(today.firstElementChild as HTMLElement).color).toBe(rgb(day.accent));
+    expect(screen.getAllByRole('heading', { name: /, today$/ })).toHaveLength(1);
   });
 });
 
 describe('the rows', () => {
-  it("is search's row: the title, the place and the time, and no repeated date", () => {
+  it("is search's row: the title, the time it runs and the place, and no repeated date", () => {
     open([event({ id: 'a', title: 'Dentist', location: 'Ilica 5' })]);
 
     // No day in the accessible name — the head above it has already said which day this is.
-    expect(screen.getByRole('button', { name: 'Dentist, 09:00, Ilica 5' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Dentist, 09:00 – 10:00, Ilica 5' })).toBeTruthy();
   });
 
   it('leaves the place out rather than trailing a comma', () => {
     open([event({ id: 'a', title: 'Dentist' })]);
 
-    expect(screen.getByRole('button', { name: 'Dentist, 09:00' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Dentist, 09:00 – 10:00' })).toBeTruthy();
   });
 
   it('reads an all-day event as all-day, not as the midnight it starts at', () => {
@@ -146,5 +133,24 @@ describe('a month with nothing in it', () => {
     open([]);
 
     expect(screen.queryAllByRole('button')).toHaveLength(0);
+  });
+});
+
+describe('a clash on the list (FR-2)', () => {
+  it('says which event a row overlaps, and badges it', () => {
+    open([
+      event({ id: 'a', title: 'Dentist', startMs: SEP_10 + 15 * HOUR }),
+      event({ id: 'b', title: 'Group project', startMs: SEP_10 + 15.5 * HOUR }),
+      event({ id: 'c', title: 'Coaches meeting', startMs: SEP_10 + 17 * HOUR }),
+    ]);
+
+    expect(
+      screen.getByRole('button', { name: /^Group project, .*clashes with Dentist$/ }),
+    ).toBeTruthy();
+    expect(screen.getByText(/overlaps Dentist/)).toBeTruthy();
+    expect(screen.getAllByText('clash')).toHaveLength(2);
+    expect(screen.getByRole('button', { name: /^Coaches meeting/ }).textContent).not.toContain(
+      'clash',
+    );
   });
 });

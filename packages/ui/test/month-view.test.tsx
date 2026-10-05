@@ -6,7 +6,7 @@
  */
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
-import { renderBoard } from './board';
+import { day, renderBoard, rgb } from './board';
 import { MonthView } from '../src/calendar/MonthView';
 import { buildMonthGrid } from '../src/calendar/month-grid';
 import type { GridEvent } from '../src/calendar/month-grid';
@@ -33,9 +33,10 @@ function cellFor(container: HTMLElement, key: string) {
 }
 
 describe('MonthView', () => {
-  it('renders the full six-week grid', () => {
+  it('prints the weeks that hold the month, as the comp does: five for September 2026', () => {
+    // 31 August to 4 October. The sixth row would be 5–11 October, none of it September's.
     const { container } = renderBoard(<MonthView grid={grid()} />);
-    expect(dayCells(container)).toHaveLength(42);
+    expect(dayCells(container)).toHaveLength(35);
   });
 
   it('labels weekdays in the given locale, starting on the grid’s first day', () => {
@@ -47,19 +48,28 @@ describe('MonthView', () => {
     }
   });
 
-  it('marks today with a collar and a name, never colour alone (NFR-6)', () => {
-    // A month cell is a seventh of the screen. The word TODAY does not fit beside the date in
-    // one — it clipped mid-word when it was there — so the *shape* carries it: a filled collar
-    // around the date, which is not a colour-only signal, plus the cell's own accessible name.
+  it('rings today in pink and says it in the cell’s name, never colour alone (NFR-6)', () => {
     const { container } = renderBoard(<MonthView grid={grid()} todayKey="2026-09-15" />);
     const today = cellFor(container, '2026-09-15');
 
-    expect(today.querySelectorAll('[data-testid="today-collar"]')).toHaveLength(1);
+    // A ring around the date is a shape, not only a colour.
+    expect(today.querySelectorAll('[data-testid="today-ring"]')).toHaveLength(1);
+    expect(getComputedStyle(within(today).getByText('15')).color).toBe(rgb(day.accent));
     expect(
-      cellFor(container, '2026-09-16').querySelectorAll('[data-testid="today-collar"]'),
+      cellFor(container, '2026-09-16').querySelectorAll('[data-testid="today-ring"]'),
     ).toHaveLength(0);
     expect(today.getAttribute('aria-label')).toContain('today');
-    expect(screen.queryByText('Today')).toBeNull();
+  });
+
+  it('prints the selected day solid in key ink, and says so', () => {
+    const { container } = renderBoard(
+      <MonthView grid={grid()} todayKey="2026-09-15" selectedKey="2026-09-17" />,
+    );
+    const selected = cellFor(container, '2026-09-17');
+
+    expect(selected.getAttribute('aria-label')).toContain('selected');
+    const disc = selected.querySelector('[data-testid="selected-day"]') as HTMLElement;
+    expect(getComputedStyle(disc).backgroundColor).toBe(rgb(day.field));
   });
 
   it('keeps a two-digit date on one line (#342)', () => {
@@ -87,7 +97,7 @@ describe('MonthView', () => {
     );
   });
 
-  it('collapses a dense day to the cap plus a "+N more" line (FR-4)', () => {
+  it('prints a day’s events as up to five dots, and counts every one in its name', () => {
     const dense: GridEvent[] = Array.from({ length: 40 }, (_, index) => {
       const start = Date.parse('2026-09-17T07:00:00.000Z') + index * 900_000;
       return {
@@ -96,33 +106,15 @@ describe('MonthView', () => {
         startMs: start,
         endMs: start + 900_000,
         allDay: false,
-        colour: '#10B981',
+        colour: '#15803D',
       };
     });
     const { container } = renderBoard(<MonthView grid={grid(dense)} />);
     const cell = cellFor(container, '2026-09-17');
 
-    expect(within(cell).getByText('Parent slot 3')).toBeTruthy();
-    expect(within(cell).queryByText('Parent slot 4')).toBeNull();
-    // The overflow line is assembled from several text nodes, so match on the cell's text.
-    expect(cell.textContent).toContain('+37 more');
-    // The count itself stays truthful even though only three are drawn.
+    expect(cell.querySelectorAll('[data-testid="cell-dot"]')).toHaveLength(5);
+    // The count itself stays truthful even though only five are printed.
     expect(cell.getAttribute('aria-label')).toBe('2026-09-17, 40 events');
-  });
-
-  it('honours a caller-supplied chip cap', () => {
-    const events: GridEvent[] = Array.from({ length: 5 }, (_, index) => ({
-      id: 'e' + index,
-      title: 'Event ' + index,
-      startMs: Date.parse('2026-09-08T08:00:00.000Z') + index * 3_600_000,
-      endMs: Date.parse('2026-09-08T09:00:00.000Z') + index * 3_600_000,
-      allDay: false,
-      colour: '#3B82F6',
-    }));
-    const { container } = renderBoard(<MonthView grid={grid(events)} maxEventsPerCell={1} />);
-    const cell = cellFor(container, '2026-09-08');
-    expect(within(cell).getByText('Event 0')).toBeTruthy();
-    expect(cell.textContent).toContain('+4 more');
   });
 });
 
@@ -158,26 +150,16 @@ describe('MonthView at full density (FR-4)', () => {
     expect(cellFor(container, '2026-09-17').textContent).not.toContain('more');
   });
 
-  it('ignores the chip cap the compact month is built on', () => {
-    const { container } = renderBoard(
-      <MonthView grid={grid(dense)} density="full" maxEventsPerCell={1} />,
-    );
-    const cell = cellFor(container, '2026-09-17');
-
-    expect(within(cell).getByText('Parent slot 2')).toBeTruthy();
-    expect(cell.textContent).not.toContain('more');
-  });
-
   it('is still six weeks of seven days — a full month, not a filtered one', () => {
     const { container } = renderBoard(<MonthView grid={grid(dense)} density="full" />);
 
     expect(dayCells(container)).toHaveLength(42);
   });
 
-  it('defaults to compact, so nothing that already draws a month changes shape', () => {
+  it('defaults to compact: dots, not titles', () => {
     const { container } = renderBoard(<MonthView grid={grid(dense)} />);
 
-    expect(cellFor(container, '2026-09-17').textContent).toContain('+37 more');
+    expect(cellFor(container, '2026-09-17').textContent).not.toContain('Parent slot');
   });
 });
 
@@ -214,10 +196,9 @@ describe('MonthView, tapped (FR-4)', () => {
     };
     renderBoard(<MonthView grid={grid([meeting])} onSelectDay={() => {}} />);
 
-    // 42 cells and nothing else: a chip is one caption line inside a cell, far under the 44dp
-    // minimum, so it is not its own target. The cell opens the day; the day view is where an
-    // event is reached.
-    expect(screen.getAllByRole('button')).toHaveLength(42);
+    // The cells and nothing else: a dot is no target. The cell selects the day, and the list
+    // under the month is where an event is reached.
+    expect(screen.getAllByRole('button')).toHaveLength(35);
     expect(screen.getByRole('button', { name: '2026-09-10, 1 event' })).toBeTruthy();
   });
 
@@ -241,10 +222,10 @@ describe('MonthView — week numbers (FR-15)', () => {
     expect(screen.queryByText('Wk')).toBeNull();
   });
 
-  it('numbers the six rows of the month it is showing, under a named head', () => {
+  it('numbers the rows of the month it is showing, under a named head', () => {
     renderBoard(<MonthView grid={grid()} showWeekNumbers />);
-    // September 2026 opens in week 36 and runs to week 41.
-    expect(weekNumbers()).toEqual([36, 37, 38, 39, 40, 41]);
+    // September 2026 opens in week 36 and ends in week 40.
+    expect(weekNumbers()).toEqual([36, 37, 38, 39, 40]);
     expect(screen.getByText('Wk')).toBeTruthy();
   });
 
@@ -257,14 +238,14 @@ describe('MonthView — week numbers (FR-15)', () => {
         showWeekNumbers
       />,
     );
-    expect(weekNumbers()).toEqual([36, 37, 38, 39, 40, 41]);
+    expect(weekNumbers()).toEqual([36, 37, 38, 39, 40]);
   });
 
   it('still draws seven day cells to a row, so the month is not eight days wide', () => {
     const { container } = renderBoard(<MonthView grid={grid()} showWeekNumbers />);
     expect(
       dayCells(container).filter((node) => /^\d{4}-/.test(node.getAttribute('aria-label')!)),
-    ).toHaveLength(42);
+    ).toHaveLength(35);
   });
 
   it('takes a fixed 26dp and leaves the seven columns to divide the rest', () => {
