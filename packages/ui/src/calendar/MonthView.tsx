@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '../components/Text';
-import { useColour } from '../theme';
-import { radius, spacing, typography } from '../tokens';
+import { useColour, useTheme } from '../theme';
+import { blend, inkFor, inks, radius, spacing, typography } from '../tokens';
 import { isoWeekNumber, mondayIndex } from './month-grid';
 import { OverlayMark } from './OverlayMark';
 import { overlayDayLabel, overlayDayTitle } from './overlays';
@@ -23,8 +23,6 @@ export interface MonthViewProps {
   grid: MonthGrid;
   /** `YYYY-MM-DD` in the viewer's zone. Rendered with a label, never colour alone (NFR-6). */
   todayKey?: string;
-  /** Chips a cell shows before it collapses the rest into a "+N more" line. `full` ignores it. */
-  maxEventsPerCell?: number;
   /**
    * `compact` (the default) fits the month on one screen; `full` shows every event and scrolls.
    *
@@ -41,6 +39,8 @@ export interface MonthViewProps {
    * header already carries the range and the zone.
    */
   showWeekNumbers?: boolean;
+  /** The day whose list is shown under a compact month: printed solid in key ink. */
+  selectedKey?: string;
   /** BCP 47 tag for the weekday header. Defaults to the platform locale. */
   locale?: string;
   /**
@@ -63,9 +63,9 @@ export interface MonthViewProps {
 export function MonthView({
   grid,
   todayKey,
-  maxEventsPerCell = 3,
   density = 'compact',
   showWeekNumbers = false,
+  selectedKey,
   locale,
   onSelectDay,
 }: MonthViewProps) {
@@ -83,18 +83,37 @@ export function MonthView({
   // A compact month divides the height it has between six rows; a full one is measured by its
   // contents and given a scroll to hold them. The rows are built once either way, because the
   // only difference between the two months is how tall a week is allowed to be.
-  const weeks = grid.weeks.map((week) => (
-    <View key={week[0]!.key} style={full ? styles.weekFull : styles.week}>
+  // A compact month prints only the weeks that hold its days, as the comp does: a sixth row of
+  // the next month's dates only pushes the day list down.
+  const shownWeeks = full
+    ? grid.weeks
+    : grid.weeks.filter((week) => week.some((day) => day.inDisplayedMonth));
+  const weeks = shownWeeks.map((week) => (
+    <View key={week[0]!.key} style={full ? styles.weekFull : styles.weekDots}>
       {showWeekNumbers ? <WeekNumber day={week[monday]!} /> : null}
-      {week.map((day) => (
-        <DayCell
-          key={day.key}
-          day={day}
-          isToday={day.key === todayKey}
-          maxEvents={full ? Number.POSITIVE_INFINITY : maxEventsPerCell}
-          onPress={onSelectDay === undefined ? undefined : () => onSelectDay(day)}
-        />
-      ))}
+      {week.map((day) =>
+        full ? (
+          <DayCell
+            key={day.key}
+            day={day}
+            isToday={day.key === todayKey}
+            maxEvents={Number.POSITIVE_INFINITY}
+            onPress={onSelectDay === undefined ? undefined : () => onSelectDay(day)}
+          />
+        ) : (
+          <DotCell
+            key={day.key}
+            day={day}
+            isToday={day.key === todayKey}
+            isSelected={day.key === selectedKey}
+            isPast={todayKey !== undefined && day.key < todayKey}
+            overdue={
+              todayKey !== undefined && day.key < todayKey && day.tasks.some((task) => !task.done)
+            }
+            onPress={onSelectDay === undefined ? undefined : () => onSelectDay(day)}
+          />
+        ),
+      )}
     </View>
   ));
 
@@ -113,14 +132,18 @@ export function MonthView({
         ) : null}
         {weekdayLabels.map((label) => (
           <View key={label} style={styles.weekdayCell}>
-            <Text variant="caption" tone="muted" caps numberOfLines={1}>
+            <Text variant="caption" tone="faint" caps numberOfLines={1} style={styles.weekday}>
               {label}
             </Text>
           </View>
         ))}
       </View>
 
-      {full ? <ScrollView contentContainerStyle={styles.scroll}>{weeks}</ScrollView> : weeks}
+      {full ? (
+        <ScrollView contentContainerStyle={styles.scroll}>{weeks}</ScrollView>
+      ) : (
+        <View style={styles.dotGrid}>{weeks}</View>
+      )}
     </View>
   );
 }
@@ -280,6 +303,117 @@ function DayCell({ day, isToday, maxEvents, onPress }: DayCellProps) {
  * The count never yields to the name: a cell is a seventh of the screen, and `Gimn… 7` still says
  * how much of the day the school holds, where `Gimnazija…` would say nothing.
  */
+interface DotCellProps {
+  day: MonthDayCell;
+  isToday: boolean;
+  isSelected: boolean;
+  /** A day before today: printed in grey, its dots too. */
+  isPast: boolean;
+  /** An open task on it was due before today. */
+  overdue: boolean;
+  onPress?: () => void;
+}
+
+/** The most dots a cell prints. A day with more is still a day with a lot on, and says so. */
+const MAX_DOTS = 5;
+
+/**
+ * A compact month's day, as the Month comp prints it (#507): the date in a 30dp disc, a row of up
+ * to five overprinted dots in its events' inks, a small square in the corner when something is
+ * still to do (red when it is late), and an overlay's day as a short bar along the bottom.
+ *
+ * Today's date is pink inside a pink ring; the selected day is printed solid in key ink. A day
+ * outside the month or already past is grey, dots and all. Every state is also in the cell's
+ * name (NFR-6), and the whole cell is the target.
+ */
+function DotCell({ day, isToday, isSelected, isPast, overdue, onPress }: DotCellProps) {
+  const { colour, scheme } = useTheme();
+  const grey = !day.inDisplayedMonth || isPast;
+  const open = day.tasks.some((task) => !task.done);
+  const bar = day.inDisplayedMonth ? day.overlays[0] : undefined;
+
+  return (
+    <Pressable
+      accessibilityRole={onPress === undefined ? undefined : 'button'}
+      accessibilityLabel={
+        cellLabel(day, isToday) + (isSelected ? ', selected' : '') + (overdue ? ', overdue' : '')
+      }
+      aria-selected={isSelected}
+      disabled={onPress === undefined}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.dotCell,
+        { borderBottomColor: colour.border },
+        pressed && { backgroundColor: colour.surfaceMuted },
+      ]}
+    >
+      <View
+        testID={isToday ? 'today-ring' : isSelected ? 'selected-day' : undefined}
+        style={[
+          styles.disc,
+          isSelected && { backgroundColor: colour.field },
+          isToday && { borderColor: colour.accent },
+        ]}
+      >
+        <Text
+          variant="title"
+          numeric
+          numberOfLines={1}
+          style={[
+            styles.date,
+            !day.inDisplayedMonth && styles.dateOut,
+            {
+              color: isSelected
+                ? colour.onField
+                : isToday
+                  ? colour.accent
+                  : grey
+                    ? colour.textFaint
+                    : colour.text,
+            },
+          ]}
+        >
+          {day.day}
+        </Text>
+      </View>
+      <View style={styles.dots}>
+        {day.events.slice(0, MAX_DOTS).map((event, index) => (
+          <View
+            key={event.id}
+            testID="cell-dot"
+            style={[
+              styles.dot,
+              index > 0 && styles.dotOverlap,
+              {
+                backgroundColor: grey ? inks[scheme].graphite : inkFor(event.colour, scheme),
+                opacity: grey ? 0.5 : 1,
+                mixBlendMode: blend[scheme],
+              },
+            ]}
+          />
+        ))}
+      </View>
+      {open ? (
+        <View
+          testID="cell-task"
+          style={[styles.taskMark, { borderColor: overdue ? colour.danger : colour.text }]}
+        />
+      ) : null}
+      {bar === undefined ? null : (
+        <View
+          style={[
+            styles.overlayBar,
+            {
+              backgroundColor: inkFor(bar.overlay.colour, scheme),
+              mixBlendMode: blend[scheme],
+            },
+          ]}
+        />
+      )}
+    </Pressable>
+  );
+}
+
 function OverlayLine({ day }: { day: OverlayDay }) {
   const count = day.events.length;
   return (
@@ -350,8 +484,43 @@ const styles = StyleSheet.create({
     borderWidth: 2,
     borderColor: 'transparent',
   },
-  container: { flex: 1 },
-  weekdayRow: { flexDirection: 'row', paddingBottom: spacing.xs, borderBottomWidth: 2 },
+  container: {},
+  // The comp's weekday names: 10dp heavy caps over the key plate's rule.
+  weekdayRow: {
+    flexDirection: 'row',
+    paddingTop: 10,
+    paddingBottom: spacing.xs,
+    paddingHorizontal: 10,
+    borderBottomWidth: 2,
+  },
+  weekday: { fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
+  dotGrid: { paddingHorizontal: 10, paddingTop: 2 },
+  weekDots: { flexDirection: 'row', height: 54 },
+  dotCell: { flex: 1, minWidth: 0, alignItems: 'center', paddingTop: 5, borderBottomWidth: 1 },
+  disc: {
+    width: 30,
+    height: 30,
+    borderRadius: radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    // Held on every day, transparent on all but today, so no date shifts when it is marked.
+    borderWidth: 2.5,
+    borderColor: 'transparent',
+  },
+  date: { fontSize: 17, lineHeight: 22, letterSpacing: -0.4 },
+  dateOut: { opacity: 0.6, fontWeight: '500' },
+  dots: { flexDirection: 'row', marginTop: 3, height: 8 },
+  dot: { width: 8, height: 8, borderRadius: radius.pill },
+  dotOverlap: { marginLeft: -2 },
+  taskMark: { position: 'absolute', top: 6, right: 5, width: 7, height: 7, borderWidth: 1.5 },
+  overlayBar: {
+    position: 'absolute',
+    bottom: 3,
+    left: 8,
+    right: 8,
+    height: 3,
+    opacity: 0.6,
+  },
   // Sized for two tabular caption digits with air either side, and fixed rather than flexed:
   // the seven day columns divide what is left, so they stay equal to each other whether or not
   // the gutter is showing. `paddingTop` puts the number on the day numbers' own line.
@@ -361,7 +530,6 @@ const styles = StyleSheet.create({
     paddingTop: spacing.xs,
   },
   weekdayCell: { flex: 1, alignItems: 'center' },
-  week: { flex: 1, flexDirection: 'row' },
   /**
    * A full week is as tall as its busiest day, and never shorter than this — a clear week that
    * collapsed to a strip of date numbers would stop reading as a month.

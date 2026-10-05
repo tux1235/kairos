@@ -10,7 +10,7 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { renderBoard } from './board';
+import { day, renderBoard, rgb } from './board';
 import { AgendaView } from '../src/calendar/AgendaView';
 import { MonthView, shownInCell } from '../src/calendar/MonthView';
 import { TaskRow } from '../src/calendar/TaskRow';
@@ -65,7 +65,7 @@ describe('a task in the all-day band', () => {
 });
 
 describe('a task in a month cell', () => {
-  function month(tasks: GridTask[], events = 0) {
+  function month(tasks: GridTask[], events = 0, density: 'compact' | 'full' = 'compact') {
     const grid = buildMonthGrid({
       year: 2026,
       month: 10,
@@ -80,56 +80,53 @@ describe('a task in a month cell', () => {
         colour: '#3B82F6',
       })),
     });
-    renderBoard(<MonthView grid={grid} onSelectDay={vi.fn()} />);
+    const { container } = renderBoard(
+      <MonthView grid={grid} todayKey="2026-10-08" density={density} onSelectDay={vi.fn()} />,
+    );
+    return container;
   }
 
-  it('counts towards the cell’s name and its +N more, after the day’s events', () => {
-    month([task({ id: 'a' }), task({ id: 'b', title: 'Pack' })], 3);
+  it('counts towards the cell’s name, and marks the cell with the comp’s square', () => {
+    const container = month([task({ id: 'a' }), task({ id: 'b', title: 'Pack' })], 3);
 
-    expect(screen.getByRole('button', { name: '2026-10-06, 3 events, 2 tasks' })).toBeTruthy();
-    // Events first (owner, 2026-10-03): three bookings fill the cell and both tasks are counted.
-    expect(screen.getByText('Event 2')).toBeTruthy();
+    const cell = screen.getByRole('button', { name: /^2026-10-06, 3 events, 2 tasks/ });
+    expect(cell.querySelectorAll('[data-testid="cell-task"]')).toHaveLength(1);
+    // A compact cell prints dots, not titles.
     expect(screen.queryByText('Lab report')).toBeNull();
-    expect(screen.getByText('+2 more')).toBeTruthy();
+    void container;
   });
 
-  it('gives a scarce line to an open task before a done one', () => {
+  it('marks a day only while something on it is still to do', () => {
+    month([task({ id: 'a', done: true })]);
+
+    const cell = screen.getByRole('button', { name: /^2026-10-06/ });
+    expect(cell.querySelectorAll('[data-testid="cell-task"]')).toHaveLength(0);
+  });
+
+  it('cuts the square in red, and says overdue, when it was due before today', () => {
+    month([task({ id: 'a' })]);
+
+    const cell = screen.getByRole('button', { name: /^2026-10-06, .*overdue$/ });
+    const mark = cell.querySelector('[data-testid="cell-task"]') as HTMLElement;
+    expect(getComputedStyle(mark).borderTopColor).toBe(rgb(day.danger));
+  });
+
+  it('lists open tasks before done ones at full density, after the day’s event', () => {
     month(
       [
         task({ id: 'a', title: 'Already done', done: true }),
         task({ id: 'b', title: 'Still to do' }),
       ],
-      2,
+      1,
+      'full',
     );
 
-    expect(screen.getByText('Still to do')).toBeTruthy();
-    expect(screen.queryByText('Already done')).toBeNull();
-    expect(screen.getByText('+1 more')).toBeTruthy();
+    const text = screen.getByRole('button', { name: /^2026-10-06/ }).textContent ?? '';
+    expect(text.indexOf('Event 0')).toBeLessThan(text.indexOf('Still to do'));
+    expect(text.indexOf('Still to do')).toBeLessThan(text.indexOf('Already done'));
   });
 
-  it('gives a scarce line to an open task before a done one', () => {
-    month(
-      [
-        task({ id: 'a', title: 'Already done', done: true }),
-        task({ id: 'b', title: 'Still to do' }),
-      ],
-      2,
-    );
-
-    expect(screen.getByText('Still to do')).toBeTruthy();
-    expect(screen.queryByText('Already done')).toBeNull();
-    expect(screen.getByText('+1 more')).toBeTruthy();
-  });
-
-  it('draws a task after the day’s event', () => {
-    month([task({ id: 'a' })], 1);
-
-    const cell = screen.getByRole('button', { name: '2026-10-06, 1 event, 1 task' });
-    const text = cell.textContent ?? '';
-    expect(text.indexOf('Event 0')).toBeLessThan(text.indexOf('Lab report'));
-  });
-
-  it('is a line in the cell, not a target of its own', () => {
+  it('is a mark or a line in the cell, never a target of its own', () => {
     month([task({ id: 'a' })]);
 
     expect(screen.queryByRole('button', { name: /Lab report/ })).toBeNull();
@@ -154,11 +151,11 @@ describe('a task in the agenda', () => {
     return { onToggleTask, onSelectTask };
   }
 
-  it('draws a day with only a task on it, and counts it', () => {
+  it('draws a day with only a task on it', () => {
     agenda([task({ id: 'a' })]);
 
-    const head = screen.getByText('Tue 6 October').parentElement;
-    expect(head?.textContent).toContain('1');
+    expect(screen.getByRole('heading', { name: /^Tue 6 Oct/ })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'Lab report' })).toBeTruthy();
   });
 
   it('ticks from the checkbox and opens from the rest of the row', () => {

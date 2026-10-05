@@ -97,8 +97,10 @@ to today; view pills replace the View menu and the back-up ladder; halftone even
 overprint when they clash; 43dp hours; the FAB on the day views and Agenda; swipe paging, arrow
 keys on the web, the numeral adjustable for screen readers; a layers sheet with overlays, month
 density and done tasks). Month, Agenda and Year have a masthead with Search, layers and the
-arrows on a row above the name (owner's choices, 2026-10-06). **Next: 3. Month** (its grid and
-the selected day's agenda), then 4. the editor, 5. Tasks, 6. the screens the comps don't show, 7. `DESIGN.md` rewritten from the build, then new builds and a device pass. The owner is away:
+arrows on a row above the name (owner's choices, 2026-10-06). **3. Month: done** (dots,
+the task square, overlay bars, today ringed, the selected day solid and its list under the grid;
+a first press selects a day, a second opens it; the agenda shares the list's rows, with clashes
+and overlay summaries on the day head). **Next: 4. the editor**, 5. Tasks, 6. the screens the comps don't show, 7. `DESIGN.md` rewritten from the build, then new builds and a device pass. The owner is away:
 open choices take the recommended option and are listed on #507. Comps and their HTML are in
 `.impeccable/mocks/overprint/` (gitignored: also in the
 gallery). Colours nudged for AA are listed in ADR-024.

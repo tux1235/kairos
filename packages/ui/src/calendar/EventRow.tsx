@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
-import { useColour } from '../theme';
-import { MIN_TARGET, spacing } from '../tokens';
+import { useTheme } from '../theme';
+import { MIN_TARGET, blend, inkFor, radius, spacing } from '../tokens';
 import { OverlayMark } from './OverlayMark';
 import type { SearchableEvent } from './search';
 import { tagged } from './tags';
@@ -12,46 +12,47 @@ export interface EventRowProps {
    * The caption above the reading: which day it falls on.
    *
    * Search needs it — its two groups run across weeks and a row has nothing else to date it by.
-   * The agenda omits it, because the row already sits under a day head and repeating the date on
-   * every row under it is the list saying the same thing twice.
+   * The agenda omits it, because the row already sits under a day head.
    */
   day?: string;
-  /** The reading, in tabular body type: a clock time, a range, or `All-day`. */
+  /** The reading, in tabular figures: a clock time, or `All-day`. */
   time: string;
+  /** When it ends, set small under the start: the comp's `15:00` over `16:00`. */
+  until?: string;
+  /** The calendar it is in, by name, on the detail line: `Family`. */
+  calendar?: string;
+  /** The title of another of the person's events it overlaps, said as `overlaps Dentist`. */
+  overlaps?: string;
   onPress: () => void;
 }
 
 /**
- * One event, as a row rather than a card. **Search and the agenda are the same row** — the same
- * component, not two that look alike.
+ * One event, as a row: the Month comp's agenda row (#507). **Search, the agenda and the month's
+ * day list are the same row**, the same component, so an event reads the same on screens one tap
+ * apart.
  *
- * That is not only economy. A list of events is one object in this product, so a change to how an
- * event reads in a list is one change; two components would drift, and the drift would show up as
- * search and agenda disagreeing about what an event looks like on screens one tap apart.
- *
- * The world divides by rules and not by boxes, so these are the same hairline-separated rows a
- * form is built from, and the same rows a timetable is. Cards would put a border round every
- * event, and a scroll of them reads as a grid of cells.
- *
- * **The calendar's colour is stated at the leading edge, 3dp, and nowhere else** — the borrowed
- * colour rule, in the form the month view's chips take, because a row has no duration to carry
- * the edge along. It is never a fill: an arbitrary user hue cannot promise 4.5:1 for a label
- * sitting on it.
- *
- * **Pressed is a rule, not a ground.** The month view's cells settled this: the row already sits
- * on a ground and carries a borrowed hue, so a pressed ground would need a value for every
- * combination, where the header's own 2dp rod reads identically over all of them. It is drawn as
- * an overlay so nothing on the row shifts 2dp under the finger.
+ * The time leads, in a column of its own: the start heavy, the end small under it. Then the
+ * event's ink: a bar printed down the title's edge on paper, a round swatch on the black stock,
+ * as each comp prints it. Then the title, with what calendar it is in, where, and what it is filed
+ * under on the line below. One that overlaps another of the person's events says so twice: a
+ * `clash` badge on its title and `overlaps …` in words (NFR-6).
  */
-export function EventRow({ event, day, time, onPress }: EventRowProps) {
-  const colour = useColour();
+export function EventRow({ event, day, time, until, calendar, overlaps, onPress }: EventRowProps) {
+  const { colour, scheme } = useTheme();
   const place = event.location?.trim() ?? '';
   const tags = event.tags ?? [];
-  // Where and what it is filed under share the muted line: both describe the event rather than
-  // time it, and a second caption line would make a list of short rows twice as tall (FR-13). An
-  // overlay's event names the overlay first (#470): whose schedule it is, in words (NFR-6).
+  // An overlay's event names the overlay first (#470): whose schedule it is, in words (NFR-6).
   const overlay = event.overlay?.name ?? '';
-  const detail = [overlay, place, tags.join(', ')].filter(Boolean).join(' · ');
+  const detail = [
+    overlay,
+    calendar ?? '',
+    place,
+    tags.join(', '),
+    overlaps === undefined ? '' : `overlaps ${overlaps}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const ink = inkFor(event.colour, scheme);
 
   return (
     <Pressable
@@ -59,47 +60,83 @@ export function EventRow({ event, day, time, onPress }: EventRowProps) {
       accessibilityLabel={[
         overlay === '' ? event.title : `${overlay}: ${event.title}`,
         day,
-        time,
+        until === undefined ? time : `${time} – ${until}`,
+        calendar,
         place,
         tagged(tags),
+        overlaps === undefined ? null : `clashes with ${overlaps}`,
       ]
         .filter(Boolean)
         .join(', ')}
       onPress={onPress}
-      style={[styles.row, { borderBottomColor: colour.border }]}
+      style={({ pressed }) => [
+        styles.row,
+        { borderTopColor: colour.border },
+        pressed && { backgroundColor: colour.surfaceMuted },
+      ]}
     >
-      {({ pressed }) => (
-        <>
-          {/* An overlay's event leads with the overlay's rod, the person's own with the square
-              edge: two shapes, so mine and theirs part before their colours do (#470). */}
-          {event.overlay === undefined ? (
-            <View style={[styles.edge, { backgroundColor: event.colour }]} />
-          ) : (
-            <OverlayMark colour={event.colour} />
+      <View style={styles.when}>
+        {day === undefined ? null : (
+          <Text variant="caption" tone="faint" numeric numberOfLines={1}>
+            {day}
+          </Text>
+        )}
+        <Text variant="body" numeric numberOfLines={1} style={styles.time}>
+          {time}
+        </Text>
+        {until === undefined ? null : (
+          <Text variant="caption" tone="faint" numeric numberOfLines={1}>
+            {until}
+          </Text>
+        )}
+      </View>
+      {/* An overlay's event leads with the overlay's rod, the person's own with its ink: two
+          shapes, so mine and theirs part before their colours do (#470). */}
+      {event.overlay !== undefined ? (
+        <View style={styles.markColumn}>
+          <OverlayMark colour={ink} />
+        </View>
+      ) : scheme === 'dark' ? (
+        <View style={styles.markColumn}>
+          <View style={[styles.swatch, { backgroundColor: ink }]} />
+        </View>
+      ) : null}
+      <View
+        style={[styles.body, scheme === 'light' && event.overlay === undefined && styles.barred]}
+      >
+        {scheme === 'light' && event.overlay === undefined ? (
+          <View style={[styles.bar, { backgroundColor: ink, mixBlendMode: blend[scheme] }]} />
+        ) : null}
+        <View style={styles.titleLine}>
+          <Text variant="body" numberOfLines={1} style={styles.title}>
+            {event.title}
+          </Text>
+          {overlaps === undefined ? null : (
+            <View
+              style={[
+                styles.badge,
+                { backgroundColor: scheme === 'dark' ? colour.accent : colour.danger },
+              ]}
+            >
+              <Text
+                variant="caption"
+                numberOfLines={1}
+                style={[
+                  styles.badgeText,
+                  { color: scheme === 'dark' ? colour.onAccent : colour.textInverse },
+                ]}
+              >
+                clash
+              </Text>
+            </View>
           )}
-          <View style={styles.text}>
-            <Text variant="body" numberOfLines={1}>
-              {event.title}
-            </Text>
-            {detail === '' ? null : (
-              <Text variant="caption" tone="muted" numberOfLines={1}>
-                {detail}
-              </Text>
-            )}
-          </View>
-          <View style={styles.when}>
-            {day === undefined ? null : (
-              <Text variant="caption" tone="muted" numeric numberOfLines={1}>
-                {day}
-              </Text>
-            )}
-            <Text variant="body" numeric numberOfLines={1}>
-              {time}
-            </Text>
-          </View>
-          {pressed ? <View style={[styles.pressed, { borderColor: colour.borderStrong }]} /> : null}
-        </>
-      )}
+        </View>
+        {detail === '' ? null : (
+          <Text variant="caption" tone="muted" numberOfLines={1} style={styles.detail}>
+            {detail}
+          </Text>
+        )}
+      </View>
     </Pressable>
   );
 }
@@ -107,29 +144,24 @@ export function EventRow({ event, day, time, onPress }: EventRowProps) {
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    borderBottomWidth: 1,
-    paddingVertical: spacing.sm,
-    // The row has no fixed height — Dynamic Type grows it — but it clears the target floor even
-    // at the smallest scale, where two caption lines on their own would not.
+    alignItems: 'flex-start',
+    gap: spacing.sm + 2,
+    borderTopWidth: 1,
+    paddingVertical: 6,
+    // No fixed height — Dynamic Type grows it — but it clears the target floor at every scale.
     minHeight: MIN_TARGET,
   },
-  // The calendar's colour, stated once, at the edge the event leads with.
-  edge: { width: 3, alignSelf: 'stretch', minHeight: 28 },
-  text: { flex: 1, gap: 2 },
-  // The reading never yields to the title: a row whose time is ellipsized is a row that has
-  // stopped being a timetable.
-  when: { alignItems: 'flex-end', gap: 2, flexShrink: 0 },
-  // The header's rule, turned into a press — the month view's own construction. Absolute so it
-  // costs the row's contents no room and nothing shifts 2dp under the finger.
-  pressed: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    borderWidth: 2,
-    pointerEvents: 'none',
-  },
+  // The reading never yields to the title: a row whose time is cut is no longer a timetable.
+  when: { width: 48, flexShrink: 0, paddingTop: 3 },
+  time: { fontSize: 15, fontWeight: '800' },
+  markColumn: { width: 14, alignItems: 'center', paddingTop: 6 },
+  swatch: { width: 14, height: 14, borderRadius: radius.pill },
+  body: { flex: 1, minWidth: 0, paddingVertical: 3 },
+  barred: { paddingLeft: spacing.sm + 2 },
+  bar: { position: 'absolute', left: 0, top: 2, bottom: 2, width: 5 },
+  titleLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  title: { flexShrink: 1, fontSize: 15.5, lineHeight: 19, fontWeight: '700' },
+  detail: { fontSize: 12, lineHeight: 16 },
+  badge: { borderRadius: radius.md, paddingHorizontal: 6, flexShrink: 0 },
+  badgeText: { fontSize: 10.5, lineHeight: 15, fontWeight: '800' },
 });
