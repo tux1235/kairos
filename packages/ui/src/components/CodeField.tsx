@@ -64,8 +64,7 @@ export function CodeField({ label, value, onChange, length, testID }: CodeFieldP
                 styles.slot,
                 TABULAR,
                 {
-                  color:
-                    digit !== undefined ? colour.text : next ? colour.accent : colour.textMuted,
+                  color: digit !== undefined || next ? colour.text : colour.textMuted,
                 },
               ]}
             >

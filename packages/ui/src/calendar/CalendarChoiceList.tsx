@@ -3,7 +3,7 @@ import { ChoiceMark } from '../components/ChoiceMark';
 import { Text } from '../components/Text';
 import { WHEEL_ITEM_HEIGHT } from '../components/wheel-geometry';
 import { useColour } from '../theme';
-import { radius, spacing } from '../tokens';
+import { spacing } from '../tokens';
 import { repeatedNames } from './calendar-names';
 
 export interface CalendarChoiceListProps {
@@ -55,10 +55,7 @@ export function CalendarChoiceList({ label, calendars, value, onChange }: Calend
   const repeated = repeatedNames(calendars);
 
   return (
-    <View
-      accessibilityRole="radiogroup"
-      style={[styles.group, { backgroundColor: colour.surface, borderColor: colour.border }]}
-    >
+    <View accessibilityRole="radiogroup" style={[styles.group, { borderColor: colour.border }]}>
       {calendars.map((calendar, index) => {
         const chosen = calendar.id === value;
         const account = repeated.has(calendar.name) ? (calendar.account ?? null) : null;
@@ -104,7 +101,8 @@ export function CalendarChoiceList({ label, calendars, value, onChange }: Calend
 
 const styles = StyleSheet.create({
   // `RepeatList`'s group: hairlines divide the rows, one rule closes the set.
-  group: { borderWidth: 1, borderRadius: radius.sm, overflow: 'hidden' },
+  // Hairline rows straight on the paper, a rule above and below the set (#507): no plate.
+  group: { borderTopWidth: 1, borderBottomWidth: 1 },
   row: {
     // A minimum rather than a height: a qualified row is two lines, and Dynamic Type grows both.
     minHeight: WHEEL_ITEM_HEIGHT,

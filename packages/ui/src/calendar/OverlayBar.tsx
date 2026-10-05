@@ -1,7 +1,7 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
-import { useColour } from '../theme';
-import { MIN_TARGET, radius, spacing } from '../tokens';
+import { useTheme } from '../theme';
+import { MIN_TARGET, inkFor, radius, spacing } from '../tokens';
 import { OverlayMark } from './OverlayMark';
 import type { Overlay } from './overlays';
 
@@ -36,7 +36,7 @@ export interface OverlayBarProps {
  * Drawing Rule); wrapped lines touch without overlapping, so no touch lands between two.
  */
 export function OverlayBar({ overlays, onToggle }: OverlayBarProps) {
-  const colour = useColour();
+  const { colour, scheme } = useTheme();
   if (overlays.length === 0) return null;
 
   return (
@@ -59,13 +59,16 @@ export function OverlayBar({ overlays, onToggle }: OverlayBarProps) {
             <View
               style={[
                 styles.chip,
+                // A die-cut pill: key-ink outline while it is laid over the board, a dashed faint one
+                // while it is not, so shown and hidden differ in line as well as in the mark.
                 {
-                  borderColor: pressed ? colour.borderStrong : colour.border,
-                  backgroundColor: overlay.shown ? colour.surface : colour.surfaceMuted,
+                  borderColor: overlay.shown ? colour.outline : colour.textFaint,
+                  borderStyle: overlay.shown ? 'solid' : 'dashed',
+                  backgroundColor: pressed ? colour.surfaceMuted : 'transparent',
                 },
               ]}
             >
-              <OverlayMark colour={overlay.colour} hollow={!overlay.shown} />
+              <OverlayMark colour={inkFor(overlay.colour, scheme)} hollow={!overlay.shown} />
               <Text
                 variant="label"
                 tone={overlay.shown ? 'default' : 'muted'}
@@ -100,7 +103,7 @@ const styles = StyleSheet.create({
     minHeight: MIN_TARGET - spacing.md,
     paddingHorizontal: spacing.sm + spacing.xs / 2,
     borderRadius: radius.pill,
-    borderWidth: StyleSheet.hairlineWidth,
+    borderWidth: 1.5,
   },
   name: { flexShrink: 1 },
 });

@@ -194,8 +194,8 @@ export function Wheel({
           stopped somewhere — and it is drawn in the cord, because what it marks is a selection,
           which is the cord's job everywhere else in the product. */}
       <View style={styles.band}>
-        <View style={[styles.bandRule, { backgroundColor: colour.accent }]} />
-        <View style={[styles.bandRule, { backgroundColor: colour.accent }]} />
+        <View style={[styles.bandRule, { backgroundColor: colour.text }]} />
+        <View style={[styles.bandRule, { backgroundColor: colour.text }]} />
       </View>
 
       {/* And the ends are masked back into the sheet, so the list runs out of light rather than

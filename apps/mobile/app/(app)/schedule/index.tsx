@@ -799,7 +799,8 @@ function SectionHead({
 }) {
   return (
     <View style={styles.head}>
-      <Text variant="heading" accessibilityRole="header">
+      {/* The Tasks comp's group head: heavy, 21dp (#507). */}
+      <Text variant="title" accessibilityRole="header" style={styles.headTitle}>
         {title}
       </Text>
       {reading === undefined ? null : (
@@ -872,6 +873,7 @@ function answer(
 }
 
 const styles = StyleSheet.create({
+  headTitle: { fontSize: 21, letterSpacing: -0.6 },
   head: {
     flexDirection: 'row',
     flexWrap: 'wrap',

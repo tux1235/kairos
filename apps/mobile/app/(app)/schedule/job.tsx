@@ -541,7 +541,8 @@ function roomsUsed(entries: readonly { room?: string }[]): number {
 function SectionHead({ title }: { title: string }) {
   return (
     <View style={styles.head}>
-      <Text variant="heading" accessibilityRole="header">
+      {/* The Tasks comp's group head: heavy, 21dp (#507). */}
+      <Text variant="title" accessibilityRole="header" style={styles.headTitle}>
         {title}
       </Text>
     </View>
@@ -550,6 +551,7 @@ function SectionHead({ title }: { title: string }) {
 
 const styles = StyleSheet.create({
   head: { paddingTop: spacing.md, paddingBottom: spacing.sm },
+  headTitle: { fontSize: 21, letterSpacing: -0.6 },
   summary: { gap: spacing.md, paddingVertical: spacing.md },
   refusal: { gap: spacing.sm, paddingVertical: spacing.md },
   rule: { paddingVertical: spacing.sm, gap: spacing.xs },

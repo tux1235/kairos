@@ -4,7 +4,7 @@ import { Sheet } from '../components/Sheet';
 import { Text } from '../components/Text';
 import { WHEEL_ITEM_HEIGHT } from '../components/wheel-geometry';
 import { useColour } from '../theme';
-import { radius, spacing } from '../tokens';
+import { spacing } from '../tokens';
 
 /** Which way the file goes: out of one of the account's calendars, or into one. */
 export type TransferDirection = 'export' | 'import';
@@ -100,9 +100,7 @@ export function TransferSheet({
               ? 'Which calendar goes into the file?'
               : 'Which calendar should its events go into?'}
           </Text>
-          <View
-            style={[styles.group, { backgroundColor: colour.surface, borderColor: colour.border }]}
-          >
+          <View style={[styles.group, { borderColor: colour.border }]}>
             {calendars.map((calendar, index) => (
               <Pressable
                 key={calendar.id}
@@ -212,7 +210,8 @@ function plural(count: number, noun: string): string {
 
 const styles = StyleSheet.create({
   sentence: { paddingVertical: spacing.sm },
-  group: { borderWidth: 1, borderRadius: radius.sm, overflow: 'hidden' },
+  // Hairline rows straight on the paper, a rule above and below the set (#507): no plate.
+  group: { borderTopWidth: 1, borderBottomWidth: 1 },
   row: {
     minHeight: WHEEL_ITEM_HEIGHT,
     flexDirection: 'row',

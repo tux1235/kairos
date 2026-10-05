@@ -42,9 +42,7 @@ export function EventColourList({ label, value, calendarColour, onChange }: Even
       value={value}
       onChange={onChange}
       leading={
-        <View
-          style={[styles.group, { backgroundColor: colour.surface, borderColor: colour.border }]}
-        >
+        <View style={[styles.group, { borderColor: colour.border }]}>
           <Pressable
             accessibilityRole="radio"
             aria-checked={zero}
@@ -71,10 +69,10 @@ export function EventColourList({ label, value, calendarColour, onChange }: Even
 
 const styles = StyleSheet.create({
   // `RepeatList`'s group, holding one row, with the palette's first row a step below it.
+  // Hairline rows straight on the paper, a rule above and below the set (#507): no plate.
   group: {
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    overflow: 'hidden',
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
     marginBottom: spacing.md,
   },
   row: {

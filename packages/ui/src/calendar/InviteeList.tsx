@@ -5,7 +5,7 @@ import { Text } from '../components/Text';
 import { TextField } from '../components/TextField';
 import { WHEEL_ITEM_HEIGHT } from '../components/wheel-geometry';
 import { useColour } from '../theme';
-import { radius, spacing } from '../tokens';
+import { spacing } from '../tokens';
 import { addInvitee, invitingRows, removeInvitee, replyWord } from './invitees';
 import type { Invitee } from './invitees';
 
@@ -73,9 +73,7 @@ export function InviteeList({ label, value, known, onChange }: InviteeListProps)
         </Text>
       )}
       {rows.length === 0 ? null : (
-        <View
-          style={[styles.group, { backgroundColor: colour.surface, borderColor: colour.border }]}
-        >
+        <View style={[styles.group, { borderColor: colour.border }]}>
           {rows.map(({ email, invitee }, index) => {
             const chosen = invitee !== null;
             const reply = invitee === null ? null : replyWord(invitee.rsvp);
@@ -128,10 +126,10 @@ export function InviteeList({ label, value, known, onChange }: InviteeListProps)
 
 const styles = StyleSheet.create({
   // `TagList`'s group: a step below the field, growing the form rather than scrolling inside it.
+  // Hairline rows straight on the paper, a rule above and below the set (#507): no plate.
   group: {
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    overflow: 'hidden',
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
     marginTop: spacing.sm,
   },
   row: {
