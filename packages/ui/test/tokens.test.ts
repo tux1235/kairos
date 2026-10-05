@@ -10,13 +10,15 @@ import { describe, expect, it } from 'vitest';
 import {
   calendarColourName,
   calendarColours,
+  inkFor,
+  inks,
   palettes,
   radius,
   spacing,
   typography,
 } from '../src/tokens';
 import { WHEEL_EDGE_OPACITY } from '../src/components/wheel-geometry';
-import type { Palette } from '../src/tokens';
+import type { Ink, Palette } from '../src/tokens';
 
 describe('typography', () => {
   it('is a scale — every step is smaller than the one above it', () => {
@@ -59,14 +61,20 @@ describe.each(Object.entries(palettes))('the %s board', (_name, palette: Palette
     expect(contrast(palette.textMuted, palette.background)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(palette.text, palette.surface)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(palette.textMuted, palette.surfaceMuted)).toBeGreaterThanOrEqual(4.5);
+    // The third ink is still text: weekday caps, hour labels, field keys, an inactive tab.
+    expect(contrast(palette.textFaint, palette.background)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(palette.textFaint, palette.surface)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(palette.danger, palette.background)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(palette.danger, palette.surface)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('keeps the accent legible as text, because it is drawn at 11px', () => {
-    // The now reading, the today marker and the column header all set the accent as *type* on
-    // the page, not only as a fill behind something white.
-    expect(contrast(palette.accent, palette.background)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(palette.accent, palette.surface)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(palette.danger, palette.background)).toBeGreaterThanOrEqual(4.5);
+  it('prints the spot colour only where 3:1 is the bar, and puts ink that clears AA on it', () => {
+    // Fluorescent pink on paper cannot clear 4.5:1, so it is drawn as large type (the poster
+    // numeral, today's date at 19dp bold) and as graphics (the now line, the tab's disc), where
+    // WCAG asks 3:1. Small type on it, the now reading's pill, is `onAccent`.
+    expect(contrast(palette.accent, palette.background)).toBeGreaterThanOrEqual(3);
+    expect(contrast(palette.accent, palette.surface)).toBeGreaterThanOrEqual(3);
+    expect(contrast(palette.onAccent, palette.accent)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('spends the field’s contrast budget on its ink, which is all that may sit on it', () => {
@@ -78,19 +86,13 @@ describe.each(Object.entries(palettes))('the %s board', (_name, palette: Palette
     // here, and the version that was one fell to ~4.0:1 over the night board's today cell.
     expect(contrast(palette.onFieldMuted, palette.field)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(palette.onFieldMuted, palette.fieldPressed)).toBeGreaterThanOrEqual(4.5);
-    // The plate is washed, so its ink sits over two grounds rather than one. The lit end is the
-    // harder of the two, and it is exactly where an unasserted gradient fails quietly.
-    expect(contrast(palette.onField, palette.fieldLift)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(palette.onFieldMuted, palette.fieldLift)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(palette.textInverse, palette.accent)).toBeGreaterThanOrEqual(4.5);
+    expect(contrast(palette.textInverse, palette.field)).toBeGreaterThanOrEqual(4.5);
     expect(contrast(palette.textInverse, palette.danger)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it('keeps the blue out of the grounds, so a fill can never be mistaken for the cord', () => {
-    // The discipline this world is built on, asserted rather than trusted to review: every
-    // ground is neutral, and the only saturated colours in the palette are the ones that are
-    // drawn as a line, a plate or a mark. A `today` tint lived here once and is gone for exactly
-    // this reason.
+  it('prints on plain stock, so every colour on the page is an ink laid over it', () => {
+    // The paper and the black stock are neutral. Colour arrives only as a plate (an event's
+    // screen, a dot, the spot pink), which is what lets overprint read as overprint.
     for (const role of ['background', 'surface', 'surfaceMuted', 'border'] as const) {
       expect(isNeutral(palette[role]), `${role} ${palette[role]}`).toBe(true);
     }
@@ -125,16 +127,28 @@ describe('the wheel’s falloff', () => {
 });
 
 describe('the calendar palette (FR-13)', () => {
-  it('reads as a calendar’s mark on every ground it is drawn against, on both benches', () => {
-    // A calendar's colour is a mark and never a ground (The Borrowed Colour Rule), so the pair
-    // that has to hold is the mark against the bench and the board: 3:1, a graphic that carries
-    // meaning (WCAG 1.4.11). One value per colour, so it has to hold at both ends at once.
-    for (const { name, hex } of calendarColours) {
-      for (const [bench, palette] of Object.entries(palettes)) {
-        expect(contrast(hex, palette.background), `${name} on ${bench}`).toBeGreaterThanOrEqual(3);
-        expect(contrast(hex, palette.surface), `${name} on ${bench}`).toBeGreaterThanOrEqual(3);
-      }
+  it('keeps an event’s type legible on its own screen, in every ink on both stocks', () => {
+    // An event is printed as a screen: a flat tint plus halftone dots, multiplied into the paper
+    // or screened onto the black stock. Its title is key ink and its time the second ink, so
+    // those are the pairs that hold, against the screen's average cover (`SCREEN_COVER`).
+    for (const ink of Object.keys(inks.light) as Ink[]) {
+      const day = multiply(inks.light[ink], palettes.light.background, SCREEN_COVER.day);
+      expect(contrast(palettes.light.text, day), `${ink} by day`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(palettes.light.textMuted, day), `${ink} by day`).toBeGreaterThanOrEqual(4.5);
+      const night = screen(inks.dark[ink], palettes.dark.background, SCREEN_COVER.night);
+      expect(contrast(palettes.dark.text, night), `${ink} at night`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(palettes.dark.textMuted, night), `${ink} at night`).toBeGreaterThanOrEqual(
+        4.5,
+      );
     }
+  });
+
+  it('prints every stored colour in its own ink, and an off-palette one as itself', () => {
+    for (const { hex, ink } of calendarColours) {
+      expect(inkFor(hex, 'light')).toBe(inks.light[ink]);
+      expect(inkFor(hex.toLowerCase(), 'dark')).toBe(inks.dark[ink]);
+    }
+    expect(inkFor('#123456', 'light')).toBe('#123456');
   });
 
   it('names every colour once and draws every colour once', () => {
@@ -145,7 +159,7 @@ describe('the calendar palette (FR-13)', () => {
 
   it('starts from the colour a calendar row is created with, so a new account is on it', () => {
     // `0001_init.sql` defaults `calendar.colour` to `#3B82F6`.
-    expect(calendarColours[0]).toEqual({ name: 'Blue', hex: '#3B82F6' });
+    expect(calendarColours[0]).toEqual({ name: 'Blue', hex: '#3B82F6', ink: 'blue' });
   });
 
   it('names a stored colour however it is cased, and nothing off the palette', () => {
@@ -161,9 +175,6 @@ describe('the two boards together', () => {
 
   it('are genuinely two boards and not one palette twice', () => {
     for (const role of Object.keys(palettes.light) as (keyof Palette)[]) {
-      // The two inks on the departure yellow are the exception on purpose: the yellow is still
-      // yellow at night, so what reads on it does not change.
-      if (role === 'onField' || role === 'onFieldMuted') continue;
       expect(palettes.dark[role], role).not.toBe(palettes.light[role]);
     }
   });
@@ -183,6 +194,45 @@ function isNeutral(hex: string): boolean {
   const channels = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   const high = Math.max(...channels);
   return high - Math.min(...channels) <= 4 + 0.06 * high;
+}
+
+/**
+ * How much of an event's ground its screen covers, averaged over a cell: the flat tint (0.14 by
+ * day, 0.16 at night) plus the halftone's dots (0.38 or 0.42 opacity over about a third of each
+ * 3.2dp cell). Small type reads the average, not one dot.
+ */
+const SCREEN_COVER = { day: 0.25, night: 0.28 };
+
+/** An ink multiplied into paper at `alpha`: the light stock's overprint. */
+function multiply(ink: string, paper: string, alpha: number): string {
+  const a = Number.parseInt(ink.slice(1), 16);
+  const b = Number.parseInt(paper.slice(1), 16);
+  return hexOf((shift) => {
+    const under = (b >> shift) & 255;
+    const product = (((a >> shift) & 255) * under) / 255;
+    return Math.round(alpha * product + (1 - alpha) * under);
+  });
+}
+
+/** An ink screened onto black stock at `alpha`: the dark stock's overprint, which adds light. */
+function screen(ink: string, stock: string, alpha: number): string {
+  const a = Number.parseInt(ink.slice(1), 16);
+  const b = Number.parseInt(stock.slice(1), 16);
+  return hexOf((shift) => {
+    const under = (b >> shift) & 255;
+    const lit = 255 - ((255 - ((a >> shift) & 255)) * (255 - under)) / 255;
+    return Math.round(alpha * lit + (1 - alpha) * under);
+  });
+}
+
+function hexOf(channel: (shift: number) => number): string {
+  return (
+    '#' +
+    [16, 8, 0]
+      .map((shift) => channel(shift).toString(16).padStart(2, '0'))
+      .join('')
+      .toUpperCase()
+  );
 }
 
 /** `over` seen through `under` at `alpha`, which is what an opacity actually draws. */

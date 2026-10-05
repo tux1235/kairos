@@ -1,4 +1,9 @@
+import { createRequire } from 'node:module';
+import path from 'node:path';
 import { defineConfig } from 'vitest/config';
+
+const require = createRequire(import.meta.url);
+const svgRoot = path.dirname(require.resolve('react-native-svg/package.json'));
 
 /**
  * Components are rendered through `react-native-web`, the same path the app's web target
@@ -14,11 +19,20 @@ import { defineConfig } from 'vitest/config';
  */
 export default defineConfig({
   resolve: {
-    alias: [{ find: /^react-native$/, replacement: 'react-native-web' }],
+    alias: [
+      { find: /^react-native$/, replacement: 'react-native-web' },
+      // `react-native-svg`'s package entry is its native build. Its web drawing is the
+      // `.web.js` siblings, which Metro picks on the web target and Vite only picks when asked.
+      {
+        find: /^react-native-svg$/,
+        replacement: path.join(svgRoot, 'lib/module/ReactNativeSVG.web.js'),
+      },
+    ],
+    extensions: ['.web.js', '.mjs', '.js', '.mts', '.ts', '.jsx', '.tsx', '.json'],
   },
   test: {
     // `react-native-web` ships untranspiled JSX-free ESM, but its package entry is CJS —
     // Vite needs it pre-bundled rather than externalised.
-    server: { deps: { inline: ['react-native-web'] } },
+    server: { deps: { inline: ['react-native-web', 'react-native-svg'] } },
   },
 });

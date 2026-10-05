@@ -10,6 +10,7 @@ export * from './motion';
 export * from './components/Text';
 export * from './components/Button';
 export * from './components/Icon';
+export * from './components/Grain';
 export * from './components/Field';
 export * from './components/LinkList';
 export * from './components/Segmented';

@@ -1,0 +1,76 @@
+# ADR-024 — The visual world is Overprint (light) and Black Stock (dark)
+
+- **Status:** Accepted — chosen by the team on 2026-10-05 (relayed by the owner)
+- **Date:** 2026-10-05
+- **Deciders:** Dev A (owner of `packages/ui`), with the team's choice from the design gallery
+- **Related:** SSD §7.4, §10 (light and dark), NFR-6; issue #507; supersedes the Tension world
+  recorded in `DESIGN.md` and `PRODUCT.md` (2026-09-02)
+
+## Context
+
+The team wanted to see Kairos in other designs before the closed beta (P7). Two rounds of comps,
+all four key screens each (Week, Month, the event editor, Tasks), went into one gallery
+(<https://claude.ai/artifact/7suV7pWd5rdj3sQuxGi8tz>): five open directions, then five variations
+on the one the team liked. On 2026-10-05 the team chose **Overprint** for light mode and **Black
+Stock**, its night version, for dark mode, and asked for the app to look exactly like the comps.
+
+`PRODUCT.md` called Tension's tokens binding. A new world is a decision of record, not a token edit.
+
+## Decision
+
+1. **Light mode is Overprint**: a risograph print on off-white paper. Calendar colours are riso
+   inks printed as halftone screens with a solid top edge, multiplied into the paper so overlaps
+   show through each other. Black is the key plate: 2dp rules, the selected pill, the primary
+   button, the FAB. Fluorescent pink is the spot colour, and is kept to today, now, the poster
+   numeral and the active tab. The paper carries a fine grain.
+2. **Dark mode is Black Stock**: the same print on black paper. The inks are lifted a step and
+   screened (overlaps add light), and the key plate turns white.
+3. **The face is Bricolage Grotesque** (SIL OFL), shipped as static instances cut from the
+   variable font at three optical sizes (`apps/mobile/assets/fonts`), because React Native cannot
+   set variable axes.
+4. **Stored calendar colours do not change.** The ten palette hexes stay in the database and the
+   provider mappings. `inkFor` turns each into its riso ink on the stock being shown, so there's
+   no migration and no contract change.
+5. **Icons are the comps' stroked set, drawn with `react-native-svg`.** That's a native module, so
+   **a build from before #507 cannot run `main`** once it lands. New iOS and Android builds go with
+   the redesign.
+6. **Paging Day, 3 days and Week** is a swipe on the board, plus a tap on the poster numeral for
+   today (and the same through accessibility actions). The header keeps only Search and the layers
+   button, as the comp draws it.
+7. **NFR-6 still holds.** Where a comp colour missed WCAG AA it was nudged as little as possible:
+   the third ink (`#7D7983` → `#6E6A74`), the spot pink as large type and graphics (`#FF48B0` →
+   `#F7409F`, 3:1), the now reading's pill (white → key ink on pink), and the red as text
+   (`#E8384F` → `#CF2C45`). The calendar-colour test now asserts the event's type against its own
+   screen in every ink on both stocks, instead of a 3:1 mark against the bench. In this world a
+   calendar's colour is never a mark that has to be read by itself.
+
+## Why
+
+The team compared ten worlds on the same four screens with the same week of data and picked this
+one. Overprint holds a dense week without boxes: halftone screens let clashing events show
+through each other, and hairlines plus one 2dp key rule carry the structure. Black Stock keeps the
+same grammar at night rather than inverting it.
+
+## Trade-offs accepted
+
+- A native module (`react-native-svg`) in exchange for the comps' exact icons: every phone needs
+  a new build.
+- A full-screen grain layer with a blend mode, on every screen and inside every sheet.
+- Five small colour departures from the comps, to keep NFR-6 (above).
+- Swipe paging is less discoverable than buttons. The tap-to-today numeral and the accessibility
+  actions are the fallbacks.
+
+## Revisit condition
+
+Revisit the grain if scrolling the week board drops below 60 fps on `kairos-pixel-7` or the
+iPhone with it on and holds 60 with it off. Revisit swipe paging if the closed beta (P7) shows
+people unable to change week without help.
+
+## Consequences
+
+- The redesign lands on `main` one screen at a time (#507), foundation first. Main looks mixed
+  for a few days, and no device build is made until it's done.
+- `DESIGN.md` describes Tension until #507's last PR, when it's rewritten from the built world.
+  Until then this ADR and `packages/ui/src/tokens.ts` are the authority.
+- Tension's two product-level rules (`field` as a loaded member and `accent` as the cord) no
+  longer apply. The new ones: colour is ink on stock, black is the key plate, pink is the spot.

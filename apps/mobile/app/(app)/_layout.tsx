@@ -3,7 +3,8 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Text, spacing, useTheme } from '@kairos/ui';
+import { Grain, Icon, Text, blend, useTheme } from '@kairos/ui';
+import type { IconName } from '@kairos/ui';
 import { AppearanceProvider } from '../../src/appearance';
 import { SettingsProvider } from '../../src/calendar-settings';
 import { CalendarStoreProvider } from '../../src/calendar-store';
@@ -67,11 +68,13 @@ import { NoticeHost, NoticeProvider } from '../../src/notices';
  * that is the direction the one dependency runs — the account's `home_tz` comes from the signed-in
  * profile, and the zone provider is what will read it.
  *
- * Tabs are labelled, not icon-only, so the destination never depends on recognising a glyph
- * (NFR-6). The labels are set in sentence case, not the tracked caps every other control names
- * itself in (#491): four tabs in tracked caps did not fit a 320dp phone at the first larger text
- * size, and a cut label is a destination without a name. The four grow with the text size together
- * until the widest fills its tab, and stop there together (`useTabLabelCap`), so none is ever cut.
+ * Each tab is a stroked mark over its label, as the comps draw them (#507), and the label is never
+ * dropped, so the destination never depends on recognising a glyph (NFR-6). The live tab is in key
+ * ink with a pink disc printed behind its mark, off register; the others are in the third ink. The
+ * four labels grow with the text size together until the widest fills its tab, and stop there
+ * together (`useTabLabelCap`, #491), so none is ever cut.
+ *
+ * The paper's grain is laid over the whole shell, above every tab and below every sheet.
  */
 export default function RootLayout() {
   return (
@@ -109,23 +112,23 @@ function Shell() {
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       {measurer}
       <Tabs
-        screenOptions={{
+        screenOptions={({ route }) => ({
           // The board header is the first thing on screen: the navigator's own title was a
           // tracked-caps kicker sitting directly above it, saying what the tab bar already says.
           headerShown: false,
-          // `accent` is the cord, and tension is what it means: now, today, selection, focus.
-          // Which screen you are on is a selection, so the live destination is the one place in
-          // the shell the cord appears — carried with weight and a rule, never by ink alone.
-          tabBarActiveTintColor: colour.accent,
-          tabBarInactiveTintColor: colour.textMuted,
-          // A destination is never carried by a glyph (DESIGN.md), so `Icon` has no tab marks and
-          // the navigator's placeholder glyph is not one of ours. The labels carry the destination
-          // on their own — which means the label has to carry *selection* too, on weight and a
-          // rule, not on ink value alone (NFR-6).
-          tabBarIcon: () => null,
+          tabBarActiveTintColor: colour.text,
+          tabBarInactiveTintColor: colour.textFaint,
+          // Selection is carried by the disc and the ink together, never by ink alone (NFR-6).
+          tabBarIcon: ({ focused }) => (
+            <TabMark
+              name={TAB_MARKS[route.name] ?? 'calendar'}
+              focused={focused}
+              ink={focused ? colour.text : colour.textFaint}
+            />
+          ),
           // The label sits in a box as wide as its tab leaves it, and that box's width is the room
           // `useTabLabelCap` sizes the four against.
-          tabBarLabel: ({ focused, color, children }) => (
+          tabBarLabel: ({ color, children }) => (
             <View
               style={styles.tabLabelRoom}
               onLayout={(event) => onRoom(event.nativeEvent.layout.width)}
@@ -134,31 +137,25 @@ function Shell() {
                 variant="caption"
                 numberOfLines={1}
                 maxFontSizeMultiplier={cap}
-                style={[
-                  styles.tabLabel,
-                  {
-                    color,
-                    fontWeight: focused ? '700' : '400',
-                    borderTopColor: focused ? colour.accent : 'transparent',
-                  },
-                ]}
+                style={[styles.tabLabel, { color }]}
               >
                 {children}
               </Text>
             </View>
           ),
           tabBarStyle: {
-            backgroundColor: colour.surface,
-            borderTopColor: colour.border,
-            // The bar is sized here rather than left to the navigator's default. Its default is
-            // measured for a label alone, and this label carries a 2dp selection rule and its
-            // padding above the type — six pixels the default does not know about, which put the
-            // descenders of Calendar and Settings below the bottom edge of the screen on a phone.
-            // The inset is added rather than assumed: the navigator only pads for its own default.
+            backgroundColor: colour.background,
+            // The key plate's 2dp rule closes the board above the tabs, as in the comps.
+            borderTopColor: colour.borderStrong,
+            borderTopWidth: 2,
+            paddingTop: 8,
+            // The bar is sized here rather than left to the navigator's default, which does not
+            // know about the mark's disc. The inset is added rather than assumed: the navigator
+            // only pads for its own default.
             height: TAB_BAR_HEIGHT + insets.bottom,
             paddingBottom: insets.bottom,
           },
-        }}
+        })}
       >
         <Tabs.Screen name="index" options={{ title: TAB_TITLES.index }} />
         {/* Second (owner, through Impeccable `shape`, 2026-10-03, #467): daily use first —
@@ -195,6 +192,7 @@ function Shell() {
       <View style={[styles.notice, { bottom: TAB_BAR_HEIGHT + insets.bottom }]}>
         <NoticeHost />
       </View>
+      <Grain />
     </>
   );
 }
@@ -207,8 +205,42 @@ const TAB_TITLES = {
   settings: 'Settings',
 } as const;
 
-/** The bar without its safe-area inset: 2dp rule + 4dp padding + a caption line, with air. */
-const TAB_BAR_HEIGHT = 58;
+/** Each destination's mark. */
+const TAB_MARKS: Record<string, IconName> = {
+  index: 'calendar',
+  tasks: 'tasks',
+  schedule: 'schedule',
+  settings: 'settings',
+};
+
+/** The bar without its safe-area inset: 2dp rule, 8dp air, a 24dp mark, 4dp, a label line, air. */
+const TAB_BAR_HEIGHT = 64;
+
+/**
+ * A destination's mark. The live one has the spot pink printed behind it as a disc, slid right
+ * off register and blended into the stock, the way a second drum lands a hair off the first.
+ */
+function TabMark({ name, focused, ink }: { name: IconName; focused: boolean; ink: string }) {
+  const { colour, scheme } = useTheme();
+  return (
+    <View style={styles.mark}>
+      {focused ? (
+        <View
+          aria-hidden
+          style={[
+            styles.disc,
+            {
+              backgroundColor: colour.accent,
+              opacity: scheme === 'dark' ? 0.75 : 0.55,
+              mixBlendMode: blend[scheme],
+            },
+          ]}
+        />
+      ) : null}
+      <Icon name={name} ink={ink} size={24} />
+    </View>
+  );
+}
 
 /**
  * How far the tab labels may follow the text size (#491): the user's own scale, until the widest
@@ -275,9 +307,9 @@ function useTabLabelCap(): {
 }
 
 const styles = StyleSheet.create({
-  // The rule above the live destination is the cord: a line under tension marking a selection,
-  // which is what the accent means everywhere else in the product.
-  tabLabel: { borderTopWidth: 2, paddingTop: spacing.xs, textAlign: 'center' },
+  tabLabel: { fontSize: 11.5, fontWeight: '700', paddingTop: 4, textAlign: 'center' },
+  mark: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
+  disc: { position: 'absolute', top: -3, left: 3, width: 30, height: 30, borderRadius: 15 },
   tabLabelRoom: { alignSelf: 'stretch', alignItems: 'center' },
   // Left and right rather than a width, so the strip spans the shell on every screen size, and
   // no height at all, so a sentence that wraps to two lines grows upward into the board rather
@@ -285,5 +317,5 @@ const styles = StyleSheet.create({
   notice: { position: 'absolute', left: 0, right: 0 },
   // Off screen and invisible, but still laid out: `display: 'none'` would never be measured.
   measurer: { position: 'absolute', top: 0, left: -10000, opacity: 0 },
-  measured: { alignSelf: 'flex-start', fontWeight: '700' },
+  measured: { alignSelf: 'flex-start', fontSize: 11.5, fontWeight: '700' },
 });

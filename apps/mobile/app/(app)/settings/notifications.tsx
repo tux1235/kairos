@@ -63,7 +63,7 @@ export default function NotificationSettings() {
             onPress={() => setPickingAlerts('timed')}
             style={settingsStyles.disclosure}
           >
-            <Text variant="body" tone="accent" numberOfLines={1}>
+            <Text variant="body" tone="default" numberOfLines={1}>
               {summariseAlerts(settings.defaultAlerts.timed, TIMED)}
             </Text>
           </Pressable>
@@ -78,7 +78,7 @@ export default function NotificationSettings() {
             onPress={() => setPickingAlerts('allDay')}
             style={settingsStyles.disclosure}
           >
-            <Text variant="body" tone="accent" numberOfLines={1}>
+            <Text variant="body" tone="default" numberOfLines={1}>
               {summariseAlerts(settings.defaultAlerts.allDay, ALL_DAY)}
             </Text>
           </Pressable>

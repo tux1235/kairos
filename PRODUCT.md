@@ -135,21 +135,20 @@ attendance tracking, payment collection.
 - **Name: Kairos.** Fixed and in use — Expo `name` "Kairos", slug/scheme `kairos`, bundle id
   `app.kairos.client`. **The app icon landed 2026-09-10** — the letter K drawn as a tensegrity
   joint (rod, two cords, a pin), rendered from `apps/mobile/scripts/build-icons.mjs` rather than
-  stored as an uneditable asset; `DESIGN.md` holds the reasoning. **No wordmark exists yet.** The
-  icon set is Kairos's own drawn `Icon` (2026-09-29, the password's eye first); a destination is
-  still never carried by a glyph, which is why the tab bar carries its destinations on labels alone.
-- **The visual world is Tension**, recorded in `DESIGN.md` and built in
-  `packages/ui/src/tokens.ts`. It replaced _Station Time_ on 2026-09-02 at Dev A's direction,
-  through a second Impeccable direction round: the owner rejected the departure-board yellow, asked
-  for a blue lead, and chose the dealt **tensegrity column** challenger over the roll's assignment.
-  Station Time lasted a day and is gone; do not restore its yellow, its red, or its squared-off
-  corners. **The tokens are binding now** — later work extends them rather than re-picking them,
-  and `DESIGN.md` is the intent while the tokens are the build.
-  Two rules from this world are product-level, not styling: **`field` is a loaded member — a
-  ground you press, never a text colour** — and **`accent` is the cord, which means tension:
-  now, today, selection, focus, and always drawn as a line or a mark rather than as a field**.
-  `packages/ui/test/tokens.test.ts` asserts every contrast pair on both the day and night benches
-  and fails the build if one drifts.
+  stored as an uneditable asset; `DESIGN.md` holds the reasoning. **No wordmark exists yet.**
+- **The visual world is Overprint by day and Black Stock by night** (ADR-024, #507, chosen by
+  the team on 2026-10-05 from the design gallery). It replaces Tension (2026-09-02), which
+  replaced Station Time; restore neither. Overprint is a risograph print: calendar colours are
+  riso inks printed as halftone screens and multiplied into off-white paper, black is the key
+  plate (2dp rules, the selected pill, the primary button), and fluorescent pink is the spot
+  colour, kept to today, now, the poster numeral and the active tab. Black Stock is the same print
+  on black paper, with lifted inks that screen instead of multiply. The face is **Bricolage
+  Grotesque**, bundled as static cuts. **The approved comps for Week, Month, the event editor and
+  Tasks are the contract** while #507 lands; the tokens in `packages/ui/src/tokens.ts` are the
+  build. `packages/ui/test/tokens.test.ts` asserts every contrast pair on both stocks, and every
+  event's type against its own ink screen, and fails the build if one drifts. **The icon set** is
+  the comps' stroked marks, drawn with `react-native-svg`; the tab bar carries a mark above each
+  label, and the label is never dropped.
 - **British English throughout**, in code and in copy — `colour`, `localisation`, `synchronisation`.
   The token names encode this (`colour`, not `color`).
 - **Product terminology to use consistently:** a _Schedule Job_ contains _sessions_, _participants_

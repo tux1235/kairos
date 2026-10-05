@@ -1,59 +1,66 @@
 ---
 name: Kairos
-description: A calendar drawn as a structure in balance — appointments are rigid members, the free time between them is the cord under tension.
+description: A calendar printed as a risograph — riso inks on paper by day (Overprint), fluorescent inks on black stock by night (Black Stock).
 colors:
-  background: '#EDEEE9'
-  surface: '#F8F8F5'
-  surface-muted: '#DEDFD8'
-  border: '#C6C7BF'
-  border-strong: '#1A1B1E'
-  text: '#16171A'
-  text-muted: '#54565B'
-  text-inverse: '#FFFFFF'
-  accent: '#1A4FD6'
-  accent-pressed: '#123CA8'
-  field: '#1B44C4'
-  field-lift: '#2A57D8'
-  field-pressed: '#15359C'
-  on-field: '#FFFFFF'
-  on-field-muted: '#DDE6FF'
-  scrim: '#16171A'
-  danger: '#B3261E'
+  background: '#F7F7F3'
+  surface: '#F7F7F3'
+  surface-muted: '#ECEBE6'
+  border: '#D9D7D2'
+  border-strong: '#1D1B20'
+  text: '#1D1B20'
+  text-muted: '#4F4C55'
+  text-faint: '#6E6A74'
+  text-inverse: '#F7F7F3'
+  accent: '#F7409F'
+  accent-pressed: '#D92F88'
+  on-accent: '#1D1B20'
+  field: '#1D1B20'
+  field-pressed: '#000000'
+  on-field: '#F7F7F3'
+  on-field-muted: '#BDB9C4'
+  scrim: '#1D1B20'
+  danger: '#CF2C45'
 typography:
+  display:
+    fontFamily: 'Bricolage Grotesque (opsz 96)'
+    fontSize: '56px'
+    fontWeight: 800
+    lineHeight: '58px'
+    letterSpacing: '-3px'
   title:
-    fontFamily: 'system sans (SF Pro / Roboto / browser default)'
+    fontFamily: 'Bricolage Grotesque (opsz 30)'
     fontSize: '22px'
-    fontWeight: 700
-    lineHeight: '28px'
-    letterSpacing: '-0.3px'
+    fontWeight: 800
+    lineHeight: '26px'
+    letterSpacing: '-0.6px'
   heading:
-    fontFamily: 'system sans (SF Pro / Roboto / browser default)'
-    fontSize: '17px'
-    fontWeight: 600
-    lineHeight: '22px'
-    letterSpacing: '-0.1px'
+    fontFamily: 'Bricolage Grotesque (opsz 14)'
+    fontSize: '16.5px'
+    fontWeight: 700
+    lineHeight: '20px'
+    letterSpacing: '-0.2px'
   body:
-    fontFamily: 'system sans (SF Pro / Roboto / browser default)'
+    fontFamily: 'Bricolage Grotesque (opsz 14)'
     fontSize: '15px'
-    fontWeight: 400
+    fontWeight: 600
     lineHeight: '20px'
     letterSpacing: '0'
   label:
-    fontFamily: 'system sans (SF Pro / Roboto / browser default)'
+    fontFamily: 'Bricolage Grotesque (opsz 14)'
     fontSize: '13px'
-    fontWeight: 600
+    fontWeight: 700
     lineHeight: '16px'
-    letterSpacing: '0.2px'
+    letterSpacing: '0.1px'
   caption:
-    fontFamily: 'system sans (SF Pro / Roboto / browser default)'
+    fontFamily: 'Bricolage Grotesque (opsz 14)'
     fontSize: '11px'
-    fontWeight: 400
+    fontWeight: 600
     lineHeight: '14px'
     letterSpacing: '0.2px'
 rounded:
-  sm: '6px'
-  md: '12px'
-  lg: '20px'
+  sm: '3px'
+  md: '8px'
+  lg: '18px'
   pill: '999px'
 spacing:
   xs: '4px'
@@ -65,53 +72,52 @@ components:
   button-primary:
     backgroundColor: '{colors.field}'
     textColor: '{colors.on-field}'
-    typography: '{typography.label}'
+    typography: '{typography.body}'
     rounded: '{rounded.pill}'
-    padding: '0 16px'
+    padding: '0 20px'
     height: '44px'
   button-primary-pressed:
     backgroundColor: '{colors.field-pressed}'
     textColor: '{colors.on-field}'
   button-quiet:
-    backgroundColor: '{colors.surface}'
+    backgroundColor: 'transparent'
     textColor: '{colors.text}'
-    typography: '{typography.label}'
+    typography: '{typography.body}'
     rounded: '{rounded.pill}'
-    padding: '0 16px'
+    padding: '0 20px'
     height: '44px'
   button-danger:
-    backgroundColor: '{colors.surface}'
+    backgroundColor: 'transparent'
     textColor: '{colors.danger}'
-    typography: '{typography.label}'
+    typography: '{typography.body}'
     rounded: '{rounded.pill}'
-    padding: '0 16px'
+    padding: '0 20px'
     height: '44px'
   button-disabled:
-    backgroundColor: '{colors.surface-muted}'
-    textColor: '{colors.text-muted}'
+    backgroundColor: 'transparent'
+    textColor: '{colors.text-faint}'
   switch-on:
     backgroundColor: '{colors.field}'
     rounded: '{rounded.pill}'
   switch-off:
-    backgroundColor: '{colors.surface-muted}'
+    backgroundColor: 'transparent'
     rounded: '{rounded.pill}'
   segmented-cell-live:
     backgroundColor: '{colors.field}'
     textColor: '{colors.on-field}'
     typography: '{typography.label}'
+    rounded: '{rounded.pill}'
+    height: '30px'
   segmented-cell-quiet:
-    backgroundColor: '{colors.surface}'
+    backgroundColor: 'transparent'
     textColor: '{colors.text}'
     typography: '{typography.label}'
+    rounded: '{rounded.pill}'
+    height: '30px'
   wheel-row:
     textColor: '{colors.text}'
     typography: '{typography.body}'
     height: '44px'
-  field-row:
-    backgroundColor: '{colors.surface}'
-    textColor: '{colors.text}'
-    typography: '{typography.body}'
-    padding: '16px'
   text-field:
     textColor: '{colors.text}'
     typography: '{typography.body}'
@@ -119,6 +125,15 @@ components:
     padding: '0 16px'
     height: '44px'
 ---
+
+> **Being replaced (#507, ADR-024).** The team chose a new visual world on 2026-10-05:
+> **Overprint** by day and **Black Stock** by night. The tokens above and
+> `packages/ui/src/tokens.ts` describe it, and `docs/adr/ADR-024-overprint-and-black-stock.md`
+> records the decision. The prose below still describes **Tension**, the world being replaced.
+> Its layout, accessibility and behaviour rules stand (targets, the Tabular Rule, the One Clock
+> Rule, Ask Don't Guess, the docked plane). Its colour and material rules (the cord, the loaded
+> member, the wash, the Borrowed Colour Rule's 3:1 mark) do not. This file is rewritten from the
+> built world in #507's last PR.
 
 # Design System: Kairos
 

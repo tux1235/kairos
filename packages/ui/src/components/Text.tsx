@@ -1,12 +1,12 @@
 import { useSyncExternalStore } from 'react';
-import { Dimensions, Platform, Text as RNText } from 'react-native';
+import { Dimensions, Platform, StyleSheet, Text as RNText } from 'react-native';
 import type { TextProps as RNTextProps, TextStyle } from 'react-native';
 import { useColour } from '../theme';
-import { CAPS_LETTER_SPACING, typography } from '../tokens';
+import { CAPS_LETTER_SPACING, fontFamilyFor, typography } from '../tokens';
 import type { Palette, TypographyVariant } from '../tokens';
 
 export type TextTone =
-  'default' | 'muted' | 'inverse' | 'accent' | 'onField' | 'onFieldMuted' | 'danger';
+  'default' | 'muted' | 'faint' | 'inverse' | 'accent' | 'onField' | 'onFieldMuted' | 'danger';
 
 export interface TextProps extends RNTextProps {
   variant?: TypographyVariant;
@@ -41,6 +41,8 @@ function toneColour(palette: Palette, tone: TextTone): string {
   switch (tone) {
     case 'muted':
       return palette.textMuted;
+    case 'faint':
+      return palette.textFaint;
     case 'inverse':
       return palette.textInverse;
     case 'accent':
@@ -112,6 +114,7 @@ export function Text({
 }: TextProps) {
   const palette = useColour();
   const maxFontSizeMultiplier = useFontScaleMultiplierCap();
+  const face = faceOf(variant, style);
 
   return (
     <RNText
@@ -122,8 +125,26 @@ export function Text({
         caps && { textTransform: 'uppercase', letterSpacing: CAPS_LETTER_SPACING },
         numeric && TABULAR,
         style,
+        face,
       ]}
       {...rest}
     />
   );
+}
+
+/**
+ * The Bricolage cut for this text, from its variant and whatever size or weight the caller set.
+ *
+ * Each weight is its own family, so the weight goes into the family and `fontWeight` is reset:
+ * Android would otherwise embolden an already bold cut a second time.
+ */
+export function faceOf(variant: TypographyVariant, style: TextProps['style']): TextStyle {
+  const own = StyleSheet.flatten(style) ?? {};
+  const base = typography[variant];
+  return {
+    fontFamily:
+      own.fontFamily ??
+      fontFamilyFor(own.fontWeight ?? base.fontWeight, own.fontSize ?? base.fontSize),
+    fontWeight: 'normal',
+  };
 }

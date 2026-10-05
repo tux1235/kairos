@@ -56,7 +56,7 @@ export function ColourPalette({ value, onChange, label, leading }: ColourPalette
               onPress={() => onChange(swatch.hex)}
               style={styles.target}
             >
-              <View style={[styles.collar, chosen && { borderColor: colour.accent }]}>
+              <View style={[styles.collar, chosen && { borderColor: colour.text }]}>
                 <View style={[styles.disc, { backgroundColor: swatch.hex }]} />
               </View>
             </Pressable>

@@ -24,11 +24,11 @@ describe('TextField', () => {
 
     const style = getComputedStyle(field());
     expect(style.borderTopColor).toBe(rgb(day.textMuted));
-    expect(style.borderTopWidth).toBe('1px');
+    expect(style.borderTopWidth).toBe('1.5px');
     expect(style.borderTopLeftRadius).toBe(`${radius.md}px`);
   });
 
-  it('takes the cord while it is being typed into', () => {
+  it('takes key ink while it is being typed into', () => {
     const onCommit = vi.fn();
     renderBoard(
       <TextField
@@ -41,7 +41,7 @@ describe('TextField', () => {
     );
 
     fireEvent.focus(field());
-    expect(getComputedStyle(field()).borderTopColor).toBe(rgb(day.accent));
+    expect(getComputedStyle(field()).borderTopColor).toBe(rgb(day.text));
     expect(getComputedStyle(field()).borderTopWidth).toBe('2px');
 
     // Leaving it puts the rest outline back, and still commits the value.

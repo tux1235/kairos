@@ -201,7 +201,7 @@ export default function CalendarSettings() {
             onPress={() => setPickingHours(true)}
             style={settingsStyles.disclosure}
           >
-            <Text variant="body" tone="accent" numeric numberOfLines={1}>
+            <Text variant="body" tone="default" numeric numberOfLines={1}>
               {formatWorkingHours(settings.workingHours)}
             </Text>
           </Pressable>
