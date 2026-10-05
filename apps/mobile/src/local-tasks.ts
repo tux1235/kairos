@@ -88,6 +88,7 @@ export function taskFromDraft(draft: TaskDraft, id: string, before?: StoredTask)
 function withoutTitle(task: StoredTask): StoredTask {
   const kept = { ...task };
   delete kept.eventTitle;
+  delete kept.eventColour;
   return kept;
 }
 

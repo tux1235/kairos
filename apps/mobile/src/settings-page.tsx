@@ -14,12 +14,14 @@ import type { ReactNode, RefObject } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, MIN_TARGET, spacing, Text, useColour } from '@kairos/ui';
+import { Button, Masthead, MIN_TARGET, spacing, Text, useColour } from '@kairos/ui';
 import type { WeekStart } from '@kairos/ui';
 import type { ReminderPermission } from './reminders';
 
 export interface SettingsPageProps {
   title: string;
+  /** Beside a top-level page's name, in the spot pink: the Tasks tab's `7 open` (#507). */
+  kicker?: string;
   /** Draws the way back to the Settings index. The index itself has nowhere to go back to. */
   back?: boolean;
   /** What the way back returns to, when it is not Settings: the Schedule job's form (#364). */
@@ -39,6 +41,7 @@ export interface SettingsPageProps {
 
 export function SettingsPage({
   title,
+  kicker,
   back = false,
   backLabel = 'Settings',
   action,
@@ -59,27 +62,28 @@ export function SettingsPage({
         ]}
       >
         {back ? (
-          <View style={styles.backRow}>
-            <Button
-              label={backLabel}
-              leading="previous"
-              variant="quiet"
-              accessibilityLabel={`Back to ${backLabel}`}
-              onPress={() => router.back()}
-            />
-          </View>
-        ) : null}
-        {action === undefined ? (
-          <Text variant="title" accessibilityRole="header">
-            {title}
-          </Text>
+          // One level down: the way back in the second ink, then the page's name at the
+          // editor's heading size.
+          <>
+            <View style={styles.backRow}>
+              <Button
+                label={backLabel}
+                leading="previous"
+                variant="plain"
+                accessibilityLabel={`Back to ${backLabel}`}
+                onPress={() => router.back()}
+              />
+            </View>
+            <View style={styles.titleRow}>
+              <Text variant="title" accessibilityRole="header" style={styles.title}>
+                {title}
+              </Text>
+              {action}
+            </View>
+          </>
         ) : (
-          <View style={styles.titleRow}>
-            <Text variant="title" accessibilityRole="header" style={styles.title}>
-              {title}
-            </Text>
-            {action}
-          </View>
+          // A tab's own page: its name as the Tasks comp prints it (#507).
+          <Masthead title={title} kicker={kicker} actions={action} />
         )}
       </View>
       {/* The list scrolls. A section clears a 780dp phone today and does not at the top of the
@@ -136,17 +140,18 @@ export const settingsStyles = StyleSheet.create({
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
-  header: {
-    paddingHorizontal: spacing.md,
-    paddingBottom: spacing.sm,
-    borderBottomWidth: 2,
-    gap: spacing.sm,
-  },
+  // The masthead brings its own side padding; a sub-page's rows are padded here.
+  header: { paddingBottom: 12, borderBottomWidth: 2, gap: spacing.xs },
   // Left-aligned and sized to its word, the way the board's back-up control is.
-  backRow: { flexDirection: 'row' },
-  titleRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  backRow: { flexDirection: 'row', paddingHorizontal: spacing.xs },
+  titleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+  },
   // The title yields to the action rather than pushing it off at a large font scale.
-  title: { flex: 1 },
+  title: { flex: 1, fontSize: 34, lineHeight: 40, letterSpacing: -1.4 },
   footer: {
     borderTopWidth: 2,
     paddingHorizontal: spacing.md,

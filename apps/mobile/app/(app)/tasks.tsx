@@ -58,13 +58,16 @@ export default function TasksScreen() {
       new Intl.DateTimeFormat(undefined, {
         weekday: 'short',
         day: 'numeric',
-        month: 'long',
+        month: 'short',
         timeZone: 'UTC',
       }),
     [],
   );
 
-  const row = (task: StoredTask) => (
+  // The open count, beside the masthead's name in the spot pink, as the Tasks comp has it.
+  const open = store.tasks.filter((task) => !task.done).length;
+
+  const row = (task: StoredTask, overdue = false) => (
     <TaskRow
       key={task.id}
       task={task}
@@ -73,6 +76,9 @@ export default function TasksScreen() {
           ? taskDueLabel(task, timeZone)
           : eventTaskLabel(task.eventTitle, task, timeZone)
       }
+      // An event's task wears its event's ink as a dot before the event's name.
+      eventColour={task.eventTitle === undefined ? undefined : task.eventColour}
+      overdue={overdue}
       onToggle={() => store.setDone(task.id, !task.done)}
       onPress={() => editor.open(task)}
     />
@@ -81,6 +87,7 @@ export default function TasksScreen() {
   return (
     <SettingsPage
       title="Tasks"
+      kicker={store.ready && open > 0 ? `${open} open` : undefined}
       action={
         <Button
           label="New task"
@@ -108,26 +115,14 @@ export default function TasksScreen() {
             return (
               <View key={group.key}>
                 <View accessibilityRole="header" style={styles.head}>
-                  <View
-                    style={[
-                      styles.cord,
-                      group.key === 'today' && { backgroundColor: colour.accent },
-                    ]}
-                  />
-                  <Text
-                    variant="label"
-                    tone={head.tone}
-                    caps
-                    numberOfLines={1}
-                    style={styles.headName}
-                  >
+                  <Text variant="title" tone={head.tone} numberOfLines={1} style={styles.headName}>
                     {head.name}
                   </Text>
-                  <Text variant="label" tone="muted" numeric>
+                  <Text variant="label" tone="faint" numeric style={styles.count}>
                     {String(group.tasks.length)}
                   </Text>
                 </View>
-                {group.tasks.map(row)}
+                {group.tasks.map((task) => row(task, group.key === 'overdue'))}
               </View>
             );
           })}
@@ -144,16 +139,17 @@ export default function TasksScreen() {
                 onPress={() => setShowDone((shown) => !shown)}
                 style={[styles.head, styles.doneHead]}
               >
-                <View style={styles.cord} />
-                <Text variant="label" tone="muted" caps numberOfLines={1} style={styles.headName}>
+                <Text variant="title" tone="muted" numberOfLines={1} style={styles.headName}>
                   Done
                 </Text>
-                <Text variant="label" tone="muted" numeric>
+                <Text variant="label" tone="faint" numeric style={styles.count}>
                   {String(groups.done.length)}
                 </Text>
-                <Chevron direction={showDone ? 'up' : 'down'} ink={colour.textMuted} />
+                <View style={styles.doneArm}>
+                  <Chevron direction={showDone ? 'up' : 'down'} ink={colour.textMuted} />
+                </View>
               </Pressable>
-              {showDone ? groups.done.map(row) : null}
+              {showDone ? groups.done.map((task) => row(task)) : null}
             </View>
           )}
         </>
@@ -165,24 +161,26 @@ export default function TasksScreen() {
 /** What a group's head says, and in which ink. */
 function groupHead(key: string, format: Intl.DateTimeFormat): { name: string; tone: TextTone } {
   if (key === 'overdue') return { name: 'Overdue', tone: 'danger' };
-  if (key === 'today') return { name: 'Today', tone: 'accent' };
-  if (key === 'none') return { name: 'No date', tone: 'muted' };
+  if (key === 'today') return { name: 'Today', tone: 'default' };
+  if (key === 'none') return { name: 'No date', tone: 'default' };
   const [year, month, day] = key.split('-').map(Number) as [number, number, number];
   // A civil date formatted in UTC, the agenda's own trick, so the head cannot drift by a day.
-  return { name: format.format(new Date(Date.UTC(year, month - 1, day))), tone: 'muted' };
+  return { name: format.format(new Date(Date.UTC(year, month - 1, day))), tone: 'default' };
 }
 
 const styles = StyleSheet.create({
-  // The agenda's head: more space above it than below, so a head belongs to what follows.
+  // The Tasks comp's group head: the day heavy at 21dp, its count small and faint beside it. More
+  // space above it than below, so a head belongs to what follows.
   head: {
     flexDirection: 'row',
-    alignItems: 'center',
+    alignItems: 'baseline',
     gap: spacing.sm,
-    paddingTop: spacing.lg,
+    paddingTop: 14,
     paddingBottom: spacing.xs,
   },
-  doneHead: { minHeight: MIN_TARGET },
-  cord: { width: 3, alignSelf: 'stretch', minHeight: 14, backgroundColor: 'transparent' },
-  headName: { flexShrink: 1, flexGrow: 1 },
+  doneHead: { minHeight: MIN_TARGET, alignItems: 'center' },
+  headName: { flexShrink: 1, fontSize: 21, letterSpacing: -0.6 },
+  count: { fontWeight: '800' },
+  doneArm: { marginLeft: 'auto' },
   empty: { paddingTop: spacing.xl, gap: spacing.xs },
 });
