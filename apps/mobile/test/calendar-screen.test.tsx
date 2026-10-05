@@ -529,6 +529,6 @@ describe('the settings the board reads (FR-15)', () => {
     });
     press('New event');
 
-    expect(screen.getByRole('button', { name: /^Start time, / }).textContent).toBe('07:00');
+    expect(screen.getByRole('button', { name: 'Start time, 07:00' })).toBeTruthy();
   });
 });

@@ -117,19 +117,20 @@ describe('the event editor’s TASKS group', () => {
 describe('deleting an event with tasks', () => {
   it('deletes at once when the event has none', () => {
     const { onDelete } = open(lab(), { keptTasks: 0 });
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete event' }));
     expect(onDelete).toHaveBeenCalled();
   });
 
   it('says the tasks stay, by count, and deletes from the plane', () => {
     const { onDelete } = open(lab(), { keptTasks: 2 });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete event' }));
     expect(onDelete).not.toHaveBeenCalled();
     const plane = within(screen.getByTestId('sheet-plane'));
     expect(plane.getByText('Delete Chemistry lab. Its 2 tasks stay in Tasks.')).toBeTruthy();
-    // The footer's Delete is held while the plane asks, so a second press is not a lost one.
-    const footer = screen.getAllByRole('button', { name: 'Delete' }).at(-1)!;
+    // The sheet's Delete is held while the plane asks, so a second press is not a lost one. It is
+    // first: it closes the form, and the plane is docked below the form.
+    const footer = screen.getAllByRole('button', { name: 'Delete event' }).at(0)!;
     expect(footer.getAttribute('aria-disabled')).toBe('true');
 
     fireEvent.click(plane.getByRole('button', { name: 'Delete event' }));
@@ -138,7 +139,7 @@ describe('deleting an event with tasks', () => {
 
   it('counts one task in the singular, and names an untitled event', () => {
     open(lab({ title: '' }), { keptTasks: 1 });
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete event' }));
     expect(screen.getByText('Delete this event. Its 1 task stays in Tasks.')).toBeTruthy();
   });
 
@@ -148,7 +149,7 @@ describe('deleting an event with tasks', () => {
       deleteScopes: ['this', 'all'],
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete event' }));
     expect(screen.getByText('Delete Chemistry lab. Its tasks stay in Tasks.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Delete, This event' }));
     expect(onDelete).toHaveBeenCalledWith('this');

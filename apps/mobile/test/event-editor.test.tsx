@@ -122,7 +122,7 @@ describe('deleting', () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
 
     press(/^Coffee with Ana/);
-    press('Delete');
+    press('Delete event');
 
     expect(blockNames().some((name) => name.startsWith('Coffee with Ana'))).toBe(false);
   });
@@ -131,7 +131,7 @@ describe('deleting', () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
 
     press('New event');
-    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete event' })).toBeNull();
   });
 });
 

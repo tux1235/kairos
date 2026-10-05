@@ -145,7 +145,7 @@ describe('deleting an event with a task', () => {
     await openLab();
     await screen.findByRole('checkbox', { name: 'Bring lab coat' });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete event' }));
     const plane = within(screen.getByTestId('sheet-plane'));
     expect(plane.getByText('Delete Chemistry lab. Its 1 task stays in Tasks.')).toBeTruthy();
     fireEvent.click(plane.getByRole('button', { name: 'Delete event' }));

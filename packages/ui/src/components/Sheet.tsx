@@ -23,6 +23,13 @@ export interface SheetProps {
   visible: boolean;
   /** Names the sheet in sentence case, set as its heading: `New task`, `2 events here`. */
   title: string;
+  /**
+   * Drawn in place of the title row: the editor's `Cancel` and `Save` bar (#507). The title is
+   * then still the sheet's name to a screen reader, and kept out of sight.
+   */
+  header?: ReactNode;
+  /** Nearly the whole screen, as the editor comp's sheet is, rather than 85% of it. */
+  tall?: boolean;
   /** The scrim, the system back button and Escape all route here. */
   onDismiss: () => void;
   children: ReactNode;
@@ -156,6 +163,8 @@ export function Sheet({
   scrollRef,
   notice,
   onClosed,
+  header,
+  tall = false,
 }: SheetProps) {
   const colour = useColour();
   const reducedMotion = useReducedMotion();
@@ -253,6 +262,7 @@ export function Sheet({
               backgroundColor: colour.surface,
               // The keyboard covers the home indicator, so its inset is not the sheet's to keep.
               paddingBottom: keyboard > 0 ? 0 : bottomInset,
+              ...(tall ? { maxHeight: '94%' } : null),
               ...(maxHeight === undefined ? null : { maxHeight }),
               transform: [
                 { translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) },
@@ -261,9 +271,18 @@ export function Sheet({
             },
           ]}
         >
-          <Text variant="title" accessibilityRole="header" numberOfLines={2} style={styles.title}>
-            {title}
-          </Text>
+          {header === undefined ? (
+            <Text variant="title" accessibilityRole="header" numberOfLines={2} style={styles.title}>
+              {title}
+            </Text>
+          ) : (
+            <>
+              <Text accessibilityRole="header" style={styles.hidden}>
+                {title}
+              </Text>
+              <View style={styles.header}>{header}</View>
+            </>
+          )}
 
           {/* The form scrolls; the footer does not. On a 390dp phone with the keyboard up there
               is not enough sheet left for the action to be somewhere the user has to find. */}
@@ -323,6 +342,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingTop: spacing.md + spacing.xs,
     paddingBottom: spacing.sm,
+    flexShrink: 0,
+  },
+  // Read by a screen reader, drawn nowhere.
+  hidden: { position: 'absolute', width: 1, height: 1, opacity: 0, overflow: 'hidden' },
+  header: {
+    paddingLeft: spacing.xs,
+    paddingRight: spacing.sm,
+    paddingTop: spacing.sm,
     flexShrink: 0,
   },
   form: { flexShrink: 1 },

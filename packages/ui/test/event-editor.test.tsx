@@ -93,7 +93,7 @@ describe('what the sheet is for', () => {
     open(newDraft());
 
     expect(screen.getByText('New event')).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete event' })).toBeNull();
   });
 
   it('names itself for an existing event, and offers Delete when the caller allows it', () => {
@@ -101,7 +101,7 @@ describe('what the sheet is for', () => {
     open(existingDraft(), { onDelete });
 
     expect(screen.getByText('Edit event')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete event' }));
     expect(onDelete).toHaveBeenCalled();
   });
 
@@ -444,13 +444,14 @@ describe('choices open in place (#350)', () => {
     expect(screen.queryByTestId('sheet-plane')).toBeNull();
     expect(reading('Repeat', 'Never').getAttribute('aria-expanded')).toBe('true');
 
-    // Under its own row: after the Repeat reading, before the Alerts one.
+    // Under the tiles its reading is one of (#507): after the Alerts tile beside it, and in its
+    // own order.
     const order = Array.from(form().querySelectorAll('[aria-label]')).map((node) =>
       node.getAttribute('aria-label'),
     );
-    expect(order.indexOf('Repeat, Never')).toBeLessThan(order.indexOf('Repeat, Daily'));
-    expect(order.indexOf('Repeat, Yearly on 10 September')).toBeLessThan(
-      order.findIndex((name) => name?.startsWith('Alerts, ') ?? false),
+    expect(order.lastIndexOf('Repeat, Never')).toBeLessThan(order.indexOf('Repeat, Daily'));
+    expect(order.findIndex((name) => name?.startsWith('Alerts, ') ?? false)).toBeLessThan(
+      order.indexOf('Repeat, Daily'),
     );
   });
 
@@ -1029,7 +1030,7 @@ describe('repeating (FR-5)', () => {
       const onDelete = vi.fn();
       open(series(), { onDelete, deleteScopes: ['this', 'all'] });
 
-      fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Delete event' }));
       expect(onDelete).not.toHaveBeenCalled();
       expect(screen.queryByRole('button', { name: 'Delete, This and following' })).toBeNull();
 

@@ -149,7 +149,7 @@ describe('a setting changed on one tab', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
     fireEvent.click(screen.getByRole('button', { name: 'New event' }));
-    expect(screen.getByRole('button', { name: /^Start time, / }).textContent).toBe('07:00');
+    expect(screen.getByRole('button', { name: 'Start time, 07:00' })).toBeTruthy();
   });
 });
 

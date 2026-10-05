@@ -14,6 +14,8 @@ export interface ChoiceMarkProps {
   small?: boolean;
   /** The Tasks comp's 22dp square, a heavier stroke, for a list of tasks to tick. */
   large?: boolean;
+  /** The editor comp's 18dp square, for an event's tasks. */
+  medium?: boolean;
   /** Overdue: the empty square cut in red (#507). */
   alarm?: boolean;
 }
@@ -44,6 +46,7 @@ export function ChoiceMark({
   chosen,
   small = false,
   large = false,
+  medium = false,
   alarm = false,
 }: ChoiceMarkProps) {
   const colour = useColour();
@@ -64,6 +67,7 @@ export function ChoiceMark({
         styles.square,
         small && styles.smallBox,
         large && styles.largeBox,
+        medium && styles.mediumBox,
         chosen
           ? { backgroundColor: colour.field, borderColor: colour.field }
           : { borderColor: alarm ? colour.danger : colour.text },
@@ -72,7 +76,12 @@ export function ChoiceMark({
       {/* The small square on the board is printed solid when done, as the comps draw it: at 10dp
           a tick would be a smudge. */}
       {chosen && !small ? (
-        <Icon name="check" ink={colour.onField} size={large ? 15 : 14} weight={large ? 3.2 : 3} />
+        <Icon
+          name="check"
+          ink={colour.onField}
+          size={large ? 15 : medium ? 13 : 14}
+          weight={large ? 3.2 : 3}
+        />
       ) : null}
     </View>
   );
@@ -93,4 +102,5 @@ const styles = StyleSheet.create({
   // The board's square: 10dp with a 1.6dp key-ink stroke, the comps' band and block mark.
   smallBox: { width: 10, height: 10, borderWidth: 1.6 },
   largeBox: { width: 22, height: 22, borderWidth: 2.2 },
+  mediumBox: { width: 18, height: 18, borderWidth: 2 },
 });

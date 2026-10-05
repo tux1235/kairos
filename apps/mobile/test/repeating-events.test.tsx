@@ -106,7 +106,7 @@ describe('a weekly event on the board', () => {
     nextWeek();
     fireEvent.click(lectures()[0]!);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete event' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete, All events' }));
 
     expect(stored()).toEqual([]);
@@ -152,7 +152,7 @@ describe('one week of a weekly event (#116)', () => {
     expect(guest).toHaveLength(1);
 
     fireEvent.click(guest[0]!);
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete event' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete, All events' }));
 
     expect(stored()).toEqual([]);
@@ -164,7 +164,7 @@ describe('one week of a weekly event (#116)', () => {
     nextWeek();
     fireEvent.click(lectures()[0]!);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete event' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete, This event' }));
     expect(lectures()).toHaveLength(0);
 
@@ -182,7 +182,7 @@ describe('one week of a weekly event (#116)', () => {
     nextWeek();
     fireEvent.click(lectures()[0]!);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete event' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete, This and following' }));
 
     expect(lectures()).toHaveLength(0);
@@ -196,7 +196,7 @@ describe('one week of a weekly event (#116)', () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
     fireEvent.click(lectures()[0]!);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete event' }));
 
     expect(screen.getByRole('button', { name: 'Delete, This event' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Delete, This and following' })).toBeNull();
@@ -226,7 +226,7 @@ describe('a weekly event in search', () => {
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'Lecture' } });
     fireEvent.click((await screen.findAllByRole('button', { name: /^Lecture/ }))[0]!);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete event' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete, This event' }));
 
     expect(stored()[0]?.exdates).toEqual([SERIES_START + 7 * 86_400_000]);
