@@ -16,7 +16,7 @@ import { MonthView, shownInCell } from '../src/calendar/MonthView';
 import { TaskRow } from '../src/calendar/TaskRow';
 import { TaskSheet } from '../src/calendar/TaskSheet';
 import { TimeGridView } from '../src/calendar/TimeGridView';
-import { ViewPicker } from '../src/calendar/ViewPicker';
+import { DisplaySheet } from '../src/calendar/DisplaySheet';
 import { buildAgenda } from '../src/calendar/agenda';
 import { buildMonthGrid } from '../src/calendar/month-grid';
 import { buildTimeGrid } from '../src/calendar/time-grid';
@@ -44,7 +44,7 @@ describe('a task in the all-day band', () => {
   it('opens the band on a day with only a task, and puts a timed one’s time in front', () => {
     board([task({ id: 'a', title: 'Hand in', dueMs: OCT_6 + 15 * HOUR, allDay: false })]);
 
-    expect(screen.getByText('All-​day')).toBeTruthy();
+    expect(screen.getByText('Hand in')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Hand in, task, 15:00' })).toBeTruthy();
   });
 
@@ -267,10 +267,10 @@ describe('the view panel’s done-tasks setting', () => {
   it('is offered for the whole board, and reports a change', () => {
     const onDoneTasksChange = vi.fn();
     renderBoard(
-      <ViewPicker
+      <DisplaySheet
         visible
-        value="week"
-        onChange={vi.fn()}
+        overlays={[]}
+        onToggleOverlay={vi.fn()}
         density="compact"
         onDensityChange={vi.fn()}
         doneTasks="show"

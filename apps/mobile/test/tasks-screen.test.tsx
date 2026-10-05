@@ -103,12 +103,12 @@ describe('tasks on the board', () => {
     expect(screen.getByLabelText('Title')).toHaveProperty('value', 'Lab report');
   });
 
-  it('hides done tasks from the board when the view panel says so', async () => {
+  it('hides done tasks from the board when the layers sheet says so', async () => {
     await seed([{ id: 'c', title: 'Lab report', dueMs: TOMORROW, allDay: true, done: true }]);
     await renderScreenReady(<CalendarScreen />);
     expect(await screen.findByRole('button', { name: 'Lab report, task, done' })).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: /^View, / }));
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
     fireEvent.click(
       within(screen.getByRole('tablist', { name: 'Done tasks' })).getByRole('tab', {
         name: 'Hide',

@@ -1,4 +1,5 @@
 import { StyleSheet, View } from 'react-native';
+import { Icon } from './Icon';
 import { useColour } from '../theme';
 import { radius } from '../tokens';
 
@@ -39,10 +40,7 @@ export function ChoiceMark({ kind, chosen, small = false }: ChoiceMarkProps) {
 
   if (kind === 'one') {
     return (
-      <View
-        aria-hidden
-        style={[styles.box, styles.ring, { borderColor: chosen ? colour.text : colour.textMuted }]}
-      >
+      <View aria-hidden style={[styles.box, styles.ring, { borderColor: colour.text }]}>
         {chosen ? <View style={[styles.dot, { backgroundColor: colour.field }]} /> : null}
       </View>
     );
@@ -57,12 +55,12 @@ export function ChoiceMark({ kind, chosen, small = false }: ChoiceMarkProps) {
         small && styles.smallBox,
         chosen
           ? { backgroundColor: colour.field, borderColor: colour.field }
-          : { borderColor: colour.textMuted },
+          : { borderColor: colour.text },
       ]}
     >
-      {chosen ? (
-        <View style={[styles.tick, small && styles.smallTick, { borderColor: colour.onField }]} />
-      ) : null}
+      {/* The small square on the board is printed solid when done, as the comps draw it: at 10dp
+          a tick would be a smudge. */}
+      {chosen && !small ? <Icon name="check" ink={colour.onField} size={14} weight={3} /> : null}
     </View>
   );
 }
@@ -77,24 +75,8 @@ const styles = StyleSheet.create({
   },
   ring: { borderRadius: radius.pill },
   dot: { width: 10, height: 10, borderRadius: radius.pill },
-  square: { borderRadius: 4 },
-  // A caption line is 14dp, so the small square is 12 with its stroke at the hairline's weight
-  // above 1dp: thinner and the outline falls under 3:1 against the band at a glance.
-  smallBox: { width: 12, height: 12, borderWidth: 1.5, borderRadius: 3 },
-  // Two borders of a box turned an eighth: the short arm and the long one of a tick, lifted a
-  // hair so the turned box sits on the square's optical centre.
-  tick: {
-    width: 6,
-    height: 11,
-    borderRightWidth: STROKE,
-    borderBottomWidth: STROKE,
-    transform: [{ translateY: -1 }, { rotate: '45deg' }],
-  },
-  smallTick: {
-    width: 4,
-    height: 7,
-    borderRightWidth: 1.5,
-    borderBottomWidth: 1.5,
-    transform: [{ translateY: -0.5 }, { rotate: '45deg' }],
-  },
+  // Square cut, like a rubber stamp's box: the comps' checkboxes have no rounding.
+  square: { borderRadius: 0 },
+  // The board's square: 10dp with a 1.6dp key-ink stroke, the comps' band and block mark.
+  smallBox: { width: 10, height: 10, borderWidth: 1.6 },
 });

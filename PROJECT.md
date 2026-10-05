@@ -92,11 +92,15 @@ refresh tokens expire after 7 days. **Reconnect Google on 2026-10-06** (last 202
 **Black Stock** by night, from the gallery's comps, which are the contract ("exactly like the
 preview"). It lands on `main` one PR at a time. **1. Foundation: done** (both palettes,
 Bricolage Grotesque, grain, riso inks for calendar colours, the comps' SVG icons, pills,
-sheets, the tab bar). **Next: 2. Week, Day and 3 days**: poster numeral header, view pills,
-halftone events, the FAB, and swipe paging plus a tap on the numeral for today (owner's choice).
-Then 3. Month, 4. the editor, 5. Tasks, 6. the screens the comps don't show (ask the owner
-where a choice is open), 7. `DESIGN.md` rewritten from the build, then new builds and a device
-pass. Comps and their HTML are in `.impeccable/mocks/overprint/` (gitignored: also in the
+sheets, the tab bar). **2. Day, 3 days and Week: done** (poster numeral, which is also the way
+to today; view pills replace the View menu and the back-up ladder; halftone events that
+overprint when they clash; 43dp hours; the FAB on the day views and Agenda; swipe paging, arrow
+keys on the web, the numeral adjustable for screen readers; a layers sheet with overlays, month
+density and done tasks). Month, Agenda and Year have a masthead with Search, layers and the
+arrows on a row above the name (owner's choices, 2026-10-06). **Next: 3. Month** (its grid and
+the selected day's agenda), then 4. the editor, 5. Tasks, 6. the screens the comps don't show, 7. `DESIGN.md` rewritten from the build, then new builds and a device pass. The owner is away:
+open choices take the recommended option and are listed on #507. Comps and their HTML are in
+`.impeccable/mocks/overprint/` (gitignored: also in the
 gallery). Colours nudged for AA are listed in ADR-024.
 
 **The first two wait on Dev B** (#457, #456). **#470 is built** (2026-10-04, through Impeccable;

@@ -6,19 +6,21 @@
  * the same height as its neighbours, an overlap drawn at full width, and "now" carried by a
  * coloured line and nothing else.
  */
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { renderBoard } from './board';
+import { day, renderBoard, rgb } from './board';
 import { GUTTER_WIDTH, TimeGridView, initialScrollMinute } from '../src/calendar/TimeGridView';
-import { CAPS_LETTER_SPACING, spacing, typography } from '../src/tokens';
+import { inks } from '../src/tokens';
 import { buildTimeGrid } from '../src/calendar/time-grid';
 import type { GridEvent } from '../src/calendar/month-grid';
 
 afterEach(cleanup);
 
 const ZAGREB = 'Europe/Zagreb';
-/** 72dp per hour, the view's own scale. An hour of grid is this many px of layout. */
-const HOUR_PX = 72;
+/** 43dp per hour, the view's own scale (the Overprint comp's). */
+const HOUR_PX = 43;
+/** Half an hour label's height: a reading is centred on its line. */
+const HOUR_LABEL_HALF = 6;
 
 function grid(start: string, dayCount: number, events: readonly GridEvent[] = []) {
   return buildTimeGrid({ start, dayCount, timeZone: ZAGREB, events });
@@ -72,28 +74,29 @@ describe('TimeGridView', () => {
     expect(headers[6]?.getAttribute('aria-label')).toBe('2026-09-20, Sun');
   });
 
-  it('marks today with a text label, never colour alone (NFR-6)', () => {
-    const { container } = renderBoard(
-      <TimeGridView grid={grid('2026-09-14', 3)} todayKey="2026-09-15" locale="en-GB" />,
-    );
-    expect(within(labelled(container, '2026-09-15')).getByText('Today')).toBeTruthy();
-    expect(within(labelled(container, '2026-09-14')).queryByText('Today')).toBeNull();
-    expect(labelled(container, '2026-09-15').getAttribute('aria-label')).toContain('today');
-  });
-
-  it('collars today at seven columns, where the word does not fit (NFR-6)', () => {
-    // A week column is ~37dp on a 320dp phone and TODAY set in tracked caps is wider than that,
-    // so the word is dropped and the *shape* carries it: a filled collar around the date, which
-    // is not a colour-only signal. The accessible name still says it in every case.
+  it('prints today’s date in the spot pink and says today in its name (NFR-6)', () => {
+    // The comp's today: the date in pink, the weekday in key ink where the others are faint, and
+    // `today` in the accessible name, so the pink is never the only channel.
     const { container } = renderBoard(
       <TimeGridView grid={grid('2026-09-14', 7)} todayKey="2026-09-15" locale="en-GB" />,
     );
 
-    expect(screen.queryByText('Today')).toBeNull();
-    const collars = container.querySelectorAll('[data-testid="today-collar"]');
-    expect(collars).toHaveLength(1);
-    expect(within(labelled(container, '2026-09-15')).getByText('15')).toBeTruthy();
+    const dates = container.querySelectorAll<HTMLElement>('[data-testid="today-date"]');
+    expect(dates).toHaveLength(1);
+    expect(dates[0]?.textContent).toBe('15');
+    expect(getComputedStyle(dates[0] as HTMLElement).color).toBe(rgb(day.accent));
     expect(labelled(container, '2026-09-15').getAttribute('aria-label')).toContain('today');
+    expect(labelled(container, '2026-09-14').getAttribute('aria-label')).not.toContain('today');
+  });
+
+  it('names a day already gone at reduced strength', () => {
+    const { container } = renderBoard(
+      <TimeGridView grid={grid('2026-09-14', 3)} todayKey="2026-09-15" locale="en-GB" />,
+    );
+    const inner = (key: string) => labelled(container, key).firstElementChild as HTMLElement;
+
+    expect(getComputedStyle(inner('2026-09-14')).opacity).toBe('0.45');
+    expect(getComputedStyle(inner('2026-09-15')).opacity).not.toBe('0.45');
   });
 
   it('positions a timed event on the grid’s own minute scale', () => {
@@ -114,7 +117,7 @@ describe('TimeGridView', () => {
     expect(block.getAttribute('aria-label')).toBe('Standup, 09:00 – 10:00');
   });
 
-  it('divides the column between overlapping events, and leaves touching ones full width', () => {
+  it('overprints clashing events offset from each other, and leaves touching ones full width', () => {
     const events = [
       event({
         id: 'a',
@@ -139,10 +142,12 @@ describe('TimeGridView', () => {
       <TimeGridView grid={grid('2026-09-14', 1, events)} locale="en-GB" />,
     );
 
-    expect(labelled(container, 'Interview').style.width).toBe('50%');
+    // The comp's clash: each keeps 68% of the column and the second starts 32% in, so the two
+    // overlap and their inks overprint rather than being squeezed side by side.
+    expect(Number.parseFloat(labelled(container, 'Interview').style.width)).toBeCloseTo(68, 5);
     expect(labelled(container, 'Interview').style.left).toBe('0%');
-    expect(labelled(container, 'Overlap').style.width).toBe('50%');
-    expect(labelled(container, 'Overlap').style.left).toBe('50%');
+    expect(Number.parseFloat(labelled(container, 'Overlap').style.width)).toBeCloseTo(68, 5);
+    expect(Number.parseFloat(labelled(container, 'Overlap').style.left)).toBeCloseTo(32, 5);
     // The cluster ends when nothing is still running, so the next event gets the column back.
     expect(labelled(container, 'After').style.width).toBe('100%');
   });
@@ -167,9 +172,15 @@ describe('TimeGridView', () => {
     expect(labels[1]).toContain('continues from the previous day');
   });
 
-  it('shows the all-day band only when the range has an all-day event', () => {
+  it('prints an all-day event in the band, and closes the board with the key rule either way', () => {
+    // The comp closes the day names and the band with one 2dp key-ink rule, whether or not the
+    // band has anything in it.
+    const closing = (container: HTMLElement) => {
+      const body = container.querySelector('[data-testid="time-grid-body"]') as HTMLElement;
+      return body.parentElement!.parentElement!.previousElementSibling as HTMLElement;
+    };
     const plain = renderBoard(<TimeGridView grid={grid('2026-11-02', 1)} locale="en-GB" />);
-    expect(plain.queryByText('All-\u200Bday')).toBeNull();
+    expect(getComputedStyle(closing(plain.container)).borderBottomWidth).toBe('2px');
     cleanup();
 
     const holiday = event({
@@ -180,29 +191,11 @@ describe('TimeGridView', () => {
       endMs: Date.parse('2026-11-01T23:00:00.000Z'),
       allDay: true,
     });
-    renderBoard(<TimeGridView grid={grid('2026-11-01', 1, [holiday])} locale="en-GB" />);
-    expect(screen.getByText('All-\u200Bday')).toBeTruthy();
+    const { container } = renderBoard(
+      <TimeGridView grid={grid('2026-11-01', 1, [holiday])} locale="en-GB" />,
+    );
     expect(screen.getByText('Public holiday')).toBeTruthy();
-  });
-
-  it('lets the all-day label take a second line rather than truncate under font scaling', () => {
-    // At 1.3× the caps label outgrows the 60dp gutter and read `ALL-D…`. It names the whole band,
-    // so it breaks at its hyphen instead, both halves set against the grid like the hour labels.
-    // Android's line breaker does not break after that hyphen by itself (it set `ALL-D` / `AY` on
-    // the emulator), so a zero-width space names the break for both platforms.
-    const holiday = event({
-      id: 'h',
-      title: 'Public holiday',
-      startMs: Date.parse('2026-10-31T23:00:00.000Z'),
-      endMs: Date.parse('2026-11-01T23:00:00.000Z'),
-      allDay: true,
-    });
-    renderBoard(<TimeGridView grid={grid('2026-11-01', 1, [holiday])} locale="en-GB" />);
-    const node = screen.getByText('All-\u200Bday');
-    const label = getComputedStyle(node);
-
-    expect(label.whiteSpace).not.toBe('nowrap');
-    expect(label.textAlign).toBe('right');
+    expect(getComputedStyle(closing(container)).borderBottomWidth).toBe('2px');
   });
 
   it('draws a fall-back day taller than its neighbours, and marks where the short ones end', () => {
@@ -233,7 +226,8 @@ describe('TimeGridView', () => {
     const line = labelled(container, 'Now');
 
     expect(line.getAttribute('aria-label')).toBe('Now, 14:30');
-    expect(px(line, 'top')).toBeCloseTo(14.5 * HOUR_PX, 1);
+    // Centred on the minute: the line is 2.5dp thick.
+    expect(px(line, 'top')).toBeCloseTo(14.5 * HOUR_PX - 1.25, 1);
     // One line, not one per column.
     expect(
       Array.from(container.querySelectorAll('[aria-label]')).filter((node) =>
@@ -253,18 +247,42 @@ describe('TimeGridView', () => {
         locale="en-GB"
       />,
     );
-    // 15:51 sits nine minutes from the 16:00 row, which is less than a line of caption text.
+    // 15:51 sits nine minutes from the 16 row, which is less than the pill is tall.
     expect(screen.getByText('15:51')).toBeTruthy();
-    expect(screen.queryByText('16:00')).toBeNull();
+    expect(screen.queryByText('16')).toBeNull();
     // The rows either side are far enough away to keep theirs.
-    expect(screen.getByText('15:00')).toBeTruthy();
-    expect(screen.getByText('17:00')).toBeTruthy();
+    expect(screen.getByText('15')).toBeTruthy();
+    expect(screen.getByText('17')).toBeTruthy();
   });
 
-  it('labels hour rows in the viewer’s locale and zone', () => {
+  it('labels hour rows with the two-digit hour, as the comp does', () => {
     renderBoard(<TimeGridView grid={grid('2026-09-14', 1)} locale="en-GB" />);
-    expect(screen.getByText('09:00')).toBeTruthy();
-    expect(screen.getByText('23:00')).toBeTruthy();
+    expect(screen.getByText('09')).toBeTruthy();
+    expect(screen.getByText('23')).toBeTruthy();
+  });
+
+  it('prints an event that has ended in grey at half strength', () => {
+    const at = Date.parse('2026-09-14T07:00:00.000Z');
+    const { container } = renderBoard(
+      <TimeGridView
+        grid={grid('2026-09-14', 1, [
+          event({ id: 'a', title: 'Earlier', startMs: at, endMs: at + 3_600_000 }),
+          event({ id: 'b', title: 'Later', startMs: at + 18_000_000, endMs: at + 21_600_000 }),
+        ])}
+        todayKey="2026-09-14"
+        nowMinute={12 * 60}
+        locale="en-GB"
+      />,
+    );
+
+    expect(getComputedStyle(labelled(container, 'Earlier')).opacity).toBe('0.5');
+    expect(getComputedStyle(labelled(container, 'Earlier')).borderTopColor).toBe(
+      rgb(inks.light.graphite),
+    );
+    expect(getComputedStyle(labelled(container, 'Later')).opacity).toBe('1');
+    expect(getComputedStyle(labelled(container, 'Later')).borderTopColor).toBe(
+      rgb(inks.light.blue),
+    );
   });
 });
 
@@ -315,65 +333,47 @@ describe('an all-day event', () => {
   });
 });
 
-describe('the rule down a column', () => {
+describe('the board’s lines', () => {
   /**
-   * The bench, the all-day band and the grid are three stacked rows of the same seven columns,
-   * and the line down a day has to run through all three. It did not: the header drew a neutral
-   * hairline even on today, the all-day band drew nothing except on today, and only the body
-   * drew today's cord — so the line broke twice on its way from the date to the grid.
+   * The comp prints the hours as hairlines and nothing else: no rule down a column, no band of
+   * ground behind the day names. Structure is the hours and the one 2dp key rule.
    */
-  it('is the same rule in the header, the all-day band and the body', () => {
-    const holiday = event({
-      id: 'h',
-      title: 'Public holiday',
-      startMs: Date.parse('2026-10-31T23:00:00.000Z'),
-      endMs: Date.parse('2026-11-01T23:00:00.000Z'),
-      allDay: true,
-    });
+  it('prints no rule down a column, in the header or the body', () => {
     const { container } = renderBoard(
-      <TimeGridView grid={grid('2026-11-01', 3, [holiday])} todayKey="2026-11-02" locale="en-GB" />,
+      <TimeGridView grid={grid('2026-11-01', 3)} todayKey="2026-11-02" locale="en-GB" />,
     );
-
-    const edge = (node: HTMLElement) => {
-      const style = getComputedStyle(node);
-      return [style.borderLeftWidth, style.borderLeftColor].join(' ');
-    };
-    const header = labelled(container, '2026-11-02');
     const body = container.querySelector('[data-testid="time-grid-body"]') as HTMLElement;
-    // The gutter is first in both the band and the body; the three day columns follow it.
-    const allDayCell = header.parentElement?.nextElementSibling?.children[2] as HTMLElement;
-    const column = body.children[2] as HTMLElement;
+    const width = (node: HTMLElement) => getComputedStyle(node).borderLeftWidth || '0px';
 
-    expect(edge(header)).toBe(edge(column));
-    expect(edge(allDayCell)).toBe(edge(column));
-    // And a day that is not today carries the *other* rule, or the cord would mark nothing.
-    expect(edge(labelled(container, '2026-11-01'))).not.toBe(edge(header));
+    expect(width(labelled(container, '2026-11-02'))).toBe('0px');
+    expect(width(body.children[2] as HTMLElement)).toBe('0px');
   });
 });
 
 describe('initialScrollMinute', () => {
   /** Where the reading for that hour would be drawn, relative to the top of the viewport. */
   const labelTopAt = (offsetMinute: number, hour: number) =>
-    (hour * 60 - offsetMinute) * (HOUR_PX / 60) - typography.caption.lineHeight / 2;
+    (hour * 60 - offsetMinute) * (HOUR_PX / 60) - HOUR_LABEL_HALF;
 
-  it('opens within half an hour of the working day when the current time is not on screen', () => {
-    const opened = initialScrollMinute();
-    expect(opened).toBeLessThanOrEqual(8 * 60 - 30);
-    expect(opened).toBeGreaterThan(7 * 60 - 10);
+  it('opens half an hour before the working day, with now inside it, as the comp opens on 08:30', () => {
+    expect(initialScrollMinute()).toBe(8 * 60 + 30);
+    expect(initialScrollMinute(10 * 60 + 40)).toBe(8 * 60 + 30);
+    // The working day is the person's own (FR-15).
+    expect(initialScrollMinute(10 * 60, 7 * 60)).toBe(6 * 60 + 30);
   });
 
-  it('opens within half an hour of the current time when it is', () => {
-    const opened = initialScrollMinute(14 * 60);
-    expect(opened).toBeLessThanOrEqual(14 * 60 - 30);
-    expect(opened).toBeGreaterThan(13 * 60 - 10);
+  it('opens half an hour above now when now is outside the working day', () => {
+    const late = initialScrollMinute(21 * 60);
+    expect(late).toBeLessThanOrEqual(21 * 60 - 30);
+    expect(late).toBeGreaterThan(20 * 60 - 10);
+    const early = initialScrollMinute(6 * 60 + 15);
+    expect(early).toBeLessThanOrEqual(6 * 60 - 15);
   });
 
-  it('opens on a whole reading rather than slicing one on the header rule', () => {
+  it('opens on a whole reading when it opens on now, rather than slicing one on the rule', () => {
     // The frame every user is guaranteed to see. An offset that lands mid-label puts a cut hour
-    // against the header rule, which is the complaint that started this — one scroll position
-    // further down the day.
-    expect(labelTopAt(initialScrollMinute(14 * 60), 13)).toBeCloseTo(0, 1);
-    expect(labelTopAt(initialScrollMinute(), 7)).toBeCloseTo(0, 1);
+    // against the rule, one scroll position further down the day.
+    expect(labelTopAt(initialScrollMinute(21 * 60), 20)).toBeCloseTo(0, 1);
   });
 
   it('never scrolls above the top of the day', () => {
@@ -381,126 +381,30 @@ describe('initialScrollMinute', () => {
   });
 });
 
-describe('the cord between appointments', () => {
-  it('draws the gap between two events, and nothing around a single one', () => {
-    const morning = event({
-      id: 'e1',
-      title: 'Standup',
-      startMs: Date.parse('2026-09-14T07:00:00.000Z'),
-      endMs: Date.parse('2026-09-14T08:00:00.000Z'),
-    });
-    const afternoon = event({
-      id: 'e2',
-      title: 'Review',
-      startMs: Date.parse('2026-09-14T12:00:00.000Z'),
-      endMs: Date.parse('2026-09-14T13:00:00.000Z'),
-    });
-
-    const one = renderBoard(<TimeGridView grid={grid('2026-09-14', 1, [morning])} />);
-    expect(one.container.querySelectorAll('[data-testid="slack-cord"]')).toHaveLength(0);
-    cleanup();
-
-    const { container } = renderBoard(
-      <TimeGridView grid={grid('2026-09-14', 1, [morning, afternoon])} />,
-    );
-    const cords = container.querySelectorAll<HTMLElement>('[data-testid="slack-cord"]');
-    expect(cords).toHaveLength(1);
-    // 10:00 to 14:00 local: it starts where the first event ends and stops where the next begins.
-    expect(px(cords[0] as HTMLElement, 'top')).toBeCloseTo(10 * HOUR_PX, 1);
-    expect(px(cords[0] as HTMLElement, 'height')).toBeCloseTo(4 * HOUR_PX, 1);
-  });
-
-  it('leaves a turnaround too short to read undrawn', () => {
-    // Fifteen minutes is shorter than the nodes at the ends of the cord; a line that short is a
-    // smudge, and it is not the free time anyone is looking for.
-    const first = event({
-      id: 'e1',
-      startMs: Date.parse('2026-09-14T07:00:00.000Z'),
-      endMs: Date.parse('2026-09-14T08:00:00.000Z'),
-    });
-    const second = event({
-      id: 'e2',
-      startMs: Date.parse('2026-09-14T08:15:00.000Z'),
-      endMs: Date.parse('2026-09-14T09:00:00.000Z'),
-    });
-    const { container } = renderBoard(
-      <TimeGridView grid={grid('2026-09-14', 1, [first, second])} />,
-    );
-
-    expect(container.querySelectorAll('[data-testid="slack-cord"]')).toHaveLength(0);
-  });
-});
-
 describe('the hour gutter', () => {
-  /**
-   * jsdom performs no layout, so the reading that overflowed cannot be caught by rendering it —
-   * it was found by measuring the real thing in Chrome. What is asserted here is the arithmetic
-   * that measurement produced, which is the same technique `tokens.test.ts` uses for the type
-   * scale: state the requirement independently, and let the constant fail against it.
-   */
-  it('holds the widest clock reading at the weight the now rail draws it in', () => {
-    // Measured in Chrome at `typography.caption` (11px, 0.2 tracking): "12:00 AM" was 47.7dp at
-    // weight 400 and 51.2dp at weight 700. `clock.ts` dropped the day period, so the reading is
-    // now that string's first five glyphs — the digits are tabular, so "23:00" and "00:00" are
-    // the width of "12:00" exactly, about 32dp bold once " AM" comes off. The now reading is the
-    // bold one, and it is the only label in the gutter that also pads its own ground.
-    const WIDEST_BOLD_READING = 36;
-    const RIGHT_OFFSET = spacing.xs;
-    const NOW_LABEL_PADDING = 2 * 2;
-
-    expect(GUTTER_WIDTH).toBeGreaterThanOrEqual(
-      RIGHT_OFFSET + WIDEST_BOLD_READING + NOW_LABEL_PADDING,
-    );
-  });
-
-  /**
-   * And the reason it did **not** shrink to fit that reading.
-   *
-   * The clock stopped being the widest thing in the gutter when it lost its day period, but the
-   * gutter has a second tenant: the band label above the grid, in tracked caps, naming a whole
-   * row rather than one line. Sizing to the clock alone truncates it to `ALL-…`. This is the
-   * constraint that is actually binding now, so it is the one stated here.
-   */
-  it('also holds the band label the all-day row is named by', () => {
-    // Seven caps glyphs at `typography.caption` with `CAPS_LETTER_SPACING`: ~46dp of letterforms
-    // plus 7 × 0.9 of tracking. Same technique as above — the requirement is stated
-    // independently and the constant is made to fail against it.
-    const BAND_LABEL = 46 + 7 * CAPS_LETTER_SPACING;
-
-    expect(GUTTER_WIDTH).toBeGreaterThanOrEqual(BAND_LABEL + spacing.xs);
-    // It is on screen whole, which is the failure the arithmetic is standing in for.
+  it('holds the now reading’s pill, its widest tenant', () => {
+    // The pill is 36dp, the comp's; the two-digit hours are narrower.
+    expect(GUTTER_WIDTH).toBeGreaterThanOrEqual(36);
     renderBoard(
       <TimeGridView
-        grid={grid('2026-11-01', 7, [
-          event({
-            id: 'h',
-            title: 'Public holiday',
-            startMs: Date.parse('2026-10-31T23:00:00.000Z'),
-            endMs: Date.parse('2026-11-01T23:00:00.000Z'),
-            allDay: true,
-          }),
-        ])}
+        grid={grid('2026-09-14', 7)}
+        todayKey="2026-09-15"
+        nowMinute={10 * 60 + 40}
         locale="en-GB"
       />,
     );
-    expect(screen.getByText('All-\u200Bday')).toBeTruthy();
+    const pill = screen.getByText('10:40').parentElement as HTMLElement;
+    expect(Number.parseFloat(getComputedStyle(pill).width)).toBeLessThanOrEqual(GUTTER_WIDTH);
+    expect(getComputedStyle(pill).backgroundColor).toBe(rgb(day.accent));
   });
 
-  it('pins the midnight reading inside the body instead of over the day headers', () => {
+  it('pins the midnight reading inside the body instead of over the band', () => {
     renderBoard(<TimeGridView grid={grid('2026-09-14', 1)} locale="en-GB" />);
-    const halfLine = typography.caption.lineHeight / 2;
 
-    // Centring used to be a negative `marginTop` on the shared style, which is why this reads
-    // the box rather than the `top` alone: `top` was already 0 at midnight and the label was
-    // still drawn seven pixels above the body.
-    const boxTop = (node: HTMLElement) =>
-      px(node, 'top') + Number.parseFloat(getComputedStyle(node).marginTop || '0');
-
-    // Every reading is centred on the rail it names — half a line of caption text above it.
-    expect(boxTop(screen.getByText('09:00'))).toBeCloseTo(9 * HOUR_PX - halfLine, 1);
-    // Except midnight, whose rail is the top edge of the body: half a line above *that* is the
-    // header band, and a gutter reading drawn there lands on top of the day it belongs to.
-    expect(boxTop(screen.getByText('00:00'))).toBe(0);
+    // Every reading is centred on the line it names. Midnight's line is the top edge of the
+    // body, and a reading drawn above it lands on the band.
+    expect(px(screen.getByText('09'), 'top')).toBeCloseTo(9 * HOUR_PX - HOUR_LABEL_HALF, 1);
+    expect(px(screen.getByText('00'), 'top')).toBe(0);
   });
 });
 
@@ -533,8 +437,8 @@ describe('a press on open grid', () => {
     );
 
     // jsdom reports a zero rect, so the viewport coordinate is the offset into the column.
-    // 360dp at 72dp an hour is 05:00.
-    fireEvent.click(column(container), { clientX: 40, clientY: 360 });
+    // 215dp at 43dp an hour is 05:00.
+    fireEvent.click(column(container), { clientX: 40, clientY: 215 });
 
     expect(slots).toEqual([300]);
   });

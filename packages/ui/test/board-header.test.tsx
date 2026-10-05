@@ -1,0 +1,162 @@
+// @vitest-environment jsdom
+/**
+ * The board's header pieces (#507): the view pills, the poster numeral, the masthead, the FAB and
+ * the display sheet. What is asserted is what a person and a reader can do with them; how they
+ * look is the comps' and is checked against them on the web target.
+ */
+import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { day, renderBoard, rgb } from './board';
+import { CALENDAR_VIEWS, ViewPills } from '../src/calendar/ViewPills';
+import { PosterHeader } from '../src/calendar/PosterHeader';
+import { Masthead } from '../src/calendar/Masthead';
+import { NewFab } from '../src/calendar/NewFab';
+import { DisplaySheet } from '../src/calendar/DisplaySheet';
+
+afterEach(cleanup);
+
+describe('the view pills', () => {
+  it('offer all six views FR-4 names, none of them behind anything', () => {
+    renderBoard(<ViewPills value="week" onChange={vi.fn()} />);
+
+    const tabs = screen.getAllByRole('tab');
+    expect(tabs.map((tab) => tab.textContent)).toEqual(CALENDAR_VIEWS.map((it) => it.label));
+    expect(tabs.map((tab) => tab.textContent)).toEqual([
+      'Day',
+      '3 days',
+      'Week',
+      'Month',
+      'Agenda',
+      'Year',
+    ]);
+  });
+
+  it('say which one is live by its fill and to a reader', () => {
+    renderBoard(<ViewPills value="month" onChange={vi.fn()} />);
+
+    const live = screen.getByRole('tab', { name: 'Month' });
+    expect(live.getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByRole('tab', { name: 'Week' }).getAttribute('aria-selected')).toBe('false');
+    expect(getComputedStyle(live.firstElementChild as HTMLElement).backgroundColor).toBe(
+      rgb(day.field),
+    );
+  });
+
+  it('hand back the view that was pressed', () => {
+    const onChange = vi.fn();
+    renderBoard(<ViewPills value="week" onChange={onChange} />);
+
+    fireEvent.click(screen.getByRole('tab', { name: '3 days' }));
+    expect(onChange).toHaveBeenCalledWith('three-day');
+  });
+});
+
+describe('the poster header', () => {
+  function poster(onToday?: () => void, onStep = vi.fn()) {
+    renderBoard(
+      <PosterHeader
+        numeral="06"
+        title="Tuesday"
+        meta="October · week 41"
+        accessibilityLabel="Tuesday 6 October"
+        onToday={onToday}
+        onStep={onStep}
+        unit="week"
+      />,
+    );
+    return onStep;
+  }
+
+  it('prints the date as a numeral in the spot pink, with the weekday and the month beside it', () => {
+    poster();
+
+    // Two prints of the numeral: the pink and the blue drum behind it, which a reader skips.
+    const prints = screen.getAllByText('06');
+    expect(prints).toHaveLength(2);
+    expect(getComputedStyle(prints[1] as HTMLElement).color).toBe(rgb(day.accent));
+    expect(screen.getByText('Tuesday')).toBeTruthy();
+    expect(screen.getByText('October · week 41')).toBeTruthy();
+  });
+
+  it('goes back to today when the numeral is pressed, and only when there is a today to go to', () => {
+    const onToday = vi.fn();
+    poster(onToday);
+    fireEvent.click(screen.getByLabelText('Tuesday 6 October'));
+    expect(onToday).toHaveBeenCalledOnce();
+    cleanup();
+
+    poster(undefined);
+    expect(screen.getByLabelText('Tuesday 6 October').getAttribute('aria-disabled')).toBe('true');
+  });
+});
+
+describe('the masthead', () => {
+  it('names the page with its kicker, and carries the page’s controls', () => {
+    renderBoard(
+      <Masthead
+        title="October"
+        kicker="2026"
+        accessibilityLabel="October 2026"
+        actions={<button type="button">Next month</button>}
+      />,
+    );
+
+    expect(screen.getByLabelText('October 2026')).toBeTruthy();
+    expect(getComputedStyle(screen.getByText('2026')).color).toBe(rgb(day.accent));
+    expect(screen.getByRole('button', { name: 'Next month' })).toBeTruthy();
+  });
+});
+
+describe('the FAB', () => {
+  it('is named New event, shows the sentence it teaches, and presses', () => {
+    const onPress = vi.fn();
+    renderBoard(<NewFab onPress={onPress} hint="dentist thu 15:00" />);
+
+    const fab = screen.getByRole('button', { name: 'New event' });
+    expect(fab.textContent).toBe('New · “dentist thu 15:00”');
+    fireEvent.click(fab);
+    expect(onPress).toHaveBeenCalledOnce();
+  });
+});
+
+describe('the display sheet', () => {
+  function sheet(overrides: Partial<Parameters<typeof DisplaySheet>[0]> = {}) {
+    const props = {
+      visible: true,
+      overlays: [],
+      onToggleOverlay: vi.fn(),
+      density: 'compact' as const,
+      onDensityChange: vi.fn(),
+      doneTasks: 'show' as const,
+      onDoneTasksChange: vi.fn(),
+      onDismiss: vi.fn(),
+      ...overrides,
+    };
+    renderBoard(<DisplaySheet {...props} />);
+    return props;
+  }
+
+  it('offers month density and done tasks, and no overlays row when there are none', () => {
+    const props = sheet();
+
+    expect(screen.queryByText('Overlays')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: 'Full' }));
+    expect(props.onDensityChange).toHaveBeenCalledWith('full');
+    fireEvent.click(screen.getByRole('tab', { name: 'Hide' }));
+    expect(props.onDoneTasksChange).toHaveBeenCalledWith('hide');
+  });
+
+  it('turns an overlay on and off in place', () => {
+    const props = sheet({
+      overlays: [{ id: 'g', name: 'Gimnazija', colour: '#8B5CF6', shown: true }],
+    });
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Show Gimnazija' }));
+    expect(props.onToggleOverlay).toHaveBeenCalledWith('g', false);
+  });
+
+  it('draws nothing when it is closed', () => {
+    sheet({ visible: false });
+    expect(screen.queryByText('Show')).toBeNull();
+  });
+});

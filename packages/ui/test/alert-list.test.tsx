@@ -175,9 +175,9 @@ describe('how a chosen row is drawn', () => {
     expect(getComputedStyle(mark('10 minutes before')).backgroundColor).toBe(rgb(night.field));
   });
 
-  it('outlines an unchosen square in muted ink, which clears 3:1 where a hairline does not', () => {
+  it('outlines an unchosen square in key ink, which clears 3:1 where a hairline does not', () => {
     show([10]);
-    expect(getComputedStyle(mark('30 minutes before')).borderTopColor).toBe(rgb(day.textMuted));
+    expect(getComputedStyle(mark('30 minutes before')).borderTopColor).toBe(rgb(day.text));
     expect(getComputedStyle(screen.getByText('30 minutes before')).color).toBe(rgb(day.text));
   });
 

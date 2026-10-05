@@ -86,6 +86,14 @@ export interface Palette {
   /** Ink printed on the key plate: the selected pill's label. */
   textInverse: string;
   /**
+   * The die-cut line of an unselected pill: the view pills, a quiet button, a switch at rest. Key
+   * ink on paper; on black stock a dimmer line than the type, as the Black Stock comp cuts it,
+   * still clearing the 3:1 a control's boundary needs.
+   */
+  outline: string;
+  /** The word inside an outlined pill. */
+  outlineInk: string;
+  /**
    * **The spot colour.** Today, now, the poster numeral, the active tab's disc. Fluorescent pink,
    * which on paper clears only the 3:1 of large type and graphics, so as text it appears only at
    * 19dp bold and up. Anything small that sits on it is `onAccent`.
@@ -94,6 +102,8 @@ export interface Palette {
   accentPressed: string;
   /** Ink on the spot colour: the now reading's pill. */
   onAccent: string;
+  /** The spot colour where it is printed on the key plate: the FAB's plus. */
+  accentOnField: string;
   /**
    * **The key plate as a ground.** The primary button, the FAB, the selected view pill: solid
    * key ink with paper showing through as type (`onField`).
@@ -121,9 +131,12 @@ const light: Palette = {
   textMuted: '#4F4C55',
   textFaint: '#6E6A74',
   textInverse: '#F7F7F3',
+  outline: '#1D1B20',
+  outlineInk: '#1D1B20',
   accent: '#F7409F',
   accentPressed: '#D92F88',
   onAccent: '#1D1B20',
+  accentOnField: '#F7409F',
   field: '#1D1B20',
   fieldPressed: '#000000',
   onField: '#F7F7F3',
@@ -146,9 +159,12 @@ const dark: Palette = {
   textMuted: '#B9B4BD',
   textFaint: '#8F8A95',
   textInverse: '#151418',
+  outline: '#726D78',
+  outlineInk: '#B9B4BD',
   accent: '#FF5CC2',
   accentPressed: '#E04BAA',
   onAccent: '#151418',
+  accentOnField: '#E0189A',
   field: '#EFECE7',
   fieldPressed: '#D5D1CB',
   onField: '#151418',

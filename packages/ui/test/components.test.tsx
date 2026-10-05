@@ -115,18 +115,18 @@ describe('ChoiceMark (#350)', () => {
     expect(getComputedStyle(mark.firstElementChild!).backgroundColor).toBe(rgb(day.field));
   });
 
-  it('is a square for one of a set, a field plate with a tick when chosen', () => {
+  it('is a square-cut box for one of a set, key ink with a tick when chosen', () => {
     const mark = markOf(renderBoard(<ChoiceMark kind="many" chosen />));
-    expect(getComputedStyle(mark).borderTopLeftRadius).toBe('4px');
+    expect(getComputedStyle(mark).borderTopLeftRadius).toBe('0px');
     expect(getComputedStyle(mark).backgroundColor).toBe(rgb(day.field));
     expect(mark.firstElementChild).toBeTruthy();
   });
 
-  it('is an empty outline in muted ink when not chosen, whichever its kind', () => {
+  it('is an empty key-ink outline when not chosen, whichever its kind', () => {
     for (const kind of ['one', 'many'] as const) {
       const rendered = renderBoard(<ChoiceMark kind={kind} chosen={false} />);
       const mark = markOf(rendered);
-      expect(getComputedStyle(mark).borderTopColor).toBe(rgb(day.textMuted));
+      expect(getComputedStyle(mark).borderTopColor).toBe(rgb(day.text));
       expect(mark.firstElementChild).toBeNull();
       cleanup();
     }

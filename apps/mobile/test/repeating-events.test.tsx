@@ -56,8 +56,9 @@ function lectures(): HTMLElement[] {
   return screen.queryAllByRole('button', { name: /^Lecture/ });
 }
 
+/** Page the board a week on, the way a keyboard does on the web target (#507). */
 function nextWeek() {
-  fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
+  fireEvent.keyDown(document, { key: 'ArrowRight' });
 }
 
 describe('a weekly event on the board', () => {
@@ -187,7 +188,7 @@ describe('one week of a weekly event (#116)', () => {
     expect(lectures()).toHaveLength(0);
     nextWeek();
     expect(lectures()).toHaveLength(0);
-    fireEvent.click(screen.getByRole('button', { name: 'Today' }));
+    fireEvent.click(screen.getByTestId('today'));
     expect(lectures()).toHaveLength(1);
   });
 

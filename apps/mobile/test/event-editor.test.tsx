@@ -152,8 +152,8 @@ describe('the dense day', () => {
   it('makes every one of forty back-to-back quarter-hours its own button', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
     // Thursday 17 September is the fixture's forty-appointment day: back-to-back quarter-hour
-    // slots from 09:00, each drawn 18dp tall.
-    press(/^Next /);
+    // slots from 09:00, each drawn at the block's floor. A week on, by the web target's keys.
+    fireEvent.keyDown(document, { key: 'ArrowRight' });
 
     const slots = blockNames().filter((name) => name.startsWith('Parent slot'));
     expect(slots.length).toBeGreaterThan(30);

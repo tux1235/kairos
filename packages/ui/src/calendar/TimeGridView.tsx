@@ -1,103 +1,98 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import {
+  Platform,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { Text } from '../components/Text';
-import { useColour } from '../theme';
-import { MIN_TARGET, radius, spacing, typography } from '../tokens';
-import type { Palette } from '../tokens';
+import { useTheme } from '../theme';
+import { MIN_TARGET, blend, halftone, inkFor, inks, spacing } from '../tokens';
+import type { Blend, Palette } from '../tokens';
 import { clampToColumn, hitColumn, slotStartMinute } from './time-grid-hit';
 import { clockFormat } from './clock';
 import { SLOT_MINUTES } from './event-draft';
 import type { GridEvent } from './month-grid';
-import type { GestureResponderEvent, ViewStyle } from 'react-native';
+import type { GestureResponderEvent, TextStyle } from 'react-native';
 import { tagged } from './tags';
-import { slackIntervals } from './time-grid';
-import { OVERLAY_ROD, OverlayMark } from './OverlayMark';
+import { OverlayMark } from './OverlayMark';
 import { TaskChip, TaskCount, tasksSpoken } from './TaskChip';
 import type { GridTask } from './tasks';
-import type { TimeGrid, TimeGridColumn, TimeGridHourRow, TimeGridPlacement } from './time-grid';
+import type { TimeGrid, TimeGridColumn, TimeGridPlacement } from './time-grid';
 import type { ColumnLanes } from './time-grid-hit';
 
 /**
- * Minutes of local day per dp. One hour is `HOUR_HEIGHT` tall on every column.
+ * Dp per hour of local day. One hour is `HOUR_HEIGHT` tall on every column.
  *
- * 72 is chosen against the quarter-hour, which is the slot a booking day is cut into: a 15-minute
- * event is then exactly 18dp, which is one line of caption text plus its border and padding. A
- * denser grid clips the label of every slot on a 40-appointment day; a looser one wastes the
- * screen. FR-15's density control moves this later — it is not a free number now.
+ * 43, read off the Overprint comp (#507), which fits a working day from 08:30 to 20:30 between
+ * the band and the tabs of a 390 × 844 phone. A quarter-hour is then about 11dp, so a short
+ * event is drawn at `MIN_BLOCK_HEIGHT` and its touch target grows to the floor instead (The
+ * Target Is Not The Drawing Rule, `time-grid-hit.ts`).
  */
-const HOUR_HEIGHT = 72;
+const HOUR_HEIGHT = 43;
 const MINUTE_HEIGHT = HOUR_HEIGHT / 60;
 /**
- * Wide enough for the widest thing in it — **and that is no longer the clock**.
- *
- * It was 56, then 60, both sized against a bold `12:00 AM`, and there is no such reading any
- * more: `clock.ts` sets every time in this product from `00:00` to `23:59`, five glyphs whose
- * bold reading is around 32dp. On that measure alone the gutter could come back to 44 and give
- * 16dp to the columns, which is worth having on a 320dp week where a column is 37dp wide.
- *
- * It stays at 60 because the gutter has a **second** tenant that outgrew the first: `ALL-DAY`,
- * set in tracked caps in the band above the grid, is about 52dp at the caption size. Narrowing
- * to the clock truncates it to `ALL-…`, which is the one label in the gutter that names a whole
- * row rather than a single line. The world's rule is unchanged — size the gutter against the
- * heaviest thing in it — the heaviest thing simply changed, and the number happens not to.
+ * Wide enough for its widest tenant, the now reading's 36dp pill, plus its edge. The hour labels
+ * are two digits (`09`), the comp's, so the clock no longer sizes the gutter.
  */
-export const GUTTER_WIDTH = 60;
+export const GUTTER_WIDTH = 38;
+/** The now reading's pill, in the gutter. */
+const NOW_PILL_WIDTH = 36;
+const NOW_PILL_HEIGHT = 16;
+/** The now line's weight. */
+const NOW_LINE = 2.5;
+/** An event's solid edge: its calendar's ink at full strength, the drum's registration mark. */
+const BLOCK_EDGE = 3;
+/** One line of an event's title at the comp's 10.5dp type. */
+const BLOCK_LINE = 12;
+/** The shortest block drawn: its edge, its padding and one title line. */
+const MIN_BLOCK_HEIGHT = BLOCK_EDGE + 3 + BLOCK_LINE;
+/** What a block's own chrome takes from its height: the edge and the top padding. */
+const BLOCK_CHROME = BLOCK_EDGE + 3;
+/** Taller than this, a block has room for its start time under the title, as in the comp. */
+const TIME_MIN_HEIGHT = 36;
+/** Blocks sit 1.5dp in from a column's leading edge and leave 6.5dp at its trailing edge. */
+const BLOCK_LEAD = 1.5;
+const BLOCK_TRAIL = 6.5;
 /**
- * The band's gutter label, with a zero-width space after the hyphen. iOS breaks there on its own;
- * Android's line breaker does not, and set `ALL-D` / `AY` at 1.3× until the break was named.
+ * How far each clashing event is offset from the one before it, as a share of the column. They
+ * overprint rather than sit side by side, so both stay as wide as a title needs and the overlap
+ * shows through both inks. Never so far that a fourth would be squeezed below 40% of the column.
  */
-const ALL_DAY_LABEL = 'All-\u200Bday';
-/**
- * A five-minute event is 6dp of real estate, so blocks have a floor: one line of caption text
- * inside its border and padding. It is exactly a quarter-hour at `HOUR_HEIGHT`, so a run of
- * quarter-hour slots tiles against its neighbours instead of overlapping them.
- */
-const MIN_BLOCK_HEIGHT = typography.caption.lineHeight + 4;
-/** What a block's own chrome takes from its height: the 3dp top edge and 1dp padding each end. */
-const BLOCK_CHROME = 5;
+const CLASH_OFFSET = 0.32;
+const CLASH_MIN_WIDTH = 0.4;
+/** The screen's flat tint and its dots, as the comps lay them on each stock. */
+const SCREEN = {
+  light: { flat: 0.14, dots: 0.38 },
+  dark: { flat: 0.16, dots: 0.42 },
+} as const;
 /** Minutes either side of the current-time reading in which an hour label would overlap it. */
 const HOUR_LABEL_CLEARANCE = 20;
-/** Where the view opens when the current time is not on screen (FR-15 makes this a setting). */
-const WORKING_DAY_START_MINUTE = 8 * 60;
+/** Where the working day starts when the caller does not say (FR-15 makes it a setting). */
+const WORKING_DAY_START_MINUTE = 9 * 60;
+/** How long after the working day starts the board still opens on its start rather than on now. */
+const WORKING_DAY_SPAN_MINUTES = 9 * 60;
 /** Lead-in above the anchor, so the current time does not sit flush against the top edge. */
 const ANCHOR_LEAD_MINUTES = 30;
-/** Hours between the heavier rails. The board stays countable in blocks without being read. */
-const RULE_BLOCK_HOURS = 6;
-/** The node where the now cord anchors into the gutter, and the collar around today's date. */
-const NODE = 8;
-/**
- * The shortest gap between two appointments that is drawn as cord.
- *
- * Below this the line is shorter than the nodes at its ends and reads as a smudge rather than as
- * a member — and a fifteen-minute turnaround is not the free time anybody is looking for.
- */
-const MIN_SLACK_MINUTES = 30;
-/** The disc at each end of a cord, where it anchors to the appointment it holds. */
-const SLACK_NODE = 4;
-/** How present the cord is against the bench. It states the structure; it does not compete. */
-const SLACK_ALPHA = 0.45;
 /** Below this column width an event block has room for its title or its times, not both. */
 const RANGE_MIN_WIDTH = 96;
-/** Columns at or below which the today cell has room for the word as well as the collar. */
-const TODAY_LABEL_MAX_COLUMNS = 3;
-/** The cord down today's leading edge, where every other column carries a hairline. */
-const TODAY_EDGE = 2;
 /**
  * The minimum touch target PRODUCT.md commits to, expressed on the grid's own minute scale.
  *
- * A quarter-hour is 18dp here, so a block cannot be its own target without drawing 15 minutes as
- * though they were 37. The block keeps its true height and the *target* grows instead — see
+ * A quarter-hour is 11dp here, so a block cannot be its own target without drawing 15 minutes as
+ * though they were an hour. The block keeps its true height and the *target* grows instead — see
  * `time-grid-hit.ts`, which owns the resolution and the ambiguity it creates.
  */
 const MIN_TOUCH_MINUTES = MIN_TARGET / MINUTE_HEIGHT;
 const MIN_BLOCK_MINUTES = MIN_BLOCK_HEIGHT / MINUTE_HEIGHT;
 /**
- * An overlay's mark (D-3, #470): a rod in its colour, rounded at both ends. The person's own events
- * are tinted plates with a top edge; an overlay's are rods, so the two are told apart by shape and
- * never by colour alone (NFR-6). A rod has nothing set on it, which is the one place a calendar
- * colour may fill a shape (The Borrowed Colour Rule's swatch).
+ * An overlay's lessons (D-3, #470) are printed as a 3dp rod at the column's trailing edge, in the
+ * overlay's ink at half strength. The person's own events are screens with an edge; an overlay's
+ * are rods, so the two differ in shape before they differ in colour (NFR-6).
  */
-const TRACK_ROD = OVERLAY_ROD;
+const TRACK_ROD = 3;
 /** A lane with no room for titles: the rod and a hair either side. */
 const TRACK_LANE = 8;
 /** All the lanes together take at most this share of a column: the person's own keep the most. */
@@ -116,11 +111,13 @@ export interface TimeGridViewProps {
   todayKey?: string;
   /**
    * Minutes since local midnight of the current time, when it falls inside `todayKey`'s column.
-   * Drives the now rail, the sweep, and where the view opens.
+   * Drives the now line, which events are past, and where the view opens.
    */
   nowMinute?: number;
   /** BCP 47 tag for headers and clock labels. Defaults to the platform locale. */
   locale?: string;
+  /** Minutes after midnight the working day starts (FR-15): where the board opens. */
+  workingStartMinute?: number;
   /**
    * A touch landed on open grid: the quarter-hour under the finger, ready to become an event.
    */
@@ -134,13 +131,8 @@ export interface TimeGridViewProps {
    */
   onSelectEvents?: (events: GridEvent[]) => void;
   /**
-   * A column's header was pressed: open that day on its own.
-   *
-   * The month view already teaches that pressing a date opens it (The Cell Is The Target Rule),
-   * and a week whose headers ignored that taught the opposite one screen later — the
-   * inconsistency the device pass of 2026-09-09 found. Offered only where it means something:
-   * a single-column grid **is** the day view, so its header is left inert rather than made a
-   * target that does nothing.
+   * A column's header was pressed: open that day on its own. Offered only where it means
+   * something: a single-column grid **is** the day view, so its header is left inert.
    */
   onSelectDay?: (column: TimeGridColumn) => void;
   /** A task chip in the all-day band was pressed: open the task sheet (#467). */
@@ -148,36 +140,42 @@ export interface TimeGridViewProps {
 }
 
 /**
- * The day and week views (FR-4): the drawn half of `buildTimeGrid`, as a standing structure.
+ * The day and week views (FR-4), printed as the Overprint comp draws them (#507).
+ *
+ * The days are named over a band of what is due and what lasts all day, closed by the key
+ * plate's 2dp rule. Under it the hours are hairlines and nothing else: no column rules, no
+ * boxes. Each event is its calendar's ink laid as a halftone screen with a solid top edge,
+ * blended into the stock, so two that clash overprint and show through each other. An overlay's
+ * lessons are rods at the trailing edge. Now is a pink line, solid across today and faint across
+ * the rest, read in a pill in the gutter. Whatever has ended is printed in grey.
  *
  * It renders what the grid decided and makes no time decisions of its own. Everything is
  * positioned on the grid's own minute scale, so a DST day is genuinely shorter or longer than
- * its neighbours rather than being stretched to match them — the area below a short day is
- * drawn as out-of-day rather than left as empty grid the user could mistake for free time.
- *
- * Hour labels in the gutter come from the first column. Across a DST boundary the later columns
- * carry their own hour rails, which is why the rails are drawn per column and not once behind
- * all of them.
+ * its neighbours, and the area below a short day is drawn as out-of-day rather than left as
+ * empty grid the user could mistake for free time. Hour labels come from the first column;
+ * across a DST boundary the later columns carry their own hour lines.
  */
 export function TimeGridView({
   grid,
   todayKey,
   nowMinute,
   locale,
+  workingStartMinute = WORKING_DAY_START_MINUTE,
   onSelectDay,
   onSelectSlot,
   onSelectEvents,
   onSelectTask,
 }: TimeGridViewProps) {
-  const colour = useColour();
+  const { colour, scheme } = useTheme();
+  const ink = blend[scheme];
   const scroller = useRef<ScrollView>(null);
   // Every column is the same width, so one measurement serves all of them. It is needed to turn
   // a touch's x into a lane: overlapping events are drawn side by side, and a touch in one lane
   // cannot have meant an event in another.
   const [columnWidth, setColumnWidth] = useState(0);
-  // One caption line at the OS font scale: how many lines a block has room for (#467).
+  // One title line at the OS font scale: how many lines a block has room for (#467).
   const { fontScale } = useWindowDimensions();
-  const lineHeight = typography.caption.lineHeight * fontScale;
+  const lineHeight = BLOCK_LINE * fontScale;
   const columns = grid.columns;
   const lanes = trackLanes(columnWidth, grid.tracks.length);
   const bodyMinutes = Math.max(...columns.map((column) => column.lengthMinutes));
@@ -187,18 +185,21 @@ export function TimeGridView({
 
   const clock = useMemo(() => clockFormat(locale, grid.timeZone), [locale, grid.timeZone]);
 
-  const anchorMinute = initialScrollMinute(nowMinute);
+  const anchorMinute = initialScrollMinute(nowMinute, workingStartMinute);
   const todayColumn = columns.find((column) => column.key === todayKey);
+  const nowMs =
+    todayColumn && nowMinute !== undefined ? todayColumn.startMs + nowMinute * 60_000 : undefined;
   // An hour label this close to the current-time reading would be drawn through it; the
   // reading is the one the user asked for, so the hour it lands on gives way.
-  const clearOfNow = (row: TimeGridHourRow): boolean =>
-    nowMinute === undefined || Math.abs(row.offsetMinute - nowMinute) > HOUR_LABEL_CLEARANCE;
-  // The rail's own clock reading, from the column it sits in — never `Date.now()`, which would
-  // disagree with the rail by however long the screen has been open.
-  const nowLabel =
-    todayColumn && nowMinute !== undefined
-      ? clock.format(new Date(todayColumn.startMs + nowMinute * 60_000))
-      : undefined;
+  const clearOfNow = (offsetMinute: number): boolean =>
+    nowMinute === undefined || Math.abs(offsetMinute - nowMinute) > HOUR_LABEL_CLEARANCE;
+  // The pill's own clock reading, from the column it sits in — never `Date.now()`, which would
+  // disagree with the line by however long the screen has been open.
+  const nowLabel = nowMs === undefined ? undefined : clock.format(new Date(nowMs));
+  /** Whether an event in this column has ended: every one before today, today's up to now. */
+  const isPast = (column: TimeGridColumn, endMs: number): boolean =>
+    todayKey !== undefined &&
+    (column.key < todayKey || (column.key === todayKey && nowMs !== undefined && endMs <= nowMs));
 
   useEffect(() => {
     // jsdom has no scroll implementation, and the component tests run there (NFR-1's device
@@ -207,23 +208,15 @@ export function TimeGridView({
   }, [anchorMinute]);
 
   return (
-    <View style={[styles.container, { backgroundColor: colour.background }]}>
-      {/* The bench the structure stands on: a raised surface closed by one rod. The days are
-          named on it, and the only mark it carries is the collar around today. */}
-      <View
-        style={[
-          styles.headerRow,
-          { borderBottomColor: colour.borderStrong, backgroundColor: colour.surface },
-        ]}
-      >
+    <View style={styles.container}>
+      <View style={styles.headerRow}>
         <View style={styles.gutter} />
         {columns.map((column) => (
           <ColumnHeader
             key={column.key}
             column={column}
             isToday={column.key === todayKey}
-            withLabel={columns.length <= TODAY_LABEL_MAX_COLUMNS}
-            colour={colour}
+            isPast={todayKey !== undefined && column.key < todayKey}
             locale={locale}
             onPress={
               onSelectDay === undefined || columns.length <= 1
@@ -234,57 +227,51 @@ export function TimeGridView({
         ))}
       </View>
 
-      {hasAllDay ? (
-        <View
-          style={[
-            styles.allDayRow,
-            { borderBottomColor: colour.border, backgroundColor: colour.surface },
-          ]}
-        >
-          <View style={[styles.gutter, styles.allDayGutter]}>
-            {/* Two lines, not one: under font scaling the word outgrows the gutter, and it breaks
-                at its hyphen rather than truncating to `ALL-D…` or widening every column. */}
-            <Text variant="caption" tone="muted" caps numberOfLines={2} style={styles.allDayLabel}>
-              {ALL_DAY_LABEL}
-            </Text>
-          </View>
-          {columns.map((column) => (
-            <View
-              key={column.key}
-              style={[styles.allDayCell, leadingEdge(column.key === todayKey, colour)]}
-            >
-              {column.allDay.map((event) => (
-                <AllDayChip
-                  key={event.id}
-                  event={event}
-                  colour={colour}
-                  onPress={onSelectEvents === undefined ? undefined : () => onSelectEvents([event])}
-                />
-              ))}
-              {/* A day's bookings first, then what is due, as in a month cell (owner, 2026-10-03,
-                  #467): date-only tasks, then timed ones with the time in front. A narrow column
-                  leaves the time out, as a narrow block leaves out its range: at seven columns on
-                  a phone `15:00` would take the whole chip and the title none of it. The time is
-                  still in the chip's name and on the sheet it opens. */}
-              {column.tasks.map((task) => (
-                <TaskChip
-                  key={task.id}
-                  task={task}
-                  time={task.allDay ? undefined : clock.format(new Date(task.dueMs!))}
-                  showTime={columnWidth === 0 || columnWidth >= RANGE_MIN_WIDTH}
-                  onPress={onSelectTask === undefined ? undefined : () => onSelectTask(task)}
-                />
-              ))}
-            </View>
-          ))}
-        </View>
-      ) : null}
+      {/* What is due and what lasts all day, closed by the key plate's rule. With nothing in it
+          the rule closes the day names instead, so the board is always closed at the same place. */}
+      <View
+        style={[
+          styles.allDayRow,
+          hasAllDay && styles.allDayRowFull,
+          { borderBottomColor: colour.borderStrong },
+        ]}
+      >
+        <View style={styles.gutter} />
+        {hasAllDay
+          ? columns.map((column) => (
+              <View key={column.key} style={styles.allDayCell}>
+                {column.allDay.map((event) => (
+                  <AllDayChip
+                    key={event.id}
+                    event={event}
+                    colour={colour}
+                    scheme={scheme}
+                    onPress={
+                      onSelectEvents === undefined ? undefined : () => onSelectEvents([event])
+                    }
+                  />
+                ))}
+                {/* A day's bookings first, then what is due, as in a month cell (owner,
+                    2026-10-03, #467): date-only tasks, then timed ones with the time in front. A
+                    narrow column leaves the time out; it is still in the chip's name and on the
+                    sheet it opens. */}
+                {column.tasks.map((task) => (
+                  <TaskChip
+                    key={task.id}
+                    task={task}
+                    time={task.allDay ? undefined : clock.format(new Date(task.dueMs!))}
+                    showTime={columnWidth === 0 || columnWidth >= RANGE_MIN_WIDTH}
+                    onPress={onSelectTask === undefined ? undefined : () => onSelectTask(task)}
+                  />
+                ))}
+              </View>
+            ))
+          : null}
+      </View>
 
       {/* No scroll indicator: on the web target a classic scrollbar is laid *inside* the
-          scroller, which narrows the body by ~15dp while the header band above it keeps the full
-          width — seven columns then sit a column-width out of step with the seven dates naming
-          them. The grid is paged and anchored rather than browsed, so the bar was never carrying
-          information. */}
+          scroller, which narrows the body by ~15dp while the header above it keeps the full
+          width — seven columns then sit out of step with the seven dates naming them. */}
       <ScrollView
         ref={scroller}
         contentContainerStyle={styles.scrollContent}
@@ -299,33 +286,35 @@ export function TimeGridView({
           style={[styles.body, { height: bodyMinutes * MINUTE_HEIGHT }]}
         >
           <View style={styles.gutter}>
-            {(columns[0]?.hours ?? []).filter(clearOfNow).map((row) => (
-              <Text
-                key={row.offsetMinute}
-                variant="caption"
-                tone="muted"
-                numeric
-                numberOfLines={1}
-                style={[styles.hourLabel, { top: labelTop(row.offsetMinute) }]}
-              >
-                {clock.format(
-                  new Date((columns[0] as TimeGridColumn).startMs + row.offsetMinute * 60_000),
-                )}
-              </Text>
-            ))}
+            {(columns[0]?.hours ?? [])
+              .filter((row) => clearOfNow(row.offsetMinute))
+              .map((row) => (
+                <Text
+                  key={row.offsetMinute}
+                  variant="caption"
+                  tone="faint"
+                  numeric
+                  numberOfLines={1}
+                  style={[styles.hourLabel, { top: labelTop(row.offsetMinute) }]}
+                >
+                  {hourReading(row.hour)}
+                </Text>
+              ))}
             {nowLabel === undefined ? null : (
-              <Text
-                variant="caption"
-                tone="accent"
-                numeric
-                numberOfLines={1}
+              <View
+                aria-hidden
                 style={[
-                  styles.nowLabel,
-                  { top: labelTop(nowMinute as number), backgroundColor: colour.background },
+                  styles.nowPill,
+                  {
+                    top: (nowMinute as number) * MINUTE_HEIGHT - NOW_PILL_HEIGHT / 2,
+                    backgroundColor: colour.accent,
+                  },
                 ]}
               >
-                {nowLabel}
-              </Text>
+                <Text variant="caption" numeric numberOfLines={1} style={styles.nowPillText}>
+                  {nowLabel}
+                </Text>
+              </View>
             )}
           </View>
 
@@ -370,7 +359,7 @@ export function TimeGridView({
                     clampToColumn(column, slotStartMinute(minute, SLOT_MINUTES), SLOT_MINUTES),
                   );
                 }}
-                style={[styles.column, leadingEdge(isToday, colour)]}
+                style={styles.column}
               >
                 {column.hours.map((row) => (
                   <View
@@ -395,38 +384,9 @@ export function TimeGridView({
                   />
                 ) : null}
 
-                {/* The person's own events, in what the lanes leave of the column (#470): an
-                    overlay never narrows them, so a school day of seven lessons beside a week
-                    of meetings costs the meetings a few dp rather than half their width. */}
-                <View style={[styles.own, { right: lanes.lane * grid.tracks.length }]}>
-                  {/* The cord: what holds two appointments apart. It is drawn before the blocks
-                      so a member always sits over its own cord ends rather than under them. It
-                      is the person's own free time, so an overlay's events never break it. */}
-                  {slackIntervals(column.timed)
-                    .filter((slack) => slack.endMinute - slack.startMinute >= MIN_SLACK_MINUTES)
-                    .map((slack) => (
-                      <SlackCord key={`slack-${slack.startMinute}`} slack={slack} colour={colour} />
-                    ))}
-
-                  {column.timed.map((placement) => (
-                    <EventBlock
-                      key={placement.event.id}
-                      placement={placement}
-                      clock={clock}
-                      colour={colour}
-                      narrow={lanes.ownWidth > 0 && lanes.ownWidth < RANGE_MIN_WIDTH}
-                      lineHeight={lineHeight}
-                      onPress={
-                        onSelectEvents === undefined
-                          ? undefined
-                          : () => onSelectEvents([placement.event])
-                      }
-                    />
-                  ))}
-                </View>
-
                 {/* One lane per overlay at the trailing edge, in the same place in every column,
-                    so a track reads down the week as one thing. */}
+                    so a track reads down the week as one thing. Under the person's own events,
+                    which may print over a rod but never under one. */}
                 {column.tracks.map((placements, index) => (
                   <View
                     key={grid.tracks[index]?.id ?? index}
@@ -444,6 +404,7 @@ export function TimeGridView({
                         placement={placement}
                         clock={clock}
                         colour={colour}
+                        scheme={scheme}
                         titled={lanes.titled}
                         lineHeight={lineHeight}
                         onPress={
@@ -456,29 +417,43 @@ export function TimeGridView({
                   </View>
                 ))}
 
-                {/* The block rules are drawn *after* the events, in their own token: on a
-                    40-appointment day the fills cover every hairline, and a board you cannot
-                    find an hour on is the state that most needed the hours. */}
-                {column.hours
-                  .filter((row) => row.hour % RULE_BLOCK_HOURS === 0)
-                  .map((row) => (
-                    <View
-                      key={`rule-${row.offsetMinute}`}
-                      pointerEvents="none"
-                      style={[
-                        styles.hourLine,
-                        styles.hourLineStrong,
-                        {
-                          top: row.offsetMinute * MINUTE_HEIGHT,
-                          backgroundColor: colour.borderStrong,
-                        },
-                      ]}
+                {/* The person's own events, in what the lanes leave of the column (#470). */}
+                <View
+                  style={[
+                    styles.own,
+                    {
+                      left: BLOCK_LEAD,
+                      right: grid.tracks.length > 0 ? lanes.lane * grid.tracks.length : BLOCK_TRAIL,
+                    },
+                  ]}
+                >
+                  {column.timed.map((placement) => (
+                    <EventBlock
+                      key={placement.event.id}
+                      placement={placement}
+                      clock={clock}
+                      scheme={scheme}
+                      past={isPast(column, placement.event.endMs)}
+                      narrow={lanes.ownWidth > 0 && lanes.ownWidth < RANGE_MIN_WIDTH}
+                      lineHeight={lineHeight}
+                      onPress={
+                        onSelectEvents === undefined
+                          ? undefined
+                          : () => onSelectEvents([placement.event])
+                      }
                     />
                   ))}
+                </View>
 
-                {isToday && nowLabel !== undefined ? (
-                  <NowRail minute={nowMinute as number} label={nowLabel} colour={colour} />
-                ) : null}
+                {nowMinute === undefined ? null : (
+                  <NowLine
+                    minute={nowMinute}
+                    solid={isToday}
+                    label={isToday ? nowLabel : undefined}
+                    colour={colour}
+                    ink={ink}
+                  />
+                )}
               </Pressable>
             );
           })}
@@ -532,145 +507,124 @@ function pressPoint(event: GestureResponderEvent): { x: number; y: number } | nu
   return { x: (dom.clientX as number) - rect.left, y: (dom.clientY as number) - rect.top };
 }
 
-/**
- * The rule down a column's leading edge — **the same rule in all three bands**.
- *
- * The bench, the all-day band and the grid are three stacked rows of the same seven columns, and
- * a person reads them as one column each. They were not drawn that way: the header carried a
- * neutral hairline on every cell including today's, the all-day band carried nothing at all
- * except on today, and only the body drew today's 2dp cord. So the line down a day broke twice
- * on its way from the date to the grid, and today's broke by changing weight halfway.
- *
- * One function now answers "what rule does this column's leading edge carry", and all three
- * bands ask it. A column is a hairline in `border`; today is the cord, 2dp of `accent`, which is
- * what marks the day where a ground would have made it a field (`tokens.ts`, rule 2).
- */
-function leadingEdge(isToday: boolean, colour: Palette): ViewStyle {
-  return isToday
-    ? { borderLeftWidth: TODAY_EDGE, borderLeftColor: colour.accent }
-    : { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colour.border };
+/** An hour in the gutter: two digits, the comp's `09`, on the One Clock Rule's 24 hours. */
+function hourReading(hour: number): string {
+  return String(hour).padStart(2, '0');
 }
+
+/** The hour label's half-height: a 10dp reading centred on its line. */
+const HOUR_LABEL_HALF = 6;
 
 /**
  * Where a gutter reading's box starts, in dp down the body.
  *
- * A reading is centred on the rail it names, which for midnight would put half of it above the
- * top of the body — over the day headers, which is the one thing in the gutter that is not the
- * gutter's to draw on. The hour a day begins on gives up its centring and sits flush instead:
- * its rail is the edge of the day, and no label can straddle an edge.
+ * A reading is centred on the line it names, which for midnight would put half of it above the
+ * top of the body — over the band, which is not the gutter's to draw on. The hour a day begins on
+ * gives up its centring and sits flush instead.
  */
 function labelTop(offsetMinute: number): number {
-  return Math.max(0, offsetMinute * MINUTE_HEIGHT - typography.caption.lineHeight / 2);
+  return Math.max(0, offsetMinute * MINUTE_HEIGHT - HOUR_LABEL_HALF);
 }
 
 /**
- * Where the grid opens: on the current time when it is on screen, otherwise on the start of the
- * working day. Anchoring on midnight would open every view on empty night.
- *
- * The offset is then backed off to the whole hour **and half a line above it**, so the first
- * reading in the gutter is whole rather than sliced by the header rule. A view that opens on a
- * half-cut hour is the same complaint as a midnight reading drawn over the day headers — it is
- * just further down the day — and the only frame a person is guaranteed to see is this one.
+ * Where the grid opens: half an hour before the working day starts, as the comp opens on 08:30,
+ * so the whole working day is on screen with now inside it. Before the working day, or long
+ * after it started, now would be off that screen, so the grid opens half an hour above now
+ * instead, backed off to the whole hour **and half a label above it** so the first reading in
+ * the gutter is whole rather than sliced by the band's rule. Never on midnight's empty night.
  */
-export function initialScrollMinute(nowMinute?: number): number {
-  const anchor = (nowMinute ?? WORKING_DAY_START_MINUTE) - ANCHOR_LEAD_MINUTES;
-  const hour = Math.floor(anchor / 60) * 60;
-  return Math.max(0, hour - typography.caption.lineHeight / 2 / MINUTE_HEIGHT);
+export function initialScrollMinute(
+  nowMinute?: number,
+  workingStartMinute = WORKING_DAY_START_MINUTE,
+): number {
+  const inWorkingDay =
+    nowMinute === undefined ||
+    (nowMinute >= workingStartMinute && nowMinute <= workingStartMinute + WORKING_DAY_SPAN_MINUTES);
+  if (inWorkingDay) return Math.max(0, workingStartMinute - ANCHOR_LEAD_MINUTES);
+  const hour = Math.floor((nowMinute - ANCHOR_LEAD_MINUTES) / 60) * 60;
+  return Math.max(0, hour - HOUR_LABEL_HALF / MINUTE_HEIGHT);
 }
 
-interface NowRailProps {
+interface NowLineProps {
   minute: number;
-  label: string;
+  /** Today's column: the line at full strength. Every other column carries it faint. */
+  solid: boolean;
+  /** The reading, on today's line, for a screen reader. */
+  label?: string;
   colour: Palette;
+  ink: Blend;
 }
 
 /**
- * Now: the cord, drawn across the day at the current minute and anchored at a node.
- *
- * It is a line and not a field, which is the whole distinction between the two blues in this
- * system — a loaded member is a plate you press, and the cord is tension you read. The node is
- * where it anchors into the gutter, the same disc the today collar is cut from.
- *
- * There is **no continuous animation**, deliberately. The rail steps each minute and nothing
- * else on the board moves; this world's motion is the give a member has under load, and that
- * lives on the controls, where a press asked for it.
+ * Now: a pink line across the board at the current minute, solid across today and faint across
+ * the other days, so the eye finds the minute on any day it is reading. The pill in the gutter
+ * carries the reading. It steps each minute and nothing else on the board moves.
  */
-function NowRail({ minute, label, colour }: NowRailProps) {
+function NowLine({ minute, solid, label, colour, ink }: NowLineProps) {
   return (
     <View
-      accessibilityLabel={`Now, ${label}`}
-      style={[styles.nowRail, { top: minute * MINUTE_HEIGHT }]}
-    >
-      <View style={[styles.nowNode, { backgroundColor: colour.accent }]} />
-      <View style={[styles.nowLine, { backgroundColor: colour.accent }]} />
-    </View>
+      accessibilityLabel={label === undefined ? undefined : `Now, ${label}`}
+      aria-hidden={label === undefined}
+      pointerEvents="none"
+      style={[
+        styles.nowLine,
+        {
+          top: minute * MINUTE_HEIGHT - NOW_LINE / 2,
+          backgroundColor: colour.accent,
+          opacity: solid ? 1 : 0.35,
+          mixBlendMode: ink,
+        },
+      ]}
+    />
   );
 }
 
 interface ColumnHeaderProps {
   column: TimeGridColumn;
   isToday: boolean;
-  /** Whether the columns are wide enough for today to be named as well as collared. */
-  withLabel: boolean;
-  colour: Palette;
+  /** A day before today: named at reduced strength, as its events are printed in grey. */
+  isPast: boolean;
   locale?: string;
   /** Opens this day. Absent on a grid that is already one day, where it would do nothing. */
   onPress?: () => void;
 }
 
 /**
- * A day, named on the bench — and today, held in a **node collar**.
- *
- * The collar is a **ring**, not a filled disc: the cord loops through a collar, and a solid blue
- * chip would be a third fill in a world whose one rule is that the blue is never a ground — as
- * well as being the marker every stock calendar draws. It is a *shape* difference and not only a
- * colour one, which matters at seven columns on a 320dp phone, where a cell is barely 37dp wide
- * and the word TODAY set in tracked caps does not fit. So the ring carries today at every width,
- * the word is added back wherever there is room for it, and the accessible name says it in every
- * case — the three channels NFR-6 asks for, none of which is colour on its own.
+ * A day, named over its column: the weekday in small caps over the date. Today's date is printed
+ * in the spot pink and its weekday in key ink where the others are faint, and its accessible name
+ * says `today`, so it is never carried by the pink alone (NFR-6). A day already gone is named at
+ * reduced strength.
  */
-function ColumnHeader({ column, isToday, withLabel, colour, locale, onPress }: ColumnHeaderProps) {
+function ColumnHeader({ column, isToday, isPast, locale, onPress }: ColumnHeaderProps) {
+  const { colour } = useTheme();
   // Civil fields formatted in UTC: the weekday is already decided, and a zone here could only
   // move it by a day.
   const weekday = new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }).format(
     new Date(Date.UTC(column.year, column.month - 1, column.day)),
   );
 
-  /**
-   * **The pressed ground is `surfaceMuted`, and the month view's inset rule is deliberately not
-   * reused here.**
-   *
-   * `MonthView` states a press as a rule rather than a ground *because its cell already carries
-   * three grounds* — `surface`, `surfaceMuted` and today's own treatment — so a pressed ground
-   * would have needed a fourth and a fifth. This cell carries exactly one: the header band's
-   * `surface`, and today has no ground at all (The No Tint Behind Today Rule). A second ground
-   * is unambiguous here, and it is the same one an unchosen `AlertList` row already takes under
-   * a finger, so it is an established treatment rather than a new one.
-   *
-   * An inset rule would also be the wrong mark on this cell. At seven columns on a 390dp phone
-   * it is ~47dp wide and already carries today's 2dp accent cord down its leading edge and the
-   * collar ring around its date; a box drawn inside that would collide with both, and boxes are
-   * not how this world divides anything.
-   */
   const content = (
-    <>
-      <Text variant="caption" tone="muted" caps numberOfLines={1}>
+    <View style={[styles.headerInner, isPast && styles.headerPast]}>
+      <Text
+        variant="caption"
+        tone={isToday ? 'default' : 'faint'}
+        caps
+        numberOfLines={1}
+        style={styles.headerWeekday}
+      >
         {weekday}
       </Text>
-      <View
-        testID={isToday ? 'today-collar' : undefined}
-        style={[styles.collar, isToday && { borderColor: colour.accent }]}
+      <Text
+        variant="title"
+        tone={isToday ? 'accent' : 'default'}
+        numeric
+        numberOfLines={1}
+        testID={isToday ? 'today-date' : undefined}
+        style={styles.headerDate}
       >
-        <Text variant="heading" tone={isToday ? 'accent' : 'default'} numeric numberOfLines={1}>
-          {column.day}
-        </Text>
-      </View>
-      {isToday && withLabel ? (
-        <Text variant="caption" tone="accent" caps numberOfLines={1} style={styles.headerToday}>
-          Today
-        </Text>
-      ) : null}
-    </>
+        {column.day}
+      </Text>
+    </View>
   );
 
   const name = headerLabel(column, weekday, isToday);
@@ -679,7 +633,7 @@ function ColumnHeader({ column, isToday, withLabel, colour, locale, onPress }: C
   // it invites the press and then answers it with silence.
   if (onPress === undefined) {
     return (
-      <View style={[styles.headerCell, leadingEdge(isToday, colour)]} accessibilityLabel={name}>
+      <View style={styles.headerCell} accessibilityLabel={name}>
         {content}
       </View>
     );
@@ -692,7 +646,6 @@ function ColumnHeader({ column, isToday, withLabel, colour, locale, onPress }: C
       onPress={onPress}
       style={({ pressed }) => [
         styles.headerCell,
-        leadingEdge(isToday, colour),
         pressed && { backgroundColor: colour.surfaceMuted },
       ]}
     >
@@ -701,63 +654,42 @@ function ColumnHeader({ column, isToday, withLabel, colour, locale, onPress }: C
   );
 }
 
-interface SlackCordProps {
-  slack: { startMinute: number; endMinute: number };
-  colour: Palette;
-}
-
-/**
- * The free time between two appointments, drawn as the member it is.
- *
- * This is the one idea the world is built on: a day is appointments held apart by the time
- * between them, so the gaps are structure rather than background. A calendar that draws only
- * what is booked has drawn the rods and left out what holds them up.
- *
- * It carries no reading of its own. Putting a duration on every gap is a different feature —
- * FR/D-4's true free time, which is a product surface with its own rules — and a board that
- * labels every empty stretch is a board nobody can scan.
- */
-function SlackCord({ slack, colour }: SlackCordProps) {
-  const top = slack.startMinute * MINUTE_HEIGHT;
-  const height = (slack.endMinute - slack.startMinute) * MINUTE_HEIGHT;
-  const ink = tint(colour.borderStrong, SLACK_ALPHA, colour);
-
-  return (
-    <View aria-hidden testID="slack-cord" style={[styles.slack, { top, height }]}>
-      <View style={[styles.slackNode, { backgroundColor: ink }]} />
-      <View style={[styles.slackLine, { backgroundColor: ink }]} />
-      <View style={[styles.slackNode, { backgroundColor: ink }]} />
-    </View>
-  );
-}
-
 interface EventBlockProps {
   placement: TimeGridPlacement;
   clock: Intl.DateTimeFormat;
-  colour: Palette;
-  /** A column too narrow for a title and a time range to both be readable. */
+  scheme: keyof typeof SCREEN;
+  /** It has ended: printed in grey at half strength, as the comp prints the day gone by. */
+  past: boolean;
+  /** A column too narrow for a title and its tasks to both be listed. */
   narrow: boolean;
-  /** One caption line at the OS font scale. */
+  /** One title line at the OS font scale. */
   lineHeight: number;
   onPress?: () => void;
 }
 
 /**
- * A block is a button when there is somewhere for it to lead.
+ * An event, printed as a screen: its calendar's ink as a flat tint and a halftone over it, with
+ * the ink solid along the top edge, all blended into the stock. Key-ink type on top. Two that
+ * clash are offset rather than shrunk side by side, so each keeps a readable width and the
+ * overlap overprints.
  *
- * The direct hit is handled here rather than by the column's geometry, because a touch that
- * actually landed on the drawn block is never ambiguous — it can only have meant this event.
- * The column's 44dp band exists for the touches that land *near* a block, which is where a
- * quarter-hour needs help.
- *
- * This is also what makes the grid reachable without a pointer: each block is its own labelled
- * button, so a screen reader and a keyboard get the events themselves rather than one large
- * region whose geometry they cannot see.
+ * A block is a button when there is somewhere for it to lead. The direct hit is handled here
+ * rather than by the column's geometry, because a touch that landed on the drawn block can only
+ * have meant this event; the column's band is for touches that land *near* a short one. Each
+ * block is its own labelled button, so a screen reader and a keyboard reach the events.
  */
-function EventBlock({ placement, clock, colour, narrow, lineHeight, onPress }: EventBlockProps) {
-  const { event, startMinute, endMinute, continuesBefore, continuesAfter } = placement;
+function EventBlock({
+  placement,
+  clock,
+  scheme,
+  past,
+  narrow,
+  lineHeight,
+  onPress,
+}: EventBlockProps) {
+  const { event, startMinute, endMinute, continuesBefore } = placement;
   const height = Math.max(MIN_BLOCK_HEIGHT, (endMinute - startMinute) * MINUTE_HEIGHT);
-  const width = 100 / placement.columnCount;
+  const { left, width } = clashGeometry(placement.column, placement.columnCount);
   const range = `${clock.format(new Date(event.startMs))} – ${clock.format(new Date(event.endMs))}`;
   const tasks = event.tasks ?? [];
   const layout = blockLayout(
@@ -765,6 +697,8 @@ function EventBlock({ placement, clock, colour, narrow, lineHeight, onPress }: E
     tasks.length,
     narrow,
   );
+  const drum = past ? inks[scheme].graphite : inkFor(event.colour, scheme);
+  const screen = SCREEN[scheme];
 
   return (
     <Pressable
@@ -777,40 +711,49 @@ function EventBlock({ placement, clock, colour, narrow, lineHeight, onPress }: E
         {
           top: startMinute * MINUTE_HEIGHT,
           height,
-          left: `${placement.column * width}%`,
+          left: `${left}%`,
           width: `${width}%`,
-          // Pressed deepens the same tint rather than introducing a colour: the block's identity
-          // is its calendar, and a press is that identity stated harder for a moment.
-          backgroundColor: tint(event.colour, pressed ? 0.3 : 0.16, colour),
+          opacity: past ? 0.5 : 1,
+          mixBlendMode: blend[scheme],
         },
-        // The event starts at its top edge, so that is where its calendar's colour is stated at
-        // full strength. A block clipped by midnight loses the edge and the radius, which is how
-        // a continuing event reads as continuing rather than as one that begins at 00:00.
-        continuesBefore ? styles.blockOpenTop : { borderTopWidth: 3, borderTopColor: event.colour },
-        continuesAfter && styles.blockOpenBottom,
+        // The event starts at its top edge, so that is where its ink is solid. A block clipped by
+        // midnight loses the edge, which is how a continuing event reads as continuing.
+        continuesBefore ? null : { borderTopWidth: BLOCK_EDGE, borderTopColor: drum },
+        // Pressed lays the screen a second time: the event's identity stated harder for a moment.
+        pressed && { backgroundColor: tint(drum, screen.flat) },
       ]}
     >
-      {/* A 43dp column fits about five characters, so on a seven-day week the title takes the
-          second line rather than spending it on a time range that truncates to "03:00…". The
-          range is on the block's accessible name either way, and the grid behind it is drawn on
-          the minute the event actually starts. */}
+      <View aria-hidden style={[styles.screen, { backgroundColor: tint(drum, screen.flat) }]} />
+      <View aria-hidden style={[styles.screen, halftone(drum), { opacity: screen.dots }]} />
       {layout.inline ? (
         // No line beyond the title (#497): its tasks are marked at the line's end, the title
         // giving way. A narrow column has room only for the square, which still says open or done.
         <View style={styles.blockTitleLine}>
-          <Text variant="caption" numberOfLines={1} style={styles.blockTitleShrinks}>
+          <Text
+            variant="caption"
+            numberOfLines={1}
+            ellipsizeMode="clip"
+            style={[styles.blockTitle, styles.clipped, styles.shrinks]}
+          >
             {event.title}
           </Text>
           <TaskCount tasks={tasks} markOnly={narrow} />
         </View>
       ) : (
-        <Text variant="caption" numberOfLines={layout.titleLines} style={styles.blockTitle}>
+        <Text
+          variant="caption"
+          numberOfLines={layout.titleLines}
+          ellipsizeMode="clip"
+          style={[styles.blockTitle, styles.clipped]}
+        >
           {event.title}
         </Text>
       )}
-      {layout.range ? (
-        <Text variant="caption" tone="muted" numeric numberOfLines={1}>
-          {range}
+      {/* The start, under the title, where the block is tall enough: the comp's `14:00`. The
+          whole range is on the block's accessible name. */}
+      {height > TIME_MIN_HEIGHT && (layout.range || layout.listed === 0) && !layout.inline ? (
+        <Text variant="caption" tone="muted" numeric numberOfLines={1} style={styles.blockTime}>
+          {clock.format(new Date(event.startMs))}
         </Text>
       ) : null}
       {/* The event's own tasks (#467): listed where the block has the lines, the rest counted,
@@ -820,13 +763,27 @@ function EventBlock({ placement, clock, colour, narrow, lineHeight, onPress }: E
         <TaskChip key={task.id} task={task} />
       ))}
       {layout.more > 0 ? (
-        <Text variant="caption" tone="muted" numeric numberOfLines={1}>
+        <Text variant="caption" tone="muted" numeric numberOfLines={1} style={styles.blockTime}>
           {`+${layout.more} more`}
         </Text>
       ) : null}
-      {layout.count ? <TaskCount tasks={tasks} /> : null}
+      {layout.count ? (
+        <View style={styles.blockCount}>
+          <TaskCount tasks={tasks} />
+        </View>
+      ) : null}
     </Pressable>
   );
+}
+
+/**
+ * Where a clashing event sits in its column, in percent of what the column gives its own events:
+ * each one offset by `CLASH_OFFSET` from the last and all as wide as the offsets leave.
+ */
+function clashGeometry(index: number, count: number): { left: number; width: number } {
+  if (count <= 1) return { left: 0, width: 100 };
+  const offset = Math.min(CLASH_OFFSET, (1 - CLASH_MIN_WIDTH) / (count - 1));
+  return { left: index * offset * 100, width: (1 - offset * (count - 1)) * 100 };
 }
 
 /** How a column is shared between the person's own events and the overlays' lanes (#470). */
@@ -874,27 +831,31 @@ interface TrackRodProps {
   placement: TimeGridPlacement;
   clock: Intl.DateTimeFormat;
   colour: Palette;
+  scheme: keyof typeof SCREEN;
   titled: boolean;
-  /** One caption line at the OS font scale. */
+  /** One title line at the OS font scale. */
   lineHeight: number;
   onPress?: () => void;
 }
 
 /**
- * One of an overlay's events, in its lane: the rod, and its title beside it where the lane is
- * wide enough (D-3, #470).
- *
- * **A rod, not a plate.** The person's own events are tinted plates with a 3dp top edge; a rod is
- * rounded at both ends and carries no tint, so mine and theirs differ in shape before they differ
- * in colour, and in greyscale too (NFR-6). The title sits on the bench beside it in caption ink,
- * never on the colour. A rod cut by midnight loses its rounding at the cut, as a block loses its
- * edge.
+ * One of an overlay's events, in its lane: a rod in the overlay's ink at half strength, and its
+ * title beside it where the lane is wide enough (D-3, #470). A run of lessons reads down the week
+ * as a broken rule, one dash per lesson.
  *
  * It is a button like a block, for the same reason: a touch on the drawn rod can only have meant
  * it, and a screen reader reaches each lesson by name — the overlay's, then the event's.
  */
-function TrackRod({ placement, clock, colour, titled, lineHeight, onPress }: TrackRodProps) {
-  const { event, startMinute, endMinute, continuesBefore, continuesAfter } = placement;
+function TrackRod({
+  placement,
+  clock,
+  colour,
+  scheme,
+  titled,
+  lineHeight,
+  onPress,
+}: TrackRodProps) {
+  const { event, startMinute, endMinute } = placement;
   const height = Math.max(MIN_ROD_HEIGHT, (endMinute - startMinute) * MINUTE_HEIGHT);
   const width = 100 / placement.columnCount;
   const range = `${clock.format(new Date(event.startMs))} – ${clock.format(new Date(event.endMs))}`;
@@ -910,22 +871,18 @@ function TrackRod({ placement, clock, colour, titled, lineHeight, onPress }: Tra
         styles.trackSlot,
         titled ? styles.trackSlotTitled : styles.trackSlotBare,
         {
-          top: startMinute * MINUTE_HEIGHT,
-          height,
+          top: startMinute * MINUTE_HEIGHT + 0.5,
+          height: height - 1,
           left: `${placement.column * width}%`,
           width: `${width}%`,
         },
-        // Pressed is a ground behind the rod, the column header's own press: the rod is already
-        // its colour at full strength and has nothing harder to say.
         pressed && { backgroundColor: colour.surfaceMuted },
       ]}
     >
       <View
         style={[
           styles.rod,
-          { backgroundColor: event.colour },
-          continuesBefore && styles.rodOpenTop,
-          continuesAfter && styles.rodOpenBottom,
+          { backgroundColor: inkFor(event.colour, scheme), mixBlendMode: blend[scheme] },
         ]}
       />
       {titled ? (
@@ -944,26 +901,22 @@ function TrackRod({ placement, clock, colour, titled, lineHeight, onPress }: Tra
 interface AllDayChipProps {
   event: GridEvent;
   colour: Palette;
+  scheme: keyof typeof SCREEN;
   onPress?: () => void;
 }
 
 /**
  * An all-day event in the band above the grid — **a button, like every other event on the board**.
  *
- * It was a plain `View`, so turning an event all-day moved it into the one place on the board it
- * could not be reached from: the block that opened the editor was gone and the chip that replaced
- * it took no touches, which made the All-day switch a one-way door out of the editor.
- *
- * The chip is the target and the cell around it is not — the reverse of the month view's rule
- * (`month-grid`'s cells open a day), because a cell here can hold several all-day events and
- * there is nothing else in the band for it to open. That costs the chip the 44dp floor: it is one
- * caption line, and growing it would push the grid a third of a screen down on any day carrying
- * two. It takes a comfortable 24dp instead and no `hitSlop`, since slop on stacked chips would
- * silently resolve between them — the ambiguity `time-grid-hit.ts` exists to *ask* about, in a
- * band with no room to ask.
+ * Printed as a strip of its ink at 30%, blended into the stock, with its title in heavy key ink.
+ * The chip is the target and the cell around it is not, because a cell can hold several all-day
+ * events and there is nothing else in the band for it to open. That costs the chip the touch
+ * floor: it is one line, and growing it would push the grid down on any day carrying two. It
+ * takes no `hitSlop` either, since slop on stacked chips would silently resolve between them.
  */
-function AllDayChip({ event, colour, onPress }: AllDayChipProps) {
+function AllDayChip({ event, colour, scheme, onPress }: AllDayChipProps) {
   const overlay = event.overlay;
+  const drum = inkFor(event.colour, scheme);
   const name = [event.title, 'all day', tagged(event.tags), tasksSpoken(event.tasks)]
     .filter(Boolean)
     .join(', ');
@@ -975,22 +928,28 @@ function AllDayChip({ event, colour, onPress }: AllDayChipProps) {
       onPress={onPress}
       style={({ pressed }) => [
         styles.allDayChip,
-        overlay === undefined
-          ? {
-              backgroundColor: tint(event.colour, pressed ? 0.3 : 0.16, colour),
-              borderLeftColor: event.colour,
-            }
-          : // An overlay's (#470): no tint and a hairline ring, with the overlay's rod in front —
-            // the track's own mark, so a holiday reads as somebody else's day, not a booking.
-            [
-              styles.allDayOverlay,
-              { borderColor: colour.border },
-              pressed && { backgroundColor: colour.surfaceMuted },
-            ],
+        pressed && { backgroundColor: colour.surfaceMuted },
       ]}
     >
-      {overlay === undefined ? null : <OverlayMark colour={event.colour} />}
-      <Text variant="caption" numberOfLines={1} style={styles.allDayTitle}>
+      {/* An overlay's (#470): no strip, the overlay's rod in front, so a holiday reads as
+          somebody else's day rather than a booking. */}
+      {overlay === undefined ? (
+        <View
+          aria-hidden
+          style={[
+            StyleSheet.absoluteFill,
+            { backgroundColor: tint(drum, 0.3), mixBlendMode: blend[scheme] },
+          ]}
+        />
+      ) : (
+        <OverlayMark colour={drum} />
+      )}
+      <Text
+        variant="caption"
+        numberOfLines={1}
+        ellipsizeMode="clip"
+        style={[styles.allDayTitle, styles.clipped]}
+      >
         {event.title}
       </Text>
       {/* One line, so an all-day event's tasks are only ever counted (#467). */}
@@ -1004,7 +963,7 @@ function AllDayChip({ event, colour, onPress }: AllDayChipProps) {
 /** What a block draws: how many lines its title takes, and which of its tasks it lists or counts. */
 export interface BlockLayout {
   titleLines: number;
-  /** The time range, under the title. */
+  /** The time, under the title. */
   range: boolean;
   /** How many of the event's tasks are listed, one line each, in order. */
   listed: number;
@@ -1017,16 +976,16 @@ export interface BlockLayout {
 }
 
 /**
- * What a block of `lines` caption lines draws (#467). The title always comes first.
+ * What a block of `lines` title lines draws (#467). The title always comes first.
  *
  * - **A narrow column** has no room for a task's title: the event's tasks are its open count, on
  *   the title's second line or under a two-line title.
- * - **A wide one lists them**, which matters more than the range — the grid behind the block
- *   already says when it is. The range comes back once every task is listed; tasks that do not
+ * - **A wide one lists them**, which matters more than the time — the grid behind the block
+ *   already says when it is. The time comes back once every task is listed; tasks that do not
  *   fit are counted on the last line, and a block with one line to spare counts them all.
  * - **A block with only the title's line**, narrow or wide, marks its tasks at that line's end
  *   (#497): a 30-minute event at a larger text size drew them nowhere at all.
- * - With no tasks, a block is what it was: the range under the title when there is a line for it,
+ * - With no tasks, a block is what it was: the time under the title when there is a line for it,
  *   or a two-line title in a narrow column.
  */
 export function blockLayout(lines: number, tasks: number, narrow: boolean): BlockLayout {
@@ -1064,14 +1023,9 @@ function blockLabel(placement: TimeGridPlacement, range: string): string {
 
 const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
-/**
- * A calendar colour at low opacity, so an event block carries its calendar's identity while its
- * text stays on the token foreground. Over either board any hue at these alphas leaves the label
- * far above the 4.5:1 NFR-6 floor, which a filled block in an arbitrary calendar colour could
- * not promise — and it keeps the only saturated red on the board the one that means *now*.
- */
-function tint(value: string, alpha: number, colour: Palette): string {
-  if (!HEX.test(value)) return colour.surfaceMuted;
+/** An ink at `alpha`, for a screen's flat tint. A colour that is not hex prints as grey. */
+function tint(value: string, alpha: number): string {
+  if (!HEX.test(value)) return `rgba(136, 137, 138, ${alpha})`;
   const hex = value.slice(1);
   const full = hex.length === 3 ? hex.replace(/./g, (char) => char + char) : hex;
   const int = Number.parseInt(full, 16);
@@ -1080,79 +1034,64 @@ function tint(value: string, alpha: number, colour: Palette): string {
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  headerRow: { flexDirection: 'row', borderBottomWidth: 2 },
-  headerCell: { flex: 1, minWidth: 0, alignItems: 'center', paddingVertical: spacing.xs },
-  // The collar is sized from the type it holds rather than fixed, so it stays a collar and not a
-  // clip when the OS font scale grows (PRODUCT.md commits to Dynamic Type).
-  collar: {
-    minWidth: typography.heading.lineHeight + spacing.sm,
-    paddingHorizontal: spacing.xs,
-    borderRadius: radius.pill,
-    alignItems: 'center',
-    // Held on every cell, transparent on all but today, so the date does not shift 2dp sideways
-    // on the one day of the month that is marked.
-    borderWidth: 2,
-    borderColor: 'transparent',
-  },
-
-  headerToday: { fontWeight: '700' },
+  headerRow: { flexDirection: 'row', paddingBottom: spacing.xs },
+  headerCell: { flex: 1, minWidth: 0 },
+  headerInner: { alignItems: 'center' },
+  headerPast: { opacity: 0.45 },
+  // The comps' day names: 10dp heavy caps over a 19dp date.
+  headerWeekday: { fontSize: 10, lineHeight: 12, fontWeight: '700', letterSpacing: 0.6 },
+  headerDate: { fontSize: 19, lineHeight: 22, letterSpacing: -0.5, marginTop: 2 },
   gutter: { width: GUTTER_WIDTH },
-  allDayRow: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth },
-  allDayGutter: { paddingVertical: spacing.xs, paddingRight: spacing.xs, alignItems: 'flex-end' },
-  allDayLabel: { textAlign: 'right' },
-  allDayCell: { flex: 1, minWidth: 0, padding: 2, gap: 2 },
+  allDayRow: { flexDirection: 'row', borderBottomWidth: 2 },
+  allDayRowFull: { paddingTop: spacing.xs, paddingBottom: 6 },
+  allDayCell: { flex: 1, minWidth: 0, paddingHorizontal: 2, gap: 2 },
   allDayChip: {
-    borderRadius: radius.sm,
-    borderLeftWidth: 1,
-    paddingHorizontal: spacing.xs,
-    minHeight: 24,
+    minHeight: 18,
+    paddingHorizontal: 3,
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
+    overflow: 'hidden',
   },
-  allDayTitle: { flexShrink: 1 },
-  allDayOverlay: { borderWidth: StyleSheet.hairlineWidth, paddingLeft: spacing.xs / 2 },
+  allDayTitle: { flexShrink: 1, fontSize: 9.5, lineHeight: 15, fontWeight: '800' },
   // The person's own events: the column less its lanes (#470).
-  own: { position: 'absolute', top: 0, bottom: 0, left: 0, pointerEvents: 'box-none' },
+  own: { position: 'absolute', top: 0, bottom: 0, pointerEvents: 'box-none' },
   lane: { position: 'absolute', top: 0, bottom: 0, pointerEvents: 'box-none' },
   // A rod's slot is its target and its ground when pressed; the rod is drawn inside it.
-  trackSlot: { position: 'absolute', flexDirection: 'row', borderRadius: radius.sm },
+  trackSlot: { position: 'absolute', flexDirection: 'row' },
   trackSlotBare: { justifyContent: 'center' },
   trackSlotTitled: { gap: spacing.xs, paddingLeft: 2 },
-  rod: { width: TRACK_ROD, borderRadius: radius.pill, alignSelf: 'stretch' },
-  rodOpenTop: { borderTopLeftRadius: 0, borderTopRightRadius: 0 },
-  rodOpenBottom: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
-  trackTitle: { flexShrink: 1 },
+  rod: { width: TRACK_ROD, alignSelf: 'stretch', opacity: 0.5 },
+  trackTitle: { flexShrink: 1, fontSize: 10.5, lineHeight: BLOCK_LINE, fontWeight: '700' },
   scrollContent: { flexGrow: 1 },
   body: { flexDirection: 'row' },
-  hourLabel: { position: 'absolute', right: spacing.xs },
-  nowLabel: { position: 'absolute', right: spacing.xs, paddingHorizontal: 2, fontWeight: '700' },
-  column: { flex: 1, minWidth: 0 },
-  hourLine: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
-  slack: {
+  hourLabel: { position: 'absolute', left: 4, fontSize: 10, lineHeight: 12, fontWeight: '700' },
+  nowPill: {
     position: 'absolute',
     left: 0,
-    right: 0,
+    width: NOW_PILL_WIDTH,
+    height: NOW_PILL_HEIGHT,
+    borderRadius: NOW_PILL_HEIGHT / 2,
     alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: 2,
+    justifyContent: 'center',
   },
-  slackNode: { width: SLACK_NODE, height: SLACK_NODE, borderRadius: SLACK_NODE / 2 },
-  slackLine: { flex: 1, width: 1 },
-  hourLineStrong: { height: 1 },
+  nowPillText: { fontSize: 9.5, lineHeight: 12, fontWeight: '800' },
+  column: { flex: 1, minWidth: 0 },
+  hourLine: { position: 'absolute', left: 0, right: 0, height: 1 },
   outsideDay: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  // No all-round border: the leading edge is the only rule an event owns, and boxing every
-  // block turned a booking day into a barcode.
   block: {
     position: 'absolute',
     overflow: 'hidden',
-    borderRadius: radius.sm,
-    paddingHorizontal: spacing.xs,
-    paddingVertical: 1,
+    paddingLeft: 4,
+    paddingRight: 3,
+    paddingTop: 3,
   },
-  blockOpenTop: { borderTopLeftRadius: 0, borderTopRightRadius: 0, borderTopWidth: 0 },
-  blockOpenBottom: { borderBottomLeftRadius: 0, borderBottomRightRadius: 0 },
-  blockTitle: { fontWeight: typography.label.fontWeight },
+  // A screen's two layers, drawn first so they sit behind the type.
+  screen: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  // The comps' event type: a 10.5dp heavy title over a 9.5dp time.
+  blockTitle: { fontSize: 10.5, lineHeight: BLOCK_LINE, fontWeight: '800', letterSpacing: -0.2 },
+  blockTime: { fontSize: 9.5, lineHeight: BLOCK_LINE, fontWeight: '600' },
+  blockCount: { marginTop: 2 },
   // The title and its tasks' mark on one line (#497): the mark at the end, the title giving way.
   blockTitleLine: {
     flexDirection: 'row',
@@ -1160,8 +1099,13 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     gap: 3,
   },
-  blockTitleShrinks: { fontWeight: typography.label.fontWeight, flexShrink: 1 },
-  nowRail: { position: 'absolute', left: 0, right: 0, flexDirection: 'row', alignItems: 'center' },
-  nowNode: { width: NODE, height: NODE, borderRadius: NODE / 2, marginLeft: -NODE / 2 },
-  nowLine: { flex: 1, height: 2 },
+  shrinks: { flexShrink: 1 },
+  // A title wider than its block is cut at the block's edge, as a print is trimmed, rather than
+  // broken mid-word or ellipsised: the comp's `Chemis` over `lab`. The web target takes the
+  // words whole; a phone breaks a word that cannot fit a line by itself.
+  clipped: Platform.select({
+    web: { overflowWrap: 'normal', wordBreak: 'normal' } as TextStyle,
+    default: {},
+  }),
+  nowLine: { position: 'absolute', left: 0, right: 0, height: NOW_LINE },
 });

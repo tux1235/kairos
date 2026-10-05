@@ -68,7 +68,7 @@ export function Segmented<T extends SegmentedValue>({
                 style={[
                   styles.pill,
                   {
-                    borderColor: colour.text,
+                    borderColor: selected ? colour.field : colour.outline,
                     backgroundColor: selected
                       ? pressed
                         ? colour.fieldPressed
@@ -79,7 +79,11 @@ export function Segmented<T extends SegmentedValue>({
                   },
                 ]}
               >
-                <Text variant="label" tone={selected ? 'onField' : 'default'} numberOfLines={1}>
+                <Text
+                  variant="label"
+                  style={{ color: selected ? colour.onField : colour.outlineInk }}
+                  numberOfLines={1}
+                >
                   {option.label}
                 </Text>
               </View>
