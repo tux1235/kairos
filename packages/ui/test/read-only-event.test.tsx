@@ -87,7 +87,7 @@ describe('an event Kairos may only read', () => {
     const props = open(timed());
 
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete event' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Cancel' })).toBeNull();
 
     // The last of them is the footer's; the first is the scrim, which was always there.
@@ -176,7 +176,7 @@ describe('an event Kairos may write', () => {
 
     expect(screen.getByText('Edit event')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Delete' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Delete event' })).toBeTruthy();
     expect(screen.getByLabelText('Title')).toHaveProperty('value', 'Team offsite');
     expect(screen.queryByText(/^Kairos can only read/)).toBeNull();
   });

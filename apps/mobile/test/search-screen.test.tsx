@@ -211,7 +211,7 @@ describe('editing from a result', () => {
 
     queryFor('coffee');
     fireEvent.click(screen.getByRole('button', { name: /^Coffee with Ana/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete event' }));
 
     // The store is the shell's, so the row is gone here — and would be gone on the board, which
     // is the failure the provider exists to prevent and the one no single-screen test can see.

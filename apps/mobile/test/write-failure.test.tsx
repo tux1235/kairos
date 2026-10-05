@@ -183,7 +183,7 @@ describe('a write that did not land (NFR-9)', () => {
     await screen.findByText(CALENDAR_FAILED);
 
     fireEvent.click(screen.getByRole('button', { name: /^Dentist/ }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Delete' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete event' }));
     fixStorage();
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
 

@@ -5,13 +5,15 @@ import type { ReactNode } from 'react';
 import { parseEventText } from '@kairos/core';
 import { Button, Chevron } from '../components/Button';
 import { Field } from '../components/Field';
+import { Icon } from '../components/Icon';
+import type { IconName } from '../components/Icon';
 import { Notice } from '../components/Notice';
 import { Sheet } from '../components/Sheet';
 import { Switch } from '../components/Switch';
 import { TextField } from '../components/TextField';
 import { Text } from '../components/Text';
-import { useColour } from '../theme';
-import { calendarColourName, MIN_TARGET, radius, spacing } from '../tokens';
+import { useColour, useTheme } from '../theme';
+import { blend, calendarColourName, inkFor, inks, MIN_TARGET, radius, spacing } from '../tokens';
 import { AlertList } from './AlertList';
 import { CalendarChoiceList } from './CalendarChoiceList';
 import { CALENDAR_COLOUR, EventColourList } from './EventColourList';
@@ -429,9 +431,6 @@ export function EventEditor({
   // days landing at the start of the working day; a timed one, minutes and hours before it.
   const offsets = alertOffsets(draft.allDay, workingStartHour);
   const alertReading = { allDay: draft.allDay, locale };
-  const endValue =
-    clock.format(new Date(draft.endMs)) +
-    (endsOnAnotherDay ? ' (' + dayOnly.format(new Date(draft.endMs)) + ')' : '');
   const close = () => setOpen(null);
   const toggle = (row: OpenRow) => setOpen(showing === row ? null : row);
   /** A single choice is made in one press, so the list that offered it goes (#350). */
@@ -474,85 +473,76 @@ export function EventEditor({
       : calendarValue;
 
   if (readOnly) {
-    // **Ink, not the cord.** On the editor a reading is drawn in `accent` because it is the
-    // control that changes it; here nothing changes, and a blue value would be a promise the
-    // sheet then breaks. The rows keep their labels, order and rules, so it is still the same
-    // sheet — only the invitations are gone. What is empty is left out rather than drawn as a
-    // prompt ("Add a place") nobody can act on.
+    // The same sheet with every control taken out: a record of the event, not an invitation to
+    // change it. What is empty is left out rather than drawn as a prompt nobody can act on.
     const readable = chosenCalendar?.name ?? calendarName;
     return (
       <Sheet
         visible
+        tall
         title="Event"
+        header={
+          <View style={styles.bar}>
+            <View />
+            <Button label="Close" variant="quiet" onPress={onDismiss} />
+          </View>
+        }
         onDismiss={onDismiss}
         bottomInset={bottomInset}
         topInset={topInset}
         notice={
           // Quiet and with no action: nothing failed, and there is nowhere in Kairos to take it.
-          // It goes ahead of the clash strip, because an overlap is advice about moving an event
-          // this sheet cannot move.
           <Notice
             message={`Kairos can only read ${readable ?? "this event's calendar"}, so this event can't be changed here.`}
           />
         }
-        footer={<Button label="Close" variant="quiet" onPress={onDismiss} />}
       >
-        <Field label="Title">
-          <Reading name="Title" value={draft.title || 'Untitled'} variant="heading" />
-        </Field>
-        <Field label="Day" last={draft.allDay}>
-          <Reading name={PICKER_NAME.day} value={dayLabel.format(new Date(draft.startMs))} />
-        </Field>
-        {draft.allDay ? null : (
-          <>
-            <Field label="Starts">
-              <Reading name={PICKER_NAME.start} value={clock.format(new Date(draft.startMs))} />
-            </Field>
-            <Field label="Ends" last>
-              <Reading name={PICKER_NAME.end} value={endValue} />
-            </Field>
-          </>
-        )}
-        <View style={[styles.group, { borderTopColor: colour.border }]}>
-          <Field label="Repeat">
-            <Reading name={PICKER_NAME.repeat} value={repeatValue} />
-          </Field>
-          <Field label="Alerts" last>
-            <Reading
-              name={PICKER_NAME.alerts}
-              value={summariseAlerts(draft.alerts, alertReading, canAlarm && draft.alarm)}
-              spokenValue={describeAlerts(draft.alerts, alertReading, canAlarm && draft.alarm)}
+        <Text
+          variant="title"
+          accessibilityLabel={'Title, ' + (draft.title || 'Untitled')}
+          style={styles.titleRead}
+        >
+          {draft.title || 'Untitled'}
+        </Text>
+        <CalendarLine
+          name={readable}
+          swatch={chosenCalendar?.colour ?? calendarColour}
+          place={draft.location}
+        />
+        <TimeBlock
+          day={dayLabel.format(new Date(draft.startMs))}
+          allDay={draft.allDay}
+          start={clock.format(new Date(draft.startMs))}
+          end={clock.format(new Date(draft.endMs))}
+          endDay={endsOnAnotherDay ? dayOnly.format(new Date(draft.endMs)) : undefined}
+        />
+        <View style={[styles.tiles, { borderBottomColor: colour.border }]}>
+          <Tile icon="repeat" title="Repeat" name={PICKER_NAME.repeat} value={repeatValue} />
+          <Tile
+            icon="bell"
+            title="Alerts"
+            name={PICKER_NAME.alerts}
+            value={summariseAlerts(draft.alerts, alertReading, canAlarm && draft.alarm)}
+            spokenValue={describeAlerts(draft.alerts, alertReading, canAlarm && draft.alarm)}
+            right
+          />
+          {draft.location === '' ? null : (
+            <Tile icon="pin" title="Where" name="Location" value={draft.location} />
+          )}
+          {draft.notes === '' ? null : (
+            <Tile
+              icon="note"
+              title="Notes"
+              name="Notes"
+              value={draft.notes}
+              quiet
+              right={draft.location !== ''}
             />
-          </Field>
+          )}
         </View>
-        {draft.location === '' && draft.notes === '' ? null : (
-          <View style={[styles.group, { borderTopColor: colour.border }]}>
-            {draft.location === '' ? null : (
-              <Field label="Location" last={draft.notes === ''}>
-                <Reading name="Location" value={draft.location} />
-              </Field>
-            )}
-            {draft.notes === '' ? null : (
-              <Field label="Notes" last>
-                <Reading name="Notes" value={draft.notes} />
-              </Field>
-            )}
-          </View>
-        )}
-        {readable === undefined ? null : (
-          <View style={[styles.group, { borderTopColor: colour.border }]}>
-            <Field label="Calendar" last>
-              <Reading
-                name={PICKER_NAME.calendar}
-                value={readable}
-                swatch={chosenCalendar?.colour ?? calendarColour}
-              />
-            </Field>
-          </View>
-        )}
         {draft.allDay ? (
           <Text variant="caption" tone="muted" style={styles.note}>
-            All-day events sit in the band above the grid for the whole of {' '}
+            All-day events sit in the band above the grid for the whole of{' '}
             {dayLabel.format(new Date(draft.startMs))}.
           </Text>
         ) : null}
@@ -667,11 +657,31 @@ export function EventEditor({
   /** What this event overlaps, as the strip says it (`clashes.ts`). `null` for nothing. */
   const clash = describeClashes(clashes, { timeZone, locale });
 
+  /** All-day on or off. The alerts move with it, to the nearest offset the new kind offers. */
+  const setAllDayTo = (allDay: boolean) => {
+    // An alert is measured against a start that has just become local midnight, so `30` would
+    // stop meaning "half an hour before the meeting" and start meaning 23:30 the night before.
+    const moved = setAllDay(draft, allDay, timeZone);
+    onChange({
+      ...moved,
+      alerts: realignAlerts(moved.alerts, alertOffsets(allDay, workingStartHour)),
+    });
+  };
+  const doneTasks = (tasks ?? []).filter((task) => task.done).length;
+
   return (
     <Sheet
       visible
+      tall
       title={
         draft.id === null ? 'New event' : editingSeries ? 'Edit repeating event' : 'Edit event'
+      }
+      // The editor comp's bar: the way out in the second ink, Save as the one solid plate.
+      header={
+        <View style={styles.bar}>
+          <Button label="Cancel" variant="plain" onPress={onDismiss} />
+          <Button label="Save" onPress={() => commit('save', saveScopes, onSave)} />
+        </View>
       }
       onDismiss={onDismiss}
       bottomInset={bottomInset}
@@ -688,9 +698,8 @@ export function EventEditor({
               </Text>
             ) : null}
             {showing === 'delete' && (deleteScopes ?? []).length <= 1 ? (
-              // One answer, so the question is only "are you sure". It is asked the way a
-              // repeating event's is — a ruled row in `danger` ink that is the press itself, its
-              // words the action — rather than a second red pill stacked over the footer's Delete.
+              // One answer, so the question is only "are you sure": a ruled row in `danger` ink
+              // that is the press itself, rather than a second red pill over the sheet's Delete.
               <ScopeList
                 label={SCOPE_QUESTION.delete}
                 scopes={['all']}
@@ -742,31 +751,21 @@ export function EventEditor({
         )
       }
       notice={
-        // The undo goes first while it lives. It is the one of the two with a deadline — it
-        // lasts exactly as long as the parse is the last thing that happened — and the
-        // permission strip is a standing state that is still there on the next render.
+        // The undo goes first while it lives: it lasts exactly as long as the parse is the last
+        // thing that happened. Then the clash, which is about the edit in hand and changes with
+        // every spin of a wheel. Then the permission, a standing fact about the phone.
         showUndo ? (
           <Notice
             message="Title read as a sentence."
             action={{ label: 'Undo', onPress: undoParse }}
           />
         ) : clash !== null ? (
-          // Quiet, and with no action: an overlap is often deliberate — two things really are
-          // booked at once — so nothing failed and there is nothing to undo. The way out of it is
-          // the Starts and Ends rows directly above, which is why a Retry or a Dismiss here would
-          // be a control that cannot say what it would do.
-          //
-          // It speaks **after** the undo and **before** the permission strip. The undo is the one
-          // with a deadline. The clash is about the edit in hand and changes with every spin of a
-          // wheel; the permission is a standing fact about the phone, still true on the next
-          // render and on the next event.
+          // Quiet, and with no action: an overlap is often deliberate, and the way out of it is
+          // the times directly above.
           <Notice message={clash.message} spoken={clash.spoken} />
         ) : undeliverable ? (
-          // Quiet, not `danger`: nothing has failed and nothing is lost. The alerts are set, they
-          // are stored on the event, and they will be delivered the day the phone is willing —
-          // which is what the second sentence is for, the same way the refused-connection strip
-          // says its changes are kept. Red here would teach the reader to read the ink as alarm
-          // and then be wrong about their own setting.
+          // Quiet, not `danger`: nothing has failed and nothing is lost. The alerts are kept and
+          // will be delivered the day the phone is willing.
           <Notice
             message="This phone won't deliver alerts for Kairos. The ones you set here are kept."
             action={
@@ -777,353 +776,616 @@ export function EventEditor({
           />
         ) : undefined
       }
-      footer={
-        <>
-          {onDelete === undefined ? null : (
-            <View style={styles.deleteSlot}>
-              <Button
-                label="Delete"
-                variant="danger"
-                // Held while the plane asks: pressing it again would only ask again, and the
-                // answer is the plane's own row.
-                disabled={showing === 'delete'}
-                onPress={() => commit('delete', deleteScopes, onDelete)}
-              />
-            </View>
-          )}
-          <Button label="Cancel" variant="quiet" onPress={onDismiss} />
-          <Button label="Save" onPress={() => commit('save', saveScopes, onSave)} />
-        </>
-      }
     >
-      <Field label="Title">
-        <TextField
-          label="Title"
-          value={draft.title}
-          onChange={(title) => onChange({ ...draft, title })}
-          onCommit={commitTitle}
-          placeholder="Untitled"
+      {/* The title is the sheet's heading, typed straight onto the paper (FR-12 reads it as a
+          sentence when it is committed). */}
+      <TextField
+        label="Title"
+        value={draft.title}
+        onChange={(title) => onChange({ ...draft, title })}
+        onCommit={commitTitle}
+        placeholder="Untitled"
+        appearance="title"
+      />
+
+      {/* Which calendar it is in and where, on one line under the title. It opens the calendar
+          list when there is more than one to choose between (#236, #250). */}
+      <View ref={(node) => void (rows.current.calendar = node)}>
+        <CalendarLine
+          name={calendars.length > 0 || calendarName !== undefined ? calendarValue : undefined}
+          spokenName={calendarSpoken}
+          // The event's own ink where there is no calendar to take it from (a device's own).
+          swatch={chosenCalendar?.colour ?? calendarColour ?? draft.colour}
+          place={draft.location}
+          open={showing === 'calendar'}
+          onPress={calendars.length > 0 ? () => toggle('calendar') : undefined}
         />
-      </Field>
-
-      <Field label="All-day">
-        <Switch
-          label="All-day"
-          value={draft.allDay}
-          // The alerts move with the switch. They are measured against a start that has just
-          // become local midnight, so `30` would stop meaning "half an hour before the meeting"
-          // and start meaning 23:30 the night before. `realignAlerts` puts each on the nearest
-          // offset the new kind offers instead — a change the row shows rather than swallows.
-          onChange={(allDay) => {
-            const moved = setAllDay(draft, allDay, timeZone);
-            onChange({
-              ...moved,
-              alerts: realignAlerts(moved.alerts, alertOffsets(allDay, workingStartHour)),
-            });
-          }}
-        />
-      </Field>
-
-      <Field label="Day">
-        <Disclosure
-          name={PICKER_NAME.day}
-          value={dayLabel.format(new Date(draft.startMs))}
-          open={showing === 'day'}
-          onPress={() => toggle('day')}
-        />
-      </Field>
-
-      {draft.allDay ? null : (
-        <>
-          <Field label="Starts">
-            <Disclosure
-              name={PICKER_NAME.start}
-              value={clock.format(new Date(draft.startMs))}
-              open={showing === 'start'}
-              onPress={() => toggle('start')}
-            />
-          </Field>
-
-          <Field label="Ends">
-            <Disclosure
-              name={PICKER_NAME.end}
-              value={endValue}
-              open={showing === 'end'}
-              onPress={() => toggle('end')}
-            />
-          </Field>
-        </>
-      )}
-
-      {/* **Repeat follows the times and comes before the alerts** (FR-5): it answers "which days",
-          which is the last thing to know about *when* the event is, and every alert below is laid
-          down once per occurrence it produces. Its choices open under it (#350) — five rows would
-          be a segmented control too narrow for "Monthly" in tracked caps, and a sixth, `Custom`,
-          has to be able to appear. */}
-      <View ref={(node) => void (rows.current.repeat = node)}>
-        <Field
-          label="Repeat"
-          below={
-            showing === 'repeat' ? (
-              <RepeatList
-                label={PICKER_NAME.repeat}
-                value={draft.rrule}
-                onChange={(rrule) => choose({ ...draft, rrule })}
-                startMs={draft.startMs}
-                reading={repeatReading}
-              />
-            ) : undefined
-          }
-        >
-          <Disclosure
-            name={PICKER_NAME.repeat}
-            value={repeatValue}
-            open={showing === 'repeat'}
-            onPress={() => toggle('repeat')}
+        {showing === 'calendar' ? (
+          <CalendarChoiceList
+            label={PICKER_NAME.calendar}
+            calendars={calendars}
+            value={shownCalendarId}
+            onChange={(calendarId) => choose({ ...draft, calendarId })}
           />
-        </Field>
+        ) : null}
       </View>
 
-      {/* Alerts close the timing group, because an alert is a time — the last question this
-          half of the form asks, and the one that depends on every answer above it. */}
-      <View ref={(node) => void (rows.current.alerts = node)}>
-        <Field
-          label="Alerts"
-          last
-          below={
-            showing === 'alerts' ? (
-              <>
-                <AlertList
-                  label={PICKER_NAME.alerts}
-                  offsets={offsets}
-                  value={draft.alerts}
-                  onChange={(alerts) => changeTelling({ ...draft, alerts })}
-                  allDay={draft.allDay}
-                  locale={locale}
-                />
+      <TimeBlock
+        day={dayLabel.format(new Date(draft.startMs))}
+        allDay={draft.allDay}
+        start={clock.format(new Date(draft.startMs))}
+        end={clock.format(new Date(draft.endMs))}
+        endDay={endsOnAnotherDay ? dayOnly.format(new Date(draft.endMs)) : undefined}
+        open={showing}
+        onDay={() => toggle('day')}
+        onStart={() => toggle('start')}
+        onEnd={() => toggle('end')}
+        onAllDay={setAllDayTo}
+      />
 
-                {/* **Below the list rather than in it, because it is not one of the offsets.**
-                    Every row inside that group is a time this event may be announced at, and
-                    they compose — two of them is two alerts. The alarm is a property of the
-                    whole set and composes with nothing, so a row of its own inside the group
-                    would claim to be a ninth alert.
-
-                    A `Switch` in a `Field` rather than a tick row, for the same reason: this
-                    world already has one shape for "a boolean property of the event being
-                    edited", and it is the All-day row above. A checkbox here would be a second
-                    vocabulary for the idea the switch already carries.
-
-                    **Absent where the platform cannot sound an alarm** (`canAlarm`), which is
-                    everywhere but Android today. Offering the switch and then not honouring it
-                    was the honest-but-worse option: it asked the reader to learn a limitation
-                    from a settings row rather than simply not promising anything. */}
-                {canAlarm ? (
-                  <Field label="Alarm" last>
-                    <Switch
-                      label="Alarm"
-                      value={draft.alarm}
-                      onChange={(alarm) => changeTelling({ ...draft, alarm })}
-                    />
-                  </Field>
-                ) : null}
-              </>
-            ) : undefined
-          }
-        >
-          <Disclosure
-            name={PICKER_NAME.alerts}
-            value={summariseAlerts(draft.alerts, alertReading, canAlarm && draft.alarm)}
-            spokenValue={describeAlerts(draft.alerts, alertReading, canAlarm && draft.alarm)}
-            open={showing === 'alerts'}
-            onPress={() => toggle('alerts')}
-          />
-        </Field>
-      </View>
-
-      <View style={[styles.group, { borderTopColor: colour.border }]}>
-        <Field label="Location">
+      {/* Repeat and Alerts are the two times still to know about *when*; Where and Notes say what
+          happens there. Their choices open under the tiles (#350). */}
+      <View
+        ref={(node) => {
+          rows.current.repeat = node;
+          rows.current.alerts = node;
+        }}
+        style={[styles.tiles, { borderBottomColor: colour.border }]}
+      >
+        <Tile
+          icon="repeat"
+          title="Repeat"
+          name={PICKER_NAME.repeat}
+          value={repeatValue}
+          open={showing === 'repeat'}
+          onPress={() => toggle('repeat')}
+        />
+        <Tile
+          icon="bell"
+          title="Alerts"
+          name={PICKER_NAME.alerts}
+          value={summariseAlerts(draft.alerts, alertReading, canAlarm && draft.alarm)}
+          spokenValue={describeAlerts(draft.alerts, alertReading, canAlarm && draft.alarm)}
+          right
+          open={showing === 'alerts'}
+          onPress={() => toggle('alerts')}
+        />
+        <Tile icon="pin" title="Where">
           <TextField
             label="Location"
             value={draft.location}
             onChange={(location) => onChange({ ...draft, location })}
             placeholder="Add a place"
+            appearance="flat"
           />
-        </Field>
-
-        <Field label="Notes" last>
+        </Tile>
+        <Tile icon="note" title="Notes" right>
           <TextField
             label="Notes"
             value={draft.notes}
             onChange={(notes) => onChange({ ...draft, notes })}
             placeholder="Add notes"
             multiline
+            appearance="note"
           />
-        </Field>
+        </Tile>
       </View>
-
-      {/* **What has to be done for it follows what happens there** (#467, ADR-022): a group of
-          its own, open rather than behind a reading, because a task is something written and
-          read, not a value picked from a list. A repeating event's tasks are the occurrence's
-          own, which the line under the list says, so "Bring lab coat" is not mistaken for every
-          week's. */}
-      {onTasksChange === undefined ? null : (
-        <View style={[styles.group, { borderTopColor: colour.border }]}>
-          <Field label="Tasks" last>
-            <View style={styles.tasks}>
-              <EventTaskList
-                value={tasks ?? []}
-                onChange={onTasksChange}
-                note={
-                  draft.rrule === null
-                    ? undefined
-                    : `For ${dayLabel.format(new Date(draft.startMs))} only, not every time it repeats.`
-                }
-              />
-            </View>
-          </Field>
-        </View>
-      )}
-
-      {/* **Who is coming follows what happens there** (FR-8, #308): a group of its own, because it
-          answers neither "when" nor "what kind of thing" — and it sits above the filed-as group
-          because the calendar row there is what decides whether it is offered at all. Absent
-          where nobody would send the invitation (`canInvite`). */}
-      {canInvite ? (
-        <View style={[styles.group, { borderTopColor: colour.border }]}>
-          <View ref={(node) => void (rows.current.invitees = node)}>
-            <Field
-              label="Invitees"
-              last
-              below={
-                showing === 'invitees' ? (
-                  <InviteeList
-                    label={PICKER_NAME.invitees}
-                    value={draft.invitees}
-                    known={knownInvitees}
-                    onChange={(invitees) => onChange({ ...draft, invitees })}
-                  />
-                ) : undefined
-              }
-            >
-              <Disclosure
-                name={PICKER_NAME.invitees}
-                value={summariseInvitees(draft.invitees)}
-                spokenValue={describeInvitees(draft.invitees)}
-                open={showing === 'invitees'}
-                onPress={() => toggle('invitees')}
+      {showing === 'repeat' ? (
+        <RepeatList
+          label={PICKER_NAME.repeat}
+          value={draft.rrule}
+          onChange={(rrule) => choose({ ...draft, rrule })}
+          startMs={draft.startMs}
+          reading={repeatReading}
+        />
+      ) : showing === 'alerts' ? (
+        <>
+          <AlertList
+            label={PICKER_NAME.alerts}
+            offsets={offsets}
+            value={draft.alerts}
+            onChange={(alerts) => changeTelling({ ...draft, alerts })}
+            allDay={draft.allDay}
+            locale={locale}
+          />
+          {/* Below the list rather than in it, because it is not one of the offsets: the alarm is
+              a property of the whole set. Absent where the platform cannot sound one. */}
+          {canAlarm ? (
+            <Field label="Alarm" last>
+              <Switch
+                label="Alarm"
+                value={draft.alarm}
+                onChange={(alarm) => changeTelling({ ...draft, alarm })}
               />
             </Field>
-          </View>
+          ) : null}
+        </>
+      ) : null}
+
+      {/* What has to be done for it (#467, ADR-022). A repeating event's tasks are the
+          occurrence's own, which the line under the list says. */}
+      {onTasksChange === undefined ? null : (
+        <Section
+          title="Tasks"
+          aside={
+            (tasks ?? []).length === 0 ? undefined : `${doneTasks} of ${(tasks ?? []).length} done`
+          }
+        >
+          <EventTaskList
+            value={tasks ?? []}
+            onChange={onTasksChange}
+            note={
+              draft.rrule === null
+                ? undefined
+                : `For ${dayLabel.format(new Date(draft.startMs))} only, not every time it repeats.`
+            }
+          />
+        </Section>
+      )}
+
+      {/* Who is coming (FR-8, #308). Absent where nobody would send the invitation. */}
+      {canInvite ? (
+        <View ref={(node) => void (rows.current.invitees = node)}>
+          <Section title="Invitees">
+            <Disclosure
+              name={PICKER_NAME.invitees}
+              value={summariseInvitees(draft.invitees)}
+              spokenValue={describeInvitees(draft.invitees)}
+              open={showing === 'invitees'}
+              onPress={() => toggle('invitees')}
+            />
+            {showing === 'invitees' ? (
+              <InviteeList
+                label={PICKER_NAME.invitees}
+                value={draft.invitees}
+                known={knownInvitees}
+                onChange={(invitees) => onChange({ ...draft, invitees })}
+              />
+            ) : null}
+          </Section>
         </View>
       ) : null}
 
-      {/* **What the event is filed as closes the form** (FR-13): a third group, because colour and
-          tags answer neither "when" nor "what happens there" but "what kind of thing is this" —
-          and the world separates by rule rather than by heading. Both open under their row like
-          Repeat and Alerts (#350). Absent where they cannot be kept (`canColourAndTag`). */}
-      {canColourAndTag || calendars.length > 0 ? (
-        <View style={[styles.group, { borderTopColor: colour.border }]}>
-          {/* **Above Colour, because Colour's zero defers to it.** `Calendar colour` is the
-              reading on the row below; naming the calendar immediately before it is what makes
-              that zero legible, rather than a colour whose owner is off screen. Absent when
-              there is nothing to choose between. */}
-          {calendars.length > 0 ? (
-            <View ref={(node) => void (rows.current.calendar = node)}>
-              <Field
-                label="Calendar"
-                last={!canColourAndTag}
-                below={
-                  showing === 'calendar' ? (
-                    <CalendarChoiceList
-                      label={PICKER_NAME.calendar}
-                      calendars={calendars}
-                      value={shownCalendarId}
-                      onChange={(calendarId) => choose({ ...draft, calendarId })}
-                    />
-                  ) : undefined
-                }
-              >
-                <Disclosure
-                  name={PICKER_NAME.calendar}
-                  value={calendarValue}
-                  spokenValue={calendarSpoken}
-                  swatch={
-                    chosenCalendar?.colour ??
-                    (calendarName === undefined ? undefined : calendarColour)
+      {/* What the event is filed as (FR-13): its own colour, then its tags as rubber stamps. */}
+      {canColourAndTag ? (
+        <>
+          <View ref={(node) => void (rows.current.colour = node)}>
+            <Section title="Colour">
+              <Disclosure
+                name={PICKER_NAME.colour}
+                value={colourValue}
+                swatch={draft.ownColour ?? zeroColour}
+                open={showing === 'colour'}
+                onPress={() => toggle('colour')}
+              />
+              {showing === 'colour' ? (
+                <EventColourList
+                  label={PICKER_NAME.colour}
+                  value={draft.ownColour}
+                  calendarColour={zeroColour}
+                  // The draft's `colour` is what the board draws, so it moves with the choice.
+                  onChange={(ownColour) =>
+                    choose({ ...draft, ownColour, colour: ownColour ?? zeroColour })
                   }
-                  open={showing === 'calendar'}
-                  onPress={() => toggle('calendar')}
                 />
-              </Field>
-            </View>
-          ) : null}
-
-          {canColourAndTag ? (
-            <>
-              <View ref={(node) => void (rows.current.colour = node)}>
-                <Field
-                  label="Colour"
-                  below={
-                    showing === 'colour' ? (
-                      <EventColourList
-                        label={PICKER_NAME.colour}
-                        value={draft.ownColour}
-                        calendarColour={zeroColour}
-                        // The draft's `colour` is what the board draws, so it moves with the
-                        // choice; the store is left nothing to work out about a calendar it may
-                        // not know.
-                        onChange={(ownColour) =>
-                          choose({ ...draft, ownColour, colour: ownColour ?? zeroColour })
-                        }
-                      />
-                    ) : undefined
-                  }
-                >
-                  <Disclosure
-                    name={PICKER_NAME.colour}
-                    value={colourValue}
-                    swatch={draft.ownColour ?? zeroColour}
-                    open={showing === 'colour'}
-                    onPress={() => toggle('colour')}
-                  />
-                </Field>
-              </View>
-
-              <View ref={(node) => void (rows.current.tags = node)}>
-                <Field
-                  label="Tags"
-                  last
-                  below={
-                    showing === 'tags' ? (
-                      <TagList
-                        label={PICKER_NAME.tags}
-                        value={draft.tags}
-                        known={knownTags}
-                        onChange={(tags) => onChange({ ...draft, tags })}
-                      />
-                    ) : undefined
-                  }
-                >
-                  <Disclosure
-                    name={PICKER_NAME.tags}
-                    value={tagsValue}
-                    open={showing === 'tags'}
-                    onPress={() => toggle('tags')}
-                  />
-                </Field>
-              </View>
-            </>
-          ) : null}
-        </View>
+              ) : null}
+            </Section>
+          </View>
+          <View ref={(node) => void (rows.current.tags = node)}>
+            <Section title="Tags">
+              <Stamps
+                tags={draft.tags}
+                open={showing === 'tags'}
+                onPress={() => toggle('tags')}
+                summary={tagsValue}
+              />
+              {showing === 'tags' ? (
+                <TagList
+                  label={PICKER_NAME.tags}
+                  value={draft.tags}
+                  known={knownTags}
+                  onChange={(tags) => onChange({ ...draft, tags })}
+                />
+              ) : null}
+            </Section>
+          </View>
+        </>
       ) : null}
 
       {draft.allDay ? (
         <Text variant="caption" tone="muted" style={styles.note}>
-          All-day events sit in the band above the grid for the whole of {'\u00A0'}
+          All-day events sit in the band above the grid for the whole of {' '}
           {dayLabel.format(new Date(draft.startMs))}.
         </Text>
       ) : null}
+
+      {/* At the foot, as the comp has it: a red outline, never a filled plate. Held while the
+          plane asks, because pressing it again would only ask again. */}
+      {onDelete === undefined ? null : (
+        <View style={styles.deleteSlot}>
+          <Button
+            label="Delete event"
+            leading="trash"
+            variant="danger"
+            disabled={showing === 'delete'}
+            onPress={() => commit('delete', deleteScopes, onDelete)}
+          />
+        </View>
+      )}
     </Sheet>
+  );
+}
+
+interface CalendarLineProps {
+  /** The calendar's name. Absent where there is none to name (a signed-out device's own). */
+  name?: string;
+  spokenName?: string;
+  swatch?: string;
+  place: string;
+  open?: boolean;
+  /** Opens the calendar list. Absent where there is nothing to choose between. */
+  onPress?: () => void;
+}
+
+/** The line under the title: the calendar's ink and name, and where (`● Personal · Room 14`). */
+function CalendarLine({
+  name,
+  spokenName,
+  swatch,
+  place,
+  open = false,
+  onPress,
+}: CalendarLineProps) {
+  const { colour, scheme } = useTheme();
+  const text = [name, place.trim()].filter(Boolean).join(' · ');
+  if (text === '' && onPress === undefined) return null;
+  const line = (
+    <>
+      {swatch === undefined ? null : (
+        <View
+          style={[
+            styles.calendarSwatch,
+            { backgroundColor: inkFor(swatch, scheme), mixBlendMode: blend[scheme] },
+          ]}
+        />
+      )}
+      <Text variant="label" tone="muted" numberOfLines={1} style={styles.calendarText}>
+        {text === '' ? 'Default' : text}
+      </Text>
+      {onPress === undefined ? null : (
+        <Chevron direction={open ? 'up' : 'down'} ink={colour.textMuted} />
+      )}
+    </>
+  );
+  if (onPress === undefined) {
+    return (
+      <View
+        accessible
+        accessibilityLabel={PICKER_NAME.calendar + ', ' + (name ?? text)}
+        style={styles.calendarLine}
+      >
+        {line}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={PICKER_NAME.calendar + ', ' + (spokenName ?? name ?? 'Default')}
+      hitSlop={SLOP}
+      accessibilityState={{ expanded: open }}
+      aria-expanded={open}
+      onPress={onPress}
+      style={({ pressed }) => [
+        styles.calendarLine,
+        pressed && { backgroundColor: colour.surfaceMuted },
+      ]}
+    >
+      {line}
+    </Pressable>
+  );
+}
+
+interface TimeBlockProps {
+  day: string;
+  allDay: boolean;
+  start: string;
+  end: string;
+  /** The day it ends on, when that is not the day it starts. */
+  endDay?: string;
+  /** Which picker is open, so its reading says so. Absent on a read-only event. */
+  open?: OpenRow;
+  onDay?: () => void;
+  onStart?: () => void;
+  onEnd?: () => void;
+  onAllDay?: (allDay: boolean) => void;
+}
+
+/**
+ * When, as the editor comp prints it: between two key rules, the day with the all-day switch
+ * opposite it, then the start and the end as large riso-blue figures with an arrow between. Each
+ * reading opens its wheel on the docked plane.
+ */
+function TimeBlock({
+  day,
+  allDay,
+  start,
+  end,
+  endDay,
+  open = null,
+  onDay,
+  onStart,
+  onEnd,
+  onAllDay,
+}: TimeBlockProps) {
+  const { colour, scheme } = useTheme();
+  const figure = [styles.figure, { color: inks[scheme].blue, mixBlendMode: blend[scheme] }];
+  return (
+    <View style={[styles.timeBlock, { borderColor: colour.borderStrong }]}>
+      <View style={styles.dayLine}>
+        <Reader name={PICKER_NAME.day} value={day} open={open === 'day'} onPress={onDay} slim>
+          <Text variant="body" numeric numberOfLines={1} style={styles.day}>
+            {day}
+          </Text>
+        </Reader>
+        {onAllDay === undefined ? (
+          allDay ? (
+            <Text variant="body" tone="muted" style={styles.allDay}>
+              All day
+            </Text>
+          ) : null
+        ) : (
+          <Pressable
+            accessibilityRole="switch"
+            accessibilityLabel="All-day"
+            accessibilityState={{ checked: allDay }}
+            aria-checked={allDay}
+            hitSlop={SLOP}
+            onPress={() => onAllDay(!allDay)}
+            style={styles.allDayTarget}
+          >
+            <Text variant="body" tone={allDay ? 'default' : 'muted'} style={styles.allDay}>
+              {allDay ? 'All-day on' : 'All-day off'}
+            </Text>
+          </Pressable>
+        )}
+      </View>
+      {allDay ? null : (
+        <View style={styles.times}>
+          <Reader name={PICKER_NAME.start} value={start} open={open === 'start'} onPress={onStart}>
+            <Text variant="caption" tone="faint" caps style={styles.key}>
+              Starts
+            </Text>
+            <Text numeric numberOfLines={1} style={figure}>
+              {start}
+            </Text>
+          </Reader>
+          <Text aria-hidden variant="title" tone="faint" style={styles.arrow}>
+            →
+          </Text>
+          <Reader
+            name={PICKER_NAME.end}
+            value={endDay === undefined ? end : `${end} (${endDay})`}
+            open={open === 'end'}
+            onPress={onEnd}
+          >
+            <Text variant="caption" tone="faint" caps style={styles.key}>
+              {endDay === undefined ? 'Ends' : `Ends ${endDay}`}
+            </Text>
+            <Text numeric numberOfLines={1} style={figure}>
+              {end}
+            </Text>
+          </Reader>
+        </View>
+      )}
+    </View>
+  );
+}
+
+interface ReaderProps {
+  /** A one-line reading drawn at its type's height, its target grown by slop instead. */
+  slim?: boolean;
+  name: string;
+  value: string;
+  open: boolean;
+  onPress?: () => void;
+  children: ReactNode;
+}
+
+/** A reading that opens its picker, or, on a read-only event, the reading alone. */
+function Reader({ name, value, open, onPress, children, slim = false }: ReaderProps) {
+  const colour = useColour();
+  if (onPress === undefined) {
+    return (
+      <View
+        accessible
+        accessibilityLabel={name + ', ' + value}
+        style={[styles.reader, slim && styles.slim]}
+      >
+        {children}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={name + ', ' + value}
+      accessibilityState={{ expanded: open }}
+      aria-expanded={open}
+      onPress={onPress}
+      hitSlop={slim ? SLOP : undefined}
+      style={({ pressed }) => [
+        styles.reader,
+        slim && styles.slim,
+        (pressed || open) && { backgroundColor: colour.surfaceMuted },
+      ]}
+    >
+      {children}
+    </Pressable>
+  );
+}
+
+interface TileProps {
+  icon: IconName;
+  /** The tile's key, set in small caps: `Repeat`. */
+  title: string;
+  /** For a reading: what it sets, to the ear (`Repeat`), and the reading itself. */
+  name?: string;
+  value?: string;
+  spokenValue?: string;
+  /** The notes' smaller, muted reading. */
+  quiet?: boolean;
+  open?: boolean;
+  onPress?: () => void;
+  /** A field typed straight into the tile, in place of a reading. */
+  children?: ReactNode;
+  /** The right-hand column: no rule at its far edge, only between the two. */
+  right?: boolean;
+}
+
+/** One of the editor comp's four tiles: a stroked mark and a key over the value. */
+function Tile({
+  icon,
+  title,
+  name,
+  value,
+  spokenValue,
+  quiet = false,
+  open = false,
+  onPress,
+  children,
+  right = false,
+}: TileProps) {
+  const colour = useColour();
+  const head = (
+    <View style={styles.tileKey}>
+      <Icon name={icon} ink={colour.textFaint} size={13} weight={2.2} />
+      <Text variant="caption" tone="faint" caps numberOfLines={1} style={styles.key}>
+        {title}
+      </Text>
+    </View>
+  );
+  const body =
+    children ??
+    (value === undefined ? null : (
+      <Text
+        variant="body"
+        tone={quiet ? 'muted' : 'default'}
+        numberOfLines={quiet ? 3 : 2}
+        style={quiet ? styles.tileQuiet : styles.tileValue}
+      >
+        {value}
+      </Text>
+    ));
+  const style = [
+    styles.tile,
+    right ? styles.tileRight : styles.tileLeft,
+    { borderBottomColor: colour.border, borderRightColor: colour.border },
+  ];
+  if (onPress === undefined) {
+    return (
+      <View
+        style={style}
+        accessible={children === undefined}
+        accessibilityLabel={
+          children === undefined ? `${name ?? title}, ${spokenValue ?? value}` : undefined
+        }
+      >
+        {head}
+        {body}
+      </View>
+    );
+  }
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${name ?? title}, ${spokenValue ?? value}`}
+      accessibilityState={{ expanded: open }}
+      aria-expanded={open}
+      onPress={onPress}
+      style={({ pressed }) => [
+        ...style,
+        (pressed || open) && { backgroundColor: colour.surfaceMuted },
+      ]}
+    >
+      {head}
+      {body}
+    </Pressable>
+  );
+}
+
+/** A group of the editor under its small-caps key, with a count at the far end (`1 of 3 done`). */
+function Section({
+  title,
+  aside,
+  children,
+}: {
+  title: string;
+  aside?: string;
+  children: ReactNode;
+}) {
+  return (
+    <View style={styles.section}>
+      <View style={styles.sectionHead}>
+        <Text variant="caption" tone="faint" caps numberOfLines={1} style={styles.key}>
+          {title}
+        </Text>
+        {aside === undefined ? null : (
+          <Text variant="caption" tone="faint" numeric numberOfLines={1} style={styles.key}>
+            {aside}
+          </Text>
+        )}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+interface StampsProps {
+  tags: readonly string[];
+  open: boolean;
+  onPress: () => void;
+  /** The reading to the ear: the tags joined, or `None`. */
+  summary: string;
+}
+
+/**
+ * The event's tags, as the comp prints them: each a rubber stamp, square-cornered and set down a
+ * degree or so off true, and a dashed one after them that opens the list to add or take one off.
+ */
+function Stamps({ tags, open, onPress, summary }: StampsProps) {
+  const colour = useColour();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={PICKER_NAME.tags + ', ' + summary}
+      accessibilityState={{ expanded: open }}
+      aria-expanded={open}
+      onPress={onPress}
+      style={styles.stamps}
+    >
+      {tags.map((tag, index) => (
+        <View
+          key={tag}
+          style={[
+            styles.stamp,
+            {
+              borderColor: colour.text,
+              transform: [{ rotate: index % 2 === 0 ? '-1.5deg' : '1deg' }],
+            },
+          ]}
+        >
+          <Text variant="label" numberOfLines={1} style={styles.stampText}>
+            {tag}
+          </Text>
+        </View>
+      ))}
+      <View style={[styles.stamp, styles.stampAdd, { borderColor: colour.textFaint }]}>
+        <Text variant="label" tone="faint" numberOfLines={1} style={styles.stampText}>
+          {tags.length === 0 ? '+ Add a tag' : '+'}
+        </Text>
+      </View>
+    </Pressable>
   );
 }
 
@@ -1236,50 +1498,76 @@ export function Disclosure({ name, value, spokenValue, swatch, open, onPress }: 
   );
 }
 
-interface ReadingProps {
-  /** What the value is, for the ear: `Start time`. The visible label is the row's. */
-  name: string;
-  value: string;
-  /** What is announced in place of `value`, as on `Disclosure`. */
-  spokenValue?: string;
-  swatch?: string;
-  variant?: 'body' | 'heading';
-}
-
 /**
- * A value on a read-only event (#327): `Disclosure`'s row with the control taken out.
- *
- * Drawn in ink rather than the cord, and with no role, because it does nothing. It keeps the
- * 44dp row so the record has the editor's rhythm, and it wraps rather than truncating: with no
- * picker to open, the row is the only place the whole value can be read (FR-4).
+ * What a slim reading adds to its drawn height to reach the touch floor: the comp sets the day
+ * line and the calendar line at their type's height, and the targets stay full size.
  */
-function Reading({ name, value, spokenValue, swatch, variant = 'body' }: ReadingProps) {
-  return (
-    <View
-      accessible
-      accessibilityLabel={name + ', ' + (spokenValue ?? value)}
-      style={[styles.disclosure, swatch === undefined ? null : styles.withSwatch]}
-    >
-      {swatch === undefined ? null : <View style={[styles.swatch, { backgroundColor: swatch }]} />}
-      <Text variant={variant} numeric={variant === 'body'} style={styles.reading}>
-        {value}
-      </Text>
-    </View>
-  );
-}
+const SLOP = { top: 10, bottom: 10, left: 0, right: 0 };
 
 /** Exported for the caller that opens a new draft and wants the same default the sheet assumes. */
 export { DEFAULT_DURATION_MINUTES };
 
 const styles = StyleSheet.create({
-  // A rule closes the timing group and opens the descriptive one: the two halves of the form
-  // answer different questions, and the world separates by rule rather than by heading.
-  group: { borderTopWidth: 1, marginTop: spacing.sm, paddingTop: spacing.sm },
-  // The whole width of the row is the target, and it clears 44dp on its own: a reading that has
-  // to be hit exactly is a reading nobody edits twice.
+  // The editor comp's bar: Cancel at the leading edge, Save at the trailing.
+  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  titleRead: { fontSize: 34, lineHeight: 40, letterSpacing: -1.4, paddingTop: spacing.sm },
+  calendarLine: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: 24,
+    marginTop: 6,
+    borderRadius: radius.sm,
+  },
+  calendarSwatch: { width: 14, height: 14, borderRadius: radius.pill },
+  calendarText: { flexShrink: 1, fontWeight: '700' },
+  // When: between two 2dp key rules.
+  timeBlock: {
+    marginTop: 14,
+    borderTopWidth: 2,
+    borderBottomWidth: 2,
+    paddingTop: 10,
+    paddingBottom: 12,
+  },
+  dayLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  day: { fontSize: 14, fontWeight: '700' },
+  allDay: { fontSize: 14, fontWeight: '600' },
+  allDayTarget: { minHeight: 24, justifyContent: 'center', paddingLeft: spacing.md },
+  slim: { minHeight: 24, flexGrow: 0, flexBasis: 'auto' },
+  times: { flexDirection: 'row', alignItems: 'flex-end', marginTop: 6 },
+  // The comp's 40dp figures, in riso blue.
+  figure: { fontSize: 40, lineHeight: 44, fontWeight: '800', letterSpacing: -2 },
+  arrow: { fontSize: 26, fontWeight: '600', paddingHorizontal: 10, paddingBottom: 6 },
+  // A key: what a value is, in the comp's 10.5dp heavy tracked caps.
+  key: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8 },
+  reader: { flex: 1, minHeight: MIN_TARGET, justifyContent: 'center', borderRadius: radius.sm },
+  tiles: { flexDirection: 'row', flexWrap: 'wrap', borderBottomWidth: 1 },
+  tile: { width: '50%', minHeight: 58, paddingVertical: 10, borderBottomWidth: 1, gap: 3 },
+  tileLeft: { paddingRight: 10, borderRightWidth: 1 },
+  tileRight: { paddingLeft: 12 },
+  tileKey: { flexDirection: 'row', alignItems: 'center', gap: 5 },
+  tileValue: { fontWeight: '700', lineHeight: 19 },
+  tileQuiet: { fontSize: 13, lineHeight: 16 },
+  section: { paddingTop: 12 },
+  sectionHead: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: spacing.xs,
+  },
+  stamps: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.sm,
+    minHeight: MIN_TARGET,
+    alignItems: 'center',
+  },
+  // A rubber stamp: square cut, a 1.6dp key outline.
+  stamp: { borderWidth: 1.6, borderRadius: radius.sm, paddingHorizontal: 10, paddingVertical: 4 },
+  stampAdd: { borderStyle: 'dashed' },
+  stampText: { fontSize: 12.5, fontWeight: '800' },
+  // The whole width of the row is the target, and it clears the floor on its own.
   disclosure: { flex: 1, minHeight: MIN_TARGET, justifyContent: 'center' },
-  // The sheet's own title row, with the way out of the plane at the far end of it: same
-  // horizontal rhythm, so the plane reads as part of the sheet rather than as something on it.
   planeHead: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1288,12 +1576,9 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
     paddingBottom: spacing.xs,
   },
-  // The title yields to the button rather than pushing it off: OS font scaling grows both, and
-  // `Done` is the one of the two that has to stay whole.
+  // The title yields to the button rather than pushing it off: `Done` has to stay whole.
   planeTitle: { flexShrink: 1 },
-  disclosureOpen: { fontWeight: '700' },
-  // The reading takes the row and yields to the chevron, which sits a step in from the far edge
-  // so its turned ink clears the sheet's margin.
+  disclosureOpen: { fontWeight: '800' },
   withChevron: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -1307,15 +1592,10 @@ const styles = StyleSheet.create({
     justifyContent: 'flex-start',
     gap: spacing.sm,
   },
-  // The size `EventColourList` draws the calendar's colour at: a line of body type, not a target.
   swatch: { width: 14, height: 14, borderRadius: radius.pill },
-  // Beside a swatch the row is a flex row, and a long calendar name wraps rather than running
-  // off the sheet.
   reading: { flexShrink: 1 },
-  deleteSlot: { marginRight: 'auto' },
+  deleteSlot: { marginTop: spacing.xl, marginBottom: spacing.md },
   note: { paddingTop: spacing.sm },
-  // The TASKS group's field and list take the row's whole width, under its label.
-  tasks: { flex: 1 },
   // Delete's sentence, between the plane's head and what it asks.
   planeNote: { paddingBottom: spacing.sm },
 });

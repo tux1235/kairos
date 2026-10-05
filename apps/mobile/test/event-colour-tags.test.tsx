@@ -182,6 +182,7 @@ describe('on an account’s calendar', () => {
       screen.getByLabelText('Calendar, Holidays').querySelectorAll<HTMLElement>('div'),
       (it) => it.style.backgroundColor,
     );
-    expect(drawn).toContain('rgb(139, 92, 246)');
+    // Printed in Violet's riso ink on the paper (#507), which is what the board draws it in too.
+    expect(drawn).toContain('rgb(118, 91, 167)');
   });
 });

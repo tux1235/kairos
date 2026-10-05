@@ -51,6 +51,13 @@ export interface TextFieldProps {
    * it, so a long value never runs underneath.
    */
   trailing?: ReactNode;
+  /**
+   * `boxed` (the default) outlines the field. `flat` prints it straight on the paper with a key
+   * rule under it while it is typed into: a value inside a tile or a list row, where the tile or
+   * row already says where it is. `title` is `flat` at the editor's 34dp heading size, `note` at its
+   * notes tile's 13dp in the second ink (#507).
+   */
+  appearance?: 'boxed' | 'flat' | 'title' | 'note';
 }
 
 /**
@@ -81,6 +88,7 @@ export function TextField({
   revealed = false,
   onCommit,
   trailing,
+  appearance = 'boxed',
 }: TextFieldProps) {
   const colour = useColour();
   const [focused, setFocused] = useState(false);
@@ -110,10 +118,20 @@ export function TextField({
       onSubmitEditing={onCommit}
       style={[
         styles.input,
-        multiline && styles.multiline,
+        multiline && appearance === 'boxed' && styles.multiline,
         NO_BROWSER_RING,
-        focused && (multiline ? styles.focusedMultiline : styles.focused),
-        { color: colour.text, borderColor: focused ? colour.text : colour.textMuted },
+        appearance === 'boxed' && focused && (multiline ? styles.focusedMultiline : styles.focused),
+        appearance === 'boxed'
+          ? { color: colour.text, borderColor: focused ? colour.text : colour.textMuted }
+          : [
+              styles.flat,
+              appearance === 'title' && styles.title,
+              appearance === 'note' && styles.note,
+              {
+                color: appearance === 'note' ? colour.textMuted : colour.text,
+                borderBottomColor: focused ? colour.text : 'transparent',
+              },
+            ],
         trailing !== undefined && styles.beforeTrailing,
       ]}
     />
@@ -171,6 +189,23 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md - 0.5,
     paddingVertical: spacing.sm - 1,
   },
+  // No box: a rule appears under it while it is typed into, and the padding the box needed goes.
+  flat: {
+    borderWidth: 0,
+    borderBottomWidth: 2,
+    borderRadius: 0,
+    paddingHorizontal: 0,
+    minHeight: 28,
+    fontWeight: 'normal',
+    fontFamily: fontFamilyFor('700', 15),
+  },
+  title: {
+    fontSize: 34,
+    lineHeight: 40,
+    letterSpacing: -1.4,
+    fontFamily: fontFamilyFor('800', 34),
+  },
+  note: { fontSize: 13, lineHeight: 16, minHeight: 28, fontFamily: fontFamilyFor('600', 13) },
   withTrailing: { flex: 1, flexDirection: 'row' },
   // After the focused padding, so the cord's extra dp never lets the text under the control.
   beforeTrailing: { paddingRight: MIN_TARGET },

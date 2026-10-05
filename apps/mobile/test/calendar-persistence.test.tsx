@@ -128,7 +128,7 @@ describe('across a relaunch', () => {
     seedDemoCalendar();
     await renderScreenReady(<CalendarScreen />, DESKTOP);
     press(/^Coffee with Ana/);
-    press('Delete');
+    press('Delete event');
 
     await relaunch();
 

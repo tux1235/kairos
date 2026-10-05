@@ -100,7 +100,9 @@ density and done tasks). Month, Agenda and Year have a masthead with Search, lay
 arrows on a row above the name (owner's choices, 2026-10-06). **3. Month: done** (dots,
 the task square, overlay bars, today ringed, the selected day solid and its list under the grid;
 a first press selects a day, a second opens it; the agenda shares the list's rows, with clashes
-and overlay summaries on the day head). **Next: 4. the editor**, 5. Tasks, 6. the screens the comps don't show, 7. `DESIGN.md` rewritten from the build, then new builds and a device pass. The owner is away:
+and overlay summaries on the day head). **4. The editor: done** (Cancel and Save bar, the title
+typed as a heading, calendar line, the ruled time block with large riso-blue times, the four tiles,
+task rows, tags as stamps, Delete at the foot; every behaviour kept). **Next: 5. Tasks**, 5. Tasks, 6. the screens the comps don't show, 7. `DESIGN.md` rewritten from the build, then new builds and a device pass. The owner is away:
 open choices take the recommended option and are listed on #507. Comps and their HTML are in
 `.impeccable/mocks/overprint/` (gitignored: also in the
 gallery). Colours nudged for AA are listed in ADR-024.
