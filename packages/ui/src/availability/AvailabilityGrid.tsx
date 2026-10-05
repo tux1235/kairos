@@ -301,12 +301,12 @@ export function AvailabilityGrid({ layout, busy, onChange, locale }: Availabilit
                       ]}
                     >
                       {ring === keyOf(column, rowIndex) ? (
-                        // Outside the cell, on the bench: the cord over a carbon plate would
-                        // fall under 3:1, and around it the ring is read against the ground.
+                        // Outside the cell, on the paper: key ink over a key-ink plate would be
+                        // lost, and around it the ring is read against the ground.
                         <View
                           aria-hidden
                           pointerEvents="none"
-                          style={[styles.ring, { borderColor: colour.accent }]}
+                          style={[styles.ring, { borderColor: colour.text }]}
                         />
                       ) : null}
                       {isBusy && !joinsAbove ? (

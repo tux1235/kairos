@@ -89,17 +89,18 @@ export function SearchView({
         style={[
           styles.header,
           {
-            backgroundColor: colour.surface,
+            backgroundColor: colour.background,
             borderBottomColor: colour.borderStrong,
             paddingTop: topInset + spacing.sm,
           },
         ]}
       >
         <View style={styles.nameRow}>
-          <Text variant="label" tone="muted" caps numberOfLines={1} style={styles.name}>
+          {/* A page one level down: its name at the editor's heading size, the way out beside it. */}
+          <Text variant="title" accessibilityRole="header" numberOfLines={1} style={styles.title}>
             Search
           </Text>
-          <Button label="Close" variant="quiet" onPress={onDismiss} />
+          <Button label="Close" variant="plain" onPress={onDismiss} />
         </View>
         <TextField
           label="Search"
@@ -166,10 +167,11 @@ function Group({ name, events, clock, dayLabel, onSelect }: GroupProps) {
   return (
     <View style={styles.group}>
       <View style={styles.groupHead}>
-        <Text variant="label" tone="muted" caps numberOfLines={1} style={styles.name}>
+        {/* The Tasks comp's group head: heavy, with its count faint beside it (#507). */}
+        <Text variant="title" numberOfLines={1} style={styles.groupName}>
           {name}
         </Text>
-        <Text variant="label" tone="muted" numeric>
+        <Text variant="label" tone="faint" numeric style={styles.count}>
           {String(events.length)}
         </Text>
       </View>
@@ -208,6 +210,9 @@ function Empty({ line, hint }: { line: string; hint: string }) {
 }
 
 const styles = StyleSheet.create({
+  title: { flex: 1, fontSize: 34, lineHeight: 40, letterSpacing: -1.4 },
+  groupName: { flexShrink: 1, fontSize: 21, letterSpacing: -0.6 },
+  count: { fontWeight: '800' },
   screen: { flex: 1 },
   // The band closes with the board header's own rod, so the two headers are the same object.
   header: { borderBottomWidth: 2, paddingHorizontal: spacing.md, paddingBottom: spacing.xs },
@@ -224,8 +229,8 @@ const styles = StyleSheet.create({
   // More space above a head than below it, so a head belongs to what follows it.
   groupHead: {
     flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    justifyContent: 'flex-start',
     gap: spacing.sm,
     paddingTop: spacing.lg,
     paddingBottom: spacing.xs,

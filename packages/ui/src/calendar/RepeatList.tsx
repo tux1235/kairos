@@ -3,7 +3,7 @@ import { ChoiceMark } from '../components/ChoiceMark';
 import { Text } from '../components/Text';
 import { WHEEL_ITEM_HEIGHT } from '../components/wheel-geometry';
 import { useColour } from '../theme';
-import { radius, spacing } from '../tokens';
+import { spacing } from '../tokens';
 import { REPEAT_PRESETS, describeRepeat, repeatOf, ruleFor } from './repeat';
 import type { Repeat, RepeatReading } from './repeat';
 
@@ -43,10 +43,7 @@ export function RepeatList({ label, value, onChange, startMs, reading }: RepeatL
 
   return (
     <>
-      <View
-        accessibilityRole="radiogroup"
-        style={[styles.group, { backgroundColor: colour.surface, borderColor: colour.border }]}
-      >
+      <View accessibilityRole="radiogroup" style={[styles.group, { borderColor: colour.border }]}>
         {rows.map((repeat, index) => {
           const chosen = repeat === held;
           const text = describeRepeat(repeat, startMs, reading);
@@ -87,7 +84,8 @@ export function RepeatList({ label, value, onChange, startMs, reading }: RepeatL
 }
 
 const styles = StyleSheet.create({
-  group: { borderWidth: 1, borderRadius: radius.sm, overflow: 'hidden' },
+  // Hairline rows straight on the paper, a rule above and below the set (#507): no plate.
+  group: { borderTopWidth: 1, borderBottomWidth: 1 },
   row: {
     minHeight: WHEEL_ITEM_HEIGHT,
     flexDirection: 'row',

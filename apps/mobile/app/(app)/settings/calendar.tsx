@@ -226,7 +226,7 @@ export default function CalendarSettings() {
               under the list (#236). Signed in only: a calendar is an account's row, and a
               signed-out phone has none to add to. */}
           <View style={styles.head}>
-            <Text variant="heading" accessibilityRole="header" style={styles.headTitle}>
+            <Text variant="title" accessibilityRole="header" style={styles.headTitle}>
               Calendars
             </Text>
             {signedIn ? (
@@ -320,5 +320,5 @@ const styles = StyleSheet.create({
     paddingTop: spacing.sm,
   },
   // The name yields; the + keeps its size at the end.
-  headTitle: { flex: 1 },
+  headTitle: { flex: 1, fontSize: 21, letterSpacing: -0.6 },
 });

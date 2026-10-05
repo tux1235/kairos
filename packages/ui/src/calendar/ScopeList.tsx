@@ -2,7 +2,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { WHEEL_ITEM_HEIGHT } from '../components/wheel-geometry';
 import { useColour } from '../theme';
-import { radius, spacing } from '../tokens';
+import { spacing } from '../tokens';
 
 /**
  * Which occurrences of a repeating event a save or a delete applies to (FR-5, #116).
@@ -48,7 +48,7 @@ export function ScopeList({ label, scopes, onChoose, destructive = false, names 
   const colour = useColour();
 
   return (
-    <View style={[styles.group, { backgroundColor: colour.surface, borderColor: colour.border }]}>
+    <View style={[styles.group, { borderColor: colour.border }]}>
       {scopes.map((scope, index) => (
         <Pressable
           key={scope}
@@ -71,6 +71,7 @@ export function ScopeList({ label, scopes, onChoose, destructive = false, names 
 }
 
 const styles = StyleSheet.create({
-  group: { borderWidth: 1, borderRadius: radius.sm, overflow: 'hidden' },
+  // Hairline rows straight on the paper, a rule above and below the set (#507): no plate.
+  group: { borderTopWidth: 1, borderBottomWidth: 1 },
   row: { minHeight: WHEEL_ITEM_HEIGHT, justifyContent: 'center', paddingHorizontal: spacing.md },
 });

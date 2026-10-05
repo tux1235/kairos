@@ -7,7 +7,7 @@ import { Text } from '../components/Text';
 import { TextField } from '../components/TextField';
 import { WHEEL_ITEM_HEIGHT } from '../components/wheel-geometry';
 import { useColour } from '../theme';
-import { radius, spacing } from '../tokens';
+import { spacing } from '../tokens';
 import type { Cover, CoverItem, CoverKind } from './RuleList';
 
 export interface CoverSheetProps {
@@ -90,7 +90,7 @@ export function CoverSheet({
           placeholder={`Find a ${ONE[kind]}`}
         />
       ) : null}
-      <View style={[styles.group, { backgroundColor: colour.surface, borderColor: colour.border }]}>
+      <View style={[styles.group, { borderColor: colour.border }]}>
         <Pressable
           accessibilityRole="checkbox"
           aria-checked={all}
@@ -163,10 +163,10 @@ export function CoverSheet({
 
 const styles = StyleSheet.create({
   lead: { paddingVertical: spacing.sm },
+  // Hairline rows straight on the paper, a rule above and below the set (#507): no plate.
   group: {
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    overflow: 'hidden',
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
     marginTop: spacing.sm,
   },
   row: {

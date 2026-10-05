@@ -3,7 +3,7 @@ import { ChoiceMark } from '../components/ChoiceMark';
 import { Text } from '../components/Text';
 import { WHEEL_ITEM_HEIGHT } from '../components/wheel-geometry';
 import { useColour } from '../theme';
-import { radius, spacing } from '../tokens';
+import { spacing } from '../tokens';
 import { formatAlert, toggleAlert } from './alerts';
 
 export interface AlertListProps {
@@ -51,7 +51,7 @@ export function AlertList({ label, offsets, value, onChange, allDay, locale }: A
   const none = value.length === 0;
 
   return (
-    <View style={[styles.group, { backgroundColor: colour.surface, borderColor: colour.border }]}>
+    <View style={[styles.group, { borderColor: colour.border }]}>
       {/* **The list's zero, and not a peer of its offsets.** Unticking every row has always
             produced the empty set and the row behind has always read it back as `None` — so the
             state existed and only the way to see it or reach it did not (device pass,
@@ -116,11 +116,10 @@ export function AlertList({ label, offsets, value, onChange, allDay, locale }: A
 const styles = StyleSheet.create({
   // The wheel group's own construction: the sheet's paper inside a hairline, capped at the
   // height of a wheel so one plane is not taller than another.
+  // Hairline rows straight on the paper, a rule above and below the set (#507): no plate.
   group: {
-    borderWidth: 1,
-    borderRadius: radius.sm,
-    // So a chosen row's plate takes the group's corner instead of squaring it off.
-    overflow: 'hidden',
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
   },
   row: {
     minHeight: WHEEL_ITEM_HEIGHT,
