@@ -28,7 +28,10 @@ export interface SheetProps {
    * then still the sheet's name to a screen reader, and kept out of sight.
    */
   header?: ReactNode;
-  /** Nearly the whole screen, as the editor comp's sheet is, rather than 85% of it. */
+  /**
+   * Nearly the whole screen, as the editor comp's sheet is, rather than 85% of it. It holds that
+   * height however little it carries, so a last child with `marginTop: 'auto'` sits at its foot.
+   */
   tall?: boolean;
   /** The scrim, the system back button and Escape all route here. */
   onDismiss: () => void;
@@ -262,7 +265,7 @@ export function Sheet({
               backgroundColor: colour.surface,
               // The keyboard covers the home indicator, so its inset is not the sheet's to keep.
               paddingBottom: keyboard > 0 ? 0 : bottomInset,
-              ...(tall ? { maxHeight: '94%' } : null),
+              ...(tall ? { height: '94%', maxHeight: '94%' } : null),
               ...(maxHeight === undefined ? null : { maxHeight }),
               transform: [
                 { translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) },
@@ -291,8 +294,8 @@ export function Sheet({
             testID="sheet-content"
             // The form is what yields when a plane docks below it. Without this it keeps its
             // content height and pushes the plane and the footer off the bottom of the sheet.
-            style={styles.form}
-            contentContainerStyle={styles.content}
+            style={tall ? styles.tallForm : styles.form}
+            contentContainerStyle={[styles.content, tall && styles.tallContent]}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
@@ -353,6 +356,8 @@ const styles = StyleSheet.create({
     flexShrink: 0,
   },
   form: { flexShrink: 1 },
+  tallForm: { flex: 1 },
+  tallContent: { flexGrow: 1 },
   content: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
   // Closed with the 2dp rod, not a hairline: a hairline separates rows *within* a plane, and
   // this is where one plane ends and another begins.

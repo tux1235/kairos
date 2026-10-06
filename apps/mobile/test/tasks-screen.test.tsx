@@ -48,7 +48,8 @@ describe('the Tasks tab', () => {
     await screen.findByText('Nothing to do yet.');
 
     fireEvent.click(screen.getByRole('button', { name: 'New task' }));
-    fireEvent.change(screen.getByLabelText('Title'), { target: { value: 'Lab report' } });
+    // Awaited: under a loaded run the sheet can mount a tick after the press.
+    fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Lab report' } });
     fireEvent.click(screen.getByRole('switch', { name: 'Due' }));
     // The date wheel opens on today; tomorrow is the next row down. Matched loosely: the wheel's
     // digits are the machine's locale's (`4`, `04`, `4.`).

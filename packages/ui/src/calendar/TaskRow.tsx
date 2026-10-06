@@ -60,6 +60,7 @@ export function TaskRow({
         aria-checked={task.done}
         accessibilityLabel={task.title}
         onPress={onToggle}
+        hitSlop={CHECK_SLOP}
         style={styles.check}
       >
         {({ pressed }) => (
@@ -103,12 +104,17 @@ export function TaskRow({
   );
 }
 
+/** The checkbox's drawn column, grown to the touch floor into the margin. */
+const CHECK_WIDTH = 36;
+const CHECK_SLOP = { left: MIN_TARGET - CHECK_WIDTH, top: 0, bottom: 0, right: 0 };
+
 const styles = StyleSheet.create({
   // A hairline above each row, as the comp rules its lists; no fixed height, Dynamic Type grows it.
   row: { flexDirection: 'row', alignItems: 'flex-start', borderTopWidth: 1, minHeight: 48 },
-  // The target floor, with the 22dp square at its top, beside the title's first line.
-  check: { width: MIN_TARGET, minHeight: MIN_TARGET, alignItems: 'flex-start', paddingTop: 7 },
-  mark: { width: 30, height: 30, alignItems: 'center', justifyContent: 'center' },
+  // The 22dp square on the list's edge, under the group head's first letter, and the title 14dp
+  // after it, as the comp sets them; the slop takes the target to the floor.
+  check: { width: CHECK_WIDTH, minHeight: MIN_TARGET, alignItems: 'flex-start', paddingTop: 11 },
+  mark: { margin: -4, padding: 4 },
   body: { flex: 1, paddingVertical: 10, minHeight: MIN_TARGET, borderRadius: radius.sm },
   struck: { textDecorationLine: 'line-through' },
   detailLine: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },

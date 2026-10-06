@@ -86,11 +86,19 @@ describe('what a cell says', () => {
     expect(within(february).getAllByText(/^\d{1,2}$/)).toHaveLength(28);
   });
 
-  it('marks today with the cord, not with tint alone (NFR-6)', () => {
+  it('marks today with the ring, not with tint alone (NFR-6)', () => {
     const { container } = open([], { todayKey: '2026-09-10' });
 
-    // One cord in the whole year: today, and no other day.
-    expect(container.querySelectorAll('[data-testid="year-cord"]')).toHaveLength(1);
+    // One ring in the whole year: today, and no other day.
+    expect(container.querySelectorAll('[data-testid="year-ring"]')).toHaveLength(1);
+  });
+
+  it('names only today’s own month as this month, not the month that draws its week', () => {
+    // August 2026 ends on a Monday, so its last row also holds 1–6 September, left blank.
+    open([], { todayKey: '2026-09-03' });
+
+    expect(monthNamed('September').getAttribute('aria-label')).toMatch(/this month/);
+    expect(monthNamed('August').getAttribute('aria-label')).not.toMatch(/this month/);
   });
 });
 

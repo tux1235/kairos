@@ -106,7 +106,7 @@ task rows, tags as stamps, Delete at the foot; every behaviour kept). **5. Tasks
 with the open count, heavy day heads, overdue in red, event tasks with their event's ink; every
 tab's page frame now has the masthead). **6. The rest: done** (choice lists as hairline sets,
 overlay chips as pills, Search and the Schedule and Settings heads in the Tasks style; pink kept
-to today and now). **Next: 7. `DESIGN.md` rewritten from the build**, 5. Tasks, 6. the screens the comps don't show, 7. `DESIGN.md` rewritten from the build, then new builds and a device pass. The owner is away:
+to today and now). **The finish review's fixes: done** (the editor's foot and title, week titles, the month's list ordered by time with an event's tasks as its count, the grain re-sampled, task rows, the year's ring and one pink month, Settings' single rule). **Next: 7. `DESIGN.md` rewritten from the build**, then new builds and a device pass (check native title and field heights there). The owner is away:
 open choices take the recommended option and are listed on #507. Comps and their HTML are in
 `.impeccable/mocks/overprint/` (gitignored: also in the
 gallery). Colours nudged for AA are listed in ADR-024.

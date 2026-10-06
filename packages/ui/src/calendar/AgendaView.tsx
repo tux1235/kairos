@@ -47,9 +47,11 @@ export interface AgendaViewProps {
  * somebody else's schedule among the person's own. Today's head is printed in the spot pink at
  * large size, and its name says today (NFR-6).
  *
- * **A day's tasks come before its events** (#467), as `TaskRow`s with their own checkbox. **An
- * event's own tasks are under its row**, stepped in. A row whose event overlaps another of the
- * person's own says which, with a `clash` badge (FR-2).
+ * **A day's tasks take their place among its events by time** (#467), as `TaskRow`s with their
+ * own checkbox: the all-day ones first, then a timed one where its time falls, after an event that
+ * starts with it. **An event's own tasks are its row's count**, as the comp lists events alone; they
+ * are ticked in the event, or on the Tasks tab. A row whose event overlaps another of the person's
+ * own says which, with a `clash` badge (FR-2).
  */
 export function AgendaView({
   days,
@@ -131,42 +133,27 @@ export function AgendaView({
           </Text>
         ) : null}
 
-        {day.tasks.map((task) => (
-          <TaskRow
-            key={task.id}
-            task={task}
-            time={task.allDay ? undefined : clock.format(new Date(task.dueMs!))}
-            onToggle={() => onToggleTask?.(task)}
-            onPress={() => onSelectTask?.(task)}
-          />
-        ))}
-
-        {day.events.map((event) => (
-          <View key={event.id}>
-            <EventRow
-              event={event}
-              time={event.allDay ? 'All-day' : clock.format(new Date(event.startMs))}
-              until={event.allDay ? undefined : clock.format(new Date(event.endMs))}
-              calendar={calendarOf?.(event)}
-              overlaps={overlaps.get(event.id)}
-              onPress={() => onSelect(event)}
+        {byTime(day).map((item) =>
+          item.kind === 'task' ? (
+            <TaskRow
+              key={'task-' + item.task.id}
+              task={item.task}
+              time={item.task.allDay ? undefined : clock.format(new Date(item.task.dueMs!))}
+              onToggle={() => onToggleTask?.(item.task)}
+              onPress={() => onSelectTask?.(item.task)}
             />
-            {/* The event's own tasks (#467), under it and stepped in, so they read as its.
-                No time: they are due when the event above them starts. */}
-            {event.tasks === undefined || event.tasks.length === 0 ? null : (
-              <View style={styles.eventTasks}>
-                {event.tasks.map((task) => (
-                  <TaskRow
-                    key={task.id}
-                    task={task}
-                    onToggle={() => onToggleTask?.(task)}
-                    onPress={() => onSelectTask?.(task)}
-                  />
-                ))}
-              </View>
-            )}
-          </View>
-        ))}
+          ) : (
+            <EventRow
+              key={item.event.id}
+              event={item.event}
+              time={item.event.allDay ? 'All-day' : clock.format(new Date(item.event.startMs))}
+              until={item.event.allDay ? undefined : clock.format(new Date(item.event.endMs))}
+              calendar={calendarOf?.(item.event)}
+              overlaps={overlaps.get(item.event.id)}
+              onPress={() => onSelect(item.event)}
+            />
+          ),
+        )}
       </View>
     );
   });
@@ -220,6 +207,29 @@ function OverlaySummary({ day, clock, onPress }: OverlaySummaryProps) {
   );
 }
 
+type DayItem = { kind: 'task'; task: GridTask } | { kind: 'event'; event: SearchableEvent };
+
+/**
+ * A day's events and tasks as one timetable. Each list arrives in its own order; this merges them,
+ * all-day before timed, and an event before a task due at the minute it starts.
+ */
+function byTime(day: AgendaDay<SearchableEvent>): DayItem[] {
+  const at = (item: DayItem) =>
+    item.kind === 'event'
+      ? item.event.allDay
+        ? -Infinity
+        : item.event.startMs
+      : item.task.allDay
+        ? -Infinity
+        : item.task.dueMs!;
+  const items: DayItem[] = [
+    ...day.events.map((event) => ({ kind: 'event' as const, event })),
+    ...day.tasks.map((task) => ({ kind: 'task' as const, task })),
+  ];
+  // Stable, so equal readings keep events ahead of tasks and each list's own order.
+  return items.sort((a, b) => (at(a) === at(b) ? 0 : at(a) < at(b) ? -1 : 1));
+}
+
 function utcDate(day: AgendaDay<SearchableEvent>): Date {
   return new Date(Date.UTC(day.year, day.month - 1, day.day));
 }
@@ -240,7 +250,5 @@ const styles = StyleSheet.create({
   summary: { flexShrink: 1, minHeight: 24, justifyContent: 'center' },
   summaryText: { fontSize: 12.5, textAlign: 'right' },
   nothing: { paddingVertical: spacing.sm },
-  // One step in from the event's row, so its tasks hang from it.
-  eventTasks: { paddingLeft: spacing.lg + spacing.lg },
   empty: { padding: spacing.md, paddingTop: spacing.xl, gap: spacing.xs },
 });

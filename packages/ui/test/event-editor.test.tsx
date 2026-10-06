@@ -1086,7 +1086,7 @@ describe('its own colour and tags (FR-13)', () => {
     expect(reading('Tags', 'None')).toBeTruthy();
   });
 
-  it('comes after the notes, closing the form', () => {
+  it('puts the colour on the calendar line’s dot, and the tags after the notes, closing the form', () => {
     open(newDraft());
 
     const names = screen
@@ -1095,8 +1095,9 @@ describe('its own colour and tags (FR-13)', () => {
     const alerts = names.findIndex((name) => name.startsWith('Alerts, '));
     const colour = names.indexOf('Colour, Calendar colour');
     const tags = names.indexOf('Tags, None');
-    expect(colour).toBeGreaterThan(alerts);
-    expect(tags).toBeGreaterThan(colour);
+    expect(colour).toBeGreaterThan(-1);
+    expect(colour).toBeLessThan(alerts);
+    expect(tags).toBeGreaterThan(alerts);
   });
 
   it('discloses the palette, with the calendar’s colour chosen until another is', () => {
@@ -1104,8 +1105,8 @@ describe('its own colour and tags (FR-13)', () => {
 
     fireEvent.click(reading('Colour', 'Calendar colour'));
 
-    // Under its row (#350): the row's name is the only title.
-    expect(screen.getAllByText('Colour')).toHaveLength(1);
+    // Under the calendar line whose dot opened it, with no title of its own (#350, #507).
+    expect(screen.queryAllByText('Colour')).toHaveLength(0);
     // The zero, then the ten.
     expect(screen.getAllByRole('radio')).toHaveLength(11);
     expect(swatch('Calendar colour').getAttribute('aria-checked')).toBe('true');
@@ -1307,7 +1308,7 @@ describe('who it invites (FR-8)', () => {
       .map((node) => node.getAttribute('aria-label') ?? '');
     const invitees = names.indexOf('Invitees, None');
     expect(invitees).toBeGreaterThan(-1);
-    expect(invitees).toBeLessThan(names.indexOf('Colour, Calendar colour'));
+    expect(invitees).toBeLessThan(names.indexOf('Tags, None'));
     expect(screen.getByLabelText('Notes')).toBeTruthy();
   });
 

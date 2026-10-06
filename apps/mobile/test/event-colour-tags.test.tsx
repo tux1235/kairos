@@ -178,8 +178,11 @@ describe('on an account’s calendar', () => {
     expect(
       screen.getByText("Kairos can only read Holidays, so this event can't be changed here."),
     ).toBeTruthy();
+    // The dot leads the calendar's line, beside its name rather than inside it.
     const drawn = Array.from(
-      screen.getByLabelText('Calendar, Holidays').querySelectorAll<HTMLElement>('div'),
+      screen
+        .getByLabelText('Calendar, Holidays')
+        .parentElement!.querySelectorAll<HTMLElement>('div'),
       (it) => it.style.backgroundColor,
     );
     // Printed in Violet's riso ink on the paper (#507), which is what the board draws it in too.

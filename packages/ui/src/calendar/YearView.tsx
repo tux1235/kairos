@@ -2,12 +2,12 @@ import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
-import { spacing } from '../tokens';
+import { radius, spacing } from '../tokens';
 import type { YearDayCell, YearGrid, YearMonth } from './year-grid';
 
 export interface YearViewProps {
   grid: YearGrid;
-  /** `YYYY-MM-DD` in the viewer's zone. The day carries the cord; the month carries the name. */
+  /** `YYYY-MM-DD` in the viewer's zone. The day carries the ring; its month carries the name. */
   todayKey?: string;
   locale?: string;
   /** A month was pressed. The month view is where a day becomes reachable. */
@@ -19,7 +19,7 @@ export interface YearViewProps {
  *
  * **Two columns, not three.** Three is the conventional phone year view and it does not survive
  * measurement here: at 320dp three columns leave a cell about 13dp wide, and two tabular digits
- * at caption size need about 12 before the today cord is drawn beside them. A year view whose
+ * at caption size need about 12 before today's ring is drawn round them. A year view whose
  * dates are illegible has kept the convention and lost the reading. Two columns give a 20dp cell
  * at 320dp and 25dp at 390dp, and the trade is that four months are on screen instead of six —
  * on a surface that is scrolled anyway.
@@ -29,10 +29,10 @@ export interface YearViewProps {
  * the target and every day is reachable. This is the same rule the month view states about its
  * own chips, applied one level up.
  *
- * **Two marks, on two edges, so they never compete.** A day with anything on it carries a
- * hairline beneath its number; today carries the 3dp accent cord down its leading edge — the same
- * cord the board runs down today's column and the picker sets beside the live view. Both are
- * shapes, so both survive a monochrome bench and a colour-blind reader (NFR-6).
+ * **Two marks, so they never compete.** A day with anything on it carries a hairline beneath its
+ * number; today is pink inside a pink ring — the month's ring, scaled to the cell (#507). Only
+ * today's own month has its name in pink, so the spot colour is spent once per screen. Both marks
+ * are shapes, so both survive a monochrome bench and a colour-blind reader (NFR-6).
  *
  * The year says *whether* a day is spoken for, never how much. That is the honest limit of a cell
  * this size, and the month view one press away is where the amount lives.
@@ -65,7 +65,9 @@ interface MiniMonthProps {
 function MiniMonth({ month, name, todayKey, onPress }: MiniMonthProps) {
   const colour = useColour();
   const days = month.weeks.flat();
-  const isCurrent = todayKey !== undefined && days.some((day) => day.key === todayKey);
+  // Today's own month only: the month before also draws today's week, in blank cells.
+  const isCurrent =
+    todayKey !== undefined && days.some((day) => day.inDisplayedMonth && day.key === todayKey);
   const busy = days.filter((day) => day.inDisplayedMonth && day.hasEvents).length;
 
   return (
@@ -104,7 +106,7 @@ function MiniMonth({ month, name, todayKey, onPress }: MiniMonthProps) {
 }
 
 /**
- * One day: a number, a rule beneath it if anything is on it, and the cord beside it if it is
+ * One day: a number, a rule beneath it if anything is on it, and the ring round it if it is
  * today. A day outside the drawn month is left blank rather than repeated — it already has a
  * cell of its own in the month next to this one, and a date shown twice in one year is a date
  * a reader has to work out.
@@ -117,18 +119,19 @@ function DayMark({ day, isToday }: { day: YearDayCell; isToday: boolean }) {
   return (
     <View style={styles.day}>
       <View
-        testID={isToday ? 'year-cord' : undefined}
-        style={[styles.cord, isToday && { backgroundColor: colour.accent }]}
-      />
-      <View
-        style={[
-          styles.number,
-          day.hasEvents && { borderBottomWidth: 1, borderBottomColor: colour.borderStrong },
-        ]}
+        testID={isToday ? 'year-ring' : undefined}
+        style={[styles.ring, isToday && { borderColor: colour.accent }]}
       >
-        <Text variant="caption" tone={isToday ? 'accent' : 'default'} numeric numberOfLines={1}>
-          {day.day}
-        </Text>
+        <View
+          style={[
+            styles.number,
+            day.hasEvents && { borderBottomWidth: 1, borderBottomColor: colour.borderStrong },
+          ]}
+        >
+          <Text variant="caption" tone={isToday ? 'accent' : 'default'} numeric numberOfLines={1}>
+            {day.day}
+          </Text>
+        </View>
       </View>
     </View>
   );
@@ -162,9 +165,17 @@ const styles = StyleSheet.create({
   week: { flexDirection: 'row' },
   // Square-ish and equal, so the seven columns line up down all six rows.
   day: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  // Today's cord, at the day's leading edge. It keeps its width on every cell so the columns do
-  // not step sideways on the one day of the year that has it.
-  cord: { width: 3, alignSelf: 'stretch', minHeight: 12, backgroundColor: 'transparent' },
+  // Today's ring: the month's 30dp ring at the 20dp a cell has at 320dp. Held on every day,
+  // transparent on all but today, so no date shifts on the one day of the year that has it.
+  ring: {
+    width: 20,
+    height: 20,
+    borderRadius: radius.pill,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   // The rule that says *something is on this day*, drawn under the number rather than around it:
   // the world divides by rules, and a ring at this size would close up into a blob.
   number: { alignItems: 'center', paddingHorizontal: 1 },

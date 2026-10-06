@@ -24,6 +24,11 @@ export interface LinkListProps {
   /** The accessible name of the list as a whole. */
   label: string;
   items: readonly LinkListItem[];
+  /**
+   * Set straight under a masthead's rod, which already opens the list: the first row draws no
+   * hairline of its own, so the two rules never double up (Settings' index).
+   */
+  underRule?: boolean;
 }
 
 /**
@@ -44,12 +49,12 @@ export interface LinkListProps {
  * - **The rows are printed straight on the paper**, divided by hairlines and closed by one below
  *   the last, the way the comps set the Tasks list and the day's agenda. No plate and no card.
  */
-export function LinkList({ label, items }: LinkListProps) {
+export function LinkList({ label, items, underRule = false }: LinkListProps) {
   const colour = useColour();
 
   return (
     <View accessibilityLabel={label} style={[styles.list, { borderBottomColor: colour.border }]}>
-      {items.map((item) => (
+      {items.map((item, index) => (
         <Pressable
           key={item.key ?? item.label}
           accessibilityRole="button"
@@ -57,7 +62,7 @@ export function LinkList({ label, items }: LinkListProps) {
           onPress={item.onPress}
           style={({ pressed }) => [
             styles.row,
-            { borderTopColor: colour.border },
+            { borderTopColor: underRule && index === 0 ? 'transparent' : colour.border },
             pressed && { backgroundColor: colour.surfaceMuted },
           ]}
         >

@@ -37,6 +37,7 @@ export default function SettingsIndex() {
       <View style={{ paddingTop: spacing.md }}>
         <LinkList
           label="Settings"
+          underRule
           items={[
             {
               label: 'Calendar',

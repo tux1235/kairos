@@ -4,6 +4,7 @@ import { instantToZoned } from '@kairos/core';
 import {
   Button,
   Chevron,
+  clockFormat,
   eventTaskLabel,
   groupTasks,
   MIN_TARGET,
@@ -64,17 +65,28 @@ export default function TasksScreen() {
     [],
   );
 
+  const clock = useMemo(() => clockFormat(undefined, timeZone), [timeZone]);
+
   // The open count, beside the masthead's name in the spot pink, as the Tasks comp has it.
   const open = store.tasks.filter((task) => !task.done).length;
 
-  const row = (task: StoredTask, overdue = false) => (
+  // Under Today the head already says the day, so the line keeps only the event and the time
+  // (`Chemistry lab · 14:00`, `18:00`), as the Tasks comp prints it.
+  const row = (task: StoredTask, overdue = false, today = false) => (
     <TaskRow
       key={task.id}
       task={task}
       detail={
-        task.eventTitle === undefined
-          ? taskDueLabel(task, timeZone)
-          : eventTaskLabel(task.eventTitle, task, timeZone)
+        today
+          ? task.eventTitle
+          : task.eventTitle === undefined
+            ? taskDueLabel(task, timeZone)
+            : eventTaskLabel(task.eventTitle, task, timeZone)
+      }
+      time={
+        today && !task.allDay && task.dueMs !== null
+          ? clock.format(new Date(task.dueMs))
+          : undefined
       }
       // An event's task wears its event's ink as a dot before the event's name.
       eventColour={task.eventTitle === undefined ? undefined : task.eventColour}
@@ -122,7 +134,9 @@ export default function TasksScreen() {
                     {String(group.tasks.length)}
                   </Text>
                 </View>
-                {group.tasks.map((task) => row(task, group.key === 'overdue'))}
+                {group.tasks.map((task) =>
+                  row(task, group.key === 'overdue', group.key === 'today'),
+                )}
               </View>
             );
           })}

@@ -6,7 +6,7 @@
  * counts them all where it has one line to spare; an all-day chip counts them; the agenda hangs
  * them under the event's row with their checkbox; and every event's name says how many it has.
  */
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderBoard } from './board';
 import { AgendaView } from '../src/calendar/AgendaView';
@@ -155,33 +155,42 @@ describe('an event’s tasks on the time grid', () => {
 });
 
 describe('an event’s tasks in the agenda', () => {
-  it('hang under its row, and tick and open from their own targets', () => {
-    const onToggleTask = vi.fn();
-    const onSelectTask = vi.fn();
+  it('are its row’s count, as the comp lists events alone, and say how many', () => {
     const days = buildAgenda({
       from: '2026-10-01',
       dayCount: 31,
       timeZone: ZAGREB,
-      events: [{ ...lab(1, [coat]), location: '', notes: '' }],
+      events: [{ ...lab(1, [coat, sheet, goggles]), location: '', notes: '' }],
     });
-    renderBoard(
-      <AgendaView
-        days={days}
-        timeZone={ZAGREB}
-        locale="en-GB"
-        onSelect={vi.fn()}
-        onToggleTask={onToggleTask}
-        onSelectTask={onSelectTask}
-      />,
-    );
+    renderBoard(<AgendaView days={days} timeZone={ZAGREB} locale="en-GB" onSelect={vi.fn()} />);
 
-    const rows = screen.getAllByRole('button').map((it) => it.getAttribute('aria-label'));
-    expect(rows.indexOf('Bring lab coat')).toBeGreaterThan(
-      rows.findIndex((name) => name?.startsWith('Chemistry lab')),
-    );
-    fireEvent.click(screen.getByRole('checkbox', { name: 'Bring lab coat' }));
-    expect(onToggleTask).toHaveBeenCalledWith(coat);
-    fireEvent.click(screen.getByRole('button', { name: 'Bring lab coat' }));
-    expect(onSelectTask).toHaveBeenCalledWith(coat);
+    expect(screen.getByRole('button', { name: /^Chemistry lab, .*3 tasks, 1 done$/ })).toBeTruthy();
+    expect(screen.getByText('2')).toBeTruthy();
+    expect(screen.queryByRole('checkbox', { name: 'Bring lab coat' })).toBeNull();
+  });
+
+  it('leave a standalone task its place by time among the events', () => {
+    const late: GridTask = {
+      ...goggles,
+      id: 'late',
+      title: 'Lab report',
+      dueMs: TUE_1400 + 4 * HOUR,
+    };
+    const early: GridTask = { ...goggles, id: 'early', title: 'Print', dueMs: TUE_1400 - 4 * HOUR };
+    const days = buildAgenda({
+      from: '2026-10-01',
+      dayCount: 31,
+      timeZone: ZAGREB,
+      events: [{ ...lab(1, []), location: '', notes: '' }],
+      tasks: [early, late],
+    });
+    renderBoard(<AgendaView days={days} timeZone={ZAGREB} locale="en-GB" onSelect={vi.fn()} />);
+
+    const rows = screen.getAllByRole('button').map((it) => it.getAttribute('aria-label') ?? '');
+    expect(
+      rows
+        .filter((name) => /^(Print|Lab report|Chemistry lab)/.test(name))
+        .map((name) => name.split(',')[0]),
+    ).toEqual(['Print', 'Chemistry lab', 'Lab report']);
   });
 });

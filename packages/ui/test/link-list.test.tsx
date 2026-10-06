@@ -14,12 +14,13 @@ import { LinkList } from '../src/components/LinkList';
 
 afterEach(cleanup);
 
-function list() {
+function list(underRule?: boolean) {
   const calendar = vi.fn();
   const account = vi.fn();
   renderBoard(
     <LinkList
       label="Settings"
+      underRule={underRule}
       items={[
         { label: 'Calendar', reading: 'Monday · 09:00 – 17:00', onPress: calendar },
         { label: 'Account', reading: 'Signed out', onPress: account },
@@ -56,5 +57,13 @@ describe('LinkList', () => {
 
     expect(account).toHaveBeenCalledTimes(1);
     expect(calendar).not.toHaveBeenCalled();
+  });
+
+  it('leaves the first hairline to the masthead rod it sits under, and keeps the rest', () => {
+    list(true);
+
+    const [first, second] = screen.getAllByRole('button');
+    expect(first!.style.borderTopColor).toBe('rgba(0, 0, 0, 0)');
+    expect(second!.style.borderTopColor).not.toBe('rgba(0, 0, 0, 0)');
   });
 });

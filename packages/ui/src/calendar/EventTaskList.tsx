@@ -25,8 +25,8 @@ export interface EventTaskListProps {
  *
  * A task is added when that row's field is committed — return, or leaving it — with no Add button
  * to find. **Two targets per row, side by side.** The row ticks the task; the cross at the far end
- * takes it off the event, a separate target in muted ink, because the one press that loses words
- * must not be the press that ticks. Done is the filled square, the struck title in faint ink, and
+ * takes it off the event, a separate target, because the one press that loses words must not be
+ * the press that ticks. It is drawn small and in faint ink, so the list still reads as the comp's. Done is the filled square, the struck title in faint ink, and
  * the checkbox's state for the ear.
  *
  * Nothing here is written. The list is the editor's draft, kept or thrown away with the event's
@@ -86,7 +86,7 @@ export function EventTaskList({ value, onChange, note }: EventTaskListProps) {
               pressed && { backgroundColor: colour.surfaceMuted },
             ]}
           >
-            <Icon name="close" ink={colour.textMuted} size={16} />
+            <Icon name="close" ink={colour.textFaint} size={14} />
           </Pressable>
         </View>
       ))}
