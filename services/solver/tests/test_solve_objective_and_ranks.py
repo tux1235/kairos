@@ -3,8 +3,9 @@ three ranked solutions, each keeping every hard rule and each different by day.
 
 - `compact`: the whole schedule's span, as `minimise_span` measures it.
 - `balanced`: each person's busiest day, as `fair_load` measures it.
-- `max_attendance`: nothing yet; every listed participant is required, so every valid schedule
-  already has full attendance (the real objective is P5's).
+- `max_attendance`: nothing of its own. Attendance is weighed above every soft rule under all
+  three objectives (#463, `test_solve_optional_participants.py`), and with nobody optional —
+  as in every case here — every valid schedule already has full attendance.
 
 The objective weighs a tenth of the lowest declared rule, and it is not a violation: nobody
 declared it. `score` is −(the declared penalties + the objective's).

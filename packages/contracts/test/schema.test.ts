@@ -137,6 +137,50 @@ describe('solver.schema.json', () => {
       );
     });
   });
+
+  // #463: the solver side of these runs from Python in
+  // services/solver/tests/test_solve_optional_participants.py.
+  describe('optional attendance (#463)', () => {
+    const fixture = loadFixture<SolveRequest>('solve-request.valid.json');
+    const withFirstSession = (extra: Record<string, unknown>) => ({
+      ...fixture,
+      sessions: [{ ...fixture.sessions[0], ...extra }, ...fixture.sessions.slice(1)],
+    });
+
+    function compileDefinition(definition: string) {
+      const ajv = new Ajv2020({ strict: false, allErrors: true });
+      addFormats(ajv);
+      return ajv.compile({ ...(solverSchema as object), $ref: `#/$defs/${definition}` });
+    }
+
+    it('accepts optional_participants on a session', () => {
+      const validate = compileSolverSchema();
+      const request = withFirstSession({ optional_participants: ['stu-3'] });
+      expect(validate(request), JSON.stringify(validate.errors)).toBe(true);
+    });
+
+    it('rejects a repeated invitee, which is not one attendance decision', () => {
+      const validate = compileSolverSchema();
+      expect(validate(withFirstSession({ optional_participants: ['stu-3', 'stu-3'] }))).toBe(false);
+    });
+
+    it('accepts absent on an assignment, and rejects a repeat there too', () => {
+      const validate = compileDefinition('Assignment');
+      const assignment = {
+        session_id: 's1',
+        start: '2026-09-07T08:00:00.000Z',
+        end: '2026-09-07T09:00:00.000Z',
+      };
+      expect(validate({ ...assignment, absent: ['stu-3'] })).toBe(true);
+      expect(validate({ ...assignment, absent: ['stu-3', 'stu-3'] })).toBe(false);
+    });
+
+    it('says on the objective itself that max_attendance adds nothing of its own', () => {
+      const objective = (solverSchema as { $defs: Record<string, { description?: string }> }).$defs
+        .Objective;
+      expect(objective?.description).toMatch(/max_attendance/);
+    });
+  });
 });
 
 describe('TypeScript types mirror the schema', () => {

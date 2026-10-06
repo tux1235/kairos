@@ -1,6 +1,8 @@
 """The CP-SAT model over the contract's five hard-constraint types (#306), plus the five
 soft-constraint types and a real explanation object (#320, SSD §10 P4), the job's `objective`
-and up to three ranked solutions (#413).
+and up to three ranked solutions (#413), and optional attendance (#463, P5's max-attendance
+objective): a session's `optional_participants` are left out only when no schedule has
+everybody, and each `Assignment` says who.
 
 Replaces the P0 greedy placer. Hard constraints are always satisfied when a schedule is
 returned at all; soft constraints are genuinely optimised (weighted, minimised) when any are
@@ -77,6 +79,21 @@ OBJECTIVE_TIE_BREAK = 0.1
 #: 1% for any horizon and roster this service accepts. Reported `penalty` values are the
 #: unscaled cost, per subject.
 OBJECTIVE_SCALE = 10**9
+
+#: Optional attendance (#463) is carried through the soft-rule machinery under this
+#: `_soft_rules`-only pseudo-type, so that `score` and the ranking account for who was left
+#: out. It is never a `Violation.constraint_type` (that enum is closed, and nobody *declared*
+#: attendance), so `_explanation` reports absences only through `most_valuable_relaxation`;
+#: `Assignment.absent` is where a client reads who.
+ABSENCE_RULE = "attendance"
+
+#: Attendance is never traded for a preference: somebody is left out only when a *hard* rule
+#: makes a schedule with everybody impossible. A rule's cost is at most its weight
+#: (`OBJECTIVE_SCALE`), so one absence out of `worst` costs `weight ÷ worst` — setting the
+#: absence rule's weight to `worst × the declared weights' total × this` keeps a single
+#: absence dearer than every declared rule broken in full. Mirrors `OBJECTIVE_TIE_BREAK`,
+#: which keeps the objective's own rule strictly cheaper than any declared one.
+ABSENCE_PRECEDENCE = 2
 
 WEEKDAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 
@@ -171,6 +188,24 @@ def _magnitude_var(model: cp_model.CpModel, expr, lo: int, hi: int, name: str) -
     return var
 
 
+def _invited(session: dict) -> list[str]:
+    """Everyone the session names, required first. A room must seat all of them (#463): leaving
+    an optional person out frees their time, never a seat."""
+    return [*session["participants"], *session.get("optional_participants", [])]
+
+
+def _optional_slots(request: dict) -> int:
+    """How many (session, optional participant) decisions this request asks the solver to make —
+    the absence rule's worst case, and 0 when nothing is optional (#463)."""
+    participants = {p["id"] for p in request["participants"]}
+    return sum(
+        1
+        for session in request["sessions"]
+        for pid in session.get("optional_participants", [])
+        if pid in participants
+    )
+
+
 def _scoped_participants(constraint: dict, participants: dict) -> list[str]:
     """`applies_to` names ids generically (SSD: "sessions/participants/resources... omitted
     means all"); for the per-participant soft constraints, that means participant ids, and
@@ -217,6 +252,13 @@ class _Model:
         self.sessions_by_id = sessions_by_id
         self.session_start: dict[str, cp_model.IntVar] = {}
         self.resource_choice: dict[str, dict[str, cp_model.IntVar]] = {}
+        #: (session id, participant id) → the literal that is true when that optional
+        #: participant attends (#463). Empty unless some session has `optional_participants`.
+        self.attendance: dict[tuple[str, str], cp_model.IntVar] = {}
+        #: Implies every literal in `attendance`, so phase one can *assume* it and try a
+        #: schedule with everybody before considering leaving anyone out (see `_solve_model`).
+        #: None when nothing is optional.
+        self.full_attendance: cp_model.IntVar | None = None
         self.soft_terms: list[_SoftTerm] = []
         #: True only once an optimising pass has actually returned values for `soft_terms`.
         #: False whenever they were never attempted, or attempted and fell back — in either
@@ -240,11 +282,40 @@ def _build_model(request: dict) -> _Model:
     for resource in resources.values():
         resources_by_class.setdefault(resource["class"], []).append(resource["id"])
 
-    def own_sessions(pid: str) -> list[str]:
-        return [s["id"] for s in sessions if pid in s["participants"]]
-
     model = cp_model.CpModel()
     ctx = _Model(model, horizon_start, sessions_by_id)
+
+    # Optional attendance (#463): one literal per (session, optional participant), all of them
+    # implied by `full_attendance` so phase one can assume everybody comes and only consider
+    # leaving somebody out if that is impossible. An id that is already required for the same
+    # session is not optional for it — `/validate` refuses that request, so this never fires on
+    # a solve that got this far; it keeps the dict's keys unambiguous either way.
+    for session in sessions:
+        optional = [
+            pid
+            for pid in session.get("optional_participants", [])
+            if pid in participants and pid not in session["participants"]
+        ]
+        if not optional:
+            continue
+        if ctx.full_attendance is None:
+            ctx.full_attendance = model.NewBoolVar("full_attendance")
+        for pid in optional:
+            attend = model.NewBoolVar(f"attend_{session['id']}_{pid}")
+            model.AddImplication(ctx.full_attendance, attend)
+            ctx.attendance[(session["id"], pid)] = attend
+
+    def attended_sessions(pid: str) -> list[tuple[str, cp_model.IntVar | None]]:
+        """Every session `pid` may be at, each with the literal that says they are — `None` when
+        they are required and so always there."""
+        attended: list[tuple[str, cp_model.IntVar | None]] = []
+        for session in sessions:
+            sid = session["id"]
+            if pid in session["participants"]:
+                attended.append((sid, None))
+            elif (sid, pid) in ctx.attendance:
+                attended.append((sid, ctx.attendance[(sid, pid)]))
+        return attended
 
     session_interval: dict[str, cp_model.IntervalVar] = {}
     for session in sessions:
@@ -268,10 +339,18 @@ def _build_model(request: dict) -> _Model:
     # no_double_booking: one NoOverlap group per participant, seeded with their own sessions
     # and their declared busy time as fixed intervals in the *same* group (not a domain check —
     # two of the participant's own sessions must not overlap each other either).
+    # An optional participant joins the same group through an interval that is only present
+    # when they attend (#463), so a clash either moves the session or leaves them out.
     participant_intervals: dict[str, list[cp_model.IntervalVar]] = {pid: [] for pid in participants}
     for session in sessions:
         for pid in session["participants"]:
             participant_intervals[pid].append(session_interval[session["id"]])
+    for (sid, pid), attend in ctx.attendance.items():
+        participant_intervals[pid].append(
+            model.NewOptionalFixedSizeIntervalVar(
+                ctx.session_start[sid], sessions_by_id[sid]["duration_min"], attend, f"maybe_{sid}_{pid}"
+            )
+        )
     for pid, participant in participants.items():
         for i, busy in enumerate(participant.get("busy", [])):
             lo = _minutes_from_instant(busy["start"], horizon_start)
@@ -307,10 +386,11 @@ def _build_model(request: dict) -> _Model:
         if resource_class is None:
             continue
         sid = session["id"]
+        headcount = len(_invited(session))
         candidates = [
             rid
             for rid in resources_by_class.get(resource_class, [])
-            if resources[rid]["capacity"] >= len(session["participants"])
+            if resources[rid]["capacity"] >= headcount
         ]
         chosen: dict[str, cp_model.IntVar] = {}
         for rid in candidates:
@@ -319,7 +399,7 @@ def _build_model(request: dict) -> _Model:
             optional_interval = model.NewOptionalFixedSizeIntervalVar(
                 ctx.session_start[sid], session["duration_min"], choose, f"opt_{sid}_{rid}"
             )
-            resource_occupancy[rid].append((optional_interval, len(session["participants"])))
+            resource_occupancy[rid].append((optional_interval, headcount))
         model.AddExactlyOne(chosen.values())
         ctx.resource_choice[sid] = chosen
 
@@ -371,15 +451,20 @@ def _build_model(request: dict) -> _Model:
     )
     if min_gap > 0:
         for pid in participants:
-            own = own_sessions(pid)
+            own = attended_sessions(pid)
             if len(own) < 2:
                 continue
-            padded = [
-                model.NewFixedSizeIntervalVar(
-                    ctx.session_start[sid], sessions_by_id[sid]["duration_min"] + min_gap, f"gap_{pid}_{sid}"
+            padded = []
+            for sid, attend in own:
+                padded_minutes = sessions_by_id[sid]["duration_min"] + min_gap
+                name = f"gap_{pid}_{sid}"
+                padded.append(
+                    model.NewFixedSizeIntervalVar(ctx.session_start[sid], padded_minutes, name)
+                    if attend is None
+                    else model.NewOptionalFixedSizeIntervalVar(
+                        ctx.session_start[sid], padded_minutes, attend, name
+                    )
                 )
-                for sid in own
-            ]
             model.AddNoOverlap(padded)
 
     # Local-calendar-day membership booleans for the hard max_per_day field only. The
@@ -392,12 +477,24 @@ def _build_model(request: dict) -> _Model:
     # #320's soft-term machinery unconditionally was the difference between phase one solving
     # the school fixture in ~2s and occasionally timing out at its 9.5s cap on CI, despite the
     # hard-constraint model itself being unchanged from #306).
-    hard_day_relevant_sessions = {
-        sid
+    def counted_in(bucket: cp_model.IntVar, attend: cp_model.IntVar | None, name: str):
+        """What a session contributes to one of a participant's bucket counts: the bucket's own
+        literal when they are required there, otherwise a literal that must be true whenever
+        they both attend and the session lands in the bucket (#463). Only ever read inside a
+        `<= limit` sum, so that one clause is enough — the solver is free to leave it false in
+        every other case, which is exactly when the session should not count."""
+        if attend is None:
+            return bucket
+        counted = model.NewBoolVar(name)
+        model.AddBoolOr([bucket.Not(), attend.Not(), counted])
+        return counted
+
+    day_limited = {
+        pid: participant["max_per_day"]
         for pid, participant in participants.items()
         if participant.get("max_per_day") is not None
-        for sid in own_sessions(pid)
     }
+    hard_day_relevant_sessions = {sid for pid in day_limited for sid, _ in attended_sessions(pid)}
     if hard_day_relevant_sessions:
         boundaries = _day_boundaries(horizon_start, horizon_end_min, tz)
         day_ranges = list(pairwise(boundaries))
@@ -413,13 +510,16 @@ def _build_model(request: dict) -> _Model:
             model.AddExactlyOne(bools)
             day_bools[sid] = bools
 
-        for pid, participant in participants.items():
-            limit = participant.get("max_per_day")
-            if limit is None:
-                continue
-            own = [sid for sid in own_sessions(pid) if sid in day_bools]
+        for pid, limit in day_limited.items():
+            own = [(sid, attend) for sid, attend in attended_sessions(pid) if sid in day_bools]
             for j in range(len(day_ranges)):
-                model.Add(sum(day_bools[sid][j] for sid in own) <= limit)
+                model.Add(
+                    sum(
+                        counted_in(day_bools[sid][j], attend, f"dayof_{pid}_{sid}_{j}")
+                        for sid, attend in own
+                    )
+                    <= limit
+                )
 
     # max_per_week (#446): the same partition by local weeks, Monday to Sunday.
     week_limited = {
@@ -430,7 +530,7 @@ def _build_model(request: dict) -> _Model:
     if week_limited:
         week_ranges = list(pairwise(_week_boundaries(horizon_start, horizon_end_min, tz)))
         week_bools: dict[str, list[cp_model.IntVar]] = {}
-        for sid in {sid for pid in week_limited for sid in own_sessions(pid)}:
+        for sid in {sid for pid in week_limited for sid, _ in attended_sessions(pid)}:
             bools = []
             for j, (lo, hi) in enumerate(week_ranges):
                 in_week = model.NewBoolVar(f"week_{sid}_{j}")
@@ -440,28 +540,44 @@ def _build_model(request: dict) -> _Model:
             model.AddExactlyOne(bools)
             week_bools[sid] = bools
         for pid, limit in week_limited.items():
-            own = own_sessions(pid)
+            own = attended_sessions(pid)
             if not own:
                 continue
             for j in range(len(week_ranges)):
-                model.Add(sum(week_bools[sid][j] for sid in own) <= limit)
+                model.Add(
+                    sum(
+                        counted_in(week_bools[sid][j], attend, f"weekof_{pid}_{sid}_{j}")
+                        for sid, attend in own
+                    )
+                    <= limit
+                )
 
     return ctx
 
 
 def _soft_rules(request: dict) -> list[dict]:
-    """The declared soft rules, then the job's `objective` as one more (#413): `compact` is the
-    whole schedule's span, as `minimise_span` measures it, and `balanced` each person's busiest
-    day, as `fair_load` does. `max_attendance` adds nothing: every listed participant is
-    required, so every valid schedule already has full attendance; optional attendance is P5's
-    (SSD §10). A rule past the declared ones is never reported as a violation, since nobody
-    declared it, but it counts in `score`."""
+    """The declared soft rules, then — whenever any session has `optional_participants` —
+    attendance (#463), then the job's `objective` as one more (#413): `compact` is the whole
+    schedule's span, as `minimise_span` measures it, and `balanced` each person's busiest day,
+    as `fair_load` does. `max_attendance` adds no rule of its own, because attendance already
+    outranks every declared rule under all three objectives (`ABSENCE_PRECEDENCE`) — it is the
+    objective of a job that wants nothing else shaped. A rule past the declared ones is never
+    reported as a violation, since nobody declared it, but it counts in `score`."""
     declared = request.get("soft", [])
+    rules = list(declared)
+
+    optional_slots = _optional_slots(request)
+    if optional_slots:
+        total = sum(c["weight"] for c in declared) or 1
+        rules.append(
+            {"type": ABSENCE_RULE, "weight": ABSENCE_PRECEDENCE * optional_slots * total}
+        )
+
     implicit = {"compact": "minimise_span", "balanced": "fair_load"}.get(request["objective"])
-    if implicit is None:
-        return declared
-    weight = OBJECTIVE_TIE_BREAK * min((c["weight"] for c in declared), default=1)
-    return [*declared, {"type": implicit, "weight": weight}]
+    if implicit is not None:
+        weight = OBJECTIVE_TIE_BREAK * min((c["weight"] for c in declared), default=1)
+        rules.append({"type": implicit, "weight": weight})
+    return rules
 
 
 def _add_soft_terms(ctx: _Model, request: dict) -> None:
@@ -469,7 +585,11 @@ def _add_soft_terms(ctx: _Model, request: dict) -> None:
     to `ctx.model` — called only once phase one has already found a feasible schedule (see
     `_solve_model`), specifically so none of this exists yet while phase one is still running.
     None of it can affect feasibility (nothing here is a hard constraint), only the objective
-    phase two attaches afterward."""
+    phase two attaches afterward.
+
+    Known limit (#463): every rule below reads a participant's *required* sessions only. A
+    session they might not attend does not shape their preferences — weighing a preference
+    about time somebody may not even be there for would be guesswork either way."""
     horizon_start = ctx.horizon_start
     horizon_end_min = _minutes_from_datetime(parse_instant(request["horizon"]["end"]), horizon_start)
     tz = ZoneInfo(request["horizon"]["tz"])
@@ -481,6 +601,22 @@ def _add_soft_terms(ctx: _Model, request: dict) -> None:
 
     def own_sessions(pid: str) -> list[str]:
         return [s["id"] for s in sessions if pid in s["participants"]]
+
+    # Attendance (#463): one term over every (session, optional participant) decision, counting
+    # the ones left out. Its weight (see `_soft_rules`) puts a single absence above every
+    # declared rule broken in full, so the optimising pass only trades somebody away when a
+    # hard rule leaves it no choice. The attendance literals themselves live in `_build_model`,
+    # since they are part of the hard model phase one solves.
+    for rule, constraint in enumerate(soft):
+        if constraint["type"] != ABSENCE_RULE:
+            continue
+        worst = len(ctx.attendance)
+        absences = _magnitude_var(
+            model, worst - sum(ctx.attendance.values()), 0, worst, "absences"
+        )
+        ctx.soft_terms.append(
+            _SoftTerm(rule, ABSENCE_RULE, constraint["weight"], absences, worst)
+        )
 
     # Local-calendar-day membership booleans for fair_load / max_sessions_per_day, built fresh
     # and scoped only to what these two soft constraints actually need — deliberately not
@@ -683,6 +819,35 @@ def _new_solver(max_time_in_seconds: float, stop_after_first_solution: bool) -> 
     return solver
 
 
+def _solve_phase_one(ctx: _Model) -> tuple[cp_model.CpSolver, cp_model.CpSolverStatus, float]:
+    """The first feasible schedule, and the wall time it took in total.
+
+    With nothing optional this is one satisfaction-only solve. With `optional_participants`
+    (#463) it is up to two, each getting half the cap so phase one stays inside
+    `MAX_SOLVE_SECONDS` either way: the first *assumes* `full_attendance`, so a schedule with
+    everybody is what comes back whenever one exists; only if that is refused — or runs out of
+    time — is the assumption retracted and leaving somebody out considered at all. A CP-SAT
+    assumption is the one thing here that can be taken back: constraints only ever accumulate
+    on a model, and phase two needs this model without the assumption."""
+    if ctx.full_attendance is None:
+        solver = _new_solver(MAX_SOLVE_SECONDS, stop_after_first_solution=True)
+        return solver, solver.Solve(ctx.model), solver.WallTime()
+
+    budget = MAX_SOLVE_SECONDS / 2
+    ctx.model.ClearAssumptions()
+    ctx.model.AddAssumptions([ctx.full_attendance])
+    everybody = _new_solver(budget, stop_after_first_solution=True)
+    status = everybody.Solve(ctx.model)
+    ctx.model.ClearAssumptions()
+    if status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        return everybody, status, everybody.WallTime()
+
+    # No schedule has everybody (or none was found in time). Now the attendance literals are
+    # free, and phase two's absence rule decides how few people to leave out.
+    solver = _new_solver(budget, stop_after_first_solution=True)
+    return solver, solver.Solve(ctx.model), everybody.WallTime() + solver.WallTime()
+
+
 def _solve_model(
     ctx: _Model, request: dict, optimizing: bool
 ) -> tuple[cp_model.CpSolver, cp_model.CpSolverStatus]:
@@ -692,8 +857,7 @@ def _solve_model(
     # #320's soft-term machinery exists yet — see `_add_soft_terms`), under this same
     # proven-safe cap: it stays the fast, "first feasible" phase regardless, matching NFR-4's
     # 10s guarantee on its own.
-    fast_solver = _new_solver(MAX_SOLVE_SECONDS, stop_after_first_solution=True)
-    fast_status = fast_solver.Solve(ctx.model)
+    fast_solver, fast_status, fast_wall = _solve_phase_one(ctx)
     if not optimizing or fast_status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         return fast_solver, fast_status
 
@@ -705,7 +869,7 @@ def _solve_model(
     # slice — it gets whatever of the shared total phase one didn't spend, measured from phase
     # one's own reported wall time, which is what keeps the combined total bounded on any
     # hardware rather than just on the one this was tuned against.
-    remaining = MAX_OPTIMIZING_TOTAL_SECONDS - fast_solver.WallTime()
+    remaining = MAX_OPTIMIZING_TOTAL_SECONDS - fast_wall
     if remaining < MIN_OPTIMIZE_SECONDS:
         return fast_solver, fast_status
 
@@ -719,6 +883,8 @@ def _solve_model(
     for choices in ctx.resource_choice.values():
         for choice_var in choices.values():
             ctx.model.AddHint(choice_var, fast_solver.Value(choice_var))
+    for attend in ctx.attendance.values():
+        ctx.model.AddHint(attend, fast_solver.Value(attend))
 
     _add_soft_terms(ctx, request)
     _set_objective(ctx)
@@ -756,8 +922,28 @@ RELAXATION_ADVICE = {
     ),
 }
 
+#: Somebody left out (#463) outranks every declared preference by construction
+#: (`ABSENCE_PRECEDENCE`), so whenever a schedule has an absence that is the advice to give,
+#: whatever the soft rules cost. Who was left out is on each `Assignment.absent`; this sentence
+#: never names anyone, as `RELAXATION_ADVICE` never does.
+ABSENCE_ADVICE = "Freeing up time for the people this schedule leaves out would let everyone come."
+
+
+def _absent_by_session(solver: cp_model.CpSolver, ctx: _Model) -> dict[str, list[str]]:
+    """Each session's optional participants this solution leaves out, sorted (#463). The
+    attendance literals come from `_build_model`, so phase one's own solver can read them too —
+    which is what makes this work on the fallback path, where no soft term was ever valued."""
+    absent: dict[str, list[str]] = {}
+    for (sid, pid), attend in ctx.attendance.items():
+        if not solver.Value(attend):
+            absent.setdefault(sid, []).append(pid)
+    for pids in absent.values():
+        pids.sort()
+    return absent
+
 
 def _explanation(request: dict, solver: cp_model.CpSolver, ctx: _Model) -> dict:
+    absences = sum(len(pids) for pids in _absent_by_session(solver, ctx).values())
     violations = []
     rule_worst = _rule_worst(ctx.soft_terms)
     declared_rules = len(request.get("soft", []))
@@ -783,8 +969,12 @@ def _explanation(request: dict, solver: cp_model.CpSolver, ctx: _Model) -> dict:
         return {
             "violations": [],
             "most_valuable_relaxation": (
-                "There wasn't time to weigh the preferences for this schedule. "
-                "Making it again may do better."
+                ABSENCE_ADVICE
+                if absences
+                else (
+                    "There wasn't time to weigh the preferences for this schedule. "
+                    "Making it again may do better."
+                )
             ),
         }
 
@@ -813,7 +1003,9 @@ def _explanation(request: dict, solver: cp_model.CpSolver, ctx: _Model) -> dict:
     if top_type is not None and cost_by_type[top_type] > 0:
         top = next(v for v in violations if v["constraint_type"] == top_type)
         binding_participant_id = top.get("subject_id")
-        most_valuable_relaxation = RELAXATION_ADVICE[top_type]
+        most_valuable_relaxation = ABSENCE_ADVICE if absences else RELAXATION_ADVICE[top_type]
+    elif absences:
+        most_valuable_relaxation = ABSENCE_ADVICE
     elif declared_types:
         most_valuable_relaxation = "Every preference was met in full."
     else:
@@ -837,6 +1029,7 @@ def _score(solver: cp_model.CpSolver, ctx: _Model) -> float:
 
 def _solution(request: dict, solver: cp_model.CpSolver, ctx: _Model) -> dict:
     """One `Solution` read off `solver`, without its rank."""
+    absent_by_session = _absent_by_session(solver, ctx)
     assignments: list[dict] = []
     for sid, start_var in ctx.session_start.items():
         start_min = solver.Value(start_var)
@@ -847,6 +1040,9 @@ def _solution(request: dict, solver: cp_model.CpSolver, ctx: _Model) -> dict:
             "start": _instant_from_minutes(start_min, ctx.horizon_start),
             "end": _instant_from_minutes(end_min, ctx.horizon_start),
         }
+        absent = absent_by_session.get(sid)
+        if absent:
+            assignment["absent"] = absent
         chosen = ctx.resource_choice.get(sid)
         if chosen is not None:
             for rid, choose in chosen.items():
@@ -958,7 +1154,9 @@ def _unseated(request: dict) -> list[str]:
     reasons = []
     for session in request["sessions"]:
         resource_class = session.get("resource_class")
-        headcount = len(session["participants"])
+        # Everyone invited, optional people included (#463): a room has to hold whoever turns
+        # up, and the solver decides attendance long after a room is ruled out.
+        headcount = len(_invited(session))
         if resource_class is not None and headcount > largest[resource_class]:
             reasons.append(
                 f"Session {session['id']} has {headcount} people, but the largest room of "

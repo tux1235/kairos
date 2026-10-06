@@ -81,6 +81,13 @@ export interface Session {
   id: string;
   duration_min: number;
   participants: string[];
+  /**
+   * People invited who need not come (#463). The solver decides for each one and lists whoever
+   * it leaves out in `Assignment.absent`. Their time rules stop applying when they are left
+   * out; they still count toward the session's headcount for room seating. No repeats, and no
+   * id that is also in `participants` (`/validate` rejects that).
+   */
+  optional_participants?: string[];
   resource_class?: string;
   window?: Interval;
   fixed_at?: Instant;
@@ -107,6 +114,10 @@ export interface Resource {
   busy?: Interval[];
 }
 
+/**
+ * What breaks the ties the soft rules leave open. `max_attendance` adds nothing of its own:
+ * attendance already outweighs every soft rule under all three (#463).
+ */
 export type Objective = 'compact' | 'max_attendance' | 'balanced';
 
 export interface SolveRequest {
@@ -124,6 +135,8 @@ export interface Assignment {
   start: Instant;
   end: Instant;
   resource_id?: string;
+  /** The session's `optional_participants` left out, sorted. Absent when everyone comes. */
+  absent?: string[];
 }
 
 export interface Violation {
