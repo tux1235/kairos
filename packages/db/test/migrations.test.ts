@@ -667,3 +667,65 @@ describe('published schedules (0017, #456)', () => {
     expect(sql.match(/security definer set search_path = public/g)).toHaveLength(3);
   });
 });
+
+describe('availability links (0018, #457)', () => {
+  const sql = read('0018_availability_link.sql')
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n')
+    .toLowerCase();
+
+  it('keeps the SSD’s response columns, with no email anywhere (NFR-5)', () => {
+    expect(sql).toMatch(/create table availability_response \(/);
+    for (const column of [
+      'job_id',
+      'respondent_token',
+      'respondent_label',
+      'slots',
+      'expires_at',
+    ]) {
+      expect(sql).toMatch(new RegExp(`\\s${column}\\s+(uuid|text|timestamptz) not null`));
+    }
+    expect(sql).toMatch(/respondent_token\s+text not null unique/);
+    expect(sql).not.toMatch(/email/);
+  });
+
+  it('lets an owner read their jobs’ links and responses, and write neither directly', () => {
+    expect(sql).toMatch(/alter table availability_link enable row level security/);
+    expect(sql).toMatch(/alter table availability_response enable row level security/);
+    const policies = sql.match(/create policy[^;]*;/g)!;
+    expect(policies).toHaveLength(2);
+    for (const policy of policies) {
+      expect(policy).toMatch(/for select/);
+      expect(policy).toMatch(/schedule_job\.created_by = auth\.uid\(\)/);
+    }
+  });
+
+  it('makes a link only for the caller’s own job, and only signed in', () => {
+    const create = /create function create_availability_link[\s\S]*?\$\$;/.exec(sql)![0];
+    expect(create).toMatch(/created_by = auth\.uid\(\)/);
+    expect(sql).toMatch(
+      /revoke execute on function create_availability_link\(uuid, text, text, text, timestamptz\)\s+from public, anon/,
+    );
+  });
+
+  it('takes an answer signed out only on a live link, and reads one only by its token', () => {
+    const submit = /create function submit_availability_response[\s\S]*?\$\$;/.exec(sql)![0];
+    expect(submit).toMatch(/expires_at > now\(\)/);
+    const read = /create function availability_response_by_token[\s\S]*?\$\$;/.exec(sql)![0];
+    expect(read).toMatch(/respondent_token = respondent/);
+    expect(read).toMatch(/expires_at > now\(\)/);
+    expect(sql).toMatch(/grant execute on function availability_link_by_token\(text\) to anon/);
+  });
+
+  it('lets only the service role sweep expired responses', () => {
+    expect(sql).toMatch(
+      /revoke execute on function delete_expired_availability\(\) from public, anon, authenticated/,
+    );
+  });
+
+  it('pins the search path of every security definer function', () => {
+    expect(sql.match(/security definer/g)).toHaveLength(6);
+    expect(sql.match(/security definer set search_path = public/g)).toHaveLength(6);
+  });
+});

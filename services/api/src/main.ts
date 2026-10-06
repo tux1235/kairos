@@ -1,5 +1,5 @@
 import { buildApp } from './app.js';
-import { createSupabaseScheduleJobStore } from '@kairos/db';
+import { createSupabaseAvailabilityStore, createSupabaseScheduleJobStore } from '@kairos/db';
 import { startScheduleWorker } from './schedule-worker.js';
 import { startSyncLoop } from './sync-loop.js';
 
@@ -64,6 +64,19 @@ if (supabaseUrl && supabaseServiceRoleKey) {
     onError: (err) => app.log.error(err, 'schedule job worker'),
   });
   app.log.info('schedule job worker started (2s interval)');
+
+  // #457: expired availability responses are deleted on a schedule (NFR-5), as the service role,
+  // the only role `0018`'s sweep is granted to.
+  const availability = createSupabaseAvailabilityStore(
+    supabaseUrl,
+    supabaseServiceRoleKey,
+    supabaseServiceRoleKey,
+  );
+  setInterval(() => {
+    availability
+      .deleteExpired()
+      .catch((err: unknown) => app.log.error(err, 'availability expiry sweep'));
+  }, 60 * 60_000);
 }
 
 try {

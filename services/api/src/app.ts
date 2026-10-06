@@ -11,10 +11,16 @@ import {
   createInMemoryGroupStore,
   createSupabaseGroupStore,
   createSupabaseScheduleJobStore,
+  createInMemoryAvailabilityStore,
+  createSupabaseAvailabilityStore,
   seedCalendars,
   seedEvents,
   seedUser,
   type AccountConnection,
+  type AvailabilityAnswer,
+  type AvailabilityLink,
+  type AvailabilityStore,
+  type AvailabilityWindow,
   type ConnectionStore,
   type EventInput,
   type EventPatch,
@@ -54,6 +60,7 @@ import {
   type SkippedVevent,
 } from '@kairos/integrations';
 import type { SolveRequest, ValidateResult } from '@kairos/contracts';
+import { decodeSlotBitmap, slotCount, type SlotGrid } from '@kairos/core';
 import {
   discoverMicrosoftCalendars,
   isCredentialFailure,
@@ -88,6 +95,13 @@ export interface BuildOptions {
   /** #405: the web origins a browser may call the API from (CORS). Never `*`. Outside
    * production the Expo web dev server's `http://localhost:8082` is added. */
   webOrigins?: string[];
+  /** #457: the web origin availability links are built on (`${base}/availability/${token}`).
+   * Unset means a link's `url` is null; its `path` is always given. */
+  linkBaseUrl?: string;
+  /** #457: requests one address may make to the public `/v1/availability/*` routes per
+   * `publicRateWindowMs`. */
+  publicRateLimit?: number;
+  publicRateWindowMs?: number;
   logger?: boolean;
 }
 
@@ -428,6 +442,90 @@ function validatePublishBody(
   };
 }
 
+// #457: `HH:MM` up to `24:00`, as `0018`'s checks and core's `clockMinutes` read it.
+const WINDOW_START = /^([01]\d|2[0-3]):[0-5]\d$/;
+const WINDOW_END = /^(([01]\d|2[0-3]):[0-5]\d|24:00)$/;
+/** An unanswered link must not outlive its purpose by long (NFR-5). */
+const MAX_LINK_LIFETIME_MS = 90 * 24 * 60 * 60 * 1000;
+
+function validateLinkBody(
+  body: unknown,
+): ValidationResult<{ job_name: string; window: AvailabilityWindow; expires_at?: string }> {
+  if (typeof body !== 'object' || body === null) {
+    return { ok: false, error: 'Body must be an object' };
+  }
+  const b = body as Record<string, unknown>;
+  if (typeof b.name !== 'string' || b.name.trim() === '' || b.name.trim().length > 120) {
+    return { ok: false, error: '`name` is required, up to 120 characters' };
+  }
+  const window = b.window as Record<string, unknown> | undefined;
+  if (
+    typeof window !== 'object' ||
+    window === null ||
+    typeof window.start !== 'string' ||
+    typeof window.end !== 'string' ||
+    !WINDOW_START.test(window.start) ||
+    !WINDOW_END.test(window.end) ||
+    window.start >= window.end
+  ) {
+    return {
+      ok: false,
+      error: '`window` must be `{ start, end }`, HH:MM with start before end, end up to 24:00',
+    };
+  }
+  if (
+    b.expires_at !== undefined &&
+    (typeof b.expires_at !== 'string' || Number.isNaN(Date.parse(b.expires_at)))
+  ) {
+    return { ok: false, error: '`expires_at`, when given, must be an RFC 3339 instant' };
+  }
+  return {
+    ok: true,
+    value: {
+      job_name: b.name.trim(),
+      window: { start: window.start, end: window.end },
+      expires_at: b.expires_at,
+    },
+  };
+}
+
+function validateAnswerBody(body: unknown): ValidationResult<AvailabilityAnswer> {
+  if (typeof body !== 'object' || body === null) {
+    return { ok: false, error: 'Body must be an object' };
+  }
+  const b = body as Record<string, unknown>;
+  const label = typeof b.respondent_label === 'string' ? b.respondent_label.trim() : '';
+  if (label === '' || label.length > 80) {
+    return { ok: false, error: '`respondent_label` is required, up to 80 characters' };
+  }
+  if (typeof b.slots !== 'string') return { ok: false, error: '`slots` must be a string' };
+  return { ok: true, value: { respondent_label: label, slots: b.slots } };
+}
+
+/** A job's horizon as core's slot grid, or `undefined` when the job has none that makes one. */
+function gridOf(
+  horizon: unknown,
+  window: AvailabilityWindow,
+  slotMinutes = 30,
+): SlotGrid | undefined {
+  const h = horizon as { start?: unknown; end?: unknown; tz?: unknown } | undefined;
+  if (typeof h?.start !== 'string' || typeof h.end !== 'string' || typeof h.tz !== 'string') {
+    return undefined;
+  }
+  const grid = {
+    startMs: Date.parse(h.start),
+    endMs: Date.parse(h.end),
+    timeZone: h.tz,
+    slotMinutes,
+    window,
+  };
+  try {
+    return slotCount(grid) > 0 ? grid : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** The feed's own `X-WR-CALNAME`, else the host it is served from. */
 function feedName(url: string, ics: string): string {
   const named = /^X-WR-CALNAME:(.+)$/im.exec(ics)?.[1]?.trim();
@@ -511,7 +609,7 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     const origin = request.headers.origin;
     if (origin !== undefined && webOrigins.includes(origin)) {
       reply
-        .header('access-control-allow-methods', 'GET, POST, PATCH, DELETE')
+        .header('access-control-allow-methods', 'GET, POST, PUT, PATCH, DELETE')
         .header('access-control-allow-headers', 'authorization, content-type')
         .header('access-control-max-age', '600');
     }
@@ -594,6 +692,61 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     const token = bearerToken(request.headers.authorization);
     if (token === undefined) return undefined;
     return createSupabaseGroupStore(supabaseUrl, supabaseAnonKey, token);
+  }
+
+  const devAvailabilityStore = createInMemoryAvailabilityStore(devScheduleJobStore);
+
+  // #457: the job's owner, by their own token (RLS and `0018`'s ownership check).
+  function availabilityStoreFor(request: FastifyRequest): AvailabilityStore | undefined {
+    if (supabaseUrl === undefined || supabaseAnonKey === undefined) return devAvailabilityStore;
+    const token = bearerToken(request.headers.authorization);
+    if (token === undefined) return undefined;
+    return createSupabaseAvailabilityStore(supabaseUrl, supabaseAnonKey, token);
+  }
+
+  // A respondent has no account: the anon key alone, so the link's token is the only key.
+  function publicAvailabilityStore(): AvailabilityStore {
+    if (supabaseUrl === undefined || supabaseAnonKey === undefined) return devAvailabilityStore;
+    return createSupabaseAvailabilityStore(supabaseUrl, supabaseAnonKey, supabaseAnonKey);
+  }
+
+  const linkBaseUrl = (options.linkBaseUrl ?? process.env.KAIROS_LINK_BASE_URL)?.replace(
+    /\/+$/,
+    '',
+  );
+
+  function toPublicLink(link: AvailabilityLink) {
+    const path = `/availability/${link.token}`;
+    return { ...link, path, url: linkBaseUrl === undefined ? null : `${linkBaseUrl}${path}` };
+  }
+
+  // #457's rate limit on the public routes: a fixed window per address, in this process. One API
+  // instance today, like `pendingConnections`; PROJECT.md's debt register carries both. Behind
+  // Railway's proxy the caller is the last `x-forwarded-for` entry, the one the proxy added.
+  const publicRateLimit = options.publicRateLimit ?? 120;
+  const publicRateWindowMs = options.publicRateWindowMs ?? 10 * 60 * 1000;
+  const publicHits = new Map<string, { count: number; resetAt: number }>();
+
+  function rateLimited(request: FastifyRequest, reply: FastifyReply): boolean {
+    const forwarded = request.headers['x-forwarded-for'];
+    const chain = (Array.isArray(forwarded) ? forwarded.join(',') : (forwarded ?? '')).split(',');
+    const caller = chain.at(-1)?.trim() || request.ip;
+    const now = Date.now();
+    if (publicHits.size > 10_000) {
+      for (const [key, entry] of publicHits) if (entry.resetAt <= now) publicHits.delete(key);
+    }
+    let entry = publicHits.get(caller);
+    if (entry === undefined || entry.resetAt <= now) {
+      entry = { count: 0, resetAt: now + publicRateWindowMs };
+      publicHits.set(caller, entry);
+    }
+    entry.count += 1;
+    if (entry.count <= publicRateLimit) return false;
+    void reply
+      .code(429)
+      .header('retry-after', String(Math.ceil((entry.resetAt - now) / 1000)))
+      .send(problem('Too many requests', 429));
+    return true;
   }
 
   // #406: a store throws alike when PostgREST rejects the caller's token and when the database is
@@ -1788,6 +1941,212 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       if (!group) return reply;
       try {
         return reply.code(201).send({ data: await store.createResource(group.id, resource.value) });
+      } catch (err) {
+        return databaseFailure(request, reply, err);
+      }
+    },
+  );
+
+  // #457: availability links (D-2). The job's owner makes a link and reads what came back;
+  // anyone with the link answers, with no account (SSD §9.3). The grid is the one agreed on
+  // #457: 30-minute slots from the job's horizon start, offered inside the daily window.
+  app.post<{ Params: { id: string }; Body: unknown }>(
+    '/v1/schedule-jobs/:id/availability-links',
+    async (request, reply) => {
+      const jobs = scheduleJobStoreFor(request);
+      const store = availabilityStoreFor(request);
+      if (!jobs || !store) {
+        return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+      }
+      if (!UUID.test(request.params.id)) return reply.code(404).send(problem('Not found', 404));
+      const body = validateLinkBody(request.body);
+      if (!body.ok) {
+        return reply.code(400).send(problem('Bad request', 400, body.error, 'validation_error'));
+      }
+      try {
+        const job = await jobs.getJob(request.params.id);
+        if (!job) return reply.code(404).send(problem('Not found', 404));
+        const grid = gridOf(job.spec.horizon, body.value.window);
+        if (grid === undefined) {
+          return reply
+            .code(400)
+            .send(
+              problem(
+                'Bad request',
+                400,
+                'The job’s horizon offers no slot inside this window',
+                'validation_error',
+              ),
+            );
+        }
+        const now = Date.now();
+        const expiresAt = Date.parse(body.value.expires_at ?? new Date(grid.endMs).toISOString());
+        if (expiresAt <= now || expiresAt > now + MAX_LINK_LIFETIME_MS) {
+          return reply
+            .code(400)
+            .send(
+              problem(
+                'Bad request',
+                400,
+                '`expires_at` (by default the horizon’s end) must be in the next 90 days',
+                'validation_error',
+              ),
+            );
+        }
+        const link = await store.createLink(job.id, {
+          job_name: body.value.job_name,
+          window: body.value.window,
+          expires_at: new Date(expiresAt).toISOString(),
+        });
+        if (!link) return reply.code(404).send(problem('Not found', 404));
+        return reply.code(201).send({ data: toPublicLink(link) });
+      } catch (err) {
+        return databaseFailure(request, reply, err);
+      }
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    '/v1/schedule-jobs/:id/availability-links',
+    async (request, reply) => {
+      const jobs = scheduleJobStoreFor(request);
+      const store = availabilityStoreFor(request);
+      if (!jobs || !store) {
+        return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+      }
+      if (!UUID.test(request.params.id)) return reply.code(404).send(problem('Not found', 404));
+      try {
+        if (!(await jobs.getJob(request.params.id))) {
+          return reply.code(404).send(problem('Not found', 404));
+        }
+        return { data: (await store.listLinks(request.params.id)).map(toPublicLink) };
+      } catch (err) {
+        return databaseFailure(request, reply, err);
+      }
+    },
+  );
+
+  app.get<{ Params: { id: string } }>(
+    '/v1/schedule-jobs/:id/availability-responses',
+    async (request, reply) => {
+      const jobs = scheduleJobStoreFor(request);
+      const store = availabilityStoreFor(request);
+      if (!jobs || !store) {
+        return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+      }
+      if (!UUID.test(request.params.id)) return reply.code(404).send(problem('Not found', 404));
+      try {
+        if (!(await jobs.getJob(request.params.id))) {
+          return reply.code(404).send(problem('Not found', 404));
+        }
+        return { data: await store.listResponses(request.params.id) };
+      } catch (err) {
+        return databaseFailure(request, reply, err);
+      }
+    },
+  );
+
+  /** The live link behind `token` and its grid, or `undefined` with the reply sent: 404 unknown,
+   * 410 expired, 502. Every public answer is uncached and sends no referrer. */
+  async function liveLinkOrReply(token: string, request: FastifyRequest, reply: FastifyReply) {
+    reply.header('cache-control', 'no-store').header('referrer-policy', 'no-referrer');
+    try {
+      const link = await publicAvailabilityStore().readLink(token);
+      if (!link) return void reply.code(404).send(problem('Not found', 404));
+      if (Date.parse(link.expires_at) <= Date.now()) {
+        return void reply.code(410).send(problem('Gone', 410, 'This link has closed'));
+      }
+      const grid = gridOf(link.horizon, link.window, link.slot_minutes);
+      if (grid === undefined) return void reply.code(404).send(problem('Not found', 404));
+      return { link, grid };
+    } catch (err) {
+      return void (await databaseFailure(request, reply, err));
+    }
+  }
+
+  /** The body as an answer on `grid`, or `undefined` with a 400 sent. */
+  function answerOrReply(body: unknown, grid: SlotGrid, reply: FastifyReply) {
+    const answer = validateAnswerBody(body);
+    if (!answer.ok) {
+      return void reply
+        .code(400)
+        .send(problem('Bad request', 400, answer.error, 'validation_error'));
+    }
+    try {
+      decodeSlotBitmap(grid, answer.value.slots);
+    } catch (err) {
+      const detail = err instanceof Error ? err.message : String(err);
+      return void reply.code(400).send(problem('Bad request', 400, detail, 'validation_error'));
+    }
+    return answer.value;
+  }
+
+  app.get<{ Params: { token: string } }>('/v1/availability/:token', async (request, reply) => {
+    if (rateLimited(request, reply)) return reply;
+    const live = await liveLinkOrReply(request.params.token, request, reply);
+    if (!live) return reply;
+    const { job_name, horizon, window, slot_minutes } = live.link;
+    return { data: { job_name, horizon, window, slot_minutes } };
+  });
+
+  app.post<{ Params: { token: string }; Body: unknown }>(
+    '/v1/availability/:token/responses',
+    async (request, reply) => {
+      if (rateLimited(request, reply)) return reply;
+      const live = await liveLinkOrReply(request.params.token, request, reply);
+      if (!live) return reply;
+      const answer = answerOrReply(request.body, live.grid, reply);
+      if (!answer) return reply;
+      try {
+        const respondentToken = await publicAvailabilityStore().submitResponse(
+          request.params.token,
+          answer,
+        );
+        if (respondentToken === undefined) {
+          return reply.code(410).send(problem('Gone', 410, 'This link has closed'));
+        }
+        return reply.code(201).send({ data: { respondent_token: respondentToken } });
+      } catch (err) {
+        return databaseFailure(request, reply, err);
+      }
+    },
+  );
+
+  app.get<{ Params: { token: string; respondent: string } }>(
+    '/v1/availability/:token/responses/:respondent',
+    async (request, reply) => {
+      if (rateLimited(request, reply)) return reply;
+      const live = await liveLinkOrReply(request.params.token, request, reply);
+      if (!live) return reply;
+      try {
+        const answer = await publicAvailabilityStore().readResponse(
+          request.params.token,
+          request.params.respondent,
+        );
+        if (!answer) return reply.code(404).send(problem('Not found', 404));
+        return { data: answer };
+      } catch (err) {
+        return databaseFailure(request, reply, err);
+      }
+    },
+  );
+
+  app.put<{ Params: { token: string; respondent: string }; Body: unknown }>(
+    '/v1/availability/:token/responses/:respondent',
+    async (request, reply) => {
+      if (rateLimited(request, reply)) return reply;
+      const live = await liveLinkOrReply(request.params.token, request, reply);
+      if (!live) return reply;
+      const answer = answerOrReply(request.body, live.grid, reply);
+      if (!answer) return reply;
+      try {
+        const changed = await publicAvailabilityStore().updateResponse(
+          request.params.token,
+          request.params.respondent,
+          answer,
+        );
+        if (!changed) return reply.code(404).send(problem('Not found', 404));
+        return { data: answer };
       } catch (err) {
         return databaseFailure(request, reply, err);
       }

@@ -31,6 +31,7 @@ part of the record.
 | [021](ADR-021-link-pages-are-expo-web-routes.md) | Public link pages are routes in the Expo web target   | Accepted |
 | [022](ADR-022-task-fields-and-event-link.md)     | A task's fields, and a task on one occurrence         | Accepted |
 | [023](ADR-023-published-schedule-feeds.md)       | A published schedule: one feed per job, named         | Accepted |
+| [025](ADR-025-availability-links.md)             | Availability links: a link row, a slot bitmap         | Accepted |
 
 ## Writing one
 

@@ -25,10 +25,9 @@ sync (B), views (A), tasks in D-4 free time (C); if P5 can't hold them, they go 
 (#365 closed 2026-10-05: published, subscribed in Google Calendar, republished, moved by Google
 without duplicates, withdrawn to 404). **Link pages are routes in
 the Expo web target** (ADR-021, #461): Dev A builds and hosts them, Dev B builds the public API
-behind them. Measured cold load: 4.7 s on emulated Fast 3G, 14.1 s on Slow 3G. **Decisions inside
-issues block work:** #457's contract (Dev A's proposal is on #457: path `/availability/<token>`,
-30-minute slots, a base64 bitmap from `horizon.start`, a coordinator-set daily window; C agreed,
-B to agree), #456's whole-schedule or per-person feed, and #460's "subscriber".
+behind them. Measured cold load: 4.7 s on emulated Fast 3G, 14.1 s on Slow 3G. **#457's
+contract is agreed by all three** (2026-10-06) **and built** (ADR-025): Dev A's proposal as
+written. **Decisions inside issues block work:** #460's "subscriber" and #459's email provider.
 
 **P4 closed 2026-10-03**: the team, acting as coordinator, judged the gimnazija schedule usable
 (relayed by the owner; ADR-020). The live run: job `4e93e2fe…`, solver `0.7.0`, 2.8 s on the
@@ -42,7 +41,8 @@ four times** (`r442.mjs`; results to compare on #442).
 comes ahead of phase work** in its stream — event identity (ADR-009) first.
 
 **Migrations.** Everything through **`0017` (#456, `published_schedule`) is applied live** (2026-10-04), with the streams that read it
-deployed. A stream change that reads a new column goes **after** its migration. Without corepack:
+deployed. **`0018` (#457, availability links) is merged, not applied**: apply it, then redeploy
+the API. A stream change that reads a new column goes **after** its migration. Without corepack:
 from `packages/db`, `npx tsc -p tsconfig.build.json`, then `node dist/migrate-cli.js
 status|apply` with `DATABASE_URL` set. **Contracts:** `solver.schema.json` is at `1.2.0`.
 
@@ -54,6 +54,8 @@ worker in it; `/health` reports `database` and `solver`). The solver is its own 
 build time, so changing one needs a redeploy. Settings live in the dashboard, not `railway.json`
 (#373; `infra/README.md`). `KAIROS_WEB_ORIGINS` is `http://localhost:8082` and that domain.
 Signing in on the `web` domain isn't set up (Supabase's redirect URLs don't name it).
+**Set `KAIROS_LINK_BASE_URL`** on the API service to the `web` domain (#457), or a link's `url`
+is null; its `path` is always there.
 **If a merge doesn't show up live, check the
 service's Deployments tab first** (automatic deploys have stuck at "in progress"). The laptop
 API and ngrok are retired — don't run them with the service-role key, or two sync loops run.
@@ -77,7 +79,7 @@ and **not yet installed**. They carry `react-native-svg` and `expo-clipboard`; e
 | Stream     | Dev | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ---------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Client     | A   | **P2–P4 done.** P4: the Schedule tab (#362), rules and what they cover (#363, #382), the job's result (#364) and comparing ranks (#434), all passed against Railway; Text Size applies at once (#421, NFR-6); the icon set (#385). Every look went through Impeccable; `DESIGN.md` has "The Schedule tab" and "The job's result". **P5:** #468's link page is built (see Next); the calendar's routes moved into the `app/(app)/` group so the link page sits outside the tab shell (URLs unchanged); **#467's tasks (FR-14) are done**: standalone and an event's, drawn inside the event, device pass passed on both phones 2026-10-04. **#365's publishing is done** (closed 2026-10-05, live check passed on Railway and Google Calendar). **#507, the Overprint / Black Stock redesign (ADR-024), is built** and `DESIGN.md` records it; it waits on new builds and a device pass. |
-| Platform   | B   | **P5 started:** the `task` table, RLS and sync (#455, `0015`, ADR-022), live 2026-10-03; #494's `0016` live 2026-10-04. **#456's feeds merged (#500) and live**: `0017` applied and the API redeployed by the owner, 2026-10-04. P4: schedule jobs (`0013`), groups, rosters and rooms (`0014`), CORS (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| Platform   | B   | **P5 started:** the `task` table, RLS and sync (#455, `0015`, ADR-022), live 2026-10-03; #494's `0016` live 2026-10-04. **#456's feeds merged (#500) and live**: `0017` applied and the API redeployed by the owner, 2026-10-04. **#457's availability links merged** (`0018`, ADR-025; not yet applied). P4: schedule jobs (`0013`), groups, rosters and rooms (`0014`), CORS (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                                                                                                                                                                                                                                                                                                                                                                     |
 | Scheduling | C   | **P5 started:** availability aggregation (#462) merged: link bitmaps and shared free/busy into `Participant.busy`, on Dev A's slot encoding (agreed on #457). True free time (#464) and task suggestions (#465) merged; conflict radar's detectors (#466) in review. P2–P4: solver `0.7.0`, CP-SAT with all hard and soft types, ranked solutions, the weekly limit (#446), plain-language advice.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 ---
@@ -127,9 +129,9 @@ event's record sheet; the empty Tasks tab is unseen on a device.
 1. **#468, the account-free availability grid** (D-2, the exit's first half: under 60 s on a
    phone, timed). **Built against #457's proposed contract** (shaped through Impeccable;
    `AvailabilityGrid`, `app/availability/[token].tsx`, `src/availability-link.ts`, the web
-   image `apps/mobile/Dockerfile`), and **live on the `web` service** (it reaches the API; a
-   link answers "closed" until #457 exists). Left: when #457 lands, match `availability-link.ts`
-   to what was agreed; then the timed three-person test. Then **#469**,
+   image `apps/mobile/Dockerfile`), and **live on the `web` service**. **#457 is merged on
+   exactly the proposed shape**, so `availability-link.ts` needs no change; links answer once
+   `0018` is applied and `KAIROS_LINK_BASE_URL` set. Left: the timed three-person test. Then **#469**,
    collecting responses in the Schedule tab. #383 (preferred times) follows from the same
    responses, and **#489** (optional people and who can't come, #463's client side) after #463.
 2. **#365, publishing: done** (closed 2026-10-05; `DESIGN.md` "Publishing"). The live check
@@ -142,27 +144,27 @@ event's record sheet; the empty Tasks tab is unseen on a device.
 
 **Platform (Dev B)**
 
-1. **#456, published schedules and versioned ICS feeds: live** (#500, ADR-023; `0017` applied
-   and the API redeployed by the owner, 2026-10-04). Its manual check ran as #365's and passed
-   (2026-10-05): publish, subscribe, republish, Google's move, withdraw to 404.
+1. **#457, availability links: merged** (ADR-025). **Apply `0018` and redeploy the API**, then
+   run #457's manual check on Railway (make a link, answer it from a private window, list it as
+   the owner, change it, shorten an expiry and see it go). Responses are read by the owner;
+   turning them into `Participant.busy` is core's `aggregateAvailability`, called by #469.
 2. **Reconnect Google on 2026-10-06** (above).
-3. **#457, availability links** (the exit's first half), then #458 (sharing free/busy), #459
-   (invitation emails; picks the email provider) and #460 (notifying subscribers). **New:**
-   **#486, replying to an invitation** (FR-8's RSVP and propose-new-time, never built; the
-   radar's invitee fixes wait on it), and **#503**, a published feed's name in the API (additive
-   `openapi.yaml`, all three sign), so a coordinator can find a feed again. **#466 asks Dev B
-   one thing:** agree that invalidated sessions are checked on the server (below).
+3. **#503** (a published feed's name), then **#458** (sharing free/busy), #459 (invitation
+   emails; picks the email provider), #460 (notifying subscribers; decide "subscriber") and
+   **#486** (replying to an invitation; the radar's invitee fixes wait on it). Dev B agreed
+   #466's split and signed #463's `1.3.0` (2026-10-06).
 
 **Scheduling (Dev C)**
 
 1. **#466, conflict radar**: detectors merged (#481). **Dev A answered** (2026-10-04, on #466):
    the resolutions per role are agreed, the client offering only what it can do (an invitee's
    wait on #486); and Dev C's split for where it runs, clashes and travel on the device,
-   invalidated sessions on the server with #460's push. **Dev B's yes** is the last one; the
-   issue stays open until then. #444's fixture is reviewed (comment on #444).
+   invalidated sessions on the server with #460's push. **Dev B agreed** (2026-10-06), the
+   last yes. #444's fixture is reviewed (comment on #444).
 2. **#463, `max_attendance`**: **Dev C's contract proposal is on #463** (`1.3.0`, additive:
    `Session.optional_participants`, `Assignment.absent`). **Dev A signed** (2026-10-04, both
-   known limits accepted; the client side is #489). **Dev B to sign** there; building starts after.
+   known limits accepted; the client side is #489). **Dev B signed** (2026-10-06): all three
+   have, so building can start.
 3. **Waiting on others:** confirm #464's reading of "recovery needs" (a rest after N minutes
    of continuous busy time). Merged this phase: #462 (#457 can validate a bitmap with
    `decodeSlotBitmap`; Dev A's grid should offer slots by core's `isSlotOffered`), #464 (true
@@ -248,7 +250,10 @@ event's record sheet; the empty Tasks tab is unseen on a device.
 
 **P5:** migration **`0015_task.sql`** (#455, ADR-022): the `task` table, its RLS and three
 triggers. Additive; signed by all three with the event link (relayed by the owner, 2026-10-03).
-No `openapi.yaml` change: tasks sync through PowerSync only. P4's were pruned at its close and live in git: `solver.schema.json` `1.1.0`
+No `openapi.yaml` change: tasks sync through PowerSync only. Migration **`0018_availability_link.sql`**
+and `openapi.yaml`'s `/v1/schedule-jobs/{id}/availability-links`, `.../availability-responses`
+and public `/v1/availability/{token}` routes (#457, ADR-025). Additive; signed by all three
+(relayed by the owner, 2026-10-06). P4's were pruned at its close and live in git: `solver.schema.json` `1.1.0`
 (#361, per-type `params`) and `1.2.0` (#446, `max_per_week`, `participant_over_limit`);
 migrations `0013`–`0014` and `openapi.yaml`'s `/v1/schedule-jobs` and `/v1/groups` surfaces
 (#360). All additive; #446's sign-off was incomplete (Open decisions).
@@ -373,6 +378,11 @@ entry, or confirmation it's the identical root cause.
 ## Known problems / debt
 
 **Correctness and product gaps**
+
+- **#457's rate limit is in one process's memory** (120 requests per address per 10 minutes on
+  `/v1/availability/*`, keyed by the last `x-forwarded-for` entry). Fine for one API instance; a
+  second needs a shared store. Nothing stops one person answering a link twice (no email, by
+  design); the coordinator sees both labels.
 
 - **Overprint loose ends, found writing `DESIGN.md` (2026-10-06, #507).** The New button's
   shadow is the paper's on black stock too (the comp's is deeper). The clash badge and RuleList's

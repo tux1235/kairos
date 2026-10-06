@@ -27,6 +27,7 @@ tags:
   - name: events
   - name: schedule-jobs
   - name: feeds
+  - name: availability
   - name: connections
   - name: groups
 
@@ -498,6 +499,227 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/Problem' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /v1/schedule-jobs/{id}/availability-links:
+    post:
+      tags: [availability]
+      operationId: createAvailabilityLink
+      summary: Make an account-free availability link for the job (#457, D-2)
+      description: |
+        Anyone holding the link marks when they are busy over the job's horizon, with no
+        account (SSD §9.3). The grid (agreed on #457): `slot_minutes` (30) slots from
+        `horizon.start`, offered only when wholly inside the daily `window`, read in the
+        horizon's zone. `expires_at` defaults to the horizon's end and must fall within the next
+        90 days; the link answers 410 after it, and its responses are deleted (NFR-5).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AvailabilityLinkInput' }
+      responses:
+        '201':
+          description: Made
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/AvailabilityLink' }
+        '400':
+          description: |
+            A malformed body, a window the job's horizon offers no slot in, or an `expires_at`
+            in the past or more than 90 days ahead
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+    get:
+      tags: [availability]
+      operationId: listAvailabilityLinks
+      summary: The job's availability links, newest first (#457)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/AvailabilityLink' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /v1/schedule-jobs/{id}/availability-responses:
+    get:
+      tags: [availability]
+      operationId: listAvailabilityResponses
+      summary: Every unexpired answer to the job's links, oldest first (#457)
+      description: |
+        Only the job's owner sees them. A response is a label and a bitmap, never the
+        respondent's token (NFR-5). Core's `aggregateAvailability` (#462) turns them into
+        `Participant.busy`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/AvailabilityResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /v1/availability/{token}:
+    get:
+      tags: [availability]
+      operationId: getAvailabilityLink
+      summary: What a link shows a respondent, signed out (#457)
+      description: |
+        Public: no bearer token; the link's token is the only key. Nothing about the job beyond
+        its name, horizon, window and slot length. Every public availability answer carries
+        `Cache-Control: no-store` and `Referrer-Policy: no-referrer`, and the public routes are
+        rate-limited per address (429 with `Retry-After`).
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/LinkToken'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/PublicAvailabilityLink' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { $ref: '#/components/responses/LinkClosed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /v1/availability/{token}/responses:
+    post:
+      tags: [availability]
+      operationId: submitAvailabilityResponse
+      summary: Answer a link, signed out (#457)
+      description: |
+        Returns the respondent token that reads and changes this answer. Keep it; it is never
+        shown again, and nothing else (no email) ties the answer to its respondent.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/LinkToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AvailabilityAnswer' }
+      responses:
+        '201':
+          description: Taken
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: object
+                    required: [respondent_token]
+                    properties:
+                      respondent_token: { type: string }
+        '400':
+          description: A blank or long label, or `slots` that isn't the grid's bitmap
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { $ref: '#/components/responses/LinkClosed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /v1/availability/{token}/responses/{respondent_token}:
+    get:
+      tags: [availability]
+      operationId: getAvailabilityResponse
+      summary: Read back one's own answer, signed out (#457)
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/LinkToken'
+        - $ref: '#/components/parameters/RespondentToken'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/AvailabilityAnswer' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { $ref: '#/components/responses/LinkClosed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+    put:
+      tags: [availability]
+      operationId: updateAvailabilityResponse
+      summary: Change one's own answer, signed out (#457)
+      description: A 404 means the answer is gone; send it afresh with `POST`.
+      security: []
+      parameters:
+        - $ref: '#/components/parameters/LinkToken'
+        - $ref: '#/components/parameters/RespondentToken'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AvailabilityAnswer' }
+      responses:
+        '200':
+          description: Changed
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/AvailabilityAnswer' }
+        '400':
+          description: A blank or long label, or `slots` that isn't the grid's bitmap
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { $ref: '#/components/responses/LinkClosed' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
 
   /v1/schedule-jobs/validate:
@@ -972,7 +1194,34 @@ paths:
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
 
 components:
+  parameters:
+    LinkToken:
+      name: token
+      in: path
+      required: true
+      description: The availability link's secret token.
+      schema: { type: string }
+    RespondentToken:
+      name: respondent_token
+      in: path
+      required: true
+      description: The token `POST .../responses` returned for this answer.
+      schema: { type: string }
+
   responses:
+    LinkClosed:
+      description: The availability link has expired
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
+    TooManyRequests:
+      description: Too many requests from this address; wait `Retry-After` seconds
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
     BadRequest:
       description: Malformed request
       content:
@@ -1368,6 +1617,94 @@ components:
           description: |
             `/v1/feeds/{ics_feed_token}.ics`, relative to the API's base URL, which the client
             already knows.
+
+    AvailabilityWindow:
+      description: |
+        The coordinator's daily window, `HH:MM` in the horizon's zone, `[start, end)`. `end` may
+        be `24:00`; a window never wraps midnight.
+      type: object
+      required: [start, end]
+      properties:
+        start: { type: string, pattern: '^([01]\d|2[0-3]):[0-5]\d$' }
+        end: { type: string, pattern: '^(([01]\d|2[0-3]):[0-5]\d|24:00)$' }
+
+    AvailabilityLinkInput:
+      type: object
+      required: [name, window]
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          description: What respondents see the link called (the job holds only keys).
+        window: { $ref: '#/components/schemas/AvailabilityWindow' }
+        expires_at:
+          type: string
+          format: date-time
+          description: When the link closes. Default the horizon's end; at most 90 days ahead.
+
+    AvailabilityLink:
+      description: A link, as its job's owner sees it (`availability_link`, migration `0018`).
+      type: object
+      required:
+        [id, job_id, token, job_name, window, slot_minutes, expires_at, created_at, path, url]
+      properties:
+        id: { type: string, format: uuid }
+        job_id: { type: string, format: uuid }
+        token:
+          type: string
+          description: The link's secret. Whoever has it can answer; show it only to the owner.
+        job_name: { type: string }
+        window: { $ref: '#/components/schemas/AvailabilityWindow' }
+        slot_minutes: { type: integer, minimum: 1 }
+        expires_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        path:
+          type: string
+          description: "`/availability/{token}`, the link page's path on the web origin (ADR-021)."
+        url:
+          type: [string, 'null']
+          description: The whole link on the configured web origin; null when none is configured.
+
+    PublicAvailabilityLink:
+      description: What a link shows a respondent, and nothing else about the job.
+      type: object
+      required: [job_name, horizon, window, slot_minutes]
+      properties:
+        job_name: { type: string }
+        horizon:
+          $ref: 'https://kairos.app/contracts/solver.schema.json#/$defs/Horizon'
+        window: { $ref: '#/components/schemas/AvailabilityWindow' }
+        slot_minutes: { type: integer, minimum: 1 }
+
+    AvailabilityAnswer:
+      type: object
+      required: [respondent_label, slots]
+      properties:
+        respondent_label:
+          type: string
+          minLength: 1
+          maxLength: 80
+          description: A display name the respondent chose. Trimmed.
+        slots:
+          type: string
+          format: byte
+          description: |
+            The grid's bitmap: bit `i` is slot `i`, most significant bit first, padded to whole
+            bytes, standard padded base64; 1 = busy. Exactly `ceil(floor((end − start) /
+            slot_minutes) / 8)` bytes. Bits for slots outside the window are ignored.
+
+    AvailabilityResponse:
+      description: An answer, as the job's owner sees it. Never the respondent's token.
+      type: object
+      required: [id, link_id, respondent_label, slots, expires_at, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        link_id: { type: string, format: uuid }
+        respondent_label: { type: string }
+        slots: { type: string, format: byte }
+        expires_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
 
     Group:
       description: A school, club or team (`app_group`, migration `0014`; #360).

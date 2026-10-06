@@ -12,3 +12,4 @@ export * from './supabase-connection-store.js';
 export * from './token-crypto.js';
 export * from './schedule-job-store.js';
 export * from './group-store.js';
+export * from './availability-store.js';
