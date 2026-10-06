@@ -72,8 +72,8 @@ describe('getting there from the board', () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
 
     const create = screen.getByRole('button', { name: 'New event' });
-    // The word and the sentence it teaches (FR-12), as the Week comp prints it.
-    expect(create.textContent).toBe('New · “dentist thu 15:00”');
+    // The word alone: the owner dropped the comp's example sentence (2026-10-06).
+    expect(create.textContent).toBe('New');
     expect(Number.parseInt(getComputedStyle(create).height, 10)).toBe(52);
   });
 

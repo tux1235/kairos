@@ -106,7 +106,7 @@ task rows, tags as stamps, Delete at the foot; every behaviour kept). **5. Tasks
 with the open count, heavy day heads, overdue in red, event tasks with their event's ink; every
 tab's page frame now has the masthead). **6. The rest: done** (choice lists as hairline sets,
 overlay chips as pills, Search and the Schedule and Settings heads in the Tasks style; pink kept
-to today and now). **The finish review's fixes: done** (the editor's foot and title, week titles, the month's list ordered by time with an event's tasks as its count, the grain re-sampled, task rows, the year's ring and one pink month, Settings' single rule). **7. `DESIGN.md`: done**, rewritten from the build; the colour picker's swatches now print in their ink. **Next: new iOS and Android builds and a device pass** (the owner's go-ahead; check native title and field heights there), then #507 closes. The owner is away:
+to today and now). **The finish review's fixes: done** (the editor's foot and title, week titles, the month's list ordered by time with an event's tasks as its count, the grain re-sampled, task rows, the year's ring and one pink month, Settings' single rule). **7. `DESIGN.md`: done**, rewritten from the build; the colour picker's swatches now print in their ink. The New button reads just `New` (owner, 2026-10-06: no example sentence). **Next: the device pass on the new builds** (the owner asked for them 2026-10-06; check native title and field heights), then #507 closes. The owner is away:
 open choices take the recommended option and are listed on #507. Comps and their HTML are in
 `.impeccable/mocks/overprint/` (gitignored: also in the
 gallery). Colours nudged for AA are listed in ADR-024.
