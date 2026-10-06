@@ -40,9 +40,9 @@ four times** (`r442.mjs`; results to compare on #442).
 **P3 closed 2026-09-28 without its soak** (ADR-016). **A duplicate or lost event found in use
 comes ahead of phase work** in its stream — event identity (ADR-009) first.
 
-**Migrations.** Everything through **`0017` (#456, `published_schedule`) is applied live** (2026-10-04), with the streams that read it
-deployed. **`0018` (#457, availability links) and `0019` (#458, free/busy sharing) are merged,
-not applied**: apply both, then redeploy the API. A stream change that reads a new column goes **after** its migration. Without corepack:
+**Migrations.** Everything through **`0019` (#458, free/busy sharing) is applied live**
+(2026-10-06, `0018` and `0019` by the owner), and the API is redeployed at `49a29ee` with
+#457's, #503's and #458's routes answering. A stream change that reads a new column goes **after** its migration. Without corepack:
 from `packages/db`, `npx tsc -p tsconfig.build.json`, then `node dist/migrate-cli.js
 status|apply` with `DATABASE_URL` set. **Contracts:** `solver.schema.json` is at `1.2.0`.
 
@@ -54,16 +54,19 @@ worker in it; `/health` reports `database` and `solver`). The solver is its own 
 build time, so changing one needs a redeploy. Settings live in the dashboard, not `railway.json`
 (#373; `infra/README.md`). `KAIROS_WEB_ORIGINS` is `http://localhost:8082` and that domain.
 Signing in on the `web` domain isn't set up (Supabase's redirect URLs don't name it).
-**Set `KAIROS_LINK_BASE_URL`** on the API service to the `web` domain (#457), or a link's `url`
-is null; its `path` is always there.
+`KAIROS_LINK_BASE_URL` on the API service is the `web` domain (set 2026-10-06; without it a
+link's `url` is null, its `path` always there).
 **If a merge doesn't show up live, check the
-service's Deployments tab first** (automatic deploys have stuck at "in progress"). The laptop
+service's Deployments tab first** (automatic deploys have stuck at "in progress"; on
+2026-10-06 the API stayed on a commit before #519 until the latest commit was deployed). A
+route merged but not deployed answers Fastify's `Route GET:… not found`. The laptop
 API and ngrok are retired — don't run them with the service-role key, or two sync loops run.
 **Trial plan: 2 vCPU per service**; the owner is moving to Hobby.
 
 **Google OAuth stays in Testing** (publishing needs a privacy policy and terms, a launch task):
-refresh tokens expire after 7 days. **Reconnect Google on 2026-10-06** (last 2026-09-29), with
-**Reconnect**, never disconnect, which deletes the mirrored calendars.
+refresh tokens expire after 7 days. On 2026-10-06 a manual sync was enough (no Reconnect was
+offered); when Settings offers **Reconnect**, use it, never disconnect, which deletes the
+mirrored calendars.
 `KAIROS_OAUTH_REDIRECT_ALLOWLIST` must include `kairos://`.
 
 **Builds.** **At `826c731`** (the finished #507 redesign): iOS **build 20** (EAS `b9468ba4`,
@@ -79,7 +82,7 @@ and **not yet installed**. They carry `react-native-svg` and `expo-clipboard`; e
 | Stream     | Dev | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ---------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Client     | A   | **P2–P4 done.** P4: the Schedule tab (#362), rules and what they cover (#363, #382), the job's result (#364) and comparing ranks (#434), all passed against Railway; Text Size applies at once (#421, NFR-6); the icon set (#385). Every look went through Impeccable; `DESIGN.md` has "The Schedule tab" and "The job's result". **P5:** #468's link page is built (see Next); the calendar's routes moved into the `app/(app)/` group so the link page sits outside the tab shell (URLs unchanged); **#467's tasks (FR-14) are done**: standalone and an event's, drawn inside the event, device pass passed on both phones 2026-10-04. **#365's publishing is done** (closed 2026-10-05, live check passed on Railway and Google Calendar). **#507, the Overprint / Black Stock redesign (ADR-024), is built** and `DESIGN.md` records it; it waits on new builds and a device pass. |
-| Platform   | B   | **P5 started:** the `task` table, RLS and sync (#455, `0015`, ADR-022), live 2026-10-03; #494's `0016` live 2026-10-04. **#456's feeds merged (#500) and live**: `0017` applied and the API redeployed by the owner, 2026-10-04. **#457's availability links merged** (`0018`, ADR-025; not yet applied). **#503 merged**: a feed's `name` and `GET /v1/published-schedules`. **#458 merged**: a Kairos user shares free/busy with a job through its link (`0019`, ADR-026; not yet applied). P4: schedule jobs (`0013`), groups, rosters and rooms (`0014`), CORS (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                                                                                                                                                                                 |
+| Platform   | B   | **P5 started:** the `task` table, RLS and sync (#455, `0015`, ADR-022), live 2026-10-03; #494's `0016` live 2026-10-04. **#456's feeds merged (#500) and live**: `0017` applied and the API redeployed by the owner, 2026-10-04. **#457's availability links merged and live** (`0018`, ADR-025). **#503 merged and live**: a feed's `name` and `GET /v1/published-schedules`. **#458 merged and live**: a Kairos user shares free/busy with a job through its link (`0019`, ADR-026). `0018`, `0019` applied and the API redeployed 2026-10-06. P4: schedule jobs (`0013`), groups, rosters and rooms (`0014`), CORS (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                                                                                                                              |
 | Scheduling | C   | **P5 started:** availability aggregation (#462) merged: link bitmaps and shared free/busy into `Participant.busy`, on Dev A's slot encoding (agreed on #457). True free time (#464) and task suggestions (#465) merged; conflict radar's detectors (#466) in review. P2–P4: solver `0.7.0`, CP-SAT with all hard and soft types, ranked solutions, the weekly limit (#446), plain-language advice.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 ---
@@ -130,8 +133,8 @@ event's record sheet; the empty Tasks tab is unseen on a device.
    phone, timed). **Built against #457's proposed contract** (shaped through Impeccable;
    `AvailabilityGrid`, `app/availability/[token].tsx`, `src/availability-link.ts`, the web
    image `apps/mobile/Dockerfile`), and **live on the `web` service**. **#457 is merged on
-   exactly the proposed shape**, so `availability-link.ts` needs no change; links answer once
-   `0018` is applied and `KAIROS_LINK_BASE_URL` set. Left: the timed three-person test. Then **#469**,
+   exactly the proposed shape**, so `availability-link.ts` needs no change; links answer live
+   (`0018` applied, `KAIROS_LINK_BASE_URL` set, 2026-10-06). Left: the timed three-person test. Then **#469**,
    collecting responses in the Schedule tab: `GET …/availability-responses` and, from Kairos
    users who share instead (#458, merged), `GET …/free-busy`'s intervals; offering a signed-in
    user "share my calendar instead" is client work still to file. #383 (preferred times) follows from the same
@@ -147,14 +150,13 @@ event's record sheet; the empty Tasks tab is unseen on a device.
 
 **Platform (Dev B)**
 
-1. **#457, availability links, and #458, sharing free/busy: merged** (ADR-025, ADR-026).
-   **Apply `0018` and `0019` and redeploy the API**, then run both issues' manual checks on
+1. **#457, availability links, and #458, sharing free/busy: merged and live** (ADR-025,
+   ADR-026; `0018`, `0019` applied 2026-10-06). Run both issues' manual checks on
    Railway (#457: make a link, answer it from a private window, list it as the owner, change it,
    shorten an expiry and see it go; #458: user B shares through A's link, B's Tuesday 10:00
    event shows as busy and nothing else, B revokes). Responses are read by the owner;
    turning them into `Participant.busy` is core's `aggregateAvailability`, called by #469.
-2. **Reconnect Google on 2026-10-06** (above).
-3. **#459** (invitation
+2. **#459** (invitation
    emails; picks the email provider), #460 (notifying subscribers; decide "subscriber") and
    **#486** (replying to an invitation; the radar's invitee fixes wait on it). Dev B agreed
    #466's split and signed #463's `1.3.0` (2026-10-06).
