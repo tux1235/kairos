@@ -143,9 +143,9 @@ attendance tracking, payment collection.
   plate (2dp rules, the selected pill, the primary button), and fluorescent pink is the spot
   colour, kept to today, now, the poster numeral and the active tab. Black Stock is the same print
   on black paper, with lifted inks that screen instead of multiply. The face is **Bricolage
-  Grotesque**, bundled as static cuts. **The approved comps for Week, Month, the event editor and
-  Tasks are the contract** while #507 lands; the tokens in `packages/ui/src/tokens.ts` are the
-  build. `packages/ui/test/tokens.test.ts` asserts every contrast pair on both stocks, and every
+  Grotesque**, bundled as static cuts. The approved comps for Week, Month, the event editor and Tasks
+  were the contract while #507 landed. **`DESIGN.md` now records the built world** (2026-10-06),
+  and the tokens in `packages/ui/src/tokens.ts` are the build. `packages/ui/test/tokens.test.ts` asserts every contrast pair on both stocks, and every
   event's type against its own ink screen, and fails the build if one drifts. **The icon set** is
   the comps' stroked marks, drawn with `react-native-svg`; the tab bar carries a mark above each
   label, and the label is never dropped.
@@ -197,11 +197,12 @@ attendance tracking, payment collection.
   contrast assertions in `packages/ui/test/tokens.test.ts`.
 - **No information conveyed by colour alone.** This is load-bearing rather than boilerplate, because
   colour-coding is a core user-facing feature (FR-13): every semantic colour ships alongside an
-  icon, label or pattern. Today's date is drawn in a **node collar** — a filled cap around the
-  date, which is a difference in shape and not only in colour — plus the word "Today" wherever the
-  column is wide enough for it, and its name in every accessible label. It is never the colour by
-  itself. (Through P2 the collar did not exist and the word carried this alone; at seven columns
-  on a 390dp phone the word does not fit, and a rule that only holds on wide screens is not a rule.)
+  icon, label or pattern. Today is the spot pink's first use, and never the pink by itself: in
+  the month and the year its date stands inside a **ring**, a difference in shape. On the week, its
+  weekday is printed in key ink where the others are faint, and the now line runs solid only across
+  its column. Its name is in every accessible label. (The first collar was Tension's, 2026-09; the
+  ring replaced it with Overprint, ADR-024.) A calendar's colour is never a mark that has to be read
+  alone: an event's title is printed on its own ink, and that pair is what the contrast test checks.
 - **Dynamic Type / OS font scaling must be supported**, which constrains fixed-height rows and
   dense grids — directly relevant to the day, week and month views.
 - **Localisation readiness from day one (NFR-7):** no hardcoded strings, and locale-aware date

@@ -60,6 +60,25 @@ same grammar at night rather than inverting it.
 - Swipe paging is less discoverable than buttons. The tap-to-today numeral and the accessibility
   actions are the fallbacks.
 
+## Departures from the comps
+
+These were found against the comps in the finish review (#507, 2026-10-06) and kept on purpose:
+
+- **An event's task keeps its ×**, faint and small. The comp draws none, which would leave no way
+  to take a task off an event from inside it.
+- **"+ Add a tag" shows only when the event has no tags.** Once there are some, the Tags row opens
+  the list.
+- **Done tasks stay folded on the Tasks tab**, under a Done head, rather than listed in full.
+- **The editor keeps its "For Tue… only" note** when one week of a series is open, because the
+  scope of a save must be visible before it's made.
+- **An event's checklist is a count on its row** in the agenda and the month's day list (☐ and the
+  number still open), the same as on the week. The comp lists only events there, so the checklist
+  is ticked in the event or on the Tasks tab, not from the list.
+- **The year marks today with the month's ring**, scaled to its cell. A busy day's underline sits
+  inside the ring. Only today's own month has a pink name.
+- **A list set straight under a masthead's rod draws no hairline above its first row**
+  (`LinkList`'s `underRule`, Settings), so the two rules never double up.
+
 ## Revisit condition
 
 Revisit the grain if scrolling the week board drops below 60 fps on `kairos-pixel-7` or the
@@ -70,7 +89,7 @@ people unable to change week without help.
 
 - The redesign lands on `main` one screen at a time (#507), foundation first. Main looks mixed
   for a few days, and no device build is made until it's done.
-- `DESIGN.md` describes Tension until #507's last PR, when it's rewritten from the built world.
-  Until then this ADR and `packages/ui/src/tokens.ts` are the authority.
+- `DESIGN.md` was rewritten from the built world in #507's last PR (2026-10-06). It records the
+  intent and `packages/ui/src/tokens.ts` is the build; when they disagree, both are fixed together.
 - Tension's two product-level rules (`field` as a loaded member and `accent` as the cord) no
   longer apply. The new ones: colour is ink on stock, black is the key plate, pink is the spot.

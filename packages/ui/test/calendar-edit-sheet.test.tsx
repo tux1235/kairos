@@ -7,7 +7,7 @@ import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderBoard } from './board';
 import { CalendarEditSheet } from '../src/calendar/CalendarEditSheet';
-import { calendarColours } from '../src/tokens';
+import { calendarColours, inkFor } from '../src/tokens';
 
 afterEach(cleanup);
 
@@ -57,6 +57,20 @@ describe('CalendarEditSheet', () => {
     expect(screen.getByRole('radio', { name: 'Blue' }).getAttribute('aria-checked')).toBe('true');
     // Named in words as well as ringed, so the choice is never the colour alone (NFR-6).
     expect(screen.getByText('Personal · Blue')).toBeTruthy();
+  });
+
+  it('fills each swatch with the ink its colour prints in, not the stored hex (#507)', () => {
+    sheet('#3B82F6');
+
+    const drawn = swatches().map(
+      (it) => Array.from(it.querySelectorAll<HTMLElement>('div')).at(-1)!.style.backgroundColor,
+    );
+    const printed = calendarColours.map((it) => {
+      const ink = inkFor(it.hex, 'light');
+      const [r, g, b] = [1, 3, 5].map((at) => parseInt(ink.slice(at, at + 2), 16));
+      return `rgb(${r}, ${g}, ${b})`;
+    });
+    expect(drawn).toEqual(printed);
   });
 
   it('reports the colour that was pressed', () => {
