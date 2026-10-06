@@ -54,9 +54,8 @@ worker in it; `/health` reports `database` and `solver`). The solver is its own 
 build time, so changing one needs a redeploy. Settings live in the dashboard, not `railway.json`
 (#373; `infra/README.md`). `KAIROS_WEB_ORIGINS` is `http://localhost:8082` and that domain.
 Signing in on the `web` domain isn't set up (Supabase's redirect URLs don't name it).
-**`KAIROS_LINK_BASE_URL` isn't reaching the API yet**: entered 2026-10-06, but a link made
-afterwards still had `url: null`. Check it's on the API service (not `web`) and deployed (a
-variable edit waits for **Deploy**). Until then the full link is the `web` domain plus `path`.
+`KAIROS_LINK_BASE_URL` on the API service is the `web` domain (live 2026-10-06: links carry
+their full `url`). A variable edit waits for **Deploy** before the service sees it.
 **If a merge doesn't show up live, check the
 service's Deployments tab first** (automatic deploys have stuck at "in progress"; on
 2026-10-06 the API stayed on a commit before #519 until the latest commit was deployed). A
