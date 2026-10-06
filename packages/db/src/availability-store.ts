@@ -59,6 +59,48 @@ export interface AvailabilityAnswer {
   slots: string;
 }
 
+type BusyStatus = 'busy' | 'free' | 'tentative';
+
+/**
+ * #458: one of a sharer's events, as `0019`'s `shared_busy_events` returns it — its times and
+ * nothing else. An exception's time fields are its override's, absent (`null`) where the
+ * override leaves the series' value.
+ */
+export interface SharedBusyEvent {
+  start_utc: string;
+  end_utc: string;
+  tz: string;
+  all_day: boolean;
+  busy_status: BusyStatus;
+  rrule: string | null;
+  exceptions: {
+    recurrence_id: string;
+    cancelled: boolean;
+    start_utc: string | null;
+    end_utc: string | null;
+    all_day: boolean | null;
+    busy_status: BusyStatus | null;
+  }[];
+}
+
+/** #458: a Kairos user who shared their free/busy with a job, and their events' times. */
+export interface FreeBusySharer {
+  user_id: string;
+  display_name: string | null;
+  email: string;
+  shared_at: string;
+  events: SharedBusyEvent[];
+}
+
+/** The dev-mode stand-in for a signed-in sharer: dev mode has one user and no auth. */
+export interface DevSharer {
+  user_id: string;
+  display_name: string | null;
+  email: string;
+  /** The sharer's events' times that may touch `horizon`. */
+  events(horizon: { start: string; end: string }): Promise<SharedBusyEvent[]>;
+}
+
 /**
  * The owner's calls (`createLink`, `listLinks`, `listResponses`) are scoped by the caller's own
  * token through RLS and `0018`'s ownership check; the respondent's (`readLink` onwards) go
@@ -84,6 +126,16 @@ export interface AvailabilityStore {
     respondentToken: string,
     answer: AvailabilityAnswer,
   ): Promise<boolean>;
+
+  /** #458, signed in: the caller shares their free/busy with the job behind a live link.
+   * Returns when they first shared, or `undefined` for no live link. */
+  shareFreeBusy(token: string): Promise<string | undefined>;
+  /** When the caller shared with the job behind the link, or `null`. */
+  freeBusySharedAt(token: string): Promise<string | null>;
+  /** Withdraws the caller's consent for that job. */
+  unshareFreeBusy(token: string): Promise<void>;
+  /** The owner's read: each sharer of the job, with their events' times only. */
+  listFreeBusy(jobId: string): Promise<FreeBusySharer[]>;
 
   /** Deletes every expired response (NFR-5). Returns how many. */
   deleteExpired(): Promise<number>;
@@ -134,14 +186,17 @@ const NOT_FOUND = 'P0002';
 
 /**
  * The dev-mode counterpart. `jobs` is the dev job store, whose reads are unscoped there, so a
- * link can find its job's horizon the way `0018`'s join does.
+ * link can find its job's horizon the way `0018`'s join does. `sharer` is the one user who can
+ * share free/busy (#458); without one, nobody can.
  */
 export function createInMemoryAvailabilityStore(
   jobs: ScheduleJobStore,
   now: () => number = Date.now,
+  sharer?: DevSharer,
 ): AvailabilityStore {
   const links: LinkRow[] = [];
   const responses: (AvailabilityResponse & { job_id: string; respondent_token: string })[] = [];
+  const shares = new Map<string, string>();
   const live = (expiresAt: string) => Date.parse(expiresAt) > now();
 
   return {
@@ -228,6 +283,34 @@ export function createInMemoryAvailabilityStore(
       if (row === undefined) return false;
       Object.assign(row, answer, { updated_at: new Date(now()).toISOString() });
       return true;
+    },
+
+    async shareFreeBusy(token) {
+      const link = links.find((row) => row.token === token && live(row.expires_at));
+      if (link === undefined || sharer === undefined) return undefined;
+      if (!shares.has(link.job_id)) shares.set(link.job_id, new Date(now()).toISOString());
+      return shares.get(link.job_id);
+    },
+
+    async freeBusySharedAt(token) {
+      const link = links.find((row) => row.token === token);
+      return (link && shares.get(link.job_id)) ?? null;
+    },
+
+    async unshareFreeBusy(token) {
+      const link = links.find((row) => row.token === token);
+      if (link) shares.delete(link.job_id);
+    },
+
+    async listFreeBusy(jobId) {
+      const sharedAt = shares.get(jobId);
+      const job = await jobs.getJob(jobId);
+      if (sharedAt === undefined || sharer === undefined || job === undefined) return [];
+      const { user_id, display_name, email } = sharer;
+      const horizon = job.spec.horizon as { start: string; end: string };
+      return [
+        { user_id, display_name, email, shared_at: sharedAt, events: await sharer.events(horizon) },
+      ];
     },
 
     async deleteExpired() {
@@ -339,6 +422,56 @@ export function createSupabaseAvailabilityStore(
       });
       if (error) throw new Error(error.message);
       return data as boolean;
+    },
+
+    async shareFreeBusy(token) {
+      const { data, error } = await client.rpc('share_free_busy', { link_token: token });
+      if (error?.code === NOT_FOUND) return undefined;
+      if (error) throw new Error(error.message);
+      return data as string;
+    },
+
+    async freeBusySharedAt(token) {
+      const { data, error } = await client.rpc('free_busy_shared_at', { link_token: token });
+      if (error) throw new Error(error.message);
+      return (data as string | null) ?? null;
+    },
+
+    async unshareFreeBusy(token) {
+      const { error } = await client.rpc('unshare_free_busy', { link_token: token });
+      if (error) throw new Error(error.message);
+    },
+
+    async listFreeBusy(jobId) {
+      const { data, error } = await client.rpc('shared_busy_events', { target_job: jobId });
+      if (error) throw new Error(error.message);
+      // Copied field by field, so nothing the function might add reaches a caller.
+      return ((data ?? []) as FreeBusySharer[]).map(
+        ({ user_id, display_name, email, shared_at, events }) => ({
+          user_id,
+          display_name,
+          email,
+          shared_at,
+          events: events.map(
+            ({ start_utc, end_utc, tz, all_day, busy_status, rrule, exceptions }) => ({
+              start_utc,
+              end_utc,
+              tz,
+              all_day,
+              busy_status,
+              rrule,
+              exceptions: exceptions.map((each) => ({
+                recurrence_id: each.recurrence_id,
+                cancelled: each.cancelled,
+                start_utc: each.start_utc ?? null,
+                end_utc: each.end_utc ?? null,
+                all_day: each.all_day ?? null,
+                busy_status: each.busy_status ?? null,
+              })),
+            }),
+          ),
+        }),
+      );
     },
 
     async deleteExpired() {

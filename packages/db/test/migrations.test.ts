@@ -729,3 +729,46 @@ describe('availability links (0018, #457)', () => {
     expect(sql.match(/security definer set search_path = public/g)).toHaveLength(6);
   });
 });
+
+describe('sharing free/busy (0019, #458)', () => {
+  const sql = read('0019_free_busy_share.sql')
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n')
+    .toLowerCase();
+
+  it('keeps one consent per user and job, revocable by its user', () => {
+    expect(sql).toMatch(/create table free_busy_share \(/);
+    expect(sql).toMatch(/unique \(job_id, user_id\)/);
+    expect(sql).toMatch(
+      /create policy free_busy_share_delete_own on free_busy_share\s+for delete using \(user_id = auth\.uid\(\)\)/,
+    );
+  });
+
+  it('leaves event and calendar RLS alone', () => {
+    expect(sql).not.toMatch(/policy[^;]*on (event|calendar)\b/);
+    expect(sql).not.toMatch(/alter table (event|calendar)\b/);
+  });
+
+  it('gives the owner only the times of a sharer’s non-overlay events', () => {
+    const read = /create function shared_busy_events[\s\S]*?\$\$;/.exec(sql)![0];
+    expect(read).toMatch(/schedule_job\.created_by = auth\.uid\(\)/);
+    expect(read).toMatch(/calendar\.source <> 'ics'/);
+    for (const column of ['title', 'location', 'notes', 'event.url', 'geo', 'calendar.name']) {
+      expect(read).not.toContain(column);
+    }
+  });
+
+  it('runs every function signed in only, with its search path pinned', () => {
+    for (const fn of [
+      'share_free_busy\\(text\\)',
+      'free_busy_shared_at\\(text\\)',
+      'unshare_free_busy\\(text\\)',
+      'shared_busy_events\\(uuid\\)',
+    ]) {
+      expect(sql).toMatch(new RegExp(`revoke execute on function ${fn} from public, anon`));
+    }
+    expect(sql.match(/security definer/g)).toHaveLength(4);
+    expect(sql.match(/security definer set search_path = public/g)).toHaveLength(4);
+  });
+});

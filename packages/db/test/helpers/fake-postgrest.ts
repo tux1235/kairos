@@ -34,6 +34,7 @@ export interface FakePostgrest {
   publishedSchedules: Row[];
   availabilityLinks: Row[];
   availabilityResponses: Row[];
+  freeBusyShares: Row[];
   close(): Promise<void>;
 }
 
@@ -98,6 +99,7 @@ export async function startFakePostgrest(
   const publishedSchedules: Row[] = [];
   const availabilityLinks: Row[] = [];
   const availabilityResponses: Row[] = [];
+  const freeBusyShares: Row[] = [];
   const isLive = (row: Row | undefined) =>
     row !== undefined && Date.parse(String(row.expires_at)) > Date.now();
   // 0014: members and resources are scoped through their group's creator.
@@ -290,6 +292,93 @@ export async function startFakePostgrest(
         };
         availabilityLinks.push(row);
         return respond(200, row);
+      }
+      // 0019's functions: a sharer's consent by link, and the owner's times-only read.
+      if (table === 'rpc/share_free_busy' && req.method === 'POST') {
+        const { link_token } = body as { link_token: string };
+        const link = availabilityLinks.find((row) => row.token === link_token);
+        if (!isLive(link)) return respond(404, { code: 'P0002', message: 'no live link' });
+        let share = freeBusyShares.find(
+          (row) => row.job_id === link!.job_id && row.user_id === sub,
+        );
+        if (share === undefined) {
+          share = {
+            id: `share-${freeBusyShares.length + 1}`,
+            job_id: link!.job_id,
+            user_id: sub,
+            created_at: new Date(Date.now() + freeBusyShares.length).toISOString(),
+          };
+          freeBusyShares.push(share);
+        }
+        return respond(200, share.created_at);
+      }
+      const sharesByLink = (linkToken: string) => {
+        const link = availabilityLinks.find((row) => row.token === linkToken);
+        return freeBusyShares.filter((row) => row.job_id === link?.job_id && row.user_id === sub);
+      };
+      if (table === 'rpc/free_busy_shared_at' && req.method === 'POST') {
+        const { link_token } = body as { link_token: string };
+        return respond(200, sharesByLink(link_token)[0]?.created_at ?? null);
+      }
+      if (table === 'rpc/unshare_free_busy' && req.method === 'POST') {
+        const { link_token } = body as { link_token: string };
+        const withdrawn = sharesByLink(link_token);
+        for (const row of withdrawn) freeBusyShares.splice(freeBusyShares.indexOf(row), 1);
+        return respond(200, withdrawn.length);
+      }
+      if (table === 'rpc/shared_busy_events' && req.method === 'POST') {
+        const { target_job } = body as { target_job: string };
+        if (!ownsJob(target_job)) return respond(200, []);
+        const horizon = (
+          scheduleJobs.find((job) => job.id === target_job)?.spec as {
+            horizon: { start: string; end: string };
+          }
+        ).horizon;
+        const pick = (payload: unknown, key: string) =>
+          (payload as Record<string, unknown> | null)?.[key] ?? null;
+        return respond(
+          200,
+          freeBusyShares
+            .filter((share) => share.job_id === target_job)
+            .map((share) => {
+              const user = users.find((row) => row.id === share.user_id);
+              const owned = calendars.filter(
+                (row) => row.owner_id === share.user_id && row.source !== 'ics',
+              );
+              return {
+                user_id: share.user_id,
+                display_name: user?.display_name ?? null,
+                email: user?.email,
+                shared_at: share.created_at,
+                events: events
+                  .filter((event) => owned.some((calendar) => calendar.id === event.calendar_id))
+                  .filter(
+                    (event) =>
+                      event.rrule != null ||
+                      (Date.parse(String(event.start_utc)) < Date.parse(horizon.end) &&
+                        Date.parse(String(event.end_utc)) > Date.parse(horizon.start)),
+                  )
+                  .map((event) => ({
+                    start_utc: event.start_utc,
+                    end_utc: event.end_utc,
+                    tz: event.tz,
+                    all_day: event.all_day,
+                    busy_status: event.busy_status,
+                    rrule: event.rrule ?? null,
+                    exceptions: exceptions
+                      .filter((row) => row.event_id === event.id)
+                      .map((row) => ({
+                        recurrence_id: row.recurrence_id,
+                        cancelled: row.cancelled,
+                        start_utc: pick(row.override_payload, 'start_utc'),
+                        end_utc: pick(row.override_payload, 'end_utc'),
+                        all_day: pick(row.override_payload, 'all_day'),
+                        busy_status: pick(row.override_payload, 'busy_status'),
+                      })),
+                  })),
+              };
+            }),
+        );
       }
       if (table === 'rpc/revoke_schedule_feed' && req.method === 'POST') {
         const { target_job } = body as { target_job: string };
@@ -563,6 +652,7 @@ export async function startFakePostgrest(
     publishedSchedules,
     availabilityLinks,
     availabilityResponses,
+    freeBusyShares,
     close: () => new Promise((resolve, reject) => server.close((e) => (e ? reject(e) : resolve()))),
   };
 }
