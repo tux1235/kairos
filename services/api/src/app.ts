@@ -1769,6 +1769,17 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     }
   });
 
+  // #503: the caller's live feeds in one call, so a coordinator can find one again by its name.
+  app.get('/v1/published-schedules', async (request, reply) => {
+    const store = scheduleJobStoreFor(request);
+    if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+    try {
+      return { data: (await store.listLiveFeeds()).map(toPublicPublished) };
+    } catch (err) {
+      return databaseFailure(request, reply, err);
+    }
+  });
+
   app.delete<{ Params: { id: string } }>('/v1/schedule-jobs/:id/feed', async (request, reply) => {
     const store = scheduleJobStoreFor(request);
     if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));

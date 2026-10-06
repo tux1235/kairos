@@ -79,7 +79,7 @@ and **not yet installed**. They carry `react-native-svg` and `expo-clipboard`; e
 | Stream     | Dev | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
 | ---------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Client     | A   | **P2–P4 done.** P4: the Schedule tab (#362), rules and what they cover (#363, #382), the job's result (#364) and comparing ranks (#434), all passed against Railway; Text Size applies at once (#421, NFR-6); the icon set (#385). Every look went through Impeccable; `DESIGN.md` has "The Schedule tab" and "The job's result". **P5:** #468's link page is built (see Next); the calendar's routes moved into the `app/(app)/` group so the link page sits outside the tab shell (URLs unchanged); **#467's tasks (FR-14) are done**: standalone and an event's, drawn inside the event, device pass passed on both phones 2026-10-04. **#365's publishing is done** (closed 2026-10-05, live check passed on Railway and Google Calendar). **#507, the Overprint / Black Stock redesign (ADR-024), is built** and `DESIGN.md` records it; it waits on new builds and a device pass. |
-| Platform   | B   | **P5 started:** the `task` table, RLS and sync (#455, `0015`, ADR-022), live 2026-10-03; #494's `0016` live 2026-10-04. **#456's feeds merged (#500) and live**: `0017` applied and the API redeployed by the owner, 2026-10-04. **#457's availability links merged** (`0018`, ADR-025; not yet applied). P4: schedule jobs (`0013`), groups, rosters and rooms (`0014`), CORS (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                                                                                                                                                                                                                                                                                                                                                                     |
+| Platform   | B   | **P5 started:** the `task` table, RLS and sync (#455, `0015`, ADR-022), live 2026-10-03; #494's `0016` live 2026-10-04. **#456's feeds merged (#500) and live**: `0017` applied and the API redeployed by the owner, 2026-10-04. **#457's availability links merged** (`0018`, ADR-025; not yet applied). **#503 merged**: a feed's `name` and `GET /v1/published-schedules`. P4: schedule jobs (`0013`), groups, rosters and rooms (`0014`), CORS (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                                                                                                                                                                                                                                                                                                 |
 | Scheduling | C   | **P5 started:** availability aggregation (#462) merged: link bitmaps and shared free/busy into `Participant.busy`, on Dev A's slot encoding (agreed on #457). True free time (#464) and task suggestions (#465) merged; conflict radar's detectors (#466) in review. P2–P4: solver `0.7.0`, CP-SAT with all hard and soft types, ranked solutions, the weekly limit (#446), plain-language advice.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 ---
@@ -136,8 +136,9 @@ event's record sheet; the empty Tasks tab is unseen on a device.
    responses, and **#489** (optional people and who can't come, #463's client side) after #463.
 2. **#365, publishing: done** (closed 2026-10-05; `DESIGN.md` "Publishing"). The live check
    passed end to end on Railway: Google moved the republished sessions without duplicates, and
-   the withdrawn link answers 404. Coming back to a feed after the app closes waits on **#503**
-   (Dev B: the feed's name in the API); build that client side when #503 lands.
+   the withdrawn link answers 404. **#503 is merged** (Dev B): `GET /v1/published-schedules`
+   lists the live feeds, each with its `name`. File and build the "Published" list (Copy, Share,
+   Withdraw) on the Schedule tab.
 3. **iOS build 20 is out** (see Builds): on it, #507's device pass and #470's, #491's and #497's
    iPhone checks (above), and #365 on a phone. Then #471 (showing D-4 and D-5, after #464 and
    #466).
@@ -149,7 +150,7 @@ event's record sheet; the empty Tasks tab is unseen on a device.
    the owner, change it, shorten an expiry and see it go). Responses are read by the owner;
    turning them into `Participant.busy` is core's `aggregateAvailability`, called by #469.
 2. **Reconnect Google on 2026-10-06** (above).
-3. **#503** (a published feed's name), then **#458** (sharing free/busy), #459 (invitation
+3. **#458** (sharing free/busy), then #459 (invitation
    emails; picks the email provider), #460 (notifying subscribers; decide "subscriber") and
    **#486** (replying to an invitation; the radar's invitee fixes wait on it). Dev B agreed
    #466's split and signed #463's `1.3.0` (2026-10-06).
@@ -252,8 +253,9 @@ event's record sheet; the empty Tasks tab is unseen on a device.
 triggers. Additive; signed by all three with the event link (relayed by the owner, 2026-10-03).
 No `openapi.yaml` change: tasks sync through PowerSync only. Migration **`0018_availability_link.sql`**
 and `openapi.yaml`'s `/v1/schedule-jobs/{id}/availability-links`, `.../availability-responses`
-and public `/v1/availability/{token}` routes (#457, ADR-025). Additive; signed by all three
-(relayed by the owner, 2026-10-06). P4's were pruned at its close and live in git: `solver.schema.json` `1.1.0`
+and public `/v1/availability/{token}` routes (#457, ADR-025). `openapi.yaml`'s
+`PublishedSchedule.name` and `GET /v1/published-schedules` (#503). Additive; each signed by all
+three (relayed by the owner, 2026-10-06). P4's were pruned at its close and live in git: `solver.schema.json` `1.1.0`
 (#361, per-type `params`) and `1.2.0` (#446, `max_per_week`, `participant_over_limit`);
 migrations `0013`–`0014` and `openapi.yaml`'s `/v1/schedule-jobs` and `/v1/groups` surfaces
 (#360). All additive; #446's sign-off was incomplete (Open decisions).

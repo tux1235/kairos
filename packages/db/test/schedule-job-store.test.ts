@@ -205,6 +205,35 @@ describe.each(stores)('%s schedule job store, publishing (#456)', (_name, make) 
     expect(next!.ics_feed_token).not.toBe(first!.ics_feed_token);
     expect((await signedOut.readFeed(next!.ics_feed_token))?.version).toBe(2);
   });
+
+  it('names each version as published, null when left blank (#503)', async () => {
+    const { caller, job } = await solvedJob();
+    expect((await caller.publishSolution(job.id, 1, names))!.name).toBe('Mocks');
+    await caller.publishSolution(job.id, 1, { ...names, name: '' });
+    expect((await caller.listPublished(job.id)).map((row) => row.name)).toEqual([null, 'Mocks']);
+  });
+
+  it('lists each live feed once, as its newest version, newest first (#503)', async () => {
+    const { caller, worker, job } = await solvedJob();
+    await caller.publishSolution(job.id, 1, names);
+    await caller.publishSolution(job.id, 2, { ...names, name: 'Mocks, again' });
+    const other = await caller.createJob(spec);
+    await worker.claimNextQueued();
+    await worker.finishJob(other.id, succeeded);
+    await caller.publishSolution(other.id, 1, { ...names, name: 'Rota' });
+    const withdrawn = await caller.createJob(spec);
+    await worker.claimNextQueued();
+    await worker.finishJob(withdrawn.id, succeeded);
+    await caller.publishSolution(withdrawn.id, 1, names);
+    await caller.revokeFeed(withdrawn.id);
+
+    expect(
+      (await caller.listLiveFeeds()).map((row) => [row.job_id, row.version, row.rank, row.name]),
+    ).toEqual([
+      [other.id, 1, 1, 'Rota'],
+      [job.id, 2, 2, 'Mocks, again'],
+    ]);
+  });
 });
 
 describe('createSupabaseScheduleJobStore — RLS, not a client-side filter', () => {
@@ -236,6 +265,7 @@ describe('createSupabaseScheduleJobStore — RLS, not a client-side filter', () 
 
     expect(await theirs.publishSolution(job.id, 1, names)).toBeUndefined();
     expect(await theirs.listPublished(job.id)).toEqual([]);
+    expect(await theirs.listLiveFeeds()).toEqual([]);
     expect(await theirs.revokeFeed(job.id)).toBe(0);
     expect(await mine.listPublished(job.id)).toHaveLength(1);
   });
