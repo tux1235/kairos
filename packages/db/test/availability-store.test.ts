@@ -184,3 +184,191 @@ describe('createInMemoryAvailabilityStore — expiry', () => {
     expect(await store.deleteExpired()).toBe(1);
   });
 });
+
+describe('createSupabaseAvailabilityStore — sharing free/busy (#458)', () => {
+  const users = [
+    { id: 'user-a', email: 'a@example.com', display_name: 'Ana' },
+    { id: 'user-b', email: 'b@example.com', display_name: 'Bo' },
+  ];
+  const calendars = [
+    { id: 'cal-b', owner_id: 'user-b', source: 'google', name: 'Bo (Google)' },
+    { id: 'cal-b-feed', owner_id: 'user-b', source: 'ics', name: 'School' },
+    { id: 'cal-a', owner_id: 'user-a', source: 'local', name: 'Ana' },
+  ];
+  const secretEvent = {
+    id: 'ev-1',
+    calendar_id: 'cal-b',
+    title: 'Therapy',
+    location: 'Clinic',
+    notes: 'private',
+    start_utc: '2026-10-13T08:00:00Z',
+    end_utc: '2026-10-13T09:00:00Z',
+    tz: 'Europe/Zagreb',
+    all_day: false,
+    busy_status: 'busy',
+    rrule: null,
+  };
+  const weekly = {
+    ...secretEvent,
+    id: 'ev-2',
+    title: 'Standup',
+    start_utc: '2026-09-01T07:00:00Z',
+    end_utc: '2026-09-01T07:15:00Z',
+    rrule: 'FREQ=WEEKLY',
+  };
+  const events = [
+    secretEvent,
+    weekly,
+    { ...secretEvent, id: 'ev-3', calendar_id: 'cal-b-feed', title: 'Lesson' },
+    { ...secretEvent, id: 'ev-4', calendar_id: 'cal-a', title: 'Own event' },
+    {
+      ...secretEvent,
+      id: 'ev-5',
+      start_utc: '2026-11-30T08:00:00Z',
+      end_utc: '2026-11-30T09:00:00Z',
+    },
+  ];
+  const exceptions = [
+    {
+      id: 'ex-1',
+      event_id: 'ev-2',
+      recurrence_id: '2026-10-13T07:00:00Z',
+      cancelled: false,
+      override_payload: {
+        start_utc: '2026-10-13T10:00:00Z',
+        end_utc: '2026-10-13T10:15:00Z',
+        title: 'Moved standup',
+      },
+    },
+  ];
+
+  async function setUp() {
+    fake = await startFakePostgrest(calendars, events, users, [], [], exceptions);
+    const ana = makeTestToken('user-a');
+    const jobs = createSupabaseScheduleJobStore(fake.url, 'anon-key', ana);
+    const owner = createSupabaseAvailabilityStore(fake.url, 'anon-key', ana);
+    const bo = createSupabaseAvailabilityStore(fake.url, 'anon-key', makeTestToken('user-b'));
+    const job = await jobs.createJob(spec);
+    const { token } = (await owner.createLink(job.id, link()))!;
+    return { owner, bo, job, token };
+  }
+
+  it('lets the owner read only the times of a sharer’s events, overlays left out', async () => {
+    const { owner, bo, job, token } = await setUp();
+    expect(await bo.freeBusySharedAt(token)).toBeNull();
+    const sharedAt = await bo.shareFreeBusy(token);
+    expect(sharedAt).toEqual(expect.any(String));
+    expect(await bo.shareFreeBusy(token)).toBe(sharedAt);
+    expect(await bo.freeBusySharedAt(token)).toBe(sharedAt);
+
+    const sharers = await owner.listFreeBusy(job.id);
+    expect(sharers).toEqual([
+      {
+        user_id: 'user-b',
+        display_name: 'Bo',
+        email: 'b@example.com',
+        shared_at: sharedAt,
+        events: [
+          {
+            start_utc: '2026-10-13T08:00:00Z',
+            end_utc: '2026-10-13T09:00:00Z',
+            tz: 'Europe/Zagreb',
+            all_day: false,
+            busy_status: 'busy',
+            rrule: null,
+            exceptions: [],
+          },
+          {
+            start_utc: '2026-09-01T07:00:00Z',
+            end_utc: '2026-09-01T07:15:00Z',
+            tz: 'Europe/Zagreb',
+            all_day: false,
+            busy_status: 'busy',
+            rrule: 'FREQ=WEEKLY',
+            exceptions: [
+              {
+                recurrence_id: '2026-10-13T07:00:00Z',
+                cancelled: false,
+                start_utc: '2026-10-13T10:00:00Z',
+                end_utc: '2026-10-13T10:15:00Z',
+                all_day: null,
+                busy_status: null,
+              },
+            ],
+          },
+        ],
+      },
+    ]);
+    const text = JSON.stringify(sharers);
+    for (const secret of [
+      'Therapy',
+      'Clinic',
+      'private',
+      'Standup',
+      'Moved standup',
+      'Lesson',
+      'Bo (Google)',
+    ]) {
+      expect(text).not.toContain(secret);
+    }
+  });
+
+  it('shows the sharing to the job’s owner only, and stops when the sharer revokes', async () => {
+    const { owner, bo, job, token } = await setUp();
+    await bo.shareFreeBusy(token);
+    expect(await bo.listFreeBusy(job.id)).toEqual([]);
+    await bo.unshareFreeBusy(token);
+    expect(await bo.freeBusySharedAt(token)).toBeNull();
+    expect(await owner.listFreeBusy(job.id)).toEqual([]);
+  });
+
+  it('shares through a live link only', async () => {
+    const { owner, bo, job } = await setUp();
+    const closed = (await owner.createLink(job.id, { ...link(), expires_at: earlier() }))!;
+    expect(await bo.shareFreeBusy(closed.token)).toBeUndefined();
+    expect(await bo.shareFreeBusy('nope')).toBeUndefined();
+    expect(fake!.freeBusyShares).toEqual([]);
+  });
+});
+
+describe('createInMemoryAvailabilityStore — sharing free/busy (#458)', () => {
+  it('shares the dev user’s event times with a job, and stops on revoking', async () => {
+    const jobs = createInMemoryScheduleJobStore();
+    const event = {
+      start_utc: '2026-10-13T08:00:00Z',
+      end_utc: '2026-10-13T09:00:00Z',
+      tz: 'UTC',
+      all_day: false,
+      busy_status: 'busy' as const,
+      rrule: null,
+      exceptions: [],
+    };
+    const asked: unknown[] = [];
+    const store = createInMemoryAvailabilityStore(jobs, Date.now, {
+      user_id: 'dev',
+      display_name: 'Dev',
+      email: 'dev@example.com',
+      events: async (horizon) => {
+        asked.push(horizon);
+        return [event];
+      },
+    });
+    const job = await jobs.createJob(spec);
+    const { token } = (await store.createLink(job.id, link()))!;
+    expect(await store.listFreeBusy(job.id)).toEqual([]);
+
+    const sharedAt = await store.shareFreeBusy(token);
+    expect(await store.listFreeBusy(job.id)).toEqual([
+      {
+        user_id: 'dev',
+        display_name: 'Dev',
+        email: 'dev@example.com',
+        shared_at: sharedAt,
+        events: [event],
+      },
+    ]);
+    expect(asked).toEqual([horizon]);
+    await store.unshareFreeBusy(token);
+    expect(await store.freeBusySharedAt(token)).toBeNull();
+  });
+});

@@ -70,6 +70,7 @@ import {
 } from './sync-loop.js';
 import { runQueuedScheduleJobs } from './schedule-worker.js';
 import { parseRosterCsv } from './roster-csv.js';
+import { sharedBusy } from './shared-free-busy.js';
 
 export interface BuildOptions {
   /** Base URL of the solver service. Requests are proxied, never re-implemented here. */
@@ -694,7 +695,34 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     return createSupabaseGroupStore(supabaseUrl, supabaseAnonKey, token);
   }
 
-  const devAvailabilityStore = createInMemoryAvailabilityStore(devScheduleJobStore);
+  // #458: in dev mode the seed user is the one who can share free/busy, from the dev events.
+  const devAvailabilityStore = createInMemoryAvailabilityStore(devScheduleJobStore, Date.now, {
+    user_id: seedUser.id,
+    display_name: seedUser.display_name,
+    email: seedUser.email,
+    async events(horizon) {
+      const events = await devStore.listEvents({ from: horizon.start, to: horizon.end });
+      const exceptions = await devStore.listExceptions(events.map((event) => event.id));
+      return events.map((event) => ({
+        start_utc: event.start_utc,
+        end_utc: event.end_utc,
+        tz: event.tz,
+        all_day: event.all_day,
+        busy_status: event.busy_status,
+        rrule: event.rrule,
+        exceptions: exceptions
+          .filter((exception) => exception.event_id === event.id)
+          .map((exception) => ({
+            recurrence_id: exception.recurrence_id,
+            cancelled: exception.cancelled,
+            start_utc: exception.override_payload?.start_utc ?? null,
+            end_utc: exception.override_payload?.end_utc ?? null,
+            all_day: exception.override_payload?.all_day ?? null,
+            busy_status: exception.override_payload?.busy_status ?? null,
+          })),
+      }));
+    },
+  });
 
   // #457: the job's owner, by their own token (RLS and `0018`'s ownership check).
   function availabilityStoreFor(request: FastifyRequest): AvailabilityStore | undefined {
@@ -2163,6 +2191,99 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       }
     },
   );
+
+  // #458: a Kairos user shares their free/busy with the job behind a link, signed in, instead of
+  // answering the grid by hand (D-2). The owner then reads busy intervals only, computed here
+  // from the sharer's events' times (`0019`): never a title, place or calendar.
+  app.put<{ Params: { token: string } }>(
+    '/v1/availability/:token/free-busy',
+    async (request, reply) => {
+      const store = availabilityStoreFor(request);
+      if (!store) {
+        return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+      }
+      const live = await liveLinkOrReply(request.params.token, request, reply);
+      if (!live) return reply;
+      try {
+        const sharedAt = await store.shareFreeBusy(request.params.token);
+        if (sharedAt === undefined) {
+          return reply.code(410).send(problem('Gone', 410, 'This link has closed'));
+        }
+        return { data: { shared_at: sharedAt } };
+      } catch (err) {
+        return databaseFailure(request, reply, err);
+      }
+    },
+  );
+
+  app.get<{ Params: { token: string } }>(
+    '/v1/availability/:token/free-busy',
+    async (request, reply) => {
+      const store = availabilityStoreFor(request);
+      if (!store) {
+        return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+      }
+      try {
+        if (!(await publicAvailabilityStore().readLink(request.params.token))) {
+          return reply.code(404).send(problem('Not found', 404));
+        }
+        return { data: { shared_at: await store.freeBusySharedAt(request.params.token) } };
+      } catch (err) {
+        return databaseFailure(request, reply, err);
+      }
+    },
+  );
+
+  // Revoking works on an expired link too: consent outlives the link that gave it.
+  app.delete<{ Params: { token: string } }>(
+    '/v1/availability/:token/free-busy',
+    async (request, reply) => {
+      const store = availabilityStoreFor(request);
+      if (!store) {
+        return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+      }
+      try {
+        await store.unshareFreeBusy(request.params.token);
+        return reply.code(204).send();
+      } catch (err) {
+        return databaseFailure(request, reply, err);
+      }
+    },
+  );
+
+  app.get<{ Params: { id: string } }>('/v1/schedule-jobs/:id/free-busy', async (request, reply) => {
+    const jobs = scheduleJobStoreFor(request);
+    const store = availabilityStoreFor(request);
+    if (!jobs || !store) {
+      return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+    }
+    if (!UUID.test(request.params.id)) return reply.code(404).send(problem('Not found', 404));
+    try {
+      const job = await jobs.getJob(request.params.id);
+      if (!job) return reply.code(404).send(problem('Not found', 404));
+      const horizon = job.spec.horizon as { start?: unknown; end?: unknown } | undefined;
+      const range = {
+        rangeStart: Date.parse(String(horizon?.start)),
+        rangeEnd: Date.parse(String(horizon?.end)),
+      };
+      if (!(range.rangeEnd > range.rangeStart)) return { data: [] };
+      const sharers = await store.listFreeBusy(job.id);
+      return {
+        data: sharers.map(({ user_id, display_name, email, shared_at, events }) => ({
+          user_id,
+          display_name,
+          email,
+          shared_at,
+          busy: sharedBusy(events, range).map(({ startMs, endMs }) => ({
+            start: new Date(startMs).toISOString(),
+            end: new Date(endMs).toISOString(),
+          })),
+        })),
+      };
+    } catch (err) {
+      return databaseFailure(request, reply, err);
+    }
+  });
 
   return app;
 }

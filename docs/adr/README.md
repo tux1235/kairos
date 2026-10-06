@@ -32,6 +32,7 @@ part of the record.
 | [022](ADR-022-task-fields-and-event-link.md)     | A task's fields, and a task on one occurrence         | Accepted |
 | [023](ADR-023-published-schedule-feeds.md)       | A published schedule: one feed per job, named         | Accepted |
 | [025](ADR-025-availability-links.md)             | Availability links: a link row, a slot bitmap         | Accepted |
+| [026](ADR-026-free-busy-sharing.md)              | Sharing free/busy: consent by link, times only        | Accepted |
 
 ## Writing one
 

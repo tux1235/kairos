@@ -746,6 +746,95 @@ paths:
         '429': { $ref: '#/components/responses/TooManyRequests' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
 
+  /v1/availability/{token}/free-busy:
+    put:
+      tags: [availability]
+      operationId: shareFreeBusy
+      summary: Share one's free/busy with the job behind a link, signed in (#458, D-2)
+      description: |
+        Instead of marking the grid by hand, a Kairos user lets the job's owner see when they are
+        busy: busy intervals over the job's horizon from all their calendars, Kairos and mirrored,
+        except subscribed ICS feeds (overlays). Never a title, place, note or calendar name
+        (D-2). Consent is per job; sharing again changes nothing. Revoke it with `DELETE`.
+      parameters:
+        - $ref: '#/components/parameters/LinkToken'
+      responses:
+        '200':
+          description: Shared
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/FreeBusyConsent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '410': { $ref: '#/components/responses/LinkClosed' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+    get:
+      tags: [availability]
+      operationId: getFreeBusyConsent
+      summary: Whether the caller shares their free/busy with the job behind a link (#458)
+      parameters:
+        - $ref: '#/components/parameters/LinkToken'
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/FreeBusyConsent' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+    delete:
+      tags: [availability]
+      operationId: revokeFreeBusy
+      summary: Stop sharing one's free/busy with the job behind a link (#458)
+      description: Works on an expired link too. A caller who wasn't sharing gets 204 as well.
+      parameters:
+        - $ref: '#/components/parameters/LinkToken'
+      responses:
+        '204':
+          description: No longer shared
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /v1/schedule-jobs/{id}/free-busy:
+    get:
+      tags: [availability]
+      operationId: listSharedFreeBusy
+      summary: Busy time shared with the job by Kairos users, inside its horizon (#458)
+      description: |
+        Only the job's owner sees it. Each sharer's busy intervals, merged and clipped to the
+        horizon, ready for `Participant.busy`; core's `aggregateAvailability` (#462) takes them as
+        a person's `freeBusy`. Only `busy` events block (ADR-008). Nothing else about an event
+        leaves the sharer's rows.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/SharedFreeBusy' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
   /v1/schedule-jobs/validate:
     post:
       tags: [schedule-jobs]
@@ -1735,6 +1824,31 @@ components:
         expires_at: { type: string, format: date-time }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+
+    FreeBusyConsent:
+      type: object
+      required: [shared_at]
+      properties:
+        shared_at:
+          type: [string, 'null']
+          format: date-time
+          description: When the caller first shared with this job; null when they don't.
+
+    SharedFreeBusy:
+      description: One Kairos user's shared busy time (`free_busy_share`, migration `0019`).
+      type: object
+      required: [user_id, display_name, email, shared_at, busy]
+      properties:
+        user_id: { type: string, format: uuid }
+        display_name: { type: [string, 'null'] }
+        email:
+          type: string
+          description: To match the sharer to a roster member or a participant.
+        shared_at: { type: string, format: date-time }
+        busy:
+          type: array
+          items:
+            $ref: 'https://kairos.app/contracts/solver.schema.json#/$defs/Interval'
 
     Group:
       description: A school, club or team (`app_group`, migration `0014`; #360).
