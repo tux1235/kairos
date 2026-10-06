@@ -32,6 +32,8 @@ export interface FakePostgrest {
   memberships: Row[];
   resources: Row[];
   publishedSchedules: Row[];
+  availabilityLinks: Row[];
+  availabilityResponses: Row[];
   close(): Promise<void>;
 }
 
@@ -94,6 +96,10 @@ export async function startFakePostgrest(
   const memberships: Row[] = [];
   const resources: Row[] = [];
   const publishedSchedules: Row[] = [];
+  const availabilityLinks: Row[] = [];
+  const availabilityResponses: Row[] = [];
+  const isLive = (row: Row | undefined) =>
+    row !== undefined && Date.parse(String(row.expires_at)) > Date.now();
   // 0014: members and resources are scoped through their group's creator.
   const ownsGroup = (groupId: unknown, sub: string) =>
     groups.some((row) => row.id === groupId && row.created_by === sub);
@@ -153,7 +159,84 @@ export async function startFakePostgrest(
         );
       }
 
+      // 0018's respondent functions: granted to anon, keyed by the link's token alone.
+      if (table === 'rpc/availability_link_by_token' && req.method === 'POST') {
+        const { link_token } = body as { link_token: string };
+        const link = availabilityLinks.find((row) => row.token === link_token);
+        const job = scheduleJobs.find((row) => row.id === link?.job_id);
+        return respond(
+          200,
+          link === undefined
+            ? []
+            : [
+                {
+                  job_name: link.job_name,
+                  horizon: (job?.spec as { horizon?: unknown } | undefined)?.horizon,
+                  window_start: link.window_start,
+                  window_end: link.window_end,
+                  slot_minutes: link.slot_minutes,
+                  expires_at: link.expires_at,
+                },
+              ],
+        );
+      }
+      if (table === 'rpc/submit_availability_response' && req.method === 'POST') {
+        const { link_token, label, response_slots } = body as Record<string, string>;
+        const link = availabilityLinks.find((row) => row.token === link_token);
+        if (!isLive(link)) return respond(404, { code: 'P0002', message: 'no live link' });
+        const respondent = `respondent-${availabilityResponses.length + 1}`;
+        const stamp = new Date().toISOString();
+        availabilityResponses.push({
+          id: `response-${availabilityResponses.length + 1}`,
+          job_id: link!.job_id,
+          link_id: link!.id,
+          respondent_token: respondent,
+          respondent_label: label,
+          slots: response_slots,
+          expires_at: link!.expires_at,
+          created_at: stamp,
+          updated_at: stamp,
+        });
+        return respond(200, respondent);
+      }
+      const respondentRow = (linkToken: string, respondent: string) => {
+        const link = availabilityLinks.find((row) => row.token === linkToken);
+        return availabilityResponses.find(
+          (row) => row.link_id === link?.id && row.respondent_token === respondent && isLive(row),
+        );
+      };
+      if (table === 'rpc/availability_response_by_token' && req.method === 'POST') {
+        const { link_token, respondent } = body as Record<string, string>;
+        const row = respondentRow(link_token!, respondent!);
+        return respond(
+          200,
+          row === undefined ? [] : [{ respondent_label: row.respondent_label, slots: row.slots }],
+        );
+      }
+      if (table === 'rpc/update_availability_response' && req.method === 'POST') {
+        const { link_token, respondent, label, response_slots } = body as Record<string, string>;
+        const row = respondentRow(link_token!, respondent!);
+        if (row !== undefined) {
+          Object.assign(row, {
+            respondent_label: label,
+            slots: response_slots,
+            updated_at: new Date().toISOString(),
+          });
+        }
+        return respond(200, row !== undefined);
+      }
+
       if (!sub && !isServiceRole) return respond(401, { message: 'missing bearer token' });
+
+      // 0018's sweep: revoked from every caller role but the service role.
+      if (table === 'rpc/delete_expired_availability' && req.method === 'POST') {
+        if (!isServiceRole) return respond(403, { code: '42501', message: 'permission denied' });
+        const expired = availabilityResponses.filter((row) => !isLive(row));
+        for (const row of expired) {
+          availabilityResponses.splice(availabilityResponses.indexOf(row), 1);
+        }
+        return respond(200, expired.length);
+      }
 
       // 0017's `publish_schedule` and `revoke_schedule_feed`: they check the job's owner themselves.
       const ownsJob = (jobId: unknown) =>
@@ -186,6 +269,26 @@ export async function startFakePostgrest(
           revoked_at: null,
         };
         publishedSchedules.push(row);
+        return respond(200, row);
+      }
+      if (table === 'rpc/create_availability_link' && req.method === 'POST') {
+        const { target_job, link_job_name, link_window_start, link_window_end, link_expires_at } =
+          body as Record<string, string>;
+        if (!ownsJob(target_job)) {
+          return respond(404, { code: 'P0002', message: `no job ${target_job} for this caller` });
+        }
+        const row: Row = {
+          id: `link-${availabilityLinks.length + 1}`,
+          job_id: target_job,
+          token: `link-token-${availabilityLinks.length + 1}`,
+          job_name: link_job_name,
+          window_start: link_window_start,
+          window_end: link_window_end,
+          slot_minutes: 30,
+          expires_at: link_expires_at,
+          created_at: new Date(Date.now() + availabilityLinks.length).toISOString(),
+        };
+        availabilityLinks.push(row);
         return respond(200, row);
       }
       if (table === 'rpc/revoke_schedule_feed' && req.method === 'POST') {
@@ -231,6 +334,10 @@ export async function startFakePostgrest(
       const ltFilters = [...url.searchParams]
         .map(([key, value]) => [key, /^lt\.(.*)$/.exec(value)?.[1]] as const)
         .filter((pair): pair is [string, string] => pair[1] !== undefined);
+      // `.gt(col, value)` on an ISO instant — #457 lists only unexpired responses.
+      const gtFilters = [...url.searchParams]
+        .map(([key, value]) => [key, /^gt\.(.*)$/.exec(value)?.[1]] as const)
+        .filter((pair): pair is [string, string] => pair[1] !== undefined);
       // `.order(col, { ascending })` and `.limit(n)` — #360's lists and its oldest-first claim.
       const order = /^(\w+)\.(asc|desc)/.exec(url.searchParams.get('order') ?? '');
       const limit = url.searchParams.has('limit')
@@ -264,7 +371,11 @@ export async function startFakePostgrest(
                                 ? resources
                                 : table === 'published_schedule'
                                   ? publishedSchedules
-                                  : events;
+                                  : table === 'availability_link'
+                                    ? availabilityLinks
+                                    : table === 'availability_response'
+                                      ? availabilityResponses
+                                      : events;
       // The service role bypasses row ownership entirely — real Postgres RLS grants it that way
       // (`0002_rls_policies.sql`'s policies all key off `auth.uid()`, which service-role calls
       // never carry), and it's exactly what the background sync loop needs to see every user's
@@ -299,8 +410,10 @@ export async function startFakePostgrest(
                               ? memberships.filter((row) => ownsGroup(row.group_id, sub ?? ''))
                               : table === 'resource'
                                 ? resources.filter((row) => ownsGroup(row.group_id, sub ?? ''))
-                                : table === 'published_schedule'
-                                  ? publishedSchedules.filter((row) =>
+                                : table === 'published_schedule' ||
+                                    table === 'availability_link' ||
+                                    table === 'availability_response'
+                                  ? rows.filter((row) =>
                                       scheduleJobs.some(
                                         (job) => job.id === row.job_id && job.created_by === sub,
                                       ),
@@ -314,6 +427,7 @@ export async function startFakePostgrest(
             eqFilters.every(([key, value]) => String(row[key]) === value) &&
             inFilters.every(([key, values]) => values.includes(String(row[key]))) &&
             ltFilters.every(([key, value]) => String(row[key]) < value) &&
+            gtFilters.every(([key, value]) => String(row[key]) > value) &&
             isFilters.every(([key, value]) =>
               value === 'null'
                 ? row[key] === null || row[key] === undefined
@@ -447,6 +561,8 @@ export async function startFakePostgrest(
     memberships,
     resources,
     publishedSchedules,
+    availabilityLinks,
+    availabilityResponses,
     close: () => new Promise((resolve, reject) => server.close((e) => (e ? reject(e) : resolve()))),
   };
 }

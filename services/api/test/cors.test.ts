@@ -30,7 +30,7 @@ describe('CORS (#405)', () => {
     expect(response.statusCode).toBe(204);
     expect(response.headers['access-control-allow-origin']).toBe('https://kairos.example');
     expect(response.headers['access-control-allow-headers']).toBe('authorization, content-type');
-    expect(response.headers['access-control-allow-methods']).toBe('GET, POST, PATCH, DELETE');
+    expect(response.headers['access-control-allow-methods']).toBe('GET, POST, PUT, PATCH, DELETE');
   });
 
   it('answers a preflight on a route with a parameter', async () => {
