@@ -37,8 +37,8 @@ const styles = StyleSheet.create({
 
 /** The comps' noise colour and its effective strength (the filter's alpha times the layer's). */
 const GRAIN = {
-  light: { tint: '#807A73', opacity: 0.09 },
-  dark: { tint: '#99949E', opacity: 0.06 },
+  light: { tint: '#807A73', opacity: 0.035 },
+  dark: { tint: '#99949E', opacity: 0.055 },
 } as const;
 
 /** Metro hands an asset id; Vite, in the tests, hands a URL. */

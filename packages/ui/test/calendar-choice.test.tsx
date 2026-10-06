@@ -12,6 +12,7 @@ import { renderBoard, rgb } from './board';
 import { CalendarChoiceList } from '../src/calendar/CalendarChoiceList';
 import type { CalendarChoiceListProps } from '../src/calendar/CalendarChoiceList';
 import { EventEditor } from '../src/calendar/EventEditor';
+import { inkFor } from '../src/tokens';
 import { draftAtSlot, draftFromEvent } from '../src/calendar/event-draft';
 import type { EventDraft } from '../src/calendar/event-draft';
 
@@ -317,13 +318,15 @@ describe('the editor’s Calendar colour', () => {
     );
   }
 
+  // The row's dot prints the colour as its riso ink; the plane names the colour itself.
   const colourRow = () => reading('Colour', 'Calendar colour');
+  const printed = (hex: string) => rgb(inkFor(hex, 'light'));
   const zero = () => screen.getByRole('radio', { name: 'Colour, Calendar colour' });
 
   it('draws the calendar an existing event is in, on the row and on the plane', () => {
     open(draftIn('c2'), { calendars: TWO_COLOURS });
 
-    expect(drawn(colourRow())).toContain(rgb(TEAL.colour));
+    expect(drawn(colourRow())).toContain(printed(TEAL.colour));
     fireEvent.click(colourRow());
     expect(drawn(zero())).toContain(rgb(TEAL.colour));
     expect(drawn(zero())).not.toContain(rgb('#3B82F6'));
@@ -332,7 +335,7 @@ describe('the editor’s Calendar colour', () => {
   it('draws the calendar a new event will go to', () => {
     open(draftIn(null), { calendars: TWO_COLOURS, defaultCalendarId: 'c2' });
 
-    expect(drawn(colourRow())).toContain(rgb(TEAL.colour));
+    expect(drawn(colourRow())).toContain(printed(TEAL.colour));
     fireEvent.click(colourRow());
     expect(drawn(zero())).toContain(rgb(TEAL.colour));
   });
@@ -361,7 +364,7 @@ describe('the editor’s Calendar colour', () => {
     const moved = props.onChange.mock.calls[0]?.[0] as EventDraft;
     open(moved, { calendars: TWO_COLOURS });
 
-    expect(drawn(colourRow())).toContain(rgb(VIOLET.colour));
+    expect(drawn(colourRow())).toContain(printed(VIOLET.colour));
     fireEvent.click(colourRow());
     expect(drawn(zero())).toContain(rgb(VIOLET.colour));
   });
@@ -369,6 +372,6 @@ describe('the editor’s Calendar colour', () => {
   it('falls back to the colour the draft opened in for a calendar it was not given', () => {
     open({ ...draftIn('elsewhere'), colour: '#DB2777' }, { calendars: TWO_COLOURS });
 
-    expect(drawn(colourRow())).toContain(rgb('#DB2777'));
+    expect(drawn(colourRow())).toContain(printed('#DB2777'));
   });
 });

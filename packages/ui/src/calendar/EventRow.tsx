@@ -3,6 +3,7 @@ import { Text } from '../components/Text';
 import { useTheme } from '../theme';
 import { MIN_TARGET, blend, inkFor, radius, spacing } from '../tokens';
 import { OverlayMark } from './OverlayMark';
+import { TaskCount, tasksSpoken } from './TaskChip';
 import type { SearchableEvent } from './search';
 import { tagged } from './tags';
 
@@ -35,7 +36,8 @@ export interface EventRowProps {
  * event's ink: a bar printed down the title's edge on paper, a round swatch on the black stock,
  * as each comp prints it. Then the title, with what calendar it is in, where, and what it is filed
  * under on the line below. One that overlaps another of the person's events says so twice: a
- * `clash` badge on its title and `overlaps …` in words (NFR-6).
+ * `clash` badge on its title and `overlaps …` in words (NFR-6). Its own tasks (#467) are the
+ * week block's count at the title's end, the square and how many are still open.
  */
 export function EventRow({ event, day, time, until, calendar, overlaps, onPress }: EventRowProps) {
   const { colour, scheme } = useTheme();
@@ -65,6 +67,7 @@ export function EventRow({ event, day, time, until, calendar, overlaps, onPress 
         place,
         tagged(tags),
         overlaps === undefined ? null : `clashes with ${overlaps}`,
+        tasksSpoken(event.tasks),
       ]
         .filter(Boolean)
         .join(', ')}
@@ -129,6 +132,9 @@ export function EventRow({ event, day, time, until, calendar, overlaps, onPress 
                 clash
               </Text>
             </View>
+          )}
+          {event.tasks === undefined || event.tasks.length === 0 ? null : (
+            <TaskCount tasks={event.tasks} />
           )}
         </View>
         {detail === '' ? null : (

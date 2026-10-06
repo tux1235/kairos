@@ -778,27 +778,38 @@ export function EventEditor({
       }
     >
       {/* The title is the sheet's heading, typed straight onto the paper (FR-12 reads it as a
-          sentence when it is committed). */}
-      <TextField
-        label="Title"
-        value={draft.title}
-        onChange={(title) => onChange({ ...draft, title })}
-        onCommit={commitTitle}
-        placeholder="Untitled"
-        appearance="title"
-      />
+          sentence when it is committed). Held in a box of its own: the field grows to fill its
+          parent, and the tall sheet's free space is the Delete footer's, not the title's. */}
+      <View>
+        <TextField
+          label="Title"
+          value={draft.title}
+          onChange={(title) => onChange({ ...draft, title })}
+          onCommit={commitTitle}
+          placeholder="Untitled"
+          appearance="title"
+        />
+      </View>
 
       {/* Which calendar it is in and where, on one line under the title. It opens the calendar
-          list when there is more than one to choose between (#236, #250). */}
-      <View ref={(node) => void (rows.current.calendar = node)}>
+          list when there is more than one to choose between (#236, #250). Its dot is the ink the
+          event prints in, and is where that ink is chosen (FR-13): the comp has no Colour row. */}
+      <View
+        ref={(node) => {
+          rows.current.calendar = node;
+          rows.current.colour = node;
+        }}
+      >
         <CalendarLine
           name={calendars.length > 0 || calendarName !== undefined ? calendarValue : undefined}
           spokenName={calendarSpoken}
-          // The event's own ink where there is no calendar to take it from (a device's own).
-          swatch={chosenCalendar?.colour ?? calendarColour ?? draft.colour}
+          swatch={draft.ownColour ?? zeroColour}
           place={draft.location}
           open={showing === 'calendar'}
           onPress={calendars.length > 0 ? () => toggle('calendar') : undefined}
+          colourValue={colourValue}
+          colourOpen={showing === 'colour'}
+          onColour={canColourAndTag ? () => toggle('colour') : undefined}
         />
         {showing === 'calendar' ? (
           <CalendarChoiceList
@@ -806,6 +817,16 @@ export function EventEditor({
             calendars={calendars}
             value={shownCalendarId}
             onChange={(calendarId) => choose({ ...draft, calendarId })}
+          />
+        ) : showing === 'colour' ? (
+          <EventColourList
+            label={PICKER_NAME.colour}
+            value={draft.ownColour}
+            calendarColour={zeroColour}
+            // The draft's `colour` is what the board draws, so it moves with the choice.
+            onChange={(ownColour) =>
+              choose({ ...draft, ownColour, colour: ownColour ?? zeroColour })
+            }
           />
         ) : null}
       </View>
@@ -851,13 +872,16 @@ export function EventEditor({
           onPress={() => toggle('alerts')}
         />
         <Tile icon="pin" title="Where">
-          <TextField
-            label="Location"
-            value={draft.location}
-            onChange={(location) => onChange({ ...draft, location })}
-            placeholder="Add a place"
-            appearance="flat"
-          />
+          {/* Boxed, so the field keeps its own height beside a taller Notes, as the title's. */}
+          <View>
+            <TextField
+              label="Location"
+              value={draft.location}
+              onChange={(location) => onChange({ ...draft, location })}
+              placeholder="Add a place"
+              appearance="flat"
+            />
+          </View>
         </Tile>
         <Tile icon="note" title="Notes" right>
           <TextField
@@ -946,50 +970,27 @@ export function EventEditor({
         </View>
       ) : null}
 
-      {/* What the event is filed as (FR-13): its own colour, then its tags as rubber stamps. */}
+      {/* What the event is filed as (FR-13): its tags as rubber stamps. Its own colour is the
+          calendar line's dot, above. */}
       {canColourAndTag ? (
-        <>
-          <View ref={(node) => void (rows.current.colour = node)}>
-            <Section title="Colour">
-              <Disclosure
-                name={PICKER_NAME.colour}
-                value={colourValue}
-                swatch={draft.ownColour ?? zeroColour}
-                open={showing === 'colour'}
-                onPress={() => toggle('colour')}
+        <View ref={(node) => void (rows.current.tags = node)}>
+          <Section title="Tags">
+            <Stamps
+              tags={draft.tags}
+              open={showing === 'tags'}
+              onPress={() => toggle('tags')}
+              summary={tagsValue}
+            />
+            {showing === 'tags' ? (
+              <TagList
+                label={PICKER_NAME.tags}
+                value={draft.tags}
+                known={knownTags}
+                onChange={(tags) => onChange({ ...draft, tags })}
               />
-              {showing === 'colour' ? (
-                <EventColourList
-                  label={PICKER_NAME.colour}
-                  value={draft.ownColour}
-                  calendarColour={zeroColour}
-                  // The draft's `colour` is what the board draws, so it moves with the choice.
-                  onChange={(ownColour) =>
-                    choose({ ...draft, ownColour, colour: ownColour ?? zeroColour })
-                  }
-                />
-              ) : null}
-            </Section>
-          </View>
-          <View ref={(node) => void (rows.current.tags = node)}>
-            <Section title="Tags">
-              <Stamps
-                tags={draft.tags}
-                open={showing === 'tags'}
-                onPress={() => toggle('tags')}
-                summary={tagsValue}
-              />
-              {showing === 'tags' ? (
-                <TagList
-                  label={PICKER_NAME.tags}
-                  value={draft.tags}
-                  known={knownTags}
-                  onChange={(tags) => onChange({ ...draft, tags })}
-                />
-              ) : null}
-            </Section>
-          </View>
-        </>
+            ) : null}
+          </Section>
+        </View>
       ) : null}
 
       {draft.allDay ? (
@@ -999,8 +1000,9 @@ export function EventEditor({
         </Text>
       ) : null}
 
-      {/* At the foot, as the comp has it: a red outline, never a filled plate. Held while the
-          plane asks, because pressing it again would only ask again. */}
+      {/* At the sheet's foot, as the comp has it, with whatever room is left above it: a red
+          outline, never a filled plate. Held while the plane asks, because pressing it again
+          would only ask again. */}
       {onDelete === undefined ? null : (
         <View style={styles.deleteSlot}>
           <Button
@@ -1025,9 +1027,18 @@ interface CalendarLineProps {
   open?: boolean;
   /** Opens the calendar list. Absent where there is nothing to choose between. */
   onPress?: () => void;
+  /** The event's own colour as the Colour list names it: `Calendar colour`, `Green`. */
+  colourValue?: string;
+  colourOpen?: boolean;
+  /** Opens the Colour list from the dot. Absent where the event cannot keep a colour of its own. */
+  onColour?: () => void;
 }
 
-/** The line under the title: the calendar's ink and name, and where (`● Personal · Room 14`). */
+/**
+ * The line under the title: the event's ink, then its calendar's name and where
+ * (`● Personal · Room 14`). The dot and the name are two targets, side by side: the dot chooses
+ * the ink, the name the calendar.
+ */
 function CalendarLine({
   name,
   spokenName,
@@ -1035,20 +1046,24 @@ function CalendarLine({
   place,
   open = false,
   onPress,
+  colourValue,
+  colourOpen = false,
+  onColour,
 }: CalendarLineProps) {
   const { colour, scheme } = useTheme();
   const text = [name, place.trim()].filter(Boolean).join(' · ');
-  if (text === '' && onPress === undefined) return null;
-  const line = (
+  if (text === '' && onPress === undefined && onColour === undefined) return null;
+  const dot =
+    swatch === undefined ? null : (
+      <View
+        style={[
+          styles.calendarSwatch,
+          { backgroundColor: inkFor(swatch, scheme), mixBlendMode: blend[scheme] },
+        ]}
+      />
+    );
+  const words = (
     <>
-      {swatch === undefined ? null : (
-        <View
-          style={[
-            styles.calendarSwatch,
-            { backgroundColor: inkFor(swatch, scheme), mixBlendMode: blend[scheme] },
-          ]}
-        />
-      )}
       <Text variant="label" tone="muted" numberOfLines={1} style={styles.calendarText}>
         {text === '' ? 'Default' : text}
       </Text>
@@ -1057,32 +1072,51 @@ function CalendarLine({
       )}
     </>
   );
-  if (onPress === undefined) {
-    return (
-      <View
-        accessible
-        accessibilityLabel={PICKER_NAME.calendar + ', ' + (name ?? text)}
-        style={styles.calendarLine}
-      >
-        {line}
-      </View>
-    );
-  }
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={PICKER_NAME.calendar + ', ' + (spokenName ?? name ?? 'Default')}
-      hitSlop={SLOP}
-      accessibilityState={{ expanded: open }}
-      aria-expanded={open}
-      onPress={onPress}
-      style={({ pressed }) => [
-        styles.calendarLine,
-        pressed && { backgroundColor: colour.surfaceMuted },
-      ]}
-    >
-      {line}
-    </Pressable>
+    <View style={styles.calendarLine}>
+      {onColour === undefined ? (
+        dot
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={PICKER_NAME.colour + ', ' + (colourValue ?? CALENDAR_COLOUR)}
+          accessibilityState={{ expanded: colourOpen }}
+          aria-expanded={colourOpen}
+          hitSlop={DOT_SLOP}
+          onPress={onColour}
+          style={({ pressed }) => [
+            styles.dotTarget,
+            (pressed || colourOpen) && { backgroundColor: colour.surfaceMuted },
+          ]}
+        >
+          {dot}
+        </Pressable>
+      )}
+      {text === '' && onPress === undefined ? null : onPress === undefined ? (
+        <View
+          accessible
+          accessibilityLabel={PICKER_NAME.calendar + ', ' + (name ?? text)}
+          style={styles.calendarName}
+        >
+          {words}
+        </View>
+      ) : (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={PICKER_NAME.calendar + ', ' + (spokenName ?? name ?? 'Default')}
+          hitSlop={SLOP}
+          accessibilityState={{ expanded: open }}
+          aria-expanded={open}
+          onPress={onPress}
+          style={({ pressed }) => [
+            styles.calendarName,
+            pressed && { backgroundColor: colour.surfaceMuted },
+          ]}
+        >
+          {words}
+        </Pressable>
+      )}
+    </View>
   );
 }
 
@@ -1160,9 +1194,9 @@ function TimeBlock({
               {start}
             </Text>
           </Reader>
-          <Text aria-hidden variant="title" tone="faint" style={styles.arrow}>
-            →
-          </Text>
+          <View aria-hidden style={styles.arrow}>
+            <Icon name="arrow" ink={colour.textFaint} size={26} weight={1.5} />
+          </View>
           <Reader
             name={PICKER_NAME.end}
             value={endDay === undefined ? end : `${end} (${endDay})`}
@@ -1351,7 +1385,8 @@ interface StampsProps {
 
 /**
  * The event's tags, as the comp prints them: each a rubber stamp, square-cornered and set down a
- * degree or so off true, and a dashed one after them that opens the list to add or take one off.
+ * degree or so off true. The whole row opens the list to add or take one off; only an event with
+ * none yet shows the dashed `+ Add a tag` stamp, since the comp's tagged event shows no extra one.
  */
 function Stamps({ tags, open, onPress, summary }: StampsProps) {
   const colour = useColour();
@@ -1380,11 +1415,13 @@ function Stamps({ tags, open, onPress, summary }: StampsProps) {
           </Text>
         </View>
       ))}
-      <View style={[styles.stamp, styles.stampAdd, { borderColor: colour.textFaint }]}>
-        <Text variant="label" tone="faint" numberOfLines={1} style={styles.stampText}>
-          {tags.length === 0 ? '+ Add a tag' : '+'}
-        </Text>
-      </View>
+      {tags.length === 0 ? (
+        <View style={[styles.stamp, styles.stampAdd, { borderColor: colour.textFaint }]}>
+          <Text variant="label" tone="faint" numberOfLines={1} style={styles.stampText}>
+            + Add a tag
+          </Text>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -1504,22 +1541,35 @@ export function Disclosure({ name, value, spokenValue, swatch, open, onPress }: 
  */
 const SLOP = { top: 10, bottom: 10, left: 0, right: 0 };
 
+/** The calendar line's dot, grown to the touch floor: into the margin, and up and down. */
+const DOT_SLOP = { top: 12, bottom: 12, left: 18, right: 6 };
+
 /** Exported for the caller that opens a new draft and wants the same default the sheet assumes. */
 export { DEFAULT_DURATION_MINUTES };
 
 const styles = StyleSheet.create({
   // The editor comp's bar: Cancel at the leading edge, Save at the trailing.
-  bar: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  // The plain word's own padding is pulled back into the margin, so it stands on the title's
+  // edge as the comp's does; its target keeps the padding.
+  bar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginLeft: -spacing.sm,
+  },
   titleRead: { fontSize: 34, lineHeight: 40, letterSpacing: -1.4, paddingTop: spacing.sm },
-  calendarLine: {
+  calendarLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  calendarName: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.sm,
+    flexShrink: 1,
     minHeight: 24,
-    marginTop: 6,
     borderRadius: radius.sm,
   },
   calendarSwatch: { width: 14, height: 14, borderRadius: radius.pill },
+  // The dot drawn at the comp's size, its press shown as a disc just round it.
+  dotTarget: { padding: 3, margin: -3, borderRadius: radius.pill },
   calendarText: { flexShrink: 1, fontWeight: '700' },
   // When: between two 2dp key rules.
   timeBlock: {
@@ -1537,7 +1587,8 @@ const styles = StyleSheet.create({
   times: { flexDirection: 'row', alignItems: 'flex-end', marginTop: 6 },
   // The comp's 40dp figures, in riso blue.
   figure: { fontSize: 40, lineHeight: 44, fontWeight: '800', letterSpacing: -2 },
-  arrow: { fontSize: 26, fontWeight: '600', paddingHorizontal: 10, paddingBottom: 6 },
+  // The comp's thin arrow in the third ink, drawn rather than set: the face's own is heavy.
+  arrow: { paddingHorizontal: 10, paddingBottom: 8 },
   // A key: what a value is, in the comp's 10.5dp heavy tracked caps.
   key: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8 },
   reader: { flex: 1, minHeight: MIN_TARGET, justifyContent: 'center', borderRadius: radius.sm },
@@ -1594,7 +1645,7 @@ const styles = StyleSheet.create({
   },
   swatch: { width: 14, height: 14, borderRadius: radius.pill },
   reading: { flexShrink: 1 },
-  deleteSlot: { marginTop: spacing.xl, marginBottom: spacing.md },
+  deleteSlot: { marginTop: 'auto', paddingTop: spacing.xl, marginBottom: spacing.md },
   note: { paddingTop: spacing.sm },
   // Delete's sentence, between the plane's head and what it asks.
   planeNote: { paddingBottom: spacing.sm },

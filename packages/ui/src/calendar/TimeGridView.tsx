@@ -68,8 +68,6 @@ const SCREEN = {
   light: { flat: 0.14, dots: 0.38 },
   dark: { flat: 0.16, dots: 0.42 },
 } as const;
-/** Minutes either side of the current-time reading in which an hour label would overlap it. */
-const HOUR_LABEL_CLEARANCE = 20;
 /** Where the working day starts when the caller does not say (FR-15 makes it a setting). */
 const WORKING_DAY_START_MINUTE = 9 * 60;
 /** How long after the working day starts the board still opens on its start rather than on now. */
@@ -189,10 +187,11 @@ export function TimeGridView({
   const todayColumn = columns.find((column) => column.key === todayKey);
   const nowMs =
     todayColumn && nowMinute !== undefined ? todayColumn.startMs + nowMinute * 60_000 : undefined;
-  // An hour label this close to the current-time reading would be drawn through it; the
-  // reading is the one the user asked for, so the hour it lands on gives way.
+  // An hour label the current-time pill would be drawn through gives way: the reading is the one
+  // the user asked for. Only an actual overlap, so 11 still prints under 10:40, as in the comp.
   const clearOfNow = (offsetMinute: number): boolean =>
-    nowMinute === undefined || Math.abs(offsetMinute - nowMinute) > HOUR_LABEL_CLEARANCE;
+    nowMinute === undefined ||
+    Math.abs(offsetMinute - nowMinute) * MINUTE_HEIGHT >= NOW_PILL_HEIGHT / 2 + HOUR_LABEL_HALF;
   // The pill's own clock reading, from the column it sits in — never `Date.now()`, which would
   // disagree with the line by however long the screen has been open.
   const nowLabel = nowMs === undefined ? undefined : clock.format(new Date(nowMs));
@@ -742,9 +741,18 @@ function EventBlock({
       ) : (
         <Text
           variant="caption"
-          numberOfLines={layout.titleLines}
+          // The web target's line clamp always ends in an ellipsis, whatever `ellipsizeMode`
+          // says, so there the box is cut to the lines' height instead.
+          numberOfLines={Platform.OS === 'web' ? undefined : layout.titleLines}
           ellipsizeMode="clip"
-          style={[styles.blockTitle, styles.clipped]}
+          style={[
+            styles.blockTitle,
+            styles.clipped,
+            Platform.OS === 'web' && {
+              maxHeight: layout.titleLines * BLOCK_LINE,
+              overflow: 'hidden',
+            },
+          ]}
         >
           {event.title}
         </Text>
@@ -1102,9 +1110,10 @@ const styles = StyleSheet.create({
   shrinks: { flexShrink: 1 },
   // A title wider than its block is cut at the block's edge, as a print is trimmed, rather than
   // broken mid-word or ellipsised: the comp's `Chemis` over `lab`. The web target takes the
-  // words whole; a phone breaks a word that cannot fit a line by itself.
+  // words whole; a phone breaks a word that cannot fit a line by itself. A one-line title there
+  // is set with an ellipsis unless told otherwise.
   clipped: Platform.select({
-    web: { overflowWrap: 'normal', wordBreak: 'normal' } as TextStyle,
+    web: { overflowWrap: 'normal', wordBreak: 'normal', textOverflow: 'clip' } as TextStyle,
     default: {},
   }),
   nowLine: { position: 'absolute', left: 0, right: 0, height: NOW_LINE },

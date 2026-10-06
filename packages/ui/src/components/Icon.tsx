@@ -44,7 +44,8 @@ export type IconName =
   | 'view'
   | 'import'
   | 'export'
-  | 'feed';
+  | 'feed'
+  | 'arrow';
 
 export interface IconProps {
   name: IconName;
@@ -86,6 +87,7 @@ const MARKS: Record<IconName, ReactNode> = {
   plus: <Path d="M12 5v14M5 12h14" />,
   left: <Path d="m15 18-6-6 6-6" />,
   right: <Path d="m9 18 6-6-6-6" />,
+  arrow: <Path d="M3 12h18m-5.5-5.5L21 12l-5.5 5.5" />,
   up: <Path d="m6 15 6-6 6 6" />,
   down: <Path d="m6 9 6 6 6-6" />,
   search: (

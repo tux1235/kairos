@@ -90,6 +90,22 @@ describe('the order of a day’s tasks', () => {
       'late',
     ]);
   });
+
+  it('keeps one event’s tasks in the order its checklist lists them', () => {
+    const start = zagrebMidnight(2026, 10, 6, 2) + 14 * HOUR;
+    const tasks = [
+      { ...task({ id: 'coat', title: 'Lab coat', dueMs: start }), eventId: 'lab' },
+      { ...task({ id: 'goggles', title: 'Safety goggles', dueMs: start }), eventId: 'lab' },
+      { ...task({ id: 'sheet', title: 'Print the lab sheet', dueMs: start }), eventId: 'lab' },
+      task({ id: 'alone', title: 'Call', dueMs: start }),
+    ];
+    expect([...tasks].sort(compareGridTasks).map((it) => it.id)).toEqual([
+      'alone',
+      'coat',
+      'goggles',
+      'sheet',
+    ]);
+  });
 });
 
 describe('the views carry a day’s tasks', () => {

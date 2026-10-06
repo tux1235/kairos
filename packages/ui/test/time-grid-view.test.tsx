@@ -255,6 +255,19 @@ describe('TimeGridView', () => {
     expect(screen.getByText('17')).toBeTruthy();
   });
 
+  it('keeps the hour label the reading only comes near, as the comp keeps 11 under 10:40', () => {
+    renderBoard(
+      <TimeGridView
+        grid={grid('2026-09-14', 1)}
+        todayKey="2026-09-14"
+        nowMinute={10 * 60 + 40}
+        locale="en-GB"
+      />,
+    );
+    expect(screen.getByText('10:40')).toBeTruthy();
+    expect(screen.getByText('11')).toBeTruthy();
+  });
+
   it('labels hour rows with the two-digit hour, as the comp does', () => {
     renderBoard(<TimeGridView grid={grid('2026-09-14', 1)} locale="en-GB" />);
     expect(screen.getByText('09')).toBeTruthy();

@@ -26,6 +26,8 @@ export interface GridTask {
   /** Due on a date rather than at a time: `dueMs` is that date's local midnight. */
   allDay: boolean;
   done: boolean;
+  /** The event it belongs to (ADR-022), or absent for a standalone task. */
+  eventId?: string;
 }
 
 /** The local day a task is due on, `YYYY-MM-DD` in `timeZone`, or `null` when it has no due. */
@@ -37,7 +39,9 @@ export function taskDayKey(task: GridTask, timeZone: string): string | null {
 
 /**
  * The order a day's tasks take: date-only first, then timed ones by time, then by title and id so
- * a morning of tasks does not shuffle between renders. Undated tasks sort last.
+ * a morning of tasks does not shuffle between renders. Undated tasks sort last. An event's tasks
+ * come after the instant's own, together, in the order the list hands them over: its checklist's
+ * (the sort is stable, and this says nothing between two of them).
  *
  * Time order already puts a date-only due first, because it is its day's midnight; only a timed
  * due at that same instant needs telling apart.
@@ -48,6 +52,10 @@ export function compareGridTasks(a: GridTask, b: GridTask): number {
     if (a.dueMs !== b.dueMs) return a.dueMs - b.dueMs;
     if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
   }
+  const aEvent = a.eventId ?? '';
+  const bEvent = b.eventId ?? '';
+  if (aEvent !== bEvent) return aEvent < bEvent ? -1 : 1;
+  if (aEvent !== '') return 0;
   const byTitle = a.title.localeCompare(b.title);
   return byTitle !== 0 ? byTitle : a.id.localeCompare(b.id);
 }

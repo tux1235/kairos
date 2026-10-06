@@ -1,4 +1,5 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import type { TextStyle } from 'react-native';
 import { ChoiceMark } from '../components/ChoiceMark';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
@@ -43,7 +44,7 @@ export function TaskChip({ task, time, showTime = true, onPress }: TaskChipProps
         tone={task.done ? 'faint' : 'default'}
         numberOfLines={1}
         ellipsizeMode="clip"
-        style={styles.title}
+        style={[styles.title, styles.clipped]}
       >
         {time === undefined || !showTime ? null : (
           <Text variant="caption" tone="faint" numeric style={styles.type}>
@@ -124,6 +125,8 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: 3 },
   // The comps' band type: 9.5dp, heavy.
   title: { flexShrink: 1, fontSize: 9.5, lineHeight: 14, fontWeight: '700' },
+  // Cut at the chip's edge as the comp's `Lab rep` is: the web target ignores `ellipsizeMode`.
+  clipped: Platform.select({ web: { textOverflow: 'clip' } as TextStyle, default: {} }),
   type: { fontSize: 9.5, fontWeight: '700' },
   count: { fontWeight: '800' },
   struck: { textDecorationLine: 'line-through' },
