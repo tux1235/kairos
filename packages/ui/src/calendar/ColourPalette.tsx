@@ -1,7 +1,14 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { ReactNode } from 'react';
-import { useColour } from '../theme';
-import { calendarColourName, calendarColours, MIN_TARGET, radius, spacing } from '../tokens';
+import { useTheme } from '../theme';
+import {
+  calendarColourName,
+  calendarColours,
+  inkFor,
+  MIN_TARGET,
+  radius,
+  spacing,
+} from '../tokens';
 
 export interface ColourPaletteProps {
   /** The colour chosen, or `null` when none of the swatches is (an event in its calendar's). */
@@ -21,9 +28,9 @@ export interface ColourPaletteProps {
  * The fixed palette (FR-13), as a group of swatches — one component for a calendar's colour and
  * for an event's own, so the two can never offer different colours or draw them differently.
  *
- * **A swatch is the one place a borrowed colour fills a shape**, and it can, because nothing is set
- * on it: The Borrowed Colour Rule keeps user colour from being a ground behind type, and a disc
- * carries no type. Each is a 26dp disc in a 44dp target, five to a row.
+ * **A swatch is filled with the ink its colour prints in** on the stock being shown (#507), so the
+ * colour picked is the colour the event is printed in. The stored hex is what is chosen and saved.
+ * Each is a 26dp disc in a 44dp target, five to a row.
  *
  * **The chosen swatch wears a collar**: a 2dp ring in the cord around the disc, the same ring that
  * marks today, because selection is tension in this world and a ring is the cord's shape. It is a
@@ -33,7 +40,7 @@ export interface ColourPaletteProps {
  * until another is chosen, so opening the palette can never quietly lose it.
  */
 export function ColourPalette({ value, onChange, label, leading }: ColourPaletteProps) {
-  const colour = useColour();
+  const { colour, scheme } = useTheme();
   const swatches = [
     ...(value !== null && calendarColourName(value) === null
       ? [{ name: 'Current colour', hex: value }]
@@ -57,7 +64,7 @@ export function ColourPalette({ value, onChange, label, leading }: ColourPalette
               style={styles.target}
             >
               <View style={[styles.collar, chosen && { borderColor: colour.text }]}>
-                <View style={[styles.disc, { backgroundColor: swatch.hex }]} />
+                <View style={[styles.disc, { backgroundColor: inkFor(swatch.hex, scheme) }]} />
               </View>
             </Pressable>
           );
