@@ -446,6 +446,30 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
 
+  /v1/published-schedules:
+    get:
+      tags: [schedule-jobs]
+      operationId: listLiveFeeds
+      summary: The caller's live feeds, one per job, most recently published first (#503)
+      description: |
+        Each job's newest version, while its feed is live (not withdrawn). `name` tells the feeds
+        apart, so a coordinator can find one again after the app has closed: copy its link,
+        share it, or withdraw it with `DELETE /v1/schedule-jobs/{id}/feed`.
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/PublishedSchedule' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
   /v1/schedule-jobs/{id}/feed:
     delete:
       tags: [schedule-jobs]
@@ -1607,6 +1631,12 @@ components:
         ics_feed_token:
           type: string
           description: The feed's secret. Whoever has it can read the feed; show it only to the owner.
+        name:
+          type: [string, 'null']
+          description: |
+            What this version called the schedule (#503): the feed's `X-WR-CALNAME`, as sent in
+            `PublishInput.name`. `null` when it was left blank and the feed reads "Kairos schedule".
+            Always sent; not in `required` only so that adding it stays additive.
         published_at: { type: string, format: date-time }
         revoked_at:
           type: [string, 'null']

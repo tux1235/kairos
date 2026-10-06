@@ -78,7 +78,13 @@ describe('POST /v1/schedule-jobs/{id}/publish (#456)', () => {
       const response = await publish(app, id, { rank: 1, ...names });
       expect(response.statusCode).toBe(201);
       const published = response.json().data;
-      expect(published).toMatchObject({ job_id: id, rank: 1, version: 1, revoked_at: null });
+      expect(published).toMatchObject({
+        job_id: id,
+        rank: 1,
+        version: 1,
+        name: 'Mock exams',
+        revoked_at: null,
+      });
       expect(published.ics_feed_token).toMatch(/^[0-9a-f]{64}$/);
       expect(published.feed_path).toBe(`/v1/feeds/${published.ics_feed_token}.ics`);
     } finally {
@@ -199,6 +205,7 @@ describe('GET /v1/feeds/{token}.ics (#456)', () => {
         ['POST', `/v1/schedule-jobs/${job}/publish`],
         ['GET', `/v1/schedule-jobs/${job}/published`],
         ['DELETE', `/v1/schedule-jobs/${job}/feed`],
+        ['GET', '/v1/published-schedules'],
       ] as const) {
         const response = await app.inject({
           method,
@@ -210,6 +217,33 @@ describe('GET /v1/feeds/{token}.ics (#456)', () => {
       // Signed out, the feed reaches the database (here, nothing listening): 502, not 401.
       const feed = await app.inject({ method: 'GET', url: `/v1/feeds/${'0'.repeat(64)}.ics` });
       expect(feed.statusCode).toBe(502);
+    } finally {
+      await app.close();
+    }
+  });
+});
+
+describe('GET /v1/published-schedules (#503)', () => {
+  it('lists each live feed once, by name, as its newest version', async () => {
+    const app = buildApp({ solverUrl });
+    try {
+      const first = await solvedJob(app);
+      await publish(app, first, { rank: 1, ...names });
+      await publish(app, first, { rank: 2, ...names, name: 'Mock exams, moved' });
+      const unnamed = await solvedJob(app);
+      await publish(app, unnamed, { rank: 1, ...names, name: '  ' });
+      const withdrawn = await solvedJob(app);
+      await publish(app, withdrawn, { rank: 1, ...names });
+      await app.inject({ method: 'DELETE', url: `/v1/schedule-jobs/${withdrawn}/feed` });
+
+      const response = await app.inject({ method: 'GET', url: '/v1/published-schedules' });
+      expect(response.statusCode).toBe(200);
+      const feeds = response.json().data as { job_id: string; version: number; name: unknown }[];
+      expect(feeds.map(({ job_id, version, name }) => [job_id, version, name])).toEqual([
+        [unnamed, 1, null],
+        [first, 2, 'Mock exams, moved'],
+      ]);
+      expect(feeds[0]).toHaveProperty('feed_path');
     } finally {
       await app.close();
     }

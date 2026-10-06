@@ -57,6 +57,9 @@ export interface PublishedSchedule {
   rank: number;
   version: number;
   ics_feed_token: string;
+  /** #503: what this version called the schedule (`names.name`, the feed's `X-WR-CALNAME`), or
+   * `null` when it was left blank and the feed reads "Kairos schedule". */
+  name: string | null;
   published_at: string;
   /** Set once the feed is withdrawn; the version is then no longer served. */
   revoked_at: string | null;
@@ -93,6 +96,9 @@ export interface ScheduleJobStore {
   ): Promise<PublishedSchedule | undefined>;
   /** Every version of the job's published schedule, newest first. */
   listPublished(jobId: string): Promise<PublishedSchedule[]>;
+  /** #503: each of the caller's live feeds, as its newest version, most recently published
+   * first. */
+  listLiveFeeds(): Promise<PublishedSchedule[]>;
   /** Withdraws the job's live feed. Returns how many versions it withdrew. */
   revokeFeed(jobId: string): Promise<number>;
   /** The feed behind a live token: its newest version, or `version`. Read signed out. */
@@ -121,9 +127,23 @@ function solutionOf(row: ScheduleSolution): ScheduleSolution {
   return { rank, score, assignments, explanation };
 }
 
-function publishedOf(row: PublishedSchedule): PublishedSchedule {
+function publishedOf(
+  row: Omit<PublishedSchedule, 'name'> & { names: ScheduleNames },
+): PublishedSchedule {
   const { id, job_id, rank, version, ics_feed_token, published_at, revoked_at } = row;
-  return { id, job_id, rank, version, ics_feed_token, published_at, revoked_at };
+  const name = row.names.name.trim() === '' ? null : row.names.name;
+  return { id, job_id, rank, version, ics_feed_token, name, published_at, revoked_at };
+}
+
+/** The newest version of each job among `versions` (given newest first, so a tie on
+ * `published_at` keeps that order), most recently published first. */
+function newestPerJob(versions: PublishedSchedule[]): PublishedSchedule[] {
+  const newest = new Map<string, PublishedSchedule>();
+  for (const version of versions) {
+    const kept = newest.get(version.job_id);
+    if (kept === undefined || version.version > kept.version) newest.set(version.job_id, version);
+  }
+  return [...newest.values()].sort((a, b) => b.published_at.localeCompare(a.published_at));
 }
 
 /** 244 random bits, the same form `0017`'s `publish_schedule` makes. */
@@ -140,15 +160,19 @@ interface PublishedRow {
   solution_id: string;
   version: number;
   ics_feed_token: string;
+  names: ScheduleNames;
   published_at: string;
   revoked_at: string | null;
 }
+
+const PUBLISHED_COLUMNS =
+  'id, job_id, solution_id, version, ics_feed_token, names, published_at, revoked_at';
 
 /** The dev-mode counterpart (no Supabase configured): every job in one process-local list. */
 export function createInMemoryScheduleJobStore(): ScheduleJobStore {
   const jobs: (ScheduleJob & { spec: Record<string, unknown> })[] = [];
   const solutions = new Map<string, ScheduleSolution[]>();
-  const published: (PublishedSchedule & { names: ScheduleNames })[] = [];
+  const published: (Omit<PublishedSchedule, 'name'> & { names: ScheduleNames })[] = [];
 
   return {
     async createJob(spec) {
@@ -199,6 +223,11 @@ export function createInMemoryScheduleJobStore(): ScheduleJobStore {
         .filter((row) => row.job_id === jobId)
         .reverse()
         .map(publishedOf);
+    },
+
+    async listLiveFeeds() {
+      const live = published.filter((row) => row.revoked_at === null).reverse();
+      return newestPerJob(live.map(publishedOf));
     },
 
     async revokeFeed(jobId) {
@@ -335,7 +364,7 @@ export function createSupabaseScheduleJobStore(
     async listPublished(jobId) {
       const { data: rows, error } = await client
         .from('published_schedule')
-        .select('id, job_id, solution_id, version, ics_feed_token, published_at, revoked_at')
+        .select(PUBLISHED_COLUMNS)
         .eq('job_id', jobId)
         .order('version', { ascending: false });
       if (error) throw new Error(error.message);
@@ -349,6 +378,30 @@ export function createSupabaseScheduleJobStore(
       );
       return ((rows ?? []) as PublishedRow[]).map(({ solution_id, ...row }) =>
         publishedOf({ ...row, rank: rankOf.get(solution_id)! }),
+      );
+    },
+
+    async listLiveFeeds() {
+      const { data: rows, error } = await client
+        .from('published_schedule')
+        .select(PUBLISHED_COLUMNS)
+        .is('revoked_at', null)
+        .order('published_at', { ascending: false });
+      if (error) throw new Error(error.message);
+      const live = (rows ?? []) as PublishedRow[];
+      if (live.length === 0) return [];
+      const { data: ranks, error: ranksError } = await client
+        .from('schedule_solution')
+        .select('id, rank')
+        .in('id', [...new Set(live.map((row) => row.solution_id))]);
+      if (ranksError) throw new Error(ranksError.message);
+      const rankOf = new Map(
+        ((ranks ?? []) as { id: string; rank: number }[]).map((each) => [each.id, each.rank]),
+      );
+      return newestPerJob(
+        live.map(({ solution_id, ...row }) =>
+          publishedOf({ ...row, rank: rankOf.get(solution_id)! }),
+        ),
       );
     },
 
