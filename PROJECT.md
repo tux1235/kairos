@@ -54,8 +54,9 @@ worker in it; `/health` reports `database` and `solver`). The solver is its own 
 build time, so changing one needs a redeploy. Settings live in the dashboard, not `railway.json`
 (#373; `infra/README.md`). `KAIROS_WEB_ORIGINS` is `http://localhost:8082` and that domain.
 Signing in on the `web` domain isn't set up (Supabase's redirect URLs don't name it).
-`KAIROS_LINK_BASE_URL` on the API service is the `web` domain (set 2026-10-06; without it a
-link's `url` is null, its `path` always there).
+**`KAIROS_LINK_BASE_URL` isn't reaching the API yet**: entered 2026-10-06, but a link made
+afterwards still had `url: null`. Check it's on the API service (not `web`) and deployed (a
+variable edit waits for **Deploy**). Until then the full link is the `web` domain plus `path`.
 **If a merge doesn't show up live, check the
 service's Deployments tab first** (automatic deploys have stuck at "in progress"; on
 2026-10-06 the API stayed on a commit before #519 until the latest commit was deployed). A
@@ -133,8 +134,11 @@ event's record sheet; the empty Tasks tab is unseen on a device.
    phone, timed). **Built against #457's proposed contract** (shaped through Impeccable;
    `AvailabilityGrid`, `app/availability/[token].tsx`, `src/availability-link.ts`, the web
    image `apps/mobile/Dockerfile`), and **live on the `web` service**. **#457 is merged on
-   exactly the proposed shape**, so `availability-link.ts` needs no change; links answer live
-   (`0018` applied, `KAIROS_LINK_BASE_URL` set, 2026-10-06). Left: the timed three-person test. Then **#469**,
+   exactly the proposed shape**, so `availability-link.ts` needs no change. **Smoke run passed
+   live** (2026-10-06, Fast 3G + 4× CPU: grid usable 7.9 s, sent 10.7 s, reopened to edit, one
+   response at the owner). **Left: the timed three-person test**, protocol, test link and
+   cards on #468. Found there: a long link name clips the page title at phone width (a
+   visual fix, with #507's). Then **#469**,
    collecting responses in the Schedule tab: `GET …/availability-responses` and, from Kairos
    users who share instead (#458, merged), `GET …/free-busy`'s intervals; offering a signed-in
    user "share my calendar instead" is client work still to file. #383 (preferred times) follows from the same
