@@ -108,12 +108,12 @@ describe('the masthead', () => {
 });
 
 describe('the FAB', () => {
-  it('is named New event, shows the sentence it teaches, and presses', () => {
+  it('is named New event, reads New, and presses', () => {
     const onPress = vi.fn();
-    renderBoard(<NewFab onPress={onPress} hint="dentist thu 15:00" />);
+    renderBoard(<NewFab onPress={onPress} />);
 
     const fab = screen.getByRole('button', { name: 'New event' });
-    expect(fab.textContent).toBe('New · “dentist thu 15:00”');
+    expect(fab.textContent).toBe('New');
     fireEvent.click(fab);
     expect(onPress).toHaveBeenCalledOnce();
   });

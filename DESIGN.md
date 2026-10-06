@@ -555,8 +555,8 @@ The rest are transparent with an `outline` edge and an `outlineInk` word (`surfa
 `aria-selected`.
 
 **NewFab** (`calendar/NewFab.tsx`). A 52dp `field` pill, 14dp from the right and 12dp from the
-bottom. A `plus` in `accentOnField` (20dp, stroke 2.4), "New" at 14.5/700 in `onField`, then the
-hint ` · "dentist thu 15:00"` at 600 in `onFieldMuted`. It carries the system's only shadow.
+bottom. A `plus` in `accentOnField` (20dp, stroke 2.4), "New" at 14.5/700 in `onField`, and nothing after
+it: the comp's example sentence was dropped (owner, 2026-10-06). It carries the system's only shadow.
 
 **TimeGridView** (`calendar/TimeGridView.tsx`). Day, 3 days and Week.
 

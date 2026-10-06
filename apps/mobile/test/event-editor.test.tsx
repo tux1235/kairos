@@ -191,8 +191,8 @@ describe('a press on open grid', () => {
   it('opens a draft rather than throwing on an invalid date', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
 
-    // 72dp an hour, so 360dp down the column is 05:00. jsdom reports a zero rect, which is the
-    // origin the fallback measures against.
+    // 43dp an hour (#507), so 360dp down the column is 08:22. jsdom reports a zero rect, which is
+    // the origin the fallback measures against.
     expect(() => pressGridAt(360)).not.toThrow();
     expect(screen.getByText('New event')).toBeTruthy();
   });
@@ -201,9 +201,10 @@ describe('a press on open grid', () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
     pressGridAt(360);
 
-    // The editor sets times in quarter-hours and shows the one it opened on.
+    // The editor sets times in quarter-hours and shows the one it opened on: 08:22 is in 08:15's.
+    // Matched whole, so no other time on screen (the New button once read "15:00") can pass it.
     expect(screen.getByText('New event')).toBeTruthy();
-    expect(document.body.textContent).toMatch(/05:00|5:00/);
+    expect(document.body.textContent).toMatch(/(?<!\d)0?8[:.]15(?!\d)/);
   });
 });
 

@@ -449,9 +449,7 @@ export default function CalendarScreen() {
 
       {/* The board's one primary action, over the grid's trailing corner, as the Week comp
           prints it. The example is a sentence the editor reads (FR-12). */}
-      {isTimeGrid(view) || view === 'agenda' ? (
-        <NewFab onPress={openNewEvent} hint="dentist thu 15:00" />
-      ) : null}
+      {isTimeGrid(view) || view === 'agenda' ? <NewFab onPress={openNewEvent} /> : null}
 
       <EventEditor
         draft={draft}
