@@ -64,13 +64,11 @@ refresh tokens expire after 7 days. **Reconnect Google on 2026-10-06** (last 202
 **Reconnect**, never disconnect, which deletes the mirrored calendars.
 `KAIROS_OAUTH_REDIRECT_ALLOWLIST` must include `kairos://`.
 
-**Builds.** **At `0eb086a`** (everything through #485, tasks included): the iPhone has iOS
-**build 19** (EAS `6b630566`, production, TestFlight) and `kairos-pixel-7` has Android dev build
-**`96b0b75c`**, both installed for #467's device pass (passed 2026-10-04).
-**The phone still has `49d11fd3`, which crashes on `main` (`ExpoDocumentPicker`).**
+**Builds.** **At `826c731`** (the finished #507 redesign): iOS **build 20** (EAS `b9468ba4`,
+production, submitted to TestFlight) and Android dev build **`b7cc5ce5`**, both built 2026-10-06
+and **not yet installed**. They carry `react-native-svg` and `expo-clipboard`; every older build
+(iOS 19 `6b630566`, Android `96b0b75c`, the phone's `49d11fd3`) crashes on `main`.
 `ITSAppUsesNonExemptEncryption: false` skips TestFlight's compliance step.
-**Every build above crashes on `main` once #507's foundation lands**: it adds `react-native-svg`
-(a native module). New iOS and Android builds go with the finished redesign, not before.
 
 ---
 
@@ -106,7 +104,7 @@ task rows, tags as stamps, Delete at the foot; every behaviour kept). **5. Tasks
 with the open count, heavy day heads, overdue in red, event tasks with their event's ink; every
 tab's page frame now has the masthead). **6. The rest: done** (choice lists as hairline sets,
 overlay chips as pills, Search and the Schedule and Settings heads in the Tasks style; pink kept
-to today and now). **The finish review's fixes: done** (the editor's foot and title, week titles, the month's list ordered by time with an event's tasks as its count, the grain re-sampled, task rows, the year's ring and one pink month, Settings' single rule). **7. `DESIGN.md`: done**, rewritten from the build; the colour picker's swatches now print in their ink. The New button reads just `New` (owner, 2026-10-06: no example sentence). **Next: the device pass on the new builds** (the owner asked for them 2026-10-06; check native title and field heights), then #507 closes. The owner is away:
+to today and now). **The finish review's fixes: done** (the editor's foot and title, week titles, the month's list ordered by time with an event's tasks as its count, the grain re-sampled, task rows, the year's ring and one pink month, Settings' single rule). **7. `DESIGN.md`: done**, rewritten from the build; the colour picker's swatches now print in their ink. The New button reads just `New` (owner, 2026-10-06: no example sentence). **Next: the device pass on iOS build 20 and Android `b7cc5ce5`** (built 2026-10-06; check native title and field heights), then #507 closes. The owner is away:
 open choices take the recommended option and are listed on #507. Comps and their HTML are in
 `.impeccable/mocks/overprint/` (gitignored: also in the
 gallery). Colours nudged for AA are listed in ADR-024.
@@ -138,9 +136,9 @@ event's record sheet; the empty Tasks tab is unseen on a device.
    passed end to end on Railway: Google moved the republished sessions without duplicates, and
    the withdrawn link answers 404. Coming back to a feed after the app closes waits on **#503**
    (Dev B: the feed's name in the API); build that client side when #503 lands.
-3. **The next iOS build**, for #470's, #491's and #497's iPhone checks (above), and #365 on a
-   phone: it adds `expo-clipboard`, **a native module, so an older build crashes on Copy**. Then
-   #471 (showing D-4 and D-5, after #464 and #466).
+3. **iOS build 20 is out** (see Builds): on it, #507's device pass and #470's, #491's and #497's
+   iPhone checks (above), and #365 on a phone. Then #471 (showing D-4 and D-5, after #464 and
+   #466).
 
 **Platform (Dev B)**
 
