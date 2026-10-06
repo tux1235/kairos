@@ -140,7 +140,8 @@ event's record sheet; the empty Tasks tab is unseen on a device.
    visual fix, with #507's). Then **#469**,
    collecting responses in the Schedule tab: `GET …/availability-responses` and, from Kairos
    users who share instead (#458, merged), `GET …/free-busy`'s intervals; offering a signed-in
-   user "share my calendar instead" is client work still to file. #383 (preferred times) follows from the same
+   user "share my calendar instead" is **#525** (filed; needs sign-in on the `web` domain,
+   whose Supabase redirect URL is the first decision there). #383 (preferred times) follows from the same
    responses, and **#489** (optional people and who can't come, #463's client side) after #463.
 2. **#365, publishing: done** (closed 2026-10-05; `DESIGN.md` "Publishing"). The live check
    passed end to end on Railway: Google moved the republished sessions without duplicates, and
