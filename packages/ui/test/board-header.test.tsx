@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { day, renderBoard, rgb } from './board';
 import { CALENDAR_VIEWS, ViewPills } from '../src/calendar/ViewPills';
 import { PosterHeader } from '../src/calendar/PosterHeader';
-import { Masthead } from '../src/calendar/Masthead';
+import { Masthead, mastheadFit } from '../src/calendar/Masthead';
 import { NewFab } from '../src/calendar/NewFab';
 import { DisplaySheet } from '../src/calendar/DisplaySheet';
 
@@ -104,6 +104,20 @@ describe('the masthead', () => {
     expect(screen.getByLabelText('October 2026')).toBeTruthy();
     expect(getComputedStyle(screen.getByText('2026')).color).toBe(rgb(day.accent));
     expect(screen.getByRole('button', { name: 'Next month' })).toBeTruthy();
+  });
+
+  it('sets a name whole until it is measured, and whole when it fits', () => {
+    expect(mastheadFit(0, 358)).toEqual({ scale: 1, wraps: false });
+    expect(mastheadFit(250, 358)).toEqual({ scale: 1, wraps: false });
+  });
+
+  it('sets a long name smaller by as much as its room needs', () => {
+    expect(mastheadFit(400, 300)).toEqual({ scale: 0.75, wraps: false });
+  });
+
+  it('wraps a name still too long at its smallest, rather than cutting it (#468)', () => {
+    // A job's name on the availability page: "Team meeting, week of 19 October" at 390dp.
+    expect(mastheadFit(1100, 358)).toEqual({ scale: 0.55, wraps: true });
   });
 });
 

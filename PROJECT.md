@@ -44,7 +44,9 @@ comes ahead of phase work** in its stream — event identity (ADR-009) first.
 (2026-10-06, `0018` and `0019` by the owner), and the API is redeployed at `49a29ee` with
 #457's, #503's and #458's routes answering. A stream change that reads a new column goes **after** its migration. Without corepack:
 from `packages/db`, `npx tsc -p tsconfig.build.json`, then `node dist/migrate-cli.js
-status|apply` with `DATABASE_URL` set. **Contracts:** `solver.schema.json` is at `1.2.0`.
+status|apply` with `DATABASE_URL` set. **Contracts:** `solver.schema.json` is at `1.3.0` (#463). The solver service
+reads it from `packages/contracts` at run time, so **a deploy must carry both** — the version
+is pinned onto every job as `solver_version`.
 
 **Hosting (Railway, Dev A's since ADR-017).** The API runs at
 `https://kairosapi-production-2a59.up.railway.app` (one always-on instance, sync loop and job
@@ -83,7 +85,7 @@ and **not yet installed**. They carry `react-native-svg` and `expo-clipboard`; e
 | ---------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Client     | A   | **P2–P4 done.** P4: the Schedule tab (#362), rules and what they cover (#363, #382), the job's result (#364) and comparing ranks (#434), all passed against Railway; Text Size applies at once (#421, NFR-6); the icon set (#385). Every look went through Impeccable; `DESIGN.md` has "The Schedule tab" and "The job's result". **P5:** #468's link page is built (see Next); the calendar's routes moved into the `app/(app)/` group so the link page sits outside the tab shell (URLs unchanged); **#467's tasks (FR-14) are done**: standalone and an event's, drawn inside the event, device pass passed on both phones 2026-10-04. **#365's publishing is done** (closed 2026-10-05, live check passed on Railway and Google Calendar). **#507, the Overprint / Black Stock redesign (ADR-024), is built** and `DESIGN.md` records it; it waits on new builds and a device pass. |
 | Platform   | B   | **P5 started:** the `task` table, RLS and sync (#455, `0015`, ADR-022), live 2026-10-03; #494's `0016` live 2026-10-04. **#456's feeds merged (#500) and live**: `0017` applied and the API redeployed by the owner, 2026-10-04. **#457's availability links merged and live** (`0018`, ADR-025). **#503 merged and live**: a feed's `name` and `GET /v1/published-schedules`. **#458 merged and live**: a Kairos user shares free/busy with a job through its link (`0019`, ADR-026). `0018`, `0019` applied and the API redeployed 2026-10-06. P4: schedule jobs (`0013`), groups, rosters and rooms (`0014`), CORS (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                                                                                                                              |
-| Scheduling | C   | **P5 started:** availability aggregation (#462) merged: link bitmaps and shared free/busy into `Participant.busy`, on Dev A's slot encoding (agreed on #457). True free time (#464) and task suggestions (#465) merged; conflict radar (#466) done in core — detectors, the scan over one window, stable alert ids and the diff between scans. P2–P4: solver `0.7.0`, CP-SAT with all hard and soft types, ranked solutions, the weekly limit (#446), plain-language advice.                                                                                                                                                                                                                                                                                                                                                                                                            |
+| Scheduling | C   | **P5 started:** availability aggregation (#462) merged: link bitmaps and shared free/busy into `Participant.busy`, on Dev A's slot encoding (agreed on #457). True free time (#464) and task suggestions (#465) merged; conflict radar (#466) done in core — detectors, the scan over one window, stable alert ids and the diff between scans; optional attendance and the `max_attendance` objective (#463) built on contract `1.3.0` (ADR-027). P2–P4: solver `0.7.0`, CP-SAT with all hard and soft types, ranked solutions, the weekly limit (#446), plain-language advice.                                                                                                                                                                                                                                                                                                         |
 
 ---
 
@@ -109,7 +111,7 @@ task rows, tags as stamps, Delete at the foot; every behaviour kept). **5. Tasks
 with the open count, heavy day heads, overdue in red, event tasks with their event's ink; every
 tab's page frame now has the masthead). **6. The rest: done** (choice lists as hairline sets,
 overlay chips as pills, Search and the Schedule and Settings heads in the Tasks style; pink kept
-to today and now). **The finish review's fixes: done** (the editor's foot and title, week titles, the month's list ordered by time with an event's tasks as its count, the grain re-sampled, task rows, the year's ring and one pink month, Settings' single rule). **7. `DESIGN.md`: done**, rewritten from the build; the colour picker's swatches now print in their ink. The New button reads just `New` (owner, 2026-10-06: no example sentence). **Next: the device pass on iOS build 20 and Android `b7cc5ce5`** (built 2026-10-06; check native title and field heights), then #507 closes. The owner is away:
+to today and now). **The finish review's fixes: done** (the editor's foot and title, week titles, the month's list ordered by time with an event's tasks as its count, the grain re-sampled, task rows, the year's ring and one pink month, Settings' single rule). **7. `DESIGN.md`: done**, rewritten from the build; the colour picker's swatches now print in their ink. The New button reads just `New` (owner, 2026-10-06: no example sentence). **The owner's list after using it (2026-10-07), one PR each:** **#529 done** (the numeral's line box, which cut its tops on native; a solid near-black night stock with no grain; a rule between days on 3 days and Week; events as one calm flat tint, no halftone; month dots keep their ink on past days). **#531 done** (owner's option 1: a task due at a time sits on the grid at that time, the square alone where it lands on an event; date-only tasks get one line a day in the band, with `+N` and `Less`). **#533 done** (Text Size: the board's day names, dates and hour readings stop at 1.4×, the now pill and the year's dates at 1.2×, and their boxes grow by the same capped scale, so no date is cut to `1…`; events and tasks still scale in full; needs a 200% Text Size check on the device pass). **#535 done** (the Tasks tab's Done head ends in `Clear`; a sheet naming the count deletes every done task through the store, so the deletes sync). **#538 done** (the Schedule tab is five steps, When, Sessions, Rooms, Rules and Check, under a step rule whose bars are tabs. Back and Next sit in the footer. A failed check opens the first step with something to fix, and Check recaps the job over People). **Task groups wait on Dev B (#537, blocked):** they need a `task_group` table and `task.group_id`, a migration that needs all three signatures. **Next: task groups (#537)**: Dev B's migration and all three signatures, then the Tasks tab's groups. **Then the device pass**, on new iOS and Android builds that include the groups (owner, 2026-10-07: the pass waits for them). Check native title and field heights, the numeral, black stock, event blocks, and 200% Text Size. Then #507 closes. The owner is away:
 open choices take the recommended option and are listed on #507. Comps and their HTML are in
 `.impeccable/mocks/overprint/` (gitignored: also in the
 gallery). Colours nudged for AA are listed in ADR-024.
@@ -136,8 +138,8 @@ event's record sheet; the empty Tasks tab is unseen on a device.
    exactly the proposed shape**, so `availability-link.ts` needs no change. **Smoke run passed
    live** (2026-10-06, Fast 3G + 4× CPU: grid usable 7.9 s, sent 10.7 s, reopened to edit, one
    response at the owner). **Left: the timed three-person test**, protocol, test link and
-   cards on #468. Found there: a long link name clips the page title at phone width (a
-   visual fix, with #507's). Then **#469**,
+   cards on #468. The long link name it found clipping the title now wraps (the masthead
+   wraps past its smallest size, 2026-10-07). Then **#469**,
    collecting responses in the Schedule tab: `GET …/availability-responses` and, from Kairos
    users who share instead (#458, merged), `GET …/free-busy`'s intervals; offering a signed-in
    user "share my calendar instead" is **#525** (filed; needs sign-in on the `web` domain,
@@ -175,10 +177,12 @@ event's record sheet; the empty Tasks tab is unseen on a device.
    database (Dev A's issue to file), **invalidated sessions on the server** with #460's push
    (Dev B's). Both sides call the same two functions with different parts of `RadarScanInput`.
    An invitee's resolutions still wait on #486. #444's fixture is reviewed (comment on #444).
-2. **#463, `max_attendance`**: **Dev C's contract proposal is on #463** (`1.3.0`, additive:
-   `Session.optional_participants`, `Assignment.absent`). **Dev A signed** (2026-10-04, both
-   known limits accepted; the client side is #489). **Dev B signed** (2026-10-06): all three
-   have, so building can start.
+2. **#463, `max_attendance`: built** (ADR-027, `solver.schema.json` `1.3.0`). An invitee is left
+   out only when no schedule has everybody — phase one assumes full attendance, and the absence
+   count outweighs every declared soft rule. `/validate` refuses an unknown invitee and anyone
+   both required and optional. Limits in ADR-027: a room must seat everyone invited, and soft
+   rules read required sessions only. **No Kairos request sends `optional_participants` until
+   Dev A's #489**, so nothing in the app changes yet; #489 is unblocked by this.
 3. **Waiting on others:** confirm #464's reading of "recovery needs" (a rest after N minutes
    of continuous busy time). Merged this phase: #462 (#457 can validate a bitmap with
    `decodeSlotBitmap`; Dev A's grid should offer slots by core's `isSlotOffered`), #464 (true
@@ -269,8 +273,11 @@ and `openapi.yaml`'s `/v1/schedule-jobs/{id}/availability-links`, `.../availabil
 and public `/v1/availability/{token}` routes (#457, ADR-025). `openapi.yaml`'s
 `PublishedSchedule.name` and `GET /v1/published-schedules` (#503). Migration
 **`0019_free_busy_share.sql`** and `/v1/availability/{token}/free-busy`,
-`/v1/schedule-jobs/{id}/free-busy` (#458, ADR-026). Additive; each signed by all three (relayed by
-the owner, 2026-10-06). P4's were pruned at its close and live in git: `solver.schema.json` `1.1.0`
+`/v1/schedule-jobs/{id}/free-busy` (#458, ADR-026). `solver.schema.json` **`1.3.0`**:
+`Session.optional_participants` and `Assignment.absent` (#463, ADR-027); no `openapi.yaml`
+change, since it `$ref`s `SolveRequest` and `Solution`. Additive; each signed by all three
+(relayed by the owner: #457, #458, #503 on 2026-10-06; #463 by Dev A on 2026-10-04 and Dev B on
+2026-10-06). P4's were pruned at its close and live in git: `solver.schema.json` `1.1.0`
 (#361, per-type `params`) and `1.2.0` (#446, `max_per_week`, `participant_over_limit`);
 migrations `0013`–`0014` and `openapi.yaml`'s `/v1/schedule-jobs` and `/v1/groups` surfaces
 (#360). All additive; #446's sign-off was incomplete (Open decisions).
@@ -412,7 +419,9 @@ entry, or confirmation it's the identical root cause.
   `settings-screen.test.tsx` › clearing the calendar (`Delete 46 events` not found); its rerun passed,
   and it passed 3/3 locally. Locally, `synced-calendar.test.tsx` failed once in a full run and
   passed alone. Both look like the waits `test/setup.ts` raised to 3s (#275) still being short on
-  a loaded runner. **CI does not gate merging** (no branch protection) and a push to `main` runs no
+  a loaded runner. **Again 2026-10-07:** #532's reruns each failed on a different test
+  (`settings-screen`, the solver benchmarks, `schedule-screen` at its 5s timeout), and
+  `synced-calendar` failed once more in a full local run and passed alone. **CI does not gate merging** (no branch protection) and a push to `main` runs no
   CI, so read a PR's checks before `gh pr merge`.
 
 - **~~A provider win is never recorded, so the NFR-9 notice cannot fire (#253)~~ — fixed

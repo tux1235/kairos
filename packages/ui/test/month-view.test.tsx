@@ -5,8 +5,11 @@
  * a month view gets wrong most often: collapsing a dense day, and leaning on colour alone.
  */
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { Dimensions } from 'react-native';
+import type { ScaledSize } from 'react-native';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { day, renderBoard, rgb } from './board';
+import { inks } from '../src/tokens';
 import { MonthView } from '../src/calendar/MonthView';
 import { buildMonthGrid } from '../src/calendar/month-grid';
 import type { GridEvent } from '../src/calendar/month-grid';
@@ -33,6 +36,24 @@ function cellFor(container: HTMLElement, key: string) {
 }
 
 describe('MonthView', () => {
+  it('grows the date’s disc with Text Size, up to 1.4x, so the date is never cut (#533)', () => {
+    vi.spyOn(Dimensions, 'get').mockReturnValue({
+      width: 390,
+      height: 844,
+      scale: 1,
+      fontScale: 2,
+    } as ScaledSize);
+    const { container } = renderBoard(<MonthView grid={grid()} todayKey="2026-09-15" />);
+    const ring = cellFor(container, '2026-09-15').querySelector(
+      '[data-testid="today-ring"]',
+    ) as HTMLElement;
+
+    // The 22dp date line at 1.4x, rounded up, and 4dp of air either side: 39 for the 30 at 1x.
+    expect(ring.style.width).toBe('39px');
+    expect(ring.style.height).toBe('39px');
+    vi.restoreAllMocks();
+  });
+
   it('prints the weeks that hold the month, as the comp does: five for September 2026', () => {
     // 31 August to 4 October. The sixth row would be 5–11 October, none of it September's.
     const { container } = renderBoard(<MonthView grid={grid()} />);
@@ -115,6 +136,23 @@ describe('MonthView', () => {
     expect(cell.querySelectorAll('[data-testid="cell-dot"]')).toHaveLength(5);
     // The count itself stays truthful even though only five are printed.
     expect(cell.getAttribute('aria-label')).toBe('2026-09-17, 40 events');
+  });
+
+  it('keeps a past day’s dots in their calendar’s ink, only dimmed (#529)', () => {
+    // Graphite dots on every day gone by read as a month without colour (owner, 2026-10-07).
+    const lab: GridEvent = {
+      id: 'lab',
+      title: 'Chemistry lab',
+      startMs: Date.parse('2026-09-08T12:00:00.000Z'),
+      endMs: Date.parse('2026-09-08T13:30:00.000Z'),
+      allDay: false,
+      colour: '#15803D',
+    };
+    const { container } = renderBoard(<MonthView grid={grid([lab])} todayKey="2026-09-15" />);
+    const dot = cellFor(container, '2026-09-08').querySelector('[data-testid="cell-dot"]');
+
+    expect(getComputedStyle(dot as HTMLElement).backgroundColor).toBe(rgb(inks.light.green));
+    expect(Number(getComputedStyle(dot as HTMLElement).opacity)).toBeLessThan(1);
   });
 });
 

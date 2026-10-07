@@ -137,8 +137,8 @@ describe('the wheel’s falloff', () => {
 
 describe('the calendar palette (FR-13)', () => {
   it('keeps an event’s type legible on its own screen, in every ink on both stocks', () => {
-    // An event is printed as a screen: a flat tint plus halftone dots, multiplied into the paper
-    // or screened onto the black stock. Its title is key ink and its time the second ink, so
+    // An event is printed as a screen: one flat tint of its ink, multiplied into the paper or
+    // screened onto the black stock. Its title is key ink and its time the second ink, so
     // those are the pairs that hold, against the screen's average cover (`SCREEN_COVER`).
     for (const ink of Object.keys(inks.light) as Ink[]) {
       const day = multiply(inks.light[ink], palettes.light.background, SCREEN_COVER.day);
@@ -205,12 +205,8 @@ function isNeutral(hex: string): boolean {
   return high - Math.min(...channels) <= 4 + 0.06 * high;
 }
 
-/**
- * How much of an event's ground its screen covers, averaged over a cell: the flat tint (0.14 by
- * day, 0.16 at night) plus the halftone's dots (0.38 or 0.42 opacity over about a third of each
- * 3.2dp cell). Small type reads the average, not one dot.
- */
-const SCREEN_COVER = { day: 0.25, night: 0.28 };
+/** How much of an event's ground its tint covers: one flat fill, 0.3 by day and 0.32 at night (#529). */
+const SCREEN_COVER = { day: 0.3, night: 0.32 };
 
 /** An ink multiplied into paper at `alpha`: the light stock's overprint. */
 function multiply(ink: string, paper: string, alpha: number): string {

@@ -15,6 +15,8 @@ export interface TaskChipProps {
    * the title alone.
    */
   showTime?: boolean;
+  /** The square alone: a timed task's mark where it lands on an event block (#531). Still named. */
+  markOnly?: boolean;
   /** Opens the task sheet. Without it the chip is a line, not a target: a month cell's. */
   onPress?: () => void;
 }
@@ -23,10 +25,12 @@ export interface TaskChipProps {
  * A task on the board (#467): **the square and the title, and no calendar colour edge.** An event
  * chip states its calendar's colour on its leading edge; a task has no calendar, so the chip
  * leads with `ChoiceMark`'s square instead, and a task is told from an event by shape rather than
- * by colour (NFR-6). It has no ground either — an all-day event's chip is tinted with its hue, a
- * task's is bare type on the band — so the two never read as the same object.
+ * by colour (NFR-6). It takes no tint either — an all-day event's chip is tinted with its hue, a
+ * task's is bare type on the stock — so the two never read as the same object.
  *
- * In the all-day band it is a **24dp button that opens the task sheet**, the all-day chip's own
+ * A date-only task is in the all-day band, one line a day; a task due at a time is on the grid at
+ * that time, on a scrap of stock, and only its square where it lands on an event (#531). On the
+ * board it is a **button that opens the task sheet**, the all-day chip's own
  * exception to the 44dp floor, for the same reason. It never ticks in place: a target inside a
  * 24dp chip would have to guess between ticking and opening, so ticking is the Tasks tab's and the
  * agenda's, where a row has room for a 44dp checkbox. In a month cell it is a line and not a target: the cell is (The Cell Is The Target
@@ -34,31 +38,39 @@ export interface TaskChipProps {
  *
  * Done is the tick, the title struck through in muted ink, and `done` in the spoken name.
  */
-export function TaskChip({ task, time, showTime = true, onPress }: TaskChipProps) {
+export function TaskChip({
+  task,
+  time,
+  showTime = true,
+  markOnly = false,
+  onPress,
+}: TaskChipProps) {
   const colour = useColour();
   const label = (
     <>
       <ChoiceMark kind="many" chosen={task.done} small />
-      <Text
-        variant="caption"
-        tone={task.done ? 'faint' : 'default'}
-        numberOfLines={1}
-        ellipsizeMode="clip"
-        style={[styles.title, styles.clipped]}
-      >
-        {time === undefined || !showTime ? null : (
-          <Text variant="caption" tone="faint" numeric style={styles.type}>
-            {time + ' '}
-          </Text>
-        )}
+      {markOnly ? null : (
         <Text
           variant="caption"
           tone={task.done ? 'faint' : 'default'}
-          style={[styles.type, task.done && styles.struck]}
+          numberOfLines={1}
+          ellipsizeMode="clip"
+          style={[styles.title, styles.clipped]}
         >
-          {task.title}
+          {time === undefined || !showTime ? null : (
+            <Text variant="caption" tone="faint" numeric style={styles.type}>
+              {time + ' '}
+            </Text>
+          )}
+          <Text
+            variant="caption"
+            tone={task.done ? 'faint' : 'default'}
+            style={[styles.type, task.done && styles.struck]}
+          >
+            {task.title}
+          </Text>
         </Text>
-      </Text>
+      )}
     </>
   );
 

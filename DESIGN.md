@@ -193,11 +193,11 @@ draws the rules. One fluorescent pink is the spot colour, and it only ever means
 the inks multiply on off-white paper (**Overprint**). By night fluorescent inks screen onto
 black stock (**Black Stock**). Where two events clash the inks overprint, the way two drums
 would, and the darker or brighter mixed colour shows where they cross. A fine grain lies over
-every window so the paper reads as paper.
+every window by day so the paper reads as paper; the black stock is solid.
 
 Kairos is an **Operate** surface: the person comes to do a task. Being able to scan it, keep it
 consistent and meet each platform's expectations comes before expression. The print world lives
-in precise details: the halftone, the 2dp key rules, the die-cut pills, the pink numeral. It
+in precise details: the ink blocks, the 2dp key rules, the die-cut pills, the pink numeral. It
 never decorates. One component tree draws iOS, Android and the web (React Native 0.86 + Expo 57,
 `react-native-web`). Nothing is styled per platform except the target floor.
 
@@ -208,7 +208,7 @@ Black Stock is its own print run, with its own inks.
 **Key Characteristics:**
 
 - Inks overprint: `mixBlendMode` multiply on paper, screen on black (`blend[scheme]`).
-- An event is a halftone screen of its calendar's ink with a solid 3dp top edge. Its type is
+- An event is a solid, calm block of its calendar's ink with a 3dp top edge. Its type is
   always key ink.
 - The key plate draws every structural rule at 2dp, fills the selected pill, the primary button
   and the New button.
@@ -216,7 +216,7 @@ Black Stock is its own print run, with its own inks.
 - Lists are printed straight on the paper, divided by hairlines. There are no cards.
 - Anything you press is a die-cut pill with a 1.5dp outline.
 - One typeface, Bricolage Grotesque, in three optical cuts, heavy and tightly tracked.
-- Grain on every window: the app shell and every sheet.
+- Grain on every window by day: the app shell and every sheet. The black stock is solid.
 
 ## 2. Colors
 
@@ -229,30 +229,31 @@ interface itself owns.
 
 | Role                | Token           | Overprint (light) | Black Stock (dark) | Use                                                    |
 | ------------------- | --------------- | ----------------- | ------------------ | ------------------------------------------------------ |
-| Paper               | `background`    | `#F7F7F3`         | `#151418`          | The page under everything                              |
-| Sheet / strip       | `surface`       | `#F7F7F3`         | `#1E1D22`          | Sheets and the Notice strip; one step up only at night |
-| Pressed / out-of    | `surfaceMuted`  | `#ECEBE6`         | `#242328`          | Pressed rows and pills, out-of-month cells, out-of-day |
-| Hairline            | `border`        | `#D9D7D2`         | `#2E2C33`          | Row dividers, hour lines, cell edges                   |
+| Paper               | `background`    | `#F7F7F3`         | `#0A0A0B`          | The page under everything                              |
+| Sheet / strip       | `surface`       | `#F7F7F3`         | `#151517`          | Sheets and the Notice strip; one step up only at night |
+| Pressed / out-of    | `surfaceMuted`  | `#ECEBE6`         | `#1D1D20`          | Pressed rows and pills, out-of-month cells, out-of-day |
+| Hairline            | `border`        | `#D9D7D2`         | `#2A2A2E`          | Row dividers, hour lines, cell edges                   |
 | Key rule            | `borderStrong`  | `#1D1B20`         | `#EFECE7`          | 2dp structural rules, the docked plane, busy plates    |
 | Key ink (type)      | `text`          | `#1D1B20`         | `#EFECE7`          | All type and unchosen marks                            |
 | Secondary type      | `textMuted`     | `#4F4C55`         | `#B9B4BD`          | Details, readings, the boxed field's border            |
 | Faint type          | `textFaint`     | `#6E6A74`         | `#8F8A95`          | Hour labels, weekday heads, disabled words             |
-| Reversed type       | `textInverse`   | `#F7F7F3`         | `#151418`          | Type on a key-ink plate                                |
+| Reversed type       | `textInverse`   | `#F7F7F3`         | `#0A0A0B`          | Type on a key-ink plate                                |
 | Pill outline        | `outline`       | `#1D1B20`         | `#726D78`          | The 1.5dp edge of quiet pills, switches                |
 | Pill word           | `outlineInk`    | `#1D1B20`         | `#B9B4BD`          | The word inside a quiet pill                           |
 | Spot colour         | `accent`        | `#F7409F`         | `#FF5CC2`          | Today, now, the poster numeral, the active tab         |
 | Spot, pressed       | `accentPressed` | `#D92F88`         | `#E04BAA`          | Pressed state of a pink thing                          |
-| On spot             | `onAccent`      | `#1D1B20`         | `#151418`          | Small type on pink is key ink, never white             |
+| On spot             | `onAccent`      | `#1D1B20`         | `#0A0A0B`          | Small type on pink is key ink, never white             |
 | Spot on the plate   | `accentOnField` | `#F7409F`         | `#E0189A`          | The New button's plus                                  |
 | Plate               | `field`         | `#1D1B20`         | `#EFECE7`          | Primary button, selected pill, switch on, New button   |
 | Plate, pressed      | `fieldPressed`  | `#000000`         | `#D5D1CB`          | Pressed plate                                          |
-| On plate            | `onField`       | `#F7F7F3`         | `#151418`          | The word on a plate                                    |
+| On plate            | `onField`       | `#F7F7F3`         | `#0A0A0B`          | The word on a plate                                    |
 | On plate, secondary | `onFieldMuted`  | `#BDB9C4`         | `#5A5560`          | The New button's hint                                  |
 | Scrim               | `scrim`         | `#1D1B20`         | `#000000`          | Behind a sheet, at `SCRIM_OPACITY` 0.5                 |
 | Danger              | `danger`        | `#CF2C45`         | `#FF8090`          | Failure, overdue, destructive actions, the clash badge |
 
-Black Stock is a second print run, not an inversion. The sheet steps up to `#1E1D22` so it lifts
-off the black. Quiet pill outlines drop to a mid grey (`#726D78`) so a row of six view pills
+Black Stock is a second print run, not an inversion. The stock is a solid near-black (owner,
+2026-10-07, #529: the first pull's `#151418` under a screened grain read as chalk). The sheet
+steps up to `#151517` so it lifts off the black. Quiet pill outlines drop to a mid grey (`#726D78`) so a row of six view pills
 doesn't glare. The spot colour on the plate darkens to `#E0189A` so it holds up on the white
 New button.
 
@@ -329,7 +330,7 @@ The ramp is heavy and tightly tracked, the way a poster sets type. Body type is 
 
 | Variant   | Size / line | Weight | Tracking | Use                                                      |
 | --------- | ----------- | ------ | -------- | -------------------------------------------------------- |
-| `display` | 56 / 58     | 800    | −3       | Masthead name (scales down to 0.55 to fit)               |
+| `display` | 56 / 58     | 800    | −3       | Masthead name (scales down to 0.55, then wraps)          |
 | `title`   | 22 / 26     | 800    | −0.6     | Sheet titles, agenda day heads, the masthead figure (20) |
 | `heading` | 16.5 / 20   | 700    | −0.2     | Row labels in LinkList, task titles                      |
 | `body`    | 15 / 20     | 600    | 0        | Values, button words (at 800), readings                  |
@@ -355,6 +356,13 @@ heading as an eyebrow.
 **Type honours the OS font scale.** Every variant scales with the system setting (the #421
 multiplier on the web). Rows grow to hold their words. A geometry that can't grow (a 30dp pill,
 a month cell) clips to one line by intent, and its accessible name carries the full words.
+
+The board's furniture stops growing at a set scale (`Text` `maxScale`, #533): day names, dates
+and hour readings at 1.4×, the now pill at 1.2×, the year's dates at 1.2×. Past that a two-digit
+date no longer fits a seventh of a phone and was cut to `1…`. The box grows with the same capped
+scale: the month's disc is its 22dp line at that scale plus 8 (30 at 1×, 39 at 1.4×), and the
+week row is the disc plus 24. Events and tasks are content and follow Text Size in full; a timed
+task's grid mark is the chip's 14dp line at the full scale plus 4, never under 18.
 
 ## 4. Layout
 
@@ -406,9 +414,10 @@ translate.
 the comp gives it a soft ambient drop: `shadowColor #141218`, opacity 0.25, radius 9, offset 0/6,
 Android elevation 6. It is the only shadow in the system. It is soft, never a hard offset block.
 
-**Grain on every window.** `Grain` lays a tiled noise image over the app shell and again inside
-every sheet. It is tinted `#807A73` at 0.035 on paper and `#99949E` at 0.055 on black stock,
-blended with `blend[scheme]`, hidden from assistive tech and inert to touch. A new window that
+**Grain on every window, by day.** `Grain` lays a tiled noise image over the app shell and again
+inside every sheet. It is tinted `#807A73` at 0.035, multiplied into the paper, hidden from
+assistive tech and inert to touch. The black stock carries none (#529): grain screened onto
+black can only lighten it. A new window that
 leaves out the grain looks like a different material.
 
 **Motion.** Presses spring: anything you press scales to `PRESS_SCALE` 0.96 on `pressSpring`
@@ -524,7 +533,7 @@ TextFields under Field labels and one primary button. Errors are said in `danger
 field. Password fields reserve the trailing slot for show/hide.
 
 **CalendarEditSheet**, **NewCalendarSheet**, **DeleteCalendarSheet**, **ClearCalendarSheet**,
-**DisconnectSheet**, **TransferSheet**. A name field, the ColourPalette, and the destructive
+**ClearDoneSheet**, **DisconnectSheet**, **TransferSheet**. A name field, the ColourPalette, and the destructive
 action as a `danger` outline at the foot with a sentence that says what it will do.
 
 **ColourPalette** (`calendar/ColourPalette.tsx`). Ten swatches, five across, each a 20%-wide
@@ -535,15 +544,18 @@ place a calendar colour fills a shape opaquely, because nothing is set on it.
 
 ### The board
 
-**PosterHeader** (`calendar/PosterHeader.tsx`). Today's date as an 84dp numeral (line 72,
-weight 800, tracking −5) in pink. A second impression in `inks.blue` sits 2.5dp right and 2dp
+**PosterHeader** (`calendar/PosterHeader.tsx`). Today's date as an 84dp numeral (weight 800,
+tracking −5) in pink. Its line box is the face's own 101 (1.2em), pulled in by −16 above and −18
+below: a native line shorter than the face cuts the figures' tops (#529). It keeps its size at
+every Text Size; the weekday and meta beside it scale. A second impression in `inks.blue` sits 2.5dp right and 2dp
 down, blended, at 0.9 opacity on paper and 0.95 on black stock: the misregistered second drum.
 The weekday is in `title`, the meta in `label` `textMuted`. The numeral is adjustable (swiping
 increments or decrements the board) and pressing it goes to today. Search and layers sit at the
 right as quiet icon buttons.
 
 **Masthead** (`calendar/Masthead.tsx`). Every other page's head: the page's name at display size
-(line 54, scaling down to 0.55 to fit). Beside it, an optional figure in `title` at 20dp in pink:
+(line 54, scaling down to 0.55 to fit). A name still too long at 0.55 wraps at that size on
+the display token's leading (line 32), never cut: a job's name on the availability page (#468). Beside it, an optional figure in `title` at 20dp in pink:
 the year on the month and agenda, the count of open tasks on Tasks. The figure is a reading (a
 number about the page), never a category label. Pressing the name goes to today. `actionsAbove`
 puts the page's controls on their own row above the name (the month, owner decision 2026-10-06).
@@ -562,14 +574,15 @@ it: the comp's example sentence was dropped (owner, 2026-10-06). It carries the 
 
 - 43dp per hour, a 38dp gutter. Hour labels are two digits (`09`) at 10/12/700 in `textFaint`,
   hidden where they would collide with the now pill.
-- Hours are `border` hairlines. There are no column rules.
+- Hours are `border` hairlines. On 3 days and Week a 1dp `border` rule runs down each day's
+  leading edge, through the band and the grid, so the days read apart (#529).
 - Column heads: the weekday in caps 10/12/700, tracking 0.6, `textFaint` (today in key ink). The
   date in `title` at 19/22 (today in pink). Past columns sit at 0.45 opacity. Pressing a head
   opens that day. On a one-column grid it isn't pressable.
 - The all-day band is closed by a 2dp key rule. Its chips are 18dp: the ink at 0.3 tint,
   blended, with the title at 9.5/15/800. An overlay chip shows its OverlayMark and no tint.
-- **An event block** is a screen: a flat tint of the ink (0.14 on paper, 0.16 on black stock),
-  halftone dots over it (`halftone(ink, 3.2, 0.9)` at 0.38 / 0.42), and a solid 3dp top edge in
+- **An event block** is one solid, calm fill: a flat tint of the ink (0.3 on paper, 0.32 on black
+  stock; the comps' halftone read as a line pattern on a phone, #529), and a solid 3dp top edge in
   the ink (left off when the event continues from the day before). The whole block blends. The
   title is 10.5/12/800 in key ink, clipped, not ellipsised. The start time at 9.5/12/600 in
   `textMuted` shows when the block is taller than 36dp. Pressed doubles the flat tint.
@@ -583,6 +596,13 @@ it: the comp's example sentence was dropped (owner, 2026-10-06). It carries the 
   and never more than 40% of the column.
 - The hours outside the visible day are `surfaceMuted`.
 - Tasks show inside their event's block (listed, a count, or inline as the block allows).
+- A task due at a time is a TaskChip on the grid at that time (#531): 18dp, centred on its due
+  time, on a scrap of `background` (radius `sm`), pushed below the one before when two would
+  overlap. Where it lands on an event it is the square alone at the block's trailing end, so the
+  event's title still reads.
+- The band above the grid holds all-day events and date-only tasks only. Date-only tasks get one
+  line a day: the first one, then `+N` (9.5/800, `textMuted`). `+N` lists them all and `Less`
+  folds them again.
 
 **MonthView** (`calendar/MonthView.tsx`).
 
@@ -592,7 +612,7 @@ it: the comp's example sentence was dropped (owner, 2026-10-06). It carries the 
 - Today's date sits in a pink pill collar (2dp), with the date in pink.
 - In the full month, an event is a line: a 3dp ink rule down its leading edge and the title in
   `caption`, then `+N more`. In the compact month, events are 8dp ink dots that overlap and blend
-  (graphite when past). A task is a 7dp square outline. An overlay is a 3dp bar at 0.6.
+  (dimmed to 0.45 when past or outside the month, still in their ink). A task is a 7dp square outline. An overlay is a 3dp bar at 0.6.
 - Pressing a cell draws a 2dp key rule inset around it. The cell is the target.
 
 **YearView** (`calendar/YearView.tsx`). Twelve months, two across. Each day is a `caption`
@@ -664,10 +684,13 @@ and square are `danger`. Hairline top, 48dp tall.
 it. Groups in the order a person asks: **Overdue** (its head in `danger`, the word carrying it as
 well as the ink), **Today**, one group per later date, **No date**, then **Done**, collapsed at
 the foot behind a chevron. Each head is `title` with a tabular count in faint `label`. Done tasks
-stay here whatever the board's Done tasks setting says.
+stay here whatever the board's Done tasks setting says. Done's head ends in `Clear`, a `plain`
+button level with the word `Done` (#535). It opens **ClearDoneSheet**, which works like
+ClearCalendarSheet: `Delete N tasks` in `danger` beside `Cancel`.
 
 **TaskChip** (`calendar/TaskChip.tsx`). A task on the board: a small square mark and the title in
-`caption`, faint when done.
+`caption`, faint when done. In the band if it has only a date, on the grid at its time if it has
+one, and the square alone where that lands on an event.
 
 **TaskSheet** (`calendar/TaskSheet.tsx`). Title, due date by wheel, Delete as a `danger` outline.
 
@@ -692,9 +715,17 @@ ends in a `danger`-outlined close.
 
 ### Scheduling (#362, #364, #365) and availability (#468)
 
-**The Schedule tab.** RuleList, RoomSheet, SessionSheet and CoverSheet are choice lists and
-fields on hairlines, with the zero row under a 2dp key rod. A rule's priority reads as a word
-beside it.
+**The Schedule tab** (`app/(app)/schedule/index.tsx`). Five steps, one at a time: When,
+Sessions, Rooms, Rules, Check (#538). A step rule sits under the masthead's rod and outside the
+scroll. Each step is a 3dp bar over its name, set at the tab bar's 11.5/700 and capped at 1.2×.
+Bars are key ink up to the current step and hairline after it. A step with something to fix is
+`danger`, and its spoken name says the count. Each bar is a tab with a target at least 44dp tall.
+The footer is closed by the 2dp rod. It holds a plain `Back` and a primary `Next: Rooms`. On
+Check it holds Check the job, with the last check's sentence above the row. Check recaps the
+steps as a LinkList over the People roster.
+
+RuleList, RoomSheet, SessionSheet and CoverSheet are choice lists and fields on hairlines, with
+the zero row under a 2dp key rod. A rule's priority reads as a word beside it.
 
 **JobProgress** (`schedule/JobProgress.tsx`). One sentence over a hairline track, with a 2dp key
 ink line growing across it as the time budget is used. Not a filled bar.

@@ -30,6 +30,8 @@ export interface SettingsPageProps {
   action?: ReactNode;
   children: ReactNode;
   sheets?: ReactNode;
+  /** Held under the header and above the list, out of its scroll: Schedule's step rule (#538). */
+  band?: ReactNode;
   /** The list, for a screen that brings a row into view itself: Schedule's first conflict (#362). */
   scrollRef?: RefObject<ScrollView | null>;
   /**
@@ -47,6 +49,7 @@ export function SettingsPage({
   action,
   children,
   sheets,
+  band,
   scrollRef,
   footer,
 }: SettingsPageProps) {
@@ -86,6 +89,7 @@ export function SettingsPage({
           <Masthead title={title} kicker={kicker} actions={action} />
         )}
       </View>
+      {band}
       {/* The list scrolls. A section clears a 780dp phone today and does not at the top of the
           OS font scale, and Dynamic Type is a commitment rather than a best effort. */}
       <ScrollView ref={scrollRef} contentContainerStyle={settingsStyles.content}>

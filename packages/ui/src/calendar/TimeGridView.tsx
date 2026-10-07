@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme';
-import { MIN_TARGET, blend, halftone, inkFor, inks, spacing } from '../tokens';
+import { MIN_TARGET, blend, inkFor, inks, radius, spacing } from '../tokens';
 import type { Blend, Palette } from '../tokens';
 import { clampToColumn, hitColumn, slotStartMinute } from './time-grid-hit';
 import { clockFormat } from './clock';
@@ -41,6 +41,14 @@ export const GUTTER_WIDTH = 38;
 /** The now reading's pill, in the gutter. */
 const NOW_PILL_WIDTH = 36;
 const NOW_PILL_HEIGHT = 16;
+/**
+ * The most the board's furniture — day names, dates, hour readings — grows with Text Size (#533).
+ * It sits in boxes the layout sizes, a seventh of a phone or the 38dp gutter, and past this it was
+ * cut to `1…`. Events and tasks are content and follow Text Size in full.
+ */
+const CHROME_MAX_SCALE = 1.4;
+/** The now pill's own cap: it is as wide as the gutter at 1x, so it has the least room to grow. */
+const PILL_MAX_SCALE = 1.2;
 /** The now line's weight. */
 const NOW_LINE = 2.5;
 /** An event's solid edge: its calendar's ink at full strength, the drum's registration mark. */
@@ -63,10 +71,13 @@ const BLOCK_TRAIL = 6.5;
  */
 const CLASH_OFFSET = 0.32;
 const CLASH_MIN_WIDTH = 0.4;
-/** The screen's flat tint and its dots, as the comps lay them on each stock. */
+/**
+ * The block's tint of its ink on each stock: one solid, calm fill (owner, 2026-10-07, #529), where
+ * the comps laid a halftone that read as a pattern of lines on a phone.
+ */
 const SCREEN = {
-  light: { flat: 0.14, dots: 0.38 },
-  dark: { flat: 0.16, dots: 0.42 },
+  light: { flat: 0.3 },
+  dark: { flat: 0.32 },
 } as const;
 /** Where the working day starts when the caller does not say (FR-15 makes it a setting). */
 const WORKING_DAY_START_MINUTE = 9 * 60;
@@ -95,6 +106,12 @@ const TRACK_ROD = 3;
 const TRACK_LANE = 8;
 /** All the lanes together take at most this share of a column: the person's own keep the most. */
 const TRACKS_SHARE = 0.4;
+/** A timed task's mark: the band chip's 18dp line (#531), at 1x. It grows with the chip's line. */
+const TASK_MARK = 18;
+/** The task chip's line, which the mark holds with 2dp of air either side. */
+const TASK_LINE = 14;
+/** Makes the band's 18dp `+N` and `Less` up to the 44dp target on every side. */
+const HIT_SLOP = { top: 13, bottom: 13, left: 8, right: 8 };
 /** A lane wide enough to title its rods is at least this wide, and never wider than the next. */
 const TRACK_TITLED_MIN = 56;
 const TRACK_TITLED_MAX = 96;
@@ -133,7 +150,7 @@ export interface TimeGridViewProps {
    * something: a single-column grid **is** the day view, so its header is left inert.
    */
   onSelectDay?: (column: TimeGridColumn) => void;
-  /** A task chip in the all-day band was pressed: open the task sheet (#467). */
+  /** A task on the board was pressed: open the task sheet (#467). */
   onSelectTask?: (task: GridTask) => void;
 }
 
@@ -142,7 +159,7 @@ export interface TimeGridViewProps {
  *
  * The days are named over a band of what is due and what lasts all day, closed by the key
  * plate's 2dp rule. Under it the hours are hairlines and nothing else: no column rules, no
- * boxes. Each event is its calendar's ink laid as a halftone screen with a solid top edge,
+ * boxes. Each event is a flat tint of its calendar's ink with a solid top edge,
  * blended into the stock, so two that clash overprint and show through each other. An overlay's
  * lessons are rods at the trailing edge. Now is a pink line, solid across today and faint across
  * the rest, read in a pill in the gutter. Whatever has ended is printed in grey.
@@ -174,12 +191,20 @@ export function TimeGridView({
   // One title line at the OS font scale: how many lines a block has room for (#467).
   const { fontScale } = useWindowDimensions();
   const lineHeight = BLOCK_LINE * fontScale;
+  // The furniture's boxes grow with their capped type (#533), so nothing in them is cut.
+  const pillHeight = NOW_PILL_HEIGHT * Math.min(fontScale, PILL_MAX_SCALE);
+  const labelHalf = HOUR_LABEL_HALF * Math.min(fontScale, CHROME_MAX_SCALE);
+  const markHeight = Math.max(TASK_MARK, TASK_LINE * fontScale + 4);
   const columns = grid.columns;
   const lanes = trackLanes(columnWidth, grid.tracks.length);
   const bodyMinutes = Math.max(...columns.map((column) => column.lengthMinutes));
-  // A task is a point in time and never takes space on the grid, so every due task goes in the
-  // band (#467): a day with only tasks on it still opens the band.
-  const hasAllDay = columns.some((column) => column.allDay.length > 0 || column.tasks.length > 0);
+  // A task due at a time is a mark on the grid at that time; only a date-only one goes in the
+  // band (owner, 2026-10-07, #531), so a day whose tasks all have times leaves the band shut.
+  const hasAllDay = columns.some(
+    (column) => column.allDay.length > 0 || column.tasks.some((task) => task.allDay),
+  );
+  // The band gives date-only tasks one line a day; `+N` opens every day's list, `Less` folds it.
+  const [tasksOpen, setTasksOpen] = useState(false);
 
   const clock = useMemo(() => clockFormat(locale, grid.timeZone), [locale, grid.timeZone]);
 
@@ -191,7 +216,7 @@ export function TimeGridView({
   // the user asked for. Only an actual overlap, so 11 still prints under 10:40, as in the comp.
   const clearOfNow = (offsetMinute: number): boolean =>
     nowMinute === undefined ||
-    Math.abs(offsetMinute - nowMinute) * MINUTE_HEIGHT >= NOW_PILL_HEIGHT / 2 + HOUR_LABEL_HALF;
+    Math.abs(offsetMinute - nowMinute) * MINUTE_HEIGHT >= pillHeight / 2 + labelHalf;
   // The pill's own clock reading, from the column it sits in — never `Date.now()`, which would
   // disagree with the line by however long the screen has been open.
   const nowLabel = nowMs === undefined ? undefined : clock.format(new Date(nowMs));
@@ -237,34 +262,55 @@ export function TimeGridView({
       >
         <View style={styles.gutter} />
         {hasAllDay
-          ? columns.map((column) => (
-              <View key={column.key} style={styles.allDayCell}>
-                {column.allDay.map((event) => (
-                  <AllDayChip
-                    key={event.id}
-                    event={event}
-                    colour={colour}
-                    scheme={scheme}
-                    onPress={
-                      onSelectEvents === undefined ? undefined : () => onSelectEvents([event])
-                    }
-                  />
-                ))}
-                {/* A day's bookings first, then what is due, as in a month cell (owner,
-                    2026-10-03, #467): date-only tasks, then timed ones with the time in front. A
-                    narrow column leaves the time out; it is still in the chip's name and on the
-                    sheet it opens. */}
-                {column.tasks.map((task) => (
-                  <TaskChip
-                    key={task.id}
-                    task={task}
-                    time={task.allDay ? undefined : clock.format(new Date(task.dueMs!))}
-                    showTime={columnWidth === 0 || columnWidth >= RANGE_MIN_WIDTH}
-                    onPress={onSelectTask === undefined ? undefined : () => onSelectTask(task)}
-                  />
-                ))}
-              </View>
-            ))
+          ? columns.map((column, index) => {
+              const dated = column.tasks.filter((task) => task.allDay);
+              const shown = tasksOpen ? dated : dated.slice(0, 1);
+              const more = dated.length - shown.length;
+              return (
+                <View key={column.key} style={styles.allDayCell}>
+                  {index > 0 ? <DayRule colour={colour.border} /> : null}
+                  {column.allDay.map((event) => (
+                    <AllDayChip
+                      key={event.id}
+                      event={event}
+                      colour={colour}
+                      scheme={scheme}
+                      onPress={
+                        onSelectEvents === undefined ? undefined : () => onSelectEvents([event])
+                      }
+                    />
+                  ))}
+                  {/* A day's bookings first, then what is due on it with no time (#467): one line,
+                    the rest counted at its end (owner, 2026-10-07, #531). */}
+                  {shown.map((task, line) => (
+                    <View key={task.id} style={styles.taskLine}>
+                      <View style={styles.shrinks}>
+                        <TaskChip
+                          task={task}
+                          onPress={
+                            onSelectTask === undefined ? undefined : () => onSelectTask(task)
+                          }
+                        />
+                      </View>
+                      {line === 0 && more > 0 ? (
+                        <BandToggle
+                          label={`+${more}`}
+                          name={`${more} more ${more === 1 ? 'task' : 'tasks'}`}
+                          onPress={() => setTasksOpen(true)}
+                        />
+                      ) : null}
+                    </View>
+                  ))}
+                  {tasksOpen && dated.length > 1 ? (
+                    <BandToggle
+                      label="Less"
+                      name="Fewer tasks"
+                      onPress={() => setTasksOpen(false)}
+                    />
+                  ) : null}
+                </View>
+              );
+            })
           : null}
       </View>
 
@@ -294,7 +340,8 @@ export function TimeGridView({
                   tone="faint"
                   numeric
                   numberOfLines={1}
-                  style={[styles.hourLabel, { top: labelTop(row.offsetMinute) }]}
+                  maxScale={CHROME_MAX_SCALE}
+                  style={[styles.hourLabel, { top: labelTop(row.offsetMinute, labelHalf) }]}
                 >
                   {hourReading(row.hour)}
                 </Text>
@@ -302,22 +349,31 @@ export function TimeGridView({
             {nowLabel === undefined ? null : (
               <View
                 aria-hidden
+                testID="now-pill"
                 style={[
                   styles.nowPill,
                   {
-                    top: (nowMinute as number) * MINUTE_HEIGHT - NOW_PILL_HEIGHT / 2,
+                    top: (nowMinute as number) * MINUTE_HEIGHT - pillHeight / 2,
+                    height: pillHeight,
+                    borderRadius: pillHeight / 2,
                     backgroundColor: colour.accent,
                   },
                 ]}
               >
-                <Text variant="caption" numeric numberOfLines={1} style={styles.nowPillText}>
+                <Text
+                  variant="caption"
+                  numeric
+                  numberOfLines={1}
+                  maxScale={PILL_MAX_SCALE}
+                  style={styles.nowPillText}
+                >
                   {nowLabel}
                 </Text>
               </View>
             )}
           </View>
 
-          {columns.map((column) => {
+          {columns.map((column, index) => {
             const isToday = column.key === todayKey;
             return (
               // `accessible={false}` keeps the column from collapsing into a single
@@ -360,6 +416,9 @@ export function TimeGridView({
                 }}
                 style={styles.column}
               >
+                {/* A rule between days on a board of several (owner, 2026-10-07, #529): the
+                    hours alone left a week's columns running into each other. */}
+                {index > 0 ? <DayRule colour={colour.border} /> : null}
                 {column.hours.map((row) => (
                   <View
                     key={row.offsetMinute}
@@ -442,6 +501,30 @@ export function TimeGridView({
                       }
                     />
                   ))}
+                  {/* What is due at a time, at that time (owner, 2026-10-07, #531): the square
+                      and the title on a scrap of stock, since a task is a point and takes no
+                      room. On an event it is the square alone at the block's end, as an event
+                      marks its own tasks (#497), so the event's title still reads. Its position
+                      says the time; its name says the title and the time. */}
+                  {taskMarks(column, markHeight).map(({ task, top, onBlock }) => (
+                    <View
+                      key={task.id}
+                      testID="grid-task"
+                      style={[
+                        styles.gridTask,
+                        onBlock ? { right: 0 } : { left: 0 },
+                        { top, height: markHeight, backgroundColor: colour.background },
+                      ]}
+                    >
+                      <TaskChip
+                        task={task}
+                        time={clock.format(new Date(task.dueMs!))}
+                        showTime={false}
+                        markOnly={onBlock}
+                        onPress={onSelectTask === undefined ? undefined : () => onSelectTask(task)}
+                      />
+                    </View>
+                  ))}
                 </View>
 
                 {nowMinute === undefined ? null : (
@@ -459,6 +542,66 @@ export function TimeGridView({
         </View>
       </ScrollView>
     </View>
+  );
+}
+
+/** The hairline down a day's leading edge, in the grid and the band, so the days read apart. */
+/**
+ * A column's tasks due at a time, and where each mark sits: its top centred on the due time, kept
+ * inside the day, and pushed below the one before when two would print over each other. A mark
+ * that lands on one of the person's events is `onBlock`: it would print over the event's title.
+ */
+function taskMarks(
+  column: TimeGridColumn,
+  mark: number,
+): { task: GridTask; top: number; onBlock: boolean }[] {
+  const last = column.lengthMinutes * MINUTE_HEIGHT - mark;
+  let floor = 0;
+  return column.tasks
+    .filter((task) => !task.allDay && task.dueMs !== null)
+    .map((task) => {
+      const at = (((task.dueMs as number) - column.startMs) / 60_000) * MINUTE_HEIGHT;
+      const top = Math.max(floor, Math.min(last, at - mark / 2));
+      floor = top + mark;
+      const onBlock = column.timed.some(
+        (placement) =>
+          placement.startMinute * MINUTE_HEIGHT < top + mark &&
+          Math.max(
+            placement.endMinute * MINUTE_HEIGHT,
+            placement.startMinute * MINUTE_HEIGHT + MIN_BLOCK_HEIGHT,
+          ) > top,
+      );
+      return { task, top, onBlock };
+    });
+}
+
+interface BandToggleProps {
+  label: string;
+  /** What a reader hears: `2 more tasks`, `Fewer tasks`. */
+  name: string;
+  onPress: () => void;
+}
+
+/** The band's `+N` and `Less`: a caption-sized button, with slop to make up the target. */
+function BandToggle({ label, name, onPress }: BandToggleProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={name}
+      hitSlop={HIT_SLOP}
+      onPress={onPress}
+      style={styles.bandToggle}
+    >
+      <Text variant="caption" tone="muted" numeric numberOfLines={1} style={styles.bandToggleText}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
+function DayRule({ colour }: { colour: string }) {
+  return (
+    <View aria-hidden pointerEvents="none" style={[styles.dayRule, { backgroundColor: colour }]} />
   );
 }
 
@@ -511,7 +654,7 @@ function hourReading(hour: number): string {
   return String(hour).padStart(2, '0');
 }
 
-/** The hour label's half-height: a 10dp reading centred on its line. */
+/** The hour label's half-height at 1x: a 10dp reading centred on its line. */
 const HOUR_LABEL_HALF = 6;
 
 /**
@@ -521,8 +664,8 @@ const HOUR_LABEL_HALF = 6;
  * top of the body — over the band, which is not the gutter's to draw on. The hour a day begins on
  * gives up its centring and sits flush instead.
  */
-function labelTop(offsetMinute: number): number {
-  return Math.max(0, offsetMinute * MINUTE_HEIGHT - HOUR_LABEL_HALF);
+function labelTop(offsetMinute: number, half: number): number {
+  return Math.max(0, offsetMinute * MINUTE_HEIGHT - half);
 }
 
 /**
@@ -609,6 +752,7 @@ function ColumnHeader({ column, isToday, isPast, locale, onPress }: ColumnHeader
         tone={isToday ? 'default' : 'faint'}
         caps
         numberOfLines={1}
+        maxScale={CHROME_MAX_SCALE}
         style={styles.headerWeekday}
       >
         {weekday}
@@ -618,6 +762,7 @@ function ColumnHeader({ column, isToday, isPast, locale, onPress }: ColumnHeader
         tone={isToday ? 'accent' : 'default'}
         numeric
         numberOfLines={1}
+        maxScale={CHROME_MAX_SCALE}
         testID={isToday ? 'today-date' : undefined}
         style={styles.headerDate}
       >
@@ -667,8 +812,8 @@ interface EventBlockProps {
 }
 
 /**
- * An event, printed as a screen: its calendar's ink as a flat tint and a halftone over it, with
- * the ink solid along the top edge, all blended into the stock. Key-ink type on top. Two that
+ * An event, printed as a block of its calendar's ink: one flat tint, with the ink solid along the
+ * top edge, all blended into the stock. Key-ink type on top. Two that
  * clash are offset rather than shrunk side by side, so each keeps a readable width and the
  * overlap overprints.
  *
@@ -723,7 +868,6 @@ function EventBlock({
       ]}
     >
       <View aria-hidden style={[styles.screen, { backgroundColor: tint(drum, screen.flat) }]} />
-      <View aria-hidden style={[styles.screen, halftone(drum), { opacity: screen.dots }]} />
       {layout.inline ? (
         // No line beyond the title (#497): its tasks are marked at the line's end, the title
         // giving way. A narrow column has room only for the square, which still says open or done.
@@ -1053,6 +1197,18 @@ const styles = StyleSheet.create({
   allDayRow: { flexDirection: 'row', borderBottomWidth: 2 },
   allDayRowFull: { paddingTop: spacing.xs, paddingBottom: 6 },
   allDayCell: { flex: 1, minWidth: 0, paddingHorizontal: 2, gap: 2 },
+  taskLine: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  bandToggle: { minHeight: 18, justifyContent: 'center', alignSelf: 'flex-start' },
+  bandToggleText: { fontSize: 9.5, lineHeight: 14, fontWeight: '800' },
+  // A timed task's mark (#531): the band chip's line on a scrap of stock, as wide as it needs. Its
+  // height is set where it is drawn, from Text Size (#533).
+  gridTask: {
+    position: 'absolute',
+    maxWidth: '100%',
+    paddingHorizontal: 2,
+    borderRadius: radius.sm,
+    overflow: 'hidden',
+  },
   allDayChip: {
     minHeight: 18,
     paddingHorizontal: 3,
@@ -1078,14 +1234,13 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     width: NOW_PILL_WIDTH,
-    height: NOW_PILL_HEIGHT,
-    borderRadius: NOW_PILL_HEIGHT / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
   nowPillText: { fontSize: 9.5, lineHeight: 12, fontWeight: '800' },
   column: { flex: 1, minWidth: 0 },
   hourLine: { position: 'absolute', left: 0, right: 0, height: 1 },
+  dayRule: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 1 },
   outsideDay: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   block: {
     position: 'absolute',

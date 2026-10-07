@@ -101,6 +101,27 @@ describe('a system font scale change (#421)', () => {
 
     vi.restoreAllMocks();
   });
+
+  it('stops at a maximum scale once the scale passes it, and only then (#533)', () => {
+    function Capped() {
+      return <Text>{`capped ${useFontScaleMultiplierCap(1.4)}`}</Text>;
+    }
+    let emit: () => void = () => {};
+    const get = vi.spyOn(Dimensions, 'get').mockReturnValue({ fontScale: 1.2 } as ScaledSize);
+    vi.spyOn(Dimensions, 'addEventListener').mockImplementation((_type, handler) => {
+      emit = handler as typeof emit;
+      return { remove: () => {} } as ReturnType<typeof Dimensions.addEventListener>;
+    });
+
+    renderBoard(<Capped />);
+    expect(screen.getByText('capped 101.2')).toBeTruthy();
+
+    get.mockReturnValue({ fontScale: 2 } as ScaledSize);
+    act(() => emit());
+    expect(screen.getByText('capped 1.4')).toBeTruthy();
+
+    vi.restoreAllMocks();
+  });
 });
 
 describe('ChoiceMark (#350)', () => {

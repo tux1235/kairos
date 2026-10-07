@@ -33,6 +33,7 @@ part of the record.
 | [023](ADR-023-published-schedule-feeds.md)       | A published schedule: one feed per job, named         | Accepted |
 | [025](ADR-025-availability-links.md)             | Availability links: a link row, a slot bitmap         | Accepted |
 | [026](ADR-026-free-busy-sharing.md)              | Sharing free/busy: consent by link, times only        | Accepted |
+| [027](ADR-027-optional-attendance.md)            | Optional attendance, never traded for a preference    | Accepted |
 
 ## Writing one
 

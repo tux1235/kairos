@@ -128,7 +128,14 @@ function DayMark({ day, isToday }: { day: YearDayCell; isToday: boolean }) {
             day.hasEvents && { borderBottomWidth: 1, borderBottomColor: colour.borderStrong },
           ]}
         >
-          <Text variant="caption" tone={isToday ? 'accent' : 'default'} numeric numberOfLines={1}>
+          {/* Two figures fill the 20dp ring at 1.2x, and past that were cut to `1…` (#533). */}
+          <Text
+            variant="caption"
+            tone={isToday ? 'accent' : 'default'}
+            numeric
+            numberOfLines={1}
+            maxScale={1.2}
+          >
             {day.day}
           </Text>
         </View>

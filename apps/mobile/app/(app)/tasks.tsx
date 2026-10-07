@@ -1,9 +1,11 @@
 import { useMemo, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { instantToZoned } from '@kairos/core';
 import {
   Button,
   Chevron,
+  ClearDoneSheet,
   clockFormat,
   eventTaskLabel,
   groupTasks,
@@ -16,6 +18,7 @@ import {
 } from '@kairos/ui';
 import type { TextTone } from '@kairos/ui';
 import { useHomeTimeZone } from '../../src/home-time-zone';
+import { useNotices } from '../../src/notices';
 import { SettingsPage } from '../../src/settings-page';
 import { useTaskEditor } from '../../src/task-editor';
 import { useTaskStore } from '../../src/task-store';
@@ -35,7 +38,8 @@ import type { StoredTask } from '../../src/task-store';
  *
  * A row ticks from its own 44dp checkbox and opens the task sheet from the rest of it; its muted
  * line says when it is due, or, for an event's task, the event and when it starts (ADR-022). Done tasks
- * are always kept here, under `Done`, whatever the board's Done tasks setting says.
+ * are always kept here, under `Done`, whatever the board's Done tasks setting says. `Clear`, at the
+ * end of Done's head, deletes them all once a sheet that names how many is confirmed (#535).
  */
 export default function TasksScreen() {
   const colour = useColour();
@@ -43,6 +47,9 @@ export default function TasksScreen() {
   const editor = useTaskEditor();
   const timeZone = useHomeTimeZone();
   const [showDone, setShowDone] = useState(false);
+  const [clearingDone, setClearingDone] = useState(false);
+  const { say } = useNotices();
+  const insets = useSafeAreaInsets();
 
   const todayKey = useMemo(() => {
     const today = instantToZoned(Date.now(), timeZone);
@@ -109,7 +116,24 @@ export default function TasksScreen() {
           onPress={() => editor.open()}
         />
       }
-      sheets={editor.sheet}
+      sheets={
+        <>
+          {editor.sheet}
+          <ClearDoneSheet
+            visible={clearingDone}
+            count={groups.done.length}
+            onDismiss={() => setClearingDone(false)}
+            onConfirm={() => {
+              const count = groups.done.length;
+              groups.done.forEach((task) => store.remove(task.id));
+              setClearingDone(false);
+              say(count === 1 ? 'Deleted 1 done task.' : `Deleted ${count} done tasks.`);
+            }}
+            bottomInset={insets.bottom}
+            topInset={insets.top}
+          />
+        </>
+      }
     >
       {!store.ready ? null : store.tasks.length === 0 ? (
         <View style={styles.empty}>
@@ -144,25 +168,34 @@ export default function TasksScreen() {
           {groups.done.length === 0 ? null : (
             <View>
               {/* The one head that is a control: it opens the done tasks under it. Collapsed
-                  first, because what is left to do is what the tab is for. */}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`Done, ${groups.done.length}`}
-                accessibilityState={{ expanded: showDone }}
-                aria-expanded={showDone}
-                onPress={() => setShowDone((shown) => !shown)}
-                style={[styles.head, styles.doneHead]}
-              >
-                <Text variant="title" tone="muted" numberOfLines={1} style={styles.headName}>
-                  Done
-                </Text>
-                <Text variant="label" tone="faint" numeric style={styles.count}>
-                  {String(groups.done.length)}
-                </Text>
-                <View style={styles.doneArm}>
+                  first, because what is left to do is what the tab is for. `Clear` sits beside it
+                  rather than inside it, so neither press can be taken for the other. */}
+              <View style={styles.doneRow}>
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Done, ${groups.done.length}`}
+                  accessibilityState={{ expanded: showDone }}
+                  aria-expanded={showDone}
+                  onPress={() => setShowDone((shown) => !shown)}
+                  style={[styles.head, styles.doneHead]}
+                >
+                  <Text variant="title" tone="muted" numberOfLines={1} style={styles.headName}>
+                    Done
+                  </Text>
+                  <Text variant="label" tone="faint" numeric style={styles.count}>
+                    {String(groups.done.length)}
+                  </Text>
                   <Chevron direction={showDone ? 'up' : 'down'} ink={colour.textMuted} />
+                </Pressable>
+                <View style={styles.doneClear}>
+                  <Button
+                    label="Clear"
+                    accessibilityLabel="Clear done tasks"
+                    variant="plain"
+                    onPress={() => setClearingDone(true)}
+                  />
                 </View>
-              </Pressable>
+              </View>
               {showDone ? groups.done.map((task) => row(task)) : null}
             </View>
           )}
@@ -192,9 +225,13 @@ const styles = StyleSheet.create({
     paddingTop: 14,
     paddingBottom: spacing.xs,
   },
-  doneHead: { minHeight: MIN_TARGET, alignItems: 'center' },
+  // Done's head takes the row; `Clear` ends it, the word alone. Its 44dp target is moved down by
+  // half the head's uneven padding, so the word sits level with `Done` without making the head
+  // taller, and its word ends near the rows' right edge rather than 20dp short.
+  doneRow: { flexDirection: 'row' },
+  doneClear: { paddingTop: 5, marginBottom: -5, marginRight: -spacing.md },
+  doneHead: { flex: 1, minHeight: MIN_TARGET, alignItems: 'center' },
   headName: { flexShrink: 1, fontSize: 21, letterSpacing: -0.6 },
   count: { fontWeight: '800' },
-  doneArm: { marginLeft: 'auto' },
   empty: { paddingTop: spacing.xl, gap: spacing.xs },
 });

@@ -175,7 +175,7 @@ The feature the user asked for first: take many people's individual schedules an
 
 A **Schedule Job** consists of:
 
-- **Sessions to be placed** — exams, lessons, matches, shifts, rehearsals. Each has a duration, a set of required participants, an optional required resource (room, mat, pitch), and an optional eligible-window.
+- **Sessions to be placed** — exams, lessons, matches, shifts, rehearsals. Each has a duration, a set of required participants, an optional required resource (room, mat, pitch), and an optional eligible-window. *(Amended 2026-10-06, ADR-027: a session may also name optional participants, who are invited but may be left out — only when no schedule has everybody, and the result says who. This is what the `max_attendance` objective weighs.)*
 - **Participants**, each contributing a busy/free profile drawn from their connected calendars or from a link response (D-2).
 - **Resources**, each with a capacity and its own availability calendar.
 - **Hard constraints**, which must hold: no participant in two places at once, room capacity not exceeded, a session inside its window, minimum gap between two exams for the same student, no session outside institutional opening hours.
@@ -309,8 +309,8 @@ POST /validate         → { feasible: bool, conflicts[] }   (fast, synchronous)
 
 SolveRequest {
   horizon:      { start, end, tz }
-  sessions:     [{ id, duration_min, participants[], resource_class?,
-                   window?, fixed_at? }]
+  sessions:     [{ id, duration_min, participants[], optional_participants?,
+                   resource_class?, window?, fixed_at? }]
   participants: [{ id, busy[], preferences[], max_per_day? }]
   resources:    [{ id, class, capacity, busy[] }]
   hard:         [Constraint]      soft: [Constraint & { weight }]

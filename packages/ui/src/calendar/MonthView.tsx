@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '../components/Text';
 import { useColour, useTheme } from '../theme';
-import { blend, inkFor, inks, radius, spacing, typography } from '../tokens';
+import { blend, inkFor, radius, spacing, typography } from '../tokens';
 import { isoWeekNumber, mondayIndex } from './month-grid';
 import { OverlayMark } from './OverlayMark';
 import { overlayDayLabel, overlayDayTitle } from './overlays';
@@ -70,6 +70,7 @@ export function MonthView({
   onSelectDay,
 }: MonthViewProps) {
   const colour = useColour();
+  const { fontScale } = useWindowDimensions();
   const weekdayLabels = useMemo(
     () => weekdayNames(grid.weekStartsOn, locale),
     [grid.weekStartsOn, locale],
@@ -89,7 +90,12 @@ export function MonthView({
     ? grid.weeks
     : grid.weeks.filter((week) => week.some((day) => day.inDisplayedMonth));
   const weeks = shownWeeks.map((week) => (
-    <View key={week[0]!.key} style={full ? styles.weekFull : styles.weekDots}>
+    <View
+      key={week[0]!.key}
+      style={
+        full ? styles.weekFull : [styles.weekDots, { height: WEEK_FURNITURE + disc(fontScale) }]
+      }
+    >
       {showWeekNumbers ? <WeekNumber day={week[monday]!} /> : null}
       {week.map((day) =>
         full ? (
@@ -132,7 +138,14 @@ export function MonthView({
         ) : null}
         {weekdayLabels.map((label) => (
           <View key={label} style={styles.weekdayCell}>
-            <Text variant="caption" tone="faint" caps numberOfLines={1} style={styles.weekday}>
+            <Text
+              variant="caption"
+              tone="faint"
+              caps
+              numberOfLines={1}
+              maxScale={MAX_SCALE}
+              style={styles.weekday}
+            >
               {label}
             </Text>
           </View>
@@ -307,7 +320,7 @@ interface DotCellProps {
   day: MonthDayCell;
   isToday: boolean;
   isSelected: boolean;
-  /** A day before today: printed in grey, its dots too. */
+  /** A day before today: printed in grey, its dots dimmed. */
   isPast: boolean;
   /** An open task on it was due before today. */
   overdue: boolean;
@@ -323,11 +336,12 @@ const MAX_DOTS = 5;
  * still to do (red when it is late), and an overlay's day as a short bar along the bottom.
  *
  * Today's date is pink inside a pink ring; the selected day is printed solid in key ink. A day
- * outside the month or already past is grey, dots and all. Every state is also in the cell's
+ * outside the month or already past is grey, its dots dimmed. Every state is also in the cell's
  * name (NFR-6), and the whole cell is the target.
  */
 function DotCell({ day, isToday, isSelected, isPast, overdue, onPress }: DotCellProps) {
   const { colour, scheme } = useTheme();
+  const size = disc(useWindowDimensions().fontScale);
   const grey = !day.inDisplayedMonth || isPast;
   const open = day.tasks.some((task) => !task.done);
   const bar = day.inDisplayedMonth ? day.overlays[0] : undefined;
@@ -351,6 +365,7 @@ function DotCell({ day, isToday, isSelected, isPast, overdue, onPress }: DotCell
         testID={isToday ? 'today-ring' : isSelected ? 'selected-day' : undefined}
         style={[
           styles.disc,
+          { width: size, height: size },
           isSelected && { backgroundColor: colour.field },
           isToday && { borderColor: colour.accent },
         ]}
@@ -359,6 +374,7 @@ function DotCell({ day, isToday, isSelected, isPast, overdue, onPress }: DotCell
           variant="title"
           numeric
           numberOfLines={1}
+          maxScale={MAX_SCALE}
           style={[
             styles.date,
             !day.inDisplayedMonth && styles.dateOut,
@@ -385,8 +401,10 @@ function DotCell({ day, isToday, isSelected, isPast, overdue, onPress }: DotCell
               styles.dot,
               index > 0 && styles.dotOverlap,
               {
-                backgroundColor: grey ? inks[scheme].graphite : inkFor(event.colour, scheme),
-                opacity: grey ? 0.5 : 1,
+                // A day gone by keeps its inks, only dimmed (#529): graphite on every past day
+                // read as a month with no colour in it.
+                backgroundColor: inkFor(event.colour, scheme),
+                opacity: grey ? 0.45 : 1,
                 mixBlendMode: blend[scheme],
               },
             ]}
@@ -412,6 +430,21 @@ function DotCell({ day, isToday, isSelected, isPast, overdue, onPress }: DotCell
       )}
     </Pressable>
   );
+}
+
+/**
+ * The most the month's furniture — weekday names and the dates in their discs — grows with Text
+ * Size (#533). Past it a two-digit date no longer fits a seventh of a phone, and was cut to `1…`.
+ */
+const MAX_SCALE = 1.4;
+
+// A compact week's height less its disc: the cell's 5dp top, the dots under the disc and the
+// task mark under those.
+const WEEK_FURNITURE = 24;
+
+/** The date's disc: its 22dp line at the capped scale, rounded up, and 4dp of air each side. */
+function disc(fontScale: number): number {
+  return Math.ceil(22 * Math.min(fontScale, MAX_SCALE)) + 8;
 }
 
 function OverlayLine({ day }: { day: OverlayDay }) {
@@ -495,11 +528,11 @@ const styles = StyleSheet.create({
   },
   weekday: { fontSize: 10, fontWeight: '800', letterSpacing: 0.6 },
   dotGrid: { paddingHorizontal: 10, paddingTop: 2 },
-  weekDots: { flexDirection: 'row', height: 54 },
+  // Its height is `WEEK_FURNITURE` and the disc, set where the week is drawn: 54 at 1x.
+  weekDots: { flexDirection: 'row' },
   dotCell: { flex: 1, minWidth: 0, alignItems: 'center', paddingTop: 5, borderBottomWidth: 1 },
+  // 30 across at 1x; sized from Text Size where it is drawn (#533).
   disc: {
-    width: 30,
-    height: 30,
     borderRadius: radius.pill,
     alignItems: 'center',
     justifyContent: 'center',
