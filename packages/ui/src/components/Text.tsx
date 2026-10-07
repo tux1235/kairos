@@ -22,6 +22,12 @@ export interface TextProps extends RNTextProps {
    * thing a timetable may never do.
    */
   numeric?: boolean;
+  /**
+   * The most this text grows with the system Text Size (#533). For type in a box sized by the
+   * layout — a day's name, its date, an hour label — where growing past the box cuts it. The box
+   * grows by the same capped scale. Unset, the text follows Text Size all the way (NFR-6).
+   */
+  maxScale?: number;
 }
 
 /**
@@ -70,9 +76,13 @@ function toneColour(palette: Palette, tone: TextTone): string {
  * The server snapshot is the same read: without one, any text in a statically rendered page throws
  * and the page arrives empty, to be drawn by script (#468's link page, the first that renders text
  * on the server).
+ *
+ * With `maxScale`, the cap is that scale once the system's passes it (#533); below it, the cap is
+ * the same always-changing one, so the workaround still holds.
  */
-export function useFontScaleMultiplierCap(): number {
-  return 100 + useSyncExternalStore(subscribeToFontScale, readFontScale, readFontScale);
+export function useFontScaleMultiplierCap(maxScale?: number): number {
+  const scale = useSyncExternalStore(subscribeToFontScale, readFontScale, readFontScale);
+  return maxScale !== undefined && scale > maxScale ? maxScale : 100 + scale;
 }
 
 // One `Dimensions` listener for every text on screen, not one each: hundreds of them slowed every
@@ -109,11 +119,12 @@ export function Text({
   tone = 'default',
   caps = false,
   numeric = false,
+  maxScale,
   style,
   ...rest
 }: TextProps) {
   const palette = useColour();
-  const maxFontSizeMultiplier = useFontScaleMultiplierCap();
+  const maxFontSizeMultiplier = useFontScaleMultiplierCap(maxScale);
   const face = faceOf(variant, style);
 
   return (

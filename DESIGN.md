@@ -357,6 +357,13 @@ heading as an eyebrow.
 multiplier on the web). Rows grow to hold their words. A geometry that can't grow (a 30dp pill,
 a month cell) clips to one line by intent, and its accessible name carries the full words.
 
+The board's furniture stops growing at a set scale (`Text` `maxScale`, #533): day names, dates
+and hour readings at 1.4×, the now pill at 1.2×, the year's dates at 1.2×. Past that a two-digit
+date no longer fits a seventh of a phone and was cut to `1…`. The box grows with the same capped
+scale: the month's disc is its 22dp line at that scale plus 8 (30 at 1×, 39 at 1.4×), and the
+week row is the disc plus 24. Events and tasks are content and follow Text Size in full; a timed
+task's grid mark is the chip's 14dp line at the full scale plus 4, never under 18.
+
 ## 4. Layout
 
 **Spacing** is a 4dp ladder: `xs` 4, `sm` 8, `md` 16, `lg` 24, `xl` 32. Page gutters are 16dp.
