@@ -330,7 +330,7 @@ The ramp is heavy and tightly tracked, the way a poster sets type. Body type is 
 
 | Variant   | Size / line | Weight | Tracking | Use                                                      |
 | --------- | ----------- | ------ | -------- | -------------------------------------------------------- |
-| `display` | 56 / 58     | 800    | −3       | Masthead name (scales down to 0.55 to fit)               |
+| `display` | 56 / 58     | 800    | −3       | Masthead name (scales down to 0.55, then wraps)          |
 | `title`   | 22 / 26     | 800    | −0.6     | Sheet titles, agenda day heads, the masthead figure (20) |
 | `heading` | 16.5 / 20   | 700    | −0.2     | Row labels in LinkList, task titles                      |
 | `body`    | 15 / 20     | 600    | 0        | Values, button words (at 800), readings                  |
@@ -554,7 +554,8 @@ increments or decrements the board) and pressing it goes to today. Search and la
 right as quiet icon buttons.
 
 **Masthead** (`calendar/Masthead.tsx`). Every other page's head: the page's name at display size
-(line 54, scaling down to 0.55 to fit). Beside it, an optional figure in `title` at 20dp in pink:
+(line 54, scaling down to 0.55 to fit). A name still too long at 0.55 wraps at that size on
+the display token's leading (line 32), never cut: a job's name on the availability page (#468). Beside it, an optional figure in `title` at 20dp in pink:
 the year on the month and agenda, the count of open tasks on Tasks. The figure is a reading (a
 number about the page), never a category label. Pressing the name goes to today. `actionsAbove`
 puts the page's controls on their own row above the name (the month, owner decision 2026-10-06).

@@ -33,6 +33,20 @@ const GAP = 10;
 const MIN_SCALE = 0.55;
 
 /**
+ * How the name fits its room, from its natural width at display size: the scale it is set at,
+ * and whether it wraps. It gives way down to `MIN_SCALE`; a name still too long there (a job's
+ * name on the availability page, #468) wraps onto more lines at that size rather than being cut.
+ * Before anything is measured it is set whole.
+ */
+export function mastheadFit(natural: number, room: number): { scale: number; wraps: boolean } {
+  if (natural <= 0 || room <= 0) return { scale: 1, wraps: false };
+  const scale = room / natural;
+  return scale < MIN_SCALE
+    ? { scale: MIN_SCALE, wraps: true }
+    : { scale: Math.min(1, scale), wraps: false };
+}
+
+/**
  * A page's masthead, as the Month and Tasks comps print it (#507): its name in the heaviest cut
  * at display size, a kicker beside it in the spot pink, and the page's own controls at the
  * trailing edge.
@@ -40,7 +54,7 @@ const MIN_SCALE = 0.55;
  * Where the controls are many, they take a row of their own above the name (`actionsAbove`), so
  * the name keeps its full size. **A name still too long gives way** rather than being cut: its
  * natural width is measured and it is set smaller by exactly as much as its room needs
- * (`September` on a 320dp phone). It never drops below `MIN_SCALE`; past that it is clipped.
+ * (`September` on a 320dp phone). It never drops below `MIN_SCALE`; past that it wraps.
  */
 export function Masthead({
   title,
@@ -50,12 +64,15 @@ export function Masthead({
   onToday,
   actionsAbove = false,
 }: MastheadProps) {
-  const [natural, setNatural] = useState(0);
+  // The name's natural width, kept with the name it was measured for: a new name is set whole
+  // and measured again. It is measured only while the name sits on one line.
+  const [measured, setMeasured] = useState({ title, width: 0 });
   const [area, setArea] = useState(0);
   const [kickerWidth, setKickerWidth] = useState(0);
   // What the name may take: the words' area less the kicker and the gap before it.
   const room = area - (kicker === undefined ? 0 : kickerWidth + GAP);
-  const scale = natural > 0 && area > 0 ? Math.max(MIN_SCALE, Math.min(1, room / natural)) : 1;
+  const natural = measured.title === title ? measured.width : 0;
+  const { scale, wraps } = mastheadFit(natural, room);
   const size = typography.display.fontSize * scale;
 
   return (
@@ -72,17 +89,20 @@ export function Masthead({
           style={styles.words}
           onLayout={(event) => setArea(event.nativeEvent.layout.width)}
         >
-          {/* Clipped, not ellipsised: the name is laid out at its natural width inside, which is
-              what is measured, and set smaller until that width fits. */}
+          {/* On one line the name is laid out at its natural width inside, which is what is
+              measured, and set smaller until that width fits. Wrapped, it takes the room's width,
+              with the display token's looser leading between its lines. */}
           <View style={styles.titleRoom}>
             <Text
               variant="display"
-              onLayout={(event) => setNatural(event.nativeEvent.layout.width / scale)}
+              onLayout={(event) => {
+                if (!wraps) setMeasured({ title, width: event.nativeEvent.layout.width / scale });
+              }}
               style={[
-                styles.title,
+                wraps ? styles.titleWrapped : styles.title,
                 {
                   fontSize: size,
-                  lineHeight: Math.round(54 * scale),
+                  lineHeight: Math.round((wraps ? typography.display.lineHeight : 54) * scale),
                   letterSpacing: typography.display.letterSpacing * scale,
                 },
               ]}
@@ -118,6 +138,7 @@ const styles = StyleSheet.create({
   words: { flexDirection: 'row', alignItems: 'flex-end', gap: GAP, flex: 1, minWidth: 0 },
   titleRoom: { flexShrink: 1, minWidth: 0, overflow: 'hidden', flexDirection: 'row' },
   title: { flexShrink: 0 },
+  titleWrapped: { flexShrink: 1, minWidth: 0 },
   kicker: { fontSize: 20, letterSpacing: -0.5, paddingBottom: 6, flexShrink: 0 },
   actions: { flexDirection: 'row', flexShrink: 0, alignSelf: 'flex-start', marginTop: 6 },
 });
