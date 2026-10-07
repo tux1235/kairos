@@ -136,8 +136,8 @@ event's record sheet; the empty Tasks tab is unseen on a device.
    exactly the proposed shape**, so `availability-link.ts` needs no change. **Smoke run passed
    live** (2026-10-06, Fast 3G + 4× CPU: grid usable 7.9 s, sent 10.7 s, reopened to edit, one
    response at the owner). **Left: the timed three-person test**, protocol, test link and
-   cards on #468. Found there: a long link name clips the page title at phone width (a
-   visual fix, with #507's). Then **#469**,
+   cards on #468. The long link name it found clipping the title now wraps (the masthead
+   wraps past its smallest size, 2026-10-07). Then **#469**,
    collecting responses in the Schedule tab: `GET …/availability-responses` and, from Kairos
    users who share instead (#458, merged), `GET …/free-busy`'s intervals; offering a signed-in
    user "share my calendar instead" is **#525** (filed; needs sign-in on the `web` domain,
