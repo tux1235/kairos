@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme';
-import { MIN_TARGET, blend, inkFor, inks, spacing } from '../tokens';
+import { MIN_TARGET, blend, inkFor, inks, radius, spacing } from '../tokens';
 import type { Blend, Palette } from '../tokens';
 import { clampToColumn, hitColumn, slotStartMinute } from './time-grid-hit';
 import { clockFormat } from './clock';
@@ -98,6 +98,10 @@ const TRACK_ROD = 3;
 const TRACK_LANE = 8;
 /** All the lanes together take at most this share of a column: the person's own keep the most. */
 const TRACKS_SHARE = 0.4;
+/** A timed task's mark: the band chip's 18dp line (#531). */
+const TASK_MARK = 18;
+/** Makes the band's 18dp `+N` and `Less` up to the 44dp target on every side. */
+const HIT_SLOP = { top: 13, bottom: 13, left: 8, right: 8 };
 /** A lane wide enough to title its rods is at least this wide, and never wider than the next. */
 const TRACK_TITLED_MIN = 56;
 const TRACK_TITLED_MAX = 96;
@@ -136,7 +140,7 @@ export interface TimeGridViewProps {
    * something: a single-column grid **is** the day view, so its header is left inert.
    */
   onSelectDay?: (column: TimeGridColumn) => void;
-  /** A task chip in the all-day band was pressed: open the task sheet (#467). */
+  /** A task on the board was pressed: open the task sheet (#467). */
   onSelectTask?: (task: GridTask) => void;
 }
 
@@ -180,9 +184,13 @@ export function TimeGridView({
   const columns = grid.columns;
   const lanes = trackLanes(columnWidth, grid.tracks.length);
   const bodyMinutes = Math.max(...columns.map((column) => column.lengthMinutes));
-  // A task is a point in time and never takes space on the grid, so every due task goes in the
-  // band (#467): a day with only tasks on it still opens the band.
-  const hasAllDay = columns.some((column) => column.allDay.length > 0 || column.tasks.length > 0);
+  // A task due at a time is a mark on the grid at that time; only a date-only one goes in the
+  // band (owner, 2026-10-07, #531), so a day whose tasks all have times leaves the band shut.
+  const hasAllDay = columns.some(
+    (column) => column.allDay.length > 0 || column.tasks.some((task) => task.allDay),
+  );
+  // The band gives date-only tasks one line a day; `+N` opens every day's list, `Less` folds it.
+  const [tasksOpen, setTasksOpen] = useState(false);
 
   const clock = useMemo(() => clockFormat(locale, grid.timeZone), [locale, grid.timeZone]);
 
@@ -240,35 +248,55 @@ export function TimeGridView({
       >
         <View style={styles.gutter} />
         {hasAllDay
-          ? columns.map((column, index) => (
-              <View key={column.key} style={styles.allDayCell}>
-                {index > 0 ? <DayRule colour={colour.border} /> : null}
-                {column.allDay.map((event) => (
-                  <AllDayChip
-                    key={event.id}
-                    event={event}
-                    colour={colour}
-                    scheme={scheme}
-                    onPress={
-                      onSelectEvents === undefined ? undefined : () => onSelectEvents([event])
-                    }
-                  />
-                ))}
-                {/* A day's bookings first, then what is due, as in a month cell (owner,
-                    2026-10-03, #467): date-only tasks, then timed ones with the time in front. A
-                    narrow column leaves the time out; it is still in the chip's name and on the
-                    sheet it opens. */}
-                {column.tasks.map((task) => (
-                  <TaskChip
-                    key={task.id}
-                    task={task}
-                    time={task.allDay ? undefined : clock.format(new Date(task.dueMs!))}
-                    showTime={columnWidth === 0 || columnWidth >= RANGE_MIN_WIDTH}
-                    onPress={onSelectTask === undefined ? undefined : () => onSelectTask(task)}
-                  />
-                ))}
-              </View>
-            ))
+          ? columns.map((column, index) => {
+              const dated = column.tasks.filter((task) => task.allDay);
+              const shown = tasksOpen ? dated : dated.slice(0, 1);
+              const more = dated.length - shown.length;
+              return (
+                <View key={column.key} style={styles.allDayCell}>
+                  {index > 0 ? <DayRule colour={colour.border} /> : null}
+                  {column.allDay.map((event) => (
+                    <AllDayChip
+                      key={event.id}
+                      event={event}
+                      colour={colour}
+                      scheme={scheme}
+                      onPress={
+                        onSelectEvents === undefined ? undefined : () => onSelectEvents([event])
+                      }
+                    />
+                  ))}
+                  {/* A day's bookings first, then what is due on it with no time (#467): one line,
+                    the rest counted at its end (owner, 2026-10-07, #531). */}
+                  {shown.map((task, line) => (
+                    <View key={task.id} style={styles.taskLine}>
+                      <View style={styles.shrinks}>
+                        <TaskChip
+                          task={task}
+                          onPress={
+                            onSelectTask === undefined ? undefined : () => onSelectTask(task)
+                          }
+                        />
+                      </View>
+                      {line === 0 && more > 0 ? (
+                        <BandToggle
+                          label={`+${more}`}
+                          name={`${more} more ${more === 1 ? 'task' : 'tasks'}`}
+                          onPress={() => setTasksOpen(true)}
+                        />
+                      ) : null}
+                    </View>
+                  ))}
+                  {tasksOpen && dated.length > 1 ? (
+                    <BandToggle
+                      label="Less"
+                      name="Fewer tasks"
+                      onPress={() => setTasksOpen(false)}
+                    />
+                  ) : null}
+                </View>
+              );
+            })
           : null}
       </View>
 
@@ -449,6 +477,30 @@ export function TimeGridView({
                       }
                     />
                   ))}
+                  {/* What is due at a time, at that time (owner, 2026-10-07, #531): the square
+                      and the title on a scrap of stock, since a task is a point and takes no
+                      room. On an event it is the square alone at the block's end, as an event
+                      marks its own tasks (#497), so the event's title still reads. Its position
+                      says the time; its name says the title and the time. */}
+                  {taskMarks(column).map(({ task, top, onBlock }) => (
+                    <View
+                      key={task.id}
+                      testID="grid-task"
+                      style={[
+                        styles.gridTask,
+                        onBlock ? { right: 0 } : { left: 0 },
+                        { top, backgroundColor: colour.background },
+                      ]}
+                    >
+                      <TaskChip
+                        task={task}
+                        time={clock.format(new Date(task.dueMs!))}
+                        showTime={false}
+                        markOnly={onBlock}
+                        onPress={onSelectTask === undefined ? undefined : () => onSelectTask(task)}
+                      />
+                    </View>
+                  ))}
                 </View>
 
                 {nowMinute === undefined ? null : (
@@ -470,6 +522,56 @@ export function TimeGridView({
 }
 
 /** The hairline down a day's leading edge, in the grid and the band, so the days read apart. */
+/**
+ * A column's tasks due at a time, and where each mark sits: its top centred on the due time, kept
+ * inside the day, and pushed below the one before when two would print over each other. A mark
+ * that lands on one of the person's events is `onBlock`: it would print over the event's title.
+ */
+function taskMarks(column: TimeGridColumn): { task: GridTask; top: number; onBlock: boolean }[] {
+  const last = column.lengthMinutes * MINUTE_HEIGHT - TASK_MARK;
+  let floor = 0;
+  return column.tasks
+    .filter((task) => !task.allDay && task.dueMs !== null)
+    .map((task) => {
+      const at = (((task.dueMs as number) - column.startMs) / 60_000) * MINUTE_HEIGHT;
+      const top = Math.max(floor, Math.min(last, at - TASK_MARK / 2));
+      floor = top + TASK_MARK;
+      const onBlock = column.timed.some(
+        (placement) =>
+          placement.startMinute * MINUTE_HEIGHT < top + TASK_MARK &&
+          Math.max(
+            placement.endMinute * MINUTE_HEIGHT,
+            placement.startMinute * MINUTE_HEIGHT + MIN_BLOCK_HEIGHT,
+          ) > top,
+      );
+      return { task, top, onBlock };
+    });
+}
+
+interface BandToggleProps {
+  label: string;
+  /** What a reader hears: `2 more tasks`, `Fewer tasks`. */
+  name: string;
+  onPress: () => void;
+}
+
+/** The band's `+N` and `Less`: a caption-sized button, with slop to make up the target. */
+function BandToggle({ label, name, onPress }: BandToggleProps) {
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={name}
+      hitSlop={HIT_SLOP}
+      onPress={onPress}
+      style={styles.bandToggle}
+    >
+      <Text variant="caption" tone="muted" numeric numberOfLines={1} style={styles.bandToggleText}>
+        {label}
+      </Text>
+    </Pressable>
+  );
+}
+
 function DayRule({ colour }: { colour: string }) {
   return (
     <View aria-hidden pointerEvents="none" style={[styles.dayRule, { backgroundColor: colour }]} />
@@ -1066,6 +1168,18 @@ const styles = StyleSheet.create({
   allDayRow: { flexDirection: 'row', borderBottomWidth: 2 },
   allDayRowFull: { paddingTop: spacing.xs, paddingBottom: 6 },
   allDayCell: { flex: 1, minWidth: 0, paddingHorizontal: 2, gap: 2 },
+  taskLine: { flexDirection: 'row', alignItems: 'center', gap: 2 },
+  bandToggle: { minHeight: 18, justifyContent: 'center', alignSelf: 'flex-start' },
+  bandToggleText: { fontSize: 9.5, lineHeight: 14, fontWeight: '800' },
+  // A timed task's mark (#531): the band chip's 18dp line on a scrap of stock, as wide as it needs.
+  gridTask: {
+    position: 'absolute',
+    maxWidth: '100%',
+    height: TASK_MARK,
+    paddingHorizontal: 2,
+    borderRadius: radius.sm,
+    overflow: 'hidden',
+  },
   allDayChip: {
     minHeight: 18,
     paddingHorizontal: 3,
