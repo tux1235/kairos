@@ -285,6 +285,27 @@ describe('the result of making a Schedule Job', () => {
     expect(screen.queryByText(day('2026-09-08', 'long'))).toBeNull();
   });
 
+  it('says who can’t come, on the row and under How it went (#489)', async () => {
+    const draft = {
+      ...DRAFT,
+      sessions: [DRAFT.sessions[0]!, { ...DRAFT.sessions[1]!, optional: ['Dan', 'Eve'] }],
+    };
+    const built = buildSolveRequest(draft);
+    if (!built.ok) throw new Error('the fixture draft should build');
+    const run = { jobId: 'job-1', request: built.request, names: nameBookOf(draft) };
+    const solved = solution();
+    // p1 Ana, p2 Ben, p3 Cleo, p4 Dan, p5 Eve: Dan can't come to Physics.
+    solved.assignments[1] = { ...solved.assignments[1]!, absent: ['p4'] };
+    server.reads['job-1'] = [
+      detail({ status: 'succeeded', progress: 1, spec: built.request, solutions: [solved] }),
+    ];
+    await renderJob(run);
+    await screen.findByText(/^Runs 3 days/);
+
+    expect(screen.getByText('Dan can’t come to Physics.')).toBeTruthy();
+    expect(screen.getByLabelText('Physics, 13:00–14:30, 3 people, Dan can’t come')).toBeTruthy();
+  });
+
   it('draws the timetable as the week, a week at a time across the job', async () => {
     server.reads['job-1'] = [
       detail({ status: 'succeeded', progress: 1, solutions: [solution(1, '2026-09-15')] }),

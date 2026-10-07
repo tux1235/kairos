@@ -17,6 +17,7 @@ const EMPTY_SESSION: SessionSheetValue = {
   minutes: '',
   roomKind: '',
   people: '',
+  optional: '',
   window: null,
 };
 
@@ -27,6 +28,7 @@ function openSession(overrides: Record<string, unknown> = {}) {
     value: EMPTY_SESSION,
     onChange: vi.fn(),
     peopleCount: 0,
+    optionalCount: 0,
     firstDay: { year: 2026, month: 9, day: 7 },
     onSave: vi.fn(),
     onDelete: vi.fn(),
@@ -55,6 +57,19 @@ describe('the session sheet', () => {
       target: { value: 'Ana\nBen' },
     });
     expect(props.onChange).toHaveBeenLastCalledWith({ ...EMPTY_SESSION, people: 'Ana\nBen' });
+  });
+
+  it('takes people who may not come in a list of their own (#489)', () => {
+    const props = openSession();
+    const optional = screen.getByLabelText('Optional people, one name per line');
+    expect(optional.getAttribute('autocorrect')).toBe('off');
+
+    fireEvent.change(optional, { target: { value: 'Cleo\nDan' } });
+    expect(props.onChange).toHaveBeenLastCalledWith({ ...EMPTY_SESSION, optional: 'Cleo\nDan' });
+
+    cleanup();
+    openSession({ optionalCount: 2 });
+    expect(screen.getByText('2 optional')).toBeTruthy();
   });
 
   it('takes names without correcting them', () => {

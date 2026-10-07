@@ -130,6 +130,7 @@ const NEW_SESSION: SessionSheetValue = {
   minutes: '',
   roomKind: '',
   people: '',
+  optional: '',
   window: null,
 };
 const NEW_ROOM: RoomSheetValue = { name: '', kind: '', seats: '' };
@@ -296,6 +297,7 @@ function toDraft(job: JobState, timeZone: string): JobDraft {
       name: value.name,
       durationMin: value.minutes.trim() === '' ? 0 : Number(value.minutes),
       people: parseNames(value.people),
+      optional: parseNames(value.optional),
       roomKind: value.roomKind,
       window:
         value.window === null
@@ -319,6 +321,12 @@ function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
 }
 
+/** Who the Optional paste names that the People paste doesn't: someone in both is required. */
+function optionalCount(value: SessionSheetValue): number {
+  const required = new Set(parseNames(value.people).map(personOf));
+  return parseNames(value.optional).filter((name) => !required.has(personOf(name))).length;
+}
+
 function sessionReading(value: SessionSheetValue): string {
   const minutes = Number(value.minutes);
   const parts = [
@@ -327,6 +335,8 @@ function sessionReading(value: SessionSheetValue): string {
       : 'No length',
     plural(parseNames(value.people).length, 'person', 'people'),
   ];
+  const optional = optionalCount(value);
+  if (optional > 0) parts.push(`${optional} optional`);
   if (value.roomKind.trim()) parts.push(value.roomKind.trim());
   if (value.window !== null) {
     parts.push(
@@ -633,6 +643,7 @@ export default function ScheduleScreen() {
             value={session?.value ?? NEW_SESSION}
             onChange={(value) => setSession((it) => (it === null ? it : { ...it, value }))}
             peopleCount={parseNames(session?.value.people ?? '').length}
+            optionalCount={optionalCount(session?.value ?? NEW_SESSION)}
             firstDay={job.firstDay}
             onSave={saveSession}
             onDelete={() => {

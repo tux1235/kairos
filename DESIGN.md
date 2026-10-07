@@ -738,6 +738,13 @@ ink line growing across it as the time budget is used. Not a filled bar.
 **RankComparison**, **SessionTimetable**. The job result: sessions drawn as key-ink members on
 the time grid's geometry, with the comparison in tabular figures.
 
+**Optional people (#489, ADR-027).** SessionSheet takes them as a second paste, Optional, under
+People, with "N optional" under it once there are any. A name in both lists is required. The
+session row reads `90 min · 2 people · 3 optional`. On the result, a row's muted line counts
+who comes, and a line in ink under it says who can't (`Cleo and Dan can't come`, a count past
+three). How it went opens with the same fact as a sentence, above the rules, since attendance
+outranks every Try-to rule.
+
 **PublishSheet**, **PublishedFeed**, **WithdrawFeedSheet**. The feed's address as a value, Copy
 as a quiet button, and Withdraw as a `danger` outline at the foot after a sentence saying what
 withdrawing does.

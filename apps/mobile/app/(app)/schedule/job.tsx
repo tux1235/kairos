@@ -50,6 +50,7 @@ import { useSettings } from '../../../src/calendar-settings';
 import {
   SOLVER_BUDGET_SECONDS,
   compareSolutions,
+  absenceReading,
   explainSolution,
   feedUrl,
   listPublished,
@@ -61,6 +62,7 @@ import {
   spanReading,
   submitJob,
   timetableOf,
+  whoLabel,
   withdrawFeed,
   type PublishedSchedule,
   type ScheduleJobDetail,
@@ -246,6 +248,18 @@ export default function ScheduleJobScreen() {
     [solution, run],
   );
   const span = useMemo(() => spanOf(entries, timeZone), [entries, timeZone]);
+  // The row says who can't come in words (#489), as How it went's sentence does.
+  const rows = useMemo(
+    () =>
+      entries.map(({ absent, ...entry }) =>
+        absent === undefined ? entry : { ...entry, absent: whoLabel(absent) },
+      ),
+    [entries],
+  );
+  const absence = useMemo(
+    () => (solution && run ? absenceReading(solution, run.request, run.names) : null),
+    [solution, run],
+  );
   const reading = useMemo(
     () => (solution && run ? explainSolution(solution, run.request, run.names, ruleName) : null),
     [solution, run],
@@ -463,6 +477,13 @@ export default function ScheduleJobScreen() {
 
           <View style={[settingsStyles.group, { borderTopColor: colour.border }]}>
             <SectionHead title="How it went" />
+            {/* Who the schedule leaves out comes first (#489): it outranks every Try-to rule
+                (ADR-027), and it is about people rather than the shape of their days. */}
+            {absence === null ? null : (
+              <Text variant="body" style={settingsStyles.note}>
+                {absence}
+              </Text>
+            )}
             {reading.unweighed ? (
               <Text variant="body" style={settingsStyles.note}>
                 There wasn’t time to weigh your Try-to rules. Make it again for a schedule that
@@ -515,7 +536,7 @@ export default function ScheduleJobScreen() {
             <SectionHead title="Timetable" />
             <SessionTimetable
               key={`${job.id}:${solution.rank}`}
-              sessions={entries}
+              sessions={rows}
               timeZone={timeZone}
               firstDay={span.firstDay}
               lastDay={span.lastDay}

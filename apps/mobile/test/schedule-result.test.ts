@@ -3,6 +3,7 @@ import type { SoftConstraintType, Solution, SolveRequest, Violation } from '@kai
 import { buildSolveRequest, type JobDraft } from '../src/schedule-job';
 import {
   compareSolutions,
+  absenceReading,
   explainSolution,
   feedUrl,
   lengthLabel,
@@ -120,6 +121,71 @@ describe('timetableOf', () => {
         people: 2,
       },
     ]);
+  });
+});
+
+// #489 (#463, ADR-027): Physics with Ben required and Cleo, Dan, Eve and Finn optional.
+describe('who can’t come', () => {
+  const OPTIONAL: JobDraft = {
+    ...DRAFT,
+    sessions: [
+      DRAFT.sessions[0]!,
+      { ...DRAFT.sessions[1]!, people: ['Ben'], optional: ['Cleo', 'Dan', 'Eve', 'Finn'] },
+    ],
+  };
+  const names = nameBookOf(OPTIONAL);
+  const optionalRequest = (): SolveRequest => {
+    const built = buildSolveRequest(OPTIONAL);
+    if (!built.ok) throw new Error('the fixture draft should build');
+    return built.request;
+  };
+  /** Physics leaving out the people keyed in `absent`; Maths, `mathsAbsent`. */
+  const leaving = (absent: string[], mathsAbsent: string[] = []): Solution => {
+    const it = solution();
+    return {
+      ...it,
+      assignments: it.assignments.map((assignment) => {
+        const out = assignment.session_id === 's2' ? absent : mathsAbsent;
+        return out.length === 0 ? assignment : { ...assignment, absent: out };
+      }),
+    };
+  };
+
+  it('counts who comes, and names who can’t, on the session’s row', () => {
+    // p1 Ana, p2 Ben, p3 Cleo, p4 Dan, p5 Eve, p6 Finn.
+    const physics = timetableOf(leaving(['p3', 'p5']), optionalRequest(), names)[1]!;
+    expect(physics).toMatchObject({ name: 'Physics', people: 3, absent: ['Cleo', 'Eve'] });
+    const everyone = timetableOf(leaving([]), optionalRequest(), names)[1]!;
+    expect(everyone.people).toBe(5);
+    expect(everyone).not.toHaveProperty('absent');
+  });
+
+  it('says nothing when everyone invited comes', () => {
+    expect(absenceReading(leaving([]), optionalRequest(), names)).toBeNull();
+  });
+
+  it('names who can’t come to the one session missing anyone', () => {
+    expect(absenceReading(leaving(['p3']), optionalRequest(), names)).toBe(
+      'Cleo can’t come to Physics.',
+    );
+    expect(absenceReading(leaving(['p3', 'p4', 'p5']), optionalRequest(), names)).toBe(
+      'Cleo, Dan and Eve can’t come to Physics.',
+    );
+    expect(absenceReading(leaving(['p3', 'p4', 'p5', 'p6']), optionalRequest(), names)).toBe(
+      '4 people can’t come to Physics.',
+    );
+  });
+
+  it('says which session loses the most, when several are missing someone', () => {
+    const maths: JobDraft = {
+      ...OPTIONAL,
+      sessions: [{ ...OPTIONAL.sessions[0]!, optional: ['Cleo'] }, OPTIONAL.sessions[1]!],
+    };
+    const built = buildSolveRequest(maths);
+    if (!built.ok) throw new Error('the fixture draft should build');
+    expect(absenceReading(leaving(['p4', 'p5'], ['p3']), built.request, nameBookOf(maths))).toBe(
+      'Physics loses the most people: Dan and Eve can’t come. 2 sessions are missing someone.',
+    );
   });
 });
 
