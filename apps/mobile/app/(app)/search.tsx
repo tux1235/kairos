@@ -68,6 +68,9 @@ export default function SearchScreen() {
   // See the board: which occurrence of a repeating event the draft was opened on (FR-5).
   const [occurrenceStart, setOccurrenceStart] = useState<number | null>(null);
   const opened = draft === null ? null : { draft, occurrenceStartMs: occurrenceStart };
+  // #327: a calendar Kairos may only read opens its events as a record. Only one it knows to be
+  // read-only: an event whose calendar has not replicated yet stays editable, as before.
+  const readOnly = store.calendars.find((it) => it.id === draft?.calendarId)?.writable === false;
   // See the board: the draft as it opened, and the event's tasks beside it until Save (#467).
   const [openedDraft, setOpenedDraft] = useState<EventDraft | null>(null);
   const eventTasks = useEventTaskEditor();
@@ -129,7 +132,7 @@ export default function SearchScreen() {
         draft={draft}
         onChange={setDraft}
         onSave={saveDraft}
-        onDismiss={closeEditor}
+        onDismiss={readOnly ? closeRecord : closeEditor}
         onDelete={draft?.id == null ? undefined : deleteDraft}
         saveScopes={scopes?.save}
         deleteScopes={scopes?.remove}
@@ -149,9 +152,7 @@ export default function SearchScreen() {
         }
         // And its name, for the same calendars: a feed's event read `Default` without it.
         calendarName={store.calendars.find((it) => it.id === draft?.calendarId)?.name}
-        // #327: a calendar Kairos may only read opens its events as a record. Only one it knows to
-        // be read-only: an event whose calendar has not replicated yet stays editable, as before.
-        readOnly={store.calendars.find((it) => it.id === draft?.calendarId)?.writable === false}
+        readOnly={readOnly}
         // #236: only the writable ones. A mirrored calendar the provider lets us read would
         // refuse the event at its end, and offering it would take the choice and lose the write.
         calendars={writableCalendars}
@@ -203,6 +204,15 @@ export default function SearchScreen() {
     // Before the delete, while the tasks can still be read from the event (ADR-022).
     eventTasks.release(opened, scope);
     applyPlan(store, planDelete(opened, scope, store.find));
+    closeEditor();
+  }
+
+  /**
+   * A record closing (#544): an event Kairos can only read has no Save, and its tasks are the one
+   * thing on it to keep, so closing it writes them. Only the tasks: the event is never written.
+   */
+  function closeRecord() {
+    if (opened !== null) eventTasks.save(opened, 'all', null, null);
     closeEditor();
   }
 

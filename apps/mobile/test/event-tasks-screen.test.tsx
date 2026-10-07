@@ -15,8 +15,22 @@ import SearchScreen from '../app/(app)/search';
 import TasksScreen from '../app/(app)/tasks';
 import { EVENTS_KEY } from '../src/event-storage';
 import { TASKS_KEY } from '../src/local-tasks';
+import type { Calendar } from '../src/calendar-store';
 import { renderScreen, renderScreenReady } from './screen';
 import { resetNavigation } from './expo-router';
+
+/** The calendars the store reports, where a test has a read-only one; else the device's own. */
+const accountCalendars = vi.hoisted(() => ({ current: null as Calendar[] | null }));
+
+vi.mock('../src/calendar-events', async () => {
+  const { useLocalCalendarEvents } = await import('../src/local-calendar-events');
+  return {
+    useCalendarEvents: () => {
+      const local = useLocalCalendarEvents();
+      return { ...local, calendars: accountCalendars.current ?? local.calendars };
+    },
+  };
+});
 
 /** 11:00 on Saturday 3 October 2026 in Europe/Zagreb, the harness's home zone. */
 const NOW = Date.parse('2026-10-03T09:00:00.000Z');
@@ -53,6 +67,7 @@ beforeEach(async () => {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(NOW);
   resetNavigation();
+  accountCalendars.current = null;
   await AsyncStorage.setItem(EVENTS_KEY, JSON.stringify([lab]));
 });
 
@@ -113,6 +128,54 @@ describe('a task added in the event editor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     await vi.waitFor(async () => expect(await storedTasks()).toMatchObject([{ done: true }]));
+  });
+});
+
+// #544: an event in a calendar Kairos can only read stays a record, but its tasks are the
+// owner's own. The record has no Save, so closing it is what keeps them.
+describe('a task added to an event Kairos can only read', () => {
+  beforeEach(async () => {
+    accountCalendars.current = [
+      { id: 'timetable', name: 'Timetable', colour: '#8B5CF6', visible: true, writable: false },
+    ] as Calendar[];
+    await AsyncStorage.setItem(EVENTS_KEY, JSON.stringify([{ ...lab, calendarId: 'timetable' }]));
+  });
+
+  it('is kept when the record closes, from search', async () => {
+    await openLab();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    addTask('Bring lab coat');
+
+    // The record's own Close, drawn last: search and the sheet's scrim read Close too.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1)!);
+
+    await vi.waitFor(async () =>
+      expect(await storedTasks()).toMatchObject([
+        { title: 'Bring lab coat', eventId: 'local-1', occurrenceStartMs: TUE_1400 },
+      ]),
+    );
+  });
+
+  it('is kept when the record closes, from the board', async () => {
+    // Friday 2 October, 14:00: in the week the board opens on.
+    const FRI_1400 = Date.UTC(2026, 9, 2, 12);
+    await AsyncStorage.setItem(
+      EVENTS_KEY,
+      JSON.stringify([
+        { ...lab, calendarId: 'timetable', startMs: FRI_1400, endMs: FRI_1400 + 7_200_000 },
+      ]),
+    );
+    await renderScreenReady(<CalendarScreen />, 1280);
+    fireEvent.click(screen.getByRole('button', { name: /^Chemistry lab/ }));
+    addTask('Bring lab coat');
+    // The record's own Close, drawn last: the sheet's scrim reads Close too.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Close' }).at(-1)!);
+
+    await vi.waitFor(async () =>
+      expect(await storedTasks()).toMatchObject([
+        { title: 'Bring lab coat', eventId: 'local-1', occurrenceStartMs: FRI_1400 },
+      ]),
+    );
   });
 });
 

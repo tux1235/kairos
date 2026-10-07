@@ -176,7 +176,9 @@ describe('on an account’s calendar', () => {
     expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Colour, / })).toBeNull();
     expect(
-      screen.getByText("Kairos can only read Holidays, so this event can't be changed here."),
+      screen.getByText(
+        "Kairos can only read Holidays, so this event can't be changed here. Tasks you add stay in Kairos.",
+      ),
     ).toBeTruthy();
     // The dot leads the calendar's line, beside its name rather than inside it.
     const drawn = Array.from(

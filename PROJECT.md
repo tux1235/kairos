@@ -111,7 +111,7 @@ task rows, tags as stamps, Delete at the foot; every behaviour kept). **5. Tasks
 with the open count, heavy day heads, overdue in red, event tasks with their event's ink; every
 tab's page frame now has the masthead). **6. The rest: done** (choice lists as hairline sets,
 overlay chips as pills, Search and the Schedule and Settings heads in the Tasks style; pink kept
-to today and now). **The finish review's fixes: done** (the editor's foot and title, week titles, the month's list ordered by time with an event's tasks as its count, the grain re-sampled, task rows, the year's ring and one pink month, Settings' single rule). **7. `DESIGN.md`: done**, rewritten from the build; the colour picker's swatches now print in their ink. The New button reads just `New` (owner, 2026-10-06: no example sentence). **The owner's list after using it (2026-10-07), one PR each:** **#529 done** (the numeral's line box, which cut its tops on native; a solid near-black night stock with no grain; a rule between days on 3 days and Week; events as one calm flat tint, no halftone; month dots keep their ink on past days). **#531 done** (owner's option 1: a task due at a time sits on the grid at that time, the square alone where it lands on an event; date-only tasks get one line a day in the band, with `+N` and `Less`). **#533 done** (Text Size: the board's day names, dates and hour readings stop at 1.4×, the now pill and the year's dates at 1.2×, and their boxes grow by the same capped scale, so no date is cut to `1…`; events and tasks still scale in full; needs a 200% Text Size check on the device pass). **#535 done** (the Tasks tab's Done head ends in `Clear`; a sheet naming the count deletes every done task through the store, so the deletes sync). **#538 done** (the Schedule tab is five steps, When, Sessions, Rooms, Rules and Check, under a step rule whose bars are tabs. Back and Next sit in the footer. A failed check opens the first step with something to fix, and Check recaps the job over People). **Task groups wait on Dev B (#537, blocked):** they need a `task_group` table and `task.group_id`, a migration that needs all three signatures. **Next: task groups (#537)**: Dev B's migration and all three signatures, then the Tasks tab's groups. **Then the device pass**, on new iOS and Android builds that include the groups (owner, 2026-10-07: the pass waits for them). Check native title and field heights, the numeral, black stock, event blocks, and 200% Text Size. Then #507 closes. The owner is away:
+to today and now). **The finish review's fixes: done** (the editor's foot and title, week titles, the month's list ordered by time with an event's tasks as its count, the grain re-sampled, task rows, the year's ring and one pink month, Settings' single rule). **7. `DESIGN.md`: done**, rewritten from the build; the colour picker's swatches now print in their ink. The New button reads just `New` (owner, 2026-10-06: no example sentence). **The owner's list after using it (2026-10-07), one PR each:** **#529 done** (the numeral's line box, which cut its tops on native; a solid near-black night stock with no grain; a rule between days on 3 days and Week; events as one calm flat tint, no halftone; month dots keep their ink on past days). **#531 done** (owner's option 1: a task due at a time sits on the grid at that time, the square alone where it lands on an event; date-only tasks get one line a day in the band, with `+N` and `Less`). **#533 done** (Text Size: the board's day names, dates and hour readings stop at 1.4×, the now pill and the year's dates at 1.2×, and their boxes grow by the same capped scale, so no date is cut to `1…`; events and tasks still scale in full; needs a 200% Text Size check on the device pass). **#535 done** (the Tasks tab's Done head ends in `Clear`; a sheet naming the count deletes every done task through the store, so the deletes sync). **#538 done** (the Schedule tab is five steps, When, Sessions, Rooms, Rules and Check, under a step rule whose bars are tabs. Back and Next sit in the footer. A failed check opens the first step with something to fix, and Check recaps the job over People). **Task groups (#537): all three have signed** (Dev A 2026-10-07). Deleting a group keeps its tasks; they fall back to their date groups (owner). **Next:** Dev B's `task_group` migration and sync rules, then the Tasks tab's groups. **Then the device pass**, on new iOS and Android builds that include the groups (owner, 2026-10-07: the pass waits for them). Check native title and field heights, the numeral, black stock, event blocks, and 200% Text Size. Then #507 closes. The owner is away:
 open choices take the recommended option and are listed on #507. Comps and their HTML are in
 `.impeccable/mocks/overprint/` (gitignored: also in the
 gallery). Colours nudged for AA are listed in ADR-024.
@@ -128,8 +128,9 @@ mark reads as a `0` (`0 Gimnazija`), and the chips show on the year, which draws
 test feed is a secret gist (`tux1235/8b1c9019…`, `gimnazija.ics`; its lessons repeat weekly from
 Sep 7). Done 2026-10-04: **#491**, tab labels and `MIN_TARGET`, and **#497**, an event's tasks
 marked on a one-line block (found on the iPhone: a 30-minute event at a larger text size drew
-them nowhere; `DESIGN.md` Tasks); with #470 they **await the next iOS build**. From #467, not built: tasks on a read-only
-event's record sheet; the empty Tasks tab is unseen on a device.
+them nowhere; `DESIGN.md` Tasks); with #470 they **await the next iOS build**. **#544 done** (owner, 2026-10-07:
+yes, tasks only): a read-only event's record carries its tasks, kept when it closes. The empty
+Tasks tab is unseen on a device.
 
 1. **#468, the account-free availability grid** (D-2, the exit's first half: under 60 s on a
    phone, timed). **Built against #457's proposed contract** (shaped through Impeccable;
@@ -143,10 +144,11 @@ event's record sheet; the empty Tasks tab is unseen on a device.
    collecting responses in the Schedule tab: `GET …/availability-responses` and, from Kairos
    users who share instead (#458, merged), `GET …/free-busy`'s intervals; offering a signed-in
    user "share my calendar instead" is **#525** (filed; needs sign-in on the `web` domain,
-   whose Supabase redirect URL is the first decision there). #383 (preferred times) follows from the same
+   whose Supabase redirect URL is decided: the `web` domain's link route, owner 2026-10-07). #383 (preferred times) follows from the same
    responses, and **#489** (optional people and who can't come, #463's client side) after #463.
-   **#469 is blocked on a decision** (on #469): a job is solved once, so where do responses go?
-   Recommended: draft, re-solvable jobs, a contract change all three sign, with Dev B's migration.
+   **#469 is decided** (owner, 2026-10-07): **draft, re-solvable jobs**. A solved job stays
+   editable, responses update its people's busy time, and it is solved again. Dev B proposes
+   the contract and migration on #469, then all three sign. #469, #383 and #525 wait on that.
 2. **#365, publishing: done** (closed 2026-10-05; `DESIGN.md` "Publishing"). The live check
    passed end to end on Railway: Google moved the republished sessions without duplicates, and
    the withdrawn link answers 404. **#503 is merged** (Dev B): `GET /v1/published-schedules`
@@ -164,7 +166,11 @@ event's record sheet; the empty Tasks tab is unseen on a device.
    shorten an expiry and see it go; #458: user B shares through A's link, B's Tuesday 10:00
    event shows as busy and nothing else, B revokes). Responses are read by the owner;
    turning them into `Participant.busy` is core's `aggregateAvailability`, called by #469.
-2. **#459** (invitation
+2. **Two owner decisions to act on (2026-10-07):** #537's `task_group` migration (all three
+   signed; delete keeps the tasks) with its sync rules, and **#469's proposal** for draft,
+   re-solvable jobs (contract and migration, for all three to sign). Also add #525's redirect,
+   the `web` domain's `/availability/*`, to Supabase's allowed URLs.
+3. **#459** (invitation
    emails; picks the email provider), #460 (notifying subscribers; decide "subscriber") and
    **#486** (replying to an invitation; the radar's invitee fixes wait on it). Dev B agreed
    #466's split and signed #463's `1.3.0` (2026-10-06).
