@@ -714,9 +714,17 @@ ends in a `danger`-outlined close.
 
 ### Scheduling (#362, #364, #365) and availability (#468)
 
-**The Schedule tab.** RuleList, RoomSheet, SessionSheet and CoverSheet are choice lists and
-fields on hairlines, with the zero row under a 2dp key rod. A rule's priority reads as a word
-beside it.
+**The Schedule tab** (`app/(app)/schedule/index.tsx`). Five steps, one at a time: When,
+Sessions, Rooms, Rules, Check (#538). A step rule sits under the masthead's rod and outside the
+scroll. Each step is a 3dp bar over its name, set at the tab bar's 11.5/700 and capped at 1.2×.
+Bars are key ink up to the current step and hairline after it. A step with something to fix is
+`danger`, and its spoken name says the count. Each bar is a tab with a target at least 44dp tall.
+The footer is closed by the 2dp rod. It holds a plain `Back` and a primary `Next: Rooms`. On
+Check it holds Check the job, with the last check's sentence above the row. Check recaps the
+steps as a LinkList over the People roster.
+
+RuleList, RoomSheet, SessionSheet and CoverSheet are choice lists and fields on hairlines, with
+the zero row under a 2dp key rod. A rule's priority reads as a word beside it.
 
 **JobProgress** (`schedule/JobProgress.tsx`). One sentence over a hairline track, with a 2dp key
 ink line growing across it as the time budget is used. Not a filled bar.
