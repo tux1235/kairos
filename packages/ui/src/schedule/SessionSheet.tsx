@@ -21,6 +21,8 @@ export interface SessionSheetValue {
   roomKind: string;
   /** The pasted list, one name per line. */
   people: string;
+  /** Who is invited but need not come (#489), pasted the same way. */
+  optional: string;
   /** The one day, and the hours on it, the session must fall inside. `null` is anywhere. */
   window: { day: CivilDate; from: TimeOfDay; to: TimeOfDay } | null;
 }
@@ -33,6 +35,8 @@ export interface SessionSheetProps {
   onChange: (value: SessionSheetValue) => void;
   /** How many people `value.people` names, as the screen reads the paste. */
   peopleCount: number;
+  /** How many `value.optional` names who aren't already among the people. */
+  optionalCount: number;
   /** The day a window starts on when it is first turned on: the job's first day. */
   firstDay: CivilDate;
   onSave: () => void;
@@ -60,6 +64,11 @@ const PICKER_NAME: Record<Picker, string> = {
  * name per line, the way a spreadsheet column pastes, and the count under it says how many people
  * that read as — the check that the paste landed whole.
  *
+ * **Who may come is a second paste (#489, ADR-027)**, under the first: people invited who need not
+ * come, whom the schedule may leave out when it can't fit everyone. A session can have nobody
+ * required and everyone optional, the evening for thirty. A name in both lists is required, so the
+ * count under this one leaves it out.
+ *
  * **The window is one day and the hours on it.** It is the constraint a coordinator states ("Maths
  * on Monday morning"); a window across days is the job's own dates. Its wheels open on the docked
  * plane, as the event editor's do.
@@ -70,6 +79,7 @@ export function SessionSheet({
   value,
   onChange,
   peopleCount,
+  optionalCount,
   firstDay,
   onSave,
   onDelete,
@@ -193,7 +203,7 @@ export function SessionSheet({
         </>
       )}
       <View style={styles.people}>
-        <Field label="People" last>
+        <Field label="People">
           <View style={styles.paste}>
             <TextField
               label="People, one name per line"
@@ -206,6 +216,23 @@ export function SessionSheet({
             <Text variant="caption" tone="muted" numeric>
               {peopleCount === 1 ? '1 person' : `${peopleCount} people`}
             </Text>
+          </View>
+        </Field>
+        <Field label="Optional" last>
+          <View style={styles.paste}>
+            <TextField
+              label="Optional people, one name per line"
+              kind="names"
+              multiline
+              value={value.optional}
+              onChange={(optional) => onChange({ ...value, optional })}
+              placeholder={'Invited, but it goes ahead without them'}
+            />
+            {optionalCount === 0 ? null : (
+              <Text variant="caption" tone="muted" numeric>
+                {`${optionalCount} optional`}
+              </Text>
+            )}
           </View>
         </Field>
       </View>

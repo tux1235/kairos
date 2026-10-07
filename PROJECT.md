@@ -145,7 +145,8 @@ Tasks tab is unseen on a device.
    users who share instead (#458, merged), `GET …/free-busy`'s intervals; offering a signed-in
    user "share my calendar instead" is **#525** (filed; needs sign-in on the `web` domain,
    whose Supabase redirect URL is decided: the `web` domain's link route, owner 2026-10-07). #383 (preferred times) follows from the same
-   responses, and **#489** (optional people and who can't come, #463's client side) after #463.
+   responses, and **#489 is built** (optional people and who can't come: a second paste per session,
+   `Assignment.absent` on the result; no objective picker, per ADR-027 §4).
    **#469 is decided** (owner, 2026-10-07): **draft, re-solvable jobs**. A solved job stays
    editable, responses update its people's busy time, and it is solved again. Dev B proposes
    the contract and migration on #469, then all three sign. #469, #383 and #525 wait on that.
@@ -189,8 +190,8 @@ Tasks tab is unseen on a device.
    out only when no schedule has everybody — phase one assumes full attendance, and the absence
    count outweighs every declared soft rule. `/validate` refuses an unknown invitee and anyone
    both required and optional. Limits in ADR-027: a room must seat everyone invited, and soft
-   rules read required sessions only. **No Kairos request sends `optional_participants` until
-   Dev A's #489**, so nothing in the app changes yet; #489 is unblocked by this.
+   rules read required sessions only. The Schedule tab sends `optional_participants` and
+   reads `absent` since Dev A's #489.
 3. **Waiting on others:** confirm #464's reading of "recovery needs" (a rest after N minutes
    of continuous busy time). Merged this phase: #462 (#457 can validate a bitmap with
    `decodeSlotBitmap`; Dev A's grid should offer slots by core's `isSlotOffered`), #464 (true

@@ -21,8 +21,13 @@ export interface TimetableSession {
   /** UTC instant, milliseconds, exclusive. */
   endMs: number;
   room?: string;
-  /** How many sit it. */
+  /** How many come. */
   people: number;
+  /**
+   * Who is invited but can't come (#489), already worded: `Dan`, `Dan and Eve`, `4 people`. It is
+   * drawn as its own line on the row, so it is read rather than counted.
+   */
+  absent?: string;
 }
 
 export interface SessionTimetableProps {
@@ -173,7 +178,12 @@ export function SessionTimetable({
                 <View
                   key={session.id}
                   accessible
-                  accessibilityLabel={[session.name, time, detail].join(', ')}
+                  accessibilityLabel={[
+                    session.name,
+                    time,
+                    detail,
+                    ...(session.absent === undefined ? [] : [`${session.absent} can’t come`]),
+                  ].join(', ')}
                   style={[styles.row, { borderBottomColor: colour.border }]}
                 >
                   <View style={styles.text}>
@@ -181,6 +191,10 @@ export function SessionTimetable({
                     <Text variant="caption" tone="muted">
                       {detail}
                     </Text>
+                    {/* In ink, under the muted line: the one thing on the row to act on. */}
+                    {session.absent === undefined ? null : (
+                      <Text variant="caption">{`${session.absent} can’t come`}</Text>
+                    )}
                   </View>
                   <Text variant="body" numeric style={styles.time}>
                     {time}

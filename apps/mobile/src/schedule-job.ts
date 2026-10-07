@@ -50,6 +50,11 @@ export interface SessionDraft {
   durationMin: number;
   /** Who takes it, as `parseNames` read the paste. */
   people: string[];
+  /**
+   * Who is invited but need not come (#489, ADR-027), read the same way. Someone also in `people`
+   * is required: that list wins, and the request names them once.
+   */
+  optional?: string[];
   /** Matched against a room's `kind`. Blank means the session needs no room. */
   roomKind?: string;
   /** Naive local date-times (`YYYY-MM-DDTHH:mm`) in the job's zone. */
@@ -140,7 +145,7 @@ export function rosterOf(draft: JobDraft): RosterEntry[] {
   const byPerson = new Map<string, RosterEntry>();
   for (const session of draft.sessions) {
     const counted = new Set<string>();
-    for (const name of session.people) {
+    for (const name of [...session.people, ...(session.optional ?? [])]) {
       const person = personOf(name);
       if (counted.has(person)) continue;
       counted.add(person);
@@ -345,6 +350,11 @@ export function buildSolveRequest(draft: JobDraft): BuildResult {
       // keep apart from each other.
       participants: [...new Set(draftSession.people.map((name) => keyOf.get(personOf(name))!))],
     };
+    const required = new Set(session.participants);
+    const optional = [
+      ...new Set((draftSession.optional ?? []).map((name) => keyOf.get(personOf(name))!)),
+    ].filter((key) => !required.has(key));
+    if (optional.length > 0) session.optional_participants = optional;
     const roomKind = draftSession.roomKind?.trim();
     if (roomKind) session.resource_class = roomKind;
     if (draftSession.window !== undefined) {
@@ -397,8 +407,9 @@ export function buildSolveRequest(draft: JobDraft): BuildResult {
       })),
       ...(hard.length > 0 && { hard }),
       ...(soft.length > 0 && { soft }),
-      // The solver reads `objective` but does not act on it yet (Dev C's follow-up to #320), so
-      // the wizard offers no choice that would change nothing.
+      // No choice is offered (#489): attendance outranks every Try-to rule under all three
+      // objectives (ADR-027), so `max_attendance` would only drop `balanced`'s levelling of each
+      // person's busiest day, which nobody asked to lose.
       objective: 'balanced',
     },
   };

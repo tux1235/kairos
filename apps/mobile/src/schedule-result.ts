@@ -226,8 +226,10 @@ export interface TimetableEntry {
   endMs: number;
   /** The room's name, when the session was given one. */
   room?: string;
-  /** How many sit it. */
+  /** How many come: everyone required, and everyone invited the schedule doesn't leave out. */
   people: number;
+  /** Who is invited but can't come (#489, `Assignment.absent`), by name. Absent when nobody. */
+  absent?: string[];
 }
 
 export function timetableOf(
@@ -240,16 +242,58 @@ export function timetableOf(
     .map((assignment): TimetableEntry => {
       const room =
         assignment.resource_id === undefined ? undefined : names.rooms[assignment.resource_id];
+      const session = sessions.get(assignment.session_id);
+      const absent = (assignment.absent ?? []).map((id) => names.people[id] ?? 'One person');
       return {
         id: assignment.session_id,
         name: names.sessions[assignment.session_id] ?? 'Untitled session',
         startMs: Date.parse(assignment.start),
         endMs: Date.parse(assignment.end),
         ...(room !== undefined && { room }),
-        people: sessions.get(assignment.session_id)?.participants.length ?? 0,
+        people:
+          (session?.participants.length ?? 0) +
+          (session?.optional_participants?.length ?? 0) -
+          absent.length,
+        ...(absent.length > 0 && { absent }),
       };
     })
     .sort((a, b) => a.startMs - b.startMs || a.name.localeCompare(b.name));
+}
+
+/**
+ * Who can't come, as a sentence's subject: up to three by name, then a count, so a row and a
+ * sentence stay one line's worth however many an evening for thirty leaves out.
+ */
+export function whoLabel(names: readonly string[]): string {
+  if (names.length > 3) return `${names.length} people`;
+  if (names.length < 2) return names[0] ?? '';
+  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
+
+/**
+ * Who the schedule leaves out (#489, ADR-027), for How it went: `null` when everyone invited
+ * comes. One session missing anyone is named with who; several, the one that loses the most,
+ * worked out from `Assignment.absent` rather than from the solver's English, which keys people.
+ * A tie goes to the earlier session, as the timetable lists them.
+ */
+export function absenceReading(
+  solution: Solution,
+  request: SolveRequest,
+  names: NameBook,
+): string | null {
+  const missing = timetableOf(solution, request, names).filter((entry) => entry.absent);
+  const most = missing.reduce<TimetableEntry | undefined>(
+    (best, entry) =>
+      best === undefined || entry.absent!.length > best.absent!.length ? entry : best,
+    undefined,
+  );
+  if (most === undefined) return null;
+  const who = whoLabel(most.absent!);
+  if (missing.length === 1) return `${who} can’t come to ${most.name}.`;
+  return (
+    `${most.name} loses the most people: ${who} can’t come. ` +
+    `${missing.length} sessions are missing someone.`
+  );
 }
 
 /** The days the schedule runs over, in the job's zone. Days are counted whole, first to last. */

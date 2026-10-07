@@ -103,6 +103,37 @@ describe('buildSolveRequest', () => {
     expect(request.sessions[1]!.participants).toEqual([]);
   });
 
+  // #489 (#463, ADR-027): people invited who need not come.
+  describe('optional people', () => {
+    it('sends them as optional_participants, never also as participants', () => {
+      const draft = smallJob();
+      draft.sessions[0] = { ...draft.sessions[0]!, people: ['Ana'], optional: ['Cleo', 'ana'] };
+      const request = built(draft);
+      expect(acceptedBySchema(request), JSON.stringify(acceptedBySchema.errors)).toBe(true);
+      // Named in both lists, Ana is required: the optional list keeps only Cleo.
+      expect(request.sessions[0]!.participants).toEqual(['p1']);
+      expect(request.sessions[0]!.optional_participants).toEqual(['p2']);
+      expect(request.participants.map((participant) => participant.id)).toEqual(['p1', 'p2', 'p3']);
+    });
+
+    it('sends a session with nobody required, everyone optional', () => {
+      const draft = smallJob();
+      draft.sessions[1] = { ...draft.sessions[1]!, people: [], optional: ['Ben', 'Cleo'] };
+      const request = built(draft);
+      expect(acceptedBySchema(request)).toBe(true);
+      expect(request.sessions[1]!.participants).toEqual([]);
+      expect(request.sessions[1]!.optional_participants).toEqual(['p2', 'p3']);
+    });
+
+    it('leaves the key out when nobody in a session is optional', () => {
+      const draft = smallJob();
+      draft.sessions[0] = { ...draft.sessions[0]!, optional: ['Ben'] };
+      const request = built(draft);
+      expect(request.sessions[0]!).not.toHaveProperty('optional_participants');
+      expect(request.sessions[1]!).not.toHaveProperty('optional_participants');
+    });
+  });
+
   describe('the horizon', () => {
     it('runs from midnight of the first day to midnight after the last, in the job’s zone', () => {
       const request = built(smallJob({ timeZone: 'America/New_York' }));
@@ -560,6 +591,17 @@ describe('rosterOf', () => {
     const draft = smallJob();
     draft.sessions[1] = { ...draft.sessions[1]!, people: ['Anna'] };
     expect(rosterOf(draft).map((person) => person.name)).toEqual(['Ana', 'Ben', 'Anna']);
+  });
+
+  it('counts a session someone is only invited to (#489)', () => {
+    const draft = smallJob();
+    draft.sessions[1] = { ...draft.sessions[1]!, optional: ['Dan', 'Ana'] };
+    expect(rosterOf(draft)).toEqual([
+      { key: 'p1', name: 'Ana', sessions: 2 },
+      { key: 'p2', name: 'Ben', sessions: 2 },
+      { key: 'p3', name: 'Cleo', sessions: 1 },
+      { key: 'p4', name: 'Dan', sessions: 1 },
+    ]);
   });
 
   it('gives the same keys the request carries', () => {
