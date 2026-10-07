@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '../components/Text';
 import { useColour, useTheme } from '../theme';
-import { blend, inkFor, inks, radius, spacing, typography } from '../tokens';
+import { blend, inkFor, radius, spacing, typography } from '../tokens';
 import { isoWeekNumber, mondayIndex } from './month-grid';
 import { OverlayMark } from './OverlayMark';
 import { overlayDayLabel, overlayDayTitle } from './overlays';
@@ -307,7 +307,7 @@ interface DotCellProps {
   day: MonthDayCell;
   isToday: boolean;
   isSelected: boolean;
-  /** A day before today: printed in grey, its dots too. */
+  /** A day before today: printed in grey, its dots dimmed. */
   isPast: boolean;
   /** An open task on it was due before today. */
   overdue: boolean;
@@ -323,7 +323,7 @@ const MAX_DOTS = 5;
  * still to do (red when it is late), and an overlay's day as a short bar along the bottom.
  *
  * Today's date is pink inside a pink ring; the selected day is printed solid in key ink. A day
- * outside the month or already past is grey, dots and all. Every state is also in the cell's
+ * outside the month or already past is grey, its dots dimmed. Every state is also in the cell's
  * name (NFR-6), and the whole cell is the target.
  */
 function DotCell({ day, isToday, isSelected, isPast, overdue, onPress }: DotCellProps) {
@@ -385,8 +385,10 @@ function DotCell({ day, isToday, isSelected, isPast, overdue, onPress }: DotCell
               styles.dot,
               index > 0 && styles.dotOverlap,
               {
-                backgroundColor: grey ? inks[scheme].graphite : inkFor(event.colour, scheme),
-                opacity: grey ? 0.5 : 1,
+                // A day gone by keeps its inks, only dimmed (#529): graphite on every past day
+                // read as a month with no colour in it.
+                backgroundColor: inkFor(event.colour, scheme),
+                opacity: grey ? 0.45 : 1,
                 mixBlendMode: blend[scheme],
               },
             ]}

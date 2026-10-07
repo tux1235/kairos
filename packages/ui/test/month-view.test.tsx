@@ -7,6 +7,7 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it } from 'vitest';
 import { day, renderBoard, rgb } from './board';
+import { inks } from '../src/tokens';
 import { MonthView } from '../src/calendar/MonthView';
 import { buildMonthGrid } from '../src/calendar/month-grid';
 import type { GridEvent } from '../src/calendar/month-grid';
@@ -115,6 +116,23 @@ describe('MonthView', () => {
     expect(cell.querySelectorAll('[data-testid="cell-dot"]')).toHaveLength(5);
     // The count itself stays truthful even though only five are printed.
     expect(cell.getAttribute('aria-label')).toBe('2026-09-17, 40 events');
+  });
+
+  it('keeps a past day’s dots in their calendar’s ink, only dimmed (#529)', () => {
+    // Graphite dots on every day gone by read as a month without colour (owner, 2026-10-07).
+    const lab: GridEvent = {
+      id: 'lab',
+      title: 'Chemistry lab',
+      startMs: Date.parse('2026-09-08T12:00:00.000Z'),
+      endMs: Date.parse('2026-09-08T13:30:00.000Z'),
+      allDay: false,
+      colour: '#15803D',
+    };
+    const { container } = renderBoard(<MonthView grid={grid([lab])} todayKey="2026-09-15" />);
+    const dot = cellFor(container, '2026-09-08').querySelector('[data-testid="cell-dot"]');
+
+    expect(getComputedStyle(dot as HTMLElement).backgroundColor).toBe(rgb(inks.light.green));
+    expect(Number(getComputedStyle(dot as HTMLElement).opacity)).toBeLessThan(1);
   });
 });
 
