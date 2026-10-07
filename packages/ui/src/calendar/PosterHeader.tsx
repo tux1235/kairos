@@ -74,6 +74,7 @@ export function PosterHeader({
           aria-hidden
           numeric
           numberOfLines={1}
+          allowFontScaling={false}
           style={[
             styles.figure,
             styles.registration,
@@ -86,7 +87,12 @@ export function PosterHeader({
         >
           {numeral}
         </Text>
-        <Text numeric numberOfLines={1} style={[styles.figure, { color: colour.accent }]}>
+        <Text
+          numeric
+          numberOfLines={1}
+          allowFontScaling={false}
+          style={[styles.figure, { color: colour.accent }]}
+        >
           {numeral}
         </Text>
       </Pressable>
@@ -113,7 +119,23 @@ const styles = StyleSheet.create({
   },
   numeral: { flexShrink: 0 },
   // The comps' poster numeral: 84dp, the heaviest cut at its largest optical size, set tight.
-  figure: { fontSize: 84, lineHeight: 72, fontWeight: '800', letterSpacing: -5 },
+  //
+  // Its line box is the face's own (ascent 0.93 + descent 0.27 = 1.2em), not the comp's 72:
+  // a native line shorter than the face takes the difference from the top, which cut the tops
+  // of the figures on the phone (#529). The negative margins are what is empty in that box above
+  // the figures and below their baseline, so it sits as tight as the comp on every platform.
+  //
+  // It does not follow Text Size: at 84dp it is already poster size, a larger setting would push
+  // it off the screen, and the day it names is said again in the weekday and meta beside it,
+  // which do scale (NFR-6), and in its accessible name.
+  figure: {
+    fontSize: 84,
+    lineHeight: 101,
+    marginTop: -16,
+    marginBottom: -18,
+    fontWeight: '800',
+    letterSpacing: -5,
+  },
   registration: { position: 'absolute', left: 2.5, top: 2 },
   meta: { flexShrink: 1, paddingBottom: spacing.xs },
   title: { lineHeight: 24 },

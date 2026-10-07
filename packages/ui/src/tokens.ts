@@ -11,8 +11,8 @@ import type { ViewStyle } from 'react-native';
  * 1. **Ink, not paint.** Every coloured thing is a plate laid on the paper and blended with it
  *    (`blend`: multiply on paper, screen on black stock). Overlaps read as overprint. They never
  *    hide what is underneath. Clashing events show through each other.
- * 2. **A calendar is a drum.** Its colour is one of the riso inks (`inks`), printed as a halftone
- *    screen with a solid edge. The ground is always the paper, and type is always the key ink
+ * 2. **A calendar is a drum.** Its colour is one of the riso inks (`inks`), printed as a flat
+ *    tint with a solid edge. The ground is always the paper, and type is always the key ink
  *    (`text`), so a calendar's colour never has to carry a reading.
  * 3. **Black is the key plate.** The strong 2dp rules, the selected pill, the primary button and
  *    the FAB are all solid key ink. Pink is the spot colour: today, now, the poster numeral and
@@ -147,27 +147,28 @@ const light: Palette = {
 
 /**
  * Black Stock: the same print pulled on black paper. Fluorescent inks over a white underbase, so
- * they are lifted a step, and the key plate turns to white.
+ * they are lifted a step, and the key plate turns to white. The stock is a solid black (owner,
+ * 2026-10-07, #529): the first pull's charcoal under a screened grain read as chalk.
  */
 const dark: Palette = {
-  background: '#151418',
-  surface: '#1E1D22',
-  surfaceMuted: '#242328',
-  border: '#2E2C33',
+  background: '#0A0A0B',
+  surface: '#151517',
+  surfaceMuted: '#1D1D20',
+  border: '#2A2A2E',
   borderStrong: '#EFECE7',
   text: '#EFECE7',
   textMuted: '#B9B4BD',
   textFaint: '#8F8A95',
-  textInverse: '#151418',
+  textInverse: '#0A0A0B',
   outline: '#726D78',
   outlineInk: '#B9B4BD',
   accent: '#FF5CC2',
   accentPressed: '#E04BAA',
-  onAccent: '#151418',
+  onAccent: '#0A0A0B',
   accentOnField: '#E0189A',
   field: '#EFECE7',
   fieldPressed: '#D5D1CB',
-  onField: '#151418',
+  onField: '#0A0A0B',
   onFieldMuted: '#5A5560',
   scrim: '#000000',
   danger: '#FF8090',
@@ -198,7 +199,7 @@ export type Blend = (typeof blend)[ColourScheme];
 /**
  * The drums: one riso ink per calendar colour, lifted for the black stock.
  *
- * These are printed as a **screen** (a halftone tint under key-ink type), never as a ground for
+ * These are printed as a **screen** (a flat tint under key-ink type), never as a ground for
  * small type and never as type themselves, so the pair that has to hold is the key ink on the
  * tinted paper. `tokens.test.ts` asserts it for every ink on both stocks.
  */
@@ -358,16 +359,4 @@ export function wash(from: string, to: string): ViewStyle {
   return Platform.OS === 'web'
     ? ({ backgroundImage: value } as unknown as ViewStyle)
     : { experimental_backgroundImage: value };
-}
-
-/**
- * A halftone screen in one ink: the dot pattern an event, a band chip or a swatch is printed with.
- * The dots sit on a 3.2dp grid, as in the comp, and the caller lays it at the comp's opacity.
- */
-export function halftone(ink: string, pitch = 3.2, dot = 0.9): ViewStyle {
-  const value = `radial-gradient(circle at 1px 1px, ${ink} ${dot}px, transparent ${dot + 0.3}px)`;
-  const size = `${pitch}px ${pitch}px`;
-  return Platform.OS === 'web'
-    ? ({ backgroundImage: value, backgroundSize: size } as unknown as ViewStyle)
-    : { experimental_backgroundImage: value, experimental_backgroundSize: size };
 }

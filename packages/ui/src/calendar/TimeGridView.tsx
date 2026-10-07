@@ -9,7 +9,7 @@ import {
 } from 'react-native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme';
-import { MIN_TARGET, blend, halftone, inkFor, inks, spacing } from '../tokens';
+import { MIN_TARGET, blend, inkFor, inks, spacing } from '../tokens';
 import type { Blend, Palette } from '../tokens';
 import { clampToColumn, hitColumn, slotStartMinute } from './time-grid-hit';
 import { clockFormat } from './clock';
@@ -63,10 +63,13 @@ const BLOCK_TRAIL = 6.5;
  */
 const CLASH_OFFSET = 0.32;
 const CLASH_MIN_WIDTH = 0.4;
-/** The screen's flat tint and its dots, as the comps lay them on each stock. */
+/**
+ * The block's tint of its ink on each stock: one solid, calm fill (owner, 2026-10-07, #529), where
+ * the comps laid a halftone that read as a pattern of lines on a phone.
+ */
 const SCREEN = {
-  light: { flat: 0.14, dots: 0.38 },
-  dark: { flat: 0.16, dots: 0.42 },
+  light: { flat: 0.3 },
+  dark: { flat: 0.32 },
 } as const;
 /** Where the working day starts when the caller does not say (FR-15 makes it a setting). */
 const WORKING_DAY_START_MINUTE = 9 * 60;
@@ -142,7 +145,7 @@ export interface TimeGridViewProps {
  *
  * The days are named over a band of what is due and what lasts all day, closed by the key
  * plate's 2dp rule. Under it the hours are hairlines and nothing else: no column rules, no
- * boxes. Each event is its calendar's ink laid as a halftone screen with a solid top edge,
+ * boxes. Each event is a flat tint of its calendar's ink with a solid top edge,
  * blended into the stock, so two that clash overprint and show through each other. An overlay's
  * lessons are rods at the trailing edge. Now is a pink line, solid across today and faint across
  * the rest, read in a pill in the gutter. Whatever has ended is printed in grey.
@@ -237,8 +240,9 @@ export function TimeGridView({
       >
         <View style={styles.gutter} />
         {hasAllDay
-          ? columns.map((column) => (
+          ? columns.map((column, index) => (
               <View key={column.key} style={styles.allDayCell}>
+                {index > 0 ? <DayRule colour={colour.border} /> : null}
                 {column.allDay.map((event) => (
                   <AllDayChip
                     key={event.id}
@@ -317,7 +321,7 @@ export function TimeGridView({
             )}
           </View>
 
-          {columns.map((column) => {
+          {columns.map((column, index) => {
             const isToday = column.key === todayKey;
             return (
               // `accessible={false}` keeps the column from collapsing into a single
@@ -360,6 +364,9 @@ export function TimeGridView({
                 }}
                 style={styles.column}
               >
+                {/* A rule between days on a board of several (owner, 2026-10-07, #529): the
+                    hours alone left a week's columns running into each other. */}
+                {index > 0 ? <DayRule colour={colour.border} /> : null}
                 {column.hours.map((row) => (
                   <View
                     key={row.offsetMinute}
@@ -459,6 +466,13 @@ export function TimeGridView({
         </View>
       </ScrollView>
     </View>
+  );
+}
+
+/** The hairline down a day's leading edge, in the grid and the band, so the days read apart. */
+function DayRule({ colour }: { colour: string }) {
+  return (
+    <View aria-hidden pointerEvents="none" style={[styles.dayRule, { backgroundColor: colour }]} />
   );
 }
 
@@ -667,8 +681,8 @@ interface EventBlockProps {
 }
 
 /**
- * An event, printed as a screen: its calendar's ink as a flat tint and a halftone over it, with
- * the ink solid along the top edge, all blended into the stock. Key-ink type on top. Two that
+ * An event, printed as a block of its calendar's ink: one flat tint, with the ink solid along the
+ * top edge, all blended into the stock. Key-ink type on top. Two that
  * clash are offset rather than shrunk side by side, so each keeps a readable width and the
  * overlap overprints.
  *
@@ -723,7 +737,6 @@ function EventBlock({
       ]}
     >
       <View aria-hidden style={[styles.screen, { backgroundColor: tint(drum, screen.flat) }]} />
-      <View aria-hidden style={[styles.screen, halftone(drum), { opacity: screen.dots }]} />
       {layout.inline ? (
         // No line beyond the title (#497): its tasks are marked at the line's end, the title
         // giving way. A narrow column has room only for the square, which still says open or done.
@@ -1086,6 +1099,7 @@ const styles = StyleSheet.create({
   nowPillText: { fontSize: 9.5, lineHeight: 12, fontWeight: '800' },
   column: { flex: 1, minWidth: 0 },
   hourLine: { position: 'absolute', left: 0, right: 0, height: 1 },
+  dayRule: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 1 },
   outsideDay: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   block: {
     position: 'absolute',
