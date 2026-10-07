@@ -26,6 +26,9 @@
  * Check is not offered beside it — the job has not changed, so it would say the same again.
  * Once the last job made has a live feed (#365), the strip says making it again starts a new one.
  *
+ * **Published** at the masthead's edge opens the list of live feeds (#542), `published.tsx`,
+ * pushed over this one: the way back to a feed once the job that made it is gone from memory.
+ *
  * **The draft lives in this screen's memory** until #360 gives jobs somewhere to be saved.
  * **The job is read in the home time zone**: there is no zone picker in Kairos to offer.
  *
@@ -571,6 +574,15 @@ export default function ScheduleScreen() {
   return (
     <SettingsPage
       title="Schedule job"
+      action={
+        <Button
+          label="Published"
+          leading="feed"
+          variant="quiet"
+          accessibilityLabel="Published feeds"
+          onPress={() => router.push('/schedule/published')}
+        />
+      }
       scrollRef={scroll}
       band={<StepRule current={step} marks={marksOnStep} onPress={go} />}
       footer={

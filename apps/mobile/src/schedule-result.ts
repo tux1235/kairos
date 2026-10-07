@@ -124,6 +124,8 @@ export interface PublishedSchedule {
   version: number;
   /** Whoever has it can read the feed; shown only to the coordinator. */
   ics_feed_token: string;
+  /** What this version called the schedule (#503); `null` when it reads "Kairos schedule". */
+  name?: string | null;
   published_at: string;
   /** When the feed was withdrawn; every version behind the token stops being served. */
   revoked_at: string | null;
@@ -163,6 +165,14 @@ export function listPublished(
   jobId: string,
 ): Promise<JobCallOutcome<PublishedSchedule[]>> {
   return callJobs(token, `/v1/schedule-jobs/${encodeURIComponent(jobId)}/published`);
+}
+
+/**
+ * `GET /v1/published-schedules` (#503): each job's live version, most recently published first.
+ * What the Published list (#542) finds again after the app has closed.
+ */
+export function listLiveFeeds(token: string): Promise<JobCallOutcome<PublishedSchedule[]>> {
+  return callJobs(token, '/v1/published-schedules');
 }
 
 /** `DELETE /v1/schedule-jobs/{id}/feed`: the link stops answering. Answered `204`, no body. */

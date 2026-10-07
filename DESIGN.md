@@ -737,6 +737,13 @@ the time grid's geometry, with the comparison in tabular figures.
 as a quiet button, and Withdraw as a `danger` outline at the foot after a sentence saying what
 withdrawing does.
 
+**The Published list** (`app/(app)/schedule/published.tsx`, #542). A quiet `Published` pill in the
+Schedule tab's masthead opens it. It is pushed over the tab, as the result is. Each live feed
+is a settings group under its name, set at 21dp heavy like the result's section heads, with
+`PublishedFeed` below it. The sentence there gives the version and when it was published. There
+are no version pills and no caption (`note={null}`), because the job isn't being made there.
+Withdrawing takes the feed off the list.
+
 **AvailabilityGrid** (`availability/AvailabilityGrid.tsx`). Busy time is a solid `borderStrong`
 plate. Free time is bare paper. The head is closed by a 2dp key rule. A shared availability link
 shows busy and free only, never titles.
