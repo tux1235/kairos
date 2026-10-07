@@ -186,6 +186,28 @@ def validate(request: object) -> dict:
                     )
                 )
 
+        # optional_participants (#463). The schema cannot compare the two keys, and somebody
+        # both required and optional for one session has no meaning the solver could pick —
+        # it would silently treat them as required and the caller would never know.
+        for participant_id in session.get("optional_participants", []):
+            if participant_id not in participants:
+                conflicts.append(
+                    _conflict(
+                        "unknown_participant",
+                        f"Session {session['id']} invites unknown participant {participant_id}",
+                        participant_id,
+                    )
+                )
+            elif participant_id in session["participants"]:
+                conflicts.append(
+                    _conflict(
+                        "schema_invalid",
+                        f"Session {session['id']} lists {participant_id} as both required and "
+                        f"optional; pick one",
+                        participant_id,
+                    )
+                )
+
         resource_class = session.get("resource_class")
         if resource_class is not None and resource_class not in resource_classes:
             conflicts.append(
@@ -211,6 +233,10 @@ def validate(request: object) -> dict:
                 )
             )
 
+    # Both limit checks read a participant's *required* sessions only. Somebody who is merely
+    # invited (#463) can always be left out, so being fully busy or over their weekly limit on
+    # optional sessions alone is not a reason to refuse the job — it is a reason to drop them,
+    # which is the solver's decision, not this function's.
     for participant in request["participants"]:
         required_minutes = max(
             (

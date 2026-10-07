@@ -44,7 +44,9 @@ comes ahead of phase work** in its stream — event identity (ADR-009) first.
 (2026-10-06, `0018` and `0019` by the owner), and the API is redeployed at `49a29ee` with
 #457's, #503's and #458's routes answering. A stream change that reads a new column goes **after** its migration. Without corepack:
 from `packages/db`, `npx tsc -p tsconfig.build.json`, then `node dist/migrate-cli.js
-status|apply` with `DATABASE_URL` set. **Contracts:** `solver.schema.json` is at `1.2.0`.
+status|apply` with `DATABASE_URL` set. **Contracts:** `solver.schema.json` is at `1.3.0` (#463). The solver service
+reads it from `packages/contracts` at run time, so **a deploy must carry both** — the version
+is pinned onto every job as `solver_version`.
 
 **Hosting (Railway, Dev A's since ADR-017).** The API runs at
 `https://kairosapi-production-2a59.up.railway.app` (one always-on instance, sync loop and job
@@ -83,7 +85,7 @@ and **not yet installed**. They carry `react-native-svg` and `expo-clipboard`; e
 | ---------- | --- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Client     | A   | **P2–P4 done.** P4: the Schedule tab (#362), rules and what they cover (#363, #382), the job's result (#364) and comparing ranks (#434), all passed against Railway; Text Size applies at once (#421, NFR-6); the icon set (#385). Every look went through Impeccable; `DESIGN.md` has "The Schedule tab" and "The job's result". **P5:** #468's link page is built (see Next); the calendar's routes moved into the `app/(app)/` group so the link page sits outside the tab shell (URLs unchanged); **#467's tasks (FR-14) are done**: standalone and an event's, drawn inside the event, device pass passed on both phones 2026-10-04. **#365's publishing is done** (closed 2026-10-05, live check passed on Railway and Google Calendar). **#507, the Overprint / Black Stock redesign (ADR-024), is built** and `DESIGN.md` records it; it waits on new builds and a device pass. |
 | Platform   | B   | **P5 started:** the `task` table, RLS and sync (#455, `0015`, ADR-022), live 2026-10-03; #494's `0016` live 2026-10-04. **#456's feeds merged (#500) and live**: `0017` applied and the API redeployed by the owner, 2026-10-04. **#457's availability links merged and live** (`0018`, ADR-025). **#503 merged and live**: a feed's `name` and `GET /v1/published-schedules`. **#458 merged and live**: a Kairos user shares free/busy with a job through its link (`0019`, ADR-026). `0018`, `0019` applied and the API redeployed 2026-10-06. P4: schedule jobs (`0013`), groups, rosters and rooms (`0014`), CORS (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                                                                                                                              |
-| Scheduling | C   | **P5 started:** availability aggregation (#462) merged: link bitmaps and shared free/busy into `Participant.busy`, on Dev A's slot encoding (agreed on #457). True free time (#464) and task suggestions (#465) merged; conflict radar's detectors (#466) in review. P2–P4: solver `0.7.0`, CP-SAT with all hard and soft types, ranked solutions, the weekly limit (#446), plain-language advice.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| Scheduling | C   | **P5 started:** availability aggregation (#462) merged: link bitmaps and shared free/busy into `Participant.busy`, on Dev A's slot encoding (agreed on #457). True free time (#464) and task suggestions (#465) merged; conflict radar's detectors (#466) in review; optional attendance and the `max_attendance` objective (#463) built on contract `1.3.0` (ADR-027). P2–P4: solver `0.7.0`, CP-SAT with all hard and soft types, ranked solutions, the weekly limit (#446), plain-language advice.                                                                                                                                                                                                                                                                                                                                                                                   |
 
 ---
 
@@ -172,10 +174,12 @@ event's record sheet; the empty Tasks tab is unseen on a device.
    wait on #486); and Dev C's split for where it runs, clashes and travel on the device,
    invalidated sessions on the server with #460's push. **Dev B agreed** (2026-10-06), the
    last yes. #444's fixture is reviewed (comment on #444).
-2. **#463, `max_attendance`**: **Dev C's contract proposal is on #463** (`1.3.0`, additive:
-   `Session.optional_participants`, `Assignment.absent`). **Dev A signed** (2026-10-04, both
-   known limits accepted; the client side is #489). **Dev B signed** (2026-10-06): all three
-   have, so building can start.
+2. **#463, `max_attendance`: built** (ADR-027, `solver.schema.json` `1.3.0`). An invitee is left
+   out only when no schedule has everybody — phase one assumes full attendance, and the absence
+   count outweighs every declared soft rule. `/validate` refuses an unknown invitee and anyone
+   both required and optional. Limits in ADR-027: a room must seat everyone invited, and soft
+   rules read required sessions only. **No Kairos request sends `optional_participants` until
+   Dev A's #489**, so nothing in the app changes yet; #489 is unblocked by this.
 3. **Waiting on others:** confirm #464's reading of "recovery needs" (a rest after N minutes
    of continuous busy time). Merged this phase: #462 (#457 can validate a bitmap with
    `decodeSlotBitmap`; Dev A's grid should offer slots by core's `isSlotOffered`), #464 (true
@@ -266,8 +270,11 @@ and `openapi.yaml`'s `/v1/schedule-jobs/{id}/availability-links`, `.../availabil
 and public `/v1/availability/{token}` routes (#457, ADR-025). `openapi.yaml`'s
 `PublishedSchedule.name` and `GET /v1/published-schedules` (#503). Migration
 **`0019_free_busy_share.sql`** and `/v1/availability/{token}/free-busy`,
-`/v1/schedule-jobs/{id}/free-busy` (#458, ADR-026). Additive; each signed by all three (relayed by
-the owner, 2026-10-06). P4's were pruned at its close and live in git: `solver.schema.json` `1.1.0`
+`/v1/schedule-jobs/{id}/free-busy` (#458, ADR-026). `solver.schema.json` **`1.3.0`**:
+`Session.optional_participants` and `Assignment.absent` (#463, ADR-027); no `openapi.yaml`
+change, since it `$ref`s `SolveRequest` and `Solution`. Additive; each signed by all three
+(relayed by the owner: #457, #458, #503 on 2026-10-06; #463 by Dev A on 2026-10-04 and Dev B on
+2026-10-06). P4's were pruned at its close and live in git: `solver.schema.json` `1.1.0`
 (#361, per-type `params`) and `1.2.0` (#446, `max_per_week`, `participant_over_limit`);
 migrations `0013`–`0014` and `openapi.yaml`'s `/v1/schedule-jobs` and `/v1/groups` surfaces
 (#360). All additive; #446's sign-off was incomplete (Open decisions).

@@ -3,7 +3,7 @@
   "$id": "https://kairos.app/contracts/solver.schema.json",
   "title": "Kairos solver contract",
   "description": "The versioned JSON boundary between the TypeScript world and the Python OR-Tools solver (SSD §6.5). Changing this file requires sign-off from all three developers (SSD §7.3).",
-  "x-contract-version": "1.2.0",
+  "x-contract-version": "1.3.0",
 
   "$defs": {
     "Instant": {
@@ -219,6 +219,12 @@
           "type": "array",
           "items": { "$ref": "#/$defs/Id" }
         },
+        "optional_participants": {
+          "description": "People invited who need not come (#463). The solver decides for each one and lists whoever it leaves out in that session's `Assignment.absent`. An absent person's time rules — no_double_booking, min_gap_between_sessions, max_per_day, max_per_week — do not apply to this session; they still count toward its headcount, so a room must seat everyone invited either way. No id may also appear in `participants` (checked by /validate, since a schema cannot compare two keys).",
+          "type": "array",
+          "items": { "$ref": "#/$defs/Id" },
+          "uniqueItems": true
+        },
         "resource_class": { "type": "string" },
         "window": { "$ref": "#/$defs/Interval" },
         "fixed_at": { "$ref": "#/$defs/Instant" }
@@ -279,6 +285,7 @@
     },
 
     "Objective": {
+      "description": "What breaks the ties the soft rules leave open. `compact` minimises the whole schedule's span, `balanced` each person's busiest day. `max_attendance` adds nothing of its own, because attendance already outweighs every soft rule under all three objectives (#463) — it is the objective for a job that cares about nothing else. With no `optional_participants` anywhere, every schedule has full attendance already and `max_attendance` leaves the shape entirely to the solver.",
       "enum": ["compact", "max_attendance", "balanced"]
     },
 
@@ -319,7 +326,13 @@
         "session_id": { "$ref": "#/$defs/Id" },
         "start": { "$ref": "#/$defs/Instant" },
         "end": { "$ref": "#/$defs/Instant" },
-        "resource_id": { "$ref": "#/$defs/Id" }
+        "resource_id": { "$ref": "#/$defs/Id" },
+        "absent": {
+          "description": "The session's `optional_participants` this schedule leaves out (#463), sorted. Omitted when everyone invited comes, and never anyone from `participants`, who are required.",
+          "type": "array",
+          "items": { "$ref": "#/$defs/Id" },
+          "uniqueItems": true
+        }
       },
       "required": ["session_id", "start", "end"],
       "additionalProperties": false
