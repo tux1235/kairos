@@ -663,6 +663,11 @@ EventRows with their day shown, and a tabular count in faint `label`.
   task is possible here without competing with ticking it. On a repeating event the checklist
   carries a note, "For Tue 14 Oct only, not every time it repeats.", because a checklist belongs
   to one occurrence of the series, and the reach of an edit is never left as a guess.
+- **An event Kairos can only read** (a feed, or a mirrored calendar that refuses writes) opens as
+  a record. The header holds only Close, and every value is a reading. The notice at the foot
+  says why and names the calendar. The checklist stays (#544): tasks are the owner's, not the
+  calendar's. The notice adds "Tasks you add stay in Kairos", and closing the record keeps them,
+  since it has no Save.
 
 **RepeatList**, **AlertList**, **TagList**, **ScopeList**, **EventColourList**,
 **CalendarChoiceList**, **InviteeList**. Choice lists that open in place as a plane. Each row is

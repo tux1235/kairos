@@ -472,9 +472,34 @@ export function EventEditor({
       ? `${chosenCalendar.name}, ${chosenCalendar.account}`
       : calendarValue;
 
+  const doneTasks = (tasks ?? []).filter((task) => task.done).length;
+  // What has to be done for it (#467, ADR-022). A repeating event's tasks are the occurrence's
+  // own, which the line under the list says. On a record too (#544): the tasks are the owner's,
+  // not the calendar's, so a feed's lesson can carry them though the lesson can't be changed.
+  const tasksSection =
+    onTasksChange === undefined ? null : (
+      <Section
+        title="Tasks"
+        aside={
+          (tasks ?? []).length === 0 ? undefined : `${doneTasks} of ${(tasks ?? []).length} done`
+        }
+      >
+        <EventTaskList
+          value={tasks ?? []}
+          onChange={onTasksChange}
+          note={
+            draft.rrule === null
+              ? undefined
+              : `For ${dayLabel.format(new Date(draft.startMs))} only, not every time it repeats.`
+          }
+        />
+      </Section>
+    );
+
   if (readOnly) {
     // The same sheet with every control taken out: a record of the event, not an invitation to
     // change it. What is empty is left out rather than drawn as a prompt nobody can act on.
+    // Its tasks stay: the caller keeps them when the record closes, as it has no Save (#544).
     const readable = chosenCalendar?.name ?? calendarName;
     return (
       <Sheet
@@ -493,7 +518,10 @@ export function EventEditor({
         notice={
           // Quiet and with no action: nothing failed, and there is nowhere in Kairos to take it.
           <Notice
-            message={`Kairos can only read ${readable ?? "this event's calendar"}, so this event can't be changed here.`}
+            message={
+              `Kairos can only read ${readable ?? "this event's calendar"}, so this event can't be changed here.` +
+              (tasksSection === null ? '' : ' Tasks you add stay in Kairos.')
+            }
           />
         }
       >
@@ -546,6 +574,7 @@ export function EventEditor({
             {dayLabel.format(new Date(draft.startMs))}.
           </Text>
         ) : null}
+        {tasksSection}
       </Sheet>
     );
   }
@@ -667,8 +696,6 @@ export function EventEditor({
       alerts: realignAlerts(moved.alerts, alertOffsets(allDay, workingStartHour)),
     });
   };
-  const doneTasks = (tasks ?? []).filter((task) => task.done).length;
-
   return (
     <Sheet
       visible
@@ -926,26 +953,7 @@ export function EventEditor({
         </>
       ) : null}
 
-      {/* What has to be done for it (#467, ADR-022). A repeating event's tasks are the
-          occurrence's own, which the line under the list says. */}
-      {onTasksChange === undefined ? null : (
-        <Section
-          title="Tasks"
-          aside={
-            (tasks ?? []).length === 0 ? undefined : `${doneTasks} of ${(tasks ?? []).length} done`
-          }
-        >
-          <EventTaskList
-            value={tasks ?? []}
-            onChange={onTasksChange}
-            note={
-              draft.rrule === null
-                ? undefined
-                : `For ${dayLabel.format(new Date(draft.startMs))} only, not every time it repeats.`
-            }
-          />
-        </Section>
-      )}
+      {tasksSection}
 
       {/* Who is coming (FR-8, #308). Absent where nobody would send the invitation. */}
       {canInvite ? (

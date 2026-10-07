@@ -170,6 +170,43 @@ describe('an event Kairos may only read', () => {
   });
 });
 
+describe('an event Kairos may only read, with its tasks (#544)', () => {
+  const coat = { id: 'coat', title: 'Bring lab coat', done: false };
+
+  it('offers its tasks, and says they stay in Kairos', () => {
+    open(timed(), { tasks: [coat], onTasksChange: vi.fn() });
+
+    expect(screen.getByRole('checkbox', { name: 'Bring lab coat' })).toBeTruthy();
+    expect(screen.getByLabelText('New task')).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Kairos can only read UK bank holidays, so this event can't be changed here. Tasks you add stay in Kairos.",
+      ),
+    ).toBeTruthy();
+    // Still a record: the event itself offers nothing.
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.queryByLabelText('Title')).toBeNull();
+  });
+
+  it('adds a task from the record', () => {
+    const onTasksChange = vi.fn();
+    open(timed(), { tasks: [], onTasksChange });
+    const field = screen.getByLabelText('New task');
+
+    fireEvent.change(field, { target: { value: 'Read chapter 4' } });
+    fireEvent.blur(field);
+
+    expect(onTasksChange).toHaveBeenCalledWith([
+      { id: null, title: 'Read chapter 4', done: false },
+    ]);
+  });
+
+  it('leaves the tasks out where the caller has not wired them', () => {
+    open(timed());
+    expect(screen.queryByLabelText('New task')).toBeNull();
+  });
+});
+
 describe('an event Kairos may write', () => {
   it('is the editor it always was', () => {
     open(timed(), { readOnly: false });
