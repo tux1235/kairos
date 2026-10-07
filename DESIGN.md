@@ -533,7 +533,7 @@ TextFields under Field labels and one primary button. Errors are said in `danger
 field. Password fields reserve the trailing slot for show/hide.
 
 **CalendarEditSheet**, **NewCalendarSheet**, **DeleteCalendarSheet**, **ClearCalendarSheet**,
-**DisconnectSheet**, **TransferSheet**. A name field, the ColourPalette, and the destructive
+**ClearDoneSheet**, **DisconnectSheet**, **TransferSheet**. A name field, the ColourPalette, and the destructive
 action as a `danger` outline at the foot with a sentence that says what it will do.
 
 **ColourPalette** (`calendar/ColourPalette.tsx`). Ten swatches, five across, each a 20%-wide
@@ -683,7 +683,9 @@ and square are `danger`. Hairline top, 48dp tall.
 it. Groups in the order a person asks: **Overdue** (its head in `danger`, the word carrying it as
 well as the ink), **Today**, one group per later date, **No date**, then **Done**, collapsed at
 the foot behind a chevron. Each head is `title` with a tabular count in faint `label`. Done tasks
-stay here whatever the board's Done tasks setting says.
+stay here whatever the board's Done tasks setting says. Done's head ends in `Clear`, a `plain`
+button level with the word `Done` (#535). It opens **ClearDoneSheet**, which works like
+ClearCalendarSheet: `Delete N tasks` in `danger` beside `Cancel`.
 
 **TaskChip** (`calendar/TaskChip.tsx`). A task on the board: a small square mark and the title in
 `caption`, faint when done. In the band if it has only a date, on the grid at its time if it has
