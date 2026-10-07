@@ -99,6 +99,41 @@ describe('the Tasks tab', () => {
   });
 });
 
+describe('clearing the Done group (#535)', () => {
+  const tasks = [
+    { id: 'c', title: 'Lab report', dueMs: TOMORROW, allDay: true, done: false },
+    { id: 'd', title: 'Old one', dueMs: null, allDay: false, done: true },
+    { id: 'e', title: 'Older one', dueMs: TOMORROW, allDay: true, done: true },
+  ];
+
+  it('asks first, and Cancel keeps every done task', async () => {
+    await seed(tasks);
+    renderScreen(<TasksScreen />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear done tasks' }));
+    expect(screen.getByRole('button', { name: 'Delete 2 tasks' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(screen.getByRole('button', { name: 'Done, 2' })).toBeTruthy();
+    const stored = JSON.parse((await AsyncStorage.getItem(TASKS_KEY))!) as unknown[];
+    expect(stored).toHaveLength(3);
+  });
+
+  it('deletes every done task once confirmed, keeps the open ones, and says how many went', async () => {
+    await seed(tasks);
+    renderScreen(<TasksScreen />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Clear done tasks' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete 2 tasks' }));
+
+    expect(await screen.findByText('Deleted 2 done tasks.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Done, / })).toBeNull();
+    expect(screen.getByText('Lab report')).toBeTruthy();
+    const stored = JSON.parse((await AsyncStorage.getItem(TASKS_KEY))!) as { id: string }[];
+    expect(stored.map((task) => task.id)).toEqual(['c']);
+  });
+});
+
 describe('tasks on the board', () => {
   it('draws a task due tomorrow in the week’s band, and opens its sheet from the chip', async () => {
     await seed([{ id: 'c', title: 'Lab report', dueMs: TOMORROW, allDay: true, done: false }]);
