@@ -1,22 +1,24 @@
 /**
  * The Schedule tab: describe a Schedule Job and check it (#362, D-1, SSD §5.2).
  *
- * **One scrolling form in four ruled sections — When, Sessions, Rooms, People — with Check in a
- * strip pinned under it** (owner, through Impeccable `shape`, 2026-09-28). It is a sit-down task,
- * and a conflict is best read against the whole job rather than on a step three screens back.
- * Each conflict is drawn on the row it concerns, in words and in `danger`, and its section's head
- * counts them; after a failed check the list is brought to the first one.
+ * **Five steps, one at a time — When, Sessions, Rooms, Rules, Check** (owner, 2026-10-07, #538).
+ * The one scrolling form of 2026-09-28 listed everything at once, and the owner found it
+ * overwhelming; a coordinator is now walked through it. A rule of five short bars under the title
+ * says where they are, and each bar is a tab, so any step is one press away. The pinned footer
+ * goes Back and Next, and on Check it holds Check the job, under one sentence saying what the last
+ * check found.
  *
- * Check was first drawn at the foot of the form, as shaped. At 200 students that put it 200 rows
- * down, behind a roster nobody needs to read to press it — so it is pinned, beside one sentence
- * saying what the last check found, and People, the longest and the only derived section, is last.
+ * Each conflict is still drawn on the row it concerns, in words and in `danger`, and its step's
+ * head counts them. **A failed check opens the first step with something to fix**, its bar in
+ * `danger` and its tab naming the count; the sentence names every step that has some. Check
+ * recaps the job as rows that open their steps, over People, the roster the sessions read as.
  *
- * **Rules (#363) sit between Rooms and People**: they act on the sessions and rooms above them.
+ * **Rules (#363) come after Sessions and Rooms**: they act on them.
  * Every rule is listed and turned on in place (`RuleList`); what a rule cannot send is marked on it.
  * What a rule covers (#382) is chosen on `CoverSheet`, from the job's own rooms, people and sessions.
  *
  * **People are pasted per session**, the way a school holds them — a list per subject — and the
- * People section is the roster that paste reads as, once each. It is where a misspelt name shows
+ * People roster on Check is what that paste reads as, once each. It is where a misspelt name shows
  * up as a second person; nothing here guesses that two spellings are one.
  *
  * **Once Check says Feasible, the strip's one action is Make the schedule** (#364): the job is
@@ -29,9 +31,9 @@
  *
  * The logic — the request, where each conflict goes, the call — is `src/schedule-job.ts`.
  */
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
 import type { ScrollView } from 'react-native';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import {
@@ -42,6 +44,7 @@ import {
   Disclosure,
   Field,
   LinkList,
+  MIN_TARGET,
   RULES_OFF,
   RoomSheet,
   RuleList,
@@ -128,7 +131,36 @@ const NEW_SESSION: SessionSheetValue = {
 };
 const NEW_ROOM: RoomSheetValue = { name: '', kind: '', seats: '' };
 
-const STEP_ORDER: readonly WizardStep[] = ['when', 'sessions', 'rooms', 'rules', 'people', 'job'];
+/** The steps the job is described in (#538). People and the job as a whole are shown on Check. */
+type Step = 'when' | 'sessions' | 'rooms' | 'rules' | 'check';
+
+const STEPS: readonly { step: Step; title: string }[] = [
+  { step: 'when', title: 'When' },
+  { step: 'sessions', title: 'Sessions' },
+  { step: 'rooms', title: 'Rooms' },
+  { step: 'rules', title: 'Rules' },
+  { step: 'check', title: 'Check' },
+];
+
+function stepOf(step: WizardStep): Step {
+  return step === 'people' || step === 'job' ? 'check' : step;
+}
+
+/** Where a mark is read, as the failed check's sentence names it. */
+const WHERE: Record<Exclude<WizardStep, 'job'>, string> = {
+  when: 'When',
+  sessions: 'Sessions',
+  rooms: 'Rooms',
+  rules: 'Rules',
+  people: 'People',
+};
+
+/** `Sessions`, `Sessions and Rooms`, `When, Sessions and Rooms`. */
+function listed(names: readonly string[]): string {
+  return names.length < 2
+    ? names.join('')
+    : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
+}
 
 /** A rule narrowed to nothing (#382), which the solver would read as everything. */
 const COVERS_NOTHING: Record<CoverKind, string> = {
@@ -330,6 +362,7 @@ export default function ScheduleScreen() {
     };
   });
   const [outcome, setOutcome] = useState<Outcome>({ kind: 'idle' });
+  const [step, setStep] = useState<Step>('when');
   const [picking, setPicking] = useState<'first' | 'last' | null>(null);
   const [session, setSession] = useState<Editing<SessionSheetValue>>(null);
   const [room, setRoom] = useState<Editing<RoomSheetValue>>(null);
@@ -340,7 +373,6 @@ export default function ScheduleScreen() {
   // A check answers for the job as it was sent. Any edit since makes its answer stale.
   const version = useRef(0);
   const scroll = useRef<ScrollView>(null);
-  const sectionTop = useRef<Partial<Record<WizardStep, number>>>({});
 
   const draft = useMemo(() => toDraft(job, timeZone), [job, timeZone]);
   const roster = useMemo(() => rosterOf(draft), [draft]);
@@ -380,14 +412,20 @@ export default function ScheduleScreen() {
       .map((mark) => mark.sentence)
       .join(' ') || undefined;
 
-  // Bring the first thing to fix into view. Check is at the foot, so a mark on the job as a whole
-  // is already where the reader is.
-  useEffect(() => {
-    if (outcome.kind !== 'marked') return;
-    const first = STEP_ORDER.find((step) => outcome.marks.some((mark) => mark.step === step));
-    const y = first === undefined ? undefined : sectionTop.current[first];
-    if (first !== 'job' && y !== undefined) scroll.current?.scrollTo({ y, animated: true });
-  }, [outcome]);
+  const marksOnStep = (it: Step) => marks.filter((mark) => stepOf(mark.step) === it).length;
+
+  /** Each step opens at its top, with no date wheel left open behind it. */
+  const go = (next: Step) => {
+    setStep(next);
+    setPicking(null);
+    scroll.current?.scrollTo({ y: 0, animated: false });
+  };
+
+  /** What to fix, and the first step it is on. A mark on the job as a whole stays on Check. */
+  const mark = (marks: Mark[], checked: boolean) => {
+    setOutcome({ kind: 'marked', marks, checked });
+    go(STEPS.find((it) => marks.some((one) => stepOf(one.step) === it.step))?.step ?? 'check');
+  };
 
   /** The caller's token; none is the signed-out answer, which is what a failed read of it is. */
   const tokenOf = async (): Promise<string | null> => {
@@ -401,15 +439,14 @@ export default function ScheduleScreen() {
   const check = async () => {
     const built = buildSolveRequest(draft);
     if (!built.ok) {
-      setOutcome({
-        kind: 'marked',
-        checked: false,
-        marks: built.problems.map((problem) => ({
+      mark(
+        built.problems.map((problem) => ({
           step: problem.step,
           key: problem.key,
           sentence: problemSentence(problem),
         })),
-      });
+        false,
+      );
       return;
     }
     const sent = version.current;
@@ -430,10 +467,8 @@ export default function ScheduleScreen() {
       setOutcome({ kind: 'feasible' });
       return;
     }
-    setOutcome({
-      kind: 'marked',
-      checked: true,
-      marks: placeConflicts(draft, answer.result.conflicts).map((placed) => ({
+    mark(
+      placeConflicts(draft, answer.result.conflicts).map((placed) => ({
         step: placed.step,
         key: placed.key,
         sentence:
@@ -441,7 +476,8 @@ export default function ScheduleScreen() {
             ? 'The last day is before the first.'
             : CONFLICT_SENTENCE[placed.code],
       })),
-    });
+      true,
+    );
   };
 
   /** Queue the checked job and open its result. The request is the one Check was answered for. */
@@ -493,12 +529,6 @@ export default function ScheduleScreen() {
     setRoom(null);
   };
 
-  const section = (step: WizardStep) => ({
-    onLayout: (event: { nativeEvent: { layout: { y: number } } }) => {
-      sectionTop.current[step] = event.nativeEvent.layout.y;
-    },
-  });
-
   const dayRow = (which: 'first' | 'last', label: string, last = false) => {
     const value = which === 'first' ? job.firstDay : job.lastDay;
     return (
@@ -531,34 +561,56 @@ export default function ScheduleScreen() {
 
   const whenMarks = marksOn('when');
   const said = answer(outcome, job.sessions.length === 0, run?.published === true);
+  const at = STEPS.findIndex((it) => it.step === step);
+  const before = STEPS[at - 1];
+  const after = STEPS[at + 1];
+  const rulesReading = rulesOn(job.rules) > 0 ? `${rulesOn(job.rules)} on` : undefined;
+  // Why Check is held is said on Check, beside it. What a check found is said on every step.
+  const sentence = said === null || (outcome.kind === 'idle' && step !== 'check') ? null : said;
 
   return (
     <SettingsPage
       title="Schedule job"
       scrollRef={scroll}
+      band={<StepRule current={step} marks={marksOnStep} onPress={go} />}
       footer={
-        <View style={styles.strip}>
-          <Text
-            variant="body"
-            tone={said === null ? 'muted' : said.failed ? 'danger' : 'default'}
-            accessibilityLiveRegion="polite"
-            style={styles.answer}
-          >
-            {said?.sentence ?? ''}
-          </Text>
-          {outcome.kind === 'feasible' || outcome.kind === 'submitting' ? (
-            <Button
-              label={outcome.kind === 'submitting' ? 'Sending…' : 'Make the schedule'}
-              disabled={outcome.kind === 'submitting'}
-              onPress={() => void make()}
-            />
-          ) : (
-            <Button
-              label={outcome.kind === 'checking' ? 'Checking…' : 'Check the job'}
-              disabled={job.sessions.length === 0 || outcome.kind === 'checking'}
-              onPress={() => void check()}
-            />
-          )}
+        <View style={styles.foot}>
+          <View accessibilityLiveRegion="polite">
+            {sentence === null ? null : (
+              <Text variant="body" tone={sentence.failed ? 'danger' : 'default'}>
+                {sentence.sentence}
+              </Text>
+            )}
+          </View>
+          <View style={styles.strip}>
+            {before === undefined ? null : (
+              // The word's chevron on the gutter, as the Tasks tab's Clear is on the far one.
+              <View style={styles.back}>
+                <Button
+                  label="Back"
+                  leading="previous"
+                  variant="plain"
+                  onPress={() => go(before.step)}
+                />
+              </View>
+            )}
+            <View style={styles.push} />
+            {after !== undefined ? (
+              <Button label={`Next: ${after.title}`} onPress={() => go(after.step)} />
+            ) : outcome.kind === 'feasible' || outcome.kind === 'submitting' ? (
+              <Button
+                label={outcome.kind === 'submitting' ? 'Sending…' : 'Make the schedule'}
+                disabled={outcome.kind === 'submitting'}
+                onPress={() => void make()}
+              />
+            ) : (
+              <Button
+                label={outcome.kind === 'checking' ? 'Checking…' : 'Check the job'}
+                disabled={job.sessions.length === 0 || outcome.kind === 'checking'}
+                onPress={() => void check()}
+              />
+            )}
+          </View>
         </View>
       }
       sheets={
@@ -613,173 +665,202 @@ export default function ScheduleScreen() {
         </>
       }
     >
-      <View style={settingsStyles.group} {...section('when')}>
-        <SectionHead title="When" count={whenMarks.length} />
-        {dayRow('first', 'First day')}
-        {dayRow('last', 'Last day')}
-        <Field label="Time zone" last>
-          <View style={settingsStyles.disclosure}>
-            <Text variant="body" numeric>
-              {timeZone}
+      {step !== 'when' ? null : (
+        <View style={settingsStyles.group}>
+          <SectionHead title="When" count={whenMarks.length} />
+          {dayRow('first', 'First day')}
+          {dayRow('last', 'Last day')}
+          <Field label="Time zone" last>
+            <View style={settingsStyles.disclosure}>
+              <Text variant="body" numeric>
+                {timeZone}
+              </Text>
+            </View>
+          </Field>
+          {whenMarks.map((mark) => (
+            <Text key={mark.sentence} variant="body" tone="danger" style={settingsStyles.note}>
+              {mark.sentence}
             </Text>
-          </View>
-        </Field>
-        {whenMarks.map((mark) => (
-          <Text key={mark.sentence} variant="body" tone="danger" style={settingsStyles.note}>
-            {mark.sentence}
-          </Text>
-        ))}
-      </View>
-
-      <View
-        style={[settingsStyles.group, { borderTopColor: colour.border }]}
-        {...section('sessions')}
-      >
-        <SectionHead
-          title="Sessions"
-          reading={job.sessions.length > 0 ? String(job.sessions.length) : undefined}
-          count={marksOn('sessions').length}
-        />
-        {job.sessions.length === 0 ? (
-          <Text variant="body" tone="muted" style={styles.lead}>
-            Each exam, lesson or match to place, with who takes it.
-          </Text>
-        ) : (
-          <LinkList
-            label="Sessions"
-            items={job.sessions.map(({ key, value }) => ({
-              key,
-              label: value.name.trim() || 'Untitled session',
-              reading: sessionReading(value),
-              problem: markFor('sessions', key),
-              onPress: () => setSession({ key, value }),
-            }))}
-          />
-        )}
-        <View style={settingsStyles.actions}>
-          <Button
-            label="Add a session"
-            variant="quiet"
-            onPress={() => setSession({ key: null, value: NEW_SESSION })}
-          />
+          ))}
         </View>
-      </View>
+      )}
 
-      <View style={[settingsStyles.group, { borderTopColor: colour.border }]} {...section('rooms')}>
-        <SectionHead
-          title="Rooms"
-          reading={job.rooms.length > 0 ? String(job.rooms.length) : undefined}
-          count={marksOn('rooms').length}
-        />
-        {job.rooms.length === 0 ? (
-          <Text variant="body" tone="muted" style={styles.lead}>
-            A session that names a room kind needs a room of that kind.
-          </Text>
-        ) : (
-          <LinkList
-            label="Rooms"
-            items={job.rooms.map(({ key, value }) => ({
-              key,
-              label: value.name.trim() || 'Untitled room',
-              reading: [
-                value.kind.trim() || 'No kind',
-                value.seats.trim() === ''
-                  ? 'No seats'
-                  : plural(Number(value.seats), 'seat', 'seats'),
-              ].join(' · '),
-              problem: markFor('rooms', key),
-              onPress: () => setRoom({ key, value }),
-            }))}
+      {step !== 'sessions' ? null : (
+        <View style={settingsStyles.group}>
+          <SectionHead
+            title="Sessions"
+            reading={job.sessions.length > 0 ? String(job.sessions.length) : undefined}
+            count={marksOn('sessions').length}
           />
-        )}
-        <View style={settingsStyles.actions}>
-          <Button
-            label="Add a room"
-            variant="quiet"
-            onPress={() => setRoom({ key: null, value: NEW_ROOM })}
-          />
-        </View>
-      </View>
-
-      <View style={[settingsStyles.group, { borderTopColor: colour.border }]} {...section('rules')}>
-        <SectionHead
-          title="Rules"
-          reading={rulesOn(job.rules) > 0 ? `${rulesOn(job.rules)} on` : undefined}
-          count={marksOn('rules').length}
-        />
-        <RuleList
-          value={job.rules}
-          onChange={(rules) => edit((it) => ({ ...it, rules }))}
-          problems={Object.fromEntries(
-            [...new Set(marksOn('rules').map((mark) => mark.key!))].map((key) => [
-              key,
-              markFor('rules', key),
-            ]),
+          {job.sessions.length === 0 ? (
+            <Text variant="body" tone="muted" style={styles.lead}>
+              Each exam, lesson or match to place, with who takes it.
+            </Text>
+          ) : (
+            <LinkList
+              label="Sessions"
+              items={job.sessions.map(({ key, value }) => ({
+                key,
+                label: value.name.trim() || 'Untitled session',
+                reading: sessionReading(value),
+                problem: markFor('sessions', key),
+                onPress: () => setSession({ key, value }),
+              }))}
+            />
           )}
-          items={coverable}
-          onOpenCover={setCovering}
-          covering={covering}
-          weekStartsOn={weekStartsOn}
-        />
-      </View>
+          <View style={settingsStyles.actions}>
+            <Button
+              label="Add a session"
+              variant="quiet"
+              onPress={() => setSession({ key: null, value: NEW_SESSION })}
+            />
+          </View>
+        </View>
+      )}
 
-      <View
-        style={[settingsStyles.group, { borderTopColor: colour.border }]}
-        {...section('people')}
-      >
-        <SectionHead
-          title="People"
-          reading={
-            roster.length > 0
-              ? `${plural(roster.length, 'person', 'people')} across ${plural(job.sessions.length, 'session', 'sessions')}`
-              : undefined
-          }
-          count={marksOn('people').length}
-        />
-        {roster.length === 0 ? (
-          <Text variant="body" tone="muted" style={styles.lead}>
-            Everyone named in a session is listed here, once.
-          </Text>
-        ) : (
-          roster.map((person, index) => {
-            const problem = markFor('people', person.key);
-            return (
-              <View
-                key={person.key}
-                accessible
-                accessibilityLabel={[
-                  person.name,
-                  plural(person.sessions, 'session', 'sessions'),
-                  problem,
-                ]
-                  .filter(Boolean)
-                  .join(', ')}
-                style={[
-                  styles.person,
-                  index < roster.length - 1 && {
-                    borderBottomWidth: 1,
-                    borderBottomColor: colour.border,
-                  },
-                ]}
-              >
-                <View style={styles.personLine}>
-                  <Text variant="body" style={styles.personName}>
-                    {person.name}
-                  </Text>
-                  <Text variant="body" tone="muted" numeric>
-                    {plural(person.sessions, 'session', 'sessions')}
-                  </Text>
-                </View>
-                {problem === undefined ? null : (
-                  <Text variant="body" tone="danger">
-                    {problem}
-                  </Text>
-                )}
-              </View>
-            );
-          })
-        )}
-      </View>
+      {step !== 'rooms' ? null : (
+        <View style={settingsStyles.group}>
+          <SectionHead
+            title="Rooms"
+            reading={job.rooms.length > 0 ? String(job.rooms.length) : undefined}
+            count={marksOn('rooms').length}
+          />
+          {job.rooms.length === 0 ? (
+            <Text variant="body" tone="muted" style={styles.lead}>
+              A session that names a room kind needs a room of that kind.
+            </Text>
+          ) : (
+            <LinkList
+              label="Rooms"
+              items={job.rooms.map(({ key, value }) => ({
+                key,
+                label: value.name.trim() || 'Untitled room',
+                reading: [
+                  value.kind.trim() || 'No kind',
+                  value.seats.trim() === ''
+                    ? 'No seats'
+                    : plural(Number(value.seats), 'seat', 'seats'),
+                ].join(' · '),
+                problem: markFor('rooms', key),
+                onPress: () => setRoom({ key, value }),
+              }))}
+            />
+          )}
+          <View style={settingsStyles.actions}>
+            <Button
+              label="Add a room"
+              variant="quiet"
+              onPress={() => setRoom({ key: null, value: NEW_ROOM })}
+            />
+          </View>
+        </View>
+      )}
+
+      {step !== 'rules' ? null : (
+        <View style={settingsStyles.group}>
+          <SectionHead title="Rules" reading={rulesReading} count={marksOn('rules').length} />
+          <RuleList
+            value={job.rules}
+            onChange={(rules) => edit((it) => ({ ...it, rules }))}
+            problems={Object.fromEntries(
+              [...new Set(marksOn('rules').map((mark) => mark.key!))].map((key) => [
+                key,
+                markFor('rules', key),
+              ]),
+            )}
+            items={coverable}
+            onOpenCover={setCovering}
+            covering={covering}
+            weekStartsOn={weekStartsOn}
+          />
+        </View>
+      )}
+
+      {step !== 'check' ? null : (
+        <>
+          <View style={settingsStyles.group}>
+            <SectionHead title="Check" count={0} />
+            <LinkList
+              label="The job"
+              items={STEPS.slice(0, -1).map((it) => {
+                const count = marksOnStep(it.step);
+                return {
+                  key: it.step,
+                  label: it.title,
+                  reading: {
+                    when: `${civilDayLabel(job.firstDay)} – ${civilDayLabel(job.lastDay)}`,
+                    sessions:
+                      job.sessions.length > 0
+                        ? plural(job.sessions.length, 'session', 'sessions')
+                        : 'None yet',
+                    rooms:
+                      job.rooms.length > 0 ? plural(job.rooms.length, 'room', 'rooms') : 'None',
+                    rules: rulesReading ?? 'All off',
+                    check: '',
+                  }[it.step],
+                  problem: count > 0 ? `${count} to fix` : undefined,
+                  onPress: () => go(it.step),
+                };
+              })}
+            />
+          </View>
+
+          <View style={settingsStyles.group}>
+            <SectionHead
+              title="People"
+              reading={
+                roster.length > 0
+                  ? `${plural(roster.length, 'person', 'people')} across ${plural(job.sessions.length, 'session', 'sessions')}`
+                  : undefined
+              }
+              count={marksOn('people').length}
+            />
+            {roster.length === 0 ? (
+              <Text variant="body" tone="muted" style={styles.lead}>
+                Everyone named in a session is listed here, once.
+              </Text>
+            ) : (
+              roster.map((person, index) => {
+                const problem = markFor('people', person.key);
+                return (
+                  <View
+                    key={person.key}
+                    accessible
+                    accessibilityLabel={[
+                      person.name,
+                      plural(person.sessions, 'session', 'sessions'),
+                      problem,
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}
+                    style={[
+                      styles.person,
+                      index < roster.length - 1 && {
+                        borderBottomWidth: 1,
+                        borderBottomColor: colour.border,
+                      },
+                    ]}
+                  >
+                    <View style={styles.personLine}>
+                      <Text variant="body" style={styles.personName}>
+                        {person.name}
+                      </Text>
+                      <Text variant="body" tone="muted" numeric>
+                        {plural(person.sessions, 'session', 'sessions')}
+                      </Text>
+                    </View>
+                    {problem === undefined ? null : (
+                      <Text variant="body" tone="danger">
+                        {problem}
+                      </Text>
+                    )}
+                  </View>
+                );
+              })
+            )}
+          </View>
+        </>
+      )}
     </SettingsPage>
   );
 }
@@ -818,6 +899,71 @@ function SectionHead({
 }
 
 /**
+ * Where the coordinator is (#538): a 3dp bar a step, in key ink up to the current one and on the
+ * hairline after it, each over its name at the tab bar's 11.5/700. A step with something to fix is
+ * in `danger`, and its spoken name says how many in words, so the ink is never the only channel
+ * (NFR-6). Each bar is a tab: the target is the whole cell, at least 44dp tall.
+ *
+ * The names are capped at 1.2× (#533): five of them share a phone's width, and the step's own head
+ * under them scales in full.
+ */
+function StepRule({
+  current,
+  marks,
+  onPress,
+}: {
+  current: Step;
+  marks: (step: Step) => number;
+  onPress: (step: Step) => void;
+}) {
+  const colour = useColour();
+  const at = STEPS.findIndex((it) => it.step === current);
+  return (
+    <View accessibilityRole="tablist" accessibilityLabel="Steps" style={styles.rule}>
+      {STEPS.map((it, index) => {
+        const count = marks(it.step);
+        const selected = index === at;
+        return (
+          <Pressable
+            key={it.step}
+            accessibilityRole="tab"
+            accessibilityLabel={[
+              `${it.title}, step ${index + 1} of ${STEPS.length}`,
+              count > 0 ? `${count} to fix` : null,
+            ]
+              .filter(Boolean)
+              .join(', ')}
+            // As `Segmented`: `react-native-web` drops `accessibilityState.selected`.
+            aria-selected={selected}
+            onPress={() => onPress(it.step)}
+            style={styles.ruleCell}
+          >
+            <View
+              style={[
+                styles.bar,
+                {
+                  backgroundColor:
+                    count > 0 ? colour.danger : index <= at ? colour.field : colour.border,
+                },
+              ]}
+            />
+            <Text
+              variant="caption"
+              tone={count > 0 ? 'danger' : selected ? 'default' : 'muted'}
+              numberOfLines={1}
+              maxScale={1.2}
+              style={styles.ruleName}
+            >
+              {it.title}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/**
  * What the last check says, in one sentence — the pinned strip's words beside Check. A failure is
  * in `danger` and says so in words; its row marks say what, and where.
  */
@@ -849,9 +995,12 @@ function answer(
       if (job.length > 0)
         return { sentence: job.map((mark) => mark.sentence).join(' '), failed: true };
       const count = outcome.marks.length;
+      const where = Object.entries(WHERE)
+        .filter(([step]) => outcome.marks.some((mark) => mark.step === step))
+        .map(([, name]) => name);
       return {
         sentence: outcome.checked
-          ? `Not feasible: ${count} to fix, marked in the list.`
+          ? `Not feasible: ${count} to fix, on ${listed(where)}.`
           : `${count} to fix before it can be checked.`,
         failed: true,
       };
@@ -888,7 +1037,13 @@ const styles = StyleSheet.create({
   person: { paddingVertical: spacing.sm, gap: spacing.xs },
   personLine: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   personName: { flex: 1 },
+  // The sentence over the row, so Back, the sentence and Check never share a phone's width.
+  foot: { gap: spacing.xs },
   strip: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  // The sentence yields and wraps; Check keeps its whole label.
-  answer: { flex: 1 },
+  push: { flex: 1 },
+  back: { marginLeft: -spacing.md },
+  rule: { flexDirection: 'row', gap: 5, paddingHorizontal: spacing.md },
+  ruleCell: { flex: 1, minWidth: 0, minHeight: MIN_TARGET, paddingTop: spacing.sm, gap: 5 },
+  bar: { height: 3 },
+  ruleName: { fontSize: 11.5, lineHeight: 14, fontWeight: '700' },
 });

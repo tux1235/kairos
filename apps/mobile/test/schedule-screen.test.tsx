@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * The Schedule tab (#362, D-1): a job described on one form and checked through
+ * The Schedule tab (#362, D-1): a job described in five steps (#538) and checked through
  * `POST /v1/schedule-jobs/validate`, each conflict drawn on the row it concerns.
  *
  * What the request holds is `schedule-job.test.ts`; this is what the coordinator sees.
@@ -117,7 +117,13 @@ function type(label: string, value: string) {
   fireEvent.change(screen.getByLabelText(label), { target: { value } });
 }
 
+/** Opens a step from the step rule: its tab is `Sessions, step 2 of 5`. */
+function goTo(step: string) {
+  fireEvent.click(screen.getByRole('tab', { name: new RegExp(`^${step}, step`) }));
+}
+
 function addSession(name: string, minutes: string, people: string, roomKind = '') {
+  goTo('Sessions');
   fireEvent.click(screen.getByRole('button', { name: 'Add a session' }));
   type('Name', name);
   type('Minutes', minutes);
@@ -127,6 +133,7 @@ function addSession(name: string, minutes: string, people: string, roomKind = ''
 }
 
 function addRoom(name: string, kind: string, seats: string) {
+  goTo('Rooms');
   fireEvent.click(screen.getByRole('button', { name: 'Add a room' }));
   type('Name', name);
   type('Kind', kind);
@@ -141,9 +148,46 @@ function buildSmallJob() {
   addRoom('Hall A', 'Exam hall', '60');
 }
 
-const checkButton = () => screen.getByRole('button', { name: /Check the job|Checking/ });
+/** Check is on the last step, so finding it goes there. */
+function checkButton() {
+  goTo('Check');
+  return screen.getByRole('button', { name: /Check the job|Checking/ });
+}
 
 describe('the Schedule tab', () => {
+  it('opens on When, shows one step at a time, and walks them with Next and Back', async () => {
+    await renderSchedule();
+    expect(screen.getByText('Time zone')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Add a session' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Back' })).toBeNull();
+    expect(
+      screen.getByRole('tab', { name: 'When, step 1 of 5' }).getAttribute('aria-selected'),
+    ).toBe('true');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Sessions' }));
+    expect(screen.getByRole('button', { name: 'Add a session' })).toBeTruthy();
+    expect(screen.queryByText('Time zone')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Rooms' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Rules' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Check' }));
+    expect(screen.getByRole('button', { name: 'Check the job' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /^Next/ })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
+    expect(screen.getByRole('switch', { name: 'Rooms open only at set hours' })).toBeTruthy();
+  });
+
+  it('recaps the job on Check, each row opening its step', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    goTo('Check');
+    expect(screen.getByRole('button', { name: 'Sessions, 2 sessions' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Rules, All off' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Rooms, 1 room' }));
+    expect(screen.getByRole('button', { name: 'Add a room' })).toBeTruthy();
+  });
+
   it('holds Check until there is a session to check', async () => {
     await renderSchedule();
     expect(checkButton().getAttribute('aria-disabled')).toBe('true');
@@ -153,16 +197,18 @@ describe('the Schedule tab', () => {
   it('lists each session and room with what it holds', async () => {
     await renderSchedule();
     buildSmallJob();
+    expect(screen.getByRole('button', { name: 'Hall A, Exam hall · 60 seats' })).toBeTruthy();
+    goTo('Sessions');
     expect(
       screen.getByRole('button', { name: 'Maths, 120 min · 2 people · Exam hall' }),
     ).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Physics, 90 min · 2 people' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Hall A, Exam hall · 60 seats' })).toBeTruthy();
   });
 
   it('reads the pasted lists into one roster, each person once with their sessions', async () => {
     await renderSchedule();
     buildSmallJob();
+    goTo('Check');
     expect(screen.getByText('3 people across 2 sessions')).toBeTruthy();
     expect(screen.getByLabelText('Ben, 2 sessions')).toBeTruthy();
     expect(screen.getByLabelText('Cleo, 1 session')).toBeTruthy();
@@ -244,7 +290,7 @@ describe('the Schedule tab', () => {
     expect(screen.queryByRole('button', { name: 'Make the schedule' })).toBeNull();
   });
 
-  it('draws a conflict on the session it concerns, and counts it on the section', async () => {
+  it('opens the step a conflict is on, draws it on its session, and counts it', async () => {
     await renderSchedule();
     buildSmallJob();
     server.answer = {
@@ -259,7 +305,12 @@ describe('the Schedule tab', () => {
     };
     fireEvent.click(checkButton());
 
-    expect(await screen.findByText('Not feasible: 1 to fix, marked in the list.')).toBeTruthy();
+    expect(await screen.findByText('Not feasible: 1 to fix, on Sessions.')).toBeTruthy();
+    expect(
+      screen
+        .getByRole('tab', { name: 'Sessions, step 2 of 5, 1 to fix' })
+        .getAttribute('aria-selected'),
+    ).toBe('true');
     expect(
       screen.getByRole('button', {
         name: 'Maths, 120 min · 2 people · Exam hall, Doesn’t fit between the first and last day.',
@@ -328,6 +379,7 @@ describe('the Schedule tab', () => {
   it('sends the issue’s rules: rooms open Mon–Fri 08:00–16:00, an hour between sessions', async () => {
     await renderSchedule();
     buildSmallJob();
+    goTo('Rules');
     fireEvent.click(screen.getByRole('switch', { name: 'Rooms open only at set hours' }));
     fireEvent.click(screen.getByRole('switch', { name: 'A gap between a person’s sessions' }));
     type('Gap in minutes', '60');
@@ -355,6 +407,7 @@ describe('the Schedule tab', () => {
   it('marks a rule that cannot be sent on the rule, without asking the server', async () => {
     await renderSchedule();
     buildSmallJob();
+    goTo('Rules');
     fireEvent.click(screen.getByRole('switch', { name: 'A gap between a person’s sessions' }));
     type('Gap in minutes', '');
     fireEvent.click(checkButton());
@@ -373,6 +426,7 @@ describe('the Schedule tab', () => {
     await renderSchedule();
     buildSmallJob();
     addRoom('Lab', 'Lab', '20');
+    goTo('Rules');
     fireEvent.click(screen.getByRole('switch', { name: 'Rooms open only at set hours' }));
     fireEvent.click(
       screen.getByRole('button', { name: 'Rooms open only at set hours, rooms, All rooms' }),
@@ -399,6 +453,7 @@ describe('the Schedule tab', () => {
   it('refuses a rule narrowed to nothing on the rule, without asking the server', async () => {
     await renderSchedule();
     buildSmallJob();
+    goTo('Rules');
     fireEvent.click(screen.getByRole('switch', { name: 'Rooms open only at set hours' }));
     fireEvent.click(screen.getByRole('button', { name: 'Hours for other rooms' }));
     fireEvent.click(checkButton());
@@ -411,6 +466,7 @@ describe('the Schedule tab', () => {
   it('edits and deletes a session from its row', async () => {
     await renderSchedule();
     buildSmallJob();
+    goTo('Sessions');
     fireEvent.click(screen.getByRole('button', { name: /^Physics,/ }));
     type('Minutes', '45');
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
@@ -419,6 +475,7 @@ describe('the Schedule tab', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Physics,/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(screen.queryByRole('button', { name: /^Physics,/ })).toBeNull();
+    goTo('Check');
     expect(screen.getByText('2 people across 1 session')).toBeTruthy();
   });
 });
