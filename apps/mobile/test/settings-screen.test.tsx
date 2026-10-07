@@ -357,7 +357,8 @@ describe('clearing the calendar', () => {
     await screen.findByText('46 events');
 
     fireEvent.click(button('Clear calendar'));
-    expect(button('Delete 46 events')).toBeTruthy();
+    // The sheet's modal can mount a beat after the press, so wait for it (it flaked on CI).
+    expect(await screen.findByRole('button', { name: 'Delete 46 events' })).toBeTruthy();
     fireEvent.click(button('Cancel'));
 
     expect(screen.queryByRole('button', { name: 'Delete 46 events' })).toBeNull();
@@ -371,7 +372,7 @@ describe('clearing the calendar', () => {
     await screen.findByText('46 events');
 
     fireEvent.click(button('Clear calendar'));
-    fireEvent.click(button('Delete 46 events'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Delete 46 events' }));
 
     expect(await screen.findByText('No events')).toBeTruthy();
     expect(screen.getByText('Deleted 46 events.')).toBeTruthy();
