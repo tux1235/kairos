@@ -6,6 +6,8 @@
  * the same height as its neighbours, an overlap drawn at full width, and "now" carried by a
  * coloured line and nothing else.
  */
+import { Dimensions } from 'react-native';
+import type { ScaledSize } from 'react-native';
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { day, renderBoard, rgb } from './board';
@@ -266,6 +268,44 @@ describe('TimeGridView', () => {
     );
     expect(screen.getByText('10:40')).toBeTruthy();
     expect(screen.getByText('11')).toBeTruthy();
+  });
+
+  it('sizes the now pill and a timed task’s mark for Text Size (#533)', () => {
+    vi.spyOn(Dimensions, 'get').mockReturnValue({
+      width: 390,
+      height: 844,
+      scale: 1,
+      fontScale: 2,
+    } as ScaledSize);
+    const grid = buildTimeGrid({
+      start: '2026-09-14',
+      dayCount: 1,
+      timeZone: ZAGREB,
+      tasks: [
+        {
+          id: 't',
+          title: 'Hand in',
+          dueMs: Date.parse('2026-09-14T13:00:00.000Z'),
+          allDay: false,
+          done: false,
+        },
+      ],
+    });
+    renderBoard(
+      <TimeGridView
+        grid={grid}
+        todayKey="2026-09-14"
+        nowMinute={10 * 60 + 40}
+        locale="en-GB"
+        onSelectTask={vi.fn()}
+      />,
+    );
+
+    // The pill stops at 1.2x, so it still fits the gutter: 16dp becomes 19.2.
+    expect(screen.getByTestId('now-pill').style.height).toBe('19.2px');
+    // The task's line follows the scale in full: a 14dp line at 2x and 4dp of air.
+    expect(screen.getByTestId('grid-task').style.height).toBe('32px');
+    vi.restoreAllMocks();
   });
 
   it('labels hour rows with the two-digit hour, as the comp does', () => {

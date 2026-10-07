@@ -5,7 +5,9 @@
  * a month view gets wrong most often: collapsing a dense day, and leaning on colour alone.
  */
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
-import { afterEach, describe, expect, it } from 'vitest';
+import { Dimensions } from 'react-native';
+import type { ScaledSize } from 'react-native';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { day, renderBoard, rgb } from './board';
 import { inks } from '../src/tokens';
 import { MonthView } from '../src/calendar/MonthView';
@@ -34,6 +36,24 @@ function cellFor(container: HTMLElement, key: string) {
 }
 
 describe('MonthView', () => {
+  it('grows the date’s disc with Text Size, up to 1.4x, so the date is never cut (#533)', () => {
+    vi.spyOn(Dimensions, 'get').mockReturnValue({
+      width: 390,
+      height: 844,
+      scale: 1,
+      fontScale: 2,
+    } as ScaledSize);
+    const { container } = renderBoard(<MonthView grid={grid()} todayKey="2026-09-15" />);
+    const ring = cellFor(container, '2026-09-15').querySelector(
+      '[data-testid="today-ring"]',
+    ) as HTMLElement;
+
+    // The 22dp date line at 1.4x, rounded up, and 4dp of air either side: 39 for the 30 at 1x.
+    expect(ring.style.width).toBe('39px');
+    expect(ring.style.height).toBe('39px');
+    vi.restoreAllMocks();
+  });
+
   it('prints the weeks that hold the month, as the comp does: five for September 2026', () => {
     // 31 August to 4 October. The sixth row would be 5–11 October, none of it September's.
     const { container } = renderBoard(<MonthView grid={grid()} />);

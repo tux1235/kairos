@@ -41,6 +41,14 @@ export const GUTTER_WIDTH = 38;
 /** The now reading's pill, in the gutter. */
 const NOW_PILL_WIDTH = 36;
 const NOW_PILL_HEIGHT = 16;
+/**
+ * The most the board's furniture — day names, dates, hour readings — grows with Text Size (#533).
+ * It sits in boxes the layout sizes, a seventh of a phone or the 38dp gutter, and past this it was
+ * cut to `1…`. Events and tasks are content and follow Text Size in full.
+ */
+const CHROME_MAX_SCALE = 1.4;
+/** The now pill's own cap: it is as wide as the gutter at 1x, so it has the least room to grow. */
+const PILL_MAX_SCALE = 1.2;
 /** The now line's weight. */
 const NOW_LINE = 2.5;
 /** An event's solid edge: its calendar's ink at full strength, the drum's registration mark. */
@@ -98,8 +106,10 @@ const TRACK_ROD = 3;
 const TRACK_LANE = 8;
 /** All the lanes together take at most this share of a column: the person's own keep the most. */
 const TRACKS_SHARE = 0.4;
-/** A timed task's mark: the band chip's 18dp line (#531). */
+/** A timed task's mark: the band chip's 18dp line (#531), at 1x. It grows with the chip's line. */
 const TASK_MARK = 18;
+/** The task chip's line, which the mark holds with 2dp of air either side. */
+const TASK_LINE = 14;
 /** Makes the band's 18dp `+N` and `Less` up to the 44dp target on every side. */
 const HIT_SLOP = { top: 13, bottom: 13, left: 8, right: 8 };
 /** A lane wide enough to title its rods is at least this wide, and never wider than the next. */
@@ -181,6 +191,10 @@ export function TimeGridView({
   // One title line at the OS font scale: how many lines a block has room for (#467).
   const { fontScale } = useWindowDimensions();
   const lineHeight = BLOCK_LINE * fontScale;
+  // The furniture's boxes grow with their capped type (#533), so nothing in them is cut.
+  const pillHeight = NOW_PILL_HEIGHT * Math.min(fontScale, PILL_MAX_SCALE);
+  const labelHalf = HOUR_LABEL_HALF * Math.min(fontScale, CHROME_MAX_SCALE);
+  const markHeight = Math.max(TASK_MARK, TASK_LINE * fontScale + 4);
   const columns = grid.columns;
   const lanes = trackLanes(columnWidth, grid.tracks.length);
   const bodyMinutes = Math.max(...columns.map((column) => column.lengthMinutes));
@@ -202,7 +216,7 @@ export function TimeGridView({
   // the user asked for. Only an actual overlap, so 11 still prints under 10:40, as in the comp.
   const clearOfNow = (offsetMinute: number): boolean =>
     nowMinute === undefined ||
-    Math.abs(offsetMinute - nowMinute) * MINUTE_HEIGHT >= NOW_PILL_HEIGHT / 2 + HOUR_LABEL_HALF;
+    Math.abs(offsetMinute - nowMinute) * MINUTE_HEIGHT >= pillHeight / 2 + labelHalf;
   // The pill's own clock reading, from the column it sits in — never `Date.now()`, which would
   // disagree with the line by however long the screen has been open.
   const nowLabel = nowMs === undefined ? undefined : clock.format(new Date(nowMs));
@@ -326,7 +340,8 @@ export function TimeGridView({
                   tone="faint"
                   numeric
                   numberOfLines={1}
-                  style={[styles.hourLabel, { top: labelTop(row.offsetMinute) }]}
+                  maxScale={CHROME_MAX_SCALE}
+                  style={[styles.hourLabel, { top: labelTop(row.offsetMinute, labelHalf) }]}
                 >
                   {hourReading(row.hour)}
                 </Text>
@@ -334,15 +349,24 @@ export function TimeGridView({
             {nowLabel === undefined ? null : (
               <View
                 aria-hidden
+                testID="now-pill"
                 style={[
                   styles.nowPill,
                   {
-                    top: (nowMinute as number) * MINUTE_HEIGHT - NOW_PILL_HEIGHT / 2,
+                    top: (nowMinute as number) * MINUTE_HEIGHT - pillHeight / 2,
+                    height: pillHeight,
+                    borderRadius: pillHeight / 2,
                     backgroundColor: colour.accent,
                   },
                 ]}
               >
-                <Text variant="caption" numeric numberOfLines={1} style={styles.nowPillText}>
+                <Text
+                  variant="caption"
+                  numeric
+                  numberOfLines={1}
+                  maxScale={PILL_MAX_SCALE}
+                  style={styles.nowPillText}
+                >
                   {nowLabel}
                 </Text>
               </View>
@@ -482,14 +506,14 @@ export function TimeGridView({
                       room. On an event it is the square alone at the block's end, as an event
                       marks its own tasks (#497), so the event's title still reads. Its position
                       says the time; its name says the title and the time. */}
-                  {taskMarks(column).map(({ task, top, onBlock }) => (
+                  {taskMarks(column, markHeight).map(({ task, top, onBlock }) => (
                     <View
                       key={task.id}
                       testID="grid-task"
                       style={[
                         styles.gridTask,
                         onBlock ? { right: 0 } : { left: 0 },
-                        { top, backgroundColor: colour.background },
+                        { top, height: markHeight, backgroundColor: colour.background },
                       ]}
                     >
                       <TaskChip
@@ -527,18 +551,21 @@ export function TimeGridView({
  * inside the day, and pushed below the one before when two would print over each other. A mark
  * that lands on one of the person's events is `onBlock`: it would print over the event's title.
  */
-function taskMarks(column: TimeGridColumn): { task: GridTask; top: number; onBlock: boolean }[] {
-  const last = column.lengthMinutes * MINUTE_HEIGHT - TASK_MARK;
+function taskMarks(
+  column: TimeGridColumn,
+  mark: number,
+): { task: GridTask; top: number; onBlock: boolean }[] {
+  const last = column.lengthMinutes * MINUTE_HEIGHT - mark;
   let floor = 0;
   return column.tasks
     .filter((task) => !task.allDay && task.dueMs !== null)
     .map((task) => {
       const at = (((task.dueMs as number) - column.startMs) / 60_000) * MINUTE_HEIGHT;
-      const top = Math.max(floor, Math.min(last, at - TASK_MARK / 2));
-      floor = top + TASK_MARK;
+      const top = Math.max(floor, Math.min(last, at - mark / 2));
+      floor = top + mark;
       const onBlock = column.timed.some(
         (placement) =>
-          placement.startMinute * MINUTE_HEIGHT < top + TASK_MARK &&
+          placement.startMinute * MINUTE_HEIGHT < top + mark &&
           Math.max(
             placement.endMinute * MINUTE_HEIGHT,
             placement.startMinute * MINUTE_HEIGHT + MIN_BLOCK_HEIGHT,
@@ -627,7 +654,7 @@ function hourReading(hour: number): string {
   return String(hour).padStart(2, '0');
 }
 
-/** The hour label's half-height: a 10dp reading centred on its line. */
+/** The hour label's half-height at 1x: a 10dp reading centred on its line. */
 const HOUR_LABEL_HALF = 6;
 
 /**
@@ -637,8 +664,8 @@ const HOUR_LABEL_HALF = 6;
  * top of the body — over the band, which is not the gutter's to draw on. The hour a day begins on
  * gives up its centring and sits flush instead.
  */
-function labelTop(offsetMinute: number): number {
-  return Math.max(0, offsetMinute * MINUTE_HEIGHT - HOUR_LABEL_HALF);
+function labelTop(offsetMinute: number, half: number): number {
+  return Math.max(0, offsetMinute * MINUTE_HEIGHT - half);
 }
 
 /**
@@ -725,6 +752,7 @@ function ColumnHeader({ column, isToday, isPast, locale, onPress }: ColumnHeader
         tone={isToday ? 'default' : 'faint'}
         caps
         numberOfLines={1}
+        maxScale={CHROME_MAX_SCALE}
         style={styles.headerWeekday}
       >
         {weekday}
@@ -734,6 +762,7 @@ function ColumnHeader({ column, isToday, isPast, locale, onPress }: ColumnHeader
         tone={isToday ? 'accent' : 'default'}
         numeric
         numberOfLines={1}
+        maxScale={CHROME_MAX_SCALE}
         testID={isToday ? 'today-date' : undefined}
         style={styles.headerDate}
       >
@@ -1171,11 +1200,11 @@ const styles = StyleSheet.create({
   taskLine: { flexDirection: 'row', alignItems: 'center', gap: 2 },
   bandToggle: { minHeight: 18, justifyContent: 'center', alignSelf: 'flex-start' },
   bandToggleText: { fontSize: 9.5, lineHeight: 14, fontWeight: '800' },
-  // A timed task's mark (#531): the band chip's 18dp line on a scrap of stock, as wide as it needs.
+  // A timed task's mark (#531): the band chip's line on a scrap of stock, as wide as it needs. Its
+  // height is set where it is drawn, from Text Size (#533).
   gridTask: {
     position: 'absolute',
     maxWidth: '100%',
-    height: TASK_MARK,
     paddingHorizontal: 2,
     borderRadius: radius.sm,
     overflow: 'hidden',
@@ -1205,8 +1234,6 @@ const styles = StyleSheet.create({
     position: 'absolute',
     left: 0,
     width: NOW_PILL_WIDTH,
-    height: NOW_PILL_HEIGHT,
-    borderRadius: NOW_PILL_HEIGHT / 2,
     alignItems: 'center',
     justifyContent: 'center',
   },
