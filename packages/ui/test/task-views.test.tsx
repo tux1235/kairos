@@ -4,7 +4,7 @@
  *
  * `tasks.test.ts` proves which day a task lands on. What is these views' own: a task is told
  * from an event by its square rather than by colour (NFR-6), done is said in words as well as
- * drawn, a chip in the band opens the sheet and never ticks in place, a row's checkbox is a target
+ * drawn, a chip on the board opens the sheet and never ticks in place, a row's checkbox is a target
  * of its own, and the sheet sets a due through the editor's rows.
  */
 import { cleanup, fireEvent, screen } from '@testing-library/react';
@@ -34,18 +34,64 @@ function task(overrides: Partial<GridTask> & { id: string }): GridTask {
   return { title: 'Lab report', dueMs: OCT_6, allDay: true, done: false, ...overrides };
 }
 
-describe('a task in the all-day band', () => {
+describe('a task on the board', () => {
   function board(tasks: GridTask[], onSelectTask = vi.fn()) {
     const grid = buildTimeGrid({ start: '2026-10-05', dayCount: 7, timeZone: ZAGREB, tasks });
     renderBoard(<TimeGridView grid={grid} locale="en-GB" onSelectTask={onSelectTask} />);
     return onSelectTask;
   }
 
-  it('opens the band on a day with only a task, and puts a timed one’s time in front', () => {
+  it('draws a timed task in the grid at its due time, and says the time (#531)', () => {
     board([task({ id: 'a', title: 'Hand in', dueMs: OCT_6 + 15 * HOUR, allDay: false })]);
 
-    expect(screen.getByText('Hand in')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Hand in, task, 15:00' })).toBeTruthy();
+    const chip = screen.getByRole('button', { name: 'Hand in, task, 15:00' });
+    expect(screen.getByTestId('time-grid-body').contains(chip)).toBe(true);
+    // Centred on 15:00: 15 hours of 43dp, less half the 18dp mark.
+    const mark = screen.getByTestId('grid-task');
+    expect(parseFloat(mark.style.top)).toBeCloseTo(15 * 43 - 9);
+  });
+
+  it('shrinks to its square at the block’s end when it lands on an event, still named (#531)', () => {
+    const at = OCT_6 + 18 * HOUR;
+    const grid = buildTimeGrid({
+      start: '2026-10-06',
+      dayCount: 1,
+      timeZone: ZAGREB,
+      events: [
+        {
+          id: 'e',
+          title: 'Study group',
+          startMs: at,
+          endMs: at + HOUR,
+          allDay: false,
+          colour: '#3B82F6',
+        },
+      ],
+      tasks: [task({ id: 'a', title: 'Hand in', dueMs: at, allDay: false })],
+    });
+    renderBoard(<TimeGridView grid={grid} locale="en-GB" onSelectTask={vi.fn()} />);
+
+    expect(screen.getByRole('button', { name: 'Hand in, task, 18:00' })).toBeTruthy();
+    expect(screen.queryByText('Hand in')).toBeNull();
+    expect(screen.getByTestId('grid-task').style.right).toBe('0px');
+  });
+
+  it('keeps date-only tasks above the grid, one line a day, with +N for the rest (#531)', () => {
+    board([
+      task({ id: 'a', title: 'Alpha' }),
+      task({ id: 'b', title: 'Beta' }),
+      task({ id: 'c', title: 'Gamma' }),
+    ]);
+
+    expect(screen.getByTestId('time-grid-body').textContent).not.toContain('Alpha');
+    expect(screen.getByRole('button', { name: 'Alpha, task' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Beta, task' })).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: '2 more tasks' }));
+    expect(screen.getByRole('button', { name: 'Gamma, task' })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Fewer tasks' }));
+    expect(screen.queryByRole('button', { name: 'Gamma, task' })).toBeNull();
   });
 
   it('opens the sheet when pressed, and never ticks in place', () => {

@@ -588,6 +588,13 @@ it: the comp's example sentence was dropped (owner, 2026-10-06). It carries the 
   and never more than 40% of the column.
 - The hours outside the visible day are `surfaceMuted`.
 - Tasks show inside their event's block (listed, a count, or inline as the block allows).
+- A task due at a time is a TaskChip on the grid at that time (#531): 18dp, centred on its due
+  time, on a scrap of `background` (radius `sm`), pushed below the one before when two would
+  overlap. Where it lands on an event it is the square alone at the block's trailing end, so the
+  event's title still reads.
+- The band above the grid holds all-day events and date-only tasks only. Date-only tasks get one
+  line a day: the first one, then `+N` (9.5/800, `textMuted`). `+N` lists them all and `Less`
+  folds them again.
 
 **MonthView** (`calendar/MonthView.tsx`).
 
@@ -672,7 +679,8 @@ the foot behind a chevron. Each head is `title` with a tabular count in faint `l
 stay here whatever the board's Done tasks setting says.
 
 **TaskChip** (`calendar/TaskChip.tsx`). A task on the board: a small square mark and the title in
-`caption`, faint when done.
+`caption`, faint when done. In the band if it has only a date, on the grid at its time if it has
+one, and the square alone where that lands on an event.
 
 **TaskSheet** (`calendar/TaskSheet.tsx`). Title, due date by wheel, Delete as a `danger` outline.
 
