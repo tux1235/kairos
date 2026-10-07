@@ -34,6 +34,7 @@ part of the record.
 | [025](ADR-025-availability-links.md)             | Availability links: a link row, a slot bitmap         | Accepted |
 | [026](ADR-026-free-busy-sharing.md)              | Sharing free/busy: consent by link, times only        | Accepted |
 | [027](ADR-027-optional-attendance.md)            | Optional attendance, never traded for a preference    | Accepted |
+| [028](ADR-028-task-groups.md)                    | Task groups: one per task, delete keeps the tasks     | Accepted |
 
 ## Writing one
 
