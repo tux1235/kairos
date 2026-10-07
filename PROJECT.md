@@ -143,11 +143,13 @@ event's record sheet; the empty Tasks tab is unseen on a device.
    user "share my calendar instead" is **#525** (filed; needs sign-in on the `web` domain,
    whose Supabase redirect URL is the first decision there). #383 (preferred times) follows from the same
    responses, and **#489** (optional people and who can't come, #463's client side) after #463.
+   **#469 is blocked on a decision** (on #469): a job is solved once, so where do responses go?
+   Recommended: draft, re-solvable jobs, a contract change all three sign, with Dev B's migration.
 2. **#365, publishing: done** (closed 2026-10-05; `DESIGN.md` "Publishing"). The live check
    passed end to end on Railway: Google moved the republished sessions without duplicates, and
    the withdrawn link answers 404. **#503 is merged** (Dev B): `GET /v1/published-schedules`
-   lists the live feeds, each with its `name`. File and build the "Published" list (Copy, Share,
-   Withdraw) on the Schedule tab.
+   lists the live feeds, each with its `name`. **The Published list is built** (#542): every
+   live feed with Copy, Share and Withdraw, opened from the Schedule tab's masthead.
 3. **iOS build 20 is out** (see Builds): on it, #507's device pass and #470's, #491's and #497's
    iPhone checks (above), and #365 on a phone. Then #471 (showing D-4 and D-5, after #464 and
    #466).

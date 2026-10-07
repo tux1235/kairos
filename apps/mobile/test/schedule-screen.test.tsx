@@ -280,6 +280,12 @@ describe('the Schedule tab', () => {
     expect(screen.getByText('Feasible. Making it again starts a new feed and link.')).toBeTruthy();
   });
 
+  it('opens the list of live feeds from the masthead (#542)', async () => {
+    await renderSchedule();
+    fireEvent.click(screen.getByRole('button', { name: 'Published feeds' }));
+    expect(navigation().push).toHaveBeenCalledWith('/schedule/published');
+  });
+
   it('goes back to Check once a feasible job changes', async () => {
     await renderSchedule();
     buildSmallJob();

@@ -6,6 +6,7 @@ import {
   explainSolution,
   feedUrl,
   lengthLabel,
+  listLiveFeeds,
   listPublished,
   liveVersion,
   nameBookOf,
@@ -618,6 +619,13 @@ describe('publishing (#365)', () => {
     expect(fetchMock.mock.calls[0]![0]).toBe(`${API_URL}/v1/schedule-jobs/job-1/published`);
   });
 
+  it('lists every live feed, across jobs, with its name (#542)', async () => {
+    const named = { ...VERSION, id: 'pub-9', job_id: 'job-2', name: 'Exam week' };
+    const fetchMock = stubApi(200, { data: [named, VERSION] });
+    expect(await listLiveFeeds('token-1')).toEqual({ ok: true, job: [named, VERSION] });
+    expect(fetchMock.mock.calls[0]![0]).toBe(`${API_URL}/v1/published-schedules`);
+  });
+
   it('withdraws the feed on a 204 with no body', async () => {
     const fetchMock = stubApi(204);
     expect(await withdrawFeed('token-1', 'job-1')).toEqual({ ok: true });
@@ -636,6 +644,7 @@ describe('publishing (#365)', () => {
     delete process.env.EXPO_PUBLIC_API_URL;
     expect(await withdrawFeed('token-1', 'job-1')).toEqual({ ok: false, reason: 'unconfigured' });
     expect(await listPublished('token-1', 'job-1')).toEqual({ ok: false, reason: 'unconfigured' });
+    expect(await listLiveFeeds('token-1')).toEqual({ ok: false, reason: 'unconfigured' });
   });
 
   it('builds the feed’s https address on the API’s base', () => {

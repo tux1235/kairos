@@ -26,6 +26,11 @@ export interface PublishedFeedProps {
   /** Absent where the platform has no share sheet (a desktop browser). */
   onShare?: () => void;
   onWithdraw: () => void;
+  /**
+   * The sentence before Withdraw. By default it says making the job again starts a new feed;
+   * `null` leaves it out, where no job is being made (the Published list, #542).
+   */
+  note?: string | null;
 }
 
 /**
@@ -52,6 +57,7 @@ export function PublishedFeed({
   onCopy,
   onShare,
   onWithdraw,
+  note = 'Changing the job and making it again starts a new feed. This link stays with this one.',
 }: PublishedFeedProps) {
   const colour = useColour();
   return (
@@ -100,9 +106,11 @@ export function PublishedFeed({
       )}
       {url === null ? null : (
         <>
-          <Text variant="caption" tone="muted">
-            Changing the job and making it again starts a new feed. This link stays with this one.
-          </Text>
+          {note === null ? null : (
+            <Text variant="caption" tone="muted">
+              {note}
+            </Text>
+          )}
           <View style={styles.actions}>
             <Button label="Withdraw the feed" variant="danger" onPress={onWithdraw} />
           </View>
