@@ -11,25 +11,40 @@
  * account, each under a fresh id, and empties the local list only once every write has landed —
  * the handover `calendar-events.ts` makes for events. An event's task crosses standalone, due when
  * its occurrence starts: its event crosses under a fresh id too, which this handover cannot know.
+ * Its groups (#537) cross with it, each under a fresh id, and the tasks crossing stay in them.
  *
  * The web sibling is `tasks.web.ts`, which has no sync, for the reason `calendar-events.web.ts`
  * gives.
  */
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { randomUUID } from 'expo-crypto';
-import type { TaskDraft } from '@kairos/ui';
+import type { NamedTaskGroup, TaskDraft } from '@kairos/ui';
 import { useAuth } from './auth/session';
 import { useCalendarStore } from './calendar-store';
 import { useHomeTimeZone } from './home-time-zone';
 import { readEvents } from './event-storage';
 import { resolveTasks, standalone } from './event-tasks';
-import { putTasks, readTasks, taskFromDraft, useLocalTasks, writeTasks } from './local-tasks';
+import {
+  makeDraftGroup,
+  putTasks,
+  readGroups,
+  readTasks,
+  releaseGroup,
+  taskFromDraft,
+  useLocalTasks,
+  writeGroups,
+  writeTasks,
+} from './local-tasks';
 import { useNotices } from './notices';
 import { powerSync } from './sync/system';
 import {
+  fileSyncedTasks,
   putSyncedTasks,
+  readSyncedGroups,
   readSyncedTasks,
+  removeSyncedGroup,
   removeSyncedTask,
+  renameSyncedGroup,
   saveSyncedTask,
   setSyncedTaskDone,
 } from './sync/synced-tasks';
@@ -45,6 +60,7 @@ export function useTasks(): TaskStore {
   const signedIn = status === 'signed-in' && userId !== null;
 
   const [tasks, setTasks] = useState<StoredTask[] | null>(null);
+  const [groups, setGroups] = useState<NamedTaskGroup[] | null>(null);
   const handedOver = useRef(false);
 
   /**
@@ -55,6 +71,7 @@ export function useTasks(): TaskStore {
     if (!signedIn) handedOver.current = false;
     if (!synced) {
       setTasks(null);
+      setGroups(null);
       return;
     }
     const db = powerSync();
@@ -62,12 +79,16 @@ export function useTasks(): TaskStore {
     // Swallowed, for `calendar-events.ts`' reason: the database may already be closing under the
     // cleanup, the rows are durable, and the next change to the table asks again.
     const refresh = (): void =>
-      void readSyncedTasks(db, tz).then(
-        (read) => !cancelled && setTasks(read),
+      void Promise.all([readSyncedTasks(db, tz), readSyncedGroups(db)]).then(
+        ([read, readGroups]) => {
+          if (cancelled) return;
+          setGroups(readGroups);
+          setTasks(read);
+        },
         () => undefined,
       );
     refresh();
-    const dispose = db.onChange({ onChange: refresh }, { tables: ['task'] });
+    const dispose = db.onChange({ onChange: refresh }, { tables: ['task', 'task_group'] });
     return () => {
       cancelled = true;
       dispose();
@@ -82,18 +103,30 @@ export function useTasks(): TaskStore {
       try {
         // Both read before anything is written: the events' own handover empties their list,
         // and an event's task needs its event to know when it is due.
-        const [stored, events] = await Promise.all([readTasks(), readEvents()]);
-        if (stored.length === 0) return;
+        const [stored, storedGroups, events] = await Promise.all([
+          readTasks(),
+          readGroups(),
+          readEvents(),
+        ]);
+        if (stored.length === 0 && storedGroups.length === 0) return;
         const crossing = resolveTasks(stored, events ?? [], tz).map(standalone);
         // Kept here first, standalone with their dues, so a crossing that fails and is retried at
         // the next launch does not need events that have crossed already.
         if (stored.some((task) => task.eventId !== undefined)) await writeTasks(crossing);
-        await putSyncedTasks(
+        const groupIds = new Map(storedGroups.map((group) => [group.id, randomUUID()]));
+        const crossed = crossing.map((task) => ({ ...task, id: randomUUID() }));
+        await putSyncedTasks(db, crossed, tz);
+        // The groups after the tasks, in their own transaction, as every filing is written.
+        await fileSyncedTasks(
           db,
-          crossing.map((task) => ({ ...task, id: randomUUID() })),
-          tz,
+          storedGroups.map((group) => ({ ...group, id: groupIds.get(group.id)! })),
+          crossed.flatMap((task) => {
+            const groupId = task.groupId === undefined ? undefined : groupIds.get(task.groupId);
+            return groupId === undefined ? [] : [{ taskId: task.id, groupId }];
+          }),
         );
         await writeTasks([]);
+        await writeGroups([]);
       } catch {
         // Left in place, and tried again at the next launch: nothing was lost.
         handedOver.current = false;
@@ -116,18 +149,30 @@ export function useTasks(): TaskStore {
   );
 
   const save = useCallback(
-    (draft: TaskDraft) => {
+    (given: TaskDraft) => {
+      const { draft, made } = makeDraftGroup(given, groups ?? [], randomUUID);
       const before = tasks?.find((task) => task.id === draft.id);
       const saved = taskFromDraft(draft, draft.id ?? randomUUID(), before);
+      const refiled = saved.groupId !== before?.groupId;
+      if (made !== null) setGroups((current) => (current === null ? current : [...current, made]));
       apply(
         (current) =>
           before === undefined
             ? [...current, saved]
             : current.map((task) => (task.id === saved.id ? saved : task)),
-        () => saveSyncedTask(powerSync(), saved, tz),
+        async () => {
+          const db = powerSync();
+          await saveSyncedTask(db, saved, tz);
+          // Its group in a transaction of its own (`fileSyncedTasks`), and only when it changed.
+          if (refiled) {
+            await fileSyncedTasks(db, made === null ? [] : [made], [
+              { taskId: saved.id, groupId: saved.groupId ?? null },
+            ]);
+          }
+        },
       );
     },
-    [tasks, tz, apply],
+    [tasks, groups, tz, apply],
   );
 
   const put = useCallback(
@@ -157,10 +202,49 @@ export function useTasks(): TaskStore {
     [apply],
   );
 
-  if (!calendar.ready) return { ...local, ready: false, tasks: EMPTY };
+  const renameGroup = useCallback(
+    (id: string, name: string) => {
+      setGroups((current) =>
+        current === null
+          ? current
+          : current.map((group) => (group.id === id ? { ...group, name } : group)),
+      );
+      apply(
+        (current) => current,
+        () => renameSyncedGroup(powerSync(), id, name),
+      );
+    },
+    [apply],
+  );
+
+  const removeGroup = useCallback(
+    (id: string) => {
+      setGroups((current) =>
+        current === null ? current : current.filter((group) => group.id !== id),
+      );
+      apply(
+        (current) => releaseGroup(current, id),
+        () => removeSyncedGroup(powerSync(), id),
+      );
+    },
+    [apply],
+  );
+
+  if (!calendar.ready) return { ...local, ready: false, tasks: EMPTY, groups: NO_GROUPS };
   if (!synced) return local;
-  return { ready: tasks !== null, tasks: tasks ?? EMPTY, save, put, setDone, remove };
+  return {
+    ready: tasks !== null && groups !== null,
+    tasks: tasks ?? EMPTY,
+    groups: groups ?? NO_GROUPS,
+    save,
+    put,
+    setDone,
+    remove,
+    renameGroup,
+    removeGroup,
+  };
 }
 
 /** One array rather than a fresh `[]` per render, so a `useMemo` over it is not defeated. */
 const EMPTY: StoredTask[] = [];
+const NO_GROUPS: NamedTaskGroup[] = [];

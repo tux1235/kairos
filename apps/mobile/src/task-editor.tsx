@@ -42,6 +42,10 @@ export function useTaskEditor(): TaskEditor {
               done: task.done,
               // An event's task is named by its event on the sheet, where the Due rows would be.
               ...(task.eventTitle === undefined ? {} : { event: task.eventTitle }),
+              // A group this device no longer has is none, as the Tasks tab files it.
+              ...(task.groupId !== undefined && store.groups.some((it) => it.id === task.groupId)
+                ? { groupId: task.groupId }
+                : {}),
             },
       ),
     sheet: (
@@ -53,6 +57,7 @@ export function useTaskEditor(): TaskEditor {
           close();
         }}
         onDismiss={close}
+        groups={store.groups}
         onDelete={
           id === null
             ? undefined

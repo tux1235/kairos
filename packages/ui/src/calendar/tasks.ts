@@ -28,6 +28,39 @@ export interface GridTask {
   done: boolean;
   /** The event it belongs to (ADR-022), or absent for a standalone task. */
   eventId?: string;
+  /** The group it is in (#537, ADR-028), or absent for none. */
+  groupId?: string;
+}
+
+/**
+ * A group a person made for their tasks (#537, ADR-028): renamed and deleted from its head on the
+ * Tasks tab, chosen in the task sheet. `position` orders the groups; a new one goes last.
+ */
+export interface NamedTaskGroup {
+  id: string;
+  name: string;
+  position: number;
+}
+
+/** The groups in the order the Tasks tab shows them: by position, then name, then id. */
+export function orderGroups<G extends NamedTaskGroup>(groups: readonly G[]): G[] {
+  return [...groups].sort(
+    (a, b) => a.position - b.position || a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
+  );
+}
+
+/** The group a typed name already names, read without case or the spaces around it. */
+export function groupNamed<G extends NamedTaskGroup>(
+  groups: readonly G[],
+  name: string,
+): G | undefined {
+  const wanted = name.trim().toLowerCase();
+  return groups.find((group) => group.name.trim().toLowerCase() === wanted);
+}
+
+/** Where a new group goes: after every one there is. */
+export function nextGroupPosition(groups: readonly NamedTaskGroup[]): number {
+  return groups.reduce((last, group) => Math.max(last, group.position + 1), 0);
 }
 
 /** The local day a task is due on, `YYYY-MM-DD` in `timeZone`, or `null` when it has no due. */
@@ -91,21 +124,33 @@ export interface TaskGroup<T extends GridTask = GridTask> {
  *
  * An open task past its day goes to Overdue here, which is where it gets attention. On the board
  * it stays on the day it was due and is never moved to today.
+ *
+ * **A task in one of `named` is listed there instead** (#537, ADR-028), once, under the groups the
+ * person made, which come first and in their order; each keeps its head while it has nothing open,
+ * so it can still be renamed or deleted. A task whose group is not among them — deleted on another
+ * device, its tasks not yet released here — is in no group. Done tasks stay together under Done.
  */
-export function groupTasks<T extends GridTask>(
+export function groupTasks<T extends GridTask, G extends NamedTaskGroup = NamedTaskGroup>(
   tasks: readonly T[],
   todayKey: string,
   timeZone: string,
-): { open: TaskGroup<T>[]; done: T[] } {
+  named: readonly G[] = [],
+): { named: { group: G; tasks: T[] }[]; open: TaskGroup<T>[]; done: T[] } {
   const overdue: T[] = [];
   const today: T[] = [];
   const later = new Map<string, T[]>();
   const none: T[] = [];
   const done: T[] = [];
+  const inGroup = new Map(orderGroups(named).map((group) => [group.id, [] as T[]]));
 
   for (const task of [...tasks].sort(compareGridTasks)) {
     if (task.done) {
       done.push(task);
+      continue;
+    }
+    const grouped = task.groupId === undefined ? undefined : inGroup.get(task.groupId);
+    if (grouped !== undefined) {
+      grouped.push(task);
       continue;
     }
     const day = taskDayKey(task, timeZone);
@@ -121,7 +166,12 @@ export function groupTasks<T extends GridTask>(
     ...[...later].map(([key, dayTasks]) => ({ key, tasks: dayTasks })),
     { key: 'none', tasks: none },
   ];
-  return { open: open.filter((group) => group.tasks.length > 0), done };
+  const byId = new Map(named.map((group) => [group.id, group]));
+  return {
+    named: [...inGroup].map(([id, members]) => ({ group: byId.get(id)!, tasks: members })),
+    open: open.filter((group) => group.tasks.length > 0),
+    done,
+  };
 }
 
 /**
@@ -176,6 +226,33 @@ export interface TaskDraft {
    * event's task has no due of its own, so the sheet names the event where the Due rows would be.
    */
   event?: string;
+  /** The group it is in (#537), or absent for none. */
+  groupId?: string;
+  /**
+   * A group typed in the sheet that does not exist yet, made when the task is saved, so a sheet
+   * dismissed leaves no group behind. Never set beside `groupId`.
+   */
+  newGroup?: string;
+}
+
+/**
+ * The sheet's Group choice: an existing group, a new one by name, or none. A typed name that an
+ * existing group already has picks that group rather than making a second of the same name.
+ */
+export function setTaskGroup(
+  draft: TaskDraft,
+  choice: { id: string } | { name: string } | null,
+  groups: readonly NamedTaskGroup[],
+): TaskDraft {
+  const next = { ...draft };
+  delete next.groupId;
+  delete next.newGroup;
+  if (choice === null) return next;
+  if ('id' in choice) return { ...next, groupId: choice.id };
+  const name = choice.name.trim();
+  if (name === '') return draft;
+  const existing = groupNamed(groups, name);
+  return existing === undefined ? { ...next, newGroup: name } : { ...next, groupId: existing.id };
 }
 
 /**

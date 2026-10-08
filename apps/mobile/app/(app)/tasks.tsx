@@ -11,7 +11,9 @@ import {
   groupTasks,
   MIN_TARGET,
   spacing,
+  taskDayKey,
   taskDueLabel,
+  TaskGroupSheet,
   TaskRow,
   Text,
   useColour,
@@ -40,6 +42,12 @@ import type { StoredTask } from '../../src/task-store';
  * line says when it is due, or, for an event's task, the event and when it starts (ADR-022). Done tasks
  * are always kept here, under `Done`, whatever the board's Done tasks setting says. `Clear`, at the
  * end of Done's head, deletes them all once a sheet that names how many is confirmed (#535).
+ *
+ * **The person's own groups come first** (#537, ADR-028; owner, 2026-10-08), in their order, each
+ * with the date heads' look and a plain `Edit` ending it, as `Clear` ends Done's. A task in a group
+ * is listed there and nowhere else, its own line saying when it is due, and red when overdue; the
+ * date groups below hold the tasks in none. A group with nothing open keeps its head and says so,
+ * so it can still be renamed or deleted. `Edit` opens `TaskGroupSheet`.
  */
 export default function TasksScreen() {
   const colour = useColour();
@@ -48,6 +56,7 @@ export default function TasksScreen() {
   const timeZone = useHomeTimeZone();
   const [showDone, setShowDone] = useState(false);
   const [clearingDone, setClearingDone] = useState(false);
+  const [editingGroup, setEditingGroup] = useState<string | null>(null);
   const { say } = useNotices();
   const insets = useSafeAreaInsets();
 
@@ -58,9 +67,10 @@ export default function TasksScreen() {
       .join('-');
   }, [timeZone]);
   const groups = useMemo(
-    () => groupTasks(store.tasks, todayKey, timeZone),
-    [store.tasks, todayKey, timeZone],
+    () => groupTasks(store.tasks, todayKey, timeZone, store.groups),
+    [store.tasks, todayKey, timeZone, store.groups],
   );
+  const edited = store.groups.find((group) => group.id === editingGroup);
   const headFormat = useMemo(
     () =>
       new Intl.DateTimeFormat(undefined, {
@@ -78,8 +88,9 @@ export default function TasksScreen() {
   const open = store.tasks.filter((task) => !task.done).length;
 
   // Under Today the head already says the day, so the line keeps only the event and the time
-  // (`Chemistry lab · 14:00`, `18:00`), as the Tasks comp prints it.
-  const row = (task: StoredTask, overdue = false, today = false) => (
+  // (`Chemistry lab · 14:00`, `18:00`), as the Tasks comp prints it. In a group no head says the
+  // day, so an event's task gives its event and the whole date (`Chemistry lab · Tue 6 Oct · 14:00`).
+  const row = (task: StoredTask, overdue = false, today = false, grouped = false) => (
     <TaskRow
       key={task.id}
       task={task}
@@ -88,7 +99,9 @@ export default function TasksScreen() {
           ? task.eventTitle
           : task.eventTitle === undefined
             ? taskDueLabel(task, timeZone)
-            : eventTaskLabel(task.eventTitle, task, timeZone)
+            : grouped
+              ? `${task.eventTitle} · ${taskDueLabel(task, timeZone)}`
+              : eventTaskLabel(task.eventTitle, task, timeZone)
       }
       time={
         today && !task.allDay && task.dueMs !== null
@@ -132,6 +145,28 @@ export default function TasksScreen() {
             bottomInset={insets.bottom}
             topInset={insets.top}
           />
+          <TaskGroupSheet
+            key={edited?.id}
+            group={
+              edited === undefined
+                ? null
+                : {
+                    id: edited.id,
+                    name: edited.name,
+                    count: store.tasks.filter((task) => task.groupId === edited.id).length,
+                  }
+            }
+            onRename={(id, name) => store.renameGroup(id, name)}
+            onDelete={(id) => {
+              const name = edited?.name;
+              store.removeGroup(id);
+              setEditingGroup(null);
+              if (name !== undefined) say(`Deleted ${name}. Its tasks are still here.`);
+            }}
+            onDismiss={() => setEditingGroup(null)}
+            bottomInset={insets.bottom}
+            topInset={insets.top}
+          />
         </>
       }
     >
@@ -146,6 +181,42 @@ export default function TasksScreen() {
         </View>
       ) : (
         <>
+          {groups.named.map(({ group, tasks }) => (
+            <View key={group.id}>
+              {/* A date head's look, ended by `Edit` as Done's head is by `Clear`: the head is
+                  a heading, and the one control on it is a word that says what it does. */}
+              <View style={styles.doneRow}>
+                <View accessibilityRole="header" style={[styles.head, styles.groupHead]}>
+                  <Text variant="title" numberOfLines={1} style={styles.headName}>
+                    {group.name}
+                  </Text>
+                  <Text variant="label" tone="faint" numeric style={styles.count}>
+                    {String(tasks.length)}
+                  </Text>
+                </View>
+                <View style={styles.doneClear}>
+                  <Button
+                    label="Edit"
+                    accessibilityLabel={`Edit group ${group.name}`}
+                    variant="plain"
+                    onPress={() => setEditingGroup(group.id)}
+                  />
+                </View>
+              </View>
+              {tasks.length === 0 ? (
+                <Text
+                  variant="caption"
+                  tone="muted"
+                  style={[styles.nothingOpen, { borderTopColor: colour.border }]}
+                >
+                  Nothing open.
+                </Text>
+              ) : (
+                tasks.map((task) => row(task, isOverdue(task, todayKey, timeZone), false, true))
+              )}
+            </View>
+          ))}
+
           {groups.open.map((group) => {
             const head = groupHead(group.key, headFormat);
             return (
@@ -205,6 +276,12 @@ export default function TasksScreen() {
   );
 }
 
+/** Whether an open task's day has passed: in a group, its own row says so, in red. */
+function isOverdue(task: StoredTask, todayKey: string, timeZone: string): boolean {
+  const day = taskDayKey(task, timeZone);
+  return !task.done && day !== null && day < todayKey;
+}
+
 /** What a group's head says, and in which ink. */
 function groupHead(key: string, format: Intl.DateTimeFormat): { name: string; tone: TextTone } {
   if (key === 'overdue') return { name: 'Overdue', tone: 'danger' };
@@ -231,6 +308,10 @@ const styles = StyleSheet.create({
   doneRow: { flexDirection: 'row' },
   doneClear: { paddingTop: 5, marginBottom: -5, marginRight: -spacing.md },
   doneHead: { flex: 1, minHeight: MIN_TARGET, alignItems: 'center' },
+  // A group's head takes the row beside its `Edit`, as Done's does beside `Clear`.
+  groupHead: { flex: 1, minHeight: MIN_TARGET, alignItems: 'center' },
+  // A group with nothing open says so in a row's own place, so its head is not left hanging.
+  nothingOpen: { borderTopWidth: 1, paddingVertical: spacing.sm },
   headName: { flexShrink: 1, fontSize: 21, letterSpacing: -0.6 },
   count: { fontWeight: '800' },
   empty: { paddingTop: spacing.xl, gap: spacing.xs },

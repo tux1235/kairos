@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import CalendarScreen from '../app/(app)/index';
 import TasksScreen from '../app/(app)/tasks';
-import { TASKS_KEY } from '../src/local-tasks';
+import { GROUPS_KEY, TASKS_KEY } from '../src/local-tasks';
 import { renderScreen, renderScreenReady } from './screen';
 
 /** 11:00 on Saturday 3 October 2026 in Europe/Zagreb, the harness's home zone. */
@@ -158,5 +158,111 @@ describe('tasks on the board', () => {
     );
 
     expect(screen.queryByRole('button', { name: /Lab report/ })).toBeNull();
+  });
+});
+
+describe('task groups (#537, ADR-028)', () => {
+  const work = { id: 'g-work', name: 'Work', position: 0 };
+
+  async function seedGroups(groups: object[]) {
+    await AsyncStorage.setItem(GROUPS_KEY, JSON.stringify(groups));
+  }
+
+  async function stored<T>(key: string): Promise<T> {
+    return JSON.parse((await AsyncStorage.getItem(key)) ?? '[]') as T;
+  }
+
+  it('makes a group from the task sheet, and lists the task under it first', async () => {
+    await seed([{ id: 'c', title: 'Pay rent', dueMs: TOMORROW, allDay: true, done: false }]);
+    renderScreen(<TasksScreen />);
+    await screen.findByText('Pay rent');
+
+    fireEvent.click(screen.getByRole('button', { name: 'New task' }));
+    fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Lab report' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Group, None' }));
+    const field = screen.getByLabelText('New group');
+    fireEvent.change(field, { target: { value: ' Work ' } });
+    fireEvent.blur(field);
+    expect(screen.getByRole('radio', { name: 'Group, Work' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    await screen.findByRole('button', { name: 'Edit group Work' });
+    const heads = screen.getAllByRole('heading').map((head) => head.textContent);
+    expect(heads.slice(0, 3)).toEqual(['Tasks2 open', 'Work1', expect.stringMatching(/4/)]);
+    const groups = await stored<{ id: string; name: string }[]>(GROUPS_KEY);
+    expect(groups).toMatchObject([{ name: 'Work', position: 0 }]);
+    const tasks = await stored<{ title: string; groupId?: string }[]>(TASKS_KEY);
+    expect(tasks.find((it) => it.title === 'Lab report')?.groupId).toBe(groups[0]!.id);
+  });
+
+  it('makes no group when the sheet is cancelled', async () => {
+    renderScreen(<TasksScreen />);
+    await screen.findByText('Nothing to do yet.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'New task' }));
+    fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Lab report' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Group, None' }));
+    const field = screen.getByLabelText('New group');
+    fireEvent.change(field, { target: { value: 'Work' } });
+    fireEvent.blur(field);
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+
+    expect(await stored<unknown[]>(GROUPS_KEY)).toEqual([]);
+  });
+
+  it('keeps a group with nothing open, saying so', async () => {
+    await seedGroups([work]);
+    await seed([
+      { id: 'd', title: 'Filed', dueMs: null, allDay: false, done: true, groupId: 'g-work' },
+    ]);
+    renderScreen(<TasksScreen />);
+
+    expect(await screen.findByRole('button', { name: 'Edit group Work' })).toBeTruthy();
+    expect(screen.getByText('Nothing open.')).toBeTruthy();
+  });
+
+  it('renames a group from Edit', async () => {
+    await seedGroups([work]);
+    await seed([
+      { id: 'c', title: 'Lab report', dueMs: null, allDay: false, done: false, groupId: 'g-work' },
+    ]);
+    renderScreen(<TasksScreen />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit group Work' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Studio ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('button', { name: 'Edit group Studio' })).toBeTruthy();
+    expect(await stored<unknown[]>(GROUPS_KEY)).toEqual([{ ...work, name: 'Studio' }]);
+  });
+
+  it('deletes a group once asked, and its tasks go back under their dates', async () => {
+    await seedGroups([work]);
+    await seed([
+      {
+        id: 'c',
+        title: 'Lab report',
+        dueMs: TOMORROW,
+        allDay: true,
+        done: false,
+        groupId: 'g-work',
+      },
+      { id: 'd', title: 'Email Ana', dueMs: null, allDay: false, done: false, groupId: 'g-work' },
+    ]);
+    renderScreen(<TasksScreen />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit group Work' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(screen.getByText('Its 2 tasks stay in Tasks, under their dates.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Work' }));
+
+    await vi.waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Edit group Work' })).toBeNull(),
+    );
+    const heads = screen.getAllByRole('heading').map((head) => head.textContent);
+    expect(heads).toEqual(['Tasks2 open', expect.stringMatching(/4/), 'No date1']);
+    expect(await stored<unknown[]>(GROUPS_KEY)).toEqual([]);
+    const tasks = await stored<{ groupId?: string }[]>(TASKS_KEY);
+    expect(tasks.every((it) => it.groupId === undefined)).toBe(true);
   });
 });
