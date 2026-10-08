@@ -176,7 +176,10 @@ export function carriedBySave(
   return own.filter((task) => task.occurrenceStartMs! > at).map((task) => move(task, next.id, by));
 }
 
-/** A task as stored on `link`: due at its key until it is read from the event again. */
+/**
+ * A task as stored on `link`: due at its key until it is read from the event again. It keeps its
+ * group (#537), which has nothing to do with its event.
+ */
 function relinked(task: StoredTask, link: TaskLink): StoredTask {
   return {
     id: task.id,
@@ -186,6 +189,7 @@ function relinked(task: StoredTask, link: TaskLink): StoredTask {
     done: task.done,
     eventId: link.eventId,
     occurrenceStartMs: link.occurrenceStartMs,
+    ...(task.groupId === undefined ? {} : { groupId: task.groupId }),
   };
 }
 
@@ -257,7 +261,7 @@ export function leftByDelete(
     .map(standalone);
 }
 
-/** A task as it is once its event has gone: its due as last read, and no link. */
+/** A task as it is once its event has gone: its due as last read, no link, and its group. */
 export function standalone(task: StoredTask): StoredTask {
   return {
     id: task.id,
@@ -265,6 +269,7 @@ export function standalone(task: StoredTask): StoredTask {
     dueMs: task.dueMs,
     allDay: task.allDay,
     done: task.done,
+    ...(task.groupId === undefined ? {} : { groupId: task.groupId }),
   };
 }
 

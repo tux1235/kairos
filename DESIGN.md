@@ -727,11 +727,29 @@ stay here whatever the board's Done tasks setting says. Done's head ends in `Cle
 button level with the word `Done` (#535). It opens **ClearDoneSheet**, which works like
 ClearCalendarSheet: `Delete N tasks` in `danger` beside `Cancel`.
 
+**Task groups** (#537, ADR-028). The person's own groups come **first**, in their order, above
+the date groups (owner, 2026-10-08). Each head looks like a date head and ends in a `plain` `Edit`,
+the way `Clear` ends Done's. A task in a group is listed there and nowhere else. Its line gives the
+whole due date (an event's task: `Chemistry lab · Tue, Oct 6 · 14:00`), because no head above it
+says the day, and an overdue one is `danger` on its own row. The date groups below hold the tasks in
+no group. A group with nothing open keeps its head, and a hairline row in muted `caption` reads
+`Nothing open.`, so it can still be renamed or deleted. Done tasks stay together under Done.
+
+**TaskGroupSheet** (`calendar/TaskGroupSheet.tsx`). `Edit group`: the Name field, Save held back
+while it is empty, and Delete as a `danger` outline at the foot. Delete asks in the same sheet:
+`Delete group`, a sentence saying the tasks stay (`Its 3 tasks stay in Tasks, under their dates.`),
+and `Delete Work` in `danger` beside `Cancel`, which goes back to editing.
+
 **TaskChip** (`calendar/TaskChip.tsx`). A task on the board: a small square mark and the title in
 `caption`, faint when done. In the band if it has only a date, on the grid at its time if it has
 one, and the square alone where that lands on an event.
 
-**TaskSheet** (`calendar/TaskSheet.tsx`). Title, due date by wheel, Delete as a `danger` outline.
+**TaskSheet** (`calendar/TaskSheet.tsx`). Title, Group, due date by wheel, Delete as a `danger`
+outline. The **Group** row reads the group's name, or `None`, and opens **TaskGroupList**
+(`calendar/TaskGroupList.tsx`) under itself, as the editor's Tags row opens TagList: the `Make a
+group` field on top, `None` closed off with the rod, then the groups as radios wearing
+`ChoiceMark`'s ring. A typed group is chosen at once and drawn as the last row, and it is made only
+when the task is saved. A name a group already has picks that group.
 
 ### Overlays (#470)
 

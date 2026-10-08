@@ -46,6 +46,8 @@ export * from './calendar/TaskRow';
 export * from './calendar/TaskChip';
 export * from './calendar/TaskSheet';
 export * from './calendar/ClearDoneSheet';
+export * from './calendar/TaskGroupList';
+export * from './calendar/TaskGroupSheet';
 export * from './calendar/EventTaskList';
 export * from './calendar/SearchView';
 export * from './calendar/MonthView';

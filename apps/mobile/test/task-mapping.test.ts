@@ -23,6 +23,7 @@ function row(overrides: Partial<TaskRow> = {}): TaskRow {
     event_id: null,
     occurrence_start_utc: null,
     completed_at: null,
+    group_id: null,
     ...overrides,
   };
 }

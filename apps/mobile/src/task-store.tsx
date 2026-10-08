@@ -10,7 +10,7 @@
  */
 import { createContext, useContext, useMemo } from 'react';
 import type { ReactNode } from 'react';
-import type { GridTask, TaskDraft } from '@kairos/ui';
+import type { GridTask, NamedTaskGroup, TaskDraft } from '@kairos/ui';
 import { useCalendarStore } from './calendar-store';
 import { resolveTasks } from './event-tasks';
 import { useHomeTimeZone } from './home-time-zone';
@@ -45,9 +45,12 @@ export interface TaskStore {
   /** `false` until the device's copy has been read. Nothing may be saved before it is true. */
   ready: boolean;
   tasks: StoredTask[];
+  /** The person's task groups (#537, ADR-028), in no particular order (`orderGroups` sorts). */
+  groups: NamedTaskGroup[];
   /**
    * Create the draft's task, or change the title and due of the one it names. A draft that names
-   * no event, for a task that had one, leaves the event: it is standalone from then on.
+   * no event, for a task that had one, leaves the event: it is standalone from then on. Its group
+   * is the draft's, and a `newGroup` is made here, with the task, and goes last.
    */
   save: (draft: TaskDraft) => void;
   /**
@@ -59,6 +62,10 @@ export interface TaskStore {
   /** Tick a task done, or open it again. */
   setDone: (id: string, done: boolean) => void;
   remove: (id: string) => void;
+  /** Rename a group. The name is trimmed and not empty: the sheet holds Save back until it is. */
+  renameGroup: (id: string, name: string) => void;
+  /** Delete a group. Its tasks stay, in no group (ADR-028). */
+  removeGroup: (id: string) => void;
 }
 
 const TaskStoreContext = createContext<TaskStore | null>(null);

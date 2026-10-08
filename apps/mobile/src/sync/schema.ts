@@ -155,8 +155,23 @@ const task = new Table({
   occurrence_start_utc: column.text,
   /** When it was ticked done, or null while it is open. */
   completed_at: column.text,
+  /** The `task_group` it is in (`0020`, #537), or null. A group this device lacks reads as none. */
+  group_id: column.text,
   created_at: column.text,
   updated_at: column.text,
+});
+
+/**
+ * A task group (#537, `0020_task_group.sql`, ADR-028): a name the person made and its place in the
+ * order. The owner's alone, replicated on its own `owned_task_group` stream; never a provider's.
+ * SQLite has no foreign key here, so deleting one clears its tasks' `group_id` in the same
+ * transaction (`synced-tasks.ts`), as the server's `on delete set null` does.
+ */
+const task_group = new Table({
+  owner_id: column.text,
+  name: column.text,
+  position: column.integer,
+  created_at: column.text,
 });
 
 /**
@@ -187,12 +202,13 @@ export const schema = new Schema({
   participant,
   sync_conflict,
   task,
+  task_group,
   event_local,
 });
 
 /**
  * The tables PowerSync replicates, in migration order — `0001_init.sql`'s five, then `0009`'s
- * `sync_conflict` and `0015`'s `task`. `event_local` never was.
+ * `sync_conflict`, `0015`'s `task` and `0020`'s `task_group`. `event_local` never was.
  */
 export const SYNCED_TABLES = [
   'app_user',
@@ -202,4 +218,5 @@ export const SYNCED_TABLES = [
   'participant',
   'sync_conflict',
   'task',
+  'task_group',
 ] as const;

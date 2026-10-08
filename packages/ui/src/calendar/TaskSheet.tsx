@@ -9,17 +9,20 @@ import { Text } from '../components/Text';
 import { clockFormat } from './clock';
 import { DateWheel, TimeWheel } from './DateTimeWheels';
 import { Disclosure, PickerPlane } from './EventEditor';
+import { TaskGroupList } from './TaskGroupList';
 import {
+  orderGroups,
   setTaskDate,
   setTaskDue,
+  setTaskGroup,
   setTaskTime,
   setTaskTimed,
   taskDueDate,
   taskDueLabel,
   taskDueTime,
 } from './tasks';
-import type { TaskDraft } from './tasks';
-import { MIN_TARGET } from '../tokens';
+import type { NamedTaskGroup, TaskDraft } from './tasks';
+import { MIN_TARGET, spacing } from '../tokens';
 
 /** What the docked plane is setting, and the name its reading and its wheel carry. */
 type Plane = 'day' | 'time';
@@ -33,6 +36,11 @@ export interface TaskSheetProps {
   onDismiss: () => void;
   /** Offered only for a task that exists. */
   onDelete?: () => void;
+  /**
+   * The person's task groups (#537). Given, the sheet has a Group row; left out, it has none, as
+   * on a surface that has no groups to offer.
+   */
+  groups?: readonly NamedTaskGroup[];
   /** The viewer's IANA zone: the due's date and time are read and set in it. */
   timeZone: string;
   locale?: string;
@@ -57,6 +65,10 @@ export interface TaskSheetProps {
  * **An event's task has no due of its own** (ADR-022): it is due when its occurrence starts, and
  * moves when the event does. So where the Due rows would be, the sheet says `With Chemistry lab`
  * and when that is, in ink rather than the cord, because nothing here changes it.
+ *
+ * **The Group row** (#537, ADR-028) reads the task's group, or `None`, and opens `TaskGroupList`
+ * under itself, as the editor's Tags row does: a choice list, not a wheel, so not the docked plane.
+ * An event's task can be in a group too; the two are independent.
  */
 export function TaskSheet({
   draft,
@@ -64,12 +76,14 @@ export function TaskSheet({
   onSave,
   onDismiss,
   onDelete,
+  groups,
   timeZone,
   locale,
   bottomInset,
   topInset,
 }: TaskSheetProps) {
   const [showing, setShowing] = useState<Plane | null>(null);
+  const [choosingGroup, setChoosingGroup] = useState(false);
   const clock = useMemo(() => clockFormat(locale, timeZone), [locale, timeZone]);
   const dayLabel = useMemo(
     () =>
@@ -89,8 +103,12 @@ export function TaskSheet({
   const toggle = (plane: Plane) => setShowing((current) => (current === plane ? null : plane));
   const dismiss = () => {
     close();
+    setChoosingGroup(false);
     onDismiss();
   };
+  // A group the store no longer has reads as none, as the Tasks tab files it (`groupTasks`).
+  const group = groups?.find((it) => it.id === draft.groupId);
+  const groupName = draft.newGroup ?? group?.name ?? 'None';
   const hasDue = draft.dueMs !== null;
   const timed = hasDue && !draft.allDay;
 
@@ -136,6 +154,7 @@ export function TaskSheet({
             disabled={draft.title.trim() === ''}
             onPress={() => {
               close();
+              setChoosingGroup(false);
               onSave();
             }}
           />
@@ -150,6 +169,30 @@ export function TaskSheet({
           placeholder="What needs doing"
         />
       </Field>
+
+      {groups === undefined ? null : (
+        <>
+          <Field label="Group">
+            <Disclosure
+              name="Group"
+              value={groupName}
+              open={choosingGroup}
+              onPress={() => setChoosingGroup((open) => !open)}
+            />
+          </Field>
+          {choosingGroup ? (
+            <View style={styles.groups}>
+              <TaskGroupList
+                label="Group"
+                groups={orderGroups(groups)}
+                groupId={group?.id ?? null}
+                newGroup={draft.newGroup ?? null}
+                onChange={(choice) => onChange(setTaskGroup(draft, choice, groups))}
+              />
+            </View>
+          ) : null}
+        </>
+      )}
 
       {draft.event !== undefined ? (
         <Field label="Due" last>
@@ -217,6 +260,8 @@ export function TaskSheet({
 
 const styles = StyleSheet.create({
   deleteSlot: { marginRight: 'auto' },
+  // The choice list under its row, a step above the next field.
+  groups: { paddingBottom: spacing.md },
   // The Due row's reading for an event's task: `Disclosure`'s floor-high row with no control in it.
   with: { flex: 1, minHeight: MIN_TARGET, justifyContent: 'center', gap: 2 },
 });

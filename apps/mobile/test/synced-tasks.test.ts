@@ -11,9 +11,13 @@ import { PowerSyncDatabase } from '@powersync/react-native';
 import type { AbstractPowerSyncDatabase } from '@powersync/react-native';
 import { schema } from '../src/sync/schema';
 import {
+  fileSyncedTasks,
   putSyncedTasks,
+  readSyncedGroups,
   readSyncedTasks,
+  removeSyncedGroup,
   removeSyncedTask,
+  renameSyncedGroup,
   saveSyncedTask,
   setSyncedTaskDone,
 } from '../src/sync/synced-tasks';
@@ -171,5 +175,73 @@ describe('writing an event’s tasks whole (#467)', () => {
     await saveSyncedTask(db, task({ dueMs: at + 3_600_000 }), HOME);
 
     expect(await readSyncedTasks(db, HOME)).toEqual([task({ dueMs: at + 3_600_000 })]);
+  });
+});
+
+describe('task groups (#537, ADR-028)', () => {
+  const work = { id: 'group-1', name: 'Work', position: 0 };
+
+  it('makes a group and files a task in it, read back as the task’s group', async () => {
+    await saveSyncedTask(db, task(), HOME);
+    await fileSyncedTasks(db, [work], [{ taskId: 'task-1', groupId: 'group-1' }]);
+
+    expect(await readSyncedGroups(db)).toEqual([work]);
+    expect(await readSyncedTasks(db, HOME)).toEqual([task({ groupId: 'group-1' })]);
+  });
+
+  it('files in a transaction of its own, so a refused filing cannot take the save with it', async () => {
+    await saveSyncedTask(db, task(), HOME);
+    await fileSyncedTasks(db, [work], [{ taskId: 'task-1', groupId: 'group-1' }]);
+
+    const queued = await db.getAll<{ tx_id: number; data: string }>(
+      'SELECT tx_id, data FROM ps_crud ORDER BY id',
+    );
+    const entries = queued.map((entry) => ({ tx: entry.tx_id, ...JSON.parse(entry.data) }));
+    expect(entries.map((entry) => entry.type)).toEqual(['task', 'task_group', 'task']);
+    expect(entries[0]!.tx).not.toBe(entries[1]!.tx);
+    expect(entries[1]!.tx).toBe(entries[2]!.tx);
+    // The group goes up before the task that names it, and never with an owner of its own.
+    expect(entries[1]!.data).toEqual({ name: 'Work', position: 0 });
+    expect(entries[2]!.data).toEqual({ group_id: 'group-1' });
+  });
+
+  it('keeps a task’s group when its title and due are saved again', async () => {
+    await saveSyncedTask(db, task(), HOME);
+    await fileSyncedTasks(db, [work], [{ taskId: 'task-1', groupId: 'group-1' }]);
+
+    await saveSyncedTask(db, task({ title: 'Lab report, final', groupId: 'group-1' }), HOME);
+
+    expect(await readSyncedTasks(db, HOME)).toEqual([
+      task({ title: 'Lab report, final', groupId: 'group-1' }),
+    ]);
+  });
+
+  it('renames a group', async () => {
+    await fileSyncedTasks(db, [work], []);
+    await renameSyncedGroup(db, 'group-1', 'Studio');
+
+    expect(await readSyncedGroups(db)).toEqual([{ ...work, name: 'Studio' }]);
+  });
+
+  it('deletes a group and keeps its tasks, in no group', async () => {
+    await saveSyncedTask(db, task(), HOME);
+    await saveSyncedTask(db, task({ id: 'task-2', title: 'Email Ana' }), HOME);
+    await fileSyncedTasks(
+      db,
+      [work],
+      [
+        { taskId: 'task-1', groupId: 'group-1' },
+        { taskId: 'task-2', groupId: 'group-1' },
+      ],
+    );
+
+    await removeSyncedGroup(db, 'group-1');
+
+    expect(await readSyncedGroups(db)).toEqual([]);
+    const left = await readSyncedTasks(db, HOME);
+    expect(left.map((it) => [it.id, it.groupId])).toEqual([
+      ['task-1', undefined],
+      ['task-2', undefined],
+    ]);
   });
 });

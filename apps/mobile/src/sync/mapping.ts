@@ -10,6 +10,7 @@
 import { instantToZoned, zonedToInstant } from '@kairos/core';
 import { normaliseTags } from '@kairos/ui';
 import type { OccurrenceOverride, OccurrencePatch, StoredEvent } from '../calendar-store';
+import type { NamedTaskGroup } from '@kairos/ui';
 import type { StoredTask } from '../task-store';
 
 /** One replicated `event` row, as SQLite hands it back. Every column may be null (0001 allows). */
@@ -351,6 +352,8 @@ export interface TaskRow {
   event_id: string | null;
   occurrence_start_utc: string | null;
   completed_at: string | null;
+  /** `0020`'s group (#537), or null. */
+  group_id: string | null;
 }
 
 /**
@@ -390,7 +393,21 @@ export function toStoredTask(row: TaskRow, homeZone: string): StoredTask | null 
     allDay,
     done: row.completed_at !== null,
     ...(linked && due !== null ? { eventId: row.event_id!, occurrenceStartMs: due } : {}),
+    ...(row.group_id === null ? {} : { groupId: row.group_id }),
   };
+}
+
+/** One replicated `task_group` row (`0020`, #537), as SQLite hands it back. */
+export interface TaskGroupRow {
+  id: string;
+  name: string | null;
+  position: number | null;
+}
+
+/** A replicated group, or `null` for one with no name to show (the server refuses a blank one). */
+export function toTaskGroup(row: TaskGroupRow): NamedTaskGroup | null {
+  if (row.name === null || row.name.trim() === '') return null;
+  return { id: row.id, name: row.name, position: row.position ?? 0 };
 }
 
 /** The columns of a `task` row a save writes. `completed_at` is the tick's own write. */

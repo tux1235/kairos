@@ -8,8 +8,9 @@
  * only account the device will send it for.
  */
 import type { AbstractPowerSyncDatabase } from '@powersync/react-native';
-import { formatInstant, toStoredTask, toTaskPut, toTaskWrite } from './mapping';
-import type { TaskWrite } from './mapping';
+import type { NamedTaskGroup } from '@kairos/ui';
+import { formatInstant, toStoredTask, toTaskGroup, toTaskPut, toTaskWrite } from './mapping';
+import type { TaskGroupRow, TaskWrite } from './mapping';
 import type { TaskRow } from './mapping';
 import type { StoredTask } from '../task-store';
 
@@ -20,7 +21,7 @@ export async function readSyncedTasks(
 ): Promise<StoredTask[]> {
   const rows = await db.getAll<TaskRow>(
     'SELECT id, title, due_utc, due_tz, due_all_day, event_id, occurrence_start_utc, ' +
-      'completed_at FROM task',
+      'completed_at, group_id FROM task',
   );
   return rows.flatMap((row) => toStoredTask(row, homeZone) ?? []);
 }
@@ -88,4 +89,58 @@ export async function setSyncedTaskDone(
 
 export async function removeSyncedTask(db: AbstractPowerSyncDatabase, id: string): Promise<void> {
   await db.execute('DELETE FROM task WHERE id = ?', [id]);
+}
+
+/** Every task group on the device (#537). A row with no name is left out. */
+export async function readSyncedGroups(db: AbstractPowerSyncDatabase): Promise<NamedTaskGroup[]> {
+  const rows = await db.getAll<TaskGroupRow>('SELECT id, name, position FROM task_group');
+  return rows.flatMap((row) => toTaskGroup(row) ?? []);
+}
+
+/**
+ * Put tasks in groups (#537): `made` first, the groups that do not exist yet, then each task's
+ * `group_id`, or null for none.
+ *
+ * **Its own transaction, never a save's**: the connector discards a whole transaction the server
+ * refuses, and the server refuses a group that was deleted on another device meanwhile (`23503`).
+ * Kept apart, that refusal costs only the filing, which had nowhere to go, and never the title or
+ * due saved beside it. `owner_id` is not written, for the reason the file header gives.
+ */
+export async function fileSyncedTasks(
+  db: AbstractPowerSyncDatabase,
+  made: readonly NamedTaskGroup[],
+  filed: readonly { taskId: string; groupId: string | null }[],
+): Promise<void> {
+  await db.writeTransaction(async (tx) => {
+    for (const group of made) {
+      await tx.execute('INSERT INTO task_group (id, name, position) VALUES (?, ?, ?)', [
+        group.id,
+        group.name,
+        group.position,
+      ]);
+    }
+    for (const { taskId, groupId } of filed) {
+      await tx.execute('UPDATE task SET group_id = ? WHERE id = ?', [groupId, taskId]);
+    }
+  });
+}
+
+export async function renameSyncedGroup(
+  db: AbstractPowerSyncDatabase,
+  id: string,
+  name: string,
+): Promise<void> {
+  await db.execute('UPDATE task_group SET name = ? WHERE id = ?', [name, id]);
+}
+
+/**
+ * Delete a group, and take its tasks out of it in the same transaction: SQLite has no foreign key
+ * to do what the server's `on delete set null` does, and a task left naming a group that has gone
+ * would be filed nowhere until the server's answer replicated back.
+ */
+export async function removeSyncedGroup(db: AbstractPowerSyncDatabase, id: string): Promise<void> {
+  await db.writeTransaction(async (tx) => {
+    await tx.execute('UPDATE task SET group_id = NULL WHERE group_id = ?', [id]);
+    await tx.execute('DELETE FROM task_group WHERE id = ?', [id]);
+  });
 }
