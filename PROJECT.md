@@ -42,7 +42,9 @@ comes ahead of phase work** in its stream — event identity (ADR-009) first.
 
 **Migrations.** Everything through **`0019` (#458, free/busy sharing) is applied live**
 (2026-10-06, `0018` and `0019` by the owner), and the API is redeployed at `49a29ee` with
-#457's, #503's and #458's routes answering. A stream change that reads a new column goes **after** its migration. Without corepack:
+#457's, #503's and #458's routes answering. **`0020` (#537, task groups) is merged, not yet
+applied**: apply it, then paste `sync-streams.yaml` (its new `owned_task_group` stream) and
+check PowerSync's publication includes `task_group`. A stream change that reads a new column goes **after** its migration. Without corepack:
 from `packages/db`, `npx tsc -p tsconfig.build.json`, then `node dist/migrate-cli.js
 status|apply` with `DATABASE_URL` set. **Contracts:** `solver.schema.json` is at `1.3.0` (#463). The solver service
 reads it from `packages/contracts` at run time, so **a deploy must carry both** — the version
@@ -178,8 +180,9 @@ Tasks tab is unseen on a device.
    shorten an expiry and see it go; #458: user B shares through A's link, B's Tuesday 10:00
    event shows as busy and nothing else, B revokes). Responses are read by the owner;
    turning them into `Participant.busy` is core's `aggregateAvailability`, called by #469.
-2. **Two owner decisions to act on (2026-10-07):** #537's `task_group` migration (ADR-028; all
-   three signed; delete keeps the tasks) with its sync rules, and **#469's proposal** for draft,
+2. **#537's `task_group` is merged** (`0020`, ADR-028: RLS like `task`, a task filed only into
+   the caller's own group, delete keeps the tasks; `owned_task_group` stream). Make it live (see
+   Migrations), then Dev A declares it in the device schema. **#469's proposal** for draft,
    re-solvable jobs (contract and migration, for all three to sign). Also add #525's redirect,
    the `web` domain's `/availability/*`, to Supabase's allowed URLs.
 3. **#459** (invitation

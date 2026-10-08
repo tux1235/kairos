@@ -67,3 +67,9 @@ streams:
   owned_task:
     auto_subscribe: true
     query: SELECT * FROM task WHERE owner_id = auth.user_id()
+
+  # #537/ADR-028: the caller's own task groups, the same boundary as 0020's task_group_all_own
+  # policy. Scoped by owner_id, no subquery (#494).
+  owned_task_group:
+    auto_subscribe: true
+    query: SELECT * FROM task_group WHERE owner_id = auth.user_id()

@@ -772,3 +772,52 @@ describe('sharing free/busy (0019, #458)', () => {
     expect(sql.match(/security definer set search_path = public/g)).toHaveLength(4);
   });
 });
+
+describe('task groups (0020, #537, ADR-028)', () => {
+  const sql = read('0020_task_group.sql')
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n')
+    .toLowerCase();
+
+  it('owns a group by its user, with a non-blank name and a position', () => {
+    expect(sql).toMatch(/create table task_group \(/);
+    expect(sql).toMatch(
+      /owner_id\s+uuid not null default auth\.uid\(\) references app_user \(id\) on delete cascade/,
+    );
+    expect(sql).toMatch(/name\s+text not null check \(length\(trim\(name\)\) > 0\)/);
+    expect(sql).toMatch(/position\s+integer not null default 0/);
+  });
+
+  it('keeps a group’s tasks when the group is deleted', () => {
+    expect(sql).toMatch(
+      /alter table task\s+add column group_id uuid references task_group \(id\) on delete set null/,
+    );
+  });
+
+  it('lets the owner write only their own groups, and file a task only into one', () => {
+    expect(sql).toMatch(/alter table task_group enable row level security/);
+    expect(sql).toMatch(
+      /create policy task_group_all_own on task_group\s+for all\s+using \(owner_id = auth\.uid\(\)\)\s+with check \(owner_id = auth\.uid\(\)\)/,
+    );
+    const restrictive = sql.match(
+      /create policy task_\w+_own_group on task\s+as restrictive[^;]*;/g,
+    )!;
+    expect(restrictive).toHaveLength(2);
+    for (const policy of restrictive) {
+      expect(policy).toMatch(/group_id is null/);
+      expect(policy).toMatch(/task_group\.owner_id = auth\.uid\(\)/);
+    }
+    expect(sql).not.toMatch(/policy task_all_own/);
+  });
+
+  it('replicates through its own stream, scoped to the owner like RLS', () => {
+    const streams = readFileSync(
+      join(MIGRATIONS_DIR, '../../../infra/powersync/sync-streams.yaml'),
+      'utf8',
+    );
+    expect(streams).toMatch(
+      /owned_task_group:\s+auto_subscribe: true\s+query: SELECT \* FROM task_group WHERE owner_id = auth\.user_id\(\)/,
+    );
+  });
+});
