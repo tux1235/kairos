@@ -543,6 +543,22 @@ describe('what the sheet forgets between events', () => {
 
     expect(plane()).toBeTruthy();
   });
+
+  it('reads a sentence again in the next new event, after a cancelled one (#552)', () => {
+    const sentence = { ...newDraft(), title: 'Team sync friday 14:00 for 1h' };
+    const { rerender, onChange } = openFor(sentence, { now: () => SEP_10 + 9 * 60 * MINUTE });
+    fireEvent.blur(screen.getByLabelText('Title'));
+    expect(onChange).toHaveBeenCalledTimes(1);
+
+    // Cancelled: the sheet closes, and the next new event is given the same sentence.
+    rerender(null as unknown as EventDraft);
+    rerender(sentence);
+    onChange.mockClear();
+    fireEvent.blur(screen.getByLabelText('Title'));
+
+    expect(onChange).toHaveBeenCalledTimes(1);
+    expect((onChange.mock.calls[0]![0] as EventDraft).title).toBe('Team sync');
+  });
 });
 
 /**

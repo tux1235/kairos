@@ -390,10 +390,12 @@ export function EventEditor({
   /**
    * Which event this sheet is currently about. `null` while it is closed.
    *
-   * A **new** event has no id, so two of them running back to back are told apart by the `null`
-   * the sheet passes through in between — which is the same transition that closes it.
+   * A **new** event has no id, so it is keyed `''`, which no event's id is: two of them running
+   * back to back are told apart by the `null` the sheet passes through in between — which is the
+   * same transition that closes it. Keyed by its `null` id, a new event read as a closed sheet,
+   * and nothing was reset between two new ones (#552).
    */
-  const sheetKey = draft === null ? null : draft.id;
+  const sheetKey = draft === null ? null : (draft.id ?? '');
 
   /**
    * Nothing the sheet holds of its own outlives the event it was opened for.
@@ -412,6 +414,8 @@ export function EventEditor({
     // The radar's Move opens the sheet on its free slots (#471); anything else opens closed.
     setOpen(findOnOpen ? 'find' : null);
     setParsed(null);
+    // A sentence read in a cancelled draft is read again in the next one (#552).
+    consumed.current = null;
     // `findOnOpen` is read as the sheet opens, not watched: it says how this event was opened.
   }, [sheetKey]);
 
