@@ -79,6 +79,26 @@ describe('the screened time on the board', () => {
     });
   });
 
+  it('takes no time for an all-day event, a birthday on the day of the meetings', () => {
+    // Found on the emulator (#471): a synced birthday made the whole day busy, so nothing was
+    // screened and Find a time skipped the day.
+    const birthday = event({
+      id: 'birthday',
+      title: 'Happy birthday',
+      startMs: THU,
+      endMs: THU + DAY,
+      allDay: true,
+      location: '',
+    });
+    const pieces = notFreeTime(input({ events: [...input().events, birthday] }), THU, THU + DAY);
+
+    expect(pieces.map((it) => it.reason)).toEqual(['outside_hours', 'travel', 'outside_hours']);
+    expect(freeSlots(draft(at(9), at(10)), input({ events: [birthday] }), THU)[0]).toEqual({
+      startMs: at(9),
+      endMs: at(17),
+    });
+  });
+
   it('screens the hours outside the working day, morning and evening', () => {
     const outside = notFreeTime(input(), THU, THU + DAY).filter(
       (it) => it.reason === 'outside_hours',
