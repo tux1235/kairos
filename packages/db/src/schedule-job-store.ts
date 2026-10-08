@@ -8,11 +8,15 @@ import { createClient } from '@supabase/supabase-js';
  * (`SolveRequest`, `Solution`). This package does not depend on `@kairos/contracts`, so they are
  * carried as JSON here and typed where they are used (`services/api`).
  */
-export type ScheduleJobStatus = 'queued' | 'running' | 'succeeded' | 'infeasible' | 'failed';
+/** #469: `draft` is a job saved without solving, or edited since its last solve (`0021`). */
+export type ScheduleJobStatus =
+  'draft' | 'queued' | 'running' | 'succeeded' | 'infeasible' | 'failed';
 
 export interface ScheduleJob {
   id: string;
   status: ScheduleJobStatus;
+  /** #469: how many times the job has been queued; its solutions are this revision's. */
+  revision: number;
   solver_version: string | null;
   error: string | null;
   created_at: string;
@@ -29,7 +33,8 @@ export interface ScheduleSolution {
 
 export interface ScheduleJobDetail extends ScheduleJob {
   spec: Record<string, unknown>;
-  /** Ranked, best first. Empty until the job has `succeeded`. */
+  /** The current revision's, ranked, best first. Empty until a solve of it has `succeeded`; an
+   * edited `draft` keeps its last solve's until it is solved again. */
   solutions: ScheduleSolution[];
 }
 
@@ -81,11 +86,17 @@ export interface PublishedFeed {
  * token the store was made with, not by this file.
  */
 export interface ScheduleJobStore {
-  createJob(spec: Record<string, unknown>): Promise<ScheduleJob>;
+  /** `queued` to solve now; with `solve` false, a `draft` (#469). */
+  createJob(spec: Record<string, unknown>, solve?: boolean): Promise<ScheduleJob>;
   /** Newest first, without `spec` or solutions. */
   listJobs(): Promise<ScheduleJob[]>;
   /** `undefined` for no such job and for someone else's (RLS makes them one case). */
   getJob(id: string): Promise<ScheduleJobDetail | undefined>;
+  /** #469: replaces the job's spec and makes it a `draft`. `'busy'` while it is `queued` or
+   * `running`; `undefined` for no such job of the caller's. */
+  editJob(id: string, spec: Record<string, unknown>): Promise<ScheduleJob | 'busy' | undefined>;
+  /** #469: queues the job again, as its next revision. `'busy'` and `undefined` as `editJob`. */
+  solveJob(id: string): Promise<ScheduleJob | 'busy' | undefined>;
 
   /** #456: the job's solution at `rank` as the job's next version, behind the job's live token or
    * a new one. `undefined` for no such job of the caller's, or no such rank. */
@@ -107,19 +118,21 @@ export interface ScheduleJobStore {
   /** Moves the oldest `queued` job to `running`. `undefined` when none is queued, or when
    * another worker claimed it first. */
   claimNextQueued(): Promise<{ id: string; spec: Record<string, unknown> } | undefined>;
-  /** Writes the solutions, then the job's terminal status, in that order. */
+  /** Writes the solutions, as the job's current revision, then its terminal status, in that
+   * order. */
   finishJob(id: string, outcome: ScheduleJobOutcome): Promise<void>;
   /** Fails every job `running` since before `startedBefore` — one a restart left behind.
    * Returns how many. */
   failStaleRunning(startedBefore: string, error: string): Promise<number>;
 }
 
-const JOB_COLUMNS = 'id, status, solver_version, error, created_at, started_at, finished_at';
+const JOB_COLUMNS =
+  'id, status, revision, solver_version, error, created_at, started_at, finished_at';
 
 // Rows are copied field by field, so a caller never gets a column it did not ask for.
 function jobOf(row: ScheduleJob): ScheduleJob {
-  const { id, status, solver_version, error, created_at, started_at, finished_at } = row;
-  return { id, status, solver_version, error, created_at, started_at, finished_at };
+  const { id, status, revision, solver_version, error, created_at, started_at, finished_at } = row;
+  return { id, status, revision, solver_version, error, created_at, started_at, finished_at };
 }
 
 function solutionOf(row: ScheduleSolution): ScheduleSolution {
@@ -151,8 +164,11 @@ function newFeedToken(): string {
   return `${randomUUID()}${randomUUID()}`.replace(/-/g, '');
 }
 
-/** PostgREST's answer to `0017`'s `P0002`: no such job of the caller's, or no such rank. */
+/** PostgREST's answer to `0017`'s and `0021`'s `P0002`: no such job of the caller's, or no such
+ * rank. */
 const NO_SUCH_SOLUTION = 'P0002';
+/** `0021`'s answer for a job that is `queued` or `running`. */
+const JOB_BEING_SOLVED = '55000';
 
 interface PublishedRow {
   id: string;
@@ -168,17 +184,39 @@ interface PublishedRow {
 const PUBLISHED_COLUMNS =
   'id, job_id, solution_id, version, ics_feed_token, names, published_at, revoked_at';
 
+/** `0021`'s functions answer the job, or `P0002` for none of the caller's, or `55000` while it
+ * is being solved. */
+function jobOrBusy(
+  data: unknown,
+  error: { code?: string; message: string } | null,
+): ScheduleJob | 'busy' | undefined {
+  if (error?.code === NO_SUCH_SOLUTION) return undefined;
+  if (error?.code === JOB_BEING_SOLVED) return 'busy';
+  if (error) throw new Error(error.message);
+  return jobOf(data as ScheduleJob);
+}
+
 /** The dev-mode counterpart (no Supabase configured): every job in one process-local list. */
 export function createInMemoryScheduleJobStore(): ScheduleJobStore {
   const jobs: (ScheduleJob & { spec: Record<string, unknown> })[] = [];
-  const solutions = new Map<string, ScheduleSolution[]>();
-  const published: (Omit<PublishedSchedule, 'name'> & { names: ScheduleNames })[] = [];
+  const solutions = new Map<string, (ScheduleSolution & { revision: number })[]>();
+  const current = (job: ScheduleJob) =>
+    (solutions.get(job.id) ?? [])
+      .filter((solution) => solution.revision === job.revision)
+      .map(solutionOf);
+  const busy = (job: ScheduleJob) => job.status === 'queued' || job.status === 'running';
+  // Each version holds its solution, so a feed keeps serving it after the job is solved again.
+  const published: (Omit<PublishedSchedule, 'name'> & {
+    names: ScheduleNames;
+    solution: ScheduleSolution;
+  })[] = [];
 
   return {
-    async createJob(spec) {
+    async createJob(spec, solve = true) {
       const job = {
         id: randomUUID(),
-        status: 'queued' as const,
+        status: solve ? ('queued' as const) : ('draft' as const),
+        revision: 1,
         spec,
         solver_version: null,
         error: null,
@@ -197,17 +235,44 @@ export function createInMemoryScheduleJobStore(): ScheduleJobStore {
     async getJob(id) {
       const job = jobs.find((candidate) => candidate.id === id);
       if (job === undefined) return undefined;
-      return { ...jobOf(job), spec: job.spec, solutions: solutions.get(id) ?? [] };
+      return { ...jobOf(job), spec: job.spec, solutions: current(job) };
+    },
+
+    async editJob(id, spec) {
+      const job = jobs.find((candidate) => candidate.id === id);
+      if (job === undefined) return undefined;
+      if (busy(job)) return 'busy';
+      Object.assign(job, { spec, status: 'draft' });
+      return jobOf(job);
+    },
+
+    async solveJob(id) {
+      const job = jobs.find((candidate) => candidate.id === id);
+      if (job === undefined) return undefined;
+      if (busy(job)) return 'busy';
+      Object.assign(job, {
+        status: 'queued',
+        revision: job.revision + 1,
+        solver_version: null,
+        error: null,
+        started_at: null,
+        finished_at: null,
+      });
+      return jobOf(job);
     },
 
     async publishSolution(jobId, rank, names) {
-      if (!solutions.get(jobId)?.some((solution) => solution.rank === rank)) return undefined;
+      const job = jobs.find((candidate) => candidate.id === jobId);
+      const solution =
+        job && solutions.get(jobId)?.find((s) => s.revision === job.revision && s.rank === rank);
+      if (solution === undefined) return undefined;
       const versions = published.filter((row) => row.job_id === jobId);
       const live = versions.findLast((row) => row.revoked_at === null);
       const row = {
         id: randomUUID(),
         job_id: jobId,
         rank,
+        solution,
         version: versions.length + 1,
         ics_feed_token: live?.ics_feed_token ?? newFeedToken(),
         published_at: new Date().toISOString(),
@@ -245,14 +310,13 @@ export function createInMemoryScheduleJobStore(): ScheduleJobStore {
           (version === undefined || candidate.version === version),
       );
       if (row === undefined) return undefined;
-      const solution = solutions.get(row.job_id)?.find((each) => each.rank === row.rank);
-      const { job_id, published_at, names } = row;
+      const { job_id, published_at, names, solution } = row;
       return {
         job_id,
         version: row.version,
         published_at,
         names,
-        assignments: solution!.assignments,
+        assignments: solution.assignments,
       };
     },
 
@@ -267,10 +331,12 @@ export function createInMemoryScheduleJobStore(): ScheduleJobStore {
     async finishJob(id, outcome) {
       const job = jobs.find((candidate) => candidate.id === id);
       if (job === undefined) return;
-      solutions.set(
-        id,
-        [...outcome.solutions].sort((a, b) => a.rank - b.rank),
-      );
+      solutions.set(id, [
+        ...(solutions.get(id) ?? []),
+        ...[...outcome.solutions]
+          .sort((a, b) => a.rank - b.rank)
+          .map((solution) => ({ ...solution, revision: job.revision })),
+      ]);
       job.status = outcome.status;
       job.solver_version = outcome.solver_version;
       job.error = outcome.error;
@@ -309,11 +375,12 @@ export function createSupabaseScheduleJobStore(
   });
 
   return {
-    async createJob(spec) {
-      // `created_by` and `status` are the columns' defaults (`auth.uid()`, `queued`).
+    async createJob(spec, solve = true) {
+      // `created_by`, `status` and `revision` are the columns' defaults (`auth.uid()`, `queued`,
+      // 1); a draft names its status, which `0021`'s insert policy allows.
       const { data, error } = await client
         .from('schedule_job')
-        .insert({ spec })
+        .insert(solve ? { spec } : { spec, status: 'draft' })
         .select(JOB_COLUMNS)
         .single();
       if (error) throw new Error(error.message);
@@ -341,6 +408,7 @@ export function createSupabaseScheduleJobStore(
         .from('schedule_solution')
         .select('rank, score, assignments, explanation')
         .eq('job_id', id)
+        .eq('revision', (job as ScheduleJob).revision)
         .order('rank', { ascending: true });
       if (solutionsError) throw new Error(solutionsError.message);
       return {
@@ -348,6 +416,19 @@ export function createSupabaseScheduleJobStore(
         spec: (job as { spec: Record<string, unknown> }).spec,
         solutions: ((rows ?? []) as ScheduleSolution[]).map(solutionOf),
       };
+    },
+
+    async editJob(id, spec) {
+      const { data, error } = await client.rpc('edit_schedule_job', {
+        target_job: id,
+        new_spec: spec,
+      });
+      return jobOrBusy(data, error);
+    },
+
+    async solveJob(id) {
+      const { data, error } = await client.rpc('solve_schedule_job', { target_job: id });
+      return jobOrBusy(data, error);
     },
 
     async publishSolution(jobId, rank, names) {
@@ -444,9 +525,19 @@ export function createSupabaseScheduleJobStore(
 
     async finishJob(id, outcome) {
       if (outcome.solutions.length > 0) {
+        // A `running` job's revision cannot change under the worker (`0021` refuses both edit
+        // and solve until it finishes), so this read is the revision it claimed.
+        const { data: job, error: jobError } = await client
+          .from('schedule_job')
+          .select('revision')
+          .eq('id', id)
+          .maybeSingle();
+        if (jobError) throw new Error(jobError.message);
+        if (!job) return;
+        const { revision } = job as { revision: number };
         const { error } = await client
           .from('schedule_solution')
-          .insert(outcome.solutions.map((solution) => ({ job_id: id, ...solution })));
+          .insert(outcome.solutions.map((solution) => ({ job_id: id, revision, ...solution })));
         if (error) throw new Error(error.message);
       }
       const { error } = await client

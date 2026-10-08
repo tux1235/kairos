@@ -35,6 +35,7 @@ part of the record.
 | [026](ADR-026-free-busy-sharing.md)              | Sharing free/busy: consent by link, times only        | Accepted |
 | [027](ADR-027-optional-attendance.md)            | Optional attendance, never traded for a preference    | Accepted |
 | [028](ADR-028-task-groups.md)                    | Task groups: one per task, delete keeps the tasks     | Accepted |
+| [029](ADR-029-draft-re-solvable-jobs.md)         | Draft jobs, edited and solved again in place          | Accepted |
 
 ## Writing one
 

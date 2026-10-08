@@ -249,8 +249,13 @@ export async function startFakePostgrest(
           target_rank: number;
           schedule_names: unknown;
         };
+        // 0021: among the job's current revision.
+        const revision = scheduleJobs.find((job) => job.id === target_job)?.revision ?? 1;
         const solution = scheduleSolutions.find(
-          (candidate) => candidate.job_id === target_job && candidate.rank === target_rank,
+          (candidate) =>
+            candidate.job_id === target_job &&
+            (candidate.revision ?? 1) === revision &&
+            candidate.rank === target_rank,
         );
         if (!ownsJob(target_job) || solution === undefined) {
           return respond(404, {
@@ -272,6 +277,33 @@ export async function startFakePostgrest(
         };
         publishedSchedules.push(row);
         return respond(200, row);
+      }
+      // 0021's `edit_schedule_job` and `solve_schedule_job`: refused while the job is being solved.
+      if (
+        (table === 'rpc/edit_schedule_job' || table === 'rpc/solve_schedule_job') &&
+        req.method === 'POST'
+      ) {
+        const { target_job, new_spec } = body as { target_job: string; new_spec?: unknown };
+        const job = scheduleJobs.find((row) => row.id === target_job && row.created_by === sub);
+        if (job === undefined) {
+          return respond(404, { code: 'P0002', message: `no job ${target_job} for this caller` });
+        }
+        if (job.status === 'queued' || job.status === 'running') {
+          return respond(400, { code: '55000', message: `job ${target_job} is being solved` });
+        }
+        if (table === 'rpc/edit_schedule_job') {
+          Object.assign(job, { spec: new_spec, status: 'draft' });
+        } else {
+          Object.assign(job, {
+            status: 'queued',
+            revision: Number(job.revision) + 1,
+            solver_version: null,
+            error: null,
+            started_at: null,
+            finished_at: null,
+          });
+        }
+        return respond(200, job);
       }
       if (table === 'rpc/create_availability_link' && req.method === 'POST') {
         const { target_job, link_job_name, link_window_start, link_window_end, link_expires_at } =
@@ -542,14 +574,21 @@ export async function startFakePostgrest(
           return respond(403, { code: '42501', message: 'row-level security violation' });
         }
         if (table === 'account_connection' && !isServiceRole) input.user_id = sub;
-        // 0013's column defaults and its insert policy: created_by = auth.uid(), status 'queued'.
+        // 0013's column defaults and 0021's insert policy: created_by = auth.uid(), status
+        // 'queued' or 'draft', revision 1.
         if (table === 'schedule_job') {
-          if (!isServiceRole && input.status !== undefined && input.status !== 'queued') {
+          if (
+            !isServiceRole &&
+            input.status !== undefined &&
+            input.status !== 'queued' &&
+            input.status !== 'draft'
+          ) {
             return respond(403, { code: '42501', message: 'row-level security violation' });
           }
           Object.assign(input, {
             created_by: sub,
             status: 'queued',
+            revision: 1,
             solver_version: null,
             error: null,
             created_at: new Date(Date.now() + rows.length).toISOString(),
