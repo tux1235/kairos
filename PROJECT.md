@@ -305,7 +305,12 @@ and public `/v1/availability/{token}` routes (#457, ADR-025). `openapi.yaml`'s
 `Session.optional_participants` and `Assignment.absent` (#463, ADR-027); no `openapi.yaml`
 change, since it `$ref`s `SolveRequest` and `Solution`. Additive; each signed by all three
 (relayed by the owner: #457, #458, #503 on 2026-10-06; #463 by Dev A on 2026-10-04 and Dev B on
-2026-10-06). P4's were pruned at its close and live in git: `solver.schema.json` `1.1.0`
+2026-10-06). Migration **`0020_task_group.sql`** (#537, ADR-028), additive, no `openapi.yaml`
+change. Migration **`0021_schedule_job_draft.sql`** and `openapi.yaml` (#469, ADR-029):
+`?solve=false`, `PATCH /v1/schedule-jobs/{id}`, `POST …/{id}/solve`, the `draft` status and
+`ScheduleJob.revision` (always sent, listed as optional so the change stays additive). Signed by
+all three (relayed by the owner: #537 on
+2026-10-07, #469 on 2026-10-08). P4's were pruned at its close and live in git: `solver.schema.json` `1.1.0`
 (#361, per-type `params`) and `1.2.0` (#446, `max_per_week`, `participant_over_limit`);
 migrations `0013`–`0014` and `openapi.yaml`'s `/v1/schedule-jobs` and `/v1/groups` surfaces
 (#360). All additive; #446's sign-off was incomplete (Open decisions).

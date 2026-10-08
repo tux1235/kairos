@@ -1738,8 +1738,7 @@ components:
         `failed`. `draft` (#469, `0021`) is a job saved without solving, or edited since its last
         solve; the solver never sees it, so it is not one of the solver's `JobStatus` values.
       type: object
-      required:
-        [id, status, revision, progress, solver_version, error, created_at, started_at, finished_at]
+      required: [id, status, progress, solver_version, error, created_at, started_at, finished_at]
       properties:
         id: { type: string, format: uuid }
         status:
@@ -1750,8 +1749,8 @@ components:
           type: integer
           minimum: 1
           description: |
-            #469: how many times the job has been queued, counting from 1. `solutions` are this
-            revision's.
+            #469: how many times the job has been queued, counting from 1; always sent by the API.
+            `solutions` are this revision's.
         progress:
           type: number
           minimum: 0
