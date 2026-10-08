@@ -323,7 +323,7 @@ paths:
     post:
       tags: [schedule-jobs]
       operationId: submitScheduleJob
-      summary: Queue a solve and answer at once (#360, D-1, NFR-4)
+      summary: Queue a solve and answer at once, or save a draft (#360, #469, D-1, NFR-4)
       description: |
         Stores the request as a `queued` job and answers `202`; a worker in `services/api` runs
         it against the solver (SSD §6.5) and records the outcome. Poll `GET
@@ -331,6 +331,15 @@ paths:
         `packages/contracts/solver.schema.json`, as for `/validate`. The API checks only that it
         is an object: the solver judges the rest, and a request it rejects ends `infeasible` with
         the solver's reason in `error`. Run `/validate` first to catch that before submitting.
+
+        With `solve=false` (#469) the job is saved as a `draft` and answered `201`: nothing runs
+        until `POST /v1/schedule-jobs/{id}/solve`. A draft has an id, so availability links can
+        be made on it before it is ever solved.
+      parameters:
+        - name: solve
+          in: query
+          required: false
+          schema: { type: boolean, default: true }
       requestBody:
         required: true
         content:
@@ -338,6 +347,15 @@ paths:
             schema:
               $ref: 'https://kairos.app/contracts/solver.schema.json#/$defs/SolveRequest'
       responses:
+        '201':
+          description: Saved as a draft (`solve=false`)
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/ScheduleJob' }
         '202':
           description: Queued
           content:
@@ -373,6 +391,77 @@ paths:
                   data: { $ref: '#/components/schemas/ScheduleJobDetail' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+    patch:
+      tags: [schedule-jobs]
+      operationId: editScheduleJob
+      summary: Replace a job's request, making it a draft again (#469, D-2)
+      description: |
+        A job stays editable after it is solved (the owner's decision on #469, ADR-029). The
+        new `spec` replaces the old one whole and the job becomes a `draft`. Its last solve's
+        solutions stay readable on `GET` until it is solved again, so a client can show them as
+        out of date. Refused with `409` while the job is `queued` or `running`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [spec]
+              properties:
+                spec:
+                  $ref: 'https://kairos.app/contracts/solver.schema.json#/$defs/SolveRequest'
+      responses:
+        '200':
+          description: Edited; the job is a `draft`
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/ScheduleJob' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/JobBeingSolved' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /v1/schedule-jobs/{id}/solve:
+    post:
+      tags: [schedule-jobs]
+      operationId: solveScheduleJob
+      summary: Solve a job again in place, as its next revision (#469, D-2)
+      description: |
+        Queues the job under the same id, so its availability links, responses and published
+        feed stay with it. `revision` goes up by one and the last solve's outcome is cleared;
+        follow it with `GET /v1/schedule-jobs/{id}` as after `POST /v1/schedule-jobs`. Earlier
+        revisions' solutions are kept for the versions published from them, which go on being
+        served until the coordinator publishes again. Refused with `409` while the job is
+        `queued` or `running`.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '202':
+          description: Queued
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/ScheduleJob' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/JobBeingSolved' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
 
   /v1/schedule-jobs/{id}/publish:
@@ -1350,6 +1439,11 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Problem' }
+    JobBeingSolved:
+      description: The job is `queued` or `running`; wait for it to finish (#469)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
     NotFound:
       description: No such row, or one the caller does not own (RLS makes the two indistinguishable)
       content:
@@ -1641,19 +1735,28 @@ components:
       description: |
         A submitted solve (`schedule_job`, migration `0013`; #360). `queued` until the worker
         picks it up, `running` while the solver works, then `succeeded`, `infeasible` or
-        `failed`.
+        `failed`. `draft` (#469, `0021`) is a job saved without solving, or edited since its last
+        solve; the solver never sees it, so it is not one of the solver's `JobStatus` values.
       type: object
       required: [id, status, progress, solver_version, error, created_at, started_at, finished_at]
       properties:
         id: { type: string, format: uuid }
         status:
-          $ref: 'https://kairos.app/contracts/solver.schema.json#/$defs/JobStatus'
+          anyOf:
+            - $ref: 'https://kairos.app/contracts/solver.schema.json#/$defs/JobStatus'
+            - const: draft
+        revision:
+          type: integer
+          minimum: 1
+          description: |
+            #469: how many times the job has been queued, counting from 1; always sent by the API.
+            `solutions` are this revision's.
         progress:
           type: number
           minimum: 0
           maximum: 1
           description: |
-            0 while `queued`, 1 once finished. While `running`, the share of the solver's time
+            0 while `draft` or `queued`, 1 once finished. While `running`, the share of the solver's time
             budget used so far, never 1: the solver reports no progress of its own, so this is
             time elapsed, not work done.
         solver_version:
@@ -1680,7 +1783,8 @@ components:
               $ref: 'https://kairos.app/contracts/solver.schema.json#/$defs/SolveRequest'
             solutions:
               description: |
-                Ranked, best first (`rank` 1). Empty unless the job `succeeded`. The solver
+                The current revision's, ranked, best first (`rank` 1). Empty until a solve of it
+                `succeeded`; a `draft` edited since its last solve keeps that solve's. The solver
                 returns one solution today; do not assume several.
               type: array
               items:

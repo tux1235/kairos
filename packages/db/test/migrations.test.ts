@@ -821,3 +821,56 @@ describe('task groups (0020, #537, ADR-028)', () => {
     );
   });
 });
+
+describe('draft, re-solvable schedule jobs (0021, #469)', () => {
+  const sql = read('0021_schedule_job_draft.sql')
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n')
+    .toLowerCase();
+
+  it('lets a job be a draft, inserted as one by its owner', () => {
+    expect(sql).toMatch(
+      /check \(status in \('draft', 'queued', 'running', 'succeeded', 'infeasible', 'failed'\)\)/,
+    );
+    expect(sql).toMatch(
+      /alter policy schedule_job_insert_own on schedule_job\s+with check \(created_by = auth\.uid\(\) and status in \('draft', 'queued'\) and revision = 1\)/,
+    );
+  });
+
+  it('keeps every revision’s solutions, ranked within their revision', () => {
+    expect(sql).toMatch(
+      /alter table schedule_job\s+add column revision integer not null default 1/,
+    );
+    expect(sql).toMatch(
+      /alter table schedule_solution\s+add column revision integer not null default 1/,
+    );
+    expect(sql).toMatch(/unique \(job_id, revision, rank\)/);
+  });
+
+  it('edits and solves only the caller’s own job, and never one being solved', () => {
+    for (const fn of ['edit_schedule_job', 'solve_schedule_job']) {
+      const body = new RegExp(String.raw`create function ${fn}[\s\S]*?\$\$;`).exec(sql)![0];
+      expect(body).toMatch(/created_by = auth\.uid\(\)/);
+      expect(body).toMatch(/for update/);
+      expect(body).toMatch(/current_status in \('queued', 'running'\)/);
+    }
+    const solve = /create function solve_schedule_job[\s\S]*?\$\$;/.exec(sql)![0];
+    expect(solve).toMatch(/revision = revision \+ 1/);
+    expect(sql).toMatch(
+      /revoke execute on function edit_schedule_job\(uuid, jsonb\) from public, anon/,
+    );
+    expect(sql).toMatch(/revoke execute on function solve_schedule_job\(uuid\) from public, anon/);
+  });
+
+  it('publishes only from the job’s current revision', () => {
+    const publish = /create or replace function publish_schedule[\s\S]*?\$\$;/.exec(sql)![0];
+    expect(publish).toMatch(/schedule_solution\.revision = schedule_job\.revision/);
+    expect(publish.match(/created_by = auth\.uid\(\)/g)).toHaveLength(2);
+  });
+
+  it('pins the search path of every security definer function', () => {
+    expect(sql.match(/security definer/g)).toHaveLength(3);
+    expect(sql.match(/security definer set search_path = public/g)).toHaveLength(3);
+  });
+});

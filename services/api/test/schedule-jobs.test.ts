@@ -225,11 +225,123 @@ describe('GET /v1/schedule-jobs and /v1/schedule-jobs/{id} (#360)', () => {
   });
 });
 
+describe('draft jobs, edited and solved again in place (#469)', () => {
+  it('saves a draft without solving it, edits it, then solves it as revision 2', async () => {
+    const app = buildApp({ solverUrl });
+    try {
+      const created = await app.inject({
+        method: 'POST',
+        url: '/v1/schedule-jobs?solve=false',
+        payload: request,
+      });
+      expect(created.statusCode).toBe(201);
+      const draft = created.json().data;
+      expect(draft).toMatchObject({ status: 'draft', revision: 1, progress: 0 });
+      expect(received).toEqual([]);
+
+      const edited = { ...request, objectives: [] };
+      const patched = await app.inject({
+        method: 'PATCH',
+        url: `/v1/schedule-jobs/${draft.id}`,
+        payload: { spec: edited },
+      });
+      expect(patched.statusCode).toBe(200);
+      expect(patched.json().data).toMatchObject({ id: draft.id, status: 'draft' });
+
+      const solving = await app.inject({
+        method: 'POST',
+        url: `/v1/schedule-jobs/${draft.id}/solve`,
+      });
+      expect(solving.statusCode).toBe(202);
+      expect(solving.json().data).toMatchObject({ id: draft.id, status: 'queued', revision: 2 });
+
+      const job = await settled(app, draft.id);
+      expect(job).toMatchObject({ status: 'succeeded', spec: edited, solutions: next.solutions });
+      expect(received).toEqual([edited]);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('solves a finished job again under the same id, after an edit', async () => {
+    const app = buildApp({ solverUrl });
+    try {
+      const first = (
+        await app.inject({ method: 'POST', url: '/v1/schedule-jobs', payload: request })
+      ).json().data;
+      await settled(app, first.id);
+      await app.inject({
+        method: 'PATCH',
+        url: `/v1/schedule-jobs/${first.id}`,
+        payload: { spec: request },
+      });
+      const draft = (
+        await app.inject({ method: 'GET', url: `/v1/schedule-jobs/${first.id}` })
+      ).json().data;
+      expect(draft).toMatchObject({ status: 'draft', solutions: next.solutions });
+
+      await app.inject({ method: 'POST', url: `/v1/schedule-jobs/${first.id}/solve` });
+      expect(await settled(app, first.id)).toMatchObject({ status: 'succeeded', revision: 2 });
+      const list = (await app.inject({ method: 'GET', url: '/v1/schedule-jobs' })).json().data;
+      expect(list).toHaveLength(1);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('answers 409 while the job is queued or running', async () => {
+    const app = buildApp({ solverUrl });
+    try {
+      const job = (
+        await app.inject({ method: 'POST', url: '/v1/schedule-jobs', payload: request })
+      ).json().data;
+      // Straight after the POST, before the solver double has answered.
+      const edit = await app.inject({
+        method: 'PATCH',
+        url: `/v1/schedule-jobs/${job.id}`,
+        payload: { spec: request },
+      });
+      const solve = await app.inject({ method: 'POST', url: `/v1/schedule-jobs/${job.id}/solve` });
+      expect([edit.statusCode, solve.statusCode]).toEqual([409, 409]);
+      expect(solve.json()).toMatchObject({ status: 409 });
+      await settled(app, job.id);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('answers 400 for an edit without a spec object, and 404 for no such job', async () => {
+    const app = buildApp({ solverUrl });
+    try {
+      const draft = (
+        await app.inject({ method: 'POST', url: '/v1/schedule-jobs?solve=false', payload: request })
+      ).json().data;
+      const bad = await app.inject({
+        method: 'PATCH',
+        url: `/v1/schedule-jobs/${draft.id}`,
+        payload: request,
+      });
+      expect(bad.statusCode).toBe(400);
+      const missing = '00000000-0000-4000-8000-000000000000';
+      for (const call of [
+        { method: 'PATCH' as const, url: `/v1/schedule-jobs/${missing}`, payload: { spec: {} } },
+        { method: 'POST' as const, url: `/v1/schedule-jobs/${missing}/solve` },
+        { method: 'POST' as const, url: '/v1/schedule-jobs/not-a-uuid/solve' },
+      ]) {
+        expect((await app.inject(call)).statusCode).toBe(404);
+      }
+    } finally {
+      await app.close();
+    }
+  });
+});
+
 describe('a running job’s progress (#415)', () => {
   const started = '2026-10-01T10:00:00.000Z';
   const running = {
     id: '00000000-0000-4000-8000-000000000000',
     status: 'running' as const,
+    revision: 1,
     solver_version: null,
     error: null,
     created_at: started,

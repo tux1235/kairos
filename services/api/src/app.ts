@@ -1688,33 +1688,96 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
   // #360: submit, follow and read back a solve. `POST` only queues the job; the worker
   // (`schedule-worker.ts`, started in `main.ts` with the service role) runs it, so no request
   // waits on the solver (NFR-4). In dev mode there is no service role, so the in-memory job runs
-  // in this process straight after it is queued.
-  app.post<{ Body: unknown }>('/v1/schedule-jobs', async (request, reply) => {
+  // in this process straight after it is queued. #469: `?solve=false` saves a `draft` instead,
+  // solved later in place by `POST /v1/schedule-jobs/{id}/solve`.
+  app.post<{ Body: unknown; Querystring: { solve?: string } }>(
+    '/v1/schedule-jobs',
+    async (request, reply) => {
+      const store = scheduleJobStoreFor(request);
+      if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+      const spec = request.body;
+      // The solver judges the request itself and says why in the job's `error`; the API checks
+      // only that there is a request to store (SSD §6.5, as for `/validate` above).
+      if (typeof spec !== 'object' || spec === null || Array.isArray(spec)) {
+        return reply
+          .code(400)
+          .send(
+            problem('Bad request', 400, 'Body must be a SolveRequest object', 'validation_error'),
+          );
+      }
+
+      const solve = request.query.solve !== 'false';
+
+      let job: ScheduleJob;
+      try {
+        job = await store.createJob(spec as Record<string, unknown>, solve);
+      } catch (err) {
+        return databaseFailure(request, reply, err);
+      }
+      if (!solve) return reply.code(201).send({ data: toPublicJob(job) });
+      runInDevMode(store);
+      return reply.code(202).send({ data: toPublicJob(job) });
+    },
+  );
+
+  /** Dev mode has no worker: a job queued there runs in this process at once. */
+  function runInDevMode(store: ScheduleJobStore): void {
+    if (store !== devScheduleJobStore) return;
+    void runQueuedScheduleJobs(devScheduleJobStore, solverUrl, (err) =>
+      app.log.error(err, 'schedule job failed to reach the solver'),
+    ).catch((err: unknown) => app.log.error(err, 'schedule job run failed'));
+  }
+
+  const jobBeingSolved = (reply: FastifyReply) =>
+    reply
+      .code(409)
+      .send(problem('Conflict', 409, 'The job is being solved; wait for it to finish'));
+
+  // #469: a job stays editable once solved. An edit replaces its request and makes it a `draft`;
+  // its last solve's solutions stay readable until it is solved again. Neither while it is
+  // `queued` or `running` (`0021`).
+  app.patch<{ Params: { id: string }; Body: unknown }>(
+    '/v1/schedule-jobs/:id',
+    async (request, reply) => {
+      const store = scheduleJobStoreFor(request);
+      if (!store) {
+        return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+      }
+      if (!UUID.test(request.params.id)) return reply.code(404).send(problem('Not found', 404));
+      const spec = (request.body as { spec?: unknown } | null)?.spec;
+      if (typeof spec !== 'object' || spec === null || Array.isArray(spec)) {
+        return reply
+          .code(400)
+          .send(
+            problem('Bad request', 400, '`spec` must be a SolveRequest object', 'validation_error'),
+          );
+      }
+      try {
+        const job = await store.editJob(request.params.id, spec as Record<string, unknown>);
+        if (job === undefined) return reply.code(404).send(problem('Not found', 404));
+        if (job === 'busy') return jobBeingSolved(reply);
+        return { data: toPublicJob(job) };
+      } catch (err) {
+        return databaseFailure(request, reply, err);
+      }
+    },
+  );
+
+  // #469: solves the job again in place, as its next revision, so its links, responses and feed
+  // stay with it. Answers like `POST /v1/schedule-jobs`.
+  app.post<{ Params: { id: string } }>('/v1/schedule-jobs/:id/solve', async (request, reply) => {
     const store = scheduleJobStoreFor(request);
     if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
-    const spec = request.body;
-    // The solver judges the request itself and says why in the job's `error`; the API checks
-    // only that there is a request to store (SSD §6.5, as for `/validate` above).
-    if (typeof spec !== 'object' || spec === null || Array.isArray(spec)) {
-      return reply
-        .code(400)
-        .send(
-          problem('Bad request', 400, 'Body must be a SolveRequest object', 'validation_error'),
-        );
-    }
-
-    let job: ScheduleJob;
+    if (!UUID.test(request.params.id)) return reply.code(404).send(problem('Not found', 404));
     try {
-      job = await store.createJob(spec as Record<string, unknown>);
+      const job = await store.solveJob(request.params.id);
+      if (job === undefined) return reply.code(404).send(problem('Not found', 404));
+      if (job === 'busy') return jobBeingSolved(reply);
+      runInDevMode(store);
+      return reply.code(202).send({ data: toPublicJob(job) });
     } catch (err) {
       return databaseFailure(request, reply, err);
     }
-    if (store === devScheduleJobStore) {
-      void runQueuedScheduleJobs(devScheduleJobStore, solverUrl, (err) =>
-        app.log.error(err, 'schedule job failed to reach the solver'),
-      ).catch((err: unknown) => app.log.error(err, 'schedule job run failed'));
-    }
-    return reply.code(202).send({ data: toPublicJob(job) });
   });
 
   app.get('/v1/schedule-jobs', async (request, reply) => {
@@ -2307,12 +2370,22 @@ export function toPublicJob(
   job: ScheduleJob,
   now = Date.now(),
 ): ScheduleJob & { progress: number } {
-  const { id, status, solver_version, error, created_at, started_at, finished_at } = job;
+  const { id, status, revision, solver_version, error, created_at, started_at, finished_at } = job;
   const progress =
-    status === 'queued'
+    status === 'queued' || status === 'draft'
       ? 0
       : status === 'running'
         ? Math.min(0.95, (now - Date.parse(started_at ?? created_at)) / EXPECTED_SOLVE_MS)
         : 1;
-  return { id, status, progress, solver_version, error, created_at, started_at, finished_at };
+  return {
+    id,
+    status,
+    revision,
+    progress,
+    solver_version,
+    error,
+    created_at,
+    started_at,
+    finished_at,
+  };
 }

@@ -236,6 +236,92 @@ describe.each(stores)('%s schedule job store, publishing (#456)', (_name, make) 
   });
 });
 
+describe.each(stores)('%s schedule job store, drafts and solving again (#469)', (_name, make) => {
+  const edited = { ...spec, horizon: { ...spec.horizon, end: '2026-10-16T15:00:00Z' } };
+
+  it('saves a draft that the worker never claims', async () => {
+    const { caller, worker } = await make();
+    const draft = await caller.createJob(spec, false);
+    expect(draft).toMatchObject({ status: 'draft', revision: 1 });
+    expect(await worker.claimNextQueued()).toBeUndefined();
+    expect(await caller.getJob(draft.id)).toMatchObject({ spec, solutions: [] });
+  });
+
+  it('edits a draft, then solves it in place as its next revision', async () => {
+    const { caller, worker } = await make();
+    const draft = await caller.createJob(spec, false);
+    expect(await caller.editJob(draft.id, edited)).toMatchObject({ status: 'draft' });
+    expect(await caller.solveJob(draft.id)).toMatchObject({
+      id: draft.id,
+      status: 'queued',
+      revision: 2,
+    });
+    expect(await worker.claimNextQueued()).toEqual({ id: draft.id, spec: edited });
+    await worker.finishJob(draft.id, succeeded);
+    expect((await caller.getJob(draft.id))?.solutions.map((each) => each.rank)).toEqual([1, 2]);
+  });
+
+  it('refuses to edit or solve a job while it is queued or running', async () => {
+    const { caller, worker } = await make();
+    const job = await caller.createJob(spec);
+    expect(await caller.editJob(job.id, edited)).toBe('busy');
+    expect(await caller.solveJob(job.id)).toBe('busy');
+    await worker.claimNextQueued();
+    expect(await caller.solveJob(job.id)).toBe('busy');
+    expect((await caller.getJob(job.id))?.spec).toEqual(spec);
+  });
+
+  it('keeps the last solve readable after an edit, and clears its outcome on solving', async () => {
+    const { caller, worker } = await make();
+    const job = await caller.createJob(spec);
+    await worker.claimNextQueued();
+    await worker.finishJob(job.id, succeeded);
+    await caller.editJob(job.id, edited);
+    expect(await caller.getJob(job.id)).toMatchObject({ status: 'draft', spec: edited });
+    expect((await caller.getJob(job.id))?.solutions).toHaveLength(2);
+
+    expect(await caller.solveJob(job.id)).toMatchObject({
+      revision: 2,
+      solver_version: null,
+      finished_at: null,
+    });
+    expect((await caller.getJob(job.id))?.solutions).toEqual([]);
+    expect(await caller.publishSolution(job.id, 1, names)).toBeUndefined();
+  });
+
+  it('goes on serving a published version after the job is solved again', async () => {
+    const { caller, worker, signedOut } = await make();
+    const job = await caller.createJob(spec);
+    await worker.claimNextQueued();
+    await worker.finishJob(job.id, succeeded);
+    const first = await caller.publishSolution(job.id, 1, names);
+
+    await caller.solveJob(job.id);
+    await worker.claimNextQueued();
+    const moved = [{ session_id: 's1', start: '2026-10-06T07:00:00Z' }];
+    await worker.finishJob(job.id, {
+      ...succeeded,
+      solutions: [{ rank: 1, score: 1, assignments: moved, explanation: { violations: [] } }],
+    });
+
+    const token = first!.ics_feed_token;
+    expect((await signedOut.readFeed(token))?.assignments).toEqual(
+      succeeded.solutions[1]!.assignments,
+    );
+    const second = await caller.publishSolution(job.id, 1, names);
+    expect(second).toMatchObject({ version: 2, ics_feed_token: token });
+    expect((await signedOut.readFeed(token))?.assignments).toEqual(moved);
+    expect((await caller.listPublished(job.id)).map((row) => row.rank)).toEqual([1, 1]);
+  });
+
+  it('edits and solves nothing that is not the caller’s', async () => {
+    const { caller } = await make();
+    const missing = '00000000-0000-4000-8000-000000000000';
+    expect(await caller.editJob(missing, edited)).toBeUndefined();
+    expect(await caller.solveJob(missing)).toBeUndefined();
+  });
+});
+
 describe('createSupabaseScheduleJobStore — RLS, not a client-side filter', () => {
   it("never shows a caller someone else's job or its solutions", async () => {
     fake = await startFakePostgrest([], []);
