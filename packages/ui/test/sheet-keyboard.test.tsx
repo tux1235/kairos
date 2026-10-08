@@ -15,7 +15,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { Keyboard } from 'react-native';
 import type { KeyboardEvent } from 'react-native';
 import { renderBoard } from './board';
-import { keyboardLift } from '../src/components/Sheet';
+import { keyboardLift, tallHeight } from '../src/components/Sheet';
 import { SignInSheet } from '../src/components/SignInSheet';
 import { spacing } from '../src/tokens';
 
@@ -144,5 +144,20 @@ describe('a sheet with the keyboard up', () => {
     cleanup();
 
     expect(listeners.size).toBe(0);
+  });
+});
+
+describe('tallHeight', () => {
+  it('is 94% of the window where the status bar is short, as the editor comp draws it', () => {
+    expect(tallHeight(915, 24)).toEqual({ height: 915 * 0.94, maxHeight: 915 * 0.94 });
+  });
+
+  it('stops short of a tall status bar, so Cancel and Save stay out from under it', () => {
+    // The emulator of #471's check: a 914dp window under a 130dp status bar.
+    expect(tallHeight(914, 130).height).toBe(914 - 130 - 16);
+  });
+
+  it('is 94% before the window is measured', () => {
+    expect(tallHeight(0, 130)).toEqual({ height: '94%', maxHeight: '94%' });
   });
 });
