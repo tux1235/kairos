@@ -161,9 +161,12 @@ Tasks tab is unseen on a device.
    working hours apply **every day**, and the fixes are **only what works now** (Move opens the
    editor on Find a time, Shorten opens it with the end moved; an invited or read-only event gets
    a note instead). A layers-sheet switch screens what isn't free; the header's radar counts
-   problems 60 days ahead. The scan runs in the app only: **notifications are #548**. **Left:
-   the issue's emulator check** (two located meetings an hour apart, a weekly series clashing
-   six weeks out), then it closes. #549 asks Dev C about core's travel rule across days.
+   problems 60 days ahead. The scan runs in the app only: **notifications are #548**. **The
+   emulator check passed** (2026-10-08, on the owner's account, test events deleted after):
+   the trip shortened the gap, and one alert named the clash six weeks out with its fixes. It
+   found all-day events taking whole days (fixed), the editor's Cancel and Save under a tall
+   status bar (#551) and a sentence not read twice (#552). #549 asks Dev C about core's travel
+   rule across days.
 4. **iOS build 20 is out** (see Builds): on it, #507's device pass and #470's, #491's and #497's
    iPhone checks (above), and #365 on a phone.
 
@@ -209,8 +212,8 @@ Tasks tab is unseen on a device.
 
 **Known limits and follow-ups, kept until they're acted on:**
 
-- **Free time and the radar (#471)** count every event as busy: `StoredEvent` has no
-  `busy_status`, as the editor's clash check already assumes. Their settings are per device.
+- **Free time and the radar (#471)** count every timed event as busy and no all-day one:
+  `StoredEvent` has no `busy_status`. Their settings are per device.
 - **Tasks (ADR-022):** shortening or moving a whole series doesn't release the tasks linked to
   its occurrences, because SQL can't expand an RRULE. The client shows such a task as
   standalone, due at `occurrence_start_utc`. A linked task created offline is refused on upload

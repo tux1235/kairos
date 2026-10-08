@@ -8,9 +8,10 @@
  * week and a week moved on its own are right) against the settings on this device — and the
  * answer's words: the screened time's labels, the editor's sentence and its free slots.
  *
- * **Every event counts as busy.** `StoredEvent` carries no `busy_status`, the way the editor's
- * clash check already treats them (`conflicts.ts`); an event marked free in Google still takes
- * its time here. **Working hours apply every day** (owner, 2026-10-08): the board's single range
+ * **Every timed event counts as busy, and no all-day one does.** `StoredEvent` carries no
+ * `busy_status`, so a timed event takes its time, as the editor's clash check already assumes
+ * (`conflicts.ts`); an all-day event (a birthday, a holiday) takes none, the way that check leaves
+ * it out (ADR-008). **Working hours apply every day** (owner, 2026-10-08): the board's single range
  * is one list of hours repeated across the week, which leaves the open reconciliation with the
  * DB's per-weekday shape where PROJECT.md has it.
  */
@@ -82,7 +83,9 @@ function located(input: FreeTimeInput, fromMs: number, toMs: number, exceptId?: 
         startMs: event.startMs,
         endMs: event.endMs,
         allDay: event.allDay,
-        busyStatus: 'busy',
+        // An all-day event is a fact about the day, not time it takes (#471's emulator check):
+        // a synced birthday made the whole day busy, so nothing was free and nothing screened.
+        busyStatus: event.allDay ? 'free' : 'busy',
         location: event.location,
       }))
   );
