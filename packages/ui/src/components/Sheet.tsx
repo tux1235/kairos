@@ -153,6 +153,20 @@ export function keyboardLift({
  * notice and footer stay pinned directly above it — see `keyboardLift`. That is the sheet's
  * behaviour rather than a screen's, so any sheet that gains a text field inherits it.
  */
+/**
+ * A tall sheet's height: 94% of the window, as the editor comp draws it, but never so tall that
+ * its head reaches into the status bar, which keeps `topInset` and a step of air clear. Before
+ * the window is measured, 94%.
+ */
+export function tallHeight(
+  windowHeight: number,
+  topInset: number,
+): { height: number | `${number}%`; maxHeight: number | `${number}%` } {
+  if (windowHeight <= 0) return { height: '94%', maxHeight: '94%' };
+  const room = Math.min(windowHeight * 0.94, windowHeight - topInset - spacing.md);
+  return { height: room, maxHeight: room };
+}
+
 export function Sheet({
   visible,
   title,
@@ -265,7 +279,9 @@ export function Sheet({
               backgroundColor: colour.surface,
               // The keyboard covers the home indicator, so its inset is not the sheet's to keep.
               paddingBottom: keyboard > 0 ? 0 : bottomInset,
-              ...(tall ? { height: '94%', maxHeight: '94%' } : null),
+              // A tall sheet stops short of the status bar as well: at 94% alone its Cancel and
+              // Save sat under a tall one, where Android gives the touch to the system.
+              ...(tall ? tallHeight(height, topInset) : null),
               ...(maxHeight === undefined ? null : { maxHeight }),
               transform: [
                 { translateY: rise.interpolate({ inputRange: [0, 1], outputRange: [24, 0] }) },
