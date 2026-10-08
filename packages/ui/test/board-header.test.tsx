@@ -139,6 +139,8 @@ describe('the display sheet', () => {
       visible: true,
       overlays: [],
       onToggleOverlay: vi.fn(),
+      freeTime: false,
+      onFreeTimeChange: vi.fn(),
       density: 'compact' as const,
       onDensityChange: vi.fn(),
       doneTasks: 'show' as const,
@@ -149,6 +151,14 @@ describe('the display sheet', () => {
     renderBoard(<DisplaySheet {...props} />);
     return props;
   }
+
+  it('turns the free-time layer on in place, and leaves the sheet open (#471)', () => {
+    const props = sheet();
+
+    fireEvent.click(screen.getByRole('switch', { name: 'Free time' }));
+    expect(props.onFreeTimeChange).toHaveBeenCalledWith(true);
+    expect(props.onDismiss).not.toHaveBeenCalled();
+  });
 
   it('offers month density and done tasks, and no overlays row when there are none', () => {
     const props = sheet();

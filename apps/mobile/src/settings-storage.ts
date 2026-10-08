@@ -13,8 +13,14 @@
  * the week start the user chose.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { DEFAULT_WORKING_HOURS, clampWorkingHours } from '@kairos/ui';
-import type { WeekStart, WorkingHours } from '@kairos/ui';
+import {
+  BUFFER_CHOICES,
+  DEFAULT_WORKING_HOURS,
+  RECOVERY_CHOICES,
+  TRAVEL_CHOICES,
+  clampWorkingHours,
+} from '@kairos/ui';
+import type { FreeTimeSettings, WeekStart, WorkingHours } from '@kairos/ui';
 
 /** Versioned for the same reason `kairos.events.v1` is: a shape change is a new key. */
 export const SETTINGS_KEY = 'kairos.settings.v1';
@@ -41,6 +47,12 @@ export interface CalendarSettings {
   workingHours: WorkingHours;
   /** What a new event's alerts start as (FR-6, FR-15). */
   defaultAlerts: DefaultAlerts;
+  /**
+   * What true free time leaves out besides events (D-4, #471): on this device, like the working
+   * day beside it (owner, 2026-10-08), so it needs no migration and does not follow the person
+   * to another one.
+   */
+  freeTime: FreeTimeSettings;
 }
 
 /**
@@ -59,6 +71,10 @@ export const DEFAULT_SETTINGS: CalendarSettings = {
   // day rather than an appointment, and a push about every one of them is the noise that makes
   // people turn a calendar's notifications off altogether. Both are one press from the other.
   defaultAlerts: { timed: [10], allDay: [] },
+  // No buffer and no rest: both are a person's own habits, and a default of either would hide
+  // time somebody has. Travel is on, because the radar's second question (D-5) needs a figure,
+  // and half an hour across town is the honest guess with no geocoder behind it.
+  freeTime: { bufferMinutes: 0, travelMinutes: 30, recovery: null },
 };
 
 /** The stored settings, with a default in place of anything missing or unreadable. */
@@ -109,6 +125,31 @@ export function parseSettings(raw: string | null): CalendarSettings {
       typeof stored.weekNumbers === 'boolean' ? stored.weekNumbers : DEFAULT_SETTINGS.weekNumbers,
     workingHours: parseWorkingHours(stored.workingHours),
     defaultAlerts: parseDefaultAlerts(stored.defaultAlerts),
+    freeTime: parseFreeTime(stored.freeTime),
+  };
+}
+
+/** Each value only if it is one of the choices offered, so nothing else reaches the maths. */
+function parseFreeTime(value: unknown): FreeTimeSettings {
+  const fallback = DEFAULT_SETTINGS.freeTime;
+  if (typeof value !== 'object' || value === null) return fallback;
+  const stored = value as Record<string, unknown>;
+  const rest = stored.recovery as { afterBusyMinutes?: unknown; restMinutes?: unknown } | null;
+  return {
+    bufferMinutes:
+      BUFFER_CHOICES.find((it) => it === stored.bufferMinutes) ?? fallback.bufferMinutes,
+    travelMinutes:
+      TRAVEL_CHOICES.find((it) => it === stored.travelMinutes) ?? fallback.travelMinutes,
+    recovery:
+      rest === null
+        ? null
+        : (RECOVERY_CHOICES.find(
+            (it) =>
+              it !== null &&
+              typeof rest === 'object' &&
+              it.afterBusyMinutes === rest.afterBusyMinutes &&
+              it.restMinutes === rest.restMinutes,
+          ) ?? fallback.recovery),
   };
 }
 

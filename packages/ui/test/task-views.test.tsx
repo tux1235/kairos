@@ -314,6 +314,8 @@ describe('the view panel’s done-tasks setting', () => {
         visible
         overlays={[]}
         onToggleOverlay={vi.fn()}
+        freeTime={false}
+        onFreeTimeChange={vi.fn()}
         density="compact"
         onDensityChange={vi.fn()}
         doneTasks="show"

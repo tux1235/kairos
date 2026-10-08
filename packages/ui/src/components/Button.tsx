@@ -42,6 +42,11 @@ export interface ButtonProps extends Omit<PressableProps, 'children' | 'style'> 
    * Ignored when `icon` or `leading` is set.
    */
   trailing?: 'down';
+  /**
+   * With `icon`: a figure after the mark, the header's count of radar alerts (#471). Absent or
+   * `0` draws the mark alone. The `label` is still the name a reader hears, so it says the count.
+   */
+  count?: number;
 }
 
 /**
@@ -71,6 +76,7 @@ export function Button({
   leading,
   large = false,
   trailing,
+  count,
   disabled,
   ...rest
 }: ButtonProps) {
@@ -121,6 +127,7 @@ export function Button({
       style={[
         styles.base,
         icon !== undefined && styles.iconOnly,
+        icon !== undefined && count !== undefined && count > 0 && styles.iconCounted,
         icon !== undefined && large && styles.large,
         {
           backgroundColor:
@@ -161,6 +168,13 @@ export function Button({
         </View>
       ) : icon === undefined ? (
         word
+      ) : count !== undefined && count > 0 ? (
+        <View style={styles.counted}>
+          <Mark name={icon} ink={ink} />
+          <Text variant="label" numeric numberOfLines={1} style={[styles.count, { color: ink }]}>
+            {String(count)}
+          </Text>
+        </View>
       ) : (
         <Mark name={icon} ink={ink} size={large ? LARGE_MARK : undefined} large={large} />
       )}
@@ -222,6 +236,11 @@ const styles = StyleSheet.create({
   word: { fontWeight: '800' },
   // A square target for a square mark, still clearing the floor on its own.
   iconOnly: { minWidth: MIN_TARGET, paddingHorizontal: spacing.sm },
+  // A mark and its figure in the same square (#471): a count doesn't widen the header's controls.
+  iconCounted: { paddingHorizontal: 2 },
   large: { minWidth: 48, minHeight: 48 },
   leading: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  // The mark and its figure, set tight: one control, not a mark beside a number.
+  counted: { flexDirection: 'row', alignItems: 'center', gap: 3 },
+  count: { fontWeight: '800' },
 });
