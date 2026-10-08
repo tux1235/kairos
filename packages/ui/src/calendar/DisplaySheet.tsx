@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native';
 import { Field } from '../components/Field';
 import { Segmented } from '../components/Segmented';
 import { Sheet } from '../components/Sheet';
+import { Switch } from '../components/Switch';
 import { Text } from '../components/Text';
 import { OverlayBar } from './OverlayBar';
 import type { OverlayToggle } from './OverlayBar';
@@ -25,6 +26,9 @@ export interface DisplaySheetProps {
   /** The subscribed feeds the board can lay over itself (#470). Absent rows when there are none. */
   overlays: readonly OverlayToggle[];
   onToggleOverlay: (id: string, shown: boolean) => void;
+  /** Whether the day and week views screen the time that isn't free (D-4, #471). */
+  freeTime: boolean;
+  onFreeTimeChange: (shown: boolean) => void;
   /** How much of a day the month shows (FR-15). */
   density: MonthDensity;
   onDensityChange: (density: MonthDensity) => void;
@@ -40,14 +44,16 @@ export interface DisplaySheetProps {
  * it, how dense the month is, and whether done tasks are drawn. The views themselves are the row
  * of pills under the header, so this sheet holds only what changes what is printed, not where.
  *
- * Overlays come first because they are the layers the button is named for. Changing density or
- * done tasks closes the sheet to show the board it produces; an overlay is toggled in place,
- * because a person often turns several on or off at once.
+ * Overlays come first because they are the layers the button is named for, then free time, the
+ * other layer (#471). Changing density or done tasks closes the sheet to show the board it
+ * produces; a layer is toggled in place, because a person often turns several on or off at once.
  */
 export function DisplaySheet({
   visible,
   overlays,
   onToggleOverlay,
+  freeTime,
+  onFreeTimeChange,
   density,
   onDensityChange,
   doneTasks,
@@ -66,6 +72,17 @@ export function DisplaySheet({
           </View>
         </Field>
       )}
+      <Field
+        label="Free time"
+        below={
+          <Text variant="caption" tone="muted">
+            On Day, 3 days and Week, screens the time that isn’t free: outside your hours, travel,
+            buffers and rests. Set them in Settings, Calendar.
+          </Text>
+        }
+      >
+        <Switch label="Free time" value={freeTime} onChange={onFreeTimeChange} />
+      </Field>
       <Field
         label="Month"
         below={

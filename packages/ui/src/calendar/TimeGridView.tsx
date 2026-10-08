@@ -21,6 +21,8 @@ import { OverlayMark } from './OverlayMark';
 import { TaskChip, TaskCount, tasksSpoken } from './TaskChip';
 import type { GridTask } from './tasks';
 import type { TimeGrid, TimeGridColumn, TimeGridPlacement } from './time-grid';
+import { notFreeInColumn } from './free-time';
+import type { ColumnNotFree, NotFreeTime } from './free-time';
 import type { ColumnLanes } from './time-grid-hit';
 
 /**
@@ -119,6 +121,13 @@ const TRACK_TITLED_MAX = 96;
 const TRACK_REACH = spacing.sm;
 /** The shortest rod drawn: a five-minute lesson is still a rod, not a dot. */
 const MIN_ROD_HEIGHT = TRACK_ROD * 2;
+/**
+ * Time that isn't free (#471) is key ink at this strength: fainter than an event's 0.3 tint on
+ * either stock, so the two are never mistaken, and dark enough that the free paper between reads.
+ */
+const NOT_FREE_SCREEN = { light: 0.07, dark: 0.1 } as const;
+/** A piece shorter than this has no room for its name: the 9.5dp line and a hair either side. */
+const NOT_FREE_LABEL_MIN = 14;
 
 export interface TimeGridViewProps {
   grid: TimeGrid;
@@ -152,6 +161,16 @@ export interface TimeGridViewProps {
   onSelectDay?: (column: TimeGridColumn) => void;
   /** A task on the board was pressed: open the task sheet (#467). */
   onSelectTask?: (task: GridTask) => void;
+  /**
+   * The free-time layer (D-4, #471), when it is on: the time that isn't free for a reason other
+   * than an event, screened in faint key ink and named where the column has room.
+   */
+  notFree?: readonly NotFreeTime[];
+  /**
+   * The radar's trips there is no time for (D-5, #471), by the board id of the event they can't
+   * reach: that block's edge prints in `danger` and its time line says so.
+   */
+  warnings?: ReadonlyMap<string, string>;
 }
 
 /**
@@ -180,6 +199,8 @@ export function TimeGridView({
   onSelectSlot,
   onSelectEvents,
   onSelectTask,
+  notFree,
+  warnings,
 }: TimeGridViewProps) {
   const { colour, scheme } = useTheme();
   const ink = blend[scheme];
@@ -442,6 +463,21 @@ export function TimeGridView({
                   />
                 ) : null}
 
+                {/* The free-time layer (#471), under everything the person has booked: what is
+                    left as bare paper is the time that is genuinely free. */}
+                {notFree === undefined
+                  ? null
+                  : notFreeInColumn(column, notFree).map((it) => (
+                      <NotFreeScreen
+                        key={it.piece.startMs}
+                        piece={it}
+                        clock={clock}
+                        colour={colour}
+                        scheme={scheme}
+                        labelled={lanes.ownWidth >= RANGE_MIN_WIDTH}
+                      />
+                    ))}
+
                 {/* One lane per overlay at the trailing edge, in the same place in every column,
                     so a track reads down the week as one thing. Under the person's own events,
                     which may print over a rod but never under one. */}
@@ -494,6 +530,8 @@ export function TimeGridView({
                       past={isPast(column, placement.event.endMs)}
                       narrow={lanes.ownWidth > 0 && lanes.ownWidth < RANGE_MIN_WIDTH}
                       lineHeight={lineHeight}
+                      warning={warnings?.get(placement.event.id)}
+                      danger={colour.danger}
                       onPress={
                         onSelectEvents === undefined
                           ? undefined
@@ -808,6 +846,9 @@ interface EventBlockProps {
   narrow: boolean;
   /** One title line at the OS font scale. */
   lineHeight: number;
+  /** A trip to it there is no time for (#471): said on its time line, its edge in `danger`. */
+  warning?: string;
+  danger: string;
   onPress?: () => void;
 }
 
@@ -829,6 +870,8 @@ function EventBlock({
   past,
   narrow,
   lineHeight,
+  warning,
+  danger,
   onPress,
 }: EventBlockProps) {
   const { event, startMinute, endMinute, continuesBefore } = placement;
@@ -847,7 +890,7 @@ function EventBlock({
   return (
     <Pressable
       accessibilityRole={onPress === undefined ? undefined : 'button'}
-      accessibilityLabel={blockLabel(placement, range)}
+      accessibilityLabel={[blockLabel(placement, range), warning].filter(Boolean).join(', ')}
       disabled={onPress === undefined}
       onPress={onPress}
       style={({ pressed }) => [
@@ -862,7 +905,10 @@ function EventBlock({
         },
         // The event starts at its top edge, so that is where its ink is solid. A block clipped by
         // midnight loses the edge, which is how a continuing event reads as continuing.
-        continuesBefore ? null : { borderTopWidth: BLOCK_EDGE, borderTopColor: drum },
+        // A trip there is no time for prints the edge in danger; the words come with it below.
+        continuesBefore
+          ? null
+          : { borderTopWidth: BLOCK_EDGE, borderTopColor: warning === undefined ? drum : danger },
         // Pressed lays the screen a second time: the event's identity stated harder for a moment.
         pressed && { backgroundColor: tint(drum, screen.flat) },
       ]}
@@ -904,9 +950,16 @@ function EventBlock({
       {/* The start, under the title, where the block is tall enough: the comp's `14:00`. The
           whole range is on the block's accessible name. */}
       {height > TIME_MIN_HEIGHT && (layout.range || layout.listed === 0) && !layout.inline ? (
-        <Text variant="caption" tone="muted" numeric numberOfLines={1} style={styles.blockTime}>
-          {clock.format(new Date(event.startMs))}
-        </Text>
+        warning === undefined ? (
+          <Text variant="caption" tone="muted" numeric numberOfLines={1} style={styles.blockTime}>
+            {clock.format(new Date(event.startMs))}
+          </Text>
+        ) : (
+          // Key ink on the ink, as every word on a block is; the danger is the edge above it.
+          <Text variant="caption" numeric numberOfLines={2} style={styles.blockWarning}>
+            {warning}
+          </Text>
+        )
       ) : null}
       {/* The event's own tasks (#467): listed where the block has the lines, the rest counted,
           and only the open count where it has one line to spare. Lines, never targets — the
@@ -977,6 +1030,55 @@ function columnLanes(lanes: TrackLanes, count: number): ColumnLanes {
     })),
     reach: TRACK_REACH,
   };
+}
+
+interface NotFreeScreenProps {
+  piece: ColumnNotFree;
+  clock: Intl.DateTimeFormat;
+  colour: Palette;
+  scheme: keyof typeof SCREEN;
+  /** The column has room to name it: the day and 3-day views, not the week's narrow columns. */
+  labelled: boolean;
+}
+
+/**
+ * Time that isn't free (#471): a flat screen of key ink, fainter than any event, so the free time
+ * left between is the bare paper. It names itself (`Travel to Office`) where there is room, at
+ * the edge that meets the day: the morning's at its foot, by the working day's start, and every
+ * other at its head. It is no target: a touch goes through it to the grid, which starts an event
+ * there, and the editor then says what the time is.
+ */
+function NotFreeScreen({ piece, clock, colour, scheme, labelled }: NotFreeScreenProps) {
+  const height = (piece.endMinute - piece.startMinute) * MINUTE_HEIGHT;
+  const range = `${clock.format(new Date(piece.piece.startMs))} – ${clock.format(new Date(piece.piece.endMs))}`;
+  return (
+    <View
+      accessible
+      accessibilityLabel={`${piece.piece.label}, ${range}, not free`}
+      testID="not-free"
+      style={[
+        styles.notFree,
+        piece.fromDayStart ? styles.notFreeFoot : null,
+        {
+          top: piece.startMinute * MINUTE_HEIGHT,
+          height,
+          backgroundColor: tint(colour.text, NOT_FREE_SCREEN[scheme]),
+        },
+      ]}
+    >
+      {labelled && height >= NOT_FREE_LABEL_MIN ? (
+        <Text
+          variant="caption"
+          tone="muted"
+          numberOfLines={1}
+          ellipsizeMode="clip"
+          style={[styles.notFreeLabel, styles.clipped]}
+        >
+          {piece.piece.label}
+        </Text>
+      ) : null}
+    </View>
+  );
 }
 
 interface TrackRodProps {
@@ -1255,6 +1357,20 @@ const styles = StyleSheet.create({
   blockTitle: { fontSize: 10.5, lineHeight: BLOCK_LINE, fontWeight: '800', letterSpacing: -0.2 },
   blockTime: { fontSize: 9.5, lineHeight: BLOCK_LINE, fontWeight: '600' },
   blockCount: { marginTop: 2 },
+  blockWarning: { fontSize: 9.5, lineHeight: BLOCK_LINE, fontWeight: '800' },
+  // Under the events and the lanes, and never a target (#471).
+  notFree: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    pointerEvents: 'none',
+    justifyContent: 'flex-start',
+    paddingHorizontal: 4,
+    paddingTop: 1,
+    overflow: 'hidden',
+  },
+  notFreeFoot: { justifyContent: 'flex-end', paddingTop: 0, paddingBottom: 1 },
+  notFreeLabel: { fontSize: 9.5, lineHeight: 12, fontWeight: '700' },
   // The title and its tasks' mark on one line (#497): the mark at the end, the title giving way.
   blockTitleLine: {
     flexDirection: 'row',

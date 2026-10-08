@@ -1,0 +1,149 @@
+// @vitest-environment jsdom
+/**
+ * Free time and the radar on the real screen (D-4, D-5, #471).
+ *
+ * `free-time.test.ts` and `radar.test.ts` prove what is asked of core; this proves the wiring:
+ * the header's radar counts what the board's own events hold, a fix opens the editor on the
+ * occurrence it names, and the layers sheet's switch screens the board.
+ */
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import CalendarScreen from '../app/(app)/index';
+import { EVENTS_KEY } from '../src/event-storage';
+import { renderScreenReady } from './screen';
+
+/** 11:00 on Thursday 10 September 2026 in Europe/Zagreb. */
+const NOW = Date.parse('2026-09-10T09:00:00.000Z');
+const DESKTOP = 1280;
+/** Thursday 10 September 2026, 14:00 in Zagreb. */
+const AFTERNOON = Date.parse('2026-09-10T12:00:00.000Z');
+const HOUR = 3_600_000;
+const WEEK = 7 * 24 * HOUR;
+
+function seed(events: Record<string, unknown>[]) {
+  localStorage.setItem(
+    EVENTS_KEY,
+    JSON.stringify(
+      events.map((event, index) => ({
+        id: `local-${index + 1}`,
+        allDay: false,
+        colour: '#3B82F6',
+        location: '',
+        notes: '',
+        alerts: [],
+        alarm: false,
+        rrule: null,
+        ...event,
+      })),
+    ),
+  );
+}
+
+beforeEach(() => {
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(NOW);
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+});
+
+/** A weekly sync, and a dentist's appointment over it three weeks on. */
+function seedClash() {
+  seed([
+    { title: 'Weekly sync', startMs: AFTERNOON, endMs: AFTERNOON + HOUR, rrule: 'FREQ=WEEKLY' },
+    {
+      title: 'Dentist',
+      startMs: AFTERNOON + 3 * WEEK + HOUR / 2,
+      endMs: AFTERNOON + 3 * WEEK + 1.5 * HOUR,
+    },
+  ]);
+}
+
+describe('the radar', () => {
+  it('counts what is ahead in the header, and lists it soonest first', async () => {
+    seedClash();
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Radar, 1 problem ahead' }));
+
+    const sheet = screen.getByRole('dialog');
+    expect(within(sheet).getByText('Weekly sync overlaps Dentist')).toBeTruthy();
+    // The day in the platform's own order; the time on the board's clock.
+    expect(within(sheet).getByText(/ · 14:30$/)).toBeTruthy();
+  });
+
+  it('says so when there is nothing ahead', async () => {
+    seed([{ title: 'Standup', startMs: AFTERNOON, endMs: AFTERNOON + HOUR }]);
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Radar' }));
+
+    expect(screen.getByText('Nothing ahead in the next 60 days.')).toBeTruthy();
+  });
+
+  it('moves an event from the editor, opened on its free slots', async () => {
+    seedClash();
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    fireEvent.click(screen.getByRole('button', { name: 'Radar, 1 problem ahead' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Move Dentist' }));
+
+    expect(screen.getByRole('button', { name: /^Find a time, next free/ })).toBeTruthy();
+    expect(screen.getAllByRole('button', { name: /^Find a time, .*free until/ }).length).toBe(6);
+  });
+
+  it('shortens the earlier event to end where the later begins, for Save to confirm', async () => {
+    seedClash();
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    fireEvent.click(screen.getByRole('button', { name: 'Radar, 1 problem ahead' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Shorten Weekly sync' }));
+
+    expect(screen.getByRole('button', { name: 'Start time, 14:00' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'End time, 14:30' })).toBeTruthy();
+  });
+});
+
+describe('the free-time layer', () => {
+  it('is off until the layers sheet turns it on, then screens the time that isn’t free', async () => {
+    seed([
+      { title: 'Standup', startMs: AFTERNOON, endMs: AFTERNOON + HOUR, location: 'Home' },
+      {
+        title: 'Client',
+        startMs: AFTERNOON + 2 * HOUR,
+        endMs: AFTERNOON + 3 * HOUR,
+        location: 'Office',
+      },
+    ]);
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    expect(screen.queryAllByTestId('not-free')).toEqual([]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Free time' }));
+
+    expect(screen.getAllByLabelText('Travel to Office, 15:30 – 16:00, not free')).toHaveLength(1);
+  });
+
+  it('says in the editor why a time isn’t free, once the layer is on', async () => {
+    seed([
+      { title: 'Standup', startMs: AFTERNOON, endMs: AFTERNOON + HOUR, location: 'Home' },
+      {
+        title: 'Client',
+        startMs: AFTERNOON + 2 * HOUR,
+        endMs: AFTERNOON + 3 * HOUR,
+        location: 'Office',
+      },
+      { title: 'Call', startMs: AFTERNOON + 1.5 * HOUR, endMs: AFTERNOON + 2 * HOUR },
+    ]);
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    fireEvent.click(screen.getByRole('button', { name: 'Show' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Free time' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+    fireEvent.click(screen.getByRole('button', { name: /^Call/ }));
+
+    expect(screen.getByText('In the travel time before Client (30 min).')).toBeTruthy();
+  });
+});

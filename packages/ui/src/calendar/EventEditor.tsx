@@ -30,6 +30,8 @@ import { DateWheel, TimeWheel } from './DateTimeWheels';
 import { alertOffsets, describeAlerts, realignAlerts, summariseAlerts } from './alerts';
 import { describeClashes } from './clashes';
 import type { Clash } from './clashes';
+import { FreeSlotList } from './FreeSlotList';
+import type { FreeSlot } from './free-time';
 import { clockFormat } from './clock';
 import { DEFAULT_WORKING_HOURS } from './working-hours';
 import {
@@ -59,6 +61,7 @@ type OpenRow =
   | 'colour'
   | 'tags'
   | 'invitees'
+  | 'find'
   | 'save'
   | 'delete'
   | null;
@@ -69,7 +72,7 @@ type OpenRow =
  * the form is two scrollers on one axis — so Day, Starts and Ends keep the docked plane, and so
  * does the Save/Delete question, which belongs to no row.
  */
-type ChoiceRow = 'repeat' | 'alerts' | 'calendar' | 'colour' | 'tags' | 'invitees';
+type ChoiceRow = 'repeat' | 'alerts' | 'calendar' | 'colour' | 'tags' | 'invitees' | 'find';
 const CHOICE_ROWS: readonly OpenRow[] = [
   'repeat',
   'alerts',
@@ -77,6 +80,7 @@ const CHOICE_ROWS: readonly OpenRow[] = [
   'colour',
   'tags',
   'invitees',
+  'find',
 ];
 const isChoice = (row: OpenRow): row is ChoiceRow => CHOICE_ROWS.includes(row);
 
@@ -103,6 +107,7 @@ const PICKER_NAME = {
   colour: 'Colour',
   tags: 'Tags',
   invitees: 'Invitees',
+  find: 'Find a time',
 } as const;
 
 export interface EventEditorProps {
@@ -271,6 +276,20 @@ export interface EventEditorProps {
    */
   clashes?: readonly Clash[];
   /**
+   * "When could I fit this?" (D-4, #471): the next free windows that hold this event's length,
+   * offered under When. Absent leaves the row out (an all-day event has no length to fit).
+   */
+  freeSlots?: readonly FreeSlot[];
+  /** How far ahead `freeSlots` looked, said when there are none. */
+  freeSlotDays?: number;
+  /** Open with Find a time already open: the radar's `Move` (#471). Read when the sheet opens. */
+  findOnOpen?: boolean;
+  /**
+   * Why this time isn't free (D-4, #471), when the free-time layer is on: `In the travel time
+   * before Client (30 min).` Said on the strip after any clash, which is about the edit in hand.
+   */
+  notFree?: string | null;
+  /**
    * The tasks of the occurrence this sheet was opened on (#467, ADR-022), as the editor's draft:
    * kept or thrown away with the event's own Save and Cancel, so the caller holds them beside the
    * event's draft and writes both on Save. Absent leaves the TASKS group out.
@@ -345,6 +364,10 @@ export function EventEditor({
   canInvite = false,
   knownInvitees = [],
   clashes = [],
+  freeSlots,
+  freeSlotDays = 14,
+  findOnOpen = false,
+  notFree = null,
   tasks,
   onTasksChange,
   keptTasks = 0,
@@ -386,12 +409,15 @@ export function EventEditor({
    * using it.
    */
   useEffect(() => {
-    setOpen(null);
+    // The radar's Move opens the sheet on its free slots (#471); anything else opens closed.
+    setOpen(findOnOpen ? 'find' : null);
     setParsed(null);
+    // `findOnOpen` is read as the sheet opens, not watched: it says how this event was opened.
   }, [sheetKey]);
 
   useEffect(() => {
-    if (!isChoice(open)) return;
+    // Find a time's slots open right under When, which must stay in sight: the times it changes.
+    if (!isChoice(open) || open === 'find') return;
     const row = rows.current[open];
     const form = scroll.current;
     // Public on React Native's ScrollView but missing from its types; absent on the web target,
@@ -790,6 +816,9 @@ export function EventEditor({
           // Quiet, and with no action: an overlap is often deliberate, and the way out of it is
           // the times directly above.
           <Notice message={clash.message} spoken={clash.spoken} />
+        ) : notFree !== null ? (
+          // Quiet for the same reason: free time is advice about the hour, never a refusal.
+          <Notice message={notFree} />
         ) : undeliverable ? (
           // Quiet, not `danger`: nothing has failed and nothing is lost. The alerts are kept and
           // will be delivered the day the phone is willing.
@@ -870,6 +899,41 @@ export function EventEditor({
         onEnd={() => toggle('end')}
         onAllDay={setAllDayTo}
       />
+
+      {freeSlots === undefined || draft.allDay ? null : (
+        <View
+          ref={(node) => {
+            rows.current.find = node;
+          }}
+          style={[styles.find, { borderBottomColor: colour.border }]}
+        >
+          <FindRow
+            next={
+              freeSlots[0] === undefined
+                ? 'Nothing free'
+                : `${dayOnly.format(new Date(freeSlots[0].startMs))} ${clock.format(new Date(freeSlots[0].startMs))}`
+            }
+            open={showing === 'find'}
+            onPress={() => toggle('find')}
+          />
+          {showing === 'find' ? (
+            <FreeSlotList
+              label={PICKER_NAME.find}
+              slots={freeSlots}
+              days={freeSlotDays}
+              timeZone={timeZone}
+              locale={locale}
+              onChoose={(slot) =>
+                choose({
+                  ...draft,
+                  startMs: slot.startMs,
+                  endMs: slot.startMs + (draft.endMs - draft.startMs),
+                })
+              }
+            />
+          ) : null}
+        </View>
+      )}
 
       {/* Repeat and Alerts are the two times still to know about *when*; Where and Notes say what
           happens there. Their choices open under the tiles (#350). */}
@@ -1356,6 +1420,49 @@ function Tile({
   );
 }
 
+interface FindRowProps {
+  /** The first free time that fits, `9 Oct 13:00`, or `Nothing free`. */
+  next: string;
+  open: boolean;
+  onPress: () => void;
+}
+
+/**
+ * Find a time (#471), under When: a tile's key over the next free time that fits, and a chevron
+ * that says the slots open below. The whole width is the target.
+ */
+function FindRow({ next, open, onPress }: FindRowProps) {
+  const colour = useColour();
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`${PICKER_NAME.find}, next free ${next}`}
+      accessibilityState={{ expanded: open }}
+      aria-expanded={open}
+      onPress={onPress}
+      style={({ pressed }) => [styles.findRow, pressed && { backgroundColor: colour.surfaceMuted }]}
+    >
+      <View style={styles.findText}>
+        <View style={styles.tileKey}>
+          <Icon name="clock" ink={colour.textFaint} size={13} weight={2.2} />
+          <Text variant="caption" tone="faint" caps numberOfLines={1} style={styles.key}>
+            {PICKER_NAME.find}
+          </Text>
+        </View>
+        <Text
+          variant="body"
+          numeric
+          numberOfLines={1}
+          style={[styles.tileValue, open ? styles.disclosureOpen : null]}
+        >
+          {`Next free ${next}`}
+        </Text>
+      </View>
+      <Chevron direction={open ? 'up' : 'down'} ink={colour.text} />
+    </Pressable>
+  );
+}
+
 /** A group of the editor under its small-caps key, with a count at the far end (`1 of 3 done`). */
 function Section({
   title,
@@ -1601,6 +1708,17 @@ const styles = StyleSheet.create({
   key: { fontSize: 10.5, fontWeight: '800', letterSpacing: 0.8 },
   reader: { flex: 1, minHeight: MIN_TARGET, justifyContent: 'center', borderRadius: radius.sm },
   tiles: { flexDirection: 'row', flexWrap: 'wrap', borderBottomWidth: 1 },
+  // Find a time (#471): one full-width tile under When, its slots opening inside its rule.
+  find: { borderBottomWidth: 1, paddingBottom: spacing.xs },
+  findRow: {
+    minHeight: 58,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: 10,
+    paddingRight: spacing.xs,
+  },
+  findText: { flex: 1, gap: 3 },
   tile: { width: '50%', minHeight: 58, paddingVertical: 10, borderBottomWidth: 1, gap: 3 },
   tileLeft: { paddingRight: 10, borderRightWidth: 1 },
   tileRight: { paddingLeft: 12 },

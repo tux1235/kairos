@@ -45,7 +45,8 @@ export type IconName =
   | 'import'
   | 'export'
   | 'feed'
-  | 'arrow';
+  | 'arrow'
+  | 'radar';
 
 export interface IconProps {
   name: IconName;
@@ -139,6 +140,14 @@ const MARKS: Record<IconName, ReactNode> = {
     <>
       <Path d="m12 3 9 5-9 5-9-5z" />
       <Path d="m3 13 9 5 9-5" />
+    </>
+  ),
+  // The conflict radar (#471): a scope with its sweep, and the blip it has found.
+  radar: (
+    <>
+      <Circle cx={12} cy={12} r={8.5} />
+      <Path d="M12 7.5a4.5 4.5 0 1 0 4.5 4.5M12 12l5.5-5.5" />
+      <Circle cx={15.6} cy={15.2} r={1.1} />
     </>
   ),
   alert: (

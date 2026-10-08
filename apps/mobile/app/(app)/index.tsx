@@ -13,6 +13,7 @@ import {
   MonthView,
   NewFab,
   PosterHeader,
+  RadarSheet,
   SwipePager,
   TimeGridView,
   ViewPills,
@@ -25,6 +26,7 @@ import {
   inviteesIn,
   startOfWeekKey,
   tagsIn,
+  travelWarning,
   useColour,
   useMinuteTick,
 } from '@kairos/ui';
@@ -38,6 +40,8 @@ import type {
   MonthDayCell,
   MonthDensity,
   OccurrenceScope,
+  RadarFix,
+  RadarItem,
   SearchableEvent,
   TimeGridColumn,
   WeekStart,
@@ -70,6 +74,9 @@ import {
   planSave,
 } from '../../src/occurrences';
 import type { OpenedEvent } from '../../src/occurrences';
+import { freeSlots, notFreeTime, whyNotFree } from '../../src/free-time';
+import type { FreeTimeInput } from '../../src/free-time';
+import { RADAR_DAYS, scanBoard } from '../../src/radar';
 
 /**
  * The calendar screen (P2, FR-4): the six views over the same fixture data, set as a standing
@@ -152,6 +159,11 @@ export default function CalendarScreen() {
   // done tasks.
   const [showingDisplay, setShowingDisplay] = useState(false);
   const [density, setDensity] = useState<MonthDensity>('compact');
+  // The free-time layer (D-4, #471): off until asked for, like the board's other layers.
+  const [freeTimeShown, setFreeTimeShown] = useState(false);
+  // The radar's list (D-5, #471), and whether the editor opens on its free slots (its Move).
+  const [showingRadar, setShowingRadar] = useState(false);
+  const [findOnOpen, setFindOnOpen] = useState(false);
   // The first day on screen for the day and week views, and any day of the shown month for the
   // month view. The week view snaps it to a week start when it is entered, not on every render:
   // re-deriving it each time would pin the week to one Monday and make paging a no-op.
@@ -188,6 +200,61 @@ export default function CalendarScreen() {
           }
         : occurrenceScopes(opened, opened.draft, store.find, homeTimeZone);
   const [ambiguous, setAmbiguous] = useState<readonly GridEvent[]>([]);
+
+  // What true free time is asked about (D-4, #471): the person's own events against this
+  // device's settings. An overlay is somebody else's time and takes none of theirs.
+  const freeInput: FreeTimeInput = useMemo(
+    () => ({
+      events: own,
+      settings: settings.freeTime,
+      workingHours: settings.workingHours,
+      timeZone: homeTimeZone,
+    }),
+    [own, settings.freeTime, settings.workingHours, homeTimeZone],
+  );
+  // The editor's "Find a time" and its sentence about the hour, for the draft on screen. Not on
+  // a record, which cannot be moved.
+  const slots = useMemo(
+    () => (draft === null || readOnly ? undefined : freeSlots(draft, freeInput, Date.now())),
+    [draft, readOnly, freeInput],
+  );
+  const notFreeReason = useMemo(
+    () => (draft === null || !freeTimeShown ? null : whyNotFree(draft, freeInput)),
+    [draft, freeTimeShown, freeInput],
+  );
+  // The radar (D-5, #471): rescanned when the events or the travel time change, and each quarter
+  // of an hour, so a problem that has passed leaves the list.
+  const scanQuarter = Math.floor(minute / QUARTER_MS) * QUARTER_MS;
+  const radar = useMemo(
+    () =>
+      scanBoard({
+        events: own,
+        writable: (event) =>
+          store.calendars.find((it) => it.id === event.calendarId)?.writable !== false,
+        ownAddresses: accounts.accounts.flatMap((it) => (it.email ? [it.email] : [])),
+        travelMinutes: settings.freeTime.travelMinutes,
+        timeZone: homeTimeZone,
+        nowMs: scanQuarter,
+      }),
+    [
+      own,
+      store.calendars,
+      accounts.accounts,
+      settings.freeTime.travelMinutes,
+      homeTimeZone,
+      scanQuarter,
+    ],
+  );
+  // A trip there is no time for marks the block of the event it can't reach.
+  const warnings = useMemo(
+    () =>
+      new Map(
+        radar
+          .filter((item) => item.kind === 'tight_travel')
+          .map((item) => [item.events[1].id, travelWarning(item)] as const),
+      ),
+    [radar],
+  );
 
   // A week is seven days on every screen. The earlier build dropped to three below 600dp to keep
   // columns wide, and the cost was that the one view whose job is "where does this week have
@@ -288,6 +355,17 @@ export default function CalendarScreen() {
     return withTasks(occurrencesIn(shown, from, to, homeTimeZone), tasks);
   }
 
+  // The screened layer, over the days on the grid: computed only while it is shown.
+  const firstColumn = timeGrid.columns[0];
+  const lastColumn = timeGrid.columns[timeGrid.columns.length - 1];
+  const notFree = useMemo(
+    () =>
+      freeTimeShown && firstColumn !== undefined && lastColumn !== undefined
+        ? notFreeTime(freeInput, firstColumn.startMs, lastColumn.endMs)
+        : undefined,
+    [freeTimeShown, freeInput, firstColumn?.startMs, lastColumn?.endMs],
+  );
+
   const todayColumn = timeGrid.columns.find((column) => column.key === todayKey);
   const nowMinute = todayColumn ? (minute - todayColumn.startMs) / 60_000 : undefined;
   const showingToday = isShowingToday(view, timeGrid.columns, anchorKey, todayKey);
@@ -309,7 +387,7 @@ export default function CalendarScreen() {
         target.closest('input, textarea, [contenteditable="true"], [role="dialog"]')
       )
         return;
-      if (draft !== null || showingDisplay) return;
+      if (draft !== null || showingDisplay || showingRadar) return;
       setAnchorKey(step(event.key === 'ArrowRight' ? 1 : -1));
     };
     document.addEventListener('keydown', onKey);
@@ -329,6 +407,17 @@ export default function CalendarScreen() {
     <>
       <Button label="Search" icon="search" variant="quiet" onPress={() => router.push('/search')} />
       <Button label="Show" icon="layers" variant="quiet" onPress={() => setShowingDisplay(true)} />
+      <Button
+        label={
+          radar.length === 0
+            ? 'Radar'
+            : `Radar, ${radar.length} ${radar.length === 1 ? 'problem' : 'problems'} ahead`
+        }
+        icon="radar"
+        count={radar.length}
+        variant="quiet"
+        onPress={() => setShowingRadar(true)}
+      />
     </>
   );
 
@@ -342,6 +431,7 @@ export default function CalendarScreen() {
           <PosterHeader
             numeral={String(focus.day).padStart(2, '0')}
             title={format(focus.key, { weekday: 'long' })}
+            shortTitle={format(focus.key, { weekday: 'short' })}
             meta={posterMeta(focus.key, homeTimeZone)}
             accessibilityLabel={
               format(focus.key, { weekday: 'long', day: 'numeric', month: 'long' }) +
@@ -446,6 +536,8 @@ export default function CalendarScreen() {
             onSelectSlot={openSlot}
             onSelectEvents={openEvents}
             onSelectTask={openTask}
+            notFree={notFree}
+            warnings={warnings}
           />
         )}
       </SwipePager>
@@ -494,6 +586,9 @@ export default function CalendarScreen() {
         )}
         knownInvitees={knownInvitees}
         clashes={clashes}
+        freeSlots={slots}
+        findOnOpen={findOnOpen}
+        notFree={notFreeReason}
         tasks={eventTasks.tasks}
         onTasksChange={eventTasks.onTasksChange}
         keptTasks={eventTasks.keptTasks}
@@ -505,6 +600,8 @@ export default function CalendarScreen() {
         visible={showingDisplay}
         overlays={overlays}
         onToggleOverlay={(id, next) => store.updateCalendar(id, { visible: next })}
+        freeTime={freeTimeShown}
+        onFreeTimeChange={setFreeTimeShown}
         density={density}
         onDensityChange={(next) => {
           setDensity(next);
@@ -516,6 +613,16 @@ export default function CalendarScreen() {
           setShowingDisplay(false);
         }}
         onDismiss={() => setShowingDisplay(false)}
+        bottomInset={insets.bottom}
+      />
+
+      <RadarSheet
+        visible={showingRadar}
+        items={radar}
+        days={RADAR_DAYS}
+        onFix={fixAlert}
+        onDismiss={() => setShowingRadar(false)}
+        timeZone={homeTimeZone}
         bottomInset={insets.bottom}
       />
 
@@ -533,6 +640,30 @@ export default function CalendarScreen() {
       {taskEditor.sheet}
     </View>
   );
+
+  /**
+   * One of the radar's fixes (#471): the editor, on the occurrence it names. `Move` opens on its
+   * free slots; `Shorten` opens with the end already moved. Either way Save decides, and a
+   * repeating event asks which occurrences, as any edit does.
+   */
+  function fixAlert(item: RadarItem, fix: RadarFix) {
+    const summary = item.events.find((event) => event.id === fix.eventId);
+    if (summary === undefined) return;
+    const occurrence = occurrencesIn(
+      own,
+      summary.startMs - DAY_MS,
+      summary.endMs + DAY_MS,
+      homeTimeZone,
+    ).find((event) => event.id === fix.eventId);
+    if (occurrence === undefined) return;
+    setShowingRadar(false);
+    const opened = openStored(occurrence, store.find);
+    setFindOnOpen(fix.kind === 'move');
+    edit(opened);
+    if (fix.kind === 'shorten' && fix.endMs !== undefined) {
+      setDraft({ ...opened.draft, endMs: fix.endMs });
+    }
+  }
 
   /** A task chip in the band or a task row in the agenda: open the task sheet on it (#467). */
   function openTask(task: GridTask) {
@@ -716,6 +847,7 @@ export default function CalendarScreen() {
   }
 
   function closeEditor() {
+    setFindOnOpen(false);
     setDraft(null);
     setOpenedDraft(null);
     setOccurrenceStart(null);
@@ -780,6 +912,9 @@ const DAYS_IN_THREE_DAY = 3;
 const MONTH_CELLS = 42;
 
 const DAY_MS = 86_400_000;
+
+/** The radar rescans on the quarter-hour, not on every minute of the now line. */
+const QUARTER_MS = 15 * 60_000;
 
 /** A civil date's year, zero-based month and day, for `Date.UTC`. */
 function ymd(key: string): [number, number, number] {

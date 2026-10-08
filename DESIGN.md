@@ -550,8 +550,10 @@ below: a native line shorter than the face cuts the figures' tops (#529). It kee
 every Text Size; the weekday and meta beside it scale. A second impression in `inks.blue` sits 2.5dp right and 2dp
 down, blended, at 0.9 opacity on paper and 0.95 on black stock: the misregistered second drum.
 The weekday is in `title`, the meta in `label` `textMuted`. The numeral is adjustable (swiping
-increments or decrements the board) and pressing it goes to today. Search and layers sit at the
-right as quiet icon buttons.
+increments or decrements the board) and pressing it goes to today. Search, layers and the radar
+sit at the right as quiet icon buttons. When the weekday doesn't fit beside them (a 360dp phone on
+a Wednesday), it is set short (`Wed`), and smaller still at 320dp, never below 20dp, where the
+face changes cut (#471).
 
 **Masthead** (`calendar/Masthead.tsx`). Every other page's head: the page's name at display size
 (line 54, scaling down to 0.55 to fit). A name still too long at 0.55 wraps at that size on
@@ -600,6 +602,14 @@ it: the comp's example sentence was dropped (owner, 2026-10-06). It carries the 
   time, on a scrap of `background` (radius `sm`), pushed below the one before when two would
   overlap. Where it lands on an event it is the square alone at the block's trailing end, so the
   event's title still reads.
+- **Time that isn't free** (D-4, #471), when the layers sheet's Free time switch is on: a flat
+  screen of key ink at 0.07 on paper and 0.1 on black stock, fainter than any event, so the free
+  time left between is the bare paper. Each piece names itself (`Outside hours`, `Travel to
+Office`, `Buffer`, `Rest`) at 9.5/12/700 in `textMuted` where the column is wide enough (day
+  and 3 days) and the piece is at least 14dp tall: the morning's at its foot, by the working
+  day, every other at its head. It is no target; a touch goes through it to the grid.
+- **A trip there is no time for** (D-5, #471) prints the later event's 3dp top edge in `danger`,
+  and its time line reads `10 min to get here, 30 needed` in key ink at 9.5/12/800.
 - The band above the grid holds all-day events and date-only tasks only. Date-only tasks get one
   line a day: the first one, then `+N` (9.5/800, `textMuted`). `+N` lists them all and `Less`
   folds them again.
@@ -632,6 +642,18 @@ tags · "overlaps X". A clashing event carries the clash badge: a filled pill, r
 at 10.5/15/800 — `danger` with `textInverse` on paper, pink with `onAccent` on black stock. An
 event's checklist shows as a count at the end of the title. The row has a hairline top, the floor
 as its height, and `surfaceMuted` when pressed.
+
+**RadarSheet** (`calendar/RadarSheet.tsx`, #471). The radar button's sheet: `Radar · 2`, then
+each problem soonest first, printed on the paper under a hairline. When it bites in faint `label`
+figures, what is wrong as a `heading` (`Weekly sync overlaps Dentist`, `No time to get to
+Client`), the detail and any note in `caption` `textMuted`, then its fixes as quiet pills that
+wrap, each naming its event (`Move Dentist`, `Shorten Weekly sync`). The row is not a target; only
+its fixes are. No danger ink here: every row is a problem, and the board's edge carries the one
+danger mark. Empty, it says `Nothing ahead in the next 60 days.` and what the radar checks.
+
+**The radar button** is a quiet icon button with the `radar` mark (a scope, its sweep and a
+blip). With alerts, the count follows the mark in `label` 800 key ink inside the same 44dp square,
+never pink: pink is today and now.
 
 **OverlayMark** (`calendar/OverlayMark.tsx`). A 4dp pill rod the height of a caption line, or a
 hollow 6dp ring with a 1.5dp edge for an overlay with nothing on that day.
@@ -669,13 +691,25 @@ EventRows with their day shown, and a tabular count in faint `label`.
   calendar's. The notice adds "Tasks you add stay in Kairos", and closing the record keeps them,
   since it has no Save.
 
+- **Find a time** (#471) sits under When as one full-width tile: the `clock` key over `Next free
+9 Oct 13:00` at 700, and a chevron. It opens **FreeSlotList** (`calendar/FreeSlotList.tsx`)
+  inside its rule without scrolling When away: up to six hairline rows, the window's start in
+  800 figures and `free until 17:00` in `caption` `textMuted`. A row is an action, not a
+  choice: it moves the times above and closes. The radar's `Move` opens the editor with it open.
+- **Why a time isn't free** (#471), while the layer is on, is a quiet Notice after any clash:
+  `In the travel time before Client (30 min).`
+
 **RepeatList**, **AlertList**, **TagList**, **ScopeList**, **EventColourList**,
 **CalendarChoiceList**, **InviteeList**. Choice lists that open in place as a plane. Each row is
 a ChoiceMark and a label on a hairline. The zero choice (Never, No alert, No tags, The calendar's
 colour) sits first, under a 2dp key rod. TagList's field placeholder is "Add a tag".
 
-**DefaultAlertsPicker**, **WorkingHoursPicker**, **DisplaySheet**. Settings choices, drawn the
-same way: ChoiceMarks, Switches and Wheels on hairlines.
+**DefaultAlertsPicker**, **WorkingHoursPicker**, **DisplaySheet**, **FreeTimePicker**. Settings
+choices, drawn the same way: ChoiceMarks, Switches, Wheels and Segmented pills on hairlines. The
+layers sheet's Free time switch comes after the overlays and is toggled in place, as a layer is.
+FreeTimePicker (#471) is three rows of pills, the unit in each row's name so the pills can be
+bare figures five across at 320dp: travel (`None 15 30 45 60`), buffer (`None 5 10 15`) and rest
+(`Off`, `After 2 h`, `After 3 h`).
 
 ### Tasks (#467)
 

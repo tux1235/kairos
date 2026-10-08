@@ -14,7 +14,7 @@
  */
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import type { WeekStart, WorkingHours } from '@kairos/ui';
+import type { FreeTimeSettings, WeekStart, WorkingHours } from '@kairos/ui';
 import { readSettings, writeSettings } from './settings-storage';
 import { useNotices } from './notices';
 import type { CalendarSettings, DefaultAlerts } from './settings-storage';
@@ -24,6 +24,7 @@ export interface SettingsStore extends CalendarSettings {
   setWeekNumbers: (weekNumbers: boolean) => void;
   setWorkingHours: (workingHours: WorkingHours) => void;
   setDefaultAlerts: (defaultAlerts: DefaultAlerts) => void;
+  setFreeTime: (freeTime: FreeTimeSettings) => void;
 }
 
 const SettingsContext = createContext<SettingsStore | null>(null);
@@ -94,6 +95,8 @@ export function SettingsProvider({ children, initial }: SettingsProviderProps) {
     [change],
   );
 
+  const setFreeTime = useCallback((freeTime: FreeTimeSettings) => change({ freeTime }), [change]);
+
   if (settings === null) return null;
 
   return (
@@ -104,6 +107,7 @@ export function SettingsProvider({ children, initial }: SettingsProviderProps) {
         setWeekNumbers,
         setWorkingHours,
         setDefaultAlerts,
+        setFreeTime,
       }}
     >
       {children}

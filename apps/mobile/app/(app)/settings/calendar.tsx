@@ -7,6 +7,7 @@ import {
   CalendarList,
   DeleteCalendarSheet,
   Field,
+  FreeTimePicker,
   NewCalendarSheet,
   Segmented,
   SubscribeSheet,
@@ -14,6 +15,7 @@ import {
   Text,
   TransferSheet,
   WorkingHoursPicker,
+  describeFreeTime,
   formatWorkingHours,
   keptCalendarsNote,
   spacing,
@@ -71,6 +73,8 @@ export default function CalendarSettings() {
   // The wheels are a sheet rather than rows on this screen: two 220dp columns parked on a
   // settings list would push everything under them off a phone.
   const [pickingHours, setPickingHours] = useState(false);
+  // Free time's three values (#471), on a sheet of their own for the working day's reason.
+  const [pickingFreeTime, setPickingFreeTime] = useState(false);
   // #236: making a calendar is a sheet, not a row, because it asks two things at once and a
   // settings list has room for neither a text field nor the palette.
   const [naming, setNaming] = useState(false);
@@ -106,6 +110,13 @@ export default function CalendarSettings() {
             value={settings.workingHours}
             onChange={settings.setWorkingHours}
             onDismiss={() => setPickingHours(false)}
+            bottomInset={insets.bottom}
+          />
+          <FreeTimePicker
+            visible={pickingFreeTime}
+            value={settings.freeTime}
+            onChange={settings.setFreeTime}
+            onDismiss={() => setPickingFreeTime(false)}
             bottomInset={insets.bottom}
           />
           <CalendarEditSheet
@@ -203,6 +214,19 @@ export default function CalendarSettings() {
           >
             <Text variant="body" tone="default" numeric numberOfLines={1}>
               {formatWorkingHours(settings.workingHours)}
+            </Text>
+          </Pressable>
+        </Field>
+
+        <Field label="Free time">
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={'Free time, ' + describeFreeTime(settings.freeTime)}
+            onPress={() => setPickingFreeTime(true)}
+            style={settingsStyles.disclosure}
+          >
+            <Text variant="body" tone="default" numeric numberOfLines={2}>
+              {describeFreeTime(settings.freeTime)}
             </Text>
           </Pressable>
         </Field>

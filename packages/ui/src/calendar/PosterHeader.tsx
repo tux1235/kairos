@@ -1,15 +1,21 @@
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import type { AccessibilityActionEvent } from 'react-native';
 import type { ReactNode } from 'react';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme';
-import { blend, inks, spacing } from '../tokens';
+import { blend, inks, spacing, typography } from '../tokens';
 
 export interface PosterHeaderProps {
   /** The day of the month the board is on, two digits: `06`. */
   numeral: string;
   /** Its weekday: `Tuesday`. */
   title: string;
+  /**
+   * The weekday's short form, `Tue`, set instead when the long one doesn't fit beside the
+   * header's controls: a 360dp phone on a Wednesday (#471). Absent, the long one is cut.
+   */
+  shortTitle?: string;
   /** What it belongs to: `October · week 41`. */
   meta: string;
   /** What the numeral says to a reader: `Tuesday 6 October`. */
@@ -25,6 +31,23 @@ export interface PosterHeaderProps {
 }
 
 /**
+ * Which weekday the poster sets, and at what scale, from the natural widths of its long and short
+ * forms and the room the controls leave (#471). The long name whole when it fits; else the short
+ * one; else the short one set smaller, so a 320dp phone still reads `Thu` rather than `T…`. Never
+ * below 20dp: under that the face changes cut (`fontFamilyFor`), and the smaller cut is wider than
+ * the one measured. Before anything is measured, the long name, whole.
+ */
+export function posterTitleFit(
+  long: number,
+  short: number,
+  room: number,
+): { short: boolean; scale: number } {
+  if (long <= 0 || room <= 0 || long <= room) return { short: false, scale: 1 };
+  const scale = short > 0 ? room / short : 1;
+  return { short: true, scale: Math.max(TITLE_MIN_SCALE, Math.min(1, scale)) };
+}
+
+/**
  * The day and week views' masthead, as the Overprint comp prints it (#507): the date as a poster
  * numeral in the spot pink, with a second drum of riso blue landed a hair off register behind it,
  * and the weekday and month beside it.
@@ -37,6 +60,7 @@ export interface PosterHeaderProps {
 export function PosterHeader({
   numeral,
   title,
+  shortTitle,
   meta,
   accessibilityLabel,
   onToday,
@@ -45,6 +69,16 @@ export function PosterHeader({
   actions,
 }: PosterHeaderProps) {
   const { colour, scheme } = useTheme();
+  // The weekday's natural widths, long and short, and the room the controls leave it: measured,
+  // since the room depends on the type's size and how many controls there are. Kept with the
+  // name they were measured for, so a new day is set whole and measured again.
+  const [natural, setNatural] = useState({ title, long: 0, short: 0 });
+  const [room, setRoom] = useState(0);
+  const measured = natural.title === title && shortTitle !== undefined;
+  const fit = measured
+    ? posterTitleFit(natural.long, natural.short, room)
+    : { short: false, scale: 1 };
+  const shown = fit.short && shortTitle !== undefined ? shortTitle : title;
 
   const onAction = (event: AccessibilityActionEvent) => {
     if (event.nativeEvent.actionName === 'increment') onStep(1);
@@ -96,9 +130,46 @@ export function PosterHeader({
           {numeral}
         </Text>
       </Pressable>
-      <View style={styles.meta}>
-        <Text variant="title" numberOfLines={1} style={styles.title}>
-          {title}
+      <View style={styles.meta} onLayout={(event) => setRoom(event.nativeEvent.layout.width)}>
+        {shortTitle === undefined ? null : (
+          // Both names on lines of their own, out of sight, to read their natural widths.
+          <View aria-hidden pointerEvents="none" style={styles.measure}>
+            <Text
+              variant="title"
+              numberOfLines={1}
+              style={[styles.title, styles.natural]}
+              onLayout={(event) => {
+                const long = event.nativeEvent.layout.width;
+                setNatural((it) => ({ title, long, short: it.title === title ? it.short : 0 }));
+              }}
+            >
+              {title}
+            </Text>
+            <Text
+              variant="title"
+              numberOfLines={1}
+              style={[styles.title, styles.natural]}
+              onLayout={(event) => {
+                const short = event.nativeEvent.layout.width;
+                setNatural((it) => ({ title, long: it.title === title ? it.long : 0, short }));
+              }}
+            >
+              {shortTitle}
+            </Text>
+          </View>
+        )}
+        <Text
+          variant="title"
+          numberOfLines={1}
+          style={[
+            styles.title,
+            fit.scale < 1 && {
+              fontSize: typography.title.fontSize * fit.scale,
+              lineHeight: TITLE_LINE * fit.scale,
+            },
+          ]}
+        >
+          {shown}
         </Text>
         <Text variant="label" tone="muted" numberOfLines={1} style={styles.sub}>
           {meta}
@@ -108,6 +179,11 @@ export function PosterHeader({
     </View>
   );
 }
+
+/** The weekday's line, at full size. */
+const TITLE_LINE = 24;
+/** 20dp of the title's 22: the smallest size still set in the title cut. */
+const TITLE_MIN_SCALE = 20 / 22;
 
 const styles = StyleSheet.create({
   row: {
@@ -137,8 +213,11 @@ const styles = StyleSheet.create({
     letterSpacing: -5,
   },
   registration: { position: 'absolute', left: 2.5, top: 2 },
-  meta: { flexShrink: 1, paddingBottom: spacing.xs },
-  title: { lineHeight: 24 },
+  // The room between the numeral and the controls: what the weekday is measured against.
+  meta: { flex: 1, minWidth: 0, paddingBottom: spacing.xs },
+  measure: { position: 'absolute', left: 0, top: 0, width: 1000, opacity: 0 },
+  natural: { alignSelf: 'flex-start' },
+  title: { lineHeight: TITLE_LINE },
   sub: { fontWeight: '600' },
   actions: {
     marginLeft: 'auto',
