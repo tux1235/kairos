@@ -33,7 +33,10 @@ import { PRIORITY_WEIGHT, rosterOf, type JobDraft, type Priority } from './sched
 /** `ScheduleJob` in `openapi.yaml` (#360). Mirrored by hand until the client types are generated. */
 export interface ScheduleJob {
   id: string;
-  status: JobStatus;
+  /** `draft` (#469): saved without solving, or edited since its last solve. */
+  status: JobStatus | 'draft';
+  /** #469: how many times the job has been queued, from 1. */
+  revision?: number;
   /** 0–1: the share of the solver's time budget used, not work done. */
   progress: number;
   solver_version: string | null;
@@ -82,7 +85,7 @@ export type JobCallOutcome<T> =
   /** The API did not answer, or refused. */
   | { ok: false; reason: 'unavailable' };
 
-async function callJobs<T>(token: string, path: string, init?: RequestInit) {
+export async function callJobs<T>(token: string, path: string, init?: RequestInit) {
   if (process.env.EXPO_PUBLIC_API_URL === undefined) {
     return { ok: false, reason: 'unconfigured' } as const;
   }
@@ -109,6 +112,57 @@ export function submitJob(
 
 export function readJob(token: string, id: string): Promise<JobCallOutcome<ScheduleJobDetail>> {
   return callJobs(token, `/v1/schedule-jobs/${encodeURIComponent(id)}`);
+}
+
+/**
+ * `POST /v1/schedule-jobs?solve=false` (#469): saved as a `draft`, answered `201`. Nothing runs;
+ * the job has an id, so availability links can be made for it.
+ */
+export function saveDraftJob(
+  token: string,
+  request: SolveRequest,
+): Promise<JobCallOutcome<ScheduleJob>> {
+  return callJobs(token, '/v1/schedule-jobs?solve=false', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(request),
+  });
+}
+
+/** Editing or solving a job can also be refused because the solver has it now (`409`). */
+export type JobChangeOutcome = JobCallOutcome<ScheduleJob> | { ok: false; reason: 'solving' };
+
+async function changeJob(
+  token: string,
+  path: string,
+  init: RequestInit,
+): Promise<JobChangeOutcome> {
+  if (process.env.EXPO_PUBLIC_API_URL === undefined) return { ok: false, reason: 'unconfigured' };
+  try {
+    const response = await apiFetch(path, token, init);
+    if (response.status === 409) return { ok: false, reason: 'solving' };
+    if (!response.ok) return { ok: false, reason: 'unavailable' };
+    return { ok: true, job: ((await response.json()) as { data: ScheduleJob }).data };
+  } catch {
+    return { ok: false, reason: 'unavailable' };
+  }
+}
+
+/** `PATCH /v1/schedule-jobs/{id}` (#469, ADR-029): the request replaced whole; a draft again. */
+export function editJob(token: string, id: string, spec: SolveRequest): Promise<JobChangeOutcome> {
+  return changeJob(token, `/v1/schedule-jobs/${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ spec }),
+  });
+}
+
+/**
+ * `POST /v1/schedule-jobs/{id}/solve` (#469): queued again under the same id, as its next
+ * revision, so its links, answers and feed stay with it. Answered `202`.
+ */
+export function solveJob(token: string, id: string): Promise<JobChangeOutcome> {
+  return changeJob(token, `/v1/schedule-jobs/${encodeURIComponent(id)}/solve`, { method: 'POST' });
 }
 
 /**
@@ -204,6 +258,20 @@ export function feedUrl(published: PublishedSchedule): string | null {
 export function liveVersion(versions: readonly PublishedSchedule[]): PublishedSchedule | null {
   const [newest] = versions;
   return newest !== undefined && newest.revoked_at === null ? newest : null;
+}
+
+/**
+ * Whether `version` was published from the job's current solve (#469). A version doesn't say which
+ * revision it came from, but one published from this solve was published after it finished; one
+ * from an earlier solve, before. A schedule of the same rank is then a new schedule to publish.
+ */
+export function publishedFromThisSolve(
+  version: PublishedSchedule,
+  job: Pick<ScheduleJob, 'finished_at'>,
+): boolean {
+  return (
+    job.finished_at === null || Date.parse(version.published_at) >= Date.parse(job.finished_at)
+  );
 }
 
 /** When a version was published, in the coordinator's own zone: `Mon, 5 Oct, 14:05`. */

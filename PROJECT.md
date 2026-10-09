@@ -152,7 +152,15 @@ Tasks tab is unseen on a device.
    **#469's platform side is live** (ADR-029, `0021`, signed by all three 2026-10-08):
    `POST /v1/schedule-jobs?solve=false` saves a `draft`, `PATCH /v1/schedule-jobs/{id}` edits
    it, `POST …/{id}/solve` solves it again in place (`409` while queued or running), and a job
-   carries `revision`. Next: the Schedule tab's side of #469, then #383 and #525.
+   carries `revision`. **The Schedule tab's side of #469 is built** (2026-10-09, shaped
+   through Impeccable with the owner; `DESIGN.md` Scheduling). People asks for availability with
+   one link for the whole job. The first link saves the job as a draft, and later edits are saved
+   to it. The tab opens on that saved job, with New job on When. Each person's row says whether
+   they have answered. An answer that names nobody in the job goes under Answers to match, where
+   the coordinator picks whose it is. Check and Make the schedule send everyone's busy time.
+   Making a saved job again solves it in place, and a live feed keeps serving until the next
+   publish. **Left: #469's manual check on Railway** (a 3-person job, one person busy all Monday
+   from a private window, then nothing on Monday for them). Then #383 and #525.
 2. **#365, publishing: done** (closed 2026-10-05; `DESIGN.md` "Publishing"). The live check
    passed end to end on Railway: Google moved the republished sessions without duplicates, and
    the withdrawn link answers 404. **#503 is merged** (Dev B): `GET /v1/published-schedules`
@@ -433,6 +441,14 @@ entry, or confirmation it's the identical root cause.
 ## Known problems / debt
 
 **Correctness and product gaps**
+
+- **A saved schedule job's names live on one device (#469).** The server's request holds keys
+  only (SSD §12.2), so the wizard's draft and the coordinator's answer matches are kept in this
+  device's storage (`schedule-draft-store.ts`). Another device, or cleared site data, has the
+  job but cannot reopen it. Fixing it needs somewhere on the server to keep names, which is a
+  contract change. Also: an answer sent before the job's dates changed is shown as `Other dates`
+  and not read, and a link's daily hours bound the whole job (core closes unoffered time for
+  everyone, #462).
 
 - **#457's rate limit is in one process's memory** (120 requests per address per 10 minutes on
   `/v1/availability/*`, keyed by the last `x-forwarded-for` entry). Fine for one API instance; a

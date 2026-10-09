@@ -10,7 +10,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { SolveRequest, ValidateResult } from '@kairos/contracts';
 import ScheduleScreen from '../app/(app)/schedule/index';
+import { encodeSlots } from '@kairos/ui';
 import { ScheduleRunProvider, useScheduleRun, type ScheduleRun } from '../src/schedule-run';
+import { clipboardState } from './expo-clipboard';
 import { navigation, resetNavigation } from './expo-router';
 import { renderScreen } from './screen';
 
@@ -46,7 +48,22 @@ const server = {
   sent: [] as SolveRequest[],
   submitStatus: 202,
   submitted: [] as SolveRequest[],
+  /** #469: jobs saved as drafts, edits to them, and solves of them in place. */
+  drafts: [] as SolveRequest[],
+  edits: [] as SolveRequest[],
+  solves: 0,
+  /** Each link's body as asked for, and the links the job has, newest first. */
+  linkBodies: [] as unknown[],
+  links: [] as unknown[],
+  /** Answers to the link: a label and the slots marked busy, on the saved job's grid. */
+  answers: [] as { id: string; label: string; busy: number[] }[],
 };
+
+/** The saved job's horizon in 30-minute slots: what an answer's bitmap must cover. */
+function slotCount(): number {
+  const spec = server.edits.at(-1) ?? server.drafts.at(-1)!;
+  return (Date.parse(spec.horizon.end) - Date.parse(spec.horizon.start)) / (30 * 60_000);
+}
 
 /** What the Schedule stack holds for the result screen, read back by the test. */
 let heldRun: ScheduleRun | null = null;
@@ -67,6 +84,13 @@ beforeEach(() => {
   server.sent = [];
   server.submitStatus = 202;
   server.submitted = [];
+  server.drafts = [];
+  server.edits = [];
+  server.solves = 0;
+  server.linkBodies = [];
+  server.links = [];
+  server.answers = [];
+  clipboardState.reset();
   heldRun = null;
   resetNavigation();
   vi.stubGlobal(
@@ -76,6 +100,59 @@ beforeEach(() => {
         server.sent.push(JSON.parse(init?.body as string) as SolveRequest);
         return Response.json(server.answer, { status: server.status });
       }
+      if (url.endsWith('/v1/schedule-jobs?solve=false') && init?.method === 'POST') {
+        server.drafts.push(JSON.parse(init.body as string) as SolveRequest);
+        return Response.json(
+          { data: { id: 'job-1', status: 'draft', revision: 1, progress: 0 } },
+          { status: 201 },
+        );
+      }
+      if (url.endsWith('/v1/schedule-jobs/job-1') && init?.method === 'PATCH') {
+        server.edits.push((JSON.parse(init.body as string) as { spec: SolveRequest }).spec);
+        return Response.json({ data: { id: 'job-1', status: 'draft', revision: 1, progress: 0 } });
+      }
+      if (url.endsWith('/v1/schedule-jobs/job-1/solve') && init?.method === 'POST') {
+        server.solves += 1;
+        return Response.json(
+          { data: { id: 'job-1', status: 'queued', revision: 2, progress: 0 } },
+          { status: 202 },
+        );
+      }
+      if (url.endsWith('/v1/schedule-jobs/job-1/availability-links')) {
+        if (init?.method === 'POST') {
+          const body = JSON.parse(init.body as string) as { name: string; window: object };
+          server.linkBodies.push(body);
+          const link = {
+            id: 'link-1',
+            job_id: 'job-1',
+            token: 'tok',
+            job_name: body.name,
+            window: body.window,
+            slot_minutes: 30,
+            expires_at: '2099-01-01T00:00:00Z',
+            created_at: '2026-10-09T10:00:00Z',
+            path: '/availability/tok',
+            url: 'https://kairos.test/availability/tok',
+          };
+          server.links = [link, ...server.links];
+          return Response.json({ data: link }, { status: 201 });
+        }
+        return Response.json({ data: server.links });
+      }
+      if (url.endsWith('/v1/schedule-jobs/job-1/availability-responses')) {
+        return Response.json({
+          data: server.answers.map((answer) => ({
+            id: answer.id,
+            link_id: 'link-1',
+            respondent_label: answer.label,
+            slots: encodeSlots(new Set(answer.busy), slotCount()),
+            expires_at: '2099-01-01T00:00:00Z',
+            created_at: '2026-10-09T11:00:00Z',
+            updated_at: '2026-10-09T11:00:00Z',
+          })),
+        });
+      }
+      if (url.endsWith('/v1/schedule-jobs/job-1/free-busy')) return Response.json({ data: [] });
       if (url.endsWith('/v1/schedule-jobs') && init?.method === 'POST') {
         server.submitted.push(JSON.parse(init.body as string) as SolveRequest);
         return Response.json(
@@ -249,6 +326,7 @@ describe('the Schedule tab', () => {
         rooms: { r3: 'Hall A' },
         people: { p1: 'Ana', p2: 'Ben', p3: 'Cleo' },
       },
+      solve: expect.any(Number),
     });
   });
 
@@ -267,7 +345,7 @@ describe('the Schedule tab', () => {
     expect(screen.getByRole('button', { name: 'Make the schedule' })).toBeTruthy();
   });
 
-  it('says making it again starts a new feed once the last job is published (#365)', async () => {
+  it('says a published feed keeps serving once the job is made again (#365, #469)', async () => {
     await renderSchedule();
     buildSmallJob();
     fireEvent.click(checkButton());
@@ -277,7 +355,11 @@ describe('the Schedule tab', () => {
 
     // The result screen says so once the job has a live feed.
     act(() => setHeldRun({ ...heldRun!, published: true }));
-    expect(screen.getByText('Feasible. Making it again starts a new feed and link.')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Feasible. Subscribers keep the published schedule until you publish the new one.',
+      ),
+    ).toBeTruthy();
   });
 
   it('opens the list of live feeds from the masthead (#542)', async () => {
@@ -483,5 +565,123 @@ describe('the Schedule tab', () => {
     expect(screen.queryByRole('button', { name: /^Physics,/ })).toBeNull();
     goTo('Check');
     expect(screen.getByText('2 people across 1 session')).toBeTruthy();
+  });
+});
+
+describe('asking for availability (#469, D-2)', () => {
+  /** On Check, ask for availability and make the link as the sheet first offers it. */
+  async function makeLink() {
+    goTo('Check');
+    fireEvent.click(screen.getByRole('button', { name: 'Ask for availability' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Make the link' }));
+    await screen.findByRole('button', { name: 'Share availability link' });
+  }
+
+  /** Open Check again, as a coordinator coming back for the answers would. */
+  async function reopenCheck() {
+    goTo('When');
+    goTo('Check');
+    await act(async () => {});
+  }
+
+  it('saves the job as a draft, makes one link for it, and hands the link out', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    await makeLink();
+
+    expect(server.drafts).toHaveLength(1);
+    expect(server.submitted).toEqual([]);
+    expect(server.linkBodies).toEqual([
+      { name: expect.stringMatching(/^Availability, /), window: { start: '08:00', end: '20:00' } },
+    ]);
+    // jsdom has no share sheet, so the link is copied, and said.
+    await waitFor(() =>
+      expect(clipboardState.copied).toEqual(['https://kairos.test/availability/tok']),
+    );
+    expect(screen.getByText('Link copied: https://kairos.test/availability/tok')).toBeTruthy();
+  });
+
+  it('says who has answered, by the name they gave', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    await makeLink();
+    server.answers = [{ id: 'a1', label: 'ana', busy: [] }];
+    await reopenCheck();
+
+    expect(await screen.findByText('1 of 3 answered')).toBeTruthy();
+    expect(screen.getByLabelText('Ana, 1 session, Answered')).toBeTruthy();
+    expect(screen.getByLabelText('Ben, 2 sessions, Not answered yet')).toBeTruthy();
+  });
+
+  it('asks whose an answer is when its name is nobody’s in the job', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    await makeLink();
+    server.answers = [{ id: 'a1', label: 'Benjamin', busy: [] }];
+    await reopenCheck();
+
+    fireEvent.click(await screen.findByRole('button', { name: /^Benjamin/ }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Ben, 2 sessions' }));
+
+    expect(await screen.findByLabelText('Ben, 2 sessions, Answered')).toBeTruthy();
+    expect(screen.queryByText('Answers to match')).toBeNull();
+  });
+
+  it('sends what an answer marked busy, and solves the saved job in place', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    await makeLink();
+    // Ana is busy all of the first day: slots 16 to 39 are 08:00 to 20:00.
+    server.answers = [
+      { id: 'a1', label: 'Ana', busy: Array.from({ length: 24 }, (_, i) => 16 + i) },
+    ];
+    await reopenCheck();
+    await screen.findByText('1 of 3 answered');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Check the job' }));
+    await screen.findByText(/^Feasible/);
+    const [checked] = server.sent;
+    const start = checked!.horizon.start;
+    const ana = checked!.participants.find((it) => it.id === 'p1')!;
+    // Marked and never offered alike: busy from midnight to 08:00 the next day.
+    expect(ana.busy[0]!.start).toBe(new Date(Date.parse(start)).toISOString());
+    expect(Date.parse(ana.busy[0]!.end) - Date.parse(start)).toBe(32 * 60 * 60_000);
+    const ben = checked!.participants.find((it) => it.id === 'p2')!;
+    expect(Date.parse(ben.busy[0]!.end) - Date.parse(start)).toBe(8 * 60 * 60_000);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Make the schedule' }));
+    await waitFor(() => expect(navigation().push).toHaveBeenCalledWith('/schedule/job'));
+    expect(server.edits.at(-1)).toEqual(checked);
+    expect(server.solves).toBe(1);
+    expect(server.submitted).toEqual([]);
+    expect(heldRun?.jobId).toBe('job-1');
+  });
+
+  it('saves an edit to a saved job once typing stops', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    await makeLink();
+    addRoom('Hall B', 'Exam hall', '30');
+
+    await waitFor(() => expect(server.edits).toHaveLength(1), { timeout: 3000 });
+    expect(server.edits[0]!.resources).toHaveLength(2);
+  });
+
+  it('opens on the last saved job, and New job starts again from nothing', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    await makeLink();
+    cleanup();
+
+    await renderSchedule();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'New job' })).toBeTruthy());
+    goTo('Sessions');
+    expect(screen.getByText('Maths')).toBeTruthy();
+
+    goTo('When');
+    fireEvent.click(screen.getByRole('button', { name: 'New job' }));
+    expect(screen.queryByRole('button', { name: 'New job' })).toBeNull();
+    goTo('Sessions');
+    expect(screen.queryByText('Maths')).toBeNull();
   });
 });

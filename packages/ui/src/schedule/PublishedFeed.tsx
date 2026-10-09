@@ -27,7 +27,7 @@ export interface PublishedFeedProps {
   onShare?: () => void;
   onWithdraw: () => void;
   /**
-   * The sentence before Withdraw. By default it says making the job again starts a new feed;
+   * The sentence before Withdraw. By default it says making the job again keeps this feed;
    * `null` leaves it out, where no job is being made (the Published list, #542).
    */
   note?: string | null;
@@ -47,7 +47,7 @@ export interface PublishedFeedProps {
  * reopened or served on its own from here.
  *
  * **Withdraw is a danger outline at the foot**, after a sentence saying making the job again
- * starts a new feed — the one thing about versions that is not visible from this screen.
+ * keeps this feed (#469) — the one thing about versions that is not visible from this screen.
  */
 export function PublishedFeed({
   sentence,
@@ -57,7 +57,7 @@ export function PublishedFeed({
   onCopy,
   onShare,
   onWithdraw,
-  note = 'Changing the job and making it again starts a new feed. This link stays with this one.',
+  note = 'Changing the job and making it again keeps this link. Subscribers get the new schedule once you publish it.',
 }: PublishedFeedProps) {
   const colour = useColour();
   return (

@@ -14,10 +14,15 @@ export interface ScheduleRun {
   request: SolveRequest;
   names: NameBook;
   /**
-   * The job has a live feed (#365). Making the job again starts a new feed rather than a version
-   * of this one (ADR-023), and the form says so before it is pressed.
+   * The job has a live feed (#365). Making the job again keeps it serving until the new schedule
+   * is published (#469, ADR-029), and the form says so before it is pressed.
    */
   published?: boolean;
+  /**
+   * When this solve of the job was asked for (#469). A job solved again keeps its id, so this is
+   * what tells the result screen to follow it from the start again.
+   */
+  solve?: number;
 }
 
 interface RunState {

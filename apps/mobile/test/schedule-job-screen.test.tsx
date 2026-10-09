@@ -100,6 +100,8 @@ function detail(overrides: Partial<ScheduleJobDetail> = {}): ScheduleJobDetail {
 const server = {
   reads: {} as Record<string, ScheduleJobDetail[]>,
   submitted: [] as SolveRequest[],
+  /** Each job solved again in place (#469), by id. */
+  solved: [] as string[],
   /** The job's versions, newest first, as `/published` answers them. */
   published: [] as PublishedSchedule[],
   /** Each publish's body. */
@@ -127,6 +129,7 @@ beforeEach(() => {
   process.env.EXPO_PUBLIC_API_URL = API_URL;
   server.reads = {};
   server.submitted = [];
+  server.solved = [];
   server.published = [];
   server.publishes = [];
   server.writeStatus = 201;
@@ -143,6 +146,11 @@ beforeEach(() => {
         const next = version((server.published[0]?.version ?? 0) + 1, body.rank);
         server.published = [next, ...server.published];
         return Response.json({ data: next }, { status: 201 });
+      }
+      const solve = /\/v1\/schedule-jobs\/([^/]+)\/solve$/.exec(url);
+      if (solve && init?.method === 'POST') {
+        server.solved.push(solve[1]!);
+        return Response.json({ data: detail({ id: solve[1]!, revision: 2 }) }, { status: 202 });
       }
       if (url.endsWith('/feed') && init?.method === 'DELETE') {
         if (server.writeStatus !== 201) return new Response(null, { status: server.writeStatus });
@@ -386,16 +394,14 @@ describe('the result of making a Schedule Job', () => {
     expect(navigation().back).toHaveBeenCalled();
   });
 
-  it('makes a failed job again and follows the new one', async () => {
+  it('solves a failed job again in place and follows it (#469)', async () => {
     server.reads['job-1'] = [
       detail({
         status: 'failed',
         progress: 0,
         error: 'The solver exceeded its time budget.',
       }),
-    ];
-    server.reads['job-2'] = [
-      detail({ id: 'job-2', status: 'succeeded', progress: 1, solutions: [solution()] }),
+      detail({ status: 'succeeded', revision: 2, progress: 1, solutions: [solution()] }),
     ];
     await renderJob();
     expect(await screen.findByText(/^This run didn’t finish/)).toBeTruthy();
@@ -403,7 +409,30 @@ describe('the result of making a Schedule Job', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Make it again' }));
 
     expect(await screen.findByText(/^Runs 3 days/)).toBeTruthy();
-    expect(server.submitted).toEqual([runOf().request]);
+    expect(server.solved).toEqual(['job-1']);
+    expect(server.submitted).toEqual([]);
+  });
+
+  it('offers a new solve’s schedule to publish, though its rank is the one published (#469)', async () => {
+    // Version 1 was published from the first solve; this one finished after it.
+    server.published = [version(1, 1)];
+    server.reads['job-1'] = [
+      detail({
+        status: 'succeeded',
+        revision: 2,
+        progress: 1,
+        finished_at: '2026-10-06T09:00:00Z',
+        solutions: [solution()],
+      }),
+    ];
+    await renderJob();
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish this schedule instead' }));
+    expect(
+      screen.getByText(
+        'Everyone subscribed sees their events move to this schedule. The link stays the same.',
+      ),
+    ).toBeTruthy();
   });
 
   it('offers to make it again when the solver had no time to weigh the preferences', async () => {
