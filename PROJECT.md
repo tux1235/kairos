@@ -40,12 +40,11 @@ four times** (`r442.mjs`; results to compare on #442).
 **P3 closed 2026-09-28 without its soak** (ADR-016). **A duplicate or lost event found in use
 comes ahead of phase work** in its stream — event identity (ADR-009) first.
 
-**Migrations.** Everything through **`0020` (#537, task groups) is applied live**
-(`0018` and `0019` by the owner on 2026-10-06, `0020` by the owner on 2026-10-08, with
-`sync-streams.yaml`'s `owned_task_group` deployed and the publication and grants checked), and
-the API is redeployed at `49a29ee` with #457's, #503's and #458's routes answering. **`0021`
-(#469, draft jobs) is merged, not yet applied**: apply it, then redeploy the API (#469's routes
-read `0021`'s columns and functions). A stream change that reads a new column goes **after** its migration. Without corepack:
+**Migrations.** Everything through **`0021` (#469, draft jobs) is applied live**
+(`0018` and `0019` by the owner on 2026-10-06, `0020` on 2026-10-08 with
+`sync-streams.yaml`'s `owned_task_group` deployed and the publication and grants checked, `0021`
+on 2026-10-09), and the API is redeployed with #469's `PATCH /v1/schedule-jobs/{id}` and
+`POST …/{id}/solve` answering (401 without a token, 2026-10-09). A stream change that reads a new column goes **after** its migration. Without corepack:
 from `packages/db`, `npx tsc -p tsconfig.build.json`, then `node dist/migrate-cli.js
 status|apply` with `DATABASE_URL` set. **Contracts:** `solver.schema.json` is at `1.3.0` (#463). The solver service
 reads it from `packages/contracts` at run time, so **a deploy must carry both** — the version
@@ -150,10 +149,10 @@ Tasks tab is unseen on a device.
    whose Supabase redirect URL is decided: the `web` domain's link route, owner 2026-10-07). #383 (preferred times) follows from the same
    responses, and **#489 is built** (optional people and who can't come: a second paste per session,
    `Assignment.absent` on the result; no objective picker, per ADR-027 §4).
-   **#469's platform side is merged** (ADR-029, `0021`, signed by all three 2026-10-08):
+   **#469's platform side is live** (ADR-029, `0021`, signed by all three 2026-10-08):
    `POST /v1/schedule-jobs?solve=false` saves a `draft`, `PATCH /v1/schedule-jobs/{id}` edits
    it, `POST …/{id}/solve` solves it again in place (`409` while queued or running), and a job
-   carries `revision`. Once it is live, the Schedule tab's side of #469, then #383 and #525.
+   carries `revision`. Next: the Schedule tab's side of #469, then #383 and #525.
 2. **#365, publishing: done** (closed 2026-10-05; `DESIGN.md` "Publishing"). The live check
    passed end to end on Railway: Google moved the republished sessions without duplicates, and
    the withdrawn link answers 404. **#503 is merged** (Dev B): `GET /v1/published-schedules`
@@ -183,8 +182,8 @@ Tasks tab is unseen on a device.
    event shows as busy and nothing else, B revokes). Responses are read by the owner;
    turning them into `Participant.busy` is core's `aggregateAvailability`, called by #469.
 2. **#537's `task_group` is live** (`0020`, ADR-028, applied by the owner 2026-10-08; the
-   client shipped in #556). **#469's draft, re-solvable jobs are merged** (`0021`, ADR-029);
-   make them live (see Migrations). Also add #525's redirect,
+   client shipped in #556). **#469's draft, re-solvable jobs are live** (`0021`, ADR-029,
+   applied 2026-10-09). Also add #525's redirect,
    the `web` domain's `/availability/*`, to Supabase's allowed URLs.
 3. **#459** (invitation
    emails; picks the email provider), #460 (notifying subscribers; decide "subscriber") and
