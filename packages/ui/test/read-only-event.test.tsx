@@ -121,6 +121,10 @@ describe('an event Kairos may only read', () => {
     ]) {
       expect(screen.getByLabelText(name)).toBeTruthy();
     }
+    // A day that can't be changed carries no chevron: nothing opens from it (#561).
+    expect(
+      screen.getByLabelText('Day, Thu, 10 Sept 2026').querySelector('[aria-hidden="true"]'),
+    ).toBeNull();
   });
 
   it('leaves out a place and notes it does not have, rather than inviting one', () => {

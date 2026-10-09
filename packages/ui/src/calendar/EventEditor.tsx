@@ -1237,6 +1237,11 @@ function TimeBlock({
           <Text variant="body" numeric numberOfLines={1} style={styles.day}>
             {day}
           </Text>
+          {/* The day opens its wheel as the times do, and says so: in key ink, it read as a
+              heading beside their blue figures (#561). */}
+          {onDay === undefined ? null : (
+            <Chevron direction={open === 'day' ? 'up' : 'down'} ink={colour.text} />
+          )}
         </Reader>
         {onAllDay === undefined ? (
           allDay ? (
@@ -1310,7 +1315,7 @@ function Reader({ name, value, open, onPress, children, slim = false }: ReaderPr
       <View
         accessible
         accessibilityLabel={name + ', ' + value}
-        style={[styles.reader, slim && styles.slim]}
+        style={slim ? styles.slim : styles.reader}
       >
         {children}
       </View>
@@ -1325,8 +1330,7 @@ function Reader({ name, value, open, onPress, children, slim = false }: ReaderPr
       onPress={onPress}
       hitSlop={slim ? SLOP : undefined}
       style={({ pressed }) => [
-        styles.reader,
-        slim && styles.slim,
+        slim ? styles.slim : styles.reader,
         (pressed || open) && { backgroundColor: colour.surfaceMuted },
       ]}
     >
@@ -1699,10 +1703,20 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   dayLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  day: { fontSize: 14, fontWeight: '700' },
+  day: { flexShrink: 1, fontSize: 14, fontWeight: '700' },
   allDay: { fontSize: 14, fontWeight: '600' },
   allDayTarget: { minHeight: 24, justifyContent: 'center', paddingLeft: spacing.md },
-  slim: { minHeight: 24, flexGrow: 0, flexBasis: 'auto' },
+  // Its own style, not `reader`'s with `flexBasis: 'auto'` over it: beside `flex: 1`, native
+  // layout reads `auto` as unset and takes a basis of 0, which drew the day at no width on iOS
+  // while the web drew it whole (#561).
+  slim: {
+    flexShrink: 1,
+    minHeight: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 2,
+    borderRadius: radius.sm,
+  },
   times: { flexDirection: 'row', alignItems: 'flex-end', marginTop: 6 },
   // The comp's 40dp figures, in riso blue.
   figure: { fontSize: 40, lineHeight: 44, fontWeight: '800', letterSpacing: -2 },

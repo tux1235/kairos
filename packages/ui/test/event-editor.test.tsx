@@ -122,6 +122,17 @@ describe('editing', () => {
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ title: 'Standup' }));
   });
 
+  it('marks the day as something that opens, as it opens the date wheel (#561)', () => {
+    open(newDraft());
+    const day = reading('Day', 'Thu, 10 Sept 2026');
+
+    // The chevron is the mark; the day's name and value stay its spoken label.
+    expect(day.querySelector('[aria-hidden="true"]')).not.toBeNull();
+    fireEvent.click(day);
+    expect(screen.getByTestId('sheet-plane')).toBeTruthy();
+    expect(day.getAttribute('aria-expanded')).toBe('true');
+  });
+
   it('keeps its pickers shut until a reading is pressed', () => {
     open(newDraft());
 
