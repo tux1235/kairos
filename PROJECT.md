@@ -160,7 +160,7 @@ Tasks tab is unseen on a device.
    the coordinator picks whose it is. Check and Make the schedule send everyone's busy time.
    Making a saved job again solves it in place, and a live feed keeps serving until the next
    publish. **Left: #469's manual check, in the next device pass** (owner, 2026-10-09: a 3-person
-   job, one person busy all Monday from a private window, then nothing on Monday for them). Then #383 and #525.
+   job, one person busy all Monday from a private window, then nothing on Monday for them). **#383 waits on #571** (owner, 2026-10-09: avoid-times come from people through the link, which needs an `avoid` bitmap on an answer; proposed, all three to sign). Then #525.
 2. **#365, publishing: done** (closed 2026-10-05; `DESIGN.md` "Publishing"). The live check
    passed end to end on Railway: Google moved the republished sessions without duplicates, and
    the withdrawn link answers 404. **#503 is merged** (Dev B): `GET /v1/published-schedules`
@@ -191,7 +191,9 @@ Tasks tab is unseen on a device.
    turning them into `Participant.busy` is core's `aggregateAvailability`, called by #469.
 2. **#537's `task_group` is live** (`0020`, ADR-028, applied by the owner 2026-10-08; the
    client shipped in #556). **#469's draft, re-solvable jobs are live** (`0021`, ADR-029,
-   applied 2026-10-09). Also add #525's redirect,
+   applied 2026-10-09). **#571, avoid-times on an answer** (proposed by Dev A for #383; an
+   optional `avoid` bitmap, migration `0022`, the API's validation; needs B's and C's sign-off).
+   Also add #525's redirect,
    the `web` domain's `/availability/*`, to Supabase's allowed URLs.
 3. **#459** (invitation
    emails; picks the email provider), #460 (notifying subscribers; decide "subscriber") and
@@ -270,6 +272,8 @@ Tasks tab is unseen on a device.
 
 ## Open decisions needing all three
 
+- **#571: an availability answer's avoid-times** (an optional `avoid` bitmap, `0022`). Dev A
+  has signed. Dev B and Dev C to sign on the issue; it unblocks #383.
 - **⚠️ Enforce the frozen-surface rule or drop it.** Merges have skipped the all-three check
   (`0002`, #17, #63, #70; **#446 merged without Dev B's sign-off**, owner's call, recorded on PR
   #450). Two fixes, both undone: **branch protection** on `packages/contracts` and
