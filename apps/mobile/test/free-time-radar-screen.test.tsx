@@ -6,11 +6,13 @@
  * the header's radar counts what the board's own events hold, a fix opens the editor on the
  * occurrence it names, and the layers sheet's switch screens the board.
  */
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CalendarScreen from '../app/(app)/index';
 import { EVENTS_KEY } from '../src/event-storage';
 import { renderScreenReady } from './screen';
+import { RADAR_SEEN_KEY } from '../src/radar-notices';
+import { notificationState, press } from './expo-notifications';
 
 /** 11:00 on Thursday 10 September 2026 in Europe/Zagreb. */
 const NOW = Date.parse('2026-09-10T09:00:00.000Z');
@@ -145,5 +147,31 @@ describe('the free-time layer', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Call/ }));
 
     expect(screen.getByText('In the travel time before Client (30 min).')).toBeTruthy();
+  });
+});
+
+describe('the radar’s notifications (#548)', () => {
+  it('tells a new problem once, and opens the radar when it is pressed', async () => {
+    seedClash();
+    // A device that has scanned before and seen nothing.
+    localStorage.setItem(RADAR_SEEN_KEY, '[]');
+    notificationState.permission = { granted: true, canAskAgain: false };
+    await renderScreenReady(<CalendarScreen />, DESKTOP, undefined, 'granted');
+
+    await waitFor(() => expect(notificationState.presented).toHaveLength(1));
+    expect(notificationState.presented[0]!.content.title).toBe('Weekly sync overlaps Dentist');
+
+    act(() => press(notificationState.presented[0]!));
+    const sheet = await screen.findByRole('dialog');
+    expect(within(sheet).getByText('Weekly sync overlaps Dentist')).toBeTruthy();
+  });
+
+  it('tells nothing on the first scan on a device: the count says it', async () => {
+    seedClash();
+    await renderScreenReady(<CalendarScreen />, DESKTOP, undefined, 'granted');
+
+    await waitFor(() => expect(localStorage.getItem(RADAR_SEEN_KEY)).not.toBeNull());
+    expect(notificationState.presented).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Radar, 1 problem ahead' })).toBeTruthy();
   });
 });

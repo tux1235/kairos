@@ -77,6 +77,8 @@ mirrored calendars.
 production, submitted to TestFlight) and Android dev build **`b7cc5ce5`**, both built 2026-10-06
 and **not yet installed**. They carry `react-native-svg` and `expo-clipboard`; every older build
 (iOS 19 `6b630566`, Android `96b0b75c`, the phone's `49d11fd3`) crashes on `main`.
+**#548 adds two native modules** (`expo-background-task`, `expo-task-manager`), so builds 20
+and `b7cc5ce5` crash on `main` too. The device pass needs new builds of both.
 `ITSAppUsesNonExemptEncryption: false` skips TestFlight's compliance step.
 
 ---
@@ -172,7 +174,12 @@ Tasks tab is unseen on a device.
    working hours apply **every day**, and the fixes are **only what works now** (Move opens the
    editor on Find a time, Shorten opens it with the end moved; an invited or read-only event gets
    a note instead). A layers-sheet switch screens what isn't free; the header's radar counts
-   problems 60 days ahead. The scan runs in the app only: **notifications are #548**. **The
+   problems 60 days ahead. **#548, its notifications: built** (2026-10-09; owner: a background
+   task, not only at the next open). A new problem is told once, a gone one is taken back, and
+   the list of what has been told is kept on the device. A device's first scan only writes that
+   list down. Pressing a notification opens the radar. The OS runs the scan about every 15
+   minutes at best on Android, and when iOS decides; each run syncs for up to 20 s first.
+   **Left: its emulator check**, on the new builds. **The
    emulator check passed** (2026-10-08, on the owner's account, test events deleted after):
    the trip shortened the gap, and one alert named the clash six weeks out with its fixes. It
    found all-day events taking whole days (fixed), the editor's Cancel and Save under a tall

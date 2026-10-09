@@ -76,7 +76,9 @@ import {
 import type { OpenedEvent } from '../../src/occurrences';
 import { freeSlots, notFreeTime, whyNotFree } from '../../src/free-time';
 import type { FreeTimeInput } from '../../src/free-time';
-import { RADAR_DAYS, scanBoard } from '../../src/radar';
+import { RADAR_DAYS, scanBoardAlerts } from '../../src/radar';
+import { noticeRadar } from '../../src/radar-notices';
+import { notifications } from '../../src/notifications';
 
 /**
  * The calendar screen (P2, FR-4): the six views over the same fixture data, set as a standing
@@ -226,9 +228,9 @@ export default function CalendarScreen() {
   // The radar (D-5, #471): rescanned when the events or the travel time change, and each quarter
   // of an hour, so a problem that has passed leaves the list.
   const scanQuarter = Math.floor(minute / QUARTER_MS) * QUARTER_MS;
-  const radar = useMemo(
+  const scan = useMemo(
     () =>
-      scanBoard({
+      scanBoardAlerts({
         events: own,
         writable: (event) =>
           store.calendars.find((it) => it.id === event.calendarId)?.writable !== false,
@@ -246,6 +248,22 @@ export default function CalendarScreen() {
       scanQuarter,
     ],
   );
+  const radar = scan.items;
+  // What is new since the last scan is told as a notification, and what has gone is taken back
+  // (#548). The background task does the same while the app is closed, against the same list.
+  // Not before the calendar has loaded: a scan of nothing would take every notification back,
+  // and the next would tell them all again.
+  useEffect(() => {
+    if (!store.ready) return;
+    void noticeRadar(
+      scan,
+      { timeZone: homeTimeZone },
+      notifications,
+      reminders.permission === 'granted',
+    );
+  }, [store.ready, scan, homeTimeZone, reminders.permission]);
+  // A radar notification opens the radar, on this board.
+  useEffect(() => notifications.onRadarOpened(() => setShowingRadar(true)), []);
   // A trip there is no time for marks the block of the event it can't reach.
   const warnings = useMemo(
     () =>

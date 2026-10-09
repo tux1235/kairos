@@ -14,6 +14,7 @@
 import { clockFormat } from '@kairos/ui';
 import type { StoredEvent } from './calendar-store';
 import { occurrenceOf, occurrencesIn } from './occurrences';
+import type { RadarNotice } from './radar-notices';
 
 const MS_PER_MINUTE = 60_000;
 const DAY_MS = 86_400_000;
@@ -197,4 +198,15 @@ export interface NotificationsApi {
    * screen that moves under the reader.
    */
   deliversAlarms: boolean;
+  /**
+   * The radar's notifications (#548): shown at once, each under its alert's id, and taken back
+   * by it. `replaceScheduled` cancels only what is still to come, so it never touches these.
+   */
+  presentRadar: (notices: readonly RadarNotice[]) => Promise<void>;
+  withdrawRadar: (ids: readonly string[]) => Promise<void>;
+  /**
+   * Call `listener` when a radar notification is pressed, including the one that launched the
+   * app. Returns the way to stop listening.
+   */
+  onRadarOpened: (listener: () => void) => () => void;
 }

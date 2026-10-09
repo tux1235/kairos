@@ -648,6 +648,12 @@ at 10.5/15/800 — `danger` with `textInverse` on paper, pink with `onAccent` on
 event's checklist shows as a count at the end of the title. The row has a hairline top, the floor
 as its height, and `surfaceMuted` when pressed.
 
+**Radar notifications** (#548). A notification's title is the sheet row's heading
+(`Weekly sync overlaps Dentist`), and its body is the row's time, then any detail
+(`Thu 22 Oct · 10:30`). At most three are sent at once, soonest first. They post to their own
+Android channel, `Radar`, at default importance, so the phone can turn them off without turning
+off event alerts. Pressing one opens the board's radar sheet.
+
 **RadarSheet** (`calendar/RadarSheet.tsx`, #471). The radar button's sheet: `Radar · 2`, then
 each problem soonest first, printed on the paper under a hairline. When it bites in faint `label`
 figures, what is wrong as a `heading` (`Weekly sync overlaps Dentist`, `No time to get to

@@ -16,6 +16,7 @@ import { useCalendarStore } from './calendar-store';
 import { useHomeTimeZone } from './home-time-zone';
 import { notifications } from './notifications';
 import { planReminders } from './reminders';
+import { registerRadarTask } from './radar-background';
 import type { ReminderPermission } from './reminders';
 
 export interface ReminderStore {
@@ -137,6 +138,12 @@ export function RemindersProvider({
       cancelled = true;
     };
   }, [store.ready, store.events, permission, homeTimeZone]);
+
+  // The radar's background scan (#548): asked of the OS once per launch, here because the
+  // notifications are this provider's to own. Whether it may notify is read when it runs.
+  useEffect(() => {
+    void registerRadarTask();
+  }, []);
 
   const request = useCallback(() => {
     void notifications.requestPermission().then(setPermission);
