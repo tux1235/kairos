@@ -168,7 +168,7 @@ Tasks tab is unseen on a device.
    emulator check passed** (2026-10-08, on the owner's account, test events deleted after):
    the trip shortened the gap, and one alert named the clash six weeks out with its fixes. It
    found all-day events taking whole days (fixed), the editor's Cancel and Save under a tall
-   status bar (#551, fixed: a tall sheet now stops short of it) and a sentence not read again in the next new event (#552, fixed). **#561 fixed** (owner, 2026-10-09): on iOS the editor drew no day (a slim reading's `flexBasis: 'auto'` over `flex: 1` is a zero basis on native); it is drawn now, with a chevron, as it opens the date wheel. Check it on the next builds. **#563 fixed** (owner, web): the day views carry the pager's arrows where the pointer is a mouse and the window is 600 wide or more, and Month's controls sit beside its name where they fit. #549 asks Dev C about core's travel
+   status bar (#551, fixed: a tall sheet now stops short of it) and a sentence not read again in the next new event (#552, fixed). **#561 fixed** (owner, 2026-10-09): on iOS the editor drew no day (a slim reading's `flexBasis: 'auto'` over `flex: 1` is a zero basis on native); it is drawn now, with a chevron, as it opens the date wheel. Check it on the next builds. **#563 fixed** (owner, web): the day views carry the pager's arrows where the pointer is a mouse and the window is 600 wide or more, and Month's controls sit beside its name where they fit. **#565 done** (owner): Day opens on today from a board that shows it. #549 asks Dev C about core's travel
    rule across days.
 4. **iOS build 20 is out** (see Builds): on it, #507's device pass and #470's, #491's and #497's
    iPhone checks (above), and #365 on a phone.
