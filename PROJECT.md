@@ -57,7 +57,7 @@ worker in it; `/health` reports `database` and `solver`). The solver is its own 
 (2026-10-03, #468): the link pages and the signed-in web app, whose `EXPO_PUBLIC_*` are read at
 build time, so changing one needs a redeploy. Settings live in the dashboard, not `railway.json`
 (#373; `infra/README.md`). `KAIROS_WEB_ORIGINS` is `http://localhost:8082` and that domain.
-Signing in on the `web` domain isn't set up (Supabase's redirect URLs don't name it).
+Supabase's redirect URLs name the `web` domain's `/availability/*` (owner, 2026-10-09, #525), so the link page signs in there; the signed-in web app's `auth/callback` there is not on the list.
 `KAIROS_LINK_BASE_URL` on the API service is the `web` domain (live 2026-10-06: links carry
 their full `url`). A variable edit waits for **Deploy** before the service sees it.
 **If a merge doesn't show up live, check the
@@ -160,7 +160,7 @@ Tasks tab is unseen on a device.
    the coordinator picks whose it is. Check and Make the schedule send everyone's busy time.
    Making a saved job again solves it in place, and a live feed keeps serving until the next
    publish. **Left: #469's manual check, in the next device pass** (owner, 2026-10-09: a 3-person
-   job, one person busy all Monday from a private window, then nothing on Monday for them). **#383 waits on #571** (owner, 2026-10-09: avoid-times come from people through the link, which needs an `avoid` bitmap on an answer; proposed, all three to sign). **#525 is built** (2026-10-09, shaped through Impeccable with the owner; `DESIGN.md` the link page). A quiet `Use Kairos?` line above the grid opens a sheet that says what is shared. It signs a visitor in on the link page itself, by a mailed code or by Google, which comes back to the same link, and shares on one confirm. On return, the line offers Stop sharing. It does not use `AuthProvider`, which lands on Settings; it uses the same Supabase client (`src/availability-sign-in.ts`). **Left: #525's live check** (the issue's), once the owner has added the redirect.
+   job, one person busy all Monday from a private window, then nothing on Monday for them). **#383 waits on #571** (owner, 2026-10-09: avoid-times come from people through the link, which needs an `avoid` bitmap on an answer; proposed, all three to sign). **#525 is built** (2026-10-09, shaped through Impeccable with the owner; `DESIGN.md` the link page). A quiet `Use Kairos?` line above the grid opens a sheet that says what is shared. It signs a visitor in on the link page itself, by a mailed code or by Google, which comes back to the same link, and shares on one confirm. On return, the line offers Stop sharing. It does not use `AuthProvider`, which lands on Settings; it uses the same Supabase client (`src/availability-sign-in.ts`). The redirect is added (2026-10-09). **Left: #525's live check** (the issue's).
 2. **#365, publishing: done** (closed 2026-10-05; `DESIGN.md` "Publishing"). The live check
    passed end to end on Railway: Google moved the republished sessions without duplicates, and
    the withdrawn link answers 404. **#503 is merged** (Dev B): `GET /v1/published-schedules`
@@ -193,8 +193,8 @@ Tasks tab is unseen on a device.
    client shipped in #556). **#469's draft, re-solvable jobs are live** (`0021`, ADR-029,
    applied 2026-10-09). **#571, avoid-times on an answer** (proposed by Dev A for #383; an
    optional `avoid` bitmap, migration `0022`, the API's validation; needs B's and C's sign-off).
-   #525's redirect, the `web` domain's `/availability/*` in Supabase's allowed URLs, is the
-   owner's to add (owner, 2026-10-09).
+   #525's redirect, the `web` domain's `/availability/*`, is in Supabase's allowed URLs (added by
+   the owner, 2026-10-09).
 3. **#459** (invitation
    emails; picks the email provider), #460 (notifying subscribers; decide "subscriber") and
    **#486** (replying to an invitation; the radar's invitee fixes wait on it). Dev B agreed
