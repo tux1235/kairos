@@ -672,8 +672,10 @@ EventRows with their day shown, and a tabular count in faint `label`.
 - The title is the `title` TextField at 34/40.
 - The calendar line: a 14dp swatch in the ink and the calendar name at 700.
 - **When** sits between two 2dp key rules. The day at 14/700 and the all-day toggle sit on one
-  line. Under it, the start and end times are figures at 40/44/800, tracking −2, in riso blue,
-  blended, with a thin drawn arrow between them. They open the wheels in place.
+  line. The day carries the 20dp chevron in key ink, turned up while its wheel is open: in key
+  ink beside the blue figures, without it the day read as a heading, not a value (#561). Under
+  it, the start and end times are figures at 40/44/800, tracking −2, in riso blue, blended, with
+  a thin drawn arrow between them. They open the wheels in place.
 - The tiles: a two-across grid of values divided by hairlines, each tile at least 58dp. A key in
   10.5/800 caps, tracking 0.8, names the value (Alerts, Repeat, Invitees, Colour) and the value
   sits under it at 700.
