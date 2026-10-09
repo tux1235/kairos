@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import type { LayoutChangeEvent } from 'react-native';
 import type { ReactNode } from 'react';
 import { Text } from '../components/Text';
 import { spacing, typography } from '../tokens';
@@ -19,9 +20,11 @@ export interface MastheadProps {
    */
   onToday?: () => void;
   /**
-   * The controls on a row of their own above the name, rather than beside it (owner, 2026-10-06):
-   * the month's four (Search, layers and the two arrows) leave a 390dp phone no room for its
-   * name at display size beside them.
+   * The controls on a row of their own above the name when they don't fit beside it (owner,
+   * 2026-10-06): the month's five (Search, layers, the radar and the two arrows) leave a 390dp
+   * phone no room for its name at display size beside them. Where the name at full size, its
+   * kicker and the controls fit the width (a computer's window), they sit beside it, level with
+   * its top, as on the day views (#563).
    */
   actionsAbove?: boolean;
 }
@@ -47,12 +50,27 @@ export function mastheadFit(natural: number, room: number): { scale: number; wra
 }
 
 /**
+ * Whether the controls fit beside the name (#563): the name at its natural, full-size width, its
+ * kicker and the gaps, and the controls, inside the masthead's content width. Not before all of it
+ * is measured, so a phone never draws them beside the name first.
+ */
+export function mastheadControlsBeside(
+  natural: number,
+  kicker: number | null,
+  controls: number,
+  content: number,
+): boolean {
+  if (natural <= 0 || controls <= 0 || content <= 0) return false;
+  return natural + (kicker === null ? 0 : kicker + GAP) + GAP + controls <= content;
+}
+
+/**
  * A page's masthead, as the Month and Tasks comps print it (#507): its name in the heaviest cut
  * at display size, a kicker beside it in the spot pink, and the page's own controls at the
  * trailing edge.
  *
- * Where the controls are many, they take a row of their own above the name (`actionsAbove`), so
- * the name keeps its full size. **A name still too long gives way** rather than being cut: its
+ * Where the controls are many, they take a row of their own above the name when they don't fit
+ * beside it (`actionsAbove`), so the name keeps its full size. **A name still too long gives way** rather than being cut: its
  * natural width is measured and it is set smaller by exactly as much as its room needs
  * (`September` on a 320dp phone). It never drops below `MIN_SCALE`; past that it wraps.
  */
@@ -69,15 +87,32 @@ export function Masthead({
   const [measured, setMeasured] = useState({ title, width: 0 });
   const [area, setArea] = useState(0);
   const [kickerWidth, setKickerWidth] = useState(0);
+  // The masthead's own width and the controls', for whether they fit beside the name.
+  const [width, setWidth] = useState(0);
+  const [actionsWidth, setActionsWidth] = useState(0);
   // What the name may take: the words' area less the kicker and the gap before it.
   const room = area - (kicker === undefined ? 0 : kickerWidth + GAP);
   const natural = measured.title === title ? measured.width : 0;
   const { scale, wraps } = mastheadFit(natural, room);
   const size = typography.display.fontSize * scale;
+  const above =
+    actionsAbove &&
+    !mastheadControlsBeside(
+      natural,
+      kicker === undefined ? null : kickerWidth,
+      actionsWidth,
+      width - 2 * spacing.md,
+    );
+  const onActionsLayout = (event: LayoutChangeEvent) =>
+    setActionsWidth(event.nativeEvent.layout.width);
 
   return (
-    <View style={styles.masthead}>
-      {actionsAbove && actions !== undefined ? <View style={styles.above}>{actions}</View> : null}
+    <View style={styles.masthead} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      {above && actions !== undefined ? (
+        <View style={styles.above} onLayout={onActionsLayout}>
+          {actions}
+        </View>
+      ) : null}
       <View style={styles.row}>
         <Pressable
           accessibilityRole={onToday === undefined ? 'header' : 'button'}
@@ -123,8 +158,10 @@ export function Masthead({
             </Text>
           )}
         </Pressable>
-        {actionsAbove || actions === undefined ? null : (
-          <View style={styles.actions}>{actions}</View>
+        {above || actions === undefined ? null : (
+          <View style={styles.actions} onLayout={onActionsLayout}>
+            {actions}
+          </View>
         )}
       </View>
     </View>
@@ -133,12 +170,13 @@ export function Masthead({
 
 const styles = StyleSheet.create({
   masthead: { paddingTop: spacing.xs, paddingHorizontal: spacing.md },
-  above: { flexDirection: 'row', justifyContent: 'flex-end', gap: 2 },
+  // Shrink-wrapped at the trailing edge, so its width is the controls' own, as beside the name.
+  above: { flexDirection: 'row', alignSelf: 'flex-end', gap: 2 },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: GAP },
   words: { flexDirection: 'row', alignItems: 'flex-end', gap: GAP, flex: 1, minWidth: 0 },
   titleRoom: { flexShrink: 1, minWidth: 0, overflow: 'hidden', flexDirection: 'row' },
   title: { flexShrink: 0 },
   titleWrapped: { flexShrink: 1, minWidth: 0 },
   kicker: { fontSize: 20, letterSpacing: -0.5, paddingBottom: 6, flexShrink: 0 },
-  actions: { flexDirection: 'row', flexShrink: 0, alignSelf: 'flex-start', marginTop: 6 },
+  actions: { flexDirection: 'row', gap: 2, flexShrink: 0, alignSelf: 'flex-start', marginTop: 6 },
 });

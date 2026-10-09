@@ -172,6 +172,49 @@ describe('what a page is called', () => {
   });
 });
 
+/**
+ * A mouse can't swipe (#563): on a computer the day views carry the month's two arrows as well,
+ * where the window leaves the weekday room for them. A phone, and a phone's browser, swipe.
+ */
+describe('the day views’ arrows', () => {
+  const pointer = (fine: boolean) =>
+    vi.stubGlobal(
+      'matchMedia',
+      vi.fn((query: string) => ({ matches: fine && query === '(pointer: fine)' })),
+    );
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it('pages the week with arrows where the pointer is a mouse', async () => {
+    pointer(true);
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    switchTo('Week');
+    const first = shownDayKeys()[0];
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next week' }));
+    expect(shownDayKeys()[0]).not.toBe(first);
+    fireEvent.click(screen.getByRole('button', { name: 'Previous week' }));
+    expect(shownDayKeys()[0]).toBe(first);
+  });
+
+  it('offers none to a finger, which swipes', async () => {
+    pointer(false);
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    switchTo('Week');
+
+    expect(screen.queryByRole('button', { name: 'Next week' })).toBeNull();
+  });
+
+  it('offers none in a window too narrow to keep the weekday beside them', async () => {
+    pointer(true);
+    await renderScreenReady(<CalendarScreen />, PHONE);
+    switchTo('Day');
+
+    expect(screen.queryByRole('button', { name: 'Next day' })).toBeNull();
+  });
+});
+
 describe('switching views', () => {
   it('snaps to a week start when the week is entered, and only then', async () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);

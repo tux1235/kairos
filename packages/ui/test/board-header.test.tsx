@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { day, renderBoard, rgb } from './board';
 import { CALENDAR_VIEWS, ViewPills } from '../src/calendar/ViewPills';
 import { PosterHeader } from '../src/calendar/PosterHeader';
-import { Masthead, mastheadFit } from '../src/calendar/Masthead';
+import { Masthead, mastheadControlsBeside, mastheadFit } from '../src/calendar/Masthead';
 import { NewFab } from '../src/calendar/NewFab';
 import { DisplaySheet } from '../src/calendar/DisplaySheet';
 
@@ -118,6 +118,38 @@ describe('the masthead', () => {
   it('wraps a name still too long at its smallest, rather than cutting it (#468)', () => {
     // A job's name on the availability page: "Team meeting, week of 19 October" at 390dp.
     expect(mastheadFit(1100, 358)).toEqual({ scale: 0.55, wraps: true });
+  });
+
+  /**
+   * The month's controls go beside its name where they fit (#563): on a computer's window they
+   * floated on a row of their own, out of line with the name. On a 390dp phone they stay above.
+   */
+  describe('where its controls go', () => {
+    // `October` at display size, `2026`, and the month's five 44dp controls.
+    const OCTOBER = 180;
+    const YEAR = 48;
+    const FIVE = 5 * 44 + 4 * 2;
+
+    it('sets them beside the name on a wide window', () => {
+      expect(mastheadControlsBeside(OCTOBER, YEAR, FIVE, 1280 - 32)).toBe(true);
+    });
+
+    it('keeps them above on a phone', () => {
+      expect(mastheadControlsBeside(OCTOBER, YEAR, FIVE, 390 - 32)).toBe(false);
+    });
+
+    it('keeps them above until everything is measured', () => {
+      expect(mastheadControlsBeside(0, YEAR, FIVE, 1248)).toBe(false);
+      expect(mastheadControlsBeside(OCTOBER, YEAR, 0, 1248)).toBe(false);
+      expect(mastheadControlsBeside(OCTOBER, YEAR, FIVE, 0)).toBe(false);
+    });
+
+    it('counts the kicker and both gaps', () => {
+      const exact = OCTOBER + YEAR + 10 + 10 + FIVE;
+      expect(mastheadControlsBeside(OCTOBER, YEAR, FIVE, exact)).toBe(true);
+      expect(mastheadControlsBeside(OCTOBER, YEAR, FIVE, exact - 1)).toBe(false);
+      expect(mastheadControlsBeside(OCTOBER, null, FIVE, exact - YEAR - 10)).toBe(true);
+    });
   });
 });
 

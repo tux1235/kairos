@@ -551,7 +551,9 @@ every Text Size; the weekday and meta beside it scale. A second impression in `i
 down, blended, at 0.9 opacity on paper and 0.95 on black stock: the misregistered second drum.
 The weekday is in `title`, the meta in `label` `textMuted`. The numeral is adjustable (swiping
 increments or decrements the board) and pressing it goes to today. Search, layers and the radar
-sit at the right as quiet icon buttons. When the weekday doesn't fit beside them (a 360dp phone on
+sit at the right as quiet icon buttons. Where the pointer is a mouse (`pointer: fine`, the web on
+a computer) and the window is at least 600 wide, the pager's two arrows follow them, as on the
+month: a mouse can't swipe (#563). A narrower window pages with the arrow keys. When the weekday doesn't fit beside them (a 360dp phone on
 a Wednesday), it is set short (`Wed`), and smaller still at 320dp, never below 20dp, where the
 face changes cut (#471).
 
@@ -560,7 +562,10 @@ face changes cut (#471).
 the display token's leading (line 32), never cut: a job's name on the availability page (#468). Beside it, an optional figure in `title` at 20dp in pink:
 the year on the month and agenda, the count of open tasks on Tasks. The figure is a reading (a
 number about the page), never a category label. Pressing the name goes to today. `actionsAbove`
-puts the page's controls on their own row above the name (the month, owner decision 2026-10-06).
+puts the page's controls on their own row above the name when they don't fit beside it (the
+month, owner decision 2026-10-06, for a 390dp phone). Where the name at full size, its figure and
+the controls fit the width, they sit beside the name, level with its top, as on the day views
+(#563).
 
 **ViewPills** (`calendar/ViewPills.tsx`). Day, 3 days, Week, Month, Agenda, Year as a horizontal
 tablist of die-cut pills: 30dp, 1.5dp edge, 9dp side padding, 5dp apart, each inside a
