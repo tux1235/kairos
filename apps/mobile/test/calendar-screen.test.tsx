@@ -392,11 +392,19 @@ describe('the view pills (FR-4)', () => {
 });
 
 describe('the 3-day view (FR-4)', () => {
-  it('shows three days, starting where the board already was', async () => {
+  it('opens on today from a week that shows it (owner, 2026-10-09)', async () => {
     await renderScreenReady(<CalendarScreen />, PHONE);
     switchTo('3 days');
 
-    expect(shownDayKeys()).toEqual(['2026-09-07', '2026-09-08', '2026-09-09']);
+    expect(shownDayKeys()).toEqual([TODAY, '2026-09-11', '2026-09-12']);
+  });
+
+  it('starts where a paged week was left', async () => {
+    await renderScreenReady(<CalendarScreen />, PHONE);
+    page('Next');
+    switchTo('3 days');
+
+    expect(shownDayKeys()).toEqual(['2026-09-14', '2026-09-15', '2026-09-16']);
   });
 
   it('does not snap: three days is a window moved over the calendar, not a fixed grid', async () => {
@@ -414,7 +422,7 @@ describe('the 3-day view (FR-4)', () => {
     switchTo('3 days');
 
     page('Next');
-    expect(shownDayKeys()).toEqual(['2026-09-10', '2026-09-11', '2026-09-12']);
+    expect(shownDayKeys()).toEqual(['2026-09-13', '2026-09-14', '2026-09-15']);
   });
 });
 

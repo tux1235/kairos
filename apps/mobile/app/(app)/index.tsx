@@ -735,12 +735,10 @@ export default function CalendarScreen() {
 
   /** A view was chosen from the pills. The anchor is snapped first, so the view opens whole. */
   function changeView(next: CalendarView) {
-    // Into the day, the month or the agenda from a board showing today, it opens on today (the
-    // month's selected day; owner, 2026-10-09, for the day); otherwise on the day the board was on.
-    const from =
-      (next === 'day' || next === 'month' || next === 'agenda') && showingToday
-        ? todayKey
-        : anchorKey;
+    // Into any view but the week or the year from a board showing today, it opens on today (the
+    // month's selected day; owner, 2026-10-09, for the day and 3 days); otherwise on the day the
+    // board was on.
+    const from = next !== 'week' && next !== 'year' && showingToday ? todayKey : anchorKey;
     setAnchorKey(snapTo(next, from, settings.weekStartsOn));
     setView(next);
   }
