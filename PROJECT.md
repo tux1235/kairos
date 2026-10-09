@@ -160,7 +160,7 @@ Tasks tab is unseen on a device.
    the coordinator picks whose it is. Check and Make the schedule send everyone's busy time.
    Making a saved job again solves it in place, and a live feed keeps serving until the next
    publish. **Left: #469's manual check, in the next device pass** (owner, 2026-10-09: a 3-person
-   job, one person busy all Monday from a private window, then nothing on Monday for them). **#383 waits on #571** (owner, 2026-10-09: avoid-times come from people through the link, which needs an `avoid` bitmap on an answer; proposed, all three to sign). **#525 is built** (2026-10-09, shaped through Impeccable with the owner; `DESIGN.md` the link page). A quiet `Use Kairos?` line above the grid opens a sheet that says what is shared. It signs a visitor in on the link page itself, by a mailed code or by Google, which comes back to the same link, and shares on one confirm. On return, the line offers Stop sharing. It does not use `AuthProvider`, which lands on Settings; it uses the same Supabase client (`src/availability-sign-in.ts`). The redirect is added (2026-10-09). **Left: #525's live check** (the issue's).
+   job, one person busy all Monday from a private window, then nothing on Monday for them). **#383 waits on #571** (owner, 2026-10-09: avoid-times come from people through the link, which needs an `avoid` bitmap on an answer; signed by all three 2026-10-09, Dev B to build). **#525 is built** (2026-10-09, shaped through Impeccable with the owner; `DESIGN.md` the link page). A quiet `Use Kairos?` line above the grid opens a sheet that says what is shared. It signs a visitor in on the link page itself, by a mailed code or by Google, which comes back to the same link, and shares on one confirm. On return, the line offers Stop sharing. It does not use `AuthProvider`, which lands on Settings; it uses the same Supabase client (`src/availability-sign-in.ts`). The redirect is added (2026-10-09). **Left: #525's live check** (the issue's).
 2. **#365, publishing: done** (closed 2026-10-05; `DESIGN.md` "Publishing"). The live check
    passed end to end on Railway: Google moved the republished sessions without duplicates, and
    the withdrawn link answers 404. **#503 is merged** (Dev B): `GET /v1/published-schedules`
@@ -184,15 +184,16 @@ Tasks tab is unseen on a device.
 **Platform (Dev B)**
 
 1. **#457, availability links, and #458, sharing free/busy: merged and live** (ADR-025,
-   ADR-026; `0018`, `0019` applied 2026-10-06). Run both issues' manual checks on
-   Railway (#457: make a link, answer it from a private window, list it as the owner, change it,
+   ADR-026; `0018`, `0019` applied 2026-10-06). **Their manual checks on Railway are the
+   owner's** (reassigned 2026-10-09: the owner has Railway access) (#457: make a link, answer it from a private window, list it as the owner, change it,
    shorten an expiry and see it go; #458: user B shares through A's link, B's Tuesday 10:00
    event shows as busy and nothing else, B revokes). Responses are read by the owner;
    turning them into `Participant.busy` is core's `aggregateAvailability`, called by #469.
 2. **#537's `task_group` is live** (`0020`, ADR-028, applied by the owner 2026-10-08; the
    client shipped in #556). **#469's draft, re-solvable jobs are live** (`0021`, ADR-029,
-   applied 2026-10-09). **#571, avoid-times on an answer** (proposed by Dev A for #383; an
-   optional `avoid` bitmap, migration `0022`, the API's validation; needs B's and C's sign-off).
+   applied 2026-10-09). **#571, avoid-times on an answer: signed by all three** (2026-10-09;
+   for #383): build the optional `avoid` bitmap, migration `0022` (the owner applies it) and the
+   API's validation.
    #525's redirect, the `web` domain's `/availability/*`, is in Supabase's allowed URLs (added by
    the owner, 2026-10-09).
 3. **#459** (invitation
@@ -272,8 +273,6 @@ Tasks tab is unseen on a device.
 
 ## Open decisions needing all three
 
-- **#571: an availability answer's avoid-times** (an optional `avoid` bitmap, `0022`). Dev A
-  has signed. Dev B and Dev C to sign on the issue; it unblocks #383.
 - **⚠️ Enforce the frozen-surface rule or drop it.** Merges have skipped the all-three check
   (`0002`, #17, #63, #70; **#446 merged without Dev B's sign-off**, owner's call, recorded on PR
   #450). Two fixes, both undone: **branch protection** on `packages/contracts` and
