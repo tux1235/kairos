@@ -138,10 +138,10 @@ describe('paging', () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
     switchTo('Day');
 
-    expect(shownDayKeys()).toEqual([WEEK_START]);
+    expect(shownDayKeys()).toEqual([TODAY]);
 
     page('Next');
-    expect(shownDayKeys()).toEqual(['2026-09-08']);
+    expect(shownDayKeys()).toEqual(['2026-09-11']);
   });
 
   it('moves the month view by a whole month, not by days', async () => {
@@ -220,10 +220,19 @@ describe('switching views', () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
     switchTo('Day');
     page('Next');
-    expect(shownDayKeys()).toEqual(['2026-09-08']);
+    expect(shownDayKeys()).toEqual(['2026-09-11']);
 
     switchTo('Week');
     expect(shownDayKeys()[0]).toBe(WEEK_START);
+  });
+
+  it('opens the day view on today from a week that shows it (owner, 2026-10-09)', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    expect(shownDayKeys()[0]).toBe(WEEK_START);
+
+    switchTo('Day');
+
+    expect(shownDayKeys()).toEqual([TODAY]);
   });
 
   it('keeps the day the week was left on when the day view is entered', async () => {
@@ -397,7 +406,7 @@ describe('the 3-day view (FR-4)', () => {
     switchTo('3 days');
 
     // It starts on the day the board was left on, not on a Monday or on a third of a month.
-    expect(shownDayKeys()).toEqual(['2026-09-08', '2026-09-09', '2026-09-10']);
+    expect(shownDayKeys()).toEqual(['2026-09-11', '2026-09-12', '2026-09-13']);
   });
 
   it('pages by three days', async () => {
