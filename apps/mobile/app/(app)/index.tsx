@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { router } from 'expo-router';
-import { Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { instantToZoned } from '@kairos/core';
 import {
@@ -146,6 +146,7 @@ export default function CalendarScreen() {
   // board title sits under the Dynamic Island on iOS and the status bar on Android. A browser
   // capture cannot show it, which is exactly why it has to be reasoned about rather than seen.
   const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
   const homeTimeZone = useHomeTimeZone();
   const today = useMemo(() => instantToZoned(Date.now(), homeTimeZone), [homeTimeZone]);
   const todayKey = dayKey(today.year, today.month, today.day);
@@ -421,6 +422,27 @@ export default function CalendarScreen() {
     </>
   );
 
+  // The pager's arrows: on the month, the agenda and the year always, and on the day views where
+  // the pointer is a mouse, which can't swipe (#563), in a window wide enough that they don't cut
+  // the weekday. A narrower one pages with the arrow keys.
+  const dayArrows = finePointer() && width >= ARROWS_MIN_WIDTH;
+  const arrows = (
+    <>
+      <Button
+        label={pagerLabel(view, -1)}
+        icon="previous"
+        variant="quiet"
+        onPress={() => setAnchorKey(step(-1))}
+      />
+      <Button
+        label={pagerLabel(view, 1)}
+        icon="next"
+        variant="quiet"
+        onPress={() => setAnchorKey(step(1))}
+      />
+    </>
+  );
+
   return (
     <View style={[styles.screen, { backgroundColor: colour.background }]}>
       <View style={{ paddingTop: insets.top }}>
@@ -440,7 +462,16 @@ export default function CalendarScreen() {
             onToday={showingToday ? undefined : goToday}
             onStep={(direction) => setAnchorKey(step(direction))}
             unit={PAGER_UNITS[view]}
-            actions={tools}
+            actions={
+              dayArrows ? (
+                <>
+                  {tools}
+                  {arrows}
+                </>
+              ) : (
+                tools
+              )
+            }
           />
         ) : (
           <Masthead
@@ -454,18 +485,7 @@ export default function CalendarScreen() {
             actions={
               <>
                 {tools}
-                <Button
-                  label={pagerLabel(view, -1)}
-                  icon="previous"
-                  variant="quiet"
-                  onPress={() => setAnchorKey(step(-1))}
-                />
-                <Button
-                  label={pagerLabel(view, 1)}
-                  icon="next"
-                  variant="quiet"
-                  onPress={() => setAnchorKey(step(1))}
-                />
+                {arrows}
               </>
             }
           />
@@ -859,6 +879,21 @@ export default function CalendarScreen() {
     if (view === 'month' || view === 'agenda') return addMonths(anchorKey, direction);
     return addDays(anchorKey, direction * dayCount);
   }
+}
+
+/**
+ * Whether the pointer is a mouse or a trackpad: the web on a computer, where the board can't be
+ * swiped (#563). A phone, and a phone's browser, page by swiping.
+ */
+const ARROWS_MIN_WIDTH = 600;
+
+function finePointer(): boolean {
+  return (
+    Platform.OS === 'web' &&
+    typeof window !== 'undefined' &&
+    typeof window.matchMedia === 'function' &&
+    window.matchMedia('(pointer: fine)').matches
+  );
 }
 
 /**
