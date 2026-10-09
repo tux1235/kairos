@@ -834,6 +834,16 @@ title at 390.
 plate. Free time is bare paper. The head is closed by a 2dp key rule. A shared availability link
 shows busy and free only, never titles.
 
+**Sharing a calendar instead** (#525, the link page). Under the intro and above the grid sits one
+line: `Use Kairos?` in muted ink, with a quiet `Share your calendar`. Once the calendar is shared,
+the line reads `You’re sharing your calendar with this.` with a quiet `Stop sharing`. The grid
+stays below either way. **ShareCalendarSheet** (`availability/ShareCalendarSheet.tsx`) opens with
+the consent sentence (busy times over the dates, every calendar except subscribed ones, never what,
+where, notes or calendar names). Signed out, it then offers SignInSheet's construction: Email,
+`Email me a code`, the code slots, and `Continue with Google` quiet under a hairline, with a muted
+caption that it's for people who already use Kairos. Signed in, it says who in muted ink, and the
+footer's primary is `Share busy times`.
+
 ### The tab bar
 
 Four tabs closed by a 2dp key rule on top. The labels are 11.5/700, sentence case, all sized

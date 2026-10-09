@@ -6,6 +6,7 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
   AvailabilityGrid,
   Button,
+  ShareCalendarSheet,
   Text,
   TextField,
   Grain,
@@ -18,7 +19,25 @@ import {
   type AvailabilityLink,
   type WeekStart,
 } from '@kairos/ui';
-import { fetchLink, fetchSavedResponse, sendResponse } from '../../src/availability-link';
+import {
+  fetchLink,
+  fetchSavedResponse,
+  readSharing,
+  sendResponse,
+  shareCalendar,
+  stopSharing,
+  type SharingResult,
+} from '../../src/availability-link';
+import {
+  canSignIn,
+  emailSignInHere,
+  finishSignIn,
+  forgetSession,
+  linkSession,
+  signInWithGoogleHere,
+  verifyCodeHere,
+  type LinkSession,
+} from '../../src/availability-sign-in';
 import { SettingsPage } from '../../src/settings-page';
 
 /**
@@ -33,6 +52,14 @@ import { SettingsPage } from '../../src/settings-page';
  * It stands in the Settings frame, as the Schedule tab does: the job's name as the title over
  * the 2dp rule, the grid scrolling, and the name and Send pinned in the strip under it, so the
  * one action is never behind the grid.
+ *
+ * **A Kairos user can share their calendar instead (#525; owner, through Impeccable `shape`,
+ * 2026-10-09).** Under the intro, above the grid, a quiet `Use Kairos?` line opens
+ * `ShareCalendarSheet`: what is shared, then a sign-in on the sheet (a mailed code, or Google,
+ * which leaves and comes back to this link), then one confirm. Once shared, the line says so and
+ * offers Stop sharing. The grid stays the first path and works exactly as before, signed in or not.
+ * Only the bearer is needed: the server computes the busy time (#458), so nothing of the app's
+ * shell starts here (`src/availability-sign-in.ts`).
  */
 export default function AvailabilityRoute() {
   return (
@@ -51,6 +78,14 @@ export default function AvailabilityRoute() {
       </ThemeProvider>
     </SafeAreaProvider>
   );
+}
+
+/** Why a share, a read of it or a stop didn't go through, for the sheet or the line. */
+const SHARING_FAILED = "Kairos can't be reached right now. Try again.";
+
+/** Supabase's refusal to mail a code to an address with no account. */
+function noAccount(message: string): boolean {
+  return /signups? not allowed|user not found/i.test(message);
 }
 
 type Phase =
@@ -88,6 +123,16 @@ export function AvailabilityPage() {
   const [nameMissing, setNameMissing] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendFailed, setSendFailed] = useState(false);
+  // Sharing one's calendar instead (#525).
+  const [session, setSession] = useState<LinkSession | null>(null);
+  const [sharing, setSharing] = useState<boolean | null>(null);
+  const [asking, setAsking] = useState(false);
+  const [email, setEmail] = useState('');
+  const [code, setCode] = useState('');
+  const [codeSent, setCodeSent] = useState(false);
+  const [working, setWorking] = useState(false);
+  const [shareError, setShareError] = useState<string | null>(null);
+  const [lineError, setLineError] = useState<string | null>(null);
 
   const viewer = useMemo(() => {
     const options = Intl.DateTimeFormat().resolvedOptions();
@@ -121,11 +166,40 @@ export function AvailabilityPage() {
         setBusy(decodeSlots(saved.slots, slotCount));
       }
       setPhase({ kind: 'ready', link: found.link, editing: saved !== null });
+      if (!canSignIn()) return;
+      // Back from Google: the code is spent here, and the sheet opens again on the confirm.
+      const finished = await finishSignIn();
+      if (!live) return;
+      if (finished.kind !== 'none') {
+        setShareError(finished.kind === 'refused' ? finished.message : null);
+        setAsking(true);
+      }
+      const current = await linkSession();
+      if (!live) return;
+      setSession(current);
+      if (current !== null) settle(await readSharing(token, current.accessToken));
     })();
     return () => {
       live = false;
     };
+    // `settle` only sets state.
   }, [token]);
+
+  /** What the server said about sharing, put on the page. */
+  function settle(result: SharingResult, failed: (sentence: string) => void = setLineError) {
+    if (result.ok) {
+      setSharing(result.sharing);
+      return true;
+    }
+    if (result.reason === 'closed') setPhase({ kind: 'closed' });
+    else if (result.reason === 'signed-out') {
+      void forgetSession();
+      setSession(null);
+      setSharing(null);
+      failed('Your sign-in has expired. Sign in again to share.');
+    } else failed(SHARING_FAILED);
+    return false;
+  }
 
   if (phase.kind === 'loading' || phase.kind === 'closed' || phase.kind === 'unavailable') {
     const message = {
@@ -184,6 +258,63 @@ export function AvailabilityPage() {
     );
   }
 
+  const share = async () => {
+    if (session === null) return;
+    setWorking(true);
+    setShareError(null);
+    const result = await shareCalendar(token, session.accessToken);
+    setWorking(false);
+    if (settle(result, setShareError)) {
+      setLineError(null);
+      setAsking(false);
+    }
+  };
+
+  const stop = async () => {
+    if (session === null) return;
+    setLineError(null);
+    settle(await stopSharing(token, session.accessToken));
+  };
+
+  const sendCode = async () => {
+    setWorking(true);
+    setShareError(null);
+    const refused = await emailSignInHere(email);
+    setWorking(false);
+    if (refused === null) setCodeSent(true);
+    else
+      setShareError(
+        noAccount(refused)
+          ? 'No Kairos account uses that address. Mark the grid instead.'
+          : refused,
+      );
+  };
+
+  const verifyCode = async () => {
+    setWorking(true);
+    setShareError(null);
+    const refused = await verifyCodeHere(email, code);
+    const current = refused === null ? await linkSession() : null;
+    setWorking(false);
+    if (current === null) {
+      setShareError(refused ?? 'That code didn’t sign you in. Send another and try again.');
+      return;
+    }
+    setSession(current);
+    setCode('');
+    setCodeSent(false);
+    settle(await readSharing(token, current.accessToken), setShareError);
+  };
+
+  const google = async () => {
+    setWorking(true);
+    setShareError(null);
+    // On its way, the page leaves for Google; only a refusal comes back here.
+    const refused = await signInWithGoogleHere();
+    setWorking(false);
+    if (refused !== null) setShareError(refused);
+  };
+
   const send = async () => {
     if (name.trim() === '') {
       setNameMissing(true);
@@ -204,6 +335,24 @@ export function AvailabilityPage() {
   return (
     <SettingsPage
       title={shown.jobName}
+      sheets={
+        <ShareCalendarSheet
+          visible={asking}
+          signedInAs={session === null ? null : (session.email ?? 'your Kairos account')}
+          email={email}
+          onEmailChange={setEmail}
+          code={code}
+          onCodeChange={setCode}
+          codeSent={codeSent}
+          busy={working}
+          error={shareError}
+          onSendCode={() => void sendCode()}
+          onVerifyCode={() => void verifyCode()}
+          onGoogle={() => void google()}
+          onShare={() => void share()}
+          onDismiss={() => setAsking(false)}
+        />
+      }
       footer={
         <View style={styles.strip}>
           <View style={styles.nameRow}>
@@ -249,6 +398,31 @@ export function AvailabilityPage() {
           </Text>
         ) : null}
       </View>
+      {canSignIn() ? (
+        <View style={styles.instead} accessibilityLiveRegion="polite">
+          {sharing === true ? (
+            <View style={styles.insteadRow}>
+              <Text style={styles.insteadText}>You’re sharing your calendar with this.</Text>
+              <Button label="Stop sharing" variant="quiet" onPress={() => void stop()} />
+            </View>
+          ) : (
+            <View style={styles.insteadRow}>
+              <Text tone="muted" style={styles.insteadText}>
+                Use Kairos?
+              </Text>
+              <Button
+                label="Share your calendar"
+                variant="quiet"
+                onPress={() => {
+                  setShareError(null);
+                  setAsking(true);
+                }}
+              />
+            </View>
+          )}
+          {lineError === null ? null : <Text tone="danger">{lineError}</Text>}
+        </View>
+      ) : null}
       <AvailabilityGrid layout={layout!} busy={busy} onChange={setBusy} locale={viewer.locale} />
     </SettingsPage>
   );
@@ -257,6 +431,10 @@ export function AvailabilityPage() {
 const styles = StyleSheet.create({
   lead: { paddingVertical: spacing.md },
   intro: { paddingVertical: spacing.md, gap: spacing.xs },
+  // The second path: one quiet line, so the grid under it stays the first.
+  instead: { paddingBottom: spacing.md, gap: spacing.xs },
+  insteadRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },
+  insteadText: { flexShrink: 1 },
   sent: { paddingVertical: spacing.md, gap: spacing.sm },
   actions: { flexDirection: 'row', paddingTop: spacing.sm },
   strip: { gap: spacing.xs },

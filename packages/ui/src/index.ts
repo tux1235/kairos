@@ -102,5 +102,6 @@ export * from './schedule/PublishedFeed';
 export * from './schedule/WithdrawFeedSheet';
 export * from './schedule/AvailabilityLinkSheet';
 export * from './schedule/AnswerMatchSheet';
+export * from './availability/ShareCalendarSheet';
 export * from './availability/availability-grid';
 export * from './availability/AvailabilityGrid';
