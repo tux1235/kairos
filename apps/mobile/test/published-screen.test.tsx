@@ -131,8 +131,8 @@ describe('the Published list', () => {
     expect(screen.getByText(/^Version 3 · published /)).toBeTruthy();
     expect(screen.getByText(`${API_URL}/v1/feeds/tok-job-2.ics`)).toBeTruthy();
     expect(screen.getByText(`${API_URL}/v1/feeds/tok-job-1.ics`)).toBeTruthy();
-    // No job is being made here, so nothing says making it again starts a new feed.
-    expect(screen.queryByText(/making it again starts a new feed/)).toBeNull();
+    // No job is being made here, so nothing says making it again keeps this link.
+    expect(screen.queryByText(/making it again keeps this link/)).toBeNull();
   });
 
   it('copies one feed’s link, and says so on that feed only', async () => {

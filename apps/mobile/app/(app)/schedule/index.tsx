@@ -24,22 +24,34 @@
  * **Once Check says Feasible, the strip's one action is Make the schedule** (#364): the job is
  * queued (`POST /v1/schedule-jobs`) and its result screen, `job.tsx`, is pushed over this one.
  * Check is not offered beside it — the job has not changed, so it would say the same again.
- * Once the last job made has a live feed (#365), the strip says making it again starts a new one.
+ * A job already saved is edited and solved again in place (#469, ADR-029): the same id, so its
+ * links, answers and feed stay with it, and a live feed keeps serving until the next publish.
+ *
+ * **Availability (#469, D-2; owner, through Impeccable `shape`, 2026-10-09)** is asked for from
+ * People: one link for the whole job, made on `AvailabilityLinkSheet` and shared. Making it saves
+ * the job as a draft first (`?solve=false`); from then on every edit is saved to it (`PATCH`).
+ * Each person's row says whether they have answered. An answer is theirs when it carries their
+ * name; one that names nobody in the job is listed under it, and `AnswerMatchSheet` says whose it
+ * is. Check and Make the schedule send everyone's busy time (`schedule-availability.ts`).
  *
  * **Published** at the masthead's edge opens the list of live feeds (#542), `published.tsx`,
  * pushed over this one: the way back to a feed once the job that made it is gone from memory.
  *
- * **The draft lives in this screen's memory** until #360 gives jobs somewhere to be saved.
+ * **The tab opens on the last saved job** (#469), kept on this device with its names, since the
+ * server holds only keys (`schedule-draft-store.ts`). New job starts again from nothing.
  * **The job is read in the home time zone**: there is no zone picker in Kairos to offer.
  *
  * The logic — the request, where each conflict goes, the call — is `src/schedule-job.ts`.
  */
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScrollView } from 'react-native';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
 import {
+  AnswerMatchSheet,
+  AvailabilityLinkSheet,
   Button,
   COVER_KIND,
   CoverSheet,
@@ -63,6 +75,7 @@ import {
   withCover,
 } from '@kairos/ui';
 import type {
+  AvailabilityLinkValue,
   CivilDate,
   Cover,
   CoverItem,
@@ -75,7 +88,7 @@ import type {
   TimeOfDay,
 } from '@kairos/ui';
 import { civilAt, civilDayNumber, civilKey, instantToZoned } from '@kairos/core';
-import type { ConflictCode, Weekday } from '@kairos/contracts';
+import type { ConflictCode, SolveRequest, Weekday } from '@kairos/contracts';
 import { useAuth } from '../../../src/auth/session';
 import { useSettings } from '../../../src/calendar-settings';
 import { useHomeTimeZone } from '../../../src/home-time-zone';
@@ -92,7 +105,33 @@ import {
   type RuleDraft,
   type WizardStep,
 } from '../../../src/schedule-job';
-import { nameBookOf, submitJob } from '../../../src/schedule-result';
+import {
+  answersOf,
+  gridOf,
+  listAvailabilityLinks,
+  listAvailabilityResponses,
+  listSharedFreeBusy,
+  makeAvailabilityLink,
+  openLink,
+  readAvailability,
+  withAvailability,
+  type Answer,
+  type Availability,
+  type AvailabilityLink,
+  type Matches,
+} from '../../../src/schedule-availability';
+import {
+  clearScheduleDraft,
+  readScheduleDraft,
+  writeScheduleDraft,
+} from '../../../src/schedule-draft-store';
+import {
+  editJob,
+  nameBookOf,
+  saveDraftJob,
+  solveJob,
+  submitJob,
+} from '../../../src/schedule-result';
 import { useScheduleRun } from '../../../src/schedule-run';
 import { SettingsPage, settingsStyles } from '../../../src/settings-page';
 
@@ -117,6 +156,8 @@ type Outcome =
   /** `unsent`: Make the schedule was pressed and the job did not reach the server. */
   | { kind: 'feasible'; unsent?: boolean }
   | { kind: 'submitting' }
+  /** The solver has the saved job now (`409`), so it can't be changed or solved again yet. */
+  | { kind: 'solving' }
   /** `checked` is false for what the draft could not even send. */
   | { kind: 'marked'; marks: Mark[]; checked: boolean }
   | { kind: 'signed-out' }
@@ -346,6 +387,18 @@ function sessionReading(value: SessionSheetValue): string {
   return parts.join(' · ');
 }
 
+/** Whether someone has answered the link, in words. */
+function answerReading(key: string, availability: Availability): string {
+  if (availability.answers[key] !== undefined) return 'Answered';
+  return availability.outOfDate.has(key) ? 'Answered for other dates' : 'Not answered yet';
+}
+
+/** The same, as the row's last column says it. */
+function answerWord(key: string, availability: Availability): string {
+  if (availability.answers[key] !== undefined) return 'Answered';
+  return availability.outOfDate.has(key) ? 'Other dates' : 'Not yet';
+}
+
 function today(timeZone: string): CivilDate {
   const { year, month, day } = instantToZoned(Date.now(), timeZone);
   return { year, month, day };
@@ -356,6 +409,55 @@ function addDays(date: CivilDate, days: number): CivilDate {
   return { year, month, day };
 }
 
+function emptyJob(timeZone: string): JobState {
+  const first = today(timeZone);
+  return { firstDay: first, lastDay: addDays(first, 4), sessions: [], rooms: [], rules: RULES_OFF };
+}
+
+/** How long after the last edit a saved job is saved to the server again (#469). */
+const SAVE_AFTER_MS = 800;
+
+/** A share sheet exists on both phones, and in a browser only where it offers one. */
+const CAN_SHARE =
+  Platform.OS !== 'web' ||
+  (typeof navigator !== 'undefined' && typeof navigator.share === 'function');
+
+/** The highest number among a draft's row keys, so a restored draft's next row gets a new one. */
+function highestKey(job: JobState): number {
+  return Math.max(
+    0,
+    ...[...job.sessions, ...job.rooms].map(({ key }) => Number(key.slice(1)) || 0),
+  );
+}
+
+function minutesOf(time: TimeOfDay): number {
+  return time.hour * 60 + time.minute;
+}
+
+function shortDay(date: CivilDate): string {
+  return new Intl.DateTimeFormat(undefined, {
+    day: 'numeric',
+    month: 'short',
+    timeZone: 'UTC',
+  }).format(Date.UTC(date.year, date.month - 1, date.day));
+}
+
+/** A new link's first reading: the job's dates, and the hours its rooms open or a working day. */
+function linkValueOf(job: JobState): AvailabilityLinkValue {
+  const hours = job.rules.openingHours;
+  return {
+    name: `Availability, ${shortDay(job.firstDay)} – ${shortDay(job.lastDay)}`,
+    from:
+      hours.length === 0
+        ? { hour: 8, minute: 0 }
+        : hours.map((set) => set.from).reduce((a, b) => (minutesOf(b) < minutesOf(a) ? b : a)),
+    to:
+      hours.length === 0
+        ? { hour: 20, minute: 0 }
+        : hours.map((set) => set.to).reduce((a, b) => (minutesOf(b) > minutesOf(a) ? b : a)),
+  };
+}
+
 export default function ScheduleScreen() {
   const colour = useColour();
   const insets = useSafeAreaInsets();
@@ -364,22 +466,28 @@ export default function ScheduleScreen() {
   const { weekStartsOn } = useSettings();
   const { run, setRun } = useScheduleRun();
 
-  const [job, setJob] = useState<JobState>(() => {
-    const first = today(timeZone);
-    return {
-      firstDay: first,
-      lastDay: addDays(first, 4),
-      sessions: [],
-      rooms: [],
-      rules: RULES_OFF,
-    };
-  });
+  const [job, setJob] = useState<JobState>(() => emptyJob(timeZone));
   const [outcome, setOutcome] = useState<Outcome>({ kind: 'idle' });
   const [step, setStep] = useState<Step>('when');
   const [picking, setPicking] = useState<'first' | 'last' | null>(null);
   const [session, setSession] = useState<Editing<SessionSheetValue>>(null);
   const [room, setRoom] = useState<Editing<RoomSheetValue>>(null);
   const [covering, setCovering] = useState<CoverTarget | null>(null);
+  // The job as the server has it (#469): its id once saved, and its link and answers.
+  const [saved, setSaved] = useState<string | null>(null);
+  const [matches, setMatches] = useState<Matches>({});
+  const [links, setLinks] = useState<AvailabilityLink[]>([]);
+  const [answers, setAnswers] = useState<Answer[]>([]);
+  const [asking, setAsking] = useState<AvailabilityLinkValue | null>(null);
+  const [linkBusy, setLinkBusy] = useState(false);
+  const [linkError, setLinkError] = useState<string | null>(null);
+  /** What sharing the link last said, where there was no share sheet to say it. */
+  const [linkSaid, setLinkSaid] = useState<string | null>(null);
+  const [matching, setMatching] = useState<Answer | null>(null);
+  /** The link just made, shared once its sheet has left the screen. */
+  const shareNext = useRef<AvailabilityLink | null>(null);
+  /** An edit not yet saved to the server. */
+  const dirty = useRef(false);
 
   const nextKey = useRef(0);
   const newKey = (prefix: string) => `${prefix}${++nextKey.current}`;
@@ -413,9 +521,30 @@ export default function ScheduleScreen() {
 
   const edit = (change: (job: JobState) => JobState) => {
     version.current += 1;
+    dirty.current = true;
     setJob(change);
     setOutcome({ kind: 'idle' });
   };
+
+  // The last saved job, opened again (#469). Not over anything typed while it was being read.
+  useEffect(() => {
+    let live = true;
+    void readScheduleDraft<JobState>().then((stored) => {
+      if (!live || stored === null || version.current > 0) return;
+      nextKey.current = highestKey(stored.job);
+      setJob(stored.job);
+      setSaved(stored.jobId);
+      setMatches(stored.matches);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+
+  // A saved job is kept on this device as it changes, names and matches with it.
+  useEffect(() => {
+    if (saved !== null) void writeScheduleDraft({ jobId: saved, job, matches });
+  }, [saved, job, matches]);
 
   const marks = outcome.kind === 'marked' ? outcome.marks : [];
   const marksOn = (step: WizardStep) => marks.filter((mark) => mark.step === step);
@@ -449,17 +578,75 @@ export default function ScheduleScreen() {
     }
   };
 
+  // An edit to a saved job is saved to it too, once typing stops, so the link's page shows the
+  // job's dates as they are. A draft that can't be sent yet waits for one that can.
+  useEffect(() => {
+    if (saved === null || !dirty.current) return;
+    const timer = setTimeout(() => {
+      const built = buildSolveRequest(draft);
+      if (!built.ok) return;
+      dirty.current = false;
+      void (async () => {
+        const token = await tokenOf();
+        if (token !== null) await editJob(token, saved, built.request);
+      })();
+    }, SAVE_AFTER_MS);
+    return () => clearTimeout(timer);
+    // `tokenOf` reads the client at call time.
+  }, [draft, saved]);
+
+  // Who has answered, read again each time Check is opened: answers arrive over days.
+  useEffect(() => {
+    if (step !== 'check' || saved === null) return;
+    let live = true;
+    void (async () => {
+      const token = await tokenOf();
+      if (token === null || !live) return;
+      const [made, responses, shared] = await Promise.all([
+        listAvailabilityLinks(token, saved),
+        listAvailabilityResponses(token, saved),
+        listSharedFreeBusy(token, saved),
+      ]);
+      if (!live) return;
+      if (made.ok) setLinks(made.job);
+      if (responses.ok && shared.ok) setAnswers(answersOf(responses.job, shared.job));
+    })();
+    return () => {
+      live = false;
+    };
+    // `tokenOf` reads the client at call time.
+  }, [step, saved]);
+
+  const built = useMemo(() => buildSolveRequest(draft), [draft]);
+  const link = openLink(links, Date.now());
+  const grid = useMemo(
+    () => (link !== null && built.ok ? gridOf(built.request, link) : null),
+    [link, built],
+  );
+  const availability = useMemo(
+    () => (grid === null ? null : readAvailability(roster, answers, matches, grid)),
+    [roster, answers, matches, grid],
+  );
+  /** The request with everyone's busy time from the link, once the job has one. */
+  const withAnswers = (request: SolveRequest) =>
+    link === null || availability === null
+      ? request
+      : withAvailability(request, availability, gridOf(request, link));
+
+  /** Mark what the draft can't send, on its step and row. */
+  const markUnsendable = (problems: DraftProblem[]) =>
+    mark(
+      problems.map((problem) => ({
+        step: problem.step,
+        key: problem.key,
+        sentence: problemSentence(problem),
+      })),
+      false,
+    );
+
   const check = async () => {
-    const built = buildSolveRequest(draft);
     if (!built.ok) {
-      mark(
-        built.problems.map((problem) => ({
-          step: problem.step,
-          key: problem.key,
-          sentence: problemSentence(problem),
-        })),
-        false,
-      );
+      markUnsendable(built.problems);
       return;
     }
     const sent = version.current;
@@ -470,7 +657,7 @@ export default function ScheduleScreen() {
       setOutcome({ kind: 'signed-out' });
       return;
     }
-    const answer = await validateJob(token, built.request);
+    const answer = await validateJob(token, withAnswers(built.request));
     if (sent !== version.current) return;
     if (!answer.ok) {
       setOutcome({ kind: answer.reason });
@@ -493,10 +680,13 @@ export default function ScheduleScreen() {
     );
   };
 
-  /** Queue the checked job and open its result. The request is the one Check was answered for. */
+  /**
+   * Queue the checked job and open its result. The request is the one Check was answered for. A
+   * saved job is edited and solved again in place (#469); one never saved is saved by being made.
+   */
   const make = async () => {
-    const built = buildSolveRequest(draft);
     if (!built.ok) return;
+    const request = withAnswers(built.request);
     const sent = version.current;
     setOutcome({ kind: 'submitting' });
     const token = await tokenOf();
@@ -505,15 +695,119 @@ export default function ScheduleScreen() {
       setOutcome({ kind: 'signed-out' });
       return;
     }
-    const answer = await submitJob(token, built.request);
-    if (sent !== version.current) return;
-    if (!answer.ok) {
-      setOutcome({ kind: 'feasible', unsent: true });
-      return;
+    let jobId = saved;
+    if (jobId === null) {
+      const answer = await submitJob(token, request);
+      if (sent !== version.current) return;
+      if (!answer.ok) {
+        setOutcome({ kind: 'feasible', unsent: true });
+        return;
+      }
+      jobId = answer.job.id;
+      setSaved(jobId);
+    } else {
+      dirty.current = false;
+      const edited = await editJob(token, jobId, request);
+      const solved = edited.ok ? await solveJob(token, jobId) : edited;
+      if (sent !== version.current) return;
+      if (!solved.ok) {
+        setOutcome(
+          solved.reason === 'solving' ? { kind: 'solving' } : { kind: 'feasible', unsent: true },
+        );
+        return;
+      }
     }
-    setRun({ jobId: answer.job.id, request: built.request, names: nameBookOf(draft) });
+    setRun({ jobId, request, names: nameBookOf(draft), solve: Date.now() });
     setOutcome({ kind: 'feasible' });
     router.push('/schedule/job');
+  };
+
+  /** Hand the link out: the share sheet where there is one, the clipboard where there isn't. */
+  const shareLink = (made: AvailabilityLink) => {
+    if (made.url === null) {
+      setLinkSaid('This server has no web address for links yet.');
+      return;
+    }
+    const url = made.url;
+    if (CAN_SHARE) {
+      // iOS shares a link as a link; Android's sheet takes text only.
+      void Share.share(Platform.OS === 'ios' ? { url } : { message: url }).catch(() => {});
+      return;
+    }
+    void Clipboard.setStringAsync(url).then(() => setLinkSaid(`Link copied: ${url}`));
+  };
+
+  /** Share the job's link, or ask what a new one needs. */
+  const askForAvailability = () => {
+    setLinkSaid(null);
+    if (link !== null) {
+      shareLink(link);
+      return;
+    }
+    if (!built.ok) {
+      markUnsendable(built.problems);
+      return;
+    }
+    setLinkError(null);
+    setAsking(linkValueOf(job));
+  };
+
+  /** Save the job if it isn't yet, then make its link. */
+  const makeLink = async () => {
+    if (asking === null || !built.ok) return;
+    if (minutesOf(asking.to) <= minutesOf(asking.from)) {
+      setLinkError('The daily hours must end after they start.');
+      return;
+    }
+    setLinkBusy(true);
+    setLinkError(null);
+    const token = await tokenOf();
+    if (token === null) {
+      setLinkBusy(false);
+      setLinkError('Sign in to ask for availability.');
+      return;
+    }
+    let jobId = saved;
+    if (jobId === null) {
+      const answer = await saveDraftJob(token, built.request);
+      jobId = answer.ok ? answer.job.id : null;
+      if (jobId !== null) setSaved(jobId);
+    } else {
+      dirty.current = false;
+      // Refused while the solver has it: the link is still made, on the job as last sent.
+      await editJob(token, jobId, built.request);
+    }
+    const made =
+      jobId === null
+        ? null
+        : await makeAvailabilityLink(token, jobId, asking.name.trim() || 'Availability', {
+            start: clock(asking.from),
+            end: clock(asking.to),
+          });
+    setLinkBusy(false);
+    if (made === null || !made.ok) {
+      setLinkError('Couldn’t make the link. Nothing was sent; try again.');
+      return;
+    }
+    setLinks((it) => [made.job, ...it]);
+    shareNext.current = made.job;
+    setAsking(null);
+  };
+
+  /** Start again from nothing. The saved job stays on the server; this device lets it go. */
+  const newJob = () => {
+    void clearScheduleDraft();
+    version.current += 1;
+    dirty.current = false;
+    nextKey.current = 0;
+    setJob(emptyJob(timeZone));
+    setSaved(null);
+    setMatches({});
+    setLinks([]);
+    setAnswers([]);
+    setLinkSaid(null);
+    setOutcome({ kind: 'idle' });
+    go('when');
   };
 
   const saveSession = () => {
@@ -619,7 +913,9 @@ export default function ScheduleScreen() {
             <View style={styles.push} />
             {after !== undefined ? (
               <Button label={`Next: ${after.title}`} onPress={() => go(after.step)} />
-            ) : outcome.kind === 'feasible' || outcome.kind === 'submitting' ? (
+            ) : outcome.kind === 'feasible' ||
+              outcome.kind === 'submitting' ||
+              outcome.kind === 'solving' ? (
               <Button
                 label={outcome.kind === 'submitting' ? 'Sending…' : 'Make the schedule'}
                 disabled={outcome.kind === 'submitting'}
@@ -685,6 +981,36 @@ export default function ScheduleScreen() {
             bottomInset={insets.bottom}
             topInset={insets.top}
           />
+          <AvailabilityLinkSheet
+            visible={asking !== null}
+            value={asking ?? linkValueOf(job)}
+            onChange={(value) => setAsking((it) => (it === null ? it : value))}
+            busy={linkBusy}
+            error={linkError}
+            onMake={() => void makeLink()}
+            onDismiss={() => setAsking(null)}
+            onClosed={() => {
+              const made = shareNext.current;
+              shareNext.current = null;
+              if (made !== null) shareLink(made);
+            }}
+            bottomInset={insets.bottom}
+            topInset={insets.top}
+          />
+          <AnswerMatchSheet
+            visible={matching !== null}
+            label={matching?.label ?? ''}
+            via={matching?.slots === undefined ? 'calendar' : 'link'}
+            people={coverable.people}
+            value={matching === null ? undefined : matches[matching.key]}
+            onChoose={(person) => {
+              if (matching !== null) setMatches((it) => ({ ...it, [matching.key]: person }));
+              setMatching(null);
+            }}
+            onDismiss={() => setMatching(null)}
+            bottomInset={insets.bottom}
+            topInset={insets.top}
+          />
         </>
       }
     >
@@ -705,6 +1031,16 @@ export default function ScheduleScreen() {
               {mark.sentence}
             </Text>
           ))}
+          {saved === null ? null : (
+            <>
+              <Text variant="body" tone="muted" style={settingsStyles.note}>
+                This is your saved job, kept on this device. New job starts again from nothing.
+              </Text>
+              <View style={settingsStyles.actions}>
+                <Button label="New job" leading="plus" variant="quiet" onPress={newJob} />
+              </View>
+            </>
+          )}
         </View>
       )}
 
@@ -828,16 +1164,67 @@ export default function ScheduleScreen() {
             />
           </View>
 
+          {availability === null || availability.unmatched.length === 0 ? null : (
+            <View style={settingsStyles.group}>
+              <SectionHead
+                title="Answers to match"
+                reading={String(availability.unmatched.length)}
+                count={0}
+              />
+              <Text variant="body" tone="muted" style={styles.lead}>
+                These names aren’t anyone’s in the job. Say whose each answer is.
+              </Text>
+              <LinkList
+                label="Answers to match"
+                items={availability.unmatched.map((answer) => ({
+                  key: answer.key,
+                  label: answer.label,
+                  reading: answer.slots === undefined ? 'Shared calendar' : 'Which person?',
+                  onPress: () => setMatching(answer),
+                }))}
+              />
+            </View>
+          )}
+
           <View style={settingsStyles.group}>
             <SectionHead
               title="People"
               reading={
-                roster.length > 0
-                  ? `${plural(roster.length, 'person', 'people')} across ${plural(job.sessions.length, 'session', 'sessions')}`
-                  : undefined
+                roster.length === 0
+                  ? undefined
+                  : availability !== null
+                    ? `${Object.keys(availability.answers).length} of ${roster.length} answered`
+                    : `${plural(roster.length, 'person', 'people')} across ${plural(job.sessions.length, 'session', 'sessions')}`
               }
               count={marksOn('people').length}
             />
+            {roster.length === 0 ? null : (
+              <View style={styles.ask}>
+                <Button
+                  label={
+                    link !== null
+                      ? 'Share availability link'
+                      : links.length > 0
+                        ? 'Make a new availability link'
+                        : 'Ask for availability'
+                  }
+                  leading={link !== null ? 'export' : undefined}
+                  variant="quiet"
+                  onPress={askForAvailability}
+                />
+              </View>
+            )}
+            <View accessibilityLiveRegion="polite">
+              {link === null && links.length > 0 ? (
+                <Text variant="body" tone="muted" style={styles.lead}>
+                  The link has closed, and its answers with it. A new link asks everyone again.
+                </Text>
+              ) : linkSaid !== null ? (
+                <Text variant="body" tone="muted" selectable style={styles.lead}>
+                  {linkSaid}
+                </Text>
+              ) : null}
+            </View>
             {roster.length === 0 ? (
               <Text variant="body" tone="muted" style={styles.lead}>
                 Everyone named in a session is listed here, once.
@@ -852,6 +1239,7 @@ export default function ScheduleScreen() {
                     accessibilityLabel={[
                       person.name,
                       plural(person.sessions, 'session', 'sessions'),
+                      availability === null ? undefined : answerReading(person.key, availability),
                       problem,
                     ]
                       .filter(Boolean)
@@ -871,6 +1259,17 @@ export default function ScheduleScreen() {
                       <Text variant="body" tone="muted" numeric>
                         {plural(person.sessions, 'session', 'sessions')}
                       </Text>
+                      {availability === null ? null : (
+                        <Text
+                          variant="body"
+                          tone={
+                            availability.answers[person.key] === undefined ? 'muted' : 'default'
+                          }
+                          style={styles.answer}
+                        >
+                          {answerWord(person.key, availability)}
+                        </Text>
+                      )}
                     </View>
                     {problem === undefined ? null : (
                       <Text variant="body" tone="danger">
@@ -1004,7 +1403,7 @@ function answer(
           }
         : {
             sentence: published
-              ? 'Feasible. Making it again starts a new feed and link.'
+              ? 'Feasible. Subscribers keep the published schedule until you publish the new one.'
               : 'Feasible: every session fits between the first and last day.',
             failed: false,
           };
@@ -1028,6 +1427,11 @@ function answer(
         failed: true,
       };
     }
+    case 'solving':
+      return {
+        sentence: 'The solver has this job now. Make it again once it finishes.',
+        failed: false,
+      };
     case 'signed-out':
       return { sentence: 'Sign in to check a job.', failed: false };
     case 'unconfigured':
@@ -1060,6 +1464,10 @@ const styles = StyleSheet.create({
   person: { paddingVertical: spacing.sm, gap: spacing.xs },
   personLine: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.sm },
   personName: { flex: 1 },
+  // A fixed column, so the answers read down the roster as one.
+  answer: { minWidth: 72, textAlign: 'right' },
+  // Above the roster, which may run to 200 rows.
+  ask: { flexDirection: 'row', paddingBottom: spacing.sm },
   // The sentence over the row, so Back, the sentence and Check never share a phone's width.
   foot: { gap: spacing.xs },
   strip: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },

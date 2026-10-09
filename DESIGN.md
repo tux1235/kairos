@@ -815,6 +815,21 @@ is a settings group under its name, set at 21dp heavy like the result's section 
 are no version pills and no caption (`note={null}`), because the job isn't being made there.
 Withdrawing takes the feed off the list.
 
+**Collecting availability** (#469). Check's People section asks for it with a quiet button
+under its head and above the roster. It reads `Ask for availability` with no link yet,
+`Share availability link` (with the export key) once there is one, and `Make a new availability
+link` after the link closes. The head's reading becomes `2 of 5 answered`. Each person stays one
+hairline row, with a last column, at least 72dp wide and set right, reading `Answered` in ink or
+`Not yet` (or `Other dates`) muted. Answers whose name is nobody's in the job are a LinkList
+group, **Answers to match**, above People, each row reading `Which person?`.
+**AvailabilityLinkSheet** has a lead saying the link is for everyone and its hours bound the job,
+then Link name and Daily from and to as Disclosures that open time wheels on the docked plane, a
+muted caption, and Cancel with `Make the link`. **AnswerMatchSheet** is CoverSheet's construction
+as a single choice: `Nobody in this job` as the zero under the rod, then each person with their
+session count, and a filter past eight. New job is a quiet button on When, under a muted line
+saying the job is kept on this device. It is not in the masthead, where two pills broke the
+title at 390.
+
 **AvailabilityGrid** (`availability/AvailabilityGrid.tsx`). Busy time is a solid `borderStrong`
 plate. Free time is bare paper. The head is closed by a 2dp key rule. A shared availability link
 shows busy and free only, never titles.

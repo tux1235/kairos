@@ -12,6 +12,9 @@
  * everything happen (the timetable, List or Week). The solver's own sentences are shown only
  * where it refused or gave up, as what it said, under ours.
  *
+ * **Making it again solves the same job again** (#469, ADR-029): its next revision, under the same
+ * id, so a feed published from an earlier solve keeps serving until this one's is published.
+ *
  * **One solution is the normal case** (the solver returns rank 1 only). Several are switched by a
  * `Segmented` of ranks and compared under it by `RankComparison` (#434): how long each runs and one
  * figure per Try-to rule, under each rank's cell.
@@ -57,10 +60,11 @@ import {
   liveVersion,
   publishJob,
   publishedAtLabel,
+  publishedFromThisSolve,
   readJob,
+  solveJob,
   spanOf,
   spanReading,
-  submitJob,
   timetableOf,
   whoLabel,
   withdrawFeed,
@@ -126,6 +130,7 @@ export default function ScheduleJobScreen() {
   // Follow the job until it ends. A read that fails is tried again on the next beat: the job
   // is on the server, and nothing here is lost by waiting for it.
   const jobId = run?.jobId;
+  const solve = run?.solve;
   useEffect(() => {
     if (jobId === undefined) return;
     let live = true;
@@ -157,8 +162,8 @@ export default function ScheduleJobScreen() {
       live = false;
       clearTimeout(timer);
     };
-    // `tokenOf` reads the client at call time; following starts again only for a new job.
-  }, [jobId]);
+    // `tokenOf` reads the client at call time; following starts again only for a new solve.
+  }, [jobId, solve]);
 
   // What the job has published, read once it has a schedule to publish. A job just made has
   // published nothing, but one reached again may have.
@@ -228,17 +233,18 @@ export default function ScheduleJobScreen() {
     if (run === null) return;
     setSending(true);
     const token = await tokenOf();
-    const answer = token === null ? null : await submitJob(token, run.request);
+    const answer = token === null ? null : await solveJob(token, run.jobId);
     setSending(false);
     if (answer === null) {
       setReach('signed-out');
       return;
     }
-    if (!answer.ok) {
+    // Refused because the solver has it already: following it again shows that solve.
+    if (!answer.ok && answer.reason !== 'solving') {
       setReach(answer.reason);
       return;
     }
-    setRun({ ...run, jobId: answer.job.id });
+    setRun({ ...run, solve: Date.now() });
   };
 
   const solution = job?.solutions.find((it) => it.rank === rank) ?? job?.solutions[0];
@@ -277,6 +283,10 @@ export default function ScheduleJobScreen() {
   const single = (job?.solutions.length ?? 0) < 2;
   const live = Array.isArray(versions) ? liveVersion(versions) : null;
   const link = live === null ? null : feedUrl(live);
+  // The rank subscribers have, if it was published from this solve; one from an earlier solve is
+  // another schedule, whatever its rank (#469).
+  const liveRank =
+    live !== null && job !== null && publishedFromThisSolve(live, job) ? live.rank : null;
   // The form says making the job again starts a new feed, so it is told whether this one has one.
   const isLive = live !== null;
   useEffect(() => {
@@ -291,7 +301,7 @@ export default function ScheduleJobScreen() {
     reading !== null &&
     !reading.unweighed &&
     versions !== 'loading' &&
-    live?.rank !== solution.rank;
+    liveRank !== solution.rank;
   const footer =
     status === 'failed' || reading?.unweighed ? (
       <Button
@@ -367,7 +377,8 @@ export default function ScheduleJobScreen() {
           <PublishSheet
             visible={publishing}
             rank={single ? null : (solution?.rank ?? null)}
-            replacing={live?.rank ?? null}
+            // 0: what subscribers have is from an earlier solve, so no rank here is theirs.
+            replacing={live === null ? null : (liveRank ?? 0)}
             name={calendarName}
             onChangeName={setCalendarName}
             busy={busy}

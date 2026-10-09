@@ -8,12 +8,16 @@ import {
   feedUrl,
   lengthLabel,
   listLiveFeeds,
+  editJob,
   listPublished,
   liveVersion,
   nameBookOf,
   publishJob,
   publishedAtLabel,
+  publishedFromThisSolve,
   readJob,
+  saveDraftJob,
+  solveJob,
   withdrawFeed,
   spanOf,
   spanReading,
@@ -736,5 +740,90 @@ describe('publishing (#365)', () => {
 
   it('says when a version was published on a 24-hour clock', () => {
     expect(publishedAtLabel('2026-10-05T12:05:00Z', 'en-GB')).toMatch(/Mon.*5 Oct.*\d{2}:05/);
+  });
+});
+
+describe('a job saved, edited and solved again in place (#469)', () => {
+  const API_URL = 'http://api.test';
+  const DRAFT_JOB: ScheduleJob = {
+    id: 'job-1',
+    status: 'draft',
+    revision: 1,
+    progress: 0,
+    solver_version: null,
+    error: null,
+    created_at: '2026-10-09T10:00:00Z',
+    started_at: null,
+    finished_at: null,
+  };
+
+  function stubApi(status: number, body?: unknown) {
+    const fetchMock = vi.fn(
+      async (_url: string, _init?: RequestInit) =>
+        new Response(body === undefined ? null : JSON.stringify(body), {
+          status,
+          headers: { 'content-type': 'application/json' },
+        }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    return fetchMock;
+  }
+
+  beforeEach(() => {
+    process.env.EXPO_PUBLIC_API_URL = API_URL;
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    delete process.env.EXPO_PUBLIC_API_URL;
+  });
+
+  it('saves a draft without solving it', async () => {
+    const fetchMock = stubApi(201, { data: DRAFT_JOB });
+    const sent = request();
+    expect(await saveDraftJob('token-1', sent)).toEqual({ ok: true, job: DRAFT_JOB });
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe(`${API_URL}/v1/schedule-jobs?solve=false`);
+    expect(init?.method).toBe('POST');
+    expect(JSON.parse(init?.body as string)).toEqual(sent);
+  });
+
+  it('replaces the request whole', async () => {
+    const fetchMock = stubApi(200, { data: DRAFT_JOB });
+    const sent = request();
+    expect(await editJob('token-1', 'job-1', sent)).toEqual({ ok: true, job: DRAFT_JOB });
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe(`${API_URL}/v1/schedule-jobs/job-1`);
+    expect(init?.method).toBe('PATCH');
+    expect(JSON.parse(init?.body as string)).toEqual({ spec: sent });
+  });
+
+  it('solves the same job again', async () => {
+    const queued = { ...DRAFT_JOB, status: 'queued', revision: 2 };
+    const fetchMock = stubApi(202, { data: queued });
+    expect(await solveJob('token-1', 'job-1')).toEqual({ ok: true, job: queued });
+    const [url, init] = fetchMock.mock.calls[0]!;
+    expect(url).toBe(`${API_URL}/v1/schedule-jobs/job-1/solve`);
+    expect(init?.method).toBe('POST');
+  });
+
+  it('says the solver has it, apart from other refusals', async () => {
+    stubApi(409);
+    expect(await solveJob('token-1', 'job-1')).toEqual({ ok: false, reason: 'solving' });
+    expect(await editJob('token-1', 'job-1', request())).toEqual({ ok: false, reason: 'solving' });
+    stubApi(502);
+    expect(await solveJob('token-1', 'job-1')).toEqual({ ok: false, reason: 'unavailable' });
+  });
+});
+
+describe('publishedFromThisSolve (#469)', () => {
+  const version = { published_at: '2026-10-09T12:00:00Z' } as PublishedSchedule;
+
+  it('is a version published after the solve finished', () => {
+    expect(publishedFromThisSolve(version, { finished_at: '2026-10-09T11:00:00Z' })).toBe(true);
+  });
+
+  it('is not one published from an earlier solve', () => {
+    expect(publishedFromThisSolve(version, { finished_at: '2026-10-09T13:00:00Z' })).toBe(false);
   });
 });
