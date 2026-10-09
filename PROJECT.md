@@ -73,12 +73,10 @@ offered); when Settings offers **Reconnect**, use it, never disconnect, which de
 mirrored calendars.
 `KAIROS_OAUTH_REDIRECT_ALLOWLIST` must include `kairos://`.
 
-**Builds.** **At `826c731`** (the finished #507 redesign): iOS **build 20** (EAS `b9468ba4`,
-production, submitted to TestFlight) and Android dev build **`b7cc5ce5`**, both built 2026-10-06
-and **not yet installed**. They carry `react-native-svg` and `expo-clipboard`; every older build
-(iOS 19 `6b630566`, Android `96b0b75c`, the phone's `49d11fd3`) crashes on `main`.
-**#548 adds two native modules** (`expo-background-task`, `expo-task-manager`), so builds 20
-and `b7cc5ce5` crash on `main` too. The device pass needs new builds of both.
+**Builds.** **At `000b0b1`** (#548, built 2026-10-09): iOS **build 21** (EAS `790316c2`,
+production) and Android dev build **`656bf8ea`**; the device pass runs on them (owner,
+2026-10-10). They carry #548's native modules (`expo-background-task`, `expo-task-manager`), so
+every older build (iOS 20 `b9468ba4`, Android `b7cc5ce5` and before) crashes on `main`.
 `ITSAppUsesNonExemptEncryption: false` skips TestFlight's compliance step.
 
 ---
@@ -147,8 +145,7 @@ Tasks tab is unseen on a device.
    wraps past its smallest size, 2026-10-07). Then **#469**,
    collecting responses in the Schedule tab: `GET …/availability-responses` and, from Kairos
    users who share instead (#458, merged), `GET …/free-busy`'s intervals; offering a signed-in
-   user "share my calendar instead" is **#525** (built 2026-10-09; it needs sign-in on the `web` domain,
-   whose Supabase redirect URL is decided: the `web` domain's link route, owner 2026-10-07). #383 (preferred times) follows from the same
+   user "share my calendar instead" is **#525** (done 2026-10-09). #383 (preferred times) follows from the same
    responses, and **#489 is built** (optional people and who can't come: a second paste per session,
    `Assignment.absent` on the result; no objective picker, per ADR-027 §4).
    **#469's platform side is live** (ADR-029, `0021`, signed by all three 2026-10-08):
@@ -162,7 +159,7 @@ Tasks tab is unseen on a device.
    the coordinator picks whose it is. Check and Make the schedule send everyone's busy time.
    Making a saved job again solves it in place, and a live feed keeps serving until the next
    publish. **Left: #469's manual check, in the next device pass** (owner, 2026-10-09: a 3-person
-   job, one person busy all Monday from a private window, then nothing on Monday for them). **#383 waits on #571** (owner, 2026-10-09: avoid-times come from people through the link, which needs an `avoid` bitmap on an answer; signed by all three 2026-10-09, Dev B to build). **#525 is built** (2026-10-09, shaped through Impeccable with the owner; `DESIGN.md` the link page). A quiet `Use Kairos?` line above the grid opens a sheet that says what is shared. It signs a visitor in on the link page itself, by a mailed code or by Google, which comes back to the same link, and shares on one confirm. On return, the line offers Stop sharing. It does not use `AuthProvider`, which lands on Settings; it uses the same Supabase client (`src/availability-sign-in.ts`). The redirect is added (2026-10-09). **Left: #525's live check** (the issue's).
+   job, one person busy all Monday from a private window, then nothing on Monday for them). **#383 waits on #571** (owner, 2026-10-09: avoid-times come from people through the link, which needs an `avoid` bitmap on an answer; signed by all three 2026-10-09, Dev B to build). **#525 is done** (closed 2026-10-09, live check passed on the `web` service; `DESIGN.md` the link page). A quiet `Use Kairos?` line above the grid signs a visitor in on the link page itself, by a mailed code or by Google, shares on one confirm, and offers Stop sharing on return. It uses the Supabase client, not `AuthProvider`, which lands on Settings (`src/availability-sign-in.ts`).
 2. **#365, publishing: done** (closed 2026-10-05; `DESIGN.md` "Publishing"). The live check
    passed end to end on Railway: Google moved the republished sessions without duplicates, and
    the withdrawn link answers 404. **#503 is merged** (Dev B): `GET /v1/published-schedules`
@@ -185,7 +182,7 @@ Tasks tab is unseen on a device.
    found all-day events taking whole days (fixed), the editor's Cancel and Save under a tall
    status bar (#551, fixed: a tall sheet now stops short of it) and a sentence not read again in the next new event (#552, fixed). **#561 fixed** (owner, 2026-10-09): on iOS the editor drew no day (a slim reading's `flexBasis: 'auto'` over `flex: 1` is a zero basis on native); it is drawn now, with a chevron, as it opens the date wheel. Check it on the next builds. **#563 fixed** (owner, web): the day views carry the pager's arrows where the pointer is a mouse and the window is 600 wide or more, and Month's controls sit beside its name where they fit. **#565, #567 done** (owner): Day and 3 days open on today from a board that shows it. #549 asks Dev C about core's travel
    rule across days.
-4. **iOS build 20 is out** (see Builds): on it, #507's device pass and #470's, #491's and #497's
+4. **iOS build 21 and Android `656bf8ea` are built** (see Builds): on them, #507's device pass and #470's, #491's and #497's
    iPhone checks (above), and #365 on a phone.
 
 **Platform (Dev B)**
@@ -201,8 +198,6 @@ Tasks tab is unseen on a device.
    applied 2026-10-09). **#571, avoid-times on an answer: signed by all three** (2026-10-09;
    for #383): build the optional `avoid` bitmap, migration `0022` (the owner applies it) and the
    API's validation.
-   #525's redirect, the `web` domain's `/availability/*`, is in Supabase's allowed URLs (added by
-   the owner, 2026-10-09).
 3. **#459** (invitation
    emails; picks the email provider), #460 (notifying subscribers; decide "subscriber") and
    **#486** (replying to an invitation; the radar's invitee fixes wait on it). Dev B agreed
