@@ -142,3 +142,52 @@ async function writeRespondentToken(token: string, respondentToken: string): Pro
     // Refused storage: the answer is sent, it just can't be changed from this browser later.
   }
 }
+
+/**
+ * A signed-in Kairos user's other way to answer (#525, #458): their calendars' busy time over
+ * the job's dates, shared with its owner. These calls carry the user's bearer; the link's token
+ * still names the job.
+ */
+export type SharingResult =
+  | { ok: true; sharing: boolean }
+  /** The link has closed (410), or there is no such link. */
+  | { ok: false; reason: 'closed' }
+  /** The session was refused (401): sign in again. */
+  | { ok: false; reason: 'signed-out' }
+  | { ok: false; reason: 'unavailable' };
+
+async function freeBusy(
+  token: string,
+  bearer: string,
+  method: 'GET' | 'PUT' | 'DELETE',
+): Promise<SharingResult> {
+  if (apiUrl() === undefined) return { ok: false, reason: 'unavailable' };
+  try {
+    const response = await fetch(url(`/v1/availability/${encodeURIComponent(token)}/free-busy`), {
+      method,
+      headers: { Authorization: `Bearer ${bearer}` },
+    });
+    if (response.status === 401) return { ok: false, reason: 'signed-out' };
+    if (response.status === 404 || response.status === 410) return { ok: false, reason: 'closed' };
+    if (!response.ok) return { ok: false, reason: 'unavailable' };
+    if (method === 'DELETE') return { ok: true, sharing: false };
+    const { data } = (await response.json()) as { data: { shared_at: string | null } };
+    return { ok: true, sharing: data.shared_at !== null };
+  } catch {
+    return { ok: false, reason: 'unavailable' };
+  }
+}
+
+/** Whether this user shares their calendar with the job behind the link. */
+export function readSharing(token: string, bearer: string): Promise<SharingResult> {
+  return freeBusy(token, bearer, 'GET');
+}
+
+export function shareCalendar(token: string, bearer: string): Promise<SharingResult> {
+  return freeBusy(token, bearer, 'PUT');
+}
+
+/** Stops sharing; a user who wasn't sharing gets the same answer. */
+export function stopSharing(token: string, bearer: string): Promise<SharingResult> {
+  return freeBusy(token, bearer, 'DELETE');
+}

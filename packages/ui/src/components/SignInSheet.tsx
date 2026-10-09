@@ -13,7 +13,8 @@ import { useColour } from '../theme';
 import { spacing } from '../tokens';
 
 /** Digits in the code this project's Supabase mails. A project setting, mirrored here. */
-const CODE_LENGTH = 8;
+export const SIGN_IN_CODE_LENGTH = 8;
+const CODE_LENGTH = SIGN_IN_CODE_LENGTH;
 
 /** What the reader is doing: getting into an account, or making one. Google is on both. */
 export type SignInRoute = 'signin' | 'create';

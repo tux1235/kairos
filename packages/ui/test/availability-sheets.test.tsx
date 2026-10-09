@@ -1,13 +1,15 @@
 // @vitest-environment jsdom
 /**
  * The coordinator's side of an availability link (#469, D-2): making the job's one link, and
- * saying whose an answer is when its name is nobody's in the job.
+ * saying whose an answer is when its name is nobody's in the job. And a respondent's other way
+ * to answer it (#525): sharing their calendar.
  */
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderBoard } from './board';
 import { AnswerMatchSheet } from '../src/schedule/AnswerMatchSheet';
 import { AvailabilityLinkSheet } from '../src/schedule/AvailabilityLinkSheet';
+import { ShareCalendarSheet } from '../src/availability/ShareCalendarSheet';
 
 afterEach(cleanup);
 
@@ -121,5 +123,67 @@ describe('AnswerMatchSheet', () => {
     expect(
       screen.getByText('Cleo shared their calendars. Which person in the job is it?'),
     ).toBeTruthy();
+  });
+});
+
+function openShare(overrides: Record<string, unknown> = {}) {
+  const props = {
+    visible: true,
+    signedInAs: null,
+    email: '',
+    onEmailChange: vi.fn(),
+    code: '',
+    onCodeChange: vi.fn(),
+    codeSent: false,
+    busy: false,
+    error: null,
+    onSendCode: vi.fn(),
+    onVerifyCode: vi.fn(),
+    onGoogle: vi.fn(),
+    onShare: vi.fn(),
+    onDismiss: vi.fn(),
+    ...overrides,
+  };
+  renderBoard(<ShareCalendarSheet {...props} />);
+  return props;
+}
+
+describe('ShareCalendarSheet', () => {
+  const disabled = (name: string) =>
+    screen.getByRole('button', { name }).getAttribute('aria-disabled');
+
+  it('says what is shared and what never is, before anything else', () => {
+    openShare();
+    expect(
+      screen.getByText(
+        'Whoever sent the link sees when you’re busy over these dates, from all your calendars except subscribed ones. Never what, where, notes or calendar names.',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('signs a visitor in by a mailed code or Google, and offers no share yet', () => {
+    const props = openShare({ email: 'priya@school.example' });
+    expect(screen.queryByRole('button', { name: 'Share busy times' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Email me a code' }));
+    expect(props.onSendCode).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with Google' }));
+    expect(props.onGoogle).toHaveBeenCalled();
+  });
+
+  it('holds the code until it is whole', () => {
+    openShare({ email: 'a@b.c', codeSent: true, code: '1234' });
+    expect(disabled('Continue with this code')).toBe('true');
+    cleanup();
+    const props = openShare({ email: 'a@b.c', codeSent: true, code: '12345678' });
+    fireEvent.click(screen.getByRole('button', { name: 'Continue with this code' }));
+    expect(props.onVerifyCode).toHaveBeenCalled();
+  });
+
+  it('signed in, says who, and shares on one confirm', () => {
+    const props = openShare({ signedInAs: 'priya@school.example' });
+    expect(screen.getByText(/^Signed in as priya@school.example\./)).toBeTruthy();
+    expect(screen.queryByLabelText('Email address')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Share busy times' }));
+    expect(props.onShare).toHaveBeenCalled();
   });
 });
