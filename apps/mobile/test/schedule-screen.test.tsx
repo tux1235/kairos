@@ -231,7 +231,9 @@ function checkButton() {
   return screen.getByRole('button', { name: /Check the job|Checking/ });
 }
 
-describe('the Schedule tab', () => {
+// Each case renders the whole tab and walks its steps, which takes ~2 s alone and past the
+// default 5 s on a loaded CI runner.
+describe('the Schedule tab', { timeout: 15_000 }, () => {
   it('opens on When, shows one step at a time, and walks them with Next and Back', async () => {
     await renderSchedule();
     expect(screen.getByText('Time zone')).toBeTruthy();

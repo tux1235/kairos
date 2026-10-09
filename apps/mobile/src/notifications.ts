@@ -15,6 +15,7 @@ import * as Notifications from 'expo-notifications';
 import { Linking, Platform } from 'react-native';
 import { AlarmChannel } from '../modules/alarm-channel';
 import type { NotificationsApi, PlannedReminder, ReminderPermission } from './reminders';
+import type { RadarNotice } from './radar-notices';
 
 /**
  * The Android channel every alert is posted to.
@@ -73,6 +74,16 @@ const ALARM_CHANNEL_NAME = 'Event alarms';
 const RETIRED_ALARM_CHANNEL_IDS = ['event-alarms', 'event-alarms-v2'];
 
 const APPLICATION_ID = 'app.kairos.client';
+
+/**
+ * The radar's own channel (#548), so "turn off radar alerts but keep event alerts" is a thing the
+ * phone can offer. Default importance: a problem weeks out is worth a notification, not a banner
+ * over whatever the person is doing.
+ */
+const RADAR_CHANNEL_ID = 'radar-alerts';
+
+/** A radar notification is found again by its alert's id. */
+const radarIdentifier = (id: string) => `radar:${id}`;
 
 /**
  * What to do with an alert that arrives while Kairos is open.
@@ -136,6 +147,41 @@ export const notifications: NotificationsApi = {
       { key: 'android.provider.extra.APP_PACKAGE', value: APPLICATION_ID },
       { key: 'android.provider.extra.CHANNEL_ID', value: ALARM_CHANNEL_ID },
     ]);
+  },
+
+  async presentRadar(notices: readonly RadarNotice[]) {
+    if (Platform.OS === 'android') {
+      await Notifications.setNotificationChannelAsync(RADAR_CHANNEL_ID, {
+        name: 'Radar',
+        importance: Notifications.AndroidImportance.DEFAULT,
+        enableVibrate: false,
+      });
+    }
+    for (const notice of notices) {
+      await Notifications.scheduleNotificationAsync({
+        identifier: radarIdentifier(notice.id),
+        content: { title: notice.title, body: notice.body, data: { radar: true } },
+        // Shown now, not scheduled: on Android, on the radar's channel.
+        trigger: Platform.OS === 'android' ? { channelId: RADAR_CHANNEL_ID } : null,
+      });
+    }
+  },
+
+  async withdrawRadar(ids: readonly string[]) {
+    for (const id of ids) await Notifications.dismissNotificationAsync(radarIdentifier(id));
+  },
+
+  onRadarOpened(listener: () => void) {
+    const opened = (response: Notifications.NotificationResponse | null) => {
+      if (response?.notification.request.content.data?.radar === true) listener();
+    };
+    // The press that launched the app happened before anything was listening.
+    void Notifications.getLastNotificationResponseAsync().then((response) => {
+      opened(response);
+      if (response !== null) void Notifications.clearLastNotificationResponseAsync();
+    });
+    const subscription = Notifications.addNotificationResponseReceivedListener(opened);
+    return () => subscription.remove();
   },
 
   async replaceScheduled(reminders: readonly PlannedReminder[]) {

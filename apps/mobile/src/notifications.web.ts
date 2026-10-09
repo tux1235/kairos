@@ -28,4 +28,8 @@ export const notifications: NotificationsApi = {
   openAlarmChannelSettings: async () => {},
   // No alarms, and no alerts either — see `replaceScheduled` above.
   deliversAlarms: false,
+  // Nor the radar's (#548): the board's count is how the browser says it.
+  presentRadar: async () => {},
+  withdrawRadar: async () => {},
+  onRadarOpened: () => () => {},
 };

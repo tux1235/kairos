@@ -36,7 +36,21 @@ export const notificationState = {
   channels: {} as Record<string, Record<string, unknown>>,
   /** Every channel id deleted, in order. */
   deletedChannels: [] as string[],
+  /**
+   * What was shown at once rather than scheduled (#548): a trigger of `null` or a channel alone.
+   * `cancelAllScheduledNotificationsAsync` leaves these, as the OS does.
+   */
+  presented: [] as ScheduledRequest[],
+  /** Every identifier taken back from the notification centre, in order. */
+  dismissed: [] as string[],
+  /** The press that launched the app, and whoever is listening for the next. */
+  lastResponse: null as NotificationResponse | null,
+  responseListeners: [] as ((response: NotificationResponse) => void)[],
   reset() {
+    this.presented = [];
+    this.dismissed = [];
+    this.lastResponse = null;
+    this.responseListeners = [];
     this.scheduled = [];
     this.cancels = 0;
     this.asked = false;
@@ -47,7 +61,46 @@ export const notificationState = {
   },
 };
 
-export const AndroidImportance = { HIGH: 4 } as const;
+export const AndroidImportance = { DEFAULT: 3, HIGH: 4 } as const;
+
+export interface NotificationResponse {
+  notification: { request: ScheduledRequest };
+}
+
+/** A person pressing a notification, as the OS would report it to the app. */
+export function press(request: ScheduledRequest): void {
+  const response = { notification: { request } };
+  notificationState.lastResponse = response;
+  for (const listener of notificationState.responseListeners) listener(response);
+}
+
+export async function getLastNotificationResponseAsync(): Promise<NotificationResponse | null> {
+  return notificationState.lastResponse;
+}
+
+export async function clearLastNotificationResponseAsync(): Promise<void> {
+  notificationState.lastResponse = null;
+}
+
+export function addNotificationResponseReceivedListener(
+  listener: (response: NotificationResponse) => void,
+): { remove: () => void } {
+  notificationState.responseListeners.push(listener);
+  return {
+    remove: () => {
+      notificationState.responseListeners = notificationState.responseListeners.filter(
+        (it) => it !== listener,
+      );
+    },
+  };
+}
+
+export async function dismissNotificationAsync(identifier: string): Promise<void> {
+  notificationState.dismissed.push(identifier);
+  notificationState.presented = notificationState.presented.filter(
+    (it) => it.identifier !== identifier,
+  );
+}
 export const SchedulableTriggerInputTypes = { DATE: 'date' } as const;
 
 export function setNotificationHandler(): void {}
@@ -79,6 +132,13 @@ export async function cancelAllScheduledNotificationsAsync(): Promise<void> {
 }
 
 export async function scheduleNotificationAsync(request: ScheduledRequest): Promise<string> {
+  const now =
+    request.trigger === null ||
+    (typeof request.trigger === 'object' && !('date' in (request.trigger as object)));
+  if (now) {
+    notificationState.presented.push(request);
+    return request.identifier ?? String(notificationState.presented.length);
+  }
   notificationState.scheduled.push(request);
   return request.identifier ?? String(notificationState.scheduled.length);
 }

@@ -5,6 +5,7 @@ import { secureStoreState } from './expo-secure-store';
 import { linkingState } from './expo-linking';
 import { webBrowserState } from './expo-web-browser';
 import { appleState } from './expo-apple-authentication';
+import { backgroundTaskState } from './expo-background-task';
 
 /**
  * How long `findBy*` and `waitFor` wait: three seconds, not Testing Library's one.
@@ -34,6 +35,7 @@ beforeEach(() => {
   // Same reason, one layer down: the notification stub is a module, so an alert scheduled in
   // one test is still pending in the next unless it is taken down here.
   notificationState.reset();
+  backgroundTaskState.reset();
   // And the same again for the three the session needs: a Keychain still holding the last
   // test's session, a deep link still hanging in the air, and a browser still primed to answer
   // are each a test that passes because of the one before it.

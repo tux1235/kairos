@@ -43,6 +43,18 @@ export interface RadarInput {
 
 /** Every problem in the next `RADAR_DAYS`, soonest first, each with the fixes that apply. */
 export function scanBoard(input: RadarInput): RadarItem[] {
+  return scanBoardAlerts(input).items;
+}
+
+/**
+ * The same scan, with core's alerts beside the board's items (#548): `diffRadarAlerts` takes the
+ * alerts, and a notification says what the item says. An alert the board can't list (an event it
+ * doesn't hold) is left out of both.
+ */
+export function scanBoardAlerts(input: RadarInput): {
+  alerts: IdentifiedAlert[];
+  items: RadarItem[];
+} {
   const window = { rangeStart: input.nowMs, rangeEnd: input.nowMs + RADAR_DAYS * DAY };
   const [from, to] = [window.rangeStart - DAY, window.rangeEnd + DAY];
   // `occurrencesIn` passes every one-off through whatever its date; years of synced history are
@@ -78,10 +90,15 @@ export function scanBoard(input: RadarInput): RadarItem[] {
         }
       : undefined;
 
-  return scanRadar({ window, series, travel }).flatMap((alert) => {
+  const alerts: IdentifiedAlert[] = [];
+  const items: RadarItem[] = [];
+  for (const alert of scanRadar({ window, series, travel })) {
     const item = toItem(alert, byId, input, organiser);
-    return item === null ? [] : [item];
-  });
+    if (item === null) continue;
+    alerts.push(alert);
+    items.push(item);
+  }
+  return { alerts, items };
 }
 
 /**
