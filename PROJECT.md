@@ -159,8 +159,8 @@ Tasks tab is unseen on a device.
    they have answered. An answer that names nobody in the job goes under Answers to match, where
    the coordinator picks whose it is. Check and Make the schedule send everyone's busy time.
    Making a saved job again solves it in place, and a live feed keeps serving until the next
-   publish. **Left: #469's manual check on Railway** (a 3-person job, one person busy all Monday
-   from a private window, then nothing on Monday for them). Then #383 and #525.
+   publish. **Left: #469's manual check, in the next device pass** (owner, 2026-10-09: a 3-person
+   job, one person busy all Monday from a private window, then nothing on Monday for them). Then #383 and #525.
 2. **#365, publishing: done** (closed 2026-10-05; `DESIGN.md` "Publishing"). The live check
    passed end to end on Railway: Google moved the republished sessions without duplicates, and
    the withdrawn link answers 404. **#503 is merged** (Dev B): `GET /v1/published-schedules`
