@@ -68,7 +68,7 @@ const SLOTS = 96;
 interface Server {
   linkStatus: number;
   sendStatus: number;
-  saved: { respondent_label: string; slots: string } | null;
+  saved: { respondent_label: string; slots: string; avoid?: string | null } | null;
   requests: { method: string; path: string; body?: unknown; bearer?: string | null }[];
   /** #458's consent for the signed-in caller, and the status its routes answer with. */
   sharedAt: string | null;
@@ -159,7 +159,12 @@ afterEach(() => {
 });
 
 const button = (name: string | RegExp) => screen.getByRole('button', { name });
-const lastBody = () => server.requests.at(-1)!.body as { respondent_label: string; slots: string };
+const lastBody = () =>
+  server.requests.at(-1)!.body as {
+    respondent_label: string;
+    slots: string;
+    avoid?: string | null;
+  };
 
 describe('the availability link', () => {
   it("shows the job, its days and the window as a grid of the viewer's times", async () => {
@@ -190,6 +195,24 @@ describe('the availability link', () => {
     expect(decodeSlots(lastBody().slots, SLOTS)).toEqual(new Set([18, 19]));
     expect(screen.getByText('Sent. Thanks, Priya.')).toBeTruthy();
     expect(screen.getByText('Busy for 1 h on 1 day.')).toBeTruthy();
+    // Nothing marked rather not: nothing to send for it.
+    expect(lastBody().avoid).toBeUndefined();
+  });
+
+  it('marks times rather not from the switch, and sends them beside the busy ones (#383)', async () => {
+    await open();
+    const marking = screen.getByRole('tablist', { name: 'Mark' });
+    expect(marking.textContent).toBe('BusyRather not');
+    fireEvent.click(button(/^Monday 7 October, 09:00 to 09:30/));
+    fireEvent.click(screen.getByRole('tab', { name: 'Rather not' }));
+    fireEvent.click(button(/^Monday 7 October, 09:30 to 10:00/));
+    expect(button(/^Monday 7 October, 09:30 to 10:00, rather not$/)).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Your name'), { target: { value: 'Priya' } });
+    fireEvent.click(button('Send'));
+    await act(async () => {});
+    expect(decodeSlots(lastBody().slots, SLOTS)).toEqual(new Set([18]));
+    expect(decodeSlots(lastBody().avoid!, SLOTS)).toEqual(new Set([19]));
+    expect(screen.getByText('Busy for 30 min on 1 day. Rather not for 30 min.')).toBeTruthy();
   });
 
   it('asks for a name before sending, and keeps the marks', async () => {
@@ -230,6 +253,17 @@ describe('the availability link', () => {
     expect(
       screen.getByText('This link has closed. Ask whoever sent it for a new one.'),
     ).toBeTruthy();
+  });
+
+  it('opens the saved answer’s rather-not times again (#383)', async () => {
+    localStorage.setItem('kairos.availability.v1.t1', 'r1');
+    server.saved = {
+      respondent_label: 'Priya',
+      slots: encodeSlots(new Set(), SLOTS),
+      avoid: encodeSlots(new Set([66]), SLOTS),
+    };
+    await open();
+    expect(button(/^Tuesday 8 October, 09:00 to 09:30, rather not$/)).toBeTruthy();
   });
 
   it('opens the saved answer again in the same browser, and changes it', async () => {

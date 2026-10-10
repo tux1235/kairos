@@ -174,6 +174,41 @@ export function isCellBusy(busy: ReadonlySet<number>, cell: AvailabilityCell): b
   return isBusy(busy, cell);
 }
 
+/**
+ * What a respondent can mark a slot (#383): busy, or a time they'd rather not have. A slot holds
+ * one mark at most, as the server reads them (busy wins where both are set).
+ */
+export type Mark = 'busy' | 'avoid';
+
+export interface Marks {
+  busy: ReadonlySet<number>;
+  avoid: ReadonlySet<number>;
+}
+
+const OTHER: Record<Mark, Mark> = { busy: 'avoid', avoid: 'busy' };
+
+/**
+ * Sets a cell to `mark`, taking the other mark off it, or clears `mark` from it. The same marks
+ * come back when nothing changes, which is how a drag knows to send nothing.
+ */
+export function markCell(marks: Marks, cell: AvailabilityCell, mark: Mark, on: boolean): Marks {
+  const own = paintCell(marks[mark], cell, on);
+  const other = on ? paintCell(marks[OTHER[mark]], cell, false) : marks[OTHER[mark]];
+  if (own === marks[mark] && other === marks[OTHER[mark]]) return marks;
+  return { [mark]: own, [OTHER[mark]]: other } as unknown as Marks;
+}
+
+export function toggleMarkCell(marks: Marks, cell: AvailabilityCell, mark: Mark): Marks {
+  return markCell(marks, cell, mark, !isBusy(marks[mark], cell));
+}
+
+/** The day's header for `mark`: all of its open cells, or, once they all are, none. */
+export function toggleMarkDay(marks: Marks, day: AvailabilityDay, mark: Mark): Marks {
+  const open = [...day.cells.values()].filter((cell) => !cell.past);
+  const on = !open.every((cell) => isBusy(marks[mark], cell));
+  return open.reduce((next, cell) => markCell(next, cell, mark, on), marks);
+}
+
 /** Busy time the respondent marked inside the window, for the sentence after sending. */
 export function busySummary(
   busy: ReadonlySet<number>,

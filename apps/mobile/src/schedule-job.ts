@@ -21,8 +21,8 @@
  * solver keeps people and rooms from being double-booked and
  * sessions inside their windows whether asked or not, so `no_double_booking` and `session_window`
  * are never sent — there is nothing to switch. `preferred_time_of_day` reads people's preferences,
- * which the wizard does not collect, so it is not offered. A preference's weight is a priority,
- * not a number anyone types (`PRIORITY_WEIGHT`).
+ * the times they'd rather not have from the availability link (#383). A preference's weight is a
+ * priority, not a number anyone types (`PRIORITY_WEIGHT`).
  */
 import {
   civilAt,
@@ -94,7 +94,11 @@ export type RuleDraft =
   /** A room may hold several sessions at once, up to its seats. */
   | { type: 'resource_capacity'; rooms?: string[] }
   | { type: 'max_sessions_per_day'; max: number; priority: Priority; people?: string[] }
-  | { type: 'compactness' | 'fair_load'; priority: Priority; people?: string[] }
+  | {
+      type: 'compactness' | 'fair_load' | 'preferred_time_of_day';
+      priority: Priority;
+      people?: string[];
+    }
   | { type: 'minimise_span'; priority: Priority; sessions?: string[] };
 
 export type RuleType = RuleDraft['type'];

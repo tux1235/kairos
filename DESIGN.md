@@ -877,6 +877,18 @@ title at 390.
 plate. Free time is bare paper. The head is closed by a 2dp key rule. A shared availability link
 shows busy and free only, never titles.
 
+**Rather not** (#383; the owner's pick, 2026-10-10). A time someone could do but would rather not
+is cut, not printed: the same member outlined at 1.5dp in `borderStrong`, hatched at 45° in
+`border` hairlines, fused down a run like busy time, and named `RATHER NOT` at its start on a
+scrap of paper (two lines in a phone's column). A **Segmented** `Mark` switch above the grid,
+`Busy` · `Rather not`, picks what a tap, a drag or a day's header paints; a slot holds one mark,
+so painting one takes the other off. The sent line adds `Rather not for 1 h 30 min.`
+
+**Respect people's preferred times** is the fifth Try-to rule in RuleList. Once it is on, a
+`caption` `textMuted` line under it says whose rather-not times it weighs (`Weighs the times Ana
+and Ben would rather not have, from their answers.`), or that nobody has marked any yet, so it
+has nothing to weigh.
+
 **Sharing a calendar instead** (#525, the link page). Under the intro and above the grid sits one
 line: `Use Kairos?` in muted ink, with a quiet `Share your calendar`. Once the calendar is shared,
 the line reads `You’re sharing your calendar with this.` with a quiet `Stop sharing`. The grid

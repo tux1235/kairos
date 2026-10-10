@@ -84,9 +84,7 @@ const PRIORITY_LABEL = { low: 'Low', medium: 'Medium', high: 'High' } as const;
 
 /** Every Try-to rule is named as the Rules list names it. */
 function ruleName(rule: SoftConstraintType): string {
-  return rule === 'preferred_time_of_day'
-    ? 'Keep to people’s preferred times'
-    : coverSentence({ rule });
+  return coverSentence({ rule });
 }
 
 function plural(count: number, one: string, many: string): string {

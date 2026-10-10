@@ -4,9 +4,12 @@ import {
   decodeSlots,
   encodeSlots,
   layoutAvailability,
+  markCell,
   paintCell,
   toggleCell,
   toggleDay,
+  toggleMarkCell,
+  toggleMarkDay,
   type AvailabilityLink,
 } from '../src/availability/availability-grid';
 
@@ -129,6 +132,41 @@ describe('marking', () => {
     const now = Date.parse('2026-10-05T07:15:00Z');
     const live = layoutAvailability(link, 'Europe/Zagreb', 1, now).weeks[0]!.days[0]!;
     expect(toggleDay(new Set(), live)).toEqual(new Set([19, 20, 21, 22, 23]));
+  });
+});
+
+describe('marking rather not (#383)', () => {
+  const layout = layoutAvailability(link, 'Europe/Zagreb', 1, BEFORE);
+  const monday = layout.weeks[0]!.days[0]!;
+  const cell = monday.cells.get(480)!;
+  const none = { busy: new Set<number>(), avoid: new Set<number>() };
+
+  it('toggles a cell rather not, and back to free', () => {
+    const once = toggleMarkCell(none, cell, 'avoid');
+    expect(once).toEqual({ busy: new Set(), avoid: new Set([16]) });
+    expect(toggleMarkCell(once, cell, 'avoid')).toEqual(none);
+  });
+
+  it('turns a busy cell rather not, and a rather-not cell busy: one mark a cell', () => {
+    const busy = { busy: new Set([16]), avoid: new Set<number>() };
+    expect(toggleMarkCell(busy, cell, 'avoid')).toEqual({ busy: new Set(), avoid: new Set([16]) });
+    const avoided = { busy: new Set<number>(), avoid: new Set([16]) };
+    expect(toggleMarkCell(avoided, cell, 'busy')).toEqual({
+      busy: new Set([16]),
+      avoid: new Set(),
+    });
+  });
+
+  it('hands back the same marks when painting changes nothing', () => {
+    const avoided = { busy: new Set<number>(), avoid: new Set([16]) };
+    expect(markCell(avoided, cell, 'avoid', true)).toBe(avoided);
+    expect(markCell(none, cell, 'avoid', false)).toBe(none);
+  });
+
+  it('marks a whole day rather not, or clears it once it all is', () => {
+    const all = toggleMarkDay({ busy: new Set([16]), avoid: new Set<number>() }, monday, 'avoid');
+    expect(all).toEqual({ busy: new Set(), avoid: new Set([16, 17, 18, 19, 20, 21, 22, 23]) });
+    expect(toggleMarkDay(all, monday, 'avoid')).toEqual(none);
   });
 });
 

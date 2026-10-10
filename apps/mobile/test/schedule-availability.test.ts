@@ -7,6 +7,7 @@ import {
   gridOf,
   makeAvailabilityLink,
   openLink,
+  preferringPeople,
   readAvailability,
   withAvailability,
   type AvailabilityLink,
@@ -54,12 +55,18 @@ const SLOTS = 5 * 48;
 const MONDAY = encodeSlots(new Set(Array.from({ length: 20 }, (_, i) => 16 + i)), SLOTS);
 const NOTHING = encodeSlots(new Set(), SLOTS);
 
-function response(id: string, label: string, slots: string): AvailabilityResponse {
+function response(
+  id: string,
+  label: string,
+  slots: string,
+  avoid: string | null = null,
+): AvailabilityResponse {
   return {
     id,
     link_id: 'link-1',
     respondent_label: label,
     slots,
+    avoid,
     expires_at: LINK.expires_at,
     created_at: '2026-09-02T10:00:00Z',
     updated_at: '2026-09-02T10:00:00Z',
@@ -216,6 +223,40 @@ describe('withAvailability', () => {
   it('changes nothing else in the request', () => {
     const sent = withAvailability(request(), read, GRID);
     expect({ ...sent, participants: [] }).toEqual({ ...request(), participants: [] });
+  });
+});
+
+describe('preferred times (#383)', () => {
+  /** Tuesday 08:00–10:00 in Zagreb: slots 64 to 67. */
+  const TUESDAY_MORNING = encodeSlots(new Set([64, 65, 66, 67]), SLOTS);
+  const read = readAvailability(
+    ROSTER,
+    answersOf(
+      [response('r1', 'Ana Horvat', NOTHING, TUESDAY_MORNING), response('r2', 'Ben', NOTHING)],
+      [],
+    ),
+    {},
+    GRID,
+  );
+
+  it('sends a person’s rather-not times as preferences that avoid them', () => {
+    const sent = withAvailability(request(), read, GRID);
+    expect(sent.participants.find((it) => it.id === 'p1')!.preferences).toEqual([
+      {
+        interval: { start: '2026-09-08T06:00:00.000Z', end: '2026-09-08T08:00:00.000Z' },
+        score: -1,
+      },
+    ]);
+  });
+
+  it('sends none for someone who marked no rather-not time', () => {
+    const sent = withAvailability(request(), read, GRID);
+    expect(sent.participants.find((it) => it.id === 'p2')).not.toHaveProperty('preferences');
+  });
+
+  it('names whose preferences there are, in the roster’s order', () => {
+    expect(preferringPeople(ROSTER, read)).toEqual(['Ana Horvat']);
+    expect(preferringPeople(ROSTER, readAvailability(ROSTER, [], {}, GRID))).toEqual([]);
   });
 });
 

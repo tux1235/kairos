@@ -512,7 +512,7 @@ function outcomeOf(
       return { kept: false, outcome: `${which} run ${lengthLabel(span)} from first to last.` };
     }
     case 'preferred_time_of_day': {
-      // Not offered by the Rules list (#383), so never asked for today; read it all the same.
+      // People's rather-not times from the link (#383).
       const missed = byPerson.filter((violation) => violation.magnitude > 0);
       return missed.length === 0
         ? { kept: true, outcome: 'Kept for everyone.' }

@@ -113,6 +113,7 @@ import {
   listSharedFreeBusy,
   makeAvailabilityLink,
   openLink,
+  preferringPeople,
   readAvailability,
   withAvailability,
   type Answer,
@@ -316,6 +317,13 @@ function toRules(rules: RuleListValue): RuleDraft[] {
       type: 'fair_load',
       priority: rules.evenLoad,
       ...covered('people', covers.fair_load),
+    });
+  }
+  if (on(rules.preferredTimes)) {
+    drafts.push({
+      type: 'preferred_time_of_day',
+      priority: rules.preferredTimes,
+      ...covered('people', covers.preferred_time_of_day),
     });
   }
   if (on(rules.shortSpan)) {
@@ -532,7 +540,8 @@ export default function ScheduleScreen() {
     void readScheduleDraft<JobState>().then((stored) => {
       if (!live || stored === null || version.current > 0) return;
       nextKey.current = highestKey(stored.job);
-      setJob(stored.job);
+      // A rule added since it was saved (#383's preferred times) opens off.
+      setJob({ ...stored.job, rules: { ...RULES_OFF, ...stored.job.rules } });
       setSaved(stored.jobId);
       setMatches(stored.matches);
     });
@@ -1131,6 +1140,7 @@ export default function ScheduleScreen() {
             onOpenCover={setCovering}
             covering={covering}
             weekStartsOn={weekStartsOn}
+            preferring={availability === null ? undefined : preferringPeople(roster, availability)}
           />
         </View>
       )}
