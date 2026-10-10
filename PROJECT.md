@@ -43,9 +43,9 @@ comes ahead of phase work** in its stream — event identity (ADR-009) first.
 **Migrations.** Everything through **`0021` (#469, draft jobs) is applied live**
 (`0018` and `0019` by the owner on 2026-10-06, `0020` on 2026-10-08 with
 `sync-streams.yaml`'s `owned_task_group` deployed and the publication and grants checked, `0021`
-on 2026-10-09). **`0022` (#571, avoid-times) is merged, not applied: the owner applies it,
-then redeploys the API** (its new parameters default to `null`, so either order works). The API is redeployed with #469's `PATCH /v1/schedule-jobs/{id}` and
-`POST …/{id}/solve` answering (401 without a token, 2026-10-09). A stream change that reads a new column goes **after** its migration. Without corepack:
+on 2026-10-09). **`0022`–`0025` are applied** (owner, 2026-10-10) and the API is redeployed
+with them: `/v1/me/push-tokens` and `/v1/groups/{id}/invitations` answer 401 without a token,
+`/v1/webhooks/email` 503 until Resend's secret is set. A stream change that reads a new column goes **after** its migration. Without corepack:
 from `packages/db`, `npx tsc -p tsconfig.build.json`, then `node dist/migrate-cli.js
 status|apply` with `DATABASE_URL` set. **Contracts:** `solver.schema.json` is at `1.3.0` (#463). The solver service
 reads it from `packages/contracts` at run time, so **a deploy must carry both** — the version
@@ -188,7 +188,7 @@ Tasks tab is unseen on a device.
    found all-day events taking whole days (fixed), the editor's Cancel and Save under a tall
    status bar (#551, fixed: a tall sheet now stops short of it) and a sentence not read again in the next new event (#552, fixed). **#561 fixed** (owner, 2026-10-09): on iOS the editor drew no day (a slim reading's `flexBasis: 'auto'` over `flex: 1` is a zero basis on native); it is drawn now, with a chevron, as it opens the date wheel. Check it on the next builds. **#563 fixed** (owner, web): the day views carry the pager's arrows where the pointer is a mouse and the window is 600 wide or more, and Month's controls sit beside its name where they fit. **#565, #567 done** (owner): Day and 3 days open on today from a board that shows it. #549 asks Dev C about core's travel
    rule across days.
-4. **The device pass is done** (see #507 above). **Every finding from the pass is fixed** (#585–#593, #595, #601; 2026-10-10). **The remaining P5 client features are built too** (#489, #581, #583, #383, #580; 2026-10-10). **Next: new iOS and Android builds** (native: `expo-splash-screen`, the EditText theme plugin and push registration are new; Android push needs the owner's Firebase setup first), and a device pass of all of it on both phones, which closes #507. #594: its web sync is P8+ (owner), and its Google sign-in waits on the owner adding the Supabase redirect URL. Feature ideas: #596 (P8+) and #609 (a tutorial per tab, P6's onboarding).
+4. **The device pass is done** (see #507 above). **Every finding from the pass is fixed** (#585–#593, #595, #601; 2026-10-10). **The remaining P5 client features are built too** (#489, #581, #583, #383, #580; 2026-10-10). **No new builds for now** (owner, 2026-10-10: use iOS 21 and Android `656bf8ea`). There is no `expo-updates`, so iOS 21, a production build, runs `000b0b1`'s JS: none of #585–#593, #383, #580, #581, #583 is on it. The Android dev build runs `main` through Metro (no code imports the one new native module, `expo-splash-screen`), all but #601's plugin and #595's icon and splash. **Next, in order:** #468's timed three-person test (no build needed; the exit's first half); #383's and #583's live checks on the Android dev build (#580's once Resend is set up, see Dev B 3); the Android half of the device pass (#585–#592, #589, 200% Text Size, the Schedule tab, #548's withdrawal, #531's timed check). The iPhone half, #581's pushes (iOS needs a build, Android Firebase first) and so #507's close wait for the next batch of builds. #594: its web sync is P8+ (owner), and its Google sign-in waits on the owner adding the Supabase redirect URL. Feature ideas: #596 (P8+) and #609 (a tutorial per tab, P6's onboarding).
    #365 on a phone passed except #593. **Unchecked:** Android at 200% Text Size, the Schedule
    tab on Android.
 
@@ -204,29 +204,32 @@ Tasks tab is unseen on a device.
    client shipped in #556). **#469's draft, re-solvable jobs are live** (`0021`, ADR-029,
    applied 2026-10-09). **#571, avoid-times on an answer: built** (`0022`, signed by all three
    2026-10-09): `AvailabilityAnswer.avoid` and `AvailabilityResponse.avoid`, checked with
-   `decodeSlotBitmap` like `slots`. **Left: the owner applies `0022` and redeploys the API**;
-   then #383 (Dev A) can read it.
+   `decodeSlotBitmap` like `slots`. **Live** (`0022` applied 2026-10-10).
 3. **#459, invitation emails: built** (`0023`, ADR-030: Resend, plain text, a suppression list
    across coordinators, 100 a day per coordinator). `POST`/`GET /v1/groups/{id}/invitations`,
    `POST /v1/email/unsubscribe/{token}` (one-click) and Resend's webhook at
-   `/v1/webhooks/email`. **Left, the owner's:** apply `0023`; verify a sending domain in Resend
-   (SPF, DKIM); set `RESEND_API_KEY`, `KAIROS_EMAIL_FROM`, `RESEND_WEBHOOK_SECRET` on the API
-   (`infra/README.md`); then #459's manual check. **#580 is built** (Dev A, 2026-10-10, shaped with the owner):
+   `/v1/webhooks/email`. `0023` is applied. **The sending domain is `justkairos.com`** (the
+   owner's, DNS at Squarespace, mail on Google Workspace): Resend's records (`send` MX and SPF,
+   `resend._domainkey`, region `eu-west-1`) and a `_dmarc` `p=none` are live in DNS
+   (2026-10-10); Resend still showed the domain pending. **Left, the owner's:** Resend says
+   Verified; a sending-access API key; a webhook to `/v1/webhooks/email` (`email.delivered`,
+   `.bounced`, `.complained`); `RESEND_API_KEY`, `KAIROS_EMAIL_FROM` (`Kairos
+   <invite@justkairos.com>`), `RESEND_WEBHOOK_SECRET` on the API, then Deploy; optionally
+   `invite@` as a Workspace alias so replies land. Then #459's and #580's checks. **#580 is built** (Dev A, 2026-10-10, shaped with the owner):
    `Email a group` on the link (Check) and on a live feed, a group chosen or made from pasted lines
    or a CSV, ticks, and each email's outcome on its person's row; the `web` service serves
    `/unsubscribe/{token}`, which confirms before it calls the API. **#460, telling
    subscribers about version n+1: built** (`0024`, ADR-031). A subscriber is an address the
    feed was emailed to (email) or a Kairos user whose calendar subscribes to it (Expo push); a
    30 s sweep in the API claims each new version once and records every email and push
-   (`GET /v1/schedule-jobs/{id}/notifications`). `PUT`/`DELETE /v1/me/push-tokens`. **Left:**
-   the owner applies `0024`. **#581 is built** (Dev A, 2026-10-10): signed in with notifications allowed, the phone registers its Expo push token, removes it on sign-out, and a pressed `published_schedule` push opens the Calendar tab. **Android needs Firebase before its pushes work** (owner: a Firebase project, `google-services.json` as `android.googleServicesFile`, and the FCM V1 key in EAS credentials); until then an Android phone registers nothing. iOS has `aps-environment`; EAS needs an APNs key (`eas credentials`). **#486, replying
+   (`GET /v1/schedule-jobs/{id}/notifications`). `PUT`/`DELETE /v1/me/push-tokens`. Live
+   (`0024` applied 2026-10-10). **#581 is built** (Dev A, 2026-10-10): signed in with notifications allowed, the phone registers its Expo push token, removes it on sign-out, and a pressed `published_schedule` push opens the Calendar tab. **Android needs Firebase before its pushes work** (owner: a Firebase project, `google-services.json` as `android.googleServicesFile`, and the FCM V1 key in EAS credentials); until then an Android phone registers nothing. iOS has `aps-environment`; EAS needs an APNs key (`eas credentials`). **#486, replying
    to an invitation: built** (`0025`, no `openapi.yaml` change). The device writes the user's
    own `participant` row (`rsvp_status`, and `proposed_*_utc` for a new time); the sync sends
    it as their reply: Google, as their attendee `responseStatus` (sendUpdates=all); Outlook,
    through accept/tentativelyAccept/decline, with a new time on Maybe or Decline only. Google's
    API has no counter-proposal and iCloud replies aren't sent yet: both are written to
-   `participant.reply_error`, as is any refusal (NFR-9). **Deploy order: apply `0025` before
-   the API**, whose sync reads its columns. **#583 is built** (Dev A, 2026-10-10, shaped with the owner): a Your reply strip
+   `participant.reply_error`, as is any refusal (NFR-9). Live (`0025` applied 2026-10-10). **#583 is built** (Dev A, 2026-10-10, shaped with the owner): a Your reply strip
    under When (Accept · Maybe · Decline, sent when pressed), Propose a new time from the free
    times on Outlook only, `reply_error` as the sheet's notice, and the radar's Decline and Propose
    fixes. Replies go to the whole series. Dev B agreed
