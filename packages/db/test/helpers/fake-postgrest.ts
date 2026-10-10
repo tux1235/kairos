@@ -183,7 +183,10 @@ export async function startFakePostgrest(
         );
       }
       if (table === 'rpc/submit_availability_response' && req.method === 'POST') {
-        const { link_token, label, response_slots } = body as Record<string, string>;
+        const { link_token, label, response_slots, response_avoid } = body as Record<
+          string,
+          string
+        >;
         const link = availabilityLinks.find((row) => row.token === link_token);
         if (!isLive(link)) return respond(404, { code: 'P0002', message: 'no live link' });
         const respondent = `respondent-${availabilityResponses.length + 1}`;
@@ -195,6 +198,7 @@ export async function startFakePostgrest(
           respondent_token: respondent,
           respondent_label: label,
           slots: response_slots,
+          avoid: response_avoid ?? null,
           expires_at: link!.expires_at,
           created_at: stamp,
           updated_at: stamp,
@@ -212,16 +216,22 @@ export async function startFakePostgrest(
         const row = respondentRow(link_token!, respondent!);
         return respond(
           200,
-          row === undefined ? [] : [{ respondent_label: row.respondent_label, slots: row.slots }],
+          row === undefined
+            ? []
+            : [{ respondent_label: row.respondent_label, slots: row.slots, avoid: row.avoid }],
         );
       }
       if (table === 'rpc/update_availability_response' && req.method === 'POST') {
-        const { link_token, respondent, label, response_slots } = body as Record<string, string>;
+        const { link_token, respondent, label, response_slots, response_avoid } = body as Record<
+          string,
+          string
+        >;
         const row = respondentRow(link_token!, respondent!);
         if (row !== undefined) {
           Object.assign(row, {
             respondent_label: label,
             slots: response_slots,
+            avoid: response_avoid ?? null,
             updated_at: new Date().toISOString(),
           });
         }

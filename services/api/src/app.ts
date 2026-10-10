@@ -500,7 +500,11 @@ function validateAnswerBody(body: unknown): ValidationResult<AvailabilityAnswer>
     return { ok: false, error: '`respondent_label` is required, up to 80 characters' };
   }
   if (typeof b.slots !== 'string') return { ok: false, error: '`slots` must be a string' };
-  return { ok: true, value: { respondent_label: label, slots: b.slots } };
+  const avoid = b.avoid ?? null;
+  if (avoid !== null && typeof avoid !== 'string') {
+    return { ok: false, error: '`avoid` must be a string or null' };
+  }
+  return { ok: true, value: { respondent_label: label, slots: b.slots, avoid } };
 }
 
 /** A job's horizon as core's slot grid, or `undefined` when the job has none that makes one. */
@@ -2178,6 +2182,13 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       decodeSlotBitmap(grid, answer.value.slots);
     } catch (err) {
       const detail = err instanceof Error ? err.message : String(err);
+      return void reply.code(400).send(problem('Bad request', 400, detail, 'validation_error'));
+    }
+    try {
+      // #571: the same grid and length as `slots`.
+      if (answer.value.avoid !== null) decodeSlotBitmap(grid, answer.value.avoid);
+    } catch (err) {
+      const detail = `\`avoid\`: ${err instanceof Error ? err.message : String(err)}`;
       return void reply.code(400).send(problem('Bad request', 400, detail, 'validation_error'));
     }
     return answer.value;

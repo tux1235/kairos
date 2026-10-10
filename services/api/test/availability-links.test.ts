@@ -152,7 +152,7 @@ describe('the public availability routes (#457)', () => {
     const path = `/v1/availability/${token}/responses/${respondent}`;
 
     const read = await server.inject({ method: 'GET', url: path });
-    expect(read.json().data).toEqual({ respondent_label: 'Ana', slots: empty });
+    expect(read.json().data).toEqual({ respondent_label: 'Ana', slots: empty, avoid: null });
 
     const changed = await server.inject({
       method: 'PUT',
@@ -160,7 +160,11 @@ describe('the public availability routes (#457)', () => {
       payload: { respondent_label: 'Ana K.', slots: someBusy },
     });
     expect(changed.statusCode).toBe(200);
-    expect(changed.json().data).toEqual({ respondent_label: 'Ana K.', slots: someBusy });
+    expect(changed.json().data).toEqual({
+      respondent_label: 'Ana K.',
+      slots: someBusy,
+      avoid: null,
+    });
 
     const listed = (
       await server.inject({
@@ -169,8 +173,40 @@ describe('the public availability routes (#457)', () => {
       })
     ).json().data;
     expect(listed).toHaveLength(1);
-    expect(listed[0]).toMatchObject({ respondent_label: 'Ana K.', slots: someBusy });
+    expect(listed[0]).toMatchObject({ respondent_label: 'Ana K.', slots: someBusy, avoid: null });
     expect(JSON.stringify(listed)).not.toContain(respondent);
+  });
+
+  it('keeps an answer’s avoid-times, for the respondent and the owner (#571)', async () => {
+    const server = app();
+    const { jobId, token } = await liveLink(server);
+    const created = await server.inject({
+      method: 'POST',
+      url: `/v1/availability/${token}/responses`,
+      payload: { respondent_label: 'Ana', slots: empty, avoid: someBusy },
+    });
+    expect(created.statusCode).toBe(201);
+    const path = `/v1/availability/${token}/responses/${created.json().data.respondent_token}`;
+    expect((await server.inject({ method: 'GET', url: path })).json().data).toEqual({
+      respondent_label: 'Ana',
+      slots: empty,
+      avoid: someBusy,
+    });
+    const responses = `/v1/schedule-jobs/${jobId}/availability-responses`;
+    expect((await server.inject({ method: 'GET', url: responses })).json().data[0].avoid).toBe(
+      someBusy,
+    );
+
+    // Sending `null`, or leaving it out, means nothing is avoided.
+    const cleared = await server.inject({
+      method: 'PUT',
+      url: path,
+      payload: { respondent_label: 'Ana', slots: empty, avoid: null },
+    });
+    expect(cleared.json().data.avoid).toBeNull();
+    expect(
+      (await server.inject({ method: 'GET', url: responses })).json().data[0].avoid,
+    ).toBeNull();
   });
 
   it('404s changing or reading an answer that isn’t there, so the page sends it afresh', async () => {
@@ -192,6 +228,9 @@ describe('the public availability routes (#457)', () => {
     [{ respondent_label: 'Ana' }],
     [{ respondent_label: 'Ana', slots: 'not base64!' }],
     [{ respondent_label: 'Ana', slots: Buffer.alloc(29).toString('base64') }],
+    [{ respondent_label: 'Ana', slots: empty, avoid: Buffer.alloc(29).toString('base64') }],
+    [{ respondent_label: 'Ana', slots: empty, avoid: 'not base64!' }],
+    [{ respondent_label: 'Ana', slots: empty, avoid: 7 }],
   ])('refuses the answer %j', async (payload) => {
     const server = app();
     const { token } = await liveLink(server);
