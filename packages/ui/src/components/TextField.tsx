@@ -126,6 +126,9 @@ export function TextField({
           : [
               styles.flat,
               appearance === 'title' && styles.title,
+              // Android clips a tracked placeholder to its first letter (`U`, #588); typed text
+              // with the same tracking draws whole. So the placeholder is set untracked.
+              appearance === 'title' && value === '' && styles.untracked,
               appearance === 'note' && styles.note,
               {
                 color: appearance === 'note' ? colour.textMuted : colour.text,
@@ -205,6 +208,7 @@ const styles = StyleSheet.create({
     letterSpacing: -1.4,
     fontFamily: fontFamilyFor('800', 34),
   },
+  untracked: { letterSpacing: 0 },
   note: { fontSize: 13, lineHeight: 16, minHeight: 28, fontFamily: fontFamilyFor('600', 13) },
   withTrailing: { flex: 1, flexDirection: 'row' },
   // After the focused padding, so the cord's extra dp never lets the text under the control.

@@ -463,7 +463,9 @@ says what the component looks like now and the behaviour that look depends on.
   word it's a bare mark.
 - `danger`: a `danger` outline with a `danger` word. Destructive actions are outlined, never
   filled.
-- `plain`: the word alone in `textMuted`, for Cancel in a sheet's header bar.
+- `plain`: the word alone in `textMuted`, for a quiet way out (Search's Close, a page's Back) or a
+  head's own action (`Clear`, `Edit`). The editor's Cancel is `quiet`, not `plain`: as a grey
+  word it was hard to see as a button (#588).
 - Disabled: transparent ground, `border` hairline edge, `textFaint` word. A disabled button
   recedes and still reads as a button.
 - Non-primary pressed: `surfaceMuted`. Every press springs to 0.96.
@@ -491,7 +493,8 @@ The group's own height meets the floor, so each 30dp drawing sits in a full targ
 - `boxed` (the default): a 1.5dp `textMuted` edge, `md` radius, 16dp side padding, `minHeight
 MIN_TARGET`, `body` type. Focus turns the edge to `text` at 2dp.
 - `flat`: no box. A 2dp `text` rule appears underneath only on focus. 15/700.
-- `title`: the event editor's title, 34/40 at 800, tracking −1.4.
+- `title`: the event editor's title, 34/40 at 800, tracking −1.4. The placeholder is set
+  untracked: Android clipped a tracked one to its first letter (`U`, #588).
 - `note`: 13/16 at 600 in `textMuted`.
 
 The caret and selection are pink, the one place the spot colour marks something other than
@@ -689,12 +692,15 @@ EventRows with their day shown, and a tabular count in faint `label`.
 
 ### Editing an event
 
-**EventEditor** (`calendar/EventEditor.tsx`). A tall sheet with a Cancel / Save header bar.
+**EventEditor** (`calendar/EventEditor.tsx`). A tall sheet with a Cancel / Save header bar:
+Cancel the `quiet` outlined pill and Save the `primary` plate, each 8dp in from its edge (#588).
 
 - The title is the `title` TextField at 34/40.
-- The calendar line: a 14dp swatch in the ink and the calendar name at 700.
-- **When** sits between two 2dp key rules. The day at 14/700 and the all-day toggle sit on one
-  line. The day carries the 20dp chevron in key ink, turned up while its wheel is open: in key
+- The calendar line: a 16dp swatch in the ink and the calendar name in `body` at 15/700 in key
+  ink, its chevron in key ink too (#588: at 13dp in grey it read small beside the times).
+- **When** sits between two 2dp key rules. The day, in `title`'s heavy cut at 20dp, tracking −0.5
+  (the masthead figure's size; 14 read small beside the 40dp times, #588), and the all-day toggle
+  sit on one line. The day carries the 20dp chevron in key ink, turned up while its wheel is open: in key
   ink beside the blue figures, without it the day read as a heading, not a value (#561). Under
   it, the start and end times are figures at 40/44/800, tracking −2, in riso blue, blended, with
   a thin drawn arrow between them. They open the wheels in place.

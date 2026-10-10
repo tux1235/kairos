@@ -9,7 +9,7 @@
  */
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { renderBoard } from './board';
+import { day, renderBoard, rgb } from './board';
 import { ThemeProvider } from '../src/theme';
 import { EventEditor } from '../src/calendar/EventEditor';
 import { draftAtSlot, draftFromEvent } from '../src/calendar/event-draft';
@@ -337,6 +337,43 @@ describe('leaving', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
     expect(onDismiss).toHaveBeenCalledTimes(2);
+  });
+});
+
+/**
+ * The device pass's proportions (#588, owner's choices through Impeccable): beside the 40dp blue
+ * times, the day read at 14dp and the calendar at 13 in grey, and Cancel as a grey word.
+ */
+describe('proportions beside the times (#588)', () => {
+  // The print's own style: jsdom's computed font size is 14px whatever is set (see
+  // components.test.tsx).
+  const print = (element: HTMLElement) =>
+    (element.querySelector('[dir="auto"]') as HTMLElement).style;
+
+  it('sets the day in the heavy cut, on the title leading', () => {
+    open(newDraft());
+
+    // Its 20dp is a stylesheet class, which jsdom doesn't report; the cut and the leading are
+    // the variant's own, and were the body's Text-700 on 20 before.
+    const style = print(screen.getByRole('button', { name: /^Day, / }));
+    expect(style.fontFamily).toBe('Bricolage-Title-800');
+    expect(style.lineHeight).toBe('26px');
+  });
+
+  it('sets the calendar at 15dp in key ink', () => {
+    open(newDraft(), { calendarName: 'Personal' });
+
+    const style = print(screen.getByLabelText('Calendar, Personal'));
+    expect(style.fontSize).toBe('15px');
+    expect(style.color).toBe(rgb(day.text));
+  });
+
+  it('draws Cancel as an outlined button', () => {
+    open(newDraft());
+
+    const style = getComputedStyle(screen.getByRole('button', { name: 'Cancel' }));
+    expect(style.borderTopWidth).toBe('1.5px');
+    expect(style.borderTopColor).toBe(rgb(day.outline));
   });
 });
 

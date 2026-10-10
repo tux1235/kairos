@@ -71,6 +71,19 @@ describe('TextField', () => {
     expect(onChange).toHaveBeenLastCalledWith('');
   });
 
+  // #588: Android clipped the empty title's placeholder to its first letter, `U`, under the
+  // title's -1.4 tracking. Typed text with that tracking draws whole, so only the placeholder
+  // is set untracked.
+  it("sets the title's tracking on a title, not on its placeholder (#588)", () => {
+    const props = { label: 'Title', placeholder: 'Untitled', appearance: 'title' as const };
+    renderBoard(<TextField {...props} value="" onChange={vi.fn()} />);
+    expect(getComputedStyle(screen.getByLabelText('Title')).letterSpacing).toBe('0px');
+
+    cleanup();
+    renderBoard(<TextField {...props} value="Exam week" onChange={vi.fn()} />);
+    expect(getComputedStyle(screen.getByLabelText('Title')).letterSpacing).toBe('-1.4px');
+  });
+
   it('leaves any other kind as typed', () => {
     const onChange = vi.fn();
     renderBoard(<TextField label="Name" value="" onChange={onChange} />);

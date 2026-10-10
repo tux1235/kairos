@@ -733,10 +733,11 @@ export function EventEditor({
       title={
         draft.id === null ? 'New event' : editingSeries ? 'Edit repeating event' : 'Edit event'
       }
-      // The editor comp's bar: the way out in the second ink, Save as the one solid plate.
+      // The editor comp's bar: the way out outlined, so it reads plainly as a button (#588), and
+      // Save as the one solid plate.
       header={
         <View style={styles.bar}>
-          <Button label="Cancel" variant="plain" onPress={onDismiss} />
+          <Button label="Cancel" variant="quiet" onPress={onDismiss} />
           <Button label="Save" onPress={() => commit('save', saveScopes, onSave)} />
         </View>
       }
@@ -1140,11 +1141,11 @@ function CalendarLine({
     );
   const words = (
     <>
-      <Text variant="label" tone="muted" numberOfLines={1} style={styles.calendarText}>
+      <Text variant="body" numberOfLines={1} style={styles.calendarText}>
         {text === '' ? 'Default' : text}
       </Text>
       {onPress === undefined ? null : (
-        <Chevron direction={open ? 'up' : 'down'} ink={colour.textMuted} />
+        <Chevron direction={open ? 'up' : 'down'} ink={colour.text} />
       )}
     </>
   );
@@ -1234,7 +1235,7 @@ function TimeBlock({
     <View style={[styles.timeBlock, { borderColor: colour.borderStrong }]}>
       <View style={styles.dayLine}>
         <Reader name={PICKER_NAME.day} value={day} open={open === 'day'} onPress={onDay} slim>
-          <Text variant="body" numeric numberOfLines={1} style={styles.day}>
+          <Text variant="title" numeric numberOfLines={1} style={styles.day}>
             {day}
           </Text>
           {/* The day opens its wheel as the times do, and says so: in key ink, it read as a
@@ -1671,14 +1672,14 @@ const DOT_SLOP = { top: 12, bottom: 12, left: 18, right: 6 };
 export { DEFAULT_DURATION_MINUTES };
 
 const styles = StyleSheet.create({
-  // The editor comp's bar: Cancel at the leading edge, Save at the trailing.
-  // The plain word's own padding is pulled back into the margin, so it stands on the title's
-  // edge as the comp's does; its target keeps the padding.
+  // The editor comp's bar: Cancel at the leading edge, Save at the trailing. The sheet's header
+  // sits 4dp in at the leading edge and 8 at the trailing; the bar takes the other 4, so the two
+  // pills stand the same distance in.
   bar: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
-    marginLeft: -spacing.sm,
+    paddingLeft: spacing.xs,
   },
   titleRead: { fontSize: 34, lineHeight: 40, letterSpacing: -1.4, paddingTop: spacing.sm },
   calendarLine: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
@@ -1690,7 +1691,8 @@ const styles = StyleSheet.create({
     minHeight: 24,
     borderRadius: radius.sm,
   },
-  calendarSwatch: { width: 14, height: 14, borderRadius: radius.pill },
+  // At the calendar name's 15dp, as the times' riso blue is beside its 40 (#588).
+  calendarSwatch: { width: 16, height: 16, borderRadius: radius.pill },
   // The dot drawn at the comp's size, its press shown as a disc just round it.
   dotTarget: { padding: 3, margin: -3, borderRadius: radius.pill },
   calendarText: { flexShrink: 1, fontWeight: '700' },
@@ -1703,7 +1705,9 @@ const styles = StyleSheet.create({
     paddingBottom: 12,
   },
   dayLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  day: { flexShrink: 1, fontSize: 14, fontWeight: '700' },
+  // The day in the heavy cut at the masthead figure's 20dp: at 14 it read small beside the 40dp
+  // times (#588).
+  day: { flexShrink: 1, fontSize: 20, letterSpacing: -0.5 },
   allDay: { fontSize: 14, fontWeight: '600' },
   allDayTarget: { minHeight: 24, justifyContent: 'center', paddingLeft: spacing.md },
   // Its own style, not `reader`'s with `flexBasis: 'auto'` over it: beside `flex: 1`, native
