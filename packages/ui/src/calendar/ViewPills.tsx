@@ -90,9 +90,11 @@ export function ViewPills({ value, onChange }: ViewPillsProps) {
 const styles = StyleSheet.create({
   row: { gap: 5, paddingHorizontal: spacing.md },
   target: { minHeight: MIN_TARGET, justifyContent: 'center' },
+  // 7dp a side rather than the comp's 9: at 9 the six came to 406dp, and Year sat past a 390dp
+  // iPhone's edge at the default Text Size (#585). Larger Text Size still scrolls the row.
   pill: {
     minHeight: PILL_HEIGHT,
-    paddingHorizontal: 9,
+    paddingHorizontal: 7,
     borderWidth: 1.5,
     borderRadius: radius.pill,
     alignItems: 'center',

@@ -5,6 +5,16 @@ import { useColour } from '../theme';
 import { radius, spacing } from '../tokens';
 import type { YearDayCell, YearGrid, YearMonth } from './year-grid';
 
+/** Today's ring: the month's 30dp ring at the 20dp a cell has at 320dp. */
+export const YEAR_RING = 20;
+export const YEAR_RING_BORDER = 1.5;
+/**
+ * The most a date grows with Text Size. Two tabular figures at 11dp are 13.9dp with their
+ * tracking, and the ring has 17 inside it: at 1.15x they are 16, a point to spare (#585). At
+ * 1.2x, with a point of margin each side, they needed 18.7, and the iPhone cut them to `1…`.
+ */
+export const YEAR_DATE_MAX_SCALE = 1.15;
+
 export interface YearViewProps {
   grid: YearGrid;
   /** `YYYY-MM-DD` in the viewer's zone. The day carries the ring; its month carries the name. */
@@ -128,13 +138,13 @@ function DayMark({ day, isToday }: { day: YearDayCell; isToday: boolean }) {
             day.hasEvents && { borderBottomWidth: 1, borderBottomColor: colour.borderStrong },
           ]}
         >
-          {/* Two figures fill the 20dp ring at 1.2x, and past that were cut to `1…` (#533). */}
+          {/* Two figures fill the ring at the cap, and past it were cut to `1…` (#533, #585). */}
           <Text
             variant="caption"
             tone={isToday ? 'accent' : 'default'}
             numeric
             numberOfLines={1}
-            maxScale={1.2}
+            maxScale={YEAR_DATE_MAX_SCALE}
           >
             {day.day}
           </Text>
@@ -172,20 +182,21 @@ const styles = StyleSheet.create({
   week: { flexDirection: 'row' },
   // Square-ish and equal, so the seven columns line up down all six rows.
   day: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
-  // Today's ring: the month's 30dp ring at the 20dp a cell has at 320dp. Held on every day,
-  // transparent on all but today, so no date shifts on the one day of the year that has it.
+  // Today's ring, held on every day and transparent on all but today, so no date shifts on the
+  // one day of the year that has it.
   ring: {
-    width: 20,
-    height: 20,
+    width: YEAR_RING,
+    height: YEAR_RING,
     borderRadius: radius.pill,
-    borderWidth: 1.5,
+    borderWidth: YEAR_RING_BORDER,
     borderColor: 'transparent',
     alignItems: 'center',
     justifyContent: 'center',
   },
   // The rule that says *something is on this day*, drawn under the number rather than around it:
-  // the world divides by rules, and a ring at this size would close up into a blob.
-  number: { alignItems: 'center', paddingHorizontal: 1 },
+  // the world divides by rules, and a ring at this size would close up into a blob. As wide as
+  // the figures and no wider: a point either side was what pushed them out of the ring (#585).
+  number: { alignItems: 'center' },
   // The board's own press, laid over the whole month — which is the target.
   pressed: {
     position: 'absolute',

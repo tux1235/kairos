@@ -358,7 +358,9 @@ multiplier on the web). Rows grow to hold their words. A geometry that can't gro
 a month cell) clips to one line by intent, and its accessible name carries the full words.
 
 The board's furniture stops growing at a set scale (`Text` `maxScale`, #533): day names, dates
-and hour readings at 1.4×, the now pill at 1.2×, the year's dates at 1.2×. Past that a two-digit
+and hour readings at 1.4×, the now pill at 1.2×, the year's dates at 1.15× (two figures are 16dp
+there, inside the ring's 17; at 1.2× with a point of margin each side they were cut on the
+iPhone, #585, so the has-events rule is now exactly as wide as the figures). Past that a two-digit
 date no longer fits a seventh of a phone and was cut to `1…`. The box grows with the same capped
 scale: the month's disc is its 22dp line at that scale plus 8 (30 at 1×, 39 at 1.4×), and the
 week row is the disc plus 24. Events and tasks are content and follow Text Size in full; a timed
@@ -546,7 +548,9 @@ place a calendar colour fills a shape opaquely, because nothing is set on it.
 
 **PosterHeader** (`calendar/PosterHeader.tsx`). Today's date as an 84dp numeral (weight 800,
 tracking −5) in pink. Its line box is the face's own 101 (1.2em), pulled in by −16 above and −18
-below: a native line shorter than the face cuts the figures' tops (#529). It keeps its size at
+below: a native line shorter than the face cuts the figures' tops (#529). On the right it carries
+5dp of padding taken back by a −5 margin: the tracking ends the print inside the last figure's
+ink, and iOS cut that edge (#585). It keeps its size at
 every Text Size; the weekday and meta beside it scale. A second impression in `inks.blue` sits 2.5dp right and 2dp
 down, blended, at 0.9 opacity on paper and 0.95 on black stock: the misregistered second drum.
 The weekday is in `title`, the meta in `label` `textMuted`: the month and the ISO week
@@ -571,8 +575,9 @@ the controls fit the width, they sit beside the name, level with its top, as on 
 (#563).
 
 **ViewPills** (`calendar/ViewPills.tsx`). Day, 3 days, Week, Month, Agenda, Year as a horizontal
-tablist of die-cut pills: 30dp, 1.5dp edge, 9dp side padding, 5dp apart, each inside a
-`MIN_TARGET` target. Live is the `field` plate with an `onField` word (`fieldPressed` pressed).
+tablist of die-cut pills: 30dp, 1.5dp edge, 7dp side padding, 5dp apart, each inside a
+`MIN_TARGET` target. 7 rather than the comp's 9 so all six fit a 390dp phone at the default Text
+Size (382dp; owner, 2026-10-10, #585); a larger Text Size scrolls the row. Live is the `field` plate with an `onField` word (`fieldPressed` pressed).
 The rest are transparent with an `outline` edge and an `outlineInk` word (`surfaceMuted` pressed).
 `aria-selected`.
 
