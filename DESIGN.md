@@ -549,7 +549,10 @@ tracking −5) in pink. Its line box is the face's own 101 (1.2em), pulled in by
 below: a native line shorter than the face cuts the figures' tops (#529). It keeps its size at
 every Text Size; the weekday and meta beside it scale. A second impression in `inks.blue` sits 2.5dp right and 2dp
 down, blended, at 0.9 opacity on paper and 0.95 on black stock: the misregistered second drum.
-The weekday is in `title`, the meta in `label` `textMuted`. The numeral is adjustable (swiping
+The weekday is in `title`, the meta in `label` `textMuted`: the month and the ISO week
+(`October · week 41`). Outside this year the month is written with its year in the locale's own
+form (`October 2025 · week 41`), and so is the numeral's spoken name, so a board paged into
+another year never looks like this one (#587). This year is left unsaid. The numeral is adjustable (swiping
 increments or decrements the board) and pressing it goes to today. Search, layers and the radar
 sit at the right as quiet icon buttons. Where the pointer is a mouse (`pointer: fine`, the web on
 a computer) and the window is at least 600 wide, the pager's two arrows follow them, as on the
