@@ -1,4 +1,5 @@
-import { useSyncExternalStore } from 'react';
+import { Children, isValidElement, useSyncExternalStore } from 'react';
+import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { vi } from 'vitest';
 
 /**
@@ -42,6 +43,34 @@ const setParams = vi.fn((next: Record<string, string | undefined>) =>
 );
 
 export const router = { push, back, replace, setParams };
+
+/**
+ * The tab bar's destinations as the shell registers them, read back with `tabScreens()`.
+ *
+ * Nothing is drawn: what a test can hold the shell to is the options each tab is given, such as
+ * Settings returning to its root when it is left (#592). That the navigator honours them is the
+ * device pass's to show.
+ */
+let screens: { name: string; options?: Record<string, unknown> }[] = [];
+
+function TabScreen(_props: { name: string; options?: Record<string, unknown> }) {
+  return null;
+}
+
+function TabsNavigator({ children }: { children?: ReactNode }) {
+  screens = Children.toArray(children)
+    .filter((child): child is ReactElement<ComponentProps<typeof TabScreen>> =>
+      isValidElement(child),
+    )
+    .map((child) => ({ name: child.props.name, options: child.props.options }));
+  return null;
+}
+
+export const Tabs = Object.assign(TabsNavigator, { Screen: TabScreen });
+
+export function tabScreens() {
+  return screens;
+}
 
 export function useLocalSearchParams<T>(): T {
   return useSyncExternalStore(

@@ -164,7 +164,13 @@ function Shell() {
         {/* Between the calendar and Settings (owner, 2026-09-28): a Schedule Job is the product's
             second task, and Settings stays last, where a person comes looking for it (#362). */}
         <Tabs.Screen name="schedule" options={{ title: TAB_TITLES.schedule }} />
-        <Tabs.Screen name="settings" options={{ title: TAB_TITLES.settings }} />
+        {/* Settings opens at its root every time (owner, 2026-10-10, #592): left on Calendar or
+            Account, its stack is popped as the tab is left. Pressing the tab from inside
+            Settings pops it already. */}
+        <Tabs.Screen
+          name="settings"
+          options={{ title: TAB_TITLES.settings, popToTopOnBlur: true }}
+        />
         {/* Search is a destination of the calendar tab, not a third tab: it is reached from the
             board's own title row and returns there. `href: null` is what registers the route
             without giving it a bar entry — the bar names top-level sections, and a screen you
