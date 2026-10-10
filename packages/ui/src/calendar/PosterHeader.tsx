@@ -204,11 +204,18 @@ const styles = StyleSheet.create({
   // It does not follow Text Size: at 84dp it is already poster size, a larger setting would push
   // it off the screen, and the day it names is said again in the weekday and meta beside it,
   // which do scale (NFR-6), and in its accessible name.
+  //
+  // The −5 tracking ends the print 5dp inside the last figure's advance, and the figures' ink
+  // stops only 1.2–3.4dp short of it, so iOS, which draws no text outside its frame, cut the last
+  // figure's right edge (#585). Padding as wide as the tracking gives the ink its room back; the
+  // margin takes it out of the layout again.
   figure: {
     fontSize: 84,
     lineHeight: 101,
     marginTop: -16,
     marginBottom: -18,
+    paddingRight: 5,
+    marginRight: -5,
     fontWeight: '800',
     letterSpacing: -5,
   },

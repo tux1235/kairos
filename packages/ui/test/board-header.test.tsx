@@ -42,6 +42,27 @@ describe('the view pills', () => {
     );
   });
 
+  it('all fit a 390dp phone at the default Text Size (#585)', () => {
+    renderBoard(<ViewPills value="week" onChange={vi.fn()} />);
+
+    // The six names in Bricolage Text 700 come to 16.926em, read off the font file with fontkit.
+    // jsdom measures no text, so the row is added up as the phone lays it out. At 9dp a side it
+    // came to 406, and Year sat past the iPhone's edge.
+    const NAMES_EM = 16.926;
+    const LETTERS = CALENDAR_VIEWS.reduce((sum, it) => sum + it.label.length, 0);
+    const tabs = screen.getAllByRole('tab');
+    const pill = getComputedStyle(tabs[0]!.firstElementChild as HTMLElement);
+    const row = getComputedStyle(tabs[0]!.parentElement as HTMLElement);
+    const px = (value: string) => Number.parseFloat(value);
+    const pills =
+      tabs.length * (2 * px(pill.paddingLeft) + 2 * px(pill.borderLeftWidth)) +
+      NAMES_EM * 13 +
+      LETTERS * 0.1;
+    const width = pills + (tabs.length - 1) * px(row.gap) + 2 * px(row.paddingLeft);
+
+    expect(width).toBeLessThanOrEqual(390);
+  });
+
   it('hand back the view that was pressed', () => {
     const onChange = vi.fn();
     renderBoard(<ViewPills value="week" onChange={onChange} />);
@@ -76,6 +97,19 @@ describe('the poster header', () => {
     expect(getComputedStyle(prints[1] as HTMLElement).color).toBe(rgb(day.accent));
     expect(screen.getByText('Tuesday')).toBeTruthy();
     expect(screen.getByText('October · week 41')).toBeTruthy();
+  });
+
+  it('gives the last figure room for its ink, so the iPhone doesn’t cut its right edge (#585)', () => {
+    poster();
+
+    // The −5 tracking ends the print 5dp inside the last figure's advance, and Bricolage's figures
+    // stop 1.2–3.4dp short of it (fontkit, at 84dp): up to 3.8dp of ink fell outside the frame.
+    // Padding as wide as the tracking puts it back inside; the margin keeps the layout where it was.
+    for (const print of screen.getAllByText('06')) {
+      const style = getComputedStyle(print);
+      expect(style.paddingRight).toBe('5px');
+      expect(style.marginRight).toBe('-5px');
+    }
   });
 
   it('goes back to today when the numeral is pressed, and only when there is a today to go to', () => {

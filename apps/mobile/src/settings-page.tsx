@@ -134,7 +134,8 @@ export const settingsStyles = StyleSheet.create({
   // The whole width of the row is the target, and it clears 44dp on its own.
   disclosure: { flex: 1, minHeight: MIN_TARGET, justifyContent: 'center' },
   // The address yields to the button beside it rather than pushing it off the row: an address is
-  // long, and the way out of the account is the part that must stay reachable.
+  // long, and the way out of the account is the part that must stay reachable. The Password row's
+  // sentence yields the same way, so `Change password` stays whole at a large Text Size (#585).
   account: { flexShrink: 1 },
   note: { paddingBottom: spacing.sm },
   // A sentence standing for a section's state (Accounts, #165), and the one control under it.

@@ -256,7 +256,7 @@ export default function AccountSettings() {
             has a password; `has_password()` does (0004), and until it answers the row says `Set`. */}
         {auth.status === 'signed-in' ? (
           <Field label="Password" last>
-            <Text variant="body" tone="muted">
+            <Text variant="body" tone="muted" style={settingsStyles.account}>
               Sign in on any device
             </Text>
             <Button

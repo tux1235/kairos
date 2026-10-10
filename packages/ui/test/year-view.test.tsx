@@ -10,7 +10,13 @@
 import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderBoard } from './board';
-import { YearView } from '../src/calendar/YearView';
+import {
+  YEAR_DATE_MAX_SCALE,
+  YEAR_RING,
+  YEAR_RING_BORDER,
+  YearView,
+} from '../src/calendar/YearView';
+import { typography } from '../src/tokens';
 import { buildYearGrid } from '../src/calendar/year-grid';
 import type { GridEvent } from '../src/calendar/month-grid';
 
@@ -84,6 +90,18 @@ describe('what a cell says', () => {
     // them is drawn — each already has a cell in the month above.
     expect(within(february).queryByText('26')).toBeTruthy();
     expect(within(february).getAllByText(/^\d{1,2}$/)).toHaveLength(28);
+  });
+
+  it('fits two figures inside the ring at its Text Size cap, so no date reads `1…` (#585)', () => {
+    // Bricolage Text 600's tabular figure is 0.616em wide, read off the font file with fontkit.
+    // jsdom measures no text, so the fit is checked as the arithmetic the phone does: two
+    // figures and their tracking at the cap, against the ring's inside. At 1.2x with a 1dp margin
+    // each side it was 18.7 into 17, and the iPhone cut the date to `1…`.
+    const FIGURE_EM = 0.616;
+    const { fontSize, letterSpacing } = typography.caption;
+    const figures = 2 * (FIGURE_EM * fontSize + letterSpacing) * YEAR_DATE_MAX_SCALE;
+
+    expect(figures).toBeLessThanOrEqual(YEAR_RING - 2 * YEAR_RING_BORDER - 0.5);
   });
 
   it('marks today with the ring, not with tint alone (NFR-6)', () => {
