@@ -157,6 +157,7 @@ beforeEach(() => {
         });
       }
       if (url.endsWith('/v1/schedule-jobs/job-1/free-busy')) return Response.json({ data: [] });
+      if (url.endsWith('/v1/groups')) return Response.json({ data: [] });
       if (url.endsWith('/v1/schedule-jobs') && init?.method === 'POST') {
         server.submitted.push(JSON.parse(init.body as string) as SolveRequest);
         return Response.json(
@@ -605,6 +606,16 @@ describe('asking for availability (#469, D-2)', () => {
       expect(clipboardState.copied).toEqual(['https://kairos.test/availability/tok']),
     );
     expect(screen.getByText('Link copied: https://kairos.test/availability/tok')).toBeTruthy();
+  });
+
+  it('offers to email the link to a group once there is one (#580)', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    goTo('Check');
+    expect(screen.queryByRole('button', { name: 'Email a group' })).toBeNull();
+    await makeLink();
+    fireEvent.click(screen.getByRole('button', { name: 'Email a group' }));
+    expect(await screen.findByText('Email the link')).toBeTruthy();
   });
 
   it('says who has answered, by the name they gave', async () => {

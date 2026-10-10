@@ -52,6 +52,7 @@ import { router } from 'expo-router';
 import {
   AnswerMatchSheet,
   AvailabilityLinkSheet,
+  EmailRosterSheet,
   Button,
   COVER_KIND,
   CoverSheet,
@@ -134,6 +135,7 @@ import {
   submitJob,
 } from '../../../src/schedule-result';
 import { useScheduleRun } from '../../../src/schedule-run';
+import { useRosterEmail } from '../../../src/roster-email-sheet';
 import { SettingsPage, settingsStyles } from '../../../src/settings-page';
 
 interface JobState {
@@ -628,6 +630,12 @@ export default function ScheduleScreen() {
 
   const built = useMemo(() => buildSolveRequest(draft), [draft]);
   const link = openLink(links, Date.now());
+  // #580: the link emailed to a group's roster, each person their own.
+  const rosterEmail = useRosterEmail(
+    saved === null || link === null
+      ? null
+      : { jobId: saved, kind: 'availability_link', linkId: link.id },
+  );
   const grid = useMemo(
     () => (link !== null && built.ok ? gridOf(built.request, link) : null),
     [link, built],
@@ -1006,6 +1014,12 @@ export default function ScheduleScreen() {
             bottomInset={insets.bottom}
             topInset={insets.top}
           />
+          <EmailRosterSheet
+            {...rosterEmail.sheet}
+            title="Email the link"
+            bottomInset={insets.bottom}
+            topInset={insets.top}
+          />
           <AnswerMatchSheet
             visible={matching !== null}
             label={matching?.label ?? ''}
@@ -1222,6 +1236,9 @@ export default function ScheduleScreen() {
                   variant="quiet"
                   onPress={askForAvailability}
                 />
+                {link === null ? null : (
+                  <Button label="Email a group" variant="quiet" onPress={rosterEmail.start} />
+                )}
               </View>
             )}
             <View accessibilityLiveRegion="polite">
@@ -1477,7 +1494,7 @@ const styles = StyleSheet.create({
   // A fixed column, so the answers read down the roster as one.
   answer: { minWidth: 72, textAlign: 'right' },
   // Above the roster, which may run to 200 rows.
-  ask: { flexDirection: 'row', paddingBottom: spacing.sm },
+  ask: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingBottom: spacing.sm },
   // The sentence over the row, so Back, the sentence and Check never share a phone's width.
   foot: { gap: spacing.xs },
   strip: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },

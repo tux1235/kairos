@@ -124,6 +124,17 @@ describe('PublishedFeed', () => {
     expect(desktop.onCopy).toHaveBeenCalled();
   });
 
+  it('offers to email a group the feed where it can be (#580)', () => {
+    const onEmail = vi.fn();
+    renderFeed({ onEmail });
+    fireEvent.click(screen.getByRole('button', { name: 'Email a group' }));
+    expect(onEmail).toHaveBeenCalled();
+    cleanup();
+
+    renderFeed();
+    expect(screen.queryByRole('button', { name: 'Email a group' })).toBeNull();
+  });
+
   it('lists no versions while there is only one', () => {
     renderFeed({ versions: ROWS.slice(1) });
     expect(screen.queryByText('Versions')).toBeNull();

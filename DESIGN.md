@@ -859,6 +859,21 @@ withdrawing does. Pressing the address opens the share sheet, or copies it where
 with the `surfaceMuted` press fill a list row has. It is shared as text, so the iPhone never offers
 to subscribe the coordinator's own phone (#593).
 
+**EmailRosterSheet** (`schedule/EmailRosterSheet.tsx`, #580; the owner's pick, 2026-10-10). A quiet
+`Email a group` beside the link's Share on Check, and beside a live feed's Share, opens it: `Email
+the link` or `Email the feed`. Two hairline lists, the editor's construction: GROUP, the
+coordinator's groups as single choices with `New group` last, which opens a Group name and a
+People field for pasted lines (`One a line: name, email`) with a quiet `Choose a .csv file`; and
+PEOPLE, the chosen roster as ticks, each name over its address in muted ink. Someone with no
+address is listed, indented past the marks, and can't be ticked. Each email's outcome sits at the
+row's end in `caption` (`Sent`, `Delivered`), a failure in danger ink with its reason (`Bounced:
+Mailbox full`). The primary counts who is ticked (`Email 12 people`), then becomes Done.
+
+**The unsubscribe page** (`app/unsubscribe/[token].tsx`, #580). Outside the shell like the
+availability link: `Unsubscribe` over the 2dp rule, one sentence saying what it stops, and one
+primary button. Nothing happens on load, since mail scanners follow links. Done is a `heading`
+sentence.
+
 **The Published list** (`app/(app)/schedule/published.tsx`, #542). A quiet `Published` pill in the
 Schedule tab's masthead opens it. It is pushed over the tab, as the result is. Each live feed
 is a settings group under its name, set at 21dp heavy like the result's section heads, with

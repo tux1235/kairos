@@ -23,6 +23,7 @@ beforeAll(async () => {
   write('settings.html', 'settings');
   write('settings/system.html', 'system');
   write('availability/[token].html', 'link page');
+  write('unsubscribe/[token].html', 'unsubscribe page');
   write('(app)/settings.html', 'group copy');
   write('+not-found.html', 'not found');
   write('_expo/static/js/web/entry-abc.js', 'bundle');
@@ -57,6 +58,13 @@ describe('serve-web', () => {
       expect(page.headers.get('x-robots-tag')).toBe('noindex, nofollow');
       expect(page.headers.get('referrer-policy')).toBe('no-referrer');
     }
+  });
+
+  it('serves the unsubscribe page for any email’s token, kept out of indexes (#580)', async () => {
+    const page = await get('/unsubscribe/u_9-Zx');
+    expect(page).toMatchObject({ status: 200, body: 'unsubscribe page' });
+    expect(page.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+    expect(await get('/unsubscribe/a/b')).toMatchObject({ status: 404 });
   });
 
   it('serves the rest of the export at its own routes', async () => {
