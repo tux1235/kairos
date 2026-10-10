@@ -217,6 +217,42 @@ describe('withAvailability', () => {
     const sent = withAvailability(request(), read, GRID);
     expect({ ...sent, participants: [] }).toEqual({ ...request(), participants: [] });
   });
+
+  it('makes an optional person busy from their answer, with nobody required (#489)', () => {
+    // The evening everyone is invited to and nobody must come to.
+    const evening: JobDraft = {
+      ...DRAFT,
+      sessions: [
+        {
+          key: 's1',
+          name: 'Evening',
+          durationMin: 120,
+          people: [],
+          optional: ['Ana Horvat', 'Ben'],
+        },
+      ],
+    };
+    const built = buildSolveRequest(evening);
+    if (!built.ok) throw new Error('an everyone-optional session should build');
+    expect(built.request.sessions[0]).toMatchObject({
+      participants: [],
+      optional_participants: ['p1', 'p2'],
+    });
+    const sent = withAvailability(
+      built.request,
+      readAvailability(
+        rosterOf(evening),
+        answersOf([response('r1', 'Ana Horvat', MONDAY)], []),
+        {},
+        GRID,
+      ),
+      GRID,
+    );
+    expect(sent.participants.find((it) => it.id === 'p1')!.busy[0]).toEqual({
+      start: '2026-09-06T22:00:00.000Z',
+      end: '2026-09-08T06:00:00.000Z',
+    });
+  });
 });
 
 describe('openLink', () => {

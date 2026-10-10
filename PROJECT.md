@@ -149,7 +149,7 @@ Tasks tab is unseen on a device.
    users who share instead (#458, merged), `GET …/free-busy`'s intervals; offering a signed-in
    user "share my calendar instead" is **#525** (done 2026-10-09). #383 (preferred times) follows from the same
    responses, and **#489 is built** (optional people and who can't come: a second paste per session,
-   `Assignment.absent` on the result; no objective picker, per ADR-027 §4).
+   `Assignment.absent` on the result; no objective picker, per ADR-027 §4). **#489 is done** (2026-10-10): optional people are on the roster, so their link answers feed `busy` like anyone's, and a test proves it for a session with nobody required.
    **#469's platform side is live** (ADR-029, `0021`, signed by all three 2026-10-08):
    `POST /v1/schedule-jobs?solve=false` saves a `draft`, `PATCH /v1/schedule-jobs/{id}` edits
    it, `POST …/{id}/solve` solves it again in place (`409` while queued or running), and a job
