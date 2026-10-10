@@ -19,8 +19,9 @@ const EVENT_COLUMNS =
 const FEED_COLUMNS =
   'id, owner_id, name, feed_url, feed_etag, feed_last_modified, feed_refreshed_at, feed_error';
 
+// One literal: supabase-js reads the column list's type from it.
 const PARTICIPANT_COLUMNS =
-  'id, event_id, email, role, rsvp_status, created_at, proposed_start_utc, proposed_end_utc';
+  'id, event_id, email, role, rsvp_status, created_at, proposed_start_utc, proposed_end_utc, updated_at, reply_error';
 
 const TOMBSTONE_COLUMNS =
   'id, calendar_id, provider_event_id, etag, event_id, recurrence_id, instance_id';
@@ -285,6 +286,14 @@ export function createSupabaseEventStore(
               : await client.from('participant').update(patch).eq('id', row.id);
         if (error) throw new Error(error.message);
       }
+    },
+
+    async recordReply(participantId, replyError) {
+      const { error } = await client
+        .from('participant')
+        .update({ reply_error: replyError })
+        .eq('id', participantId);
+      if (error) throw new Error(error.message);
     },
 
     async recordFeedRefresh(calendarId, refresh) {

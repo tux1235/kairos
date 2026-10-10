@@ -315,6 +315,7 @@ async function syncConnectionNow(
           undefined,
           recordWin,
           pulled.pulledIds,
+          connection.account_email,
         ),
     };
   } else if (connection.provider === 'caldav') {
@@ -340,6 +341,7 @@ async function syncConnectionNow(
           pulled.pulledIds,
           undefined,
           recordWin,
+          connection.account_email,
         ),
     };
   } else {
@@ -367,6 +369,7 @@ async function syncConnectionNow(
           pulled.pulledIds,
           undefined,
           recordWin,
+          connection.account_email,
         ),
     };
   }

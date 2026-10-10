@@ -211,8 +211,15 @@ Tasks tab is unseen on a device.
    feed was emailed to (email) or a Kairos user whose calendar subscribes to it (Expo push); a
    30 s sweep in the API claims each new version once and records every email and push
    (`GET /v1/schedule-jobs/{id}/notifications`). `PUT`/`DELETE /v1/me/push-tokens`. **Left:**
-   the owner applies `0024`; Dev A registers the device's push token (#581). Then
-   **#486** (replying to an invitation; the radar's invitee fixes wait on it). Dev B agreed
+   the owner applies `0024`; Dev A registers the device's push token (#581). **#486, replying
+   to an invitation: built** (`0025`, no `openapi.yaml` change). The device writes the user's
+   own `participant` row (`rsvp_status`, and `proposed_*_utc` for a new time); the sync sends
+   it as their reply: Google, as their attendee `responseStatus` (sendUpdates=all); Outlook,
+   through accept/tentativelyAccept/decline, with a new time on Maybe or Decline only. Google's
+   API has no counter-proposal and iCloud replies aren't sent yet: both are written to
+   `participant.reply_error`, as is any refusal (NFR-9). **Deploy order: apply `0025` before
+   the API**, whose sync reads its columns. Dev A: reply controls, `reply_error` on the device
+   and the radar's invitee fixes (#583). Dev B agreed
    #466's split and signed #463's `1.3.0` (2026-10-06).
 
 **Scheduling (Dev C)**
@@ -255,6 +262,9 @@ Tasks tab is unseen on a device.
   for shared-runner variance; `SCHOOL_STREAM_COUNT = 2` must be revisited if the fixture's
   shape changes.
 
+- **#486's replies go for a whole series only**: replying to one occurrence of a recurring
+  invitation is not built. A reply pulled back before it was sent (the organiser changed the
+  event in the same moment) is overwritten by the provider's copy.
 - **COUNTER works live; its client UI is not built** (#357). Before building accept/decline:
   Graph has no "decline proposal" call, so check live whether a Kairos edit clears
   `proposedNewTime` at Outlook (title only = decline, move to the proposed time = accept).
@@ -331,7 +341,9 @@ change, since it `$ref`s `SolveRequest` and `Solution`. Additive; each signed by
 2026-10-06). Migration **`0020_task_group.sql`** (#537, ADR-028), additive, no `openapi.yaml`
 change. Migration **`0022_availability_avoid.sql`** and `openapi.yaml`'s optional `avoid` on
 `AvailabilityAnswer` and `AvailabilityResponse` (#571), signed by all three (relayed, 2026-10-09).
-Migration **`0024_publish_notification.sql`** and `openapi.yaml`'s `/v1/me/push-tokens` and
+Migration **`0025_participant_reply.sql`** (#486): `participant.updated_at` with its trigger,
+and `reply_error`. Signed by all three (relayed, 2026-10-10). Migration
+**`0024_publish_notification.sql`** and `openapi.yaml`'s `/v1/me/push-tokens` and
 `/v1/schedule-jobs/{id}/notifications` (#460, ADR-031), signed by all three (relayed,
 2026-10-10). Migration **`0023_email_invitation.sql`** and `openapi.yaml`'s `/v1/groups/{id}/invitations`,
 `/v1/email/unsubscribe/{token}` and `/v1/webhooks/email` (#459, ADR-030), signed by all three

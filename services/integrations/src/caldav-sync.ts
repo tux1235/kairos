@@ -46,6 +46,7 @@ import { needsPush, type PullSummary, type PushSummary } from './google-sync.js'
 import { calendarToIcs } from './ics-export.js';
 import { icsToEvents, type ImportedException } from './ics-import.js';
 import { drainTombstones, type DrainSummary } from './tombstone-drain.js';
+import { CALDAV_NO_REPLY, pendingReplies, settleReply } from './reply.js';
 
 // The same stand-in for "every event" as google-sync.ts.
 const ALL_EVENTS_RANGE = { from: '1900-01-01T00:00:00.000Z', to: '2200-01-01T00:00:00.000Z' };
@@ -230,6 +231,8 @@ export async function pushCalDavCalendar(
   pulledIds: Set<string> = new Set(),
   now: () => Date = () => new Date(),
   onProviderWon?: (eventId: string) => Promise<void>,
+  // #486: the connection's own address — whose replies are said not to have gone.
+  selfEmail?: string | null,
 ): Promise<PushSummary> {
   const summary: PushSummary = { pushed: 0, providerWon: 0, skippedReadOnly: 0, failed: 0 };
   if (!calendar.writable) return summary;
@@ -298,6 +301,16 @@ export async function pushCalDavCalendar(
       );
     }
   }
+
+  // #486: a reply to an iCloud invitation isn't sent yet, and the user is told so (NFR-9).
+  const replies = pendingReplies(
+    local,
+    await eventStore.listParticipants(local.map((event) => event.id)),
+    calendar.pushed_at,
+    pulledIds,
+    selfEmail,
+  );
+  for (const { self } of replies) await settleReply(eventStore, self, CALDAV_NO_REPLY);
 
   await onPushed(now().toISOString());
   return summary;
