@@ -30,6 +30,7 @@ tags:
   - name: availability
   - name: connections
   - name: groups
+  - name: email
 
 paths:
   /health:
@@ -1112,6 +1113,127 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
 
+  /v1/groups/{id}/invitations:
+    post:
+      tags: [groups, email]
+      operationId: sendGroupInvitations
+      summary: Email a roster a job's availability link or its published feed (#459)
+      description: |
+        One email per member with an address (or per `member_ids`), each address once.
+        Recipients need no account. An address that unsubscribed, bounced or complained is
+        never emailed: its row comes back `suppressed`. Each email's outcome is recorded and
+        listed by `GET` (NFR-9): `sent`, or `failed` with the provider's reason; the provider's
+        webhook later moves a sent one to `delivered`, `bounced` or `complained`. Plain text,
+        with an unsubscribe link and RFC 8058 one-click unsubscribe headers. At most 100 people
+        per request, and 100 emails per coordinator per day (429 with `Retry-After`). 503 when
+        the server has no email provider configured, or (for a link) no web address for links.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/InvitationRequest' }
+      responses:
+        '201':
+          description: Each recipient's invitation, with what became of it
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/EmailInvitation' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+        '503':
+          description: Email is not configured on this server
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+    get:
+      tags: [groups, email]
+      operationId: listGroupInvitations
+      summary: The group's invitation emails and what became of each, newest first (#459)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/EmailInvitation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /v1/email/unsubscribe/{token}:
+    post:
+      tags: [email]
+      operationId: unsubscribeEmail
+      summary: Stop every email from Kairos to an address, signed out (#459, NFR-5)
+      description: |
+        Public: the token from an invitation email is the only key. The address goes on the
+        suppression list for every coordinator. RFC 8058's one-click POST, which a mail app's
+        own Unsubscribe button sends; there is no GET, which a mail scanner would follow by
+        itself. The email's visible link opens the web app's `/unsubscribe/{token}` page, which
+        calls this. Rate-limited per address like the availability routes.
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '204': { description: Unsubscribed }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '429': { $ref: '#/components/responses/TooManyRequests' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /v1/webhooks/email:
+    post:
+      tags: [email]
+      operationId: receiveEmailWebhook
+      summary: The email provider's delivery events (#459)
+      description: |
+        Resend's webhook, signed the Svix way (`svix-id`, `svix-timestamp`, `svix-signature`
+        over the raw body; a timestamp more than five minutes off is refused). `email.delivered`,
+        `email.bounced` and `email.complained` update the invitation; a bounce or complaint
+        also suppresses the address. Any other event is acknowledged and ignored.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '204': { description: Recorded, or ignored }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+        '503':
+          description: The webhook's secret is not configured on this server
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Problem' }
+
   /v1/connections:
     get:
       tags: [connections]
@@ -1940,6 +2062,63 @@ components:
             #571: the respondent's avoid-times, as on `AvailabilityAnswer`; `null` for none.
             Always sent; out of `required` only so that adding it stays additive.
         expires_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    InvitationRequest:
+      description: What to email a roster (#459).
+      type: object
+      required: [job_id, kind]
+      properties:
+        job_id: { type: string, format: uuid }
+        kind:
+          type: string
+          enum: [availability_link, published_feed]
+          description: |
+            `availability_link` sends `link_id`'s page; `published_feed` sends the job's live
+            feed (400 when it has none) as a `webcal://` link and its `https://` URL.
+        link_id:
+          type: string
+          format: uuid
+          description: Required for `availability_link`; one of the job's links, still open.
+        member_ids:
+          type: array
+          minItems: 1
+          items: { type: string, format: uuid }
+          description: Only these members. Left out, everyone on the roster with an email.
+
+    EmailInvitation:
+      description: One invitation email, as its coordinator sees it (#459).
+      type: object
+      required:
+        [
+          id,
+          group_id,
+          membership_id,
+          job_id,
+          email,
+          kind,
+          url,
+          status,
+          error,
+          created_at,
+          updated_at,
+        ]
+      properties:
+        id: { type: string, format: uuid }
+        group_id: { type: string, format: uuid }
+        membership_id: { type: [string, 'null'], format: uuid }
+        job_id: { type: string, format: uuid }
+        email: { type: string }
+        kind: { type: string, enum: [availability_link, published_feed] }
+        url: { type: string, description: The link or feed URL the email carried. }
+        status:
+          type: string
+          enum: [queued, sent, delivered, failed, bounced, complained, suppressed]
+          description: |
+            `suppressed`: the address unsubscribed, bounced or complained before, and was not
+            emailed. `failed` and `bounced` carry the reason in `error`.
+        error: { type: [string, 'null'] }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
 

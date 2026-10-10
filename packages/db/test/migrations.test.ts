@@ -914,3 +914,50 @@ describe('avoid-times on an availability answer (0022, #571)', () => {
     expect(sql.match(/security definer set search_path = public/g)).toHaveLength(3);
   });
 });
+
+describe('invitation emails (0023, #459)', () => {
+  const sql = read('0023_email_invitation.sql')
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n')
+    .toLowerCase();
+
+  it('lets a coordinator read and update only their own invitations, and write none directly', () => {
+    expect(sql).toMatch(/alter table email_invitation enable row level security/);
+    expect(sql).toMatch(
+      /create policy email_invitation_select_own on email_invitation\s+for select using \(created_by = auth\.uid\(\)\)/,
+    );
+    expect(sql).toMatch(
+      /create policy email_invitation_update_own on email_invitation\s+for update using \(created_by = auth\.uid\(\)\) with check \(created_by = auth\.uid\(\)\)/,
+    );
+    expect(sql).not.toMatch(/policy[^;]*on email_invitation\s+for (insert|delete|all)/);
+  });
+
+  it('keeps the suppression list out of every caller’s reach', () => {
+    expect(sql).toMatch(/alter table email_suppression enable row level security/);
+    expect(sql).not.toMatch(/policy[^;]*on email_suppression/);
+  });
+
+  it('queues only for the caller’s own group and job, applying the suppression list', () => {
+    const queue = /create function queue_email_invitations[\s\S]*?\$\$;/.exec(sql)![0];
+    expect(queue.match(/created_by = auth\.uid\(\)/g)).toHaveLength(2);
+    expect(queue).toMatch(/from email_suppression/);
+    expect(sql).toMatch(
+      /revoke execute on function queue_email_invitations\(uuid, uuid, text, text, jsonb\)\s+from public, anon/,
+    );
+  });
+
+  it('unsubscribes signed out by token, and records provider events as the service role only', () => {
+    expect(sql).toMatch(/grant execute on function unsubscribe_email\(text\) to anon/);
+    expect(sql).toMatch(
+      /revoke execute on function record_email_event\(text, text, text\) from public, anon, authenticated/,
+    );
+    const record = /create function record_email_event[\s\S]*?\$\$;/.exec(sql)![0];
+    expect(record).toMatch(/insert into email_suppression/);
+  });
+
+  it('pins the search path of every security definer function', () => {
+    expect(sql.match(/security definer/g)).toHaveLength(3);
+    expect(sql.match(/security definer set search_path = public/g)).toHaveLength(3);
+  });
+});
