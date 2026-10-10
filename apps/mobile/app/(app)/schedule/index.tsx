@@ -594,6 +594,9 @@ export default function ScheduleScreen() {
   useEffect(() => {
     if (saved === null || !dirty.current) return;
     const timer = setTimeout(() => {
+      // Saved meanwhile by Make the schedule, with everyone's busy time: a save of this draft
+      // would put the job back without it.
+      if (!dirty.current) return;
       const built = buildSolveRequest(draft);
       if (!built.ok) return;
       dirty.current = false;

@@ -735,6 +735,25 @@ describe('asking for availability (#469, D-2)', () => {
     expect(server.edits[0]!.resources).toHaveLength(2);
   });
 
+  it('sends no late save of an edit after Make the schedule saved the job', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    await makeLink();
+    addRoom('Hall B', 'Exam hall', '30');
+    // Straight to Make, inside the wait before the edit would be saved on its own.
+    goTo('Check');
+    fireEvent.click(screen.getByRole('button', { name: 'Check the job' }));
+    await screen.findByText(/^Feasible/);
+    fireEvent.click(screen.getByRole('button', { name: 'Make the schedule' }));
+    await waitFor(() => expect(server.solves).toBe(1));
+    const made = server.edits.length;
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+    });
+    expect(server.edits).toHaveLength(made);
+  }, 15_000);
+
   it('opens on the last saved job, and New job starts again from nothing', async () => {
     await renderSchedule();
     buildSmallJob();
