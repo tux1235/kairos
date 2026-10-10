@@ -75,8 +75,8 @@ mirrored calendars.
 `KAIROS_OAUTH_REDIRECT_ALLOWLIST` must include `kairos://`.
 
 **Builds.** **At `000b0b1`** (#548, built 2026-10-09): iOS **build 21** (EAS `790316c2`,
-production) and Android dev build **`656bf8ea`**; the device pass runs on them (owner,
-2026-10-10). They carry #548's native modules (`expo-background-task`, `expo-task-manager`), so
+production) and Android dev build **`656bf8ea`**. **The device pass ran on them** (owner,
+2026-10-10; results on #507, issues #585–#596). They carry #548's native modules (`expo-background-task`, `expo-task-manager`), so
 every older build (iOS 20 `b9468ba4`, Android `b7cc5ce5` and before) crashes on `main`.
 `ITSAppUsesNonExemptEncryption: false` skips TestFlight's compliance step.
 
@@ -114,7 +114,7 @@ task rows, tags as stamps, Delete at the foot; every behaviour kept). **5. Tasks
 with the open count, heavy day heads, overdue in red, event tasks with their event's ink; every
 tab's page frame now has the masthead). **6. The rest: done** (choice lists as hairline sets,
 overlay chips as pills, Search and the Schedule and Settings heads in the Tasks style; pink kept
-to today and now). **The finish review's fixes: done** (the editor's foot and title, week titles, the month's list ordered by time with an event's tasks as its count, the grain re-sampled, task rows, the year's ring and one pink month, Settings' single rule). **7. `DESIGN.md`: done**, rewritten from the build; the colour picker's swatches now print in their ink. The New button reads just `New` (owner, 2026-10-06: no example sentence). **The owner's list after using it (2026-10-07), one PR each:** **#529 done** (the numeral's line box, which cut its tops on native; a solid near-black night stock with no grain; a rule between days on 3 days and Week; events as one calm flat tint, no halftone; month dots keep their ink on past days). **#531 done** (owner's option 1: a task due at a time sits on the grid at that time, the square alone where it lands on an event; date-only tasks get one line a day in the band, with `+N` and `Less`). **#533 done** (Text Size: the board's day names, dates and hour readings stop at 1.4×, the now pill and the year's dates at 1.2×, and their boxes grow by the same capped scale, so no date is cut to `1…`; events and tasks still scale in full; needs a 200% Text Size check on the device pass). **#535 done** (the Tasks tab's Done head ends in `Clear`; a sheet naming the count deletes every done task through the store, so the deletes sync). **#538 done** (the Schedule tab is five steps, When, Sessions, Rooms, Rules and Check, under a step rule whose bars are tabs. Back and Next sit in the footer. A failed check opens the first step with something to fix, and Check recaps the job over People). **Task groups (#537): built** (2026-10-08; ADR-028, `0020`; `DESIGN.md` Tasks). Owner's choices through `shape`: the groups come first on the Tasks tab, above the date groups; a group is made from the task sheet's Group row; `Edit` on its head renames or deletes it, and a delete keeps its tasks. The device schema has `task_group` and `task.group_id`, and a phone with no account keeps groups on the device. `0020` is live, so groups sync; #537's end-to-end check (make, fill, rename and delete a group on a signed-in phone) is part of the device pass. **Then the device pass**, on new iOS and Android builds that include the groups (owner, 2026-10-07: the pass waits for them). Check native title and field heights, the numeral, black stock, event blocks, and 200% Text Size. Then #507 closes. The owner is away:
+to today and now). **The finish review's fixes: done** (the editor's foot and title, week titles, the month's list ordered by time with an event's tasks as its count, the grain re-sampled, task rows, the year's ring and one pink month, Settings' single rule). **7. `DESIGN.md`: done**, rewritten from the build; the colour picker's swatches now print in their ink. The New button reads just `New` (owner, 2026-10-06: no example sentence). **The owner's list after using it (2026-10-07), one PR each:** **#529 done** (the numeral's line box, which cut its tops on native; a solid near-black night stock with no grain; a rule between days on 3 days and Week; events as one calm flat tint, no halftone; month dots keep their ink on past days). **#531 done** (owner's option 1: a task due at a time sits on the grid at that time, the square alone where it lands on an event; date-only tasks get one line a day in the band, with `+N` and `Less`). **#533 done** (Text Size: the board's day names, dates and hour readings stop at 1.4×, the now pill and the year's dates at 1.2×, and their boxes grow by the same capped scale, so no date is cut to `1…`; events and tasks still scale in full; needs a 200% Text Size check on the device pass). **#535 done** (the Tasks tab's Done head ends in `Clear`; a sheet naming the count deletes every done task through the store, so the deletes sync). **#538 done** (the Schedule tab is five steps, When, Sessions, Rooms, Rules and Check, under a step rule whose bars are tabs. Back and Next sit in the footer. A failed check opens the first step with something to fix, and Check recaps the job over People). **Task groups (#537): built** (2026-10-08; ADR-028, `0020`; `DESIGN.md` Tasks). Owner's choices through `shape`: the groups come first on the Tasks tab, above the date groups; a group is made from the task sheet's Group row; `Edit` on its head renames or deletes it, and a delete keeps its tasks. The device schema has `task_group` and `task.group_id`, and a phone with no account keeps groups on the device. `0020` is live, so groups sync; #537's end-to-end check (make, fill, rename and delete a group on a signed-in phone) passed on both phones. **The device pass ran 2026-10-10** (iOS 21, Android `656bf8ea`; results on #507). Most of it passed on both phones. **#507 closes once these are fixed and seen on the next builds:** **#585** (iPhone: Year's dates `1…`, two-digit numeral tops, the view pills, Change password; 200% Text Size failed there for the same reasons, and Android's 200% is unchecked), **#586** (iPhone mastheads break a word in the middle: `Sched-ule job`, `Septemb-er`) and **#588** (the editor's title reads `U` on Android, the date and calendar small beside the times, Cancel hard to see). **Bugs:** **#587** (the date wheel opens on 2025, correctness: first) and **#590** (a task's due time exists but couldn't be found, so #531's timed check is still unrun). **Owner's changes after using it:** **#589** (arrows on the phone and the way up Day → Week → Month → Year, which amends ADR-024's paging), #591 (rework making a task group), #592 (Settings opens at its root), #593 (a feed link opens Apple Calendar), #594 (web), #595 (the icon in the Overprint world). The owner is away:
 open choices take the recommended option and are listed on #507. Comps and their HTML are in
 `.impeccable/mocks/overprint/` (gitignored: also in the
 gallery). Colours nudged for AA are listed in ADR-024.
@@ -126,12 +126,13 @@ on the board, and left out of the editor's clashes and the year. Asked on #470: 
 overlay is an `ics` calendar (no contract), Dev B and Dev C to keep overlays out of D-4, D-5 and
 shared free/busy. **The emulator check passed** (2026-10-04, on the owner's synced account):
 lanes on the week and day, chips hide and show, one line per day in month and agenda, left out
-of the year. **Left: the iPhone**, on the next iOS build. Seen there, not filed: the chip's off
-mark reads as a `0` (`0 Gimnazija`), and the chips show on the year, which draws no overlay. A
-test feed is a secret gist (`tux1235/8b1c9019…`, `gimnazija.ics`; its lessons repeat weekly from
+of the year. **The iPhone passed too** (2026-10-10, build 21), with both of the earlier nits
+gone; **#470 is closed**. Every subscribed feed is an overlay (Settings → Calendar → Subscribe).
+A test feed is a secret gist (`tux1235/8b1c9019…`, `gimnazija.ics`; its lessons repeat weekly from
 Sep 7). Done 2026-10-04: **#491**, tab labels and `MIN_TARGET`, and **#497**, an event's tasks
 marked on a one-line block (found on the iPhone: a 30-minute event at a larger text size drew
-them nowhere; `DESIGN.md` Tasks); with #470 they **await the next iOS build**. **#544 done** (owner, 2026-10-07:
+them nowhere; `DESIGN.md` Tasks). #497 passed on build 21. #491's labels at 200% on the
+iPhone failed, with no detail noted, so they are folded into #585. **#544 done** (owner, 2026-10-07:
 yes, tasks only): a read-only event's record carries its tasks, kept when it closes. The empty
 Tasks tab is unseen on a device.
 
@@ -159,8 +160,9 @@ Tasks tab is unseen on a device.
    they have answered. An answer that names nobody in the job goes under Answers to match, where
    the coordinator picks whose it is. Check and Make the schedule send everyone's busy time.
    Making a saved job again solves it in place, and a live feed keeps serving until the next
-   publish. **Left: #469's manual check, in the next device pass** (owner, 2026-10-09: a 3-person
-   job, one person busy all Monday from a private window, then nothing on Monday for them). **#383's contract is built** (#571: an answer's optional `avoid` bitmap, same grid as `slots`; live once the owner applies `0022`). **#525 is done** (closed 2026-10-09, live check passed on the `web` service; `DESIGN.md` the link page). A quiet `Use Kairos?` line above the grid signs a visitor in on the link page itself, by a mailed code or by Google, shares on one confirm, and offers Stop sharing on return. It uses the Supabase client, not `AuthProvider`, which lands on Settings (`src/availability-sign-in.ts`).
+   publish. **#469's manual check passed and #469 is closed** (2026-10-10, iPhone: a 3-person
+   job, one person busy all Monday from a private window, nothing on Monday for them; re-solved
+   in place). The owner noted that the saved job reopens on Sessions, not When (asked below). **#383's contract is built** (#571: an answer's optional `avoid` bitmap, same grid as `slots`; live once the owner applies `0022`). **#525 is done** (closed 2026-10-09, live check passed on the `web` service; `DESIGN.md` the link page). A quiet `Use Kairos?` line above the grid signs a visitor in on the link page itself, by a mailed code or by Google, shares on one confirm, and offers Stop sharing on return. It uses the Supabase client, not `AuthProvider`, which lands on Settings (`src/availability-sign-in.ts`).
 2. **#365, publishing: done** (closed 2026-10-05; `DESIGN.md` "Publishing"). The live check
    passed end to end on Railway: Google moved the republished sessions without duplicates, and
    the withdrawn link answers 404. **#503 is merged** (Dev B): `GET /v1/published-schedules`
@@ -177,14 +179,19 @@ Tasks tab is unseen on a device.
    the list of what has been told is kept on the device. A device's first scan only writes that
    list down. Pressing a notification opens the radar. The OS runs the scan about every 15
    minutes at best on Android, and when iOS decides; each run syncs for up to 20 s first.
-   **Left: its emulator check**, on the new builds. **The
+   **On the device pass (2026-10-10):** a background clash was told once on both phones, and the
+   tap opened the radar. Withdrawal was seen on the iPhone only. **#548 stays open:** the owner
+   wants more checking (Android's withdrawal, iOS over days), and the radar-on-the-board check
+   needs re-running with plainer steps. **The
    emulator check passed** (2026-10-08, on the owner's account, test events deleted after):
    the trip shortened the gap, and one alert named the clash six weeks out with its fixes. It
    found all-day events taking whole days (fixed), the editor's Cancel and Save under a tall
    status bar (#551, fixed: a tall sheet now stops short of it) and a sentence not read again in the next new event (#552, fixed). **#561 fixed** (owner, 2026-10-09): on iOS the editor drew no day (a slim reading's `flexBasis: 'auto'` over `flex: 1` is a zero basis on native); it is drawn now, with a chevron, as it opens the date wheel. Check it on the next builds. **#563 fixed** (owner, web): the day views carry the pager's arrows where the pointer is a mouse and the window is 600 wide or more, and Month's controls sit beside its name where they fit. **#565, #567 done** (owner): Day and 3 days open on today from a board that shows it. #549 asks Dev C about core's travel
    rule across days.
-4. **iOS build 21 and Android `656bf8ea` are built** (see Builds): on them, #507's device pass and #470's, #491's and #497's
-   iPhone checks (above), and #365 on a phone.
+4. **The device pass is done** (see #507 above). Next, in order: **#587** (the wheel's year),
+   then #585, #586 and #588 (which close #507), then #590, #592, and #589 through `shape`.
+   #365 on a phone passed except #593. **Unchecked:** Android at 200% Text Size, the Schedule
+   tab on Android.
 
 **Platform (Dev B)**
 
@@ -247,6 +254,11 @@ Tasks tab is unseen on a device.
 
 **Known limits and follow-ups, kept until they're acted on:**
 
+- **The signed-in web app doesn't sync** (`calendar-events.web.ts`, on purpose since ADR-021).
+  The owner noticed on 2026-10-10. Which phase takes it is open on #594, and so is its Google
+  sign-in, which needs `/auth/callback` on Supabase's redirect list (owner).
+- **Asked of the owner after the pass:** what a published feed's link should do on the iPhone
+  (#593). And is a saved job reopening on Sessions rather than When wanted?
 - **Free time and the radar (#471)** count every timed event as busy and no all-day one:
   `StoredEvent` has no `busy_status`. Their settings are per device.
 - **Tasks (ADR-022):** shortening or moving a whole series doesn't release the tasks linked to
@@ -596,7 +608,8 @@ entry, or confirmation it's the identical root cause.
 - **Settings' sections and the calendar controls: Android dev build looked at, iOS not.** The
   owner went through them on the Android dev build (2026-09-16) and found them fine, bar the
   colour name not looking pressable, which is now a button. iOS passed on build 14 (2026-09-23).
-  Still unchecked: #164's first criterion across two devices (a colour changed on one appears on the other).
+  #164's first criterion (a colour changed on one phone appears on the other) passed on the
+  2026-10-10 device pass.
 
 - **What the run-5 diagnostic settled, so nobody pays for it twice.** A temporary `__DEV__` probe
   (written, read, reverted — never committed) read the client's own state after connect:
@@ -609,7 +622,10 @@ entry, or confirmation it's the identical root cause.
   `createConsoleLogger({ minLevel: LogLevels.debug })`, `minLevel` not `minimumLevel`. **On RN
   0.86 its debug/info lines go through `console.log`, which never reaches Metro** — route them
   through `console.warn` to see them (how #98 was traced).
-- **⚠️ #69's sync client has never talked to a PowerSync instance.** `connect()` is now called
+- **#69's criteria 3 and 4 passed on the 2026-10-10 device pass** (an airplane-mode edit
+  synced later, and the same event edited on both phones offline converged to one title). The
+  paragraph below is the history of why they were open.
+- **#69's sync client had never talked to a PowerSync instance (until the device passes).** `connect()` is now called
   (`calendar-events.ts`), but every test in it runs against a local SQLite through
   `@powersync/node` with the socket stubbed — which proves the schema, the queries, the handover
   and that the connector is built from the session's own token, and proves **nothing at all**
@@ -815,11 +831,8 @@ entry, or confirmation it's the identical root cause.
 - **~~The appearance choice does not survive a restart~~ — done.** `AppearanceProvider`
   (`apps/mobile/src/appearance.tsx`) reads it off the device and hands it to `ThemeProvider` as
   `initial`; the provider reports a new choice through `onPreferenceChange` and still holds no
-  storage of its own. Verified through a real browser reload against an opposite phone setting.
-  **Still not witnessed on a phone**: the line was never added to the device-pass list before that
-  pass ran, so the native AsyncStorage backend remains unobserved. One force-quit next time
-  anyone has the dev build open — **now item 4 on the device-pass checklist**, which is the list
-  that did not exist when this was missed.
+  storage of its own. Verified through a real browser reload against an opposite phone setting,
+  and **on both phones by a force-quit** on the 2026-10-10 device pass.
 - **A timed repeating event expands in the home zone, not its own `tz`** (#115). `StoredEvent`
   has no zone and this client writes the home zone into `event.tz`, so everything the phone
   authors is right; a timed series from another zone (P3's providers) keeps its wall-clock time in
@@ -876,23 +889,11 @@ entry, or confirmation it's the identical root cause.
 
 - **Component tests render through `react-native-web`.** Behaviour, ARIA and computed box
   properties only; a native-only regression needs the device pass.
-- **~~An open picker buries Ends / Location / Notes~~ — fixed (#30), not yet witnessed on a
-  phone.** The wheel opens on the sheet's docked plane instead of inside its row, taking its space
-  from the form rather than adding to it. Measured over CDP at 390x780 on both benches: **0dp
-  stranded** (was ~290dp). The platform-split scroll lock is **gone rather than tuned**, which
-  retires the untestable native branch this entry used to warn about. **Still unwitnessed is the
-  same thing as ever — a finger:** the measurement is a browser at a phone's metrics, and the
-  defect it closes was found on hardware. Next device pass wants a spin (the wheel's own
-  `nestedScrollEnabled` half is the Android-specific part) and one press of system Back with a
-  picker open, which should leave the picker and not the sheet. **There is a faster route than
-  waiting for that pass:** the closed [#25](https://github.com/tux1235/kairos/pull/25) reached the
-  same design independently and verified it further — real `mouseWheel` gestures driven through
-  CDP, proving the wheel takes the gesture and nothing chains, plus a 320x568 pass. Worth porting;
-  it is better than what #30 shipped with. **#25 also says something about this file: it was open
-  for four days against the top item on this stream and was not recorded here, so the work was
-  done twice. An open PR belongs in the stream table.**
-- **The month view's press state has never been seen.** Covered behaviourally by 7 tests; the
-  _rule_ wants one human look on the device pass.
+- **~~An open picker buries Ends / Location / Notes~~ — fixed (#30), and witnessed by a finger
+  on both phones on the 2026-10-10 device pass**, including Android's system Back with a picker
+  open, which leaves the picker and not the sheet. **An open PR belongs in the stream table**:
+  #25 sat four days unrecorded against the top item and the work was done twice.
+- **The month view's press state** was seen on both phones on the 2026-10-10 device pass.
 - **jsdom cannot check the type scale** (RNW's base rule sets the `font` shorthand, which jsdom
   will not let a longhand override). Asserted against the token table instead.
 - **`react-native-safe-area-context` is stubbed in the `apps/mobile` harness.** Vitest loads it
