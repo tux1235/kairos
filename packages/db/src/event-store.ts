@@ -108,6 +108,11 @@ export interface StoredParticipant extends ParticipantInput {
   event_id: string;
   /** When the invitation was added — what a push compares against `pushed_at` (#161). */
   created_at?: string;
+  /** #486 (0025): when the row last changed — a newer one than `pushed_at` on the user's own row
+   * is a reply not yet sent. */
+  updated_at?: string;
+  /** #486: why the provider did not take the user's last reply; `null` once it did. */
+  reply_error?: string | null;
 }
 
 /** #285 (0012): a mirrored event deleted in Kairos, or one occurrence put back to its series, that
@@ -209,6 +214,8 @@ export interface EventStore {
    * keeps its id, `created_at` and role, and takes the new `rsvp_status` only: 0003's trigger lets
    * a non-owner (the sync sweep) change nothing else, and a provider's reply is what changes. */
   setParticipants(eventId: string, participants: ParticipantInput[]): Promise<void>;
+  /** #486: the outcome of sending the user's reply — `null` when the provider took it. */
+  recordReply(participantId: string, error: string | null): Promise<void>;
 }
 
 /** A series master's own end never bounds it — recurrence is expanded client-side (FR-5). */

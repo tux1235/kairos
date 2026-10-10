@@ -281,8 +281,13 @@ export interface GoogleEventWrite {
   transparency?: 'opaque' | 'transparent';
   /** `'cancelled'` cancels one occurrence of a series (#205); `'confirmed'` puts one back (#285). */
   status?: 'cancelled' | 'confirmed';
-  /** #161: the full invitee list; Google keeps each known address's reply. */
-  attendees?: { email: string; optional?: boolean }[];
+  /** #161: the full invitee list; Google keeps each known address's reply. #486: an invitee's
+   * own `responseStatus` on their copy is their reply to the organiser. */
+  attendees?: {
+    email: string;
+    optional?: boolean;
+    responseStatus?: NonNullable<GoogleAttendee['responseStatus']>;
+  }[];
   /** #284: `null` clears an event back to its calendar's colour. */
   colorId?: string | null;
   extendedProperties?: { private: Record<string, string> };

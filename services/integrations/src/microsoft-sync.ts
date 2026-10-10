@@ -53,6 +53,7 @@ import {
   listMicrosoftEvents,
   listMicrosoftInstances,
   MicrosoftAuthError,
+  respondToMicrosoftEvent,
   updateMicrosoftEvent,
   type GraphAttendee,
   type GraphDateTime,
@@ -61,6 +62,7 @@ import {
   type GraphRecurrence,
 } from './microsoft-client.js';
 import { overrideFor, type OverrideField } from './occurrence.js';
+import { pendingReplies, settleReply } from './reply.js';
 
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
 const ICAL_DAYS = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'];
@@ -622,6 +624,8 @@ export async function pushMicrosoftCalendar(
   pulledIds: Set<string> = new Set(),
   now: () => Date = () => new Date(),
   onProviderWon?: (eventId: string) => Promise<void>,
+  // #486: the connection's own address — whose replies to send.
+  selfEmail?: string | null,
 ): Promise<PushSummary> {
   const summary: PushSummary = { pushed: 0, providerWon: 0, skippedReadOnly: 0, failed: 0 };
   if (!calendar.writable) return summary;
@@ -762,9 +766,51 @@ export async function pushMicrosoftCalendar(
     }
   }
 
+  // #486: the user's replies to invitations, through Graph's accept, tentativelyAccept and
+  // decline, which Outlook sends the organiser. A new time goes only with Maybe or Decline.
+  for (const { event, self } of pendingReplies(
+    local,
+    participants,
+    calendar.pushed_at,
+    pulledIds,
+    selfEmail,
+  )) {
+    const response =
+      self.rsvp_status === 'accepted'
+        ? 'accept'
+        : self.rsvp_status === 'tentative'
+          ? 'tentativelyAccept'
+          : 'decline';
+    const proposal =
+      self.proposed_start_utc != null && self.proposed_end_utc != null
+        ? { start: self.proposed_start_utc, end: self.proposed_end_utc }
+        : undefined;
+    try {
+      await respondToMicrosoftEvent(
+        accessToken,
+        event.provider_event_id as string,
+        response,
+        response === 'accept' ? undefined : proposal,
+      );
+      await settleReply(
+        eventStore,
+        self,
+        response === 'accept' && proposal !== undefined ? OUTLOOK_ACCEPT_NO_PROPOSAL : null,
+      );
+      summary.pushed++;
+    } catch (err) {
+      summary.failed++;
+      await settleReply(eventStore, self, err instanceof Error ? err.message : String(err));
+    }
+  }
+
   await onPushed(now().toISOString());
   return summary;
 }
+
+/** #486: said plainly — Graph takes a new time only with Maybe or Decline. */
+const OUTLOOK_ACCEPT_NO_PROPOSAL =
+  'Outlook takes a proposed time only with Maybe or Decline; your acceptance was sent without it';
 
 /**
  * #285: tells Outlook what was deleted in Kairos since the last sync (see `tombstone-drain.ts`). A

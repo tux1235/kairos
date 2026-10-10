@@ -56,6 +56,7 @@ import {
 } from './appearance.js';
 import { overrideFor, type OverrideField } from './occurrence.js';
 import { drainTombstones, type DrainSummary } from './tombstone-drain.js';
+import { GOOGLE_NO_PROPOSAL, pendingReplies, settleReply } from './reply.js';
 
 function pad(value: number, width: number): string {
   return String(value).padStart(width, '0');
@@ -106,6 +107,17 @@ const RSVP: Record<
   ParticipantInput['rsvp_status']
 > = {
   needsAction: 'needs_action',
+  accepted: 'accepted',
+  declined: 'declined',
+  tentative: 'tentative',
+};
+
+/** #486: a `participant` row's reply as Google's `responseStatus`. */
+const GOOGLE_RSVP: Record<
+  ParticipantInput['rsvp_status'],
+  NonNullable<GoogleAttendee['responseStatus']>
+> = {
+  needs_action: 'needsAction',
   accepted: 'accepted',
   declined: 'declined',
   tentative: 'tentative',
@@ -576,6 +588,8 @@ export async function pushCalendar(
   onProviderWon?: (eventId: string) => Promise<void>,
   // The same sync's `pullCalendar(...).pulledIds` — see its own comment.
   pulledIds: Set<string> = new Set(),
+  // #486: the connection's own address — whose replies to send.
+  selfEmail?: string | null,
 ): Promise<PushSummary> {
   if (!calendar.writable) return { pushed: 0, providerWon: 0, skippedReadOnly: 0, failed: 0 };
 
@@ -720,6 +734,44 @@ export async function pushCalendar(
           `${exception.recurrence_id} of event ${series.id}: ` +
           (err instanceof Error ? err.message : String(err)),
       );
+    }
+  }
+
+  // #486: the user's replies to invitations. Their copy's attendee list goes up with their own
+  // `responseStatus`, which Google sends the organiser; Google's API has no counter-proposal, so
+  // a proposed time is said not to have gone.
+  const replies = pendingReplies(
+    localEvents,
+    participants,
+    calendar.pushed_at,
+    pulledIds,
+    selfEmail,
+  ).filter(({ event }) => !readOnlyProviderEventIds.has(event.provider_event_id as string));
+  for (const { event, self, participants: invitees } of replies) {
+    try {
+      const result = await patchGoogleEvent(
+        accessToken,
+        calendar.provider_calendar_id,
+        event.provider_event_id as string,
+        '*',
+        {
+          attendees: invitees.map((p) => ({
+            email: p.email,
+            ...(p.role === 'optional' ? { optional: true } : {}),
+            responseStatus: GOOGLE_RSVP[p.rsvp_status],
+          })),
+        },
+      );
+      await eventStore.updateEvent(event.id, { etag: result.etag });
+      await settleReply(
+        eventStore,
+        self,
+        self.proposed_start_utc != null ? GOOGLE_NO_PROPOSAL : null,
+      );
+      pushed++;
+    } catch (err) {
+      failed++;
+      await settleReply(eventStore, self, err instanceof Error ? err.message : String(err));
     }
   }
 

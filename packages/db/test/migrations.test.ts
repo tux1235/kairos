@@ -1018,3 +1018,25 @@ describe('telling subscribers about version n+1 (0024, #460)', () => {
     expect(sql.match(/security definer set search_path = public/g)).toHaveLength(3);
   });
 });
+
+describe('an invitee’s reply (0025, #486)', () => {
+  const sql = read('0025_participant_reply.sql')
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n')
+    .toLowerCase();
+
+  it('stamps every change to a participant, starting old rows at their creation', () => {
+    expect(sql).toMatch(/add column updated_at\s+timestamptz,/);
+    expect(sql).toMatch(/update participant set updated_at = created_at;/);
+    expect(sql).toMatch(/alter column updated_at set not null/);
+    expect(sql).toMatch(
+      /create trigger participant_set_updated_at\s+before update on participant\s+for each row\s+execute function set_updated_at\(\)/,
+    );
+  });
+
+  it('adds where a refused reply is said, and leaves RLS alone', () => {
+    expect(sql).toMatch(/add column reply_error\s+text/);
+    expect(sql).not.toMatch(/policy/);
+  });
+});

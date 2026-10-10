@@ -248,21 +248,40 @@ export function createInMemoryEventStore(
           (p) => p.event_id === eventId && p.email.toLowerCase() === input.email.toLowerCase(),
         );
         if (existing) {
+          const before = JSON.stringify([
+            existing.rsvp_status,
+            existing.proposed_start_utc,
+            existing.proposed_end_utc,
+          ]);
           existing.rsvp_status = input.rsvp_status;
           if (input.proposed_start_utc !== undefined) {
             existing.proposed_start_utc = input.proposed_start_utc;
             existing.proposed_end_utc = input.proposed_end_utc ?? null;
           }
+          // 0025's trigger: only a write that changes the row bumps it.
+          const after = JSON.stringify([
+            existing.rsvp_status,
+            existing.proposed_start_utc,
+            existing.proposed_end_utc,
+          ]);
+          if (after !== before) existing.updated_at = now().toISOString();
         } else {
           const id = randomUUID();
+          const stamp = now().toISOString();
           participants.set(id, {
             ...input,
             id,
             event_id: eventId,
-            created_at: now().toISOString(),
+            created_at: stamp,
+            updated_at: stamp,
           });
         }
       }
+    },
+
+    async recordReply(participantId, error) {
+      const row = participants.get(participantId);
+      if (row) Object.assign(row, { reply_error: error, updated_at: now().toISOString() });
     },
 
     async recordFeedRefresh(calendarId, refresh) {

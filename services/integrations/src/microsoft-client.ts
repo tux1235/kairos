@@ -332,6 +332,36 @@ export async function updateMicrosoftEvent(
   return (await response.json()) as GraphEvent;
 }
 
+/** #486: an invitee's reply to the organiser, sent by Outlook as the iTIP REPLY. A new time
+ * (iTIP COUNTER) goes only with `tentativelyAccept` or `decline`, as Graph allows. */
+export async function respondToMicrosoftEvent(
+  accessToken: string,
+  eventId: string,
+  response: 'accept' | 'tentativelyAccept' | 'decline',
+  proposedNewTime?: { start: string; end: string },
+): Promise<void> {
+  const utc = (instant: string) => ({
+    dateTime: new Date(instant).toISOString().replace(/Z$/, ''),
+    timeZone: 'UTC',
+  });
+  const reply = await fetch(`${GRAPH_BASE}/me/events/${encodeURIComponent(eventId)}/${response}`, {
+    method: 'POST',
+    headers: { ...bearer(accessToken), 'content-type': 'application/json' },
+    body: JSON.stringify({
+      sendResponse: true,
+      ...(proposedNewTime === undefined
+        ? {}
+        : {
+            proposedNewTime: {
+              start: utc(proposedNewTime.start),
+              end: utc(proposedNewTime.end),
+            },
+          }),
+    }),
+  });
+  if (!reply.ok) return fail(reply, `Microsoft ${response}`);
+}
+
 /** Deletes one event or one occurrence; already gone is the outcome wanted. */
 export async function deleteMicrosoftEvent(accessToken: string, eventId: string): Promise<void> {
   const response = await fetch(`${GRAPH_BASE}/me/events/${encodeURIComponent(eventId)}`, {
