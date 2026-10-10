@@ -562,12 +562,18 @@ The weekday is in `title`, the meta in `label` `textMuted`: the month and the IS
 (`October · week 41`). Outside this year the month is written with its year in the locale's own
 form (`October 2025 · week 41`), and so is the numeral's spoken name, so a board paged into
 another year never looks like this one (#587). This year is left unsaid. The numeral is adjustable (swiping
-increments or decrements the board) and pressing it goes to today. Search, layers and the radar
-sit at the right as quiet icon buttons. Where the pointer is a mouse (`pointer: fine`, the web on
-a computer) and the window is at least 600 wide, the pager's two arrows follow them, as on the
-month: a mouse can't swipe (#563). A narrower window pages with the arrow keys. When the weekday doesn't fit beside them (a 360dp phone on
-a Wednesday), it is set short (`Wed`), and smaller still at 320dp, never below 20dp, where the
-face changes cut (#471).
+increments or decrements the board) and pressing it goes to today. Search, layers, the radar and
+the pager's two arrows sit on a row of their own above the numeral, at its trailing end, as on the
+month (owner, 2026-10-10, #589): on every pointer, a phone's finger as well as a mouse (#563). The
+board still swipes, and a keyboard pages with the arrow keys. The way up a level sits at the
+row's leading end (see the board's way up below). When the weekday doesn't fit beside the numeral
+(a 320dp phone on a Wednesday), it is set short (`Wed`), and smaller still, never below 20dp,
+where the face changes cut (#471).
+
+**The way up** (#589). A `plain` button with the `previous` chevron, named for the level above:
+`Week` on Day and 3 days, `Month` on Week, `Year` on Month and Agenda (its accessible name is
+`Back to Week`, as a page's Back is). It keeps the date in view. Android's Back climbs the same
+ladder while the calendar is the tab in front. The year has none.
 
 **Masthead** (`calendar/Masthead.tsx`). Every other page's head: the page's name at display size
 (line 54, scaling down to 0.55 to fit). A name still too long at 0.55 wraps between its words at
@@ -579,8 +585,9 @@ the year on the month and agenda, the count of open tasks on Tasks. The figure i
 number about the page), never a category label. Pressing the name goes to today. `actionsAbove`
 puts the page's controls on their own row above the name when they don't fit beside it (the
 month, owner decision 2026-10-06, for a 390dp phone). Where the name at full size, its figure and
-the controls fit the width, they sit beside the name, level with its top, as on the day views
-(#563).
+the controls fit the width, they sit beside the name, level with its top (#563). `up` puts the
+way up at the leading end of the row above the name, which it then takes even when the controls
+sit beside the name.
 
 **ViewPills** (`calendar/ViewPills.tsx`). Day, 3 days, Week, Month, Agenda, Year as a horizontal
 tablist of die-cut pills: 30dp, 1.5dp edge, 7dp side padding, 5dp apart, each inside a

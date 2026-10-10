@@ -11,7 +11,8 @@
  * label is formatted with `Intl` in the viewer's locale and would otherwise make these tests
  * depend on the machine running them.
  */
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { BackHandler } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CalendarScreen from '../app/(app)/index';
 import { DEFAULT_SETTINGS } from '../src/settings-storage';
@@ -173,22 +174,13 @@ describe('what a page is called', () => {
 });
 
 /**
- * A mouse can't swipe (#563): on a computer the day views carry the month's two arrows as well,
- * where the window leaves the weekday room for them. A phone, and a phone's browser, swipe.
+ * Arrows on every view, on a phone too (owner, 2026-10-10, #589): the day views page by swiping
+ * and by the pager's two arrows, on a row above the numeral as on the month. A computer got them
+ * first (#563); a finger now has them as well.
  */
 describe('the day views’ arrows', () => {
-  const pointer = (fine: boolean) =>
-    vi.stubGlobal(
-      'matchMedia',
-      vi.fn((query: string) => ({ matches: fine && query === '(pointer: fine)' })),
-    );
-  afterEach(() => {
-    vi.unstubAllGlobals();
-  });
-
-  it('pages the week with arrows where the pointer is a mouse', async () => {
-    pointer(true);
-    await renderScreenReady(<CalendarScreen />, DESKTOP);
+  it('pages the week with arrows on a phone', async () => {
+    await renderScreenReady(<CalendarScreen />, PHONE);
     switchTo('Week');
     const first = shownDayKeys()[0];
 
@@ -198,22 +190,92 @@ describe('the day views’ arrows', () => {
     expect(shownDayKeys()[0]).toBe(first);
   });
 
-  it('offers none to a finger, which swipes', async () => {
-    pointer(false);
-    await renderScreenReady(<CalendarScreen />, DESKTOP);
-    switchTo('Week');
+  it('pages the day and 3 days by their own spans', async () => {
+    await renderScreenReady(<CalendarScreen />, PHONE);
+    switchTo('Day');
+    fireEvent.click(screen.getByRole('button', { name: 'Next day' }));
+    expect(shownDayKeys()).toEqual(['2026-09-11']);
 
-    expect(screen.queryByRole('button', { name: 'Next week' })).toBeNull();
+    switchTo('3 days');
+    const first = shownDayKeys()[0]!;
+    fireEvent.click(screen.getByRole('button', { name: 'Next 3 days' }));
+    expect(shownDayKeys()[0]).toBe(addDaysKey(first, 3));
+  });
+});
+
+/**
+ * The way up (owner, 2026-10-10, #589): Day and 3 days to the week, the week to the month, the
+ * month and the agenda to the year, keeping the date in view. Named for where it goes, as a
+ * page's Back is. The year is the top, with nothing above it.
+ */
+describe('the way up', () => {
+  function up(to: string) {
+    fireEvent.click(screen.getByRole('button', { name: `Back to ${to}` }));
+  }
+
+  it('climbs from a day to its week, its month and its year', async () => {
+    await renderScreenReady(<CalendarScreen />, PHONE);
+    switchTo('Day');
+    page('Next');
+    page('Next');
+    page('Next'); // Sunday 13 September, the last day of the week it opened on
+
+    up('Week');
+    expect(liveView()).toBe('Week');
+    expect(shownDayKeys()).toContain('2026-09-13');
+
+    up('Month');
+    expect(liveView()).toBe('Month');
+    expect(shownDayKeys()).toContain('2026-09-15');
+
+    up('Year');
+    expect(liveView()).toBe('Year');
+    expect(screen.queryByRole('button', { name: /^Back to / })).toBeNull();
   });
 
-  it('offers none in a window too narrow to keep the weekday beside them', async () => {
-    pointer(true);
+  it("climbs on Android's Back too, and leaves from the year", async () => {
+    let onBack: (() => boolean | null | undefined) | undefined;
+    vi.spyOn(BackHandler, 'addEventListener').mockImplementation((_event, handler) => {
+      onBack = () => handler({ type: 'hardwareBackPress' } as never);
+      return { remove: () => {} };
+    });
     await renderScreenReady(<CalendarScreen />, PHONE);
     switchTo('Day');
 
-    expect(screen.queryByRole('button', { name: 'Next day' })).toBeNull();
+    let handled: boolean | null | undefined;
+    act(() => {
+      handled = onBack?.();
+    });
+    expect(handled).toBe(true);
+    expect(liveView()).toBe('Week');
+    act(() => onBack?.());
+    act(() => onBack?.());
+    expect(liveView()).toBe('Year');
+    act(() => {
+      handled = onBack?.();
+    });
+    expect(handled).toBe(false);
+    vi.restoreAllMocks();
+  });
+
+  it('takes 3 days to the week and the agenda to the year', async () => {
+    await renderScreenReady(<CalendarScreen />, PHONE);
+    switchTo('3 days');
+    up('Week');
+    expect(liveView()).toBe('Week');
+
+    switchTo('Agenda');
+    up('Year');
+    expect(liveView()).toBe('Year');
   });
 });
+
+/** `key` moved by `days`, at noon UTC so no zone moves it across midnight. */
+function addDaysKey(key: string, days: number): string {
+  const at = new Date(`${key}T12:00:00Z`);
+  at.setUTCDate(at.getUTCDate() + days);
+  return at.toISOString().slice(0, 10);
+}
 
 describe('switching views', () => {
   it('snaps to a week start when the week is entered, and only then', async () => {

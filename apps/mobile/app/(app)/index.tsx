@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useState } from 'react';
-import { router } from 'expo-router';
-import { Platform, ScrollView, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { BackHandler, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { instantToZoned } from '@kairos/core';
 import {
@@ -148,7 +148,6 @@ export default function CalendarScreen() {
   // board title sits under the Dynamic Island on iOS and the status bar on Android. A browser
   // capture cannot show it, which is exactly why it has to be reasoned about rather than seen.
   const insets = useSafeAreaInsets();
-  const { width } = useWindowDimensions();
   const homeTimeZone = useHomeTimeZone();
   const today = useMemo(() => instantToZoned(Date.now(), homeTimeZone), [homeTimeZone]);
   const todayKey = dayKey(today.year, today.month, today.day);
@@ -413,6 +412,25 @@ export default function CalendarScreen() {
     return () => document.removeEventListener('keydown', onKey);
   });
 
+  /**
+   * Android's Back climbs the same ladder as the masthead's way up (#589), while the calendar is
+   * the tab in front: Day to Week to Month to Year, and from the year it leaves as it always did.
+   * An open sheet takes Back first, since its modal has the window.
+   */
+  const goUp = useRef<() => boolean>(() => false);
+  goUp.current = () => {
+    const next = UP[view];
+    if (next === null) return false;
+    changeView(next.view);
+    return true;
+  };
+  useFocusEffect(
+    useCallback(() => {
+      const subscription = BackHandler.addEventListener('hardwareBackPress', () => goUp.current());
+      return () => subscription.remove();
+    }, []),
+  );
+
   // Nothing is drawn until the device's copy of the calendar is in. This is the gate the store
   // documents, not a loading state: an empty board followed by events appearing would be a
   // designed moment and this is not one — it is the bench, for the frame it takes to read.
@@ -440,10 +458,8 @@ export default function CalendarScreen() {
     </>
   );
 
-  // The pager's arrows: on the month, the agenda and the year always, and on the day views where
-  // the pointer is a mouse, which can't swipe (#563), in a window wide enough that they don't cut
-  // the weekday. A narrower one pages with the arrow keys.
-  const dayArrows = finePointer() && width >= ARROWS_MIN_WIDTH;
+  // The pager's arrows, on every view and every pointer (owner, 2026-10-10, #589): a phone pages
+  // by swiping and by these, a computer by these and the arrow keys.
   const arrows = (
     <>
       <Button
@@ -460,6 +476,20 @@ export default function CalendarScreen() {
       />
     </>
   );
+
+  // The way up a level, keeping the date in view (#589): drawn as a page's Back is, and named for
+  // where it goes. The year has none.
+  const up = UP[view];
+  const upControl =
+    up === null ? undefined : (
+      <Button
+        label={up.name}
+        leading="previous"
+        variant="plain"
+        accessibilityLabel={`Back to ${up.name}`}
+        onPress={() => changeView(up.view)}
+      />
+    );
 
   return (
     <View style={[styles.screen, { backgroundColor: colour.background }]}>
@@ -484,15 +514,12 @@ export default function CalendarScreen() {
             onToday={showingToday ? undefined : goToday}
             onStep={(direction) => setAnchorKey(step(direction))}
             unit={PAGER_UNITS[view]}
+            up={upControl}
             actions={
-              dayArrows ? (
-                <>
-                  {tools}
-                  {arrows}
-                </>
-              ) : (
-                tools
-              )
+              <>
+                {tools}
+                {arrows}
+              </>
             }
           />
         ) : (
@@ -501,6 +528,7 @@ export default function CalendarScreen() {
             kicker={view === 'year' ? undefined : anchorKey.slice(0, 4)}
             onToday={showingToday ? undefined : goToday}
             actionsAbove
+            up={upControl}
             accessibilityLabel={
               view === 'year' ? undefined : format(anchorKey, { month: 'long', year: 'numeric' })
             }
@@ -905,19 +933,18 @@ export default function CalendarScreen() {
 }
 
 /**
- * Whether the pointer is a mouse or a trackpad: the web on a computer, where the board can't be
- * swiped (#563). A phone, and a phone's browser, page by swiping.
+ * The way up from each view (owner, 2026-10-10, #589), as the first design's ladder had it: a day
+ * and 3 days to their week, the week to its month, the month and the agenda to the year. The year
+ * is the top. Named as the view pills name them.
  */
-const ARROWS_MIN_WIDTH = 600;
-
-function finePointer(): boolean {
-  return (
-    Platform.OS === 'web' &&
-    typeof window !== 'undefined' &&
-    typeof window.matchMedia === 'function' &&
-    window.matchMedia('(pointer: fine)').matches
-  );
-}
+const UP: Record<CalendarView, { view: CalendarView; name: string } | null> = {
+  day: { view: 'week', name: 'Week' },
+  'three-day': { view: 'week', name: 'Week' },
+  week: { view: 'month', name: 'Month' },
+  month: { view: 'year', name: 'Year' },
+  agenda: { view: 'year', name: 'Year' },
+  year: null,
+};
 
 /**
  * What the two arrows are called.

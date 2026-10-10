@@ -27,6 +27,11 @@ export interface MastheadProps {
    * its top, as on the day views (#563).
    */
   actionsAbove?: boolean;
+  /**
+   * The way up a level (`Year` from the month, #589), at the leading end of the row above the
+   * name. It takes that row whether the controls share it or sit beside the name.
+   */
+  up?: ReactNode;
 }
 
 /** Between the name and its kicker, and the words and the controls. */
@@ -94,6 +99,7 @@ export function Masthead({
   actions,
   onToday,
   actionsAbove = false,
+  up,
 }: MastheadProps) {
   // The name's natural width and its widest word's, kept with the name they were measured for: a
   // new name is set whole and measured again.
@@ -141,9 +147,14 @@ export function Masthead({
           </Text>
         </View>
       </View>
-      {above && actions !== undefined ? (
-        <View style={styles.above} onLayout={onActionsLayout}>
-          {actions}
+      {(above && actions !== undefined) || up !== undefined ? (
+        <View style={styles.aboveRow}>
+          {up}
+          {above && actions !== undefined ? (
+            <View style={styles.above} onLayout={onActionsLayout}>
+              {actions}
+            </View>
+          ) : null}
         </View>
       ) : null}
       <View style={styles.row}>
@@ -199,8 +210,10 @@ export function Masthead({
 
 const styles = StyleSheet.create({
   masthead: { paddingTop: spacing.xs, paddingHorizontal: spacing.md },
+  // The way up at the leading end, the controls at the trailing one.
+  aboveRow: { flexDirection: 'row', alignItems: 'center' },
   // Shrink-wrapped at the trailing edge, so its width is the controls' own, as beside the name.
-  above: { flexDirection: 'row', alignSelf: 'flex-end', gap: 2 },
+  above: { flexDirection: 'row', marginLeft: 'auto', gap: 2 },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: GAP },
   words: { flexDirection: 'row', alignItems: 'flex-end', gap: GAP, flex: 1, minWidth: 0 },
   titleRoom: { flexShrink: 1, minWidth: 0, overflow: 'hidden', flexDirection: 'row' },

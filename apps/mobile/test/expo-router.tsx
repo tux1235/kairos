@@ -1,4 +1,4 @@
-import { Children, isValidElement, useSyncExternalStore } from 'react';
+import { Children, isValidElement, useEffect, useSyncExternalStore } from 'react';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
 import { vi } from 'vitest';
 
@@ -94,4 +94,9 @@ export function resetNavigation() {
   replace.mockClear();
   setParams.mockClear();
   params = {};
+}
+
+/** The screen is always the one in focus here: the effect runs as a plain effect would. */
+export function useFocusEffect(effect: () => undefined | void | (() => void)) {
+  useEffect(effect, [effect]);
 }
