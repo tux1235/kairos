@@ -34,7 +34,12 @@ export interface CoverItem {
 
 /** The rules that can be narrowed and hold once. Opening hours repeat, so each set has its own. */
 export type CoverRule =
-  'resource_capacity' | 'compactness' | 'max_sessions_per_day' | 'fair_load' | 'minimise_span';
+  | 'resource_capacity'
+  | 'compactness'
+  | 'max_sessions_per_day'
+  | 'fair_load'
+  | 'minimise_span'
+  | 'preferred_time_of_day';
 
 /** Whose cover a `CoverSheet` edits: one rule's, or one set of opening hours'. */
 export type CoverTarget = { rule: CoverRule } | { rule: 'opening_hours'; set: number };
@@ -60,6 +65,8 @@ export interface RuleListValue {
   perDayMax: string;
   evenLoad: RulePriority;
   shortSpan: RulePriority;
+  /** People's rather-not times from the link (#383). */
+  preferredTimes: RulePriority;
   /** What each rule covers. Absent is all of its kind. */
   covers: Partial<Record<CoverRule, Cover>>;
 }
@@ -73,6 +80,7 @@ export const RULES_OFF: RuleListValue = {
   perDayMax: '1',
   evenLoad: 'off',
   shortSpan: 'off',
+  preferredTimes: 'off',
   covers: {},
 };
 
@@ -83,6 +91,7 @@ export const COVER_KIND: Readonly<Record<CoverTarget['rule'], CoverKind>> = {
   max_sessions_per_day: 'people',
   fair_load: 'people',
   minimise_span: 'sessions',
+  preferred_time_of_day: 'people',
 };
 
 export function coverOf(value: RuleListValue, target: CoverTarget): Cover {
@@ -148,6 +157,7 @@ export function rulesOn(value: RuleListValue): number {
     value.perDay !== 'off',
     value.evenLoad !== 'off',
     value.shortSpan !== 'off',
+    value.preferredTimes !== 'off',
   ].filter(Boolean).length;
 }
 
@@ -167,10 +177,15 @@ export interface RuleListProps {
   covering?: CoverTarget | null;
   /** The user's first day of the week, which the opening days are drawn from. */
   weekStartsOn: WeekStart;
+  /**
+   * Who has marked times they'd rather not have, by name (#383): what the preferred-times rule
+   * reads, said under it once it is on.
+   */
+  preferring?: readonly string[];
   locale?: string;
 }
 
-type Preference = 'closeTogether' | 'perDay' | 'evenLoad' | 'shortSpan';
+type Preference = 'closeTogether' | 'perDay' | 'evenLoad' | 'shortSpan' | 'preferredTimes';
 
 const PREFERENCES: readonly {
   key: Preference;
@@ -185,7 +200,28 @@ const PREFERENCES: readonly {
   { key: 'perDay', rule: 'max_sessions_per_day', sentence: 'Limit each person’s sessions a day' },
   { key: 'evenLoad', rule: 'fair_load', sentence: 'Even out each person’s busiest day' },
   { key: 'shortSpan', rule: 'minimise_span', sentence: 'Keep the whole schedule short' },
+  {
+    key: 'preferredTimes',
+    rule: 'preferred_time_of_day',
+    sentence: 'Respect people’s preferred times',
+  },
 ];
+
+const NO_ONE: readonly string[] = [];
+
+/** Whose rather-not times the preferred-times rule weighs, in a sentence (#383). */
+function preferringSentence(names: readonly string[]): string {
+  if (names.length === 0) {
+    return 'Nobody has marked a time they’d rather not have yet, so this has nothing to weigh.';
+  }
+  const who =
+    names.length === 1
+      ? names[0]
+      : names.length === 2
+        ? `${names[0]} and ${names[1]}`
+        : `${names.length} people`;
+  return `Weighs the times ${who} would rather not have, from their answers.`;
+}
 
 const PRIORITIES: readonly RulePriority[] = ['off', 'low', 'medium', 'high'];
 
@@ -242,6 +278,7 @@ export function RuleList({
   onOpenCover,
   covering = null,
   weekStartsOn,
+  preferring = NO_ONE,
   locale,
 }: RuleListProps) {
   const colour = useColour();
@@ -467,6 +504,11 @@ export function RuleList({
                         placeholder="1"
                       />
                     </Field>
+                  ) : null}
+                  {key === 'preferredTimes' ? (
+                    <Text variant="caption" tone="muted">
+                      {preferringSentence(preferring)}
+                    </Text>
                   ) : null}
                   {coverRow({ rule }, `${sentence}, ${COVER_KIND[rule]}`)}
                 </Settings>

@@ -15,6 +15,8 @@ import { ScheduleRunProvider, useScheduleRun, type ScheduleRun } from '../src/sc
 import { clipboardState } from './expo-clipboard';
 import { navigation, resetNavigation } from './expo-router';
 import { renderScreen } from './screen';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { SCHEDULE_DRAFT_KEY } from '../src/schedule-draft-store';
 
 const API_URL = 'http://api.test';
 const USER = { id: 'user-1', email: 'tomas@school.example' };
@@ -56,7 +58,7 @@ const server = {
   linkBodies: [] as unknown[],
   links: [] as unknown[],
   /** Answers to the link: a label and the slots marked busy, on the saved job's grid. */
-  answers: [] as { id: string; label: string; busy: number[] }[],
+  answers: [] as { id: string; label: string; busy: number[]; avoid?: number[] }[],
 };
 
 /** The saved job's horizon in 30-minute slots: what an answer's bitmap must cover. */
@@ -146,6 +148,8 @@ beforeEach(() => {
             link_id: 'link-1',
             respondent_label: answer.label,
             slots: encodeSlots(new Set(answer.busy), slotCount()),
+            avoid:
+              answer.avoid === undefined ? null : encodeSlots(new Set(answer.avoid), slotCount()),
             expires_at: '2099-01-01T00:00:00Z',
             created_at: '2026-10-09T11:00:00Z',
             updated_at: '2026-10-09T11:00:00Z',
@@ -657,6 +661,57 @@ describe('asking for availability (#469, D-2)', () => {
     expect(server.solves).toBe(1);
     expect(server.submitted).toEqual([]);
     expect(heldRun?.jobId).toBe('job-1');
+  });
+
+  it('weighs the times people would rather not have, and says whose (#383)', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    await makeLink();
+    // Ana would rather not have 08:00 to 10:00 on the first day: slots 16 to 19.
+    server.answers = [{ id: 'a1', label: 'Ana', busy: [], avoid: [16, 17, 18, 19] }];
+    await reopenCheck();
+    await screen.findByText('1 of 3 answered');
+
+    goTo('Rules');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Respect people’s preferred times, priority Off' }),
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'High' }));
+    expect(
+      screen.getByText('Weighs the times Ana would rather not have, from their answers.'),
+    ).toBeTruthy();
+
+    fireEvent.click(checkButton());
+    await screen.findByText(/^Feasible/);
+    const request = server.sent.at(-1)!;
+    expect(request.soft).toEqual([{ type: 'preferred_time_of_day', weight: 9 }]);
+    const start = Date.parse(request.horizon.start);
+    expect(request.participants.find((it) => it.id === 'p1')!.preferences).toEqual([
+      {
+        interval: {
+          start: new Date(start + 8 * 3_600_000).toISOString(),
+          end: new Date(start + 10 * 3_600_000).toISOString(),
+        },
+        score: -1,
+      },
+    ]);
+  });
+
+  it('opens a job saved before preferred times with them off', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    await makeLink();
+    cleanup();
+    const stored = JSON.parse((await AsyncStorage.getItem(SCHEDULE_DRAFT_KEY))!);
+    delete stored.job.rules.preferredTimes;
+    await AsyncStorage.setItem(SCHEDULE_DRAFT_KEY, JSON.stringify(stored));
+
+    await renderSchedule();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'New job' })).toBeTruthy());
+    goTo('Rules');
+    expect(
+      screen.getByRole('button', { name: 'Respect people’s preferred times, priority Off' }),
+    ).toBeTruthy();
   });
 
   it('saves an edit to a saved job once typing stops', async () => {

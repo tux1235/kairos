@@ -21,7 +21,7 @@
  * sent before the dates changed no longer fits it, and is said to be out of date rather than
  * placed on the wrong days.
  */
-import { aggregateAvailability, decodeSlotBitmap } from '@kairos/core';
+import { aggregateAvailability, decodeSlotBitmap, slotsToBusy } from '@kairos/core';
 import type { SlotGrid } from '@kairos/core';
 import type { SolveRequest } from '@kairos/contracts';
 import { personOf, type RosterEntry } from './schedule-job';
@@ -54,6 +54,8 @@ export interface AvailabilityResponse {
   link_id: string;
   respondent_label: string;
   slots: string;
+  /** #571: the times they'd rather not have, on the same grid; `null` for none. */
+  avoid?: string | null;
   expires_at: string;
   created_at: string;
   updated_at: string;
@@ -125,6 +127,8 @@ export interface Answer {
   label: string;
   /** A response's bitmap on the link's grid. */
   slots?: string;
+  /** A response's rather-not bitmap (#383), on the same grid. */
+  avoid?: string;
   /** Shared busy time, UTC milliseconds. */
   busy?: { startMs: number; endMs: number }[];
 }
@@ -138,6 +142,7 @@ export function answersOf(
       key: `response:${response.id}`,
       label: response.respondent_label,
       slots: response.slots,
+      ...(response.avoid == null ? {} : { avoid: response.avoid }),
     })),
     ...shared.map((share) => ({
       key: `calendar:${share.user_id}`,
@@ -235,12 +240,47 @@ export function withAvailability(
   );
   return {
     ...request,
-    participants: request.participants.map((participant, index) => ({
-      ...participant,
-      busy: aggregated[index]!.busy.map((interval) => ({
-        start: new Date(interval.startMs).toISOString(),
-        end: new Date(interval.endMs).toISOString(),
-      })),
-    })),
+    participants: request.participants.map((participant, index) => {
+      const avoided = avoidedBy(availability.answers[participant.id] ?? [], grid);
+      return {
+        ...participant,
+        busy: aggregated[index]!.busy.map(toInterval),
+        // #383: what they'd rather not have, which `preferred_time_of_day` weighs. Busy time wins
+        // where both are set, and the solver keeps busy time whatever this says.
+        ...(avoided.length === 0
+          ? {}
+          : { preferences: avoided.map((it) => ({ interval: toInterval(it), score: -1 })) }),
+      };
+    }),
   };
+}
+
+function toInterval(interval: { startMs: number; endMs: number }) {
+  return {
+    start: new Date(interval.startMs).toISOString(),
+    end: new Date(interval.endMs).toISOString(),
+  };
+}
+
+/** Every slot a person's answers mark rather not, as one set of intervals. */
+function avoidedBy(answers: readonly Answer[], grid: SlotGrid) {
+  const slots = new Set<number>();
+  for (const answer of answers) {
+    if (answer.avoid === undefined) continue;
+    for (const slot of decodeSlotBitmap(grid, answer.avoid)) slots.add(slot);
+  }
+  return slots.size === 0 ? [] : slotsToBusy(grid, slots);
+}
+
+/**
+ * Whose rather-not times the job has (#383), by name in the roster's order: what Rules says the
+ * preferred-times rule reads.
+ */
+export function preferringPeople(
+  roster: readonly RosterEntry[],
+  availability: Availability,
+): string[] {
+  return roster
+    .filter((person) => availability.answers[person.key]?.some((it) => it.avoid !== undefined))
+    .map((person) => person.name);
 }

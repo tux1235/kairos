@@ -151,3 +151,51 @@ describe('AvailabilityGrid', () => {
     expect(cell('Monday 12 October, 08:00 to 08:30')).toBeTruthy();
   });
 });
+
+describe('marking rather not (#383)', () => {
+  function Marking({ onAvoid }: { onAvoid: (avoid: ReadonlySet<number>) => void }) {
+    const [busy, setBusy] = useState<ReadonlySet<number>>(new Set([16]));
+    const [avoid, setAvoid] = useState<ReadonlySet<number>>(new Set());
+    return (
+      <AvailabilityGrid
+        layout={layout}
+        busy={busy}
+        avoid={avoid}
+        mark="avoid"
+        locale="en-GB"
+        onChange={setBusy}
+        onAvoidChange={(next) => {
+          setAvoid(next);
+          onAvoid(next);
+        }}
+      />
+    );
+  }
+
+  it('paints the chosen mark, says it in words, and outlines it rather than filling it', () => {
+    const onAvoid = vi.fn();
+    renderBoard(<Marking onAvoid={onAvoid} />);
+    fireEvent.click(cell('Monday 5 October, 09:00 to 09:30'));
+    expect(onAvoid).toHaveBeenLastCalledWith(new Set([18]));
+    const marked = cell('Monday 5 October, 09:00 to 09:30, rather not');
+    expect(marked.getAttribute('aria-pressed')).toBe('true');
+    expect(marked.textContent).toBe('Rather not');
+    expect(getComputedStyle(marked).backgroundColor).not.toBe(rgb(palettes.light.borderStrong));
+  });
+
+  it('turns a busy cell rather not', () => {
+    const onAvoid = vi.fn();
+    renderBoard(<Marking onAvoid={onAvoid} />);
+    fireEvent.click(cell('Monday 5 October, 08:00 to 08:30, busy'));
+    expect(onAvoid).toHaveBeenLastCalledWith(new Set([16]));
+    expect(cell('Monday 5 October, 08:00 to 08:30, rather not')).toBeTruthy();
+  });
+
+  it('names a day’s header for the mark it paints', () => {
+    renderBoard(<Marking onAvoid={vi.fn()} />);
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Mark all of Tuesday 6 October rather not' }),
+    );
+    expect(screen.getByRole('button', { name: 'Clear Tuesday 6 October' })).toBeTruthy();
+  });
+});

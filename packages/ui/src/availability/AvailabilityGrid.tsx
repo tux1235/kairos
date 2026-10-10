@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Platform, Pressable, StyleSheet, View } from 'react-native';
+import Svg, { Defs, Line, Pattern, Rect } from 'react-native-svg';
 import { civilAt } from '@kairos/core';
 import { Button } from '../components/Button';
 import { Text } from '../components/Text';
@@ -9,10 +10,12 @@ import { MIN_TARGET, radius, spacing } from '../tokens';
 import {
   isCellBusy,
   isDayBusy,
-  paintCell,
-  toggleCell,
-  toggleDay,
+  markCell,
+  toggleMarkCell,
+  toggleMarkDay,
   type AvailabilityCell,
+  type Mark,
+  type Marks,
   type AvailabilityDay,
   type AvailabilityLayout,
 } from './availability-grid';
@@ -21,8 +24,17 @@ export interface AvailabilityGridProps {
   layout: AvailabilityLayout;
   busy: ReadonlySet<number>;
   onChange: (busy: ReadonlySet<number>) => void;
+  /** The slots the respondent would rather not have (#383). Absent: none. */
+  avoid?: ReadonlySet<number>;
+  onAvoidChange?: (avoid: ReadonlySet<number>) => void;
+  /** What a tap, a drag or a day's header paints. Busy unless the page says otherwise. */
+  mark?: Mark;
   locale?: string;
 }
+
+const NO_SLOTS: ReadonlySet<number> = new Set();
+
+const MARK_WORD: Record<Mark, string> = { busy: 'busy', avoid: 'rather not' };
 
 /** The hour gutter, as the board's: sized against the heaviest thing in it. */
 const GUTTER = 60;
@@ -55,9 +67,22 @@ function rowLabel(minute: number, locale?: string): string {
  * for. The grid is **one tab stop** (`role="grid"`): arrow keys move, Enter or Space toggles,
  * and the focused cell carries the cord as a ring.
  *
+ * **Rather not is cut, not printed** (#383; the owner's pick, 2026-10-10). A slot the respondent
+ * would rather not have is the same member outlined in `borderStrong` and hatched, fused down a
+ * run like busy time and named `RATHER NOT` at its start. What a tap paints is the page's `mark`;
+ * a slot holds one mark, so painting one takes the other off.
+ *
  * Weeks page when the horizon runs past one, in the viewer's own week (`weekStartsOn`).
  */
-export function AvailabilityGrid({ layout, busy, onChange, locale }: AvailabilityGridProps) {
+export function AvailabilityGrid({
+  layout,
+  busy,
+  onChange,
+  avoid = NO_SLOTS,
+  onAvoidChange,
+  mark = 'busy',
+  locale,
+}: AvailabilityGridProps) {
   const colour = useColour();
   const [weekIndex, setWeekIndex] = useState(0);
   const week = layout.weeks[weekIndex] ?? layout.weeks[0]!;
@@ -88,12 +113,22 @@ export function AvailabilityGrid({ layout, busy, onChange, locale }: Availabilit
   const cellRefs = useRef(new Map<string, { focus: () => void } | null>());
   const keyOf = (column: number, row: number) => `${column}:${row}`;
 
-  // A drag in progress (mouse or pen): which way it paints.
-  const drag = useRef<{ toBusy: boolean } | null>(null);
+  // A drag in progress (mouse or pen): whether it puts the mark on or takes it off.
+  const drag = useRef<{ on: boolean } | null>(null);
   // The press that follows a mouse-painted cell is the same click, and must not undo it.
   const painted = useRef(false);
-  const busyRef = useRef(busy);
-  busyRef.current = busy;
+  const marks = useMemo<Marks>(() => ({ busy, avoid }), [busy, avoid]);
+  const marksRef = useRef(marks);
+  marksRef.current = marks;
+  const apply = useCallback(
+    (next: Marks) => {
+      const now = marksRef.current;
+      if (next.busy !== now.busy) onChange(next.busy);
+      if (next.avoid !== now.avoid) onAvoidChange?.(next.avoid);
+      marksRef.current = next;
+    },
+    [onChange, onAvoidChange],
+  );
 
   useEffect(() => {
     if (Platform.OS !== 'web' || typeof window === 'undefined') return;
@@ -111,21 +146,21 @@ export function AvailabilityGrid({ layout, busy, onChange, locale }: Availabilit
   const startDrag = useCallback(
     (cell: AvailabilityCell, pointerType: string) => {
       if (pointerType === 'touch' || cell.past) return;
-      const toBusy = !isCellBusy(busyRef.current, cell);
-      drag.current = { toBusy };
+      const on = !isCellBusy(marksRef.current[mark], cell);
+      drag.current = { on };
       painted.current = true;
-      onChange(paintCell(busyRef.current, cell, toBusy));
+      apply(markCell(marksRef.current, cell, mark, on));
     },
-    [onChange],
+    [apply, mark],
   );
 
   const continueDrag = useCallback(
     (cell: AvailabilityCell) => {
       if (!drag.current || cell.past) return;
-      const next = paintCell(busyRef.current, cell, drag.current.toBusy);
-      if (next !== busyRef.current) onChange(next);
+      const next = markCell(marksRef.current, cell, mark, drag.current.on);
+      if (next !== marksRef.current) apply(next);
     },
-    [onChange],
+    [apply, mark],
   );
 
   /** The nearest cell in a direction that exists in this week, or the one we're on. */
@@ -189,17 +224,19 @@ export function AvailabilityGrid({ layout, busy, onChange, locale }: Availabilit
       <View style={[styles.head, { borderBottomColor: colour.borderStrong }]}>
         <View style={styles.gutter} />
         {week.days.map((day) => {
-          const allBusy = isDayBusy(busy, day);
+          const allMarked = isDayBusy(marks[mark], day);
           const name = formats.full.format(dayDate(day));
           const open = [...day.cells.values()].some((cell) => !cell.past);
           return (
             <Pressable
               key={day.key}
               accessibilityRole="button"
-              aria-pressed={allBusy}
-              accessibilityLabel={allBusy ? `Clear ${name}` : `Mark all of ${name} busy`}
+              aria-pressed={allMarked}
+              accessibilityLabel={
+                allMarked ? `Clear ${name}` : `Mark all of ${name} ${MARK_WORD[mark]}`
+              }
               disabled={!open}
-              onPress={() => onChange(toggleDay(busy, day))}
+              onPress={() => apply(toggleMarkDay(marks, day, mark))}
               style={({ pressed }) => [
                 styles.dayHead,
                 pressed && { backgroundColor: colour.surfaceMuted },
@@ -250,12 +287,23 @@ export function AvailabilityGrid({ layout, busy, onChange, locale }: Availabilit
                 }
 
                 const isBusy = isCellBusy(busy, cell);
+                // Busy wins where both are set, as the server reads them.
+                const isAvoid = !isBusy && isCellBusy(avoid, cell);
+                const marked: Mark | null = isBusy ? 'busy' : isAvoid ? 'avoid' : null;
+                const markOf = (other: AvailabilityCell | undefined): Mark | null =>
+                  other === undefined
+                    ? null
+                    : isCellBusy(busy, other)
+                      ? 'busy'
+                      : isCellBusy(avoid, other)
+                        ? 'avoid'
+                        : null;
                 const above = day.cells.get(rows[rowIndex - 1] ?? -1);
                 const below = day.cells.get(rows[rowIndex + 1] ?? -1);
-                const joinsAbove = isBusy && above !== undefined && isCellBusy(busy, above);
-                const joinsBelow = isBusy && below !== undefined && isCellBusy(busy, below);
+                const joinsAbove = marked !== null && markOf(above) === marked;
+                const joinsBelow = marked !== null && markOf(below) === marked;
                 const name = `${formats.full.format(dayDate(day))}, ${rowLabel(minute, locale)} to ${rowLabel(minute + layout.slotMinutes, locale)}`;
-                const state = cell.past ? 'past' : isBusy ? 'busy' : 'free';
+                const state = cell.past ? 'past' : marked === null ? 'free' : MARK_WORD[marked];
                 const isFocusStop = roving.column === column && roving.row === rowIndex;
 
                 return (
@@ -265,7 +313,7 @@ export function AvailabilityGrid({ layout, busy, onChange, locale }: Availabilit
                         cellRefs.current.set(keyOf(column, rowIndex), node as never);
                       }}
                       accessibilityRole="button"
-                      aria-pressed={isBusy}
+                      aria-pressed={marked === mark}
                       accessibilityLabel={`${name}, ${state}`}
                       disabled={cell.past}
                       tabIndex={isFocusStop ? 0 : -1}
@@ -279,7 +327,7 @@ export function AvailabilityGrid({ layout, busy, onChange, locale }: Availabilit
                           painted.current = false;
                           return;
                         }
-                        onChange(toggleCell(busy, cell));
+                        apply(toggleMarkCell(marks, cell, mark));
                       }}
                       {...web({
                         onPointerDown: (e: { nativeEvent: { pointerType?: string } }) =>
@@ -289,8 +337,7 @@ export function AvailabilityGrid({ layout, busy, onChange, locale }: Availabilit
                       style={[
                         styles.target,
                         cell.past && { backgroundColor: colour.surfaceMuted },
-                        isBusy && {
-                          backgroundColor: colour.borderStrong,
+                        marked !== null && {
                           borderTopLeftRadius: joinsAbove ? 0 : radius.sm,
                           borderTopRightRadius: joinsAbove ? 0 : radius.sm,
                           borderBottomLeftRadius: joinsBelow ? 0 : radius.sm,
@@ -298,8 +345,18 @@ export function AvailabilityGrid({ layout, busy, onChange, locale }: Availabilit
                           // A fused run reaches across the row's rule, so it reads as one member.
                           marginTop: joinsAbove ? -1 : 0,
                         },
+                        isBusy && { backgroundColor: colour.borderStrong },
+                        isAvoid && {
+                          borderColor: colour.borderStrong,
+                          borderLeftWidth: AVOID_RULE,
+                          borderRightWidth: AVOID_RULE,
+                          borderTopWidth: joinsAbove ? 0 : AVOID_RULE,
+                          borderBottomWidth: joinsBelow ? 0 : AVOID_RULE,
+                          overflow: 'hidden',
+                        },
                       ]}
                     >
+                      {isAvoid ? <Hatch ink={colour.border} /> : null}
                       {ring === keyOf(column, rowIndex) ? (
                         // Outside the cell, on the paper: key ink over a key-ink plate would be
                         // lost, and around it the ring is read against the ground.
@@ -314,6 +371,18 @@ export function AvailabilityGrid({ layout, busy, onChange, locale }: Availabilit
                           Busy
                         </Text>
                       ) : null}
+                      {isAvoid && !joinsAbove ? (
+                        // On a scrap of paper, so the hatch never runs through the letters. Two
+                        // lines in a phone's narrow column, where one would cut it to RATH….
+                        <Text
+                          variant="caption"
+                          caps
+                          numberOfLines={2}
+                          style={[styles.avoidLabel, { backgroundColor: colour.surface }]}
+                        >
+                          Rather not
+                        </Text>
+                      ) : null}
                     </Pressable>
                   </View>
                 );
@@ -323,6 +392,29 @@ export function AvailabilityGrid({ layout, busy, onChange, locale }: Availabilit
         })}
       </View>
     </View>
+  );
+}
+
+/** A rather-not plate's outline, the die-cut weight of a pill (`Segmented`). */
+const AVOID_RULE = 1.5;
+
+/** The hatch on a rather-not plate: hairlines at 45°, under the label. */
+function Hatch({ ink }: { ink: string }) {
+  return (
+    <Svg aria-hidden pointerEvents="none" style={StyleSheet.absoluteFill}>
+      <Defs>
+        <Pattern
+          id="kairos-avoid-hatch"
+          width={6}
+          height={6}
+          patternUnits="userSpaceOnUse"
+          patternTransform="rotate(45)"
+        >
+          <Line x1={0} y1={0} x2={0} y2={6} stroke={ink} strokeWidth={1.5} />
+        </Pattern>
+      </Defs>
+      <Rect width="100%" height="100%" fill="url(#kairos-avoid-hatch)" />
+    </Svg>
   );
 }
 
@@ -375,6 +467,7 @@ const styles = StyleSheet.create({
   gutter: { width: GUTTER, justifyContent: 'center' },
   cell: { flex: 1, minWidth: 0, paddingHorizontal: 2 },
   target: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  avoidLabel: { paddingHorizontal: 1, borderRadius: 2, maxWidth: '100%', textAlign: 'center' },
   ring: {
     position: 'absolute',
     top: -3,

@@ -15,8 +15,10 @@ import {
   decodeSlots,
   encodeSlots,
   layoutAvailability,
+  Segmented,
   spacing,
   type AvailabilityLink,
+  type Mark,
   type WeekStart,
 } from '@kairos/ui';
 import {
@@ -108,6 +110,12 @@ function localeWeekStart(locale: string): WeekStart {
   }
 }
 
+/** What a tap on the grid paints (#383): the owner's two-way switch, 2026-10-10. */
+const MARKS: readonly { value: Mark; label: string }[] = [
+  { value: 'busy', label: 'Busy' },
+  { value: 'avoid', label: 'Rather not' },
+];
+
 function duration(minutes: number): string {
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
@@ -120,6 +128,9 @@ export function AvailabilityPage() {
   const [phase, setPhase] = useState<Phase>({ kind: 'loading' });
   const [name, setName] = useState('');
   const [busy, setBusy] = useState<ReadonlySet<number>>(new Set());
+  // Times they could do but would rather not (#383), and which of the two a tap paints.
+  const [avoid, setAvoid] = useState<ReadonlySet<number>>(new Set());
+  const [mark, setMark] = useState<Mark>('busy');
   const [nameMissing, setNameMissing] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendFailed, setSendFailed] = useState(false);
@@ -164,6 +175,7 @@ export function AvailabilityPage() {
         );
         setName(saved.label);
         setBusy(decodeSlots(saved.slots, slotCount));
+        if (saved.avoid !== undefined) setAvoid(decodeSlots(saved.avoid, slotCount));
       }
       setPhase({ kind: 'ready', link: found.link, editing: saved !== null });
       if (!canSignIn()) return;
@@ -237,6 +249,7 @@ export function AvailabilityPage() {
 
   if (phase.kind === 'sent') {
     const summary = busySummary(busy, layout!);
+    const avoided = busySummary(avoid, layout!).minutes;
     return (
       <SettingsPage title={shown.jobName}>
         <View style={styles.sent} accessibilityLiveRegion="polite">
@@ -245,6 +258,7 @@ export function AvailabilityPage() {
             {summary.minutes === 0
               ? 'Free at every time shown.'
               : `Busy for ${duration(summary.minutes)} on ${summary.days} ${summary.days === 1 ? 'day' : 'days'}.`}
+            {avoided === 0 ? '' : ` Rather not for ${duration(avoided)}.`}
           </Text>
           <View style={styles.actions}>
             <Button
@@ -325,6 +339,7 @@ export function AvailabilityPage() {
     const result = await sendResponse(token, {
       label: name.trim(),
       slots: encodeSlots(busy, layout!.slotCount),
+      ...(avoid.size === 0 ? {} : { avoid: encodeSlots(avoid, layout!.slotCount) }),
     });
     setSending(false);
     if (result.ok) setPhase({ kind: 'sent', link: shown });
@@ -423,7 +438,18 @@ export function AvailabilityPage() {
           {lineError === null ? null : <Text tone="danger">{lineError}</Text>}
         </View>
       ) : null}
-      <AvailabilityGrid layout={layout!} busy={busy} onChange={setBusy} locale={viewer.locale} />
+      <View style={styles.marking}>
+        <Segmented label="Mark" options={MARKS} value={mark} onChange={setMark} />
+      </View>
+      <AvailabilityGrid
+        layout={layout!}
+        busy={busy}
+        onChange={setBusy}
+        avoid={avoid}
+        onAvoidChange={setAvoid}
+        mark={mark}
+        locale={viewer.locale}
+      />
     </SettingsPage>
   );
 }
@@ -431,6 +457,7 @@ export function AvailabilityPage() {
 const styles = StyleSheet.create({
   lead: { paddingVertical: spacing.md },
   intro: { paddingVertical: spacing.md, gap: spacing.xs },
+  marking: { paddingBottom: spacing.md },
   // The second path: one quiet line, so the grid under it stays the first.
   instead: { paddingBottom: spacing.md, gap: spacing.xs },
   insteadRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.sm },

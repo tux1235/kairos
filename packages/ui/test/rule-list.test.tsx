@@ -252,6 +252,7 @@ describe('the preferences', () => {
       'Limit each person’s sessions a day',
       'Even out each person’s busiest day',
       'Keep the whole schedule short',
+      'Respect people’s preferred times',
     ]) {
       expect(screen.getByRole('button', { name: `${name}, priority Off` })).toBeTruthy();
     }
@@ -295,6 +296,35 @@ describe('the preferences', () => {
     });
   });
 
+  it('says whose rather-not times the preferred times read, once it is on (#383)', () => {
+    open({ preferring: ['Ana', 'Ben'] });
+    expect(screen.queryByText(/would rather not have/)).toBeNull();
+    cleanup();
+
+    open({ value: { ...RULES_OFF, preferredTimes: 'high' }, preferring: ['Ana', 'Ben'] });
+    expect(
+      screen.getByText('Weighs the times Ana and Ben would rather not have, from their answers.'),
+    ).toBeTruthy();
+    cleanup();
+
+    open({
+      value: { ...RULES_OFF, preferredTimes: 'low' },
+      preferring: ['Ana', 'Ben', 'Cleo'],
+    });
+    expect(
+      screen.getByText('Weighs the times 3 people would rather not have, from their answers.'),
+    ).toBeTruthy();
+  });
+
+  it('says the preferred times have nothing to weigh while nobody has marked any', () => {
+    open({ value: { ...RULES_OFF, preferredTimes: 'medium' } });
+    expect(
+      screen.getByText(
+        'Nobody has marked a time they’d rather not have yet, so this has nothing to weigh.',
+      ),
+    ).toBeTruthy();
+  });
+
   it('says a higher priority wins over a lower one', () => {
     open();
     expect(
@@ -336,7 +366,8 @@ describe('rulesOn', () => {
         gapMinutes: '60',
         shareRooms: true,
         evenLoad: 'low',
+        preferredTimes: 'high',
       }),
-    ).toBe(4);
+    ).toBe(5);
   });
 });

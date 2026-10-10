@@ -70,6 +70,8 @@ export interface SavedResponse {
   label: string;
   /** The base64 bitmap. */
   slots: string;
+  /** The rather-not bitmap (#383), on the same grid. Absent: nothing avoided. */
+  avoid?: string;
 }
 
 function responsePath(token: string, respondentToken: string): string {
@@ -84,9 +86,13 @@ export async function fetchSavedResponse(token: string): Promise<SavedResponse |
     const response = await fetch(url(responsePath(token, respondentToken)));
     if (!response.ok) return null;
     const { data } = (await response.json()) as {
-      data: { respondent_label: string; slots: string };
+      data: { respondent_label: string; slots: string; avoid?: string | null };
     };
-    return { label: data.respondent_label, slots: data.slots };
+    return {
+      label: data.respondent_label,
+      slots: data.slots,
+      ...(data.avoid == null ? {} : { avoid: data.avoid }),
+    };
   } catch {
     return null;
   }
@@ -97,7 +103,11 @@ export type SendResult = { ok: true } | { ok: false; reason: 'closed' | 'unavail
 /** Sends the answer, or changes the one this browser sent before. */
 export async function sendResponse(token: string, answer: SavedResponse): Promise<SendResult> {
   if (apiUrl() === undefined) return { ok: false, reason: 'unavailable' };
-  const body = JSON.stringify({ respondent_label: answer.label, slots: answer.slots });
+  const body = JSON.stringify({
+    respondent_label: answer.label,
+    slots: answer.slots,
+    ...(answer.avoid === undefined ? {} : { avoid: answer.avoid }),
+  });
   const init = { headers: { 'Content-Type': 'application/json' }, body };
   try {
     const respondentToken = await readRespondentToken(token);
