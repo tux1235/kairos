@@ -14,3 +14,4 @@ export * from './schedule-job-store.js';
 export * from './group-store.js';
 export * from './availability-store.js';
 export * from './invitation-store.js';
+export * from './notification-store.js';

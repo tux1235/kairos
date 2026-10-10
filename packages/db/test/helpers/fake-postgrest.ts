@@ -37,6 +37,8 @@ export interface FakePostgrest {
   freeBusyShares: Row[];
   emailInvitations: Row[];
   emailSuppressions: Set<string>;
+  pushTokens: Row[];
+  publishNotifications: Row[];
   close(): Promise<void>;
 }
 
@@ -104,6 +106,8 @@ export async function startFakePostgrest(
   const freeBusyShares: Row[] = [];
   const emailInvitations: Row[] = [];
   const emailSuppressions = new Set<string>();
+  const pushTokens: Row[] = [];
+  const publishNotifications: Row[] = [];
   const isLive = (row: Row | undefined) =>
     row !== undefined && Date.parse(String(row.expires_at)) > Date.now();
   // 0014: members and resources are scoped through their group's creator.
@@ -301,6 +305,84 @@ export async function startFakePostgrest(
         });
         emailInvitations.push(...created);
         return respond(200, created);
+      }
+      // 0024's `register_push_token`: the token is the caller's from now on, whoever had it.
+      if (table === 'rpc/register_push_token' && req.method === 'POST') {
+        const { device_token, device_platform } = body as Record<string, string>;
+        const row = pushTokens.find((each) => each.token === device_token);
+        if (row) Object.assign(row, { user_id: sub, platform: device_platform });
+        else {
+          pushTokens.push({
+            id: `push-${pushTokens.length + 1}`,
+            user_id: sub,
+            token: device_token,
+            platform: device_platform,
+          });
+        }
+        return respond(200, null);
+      }
+      // 0024's sweep functions, the service role's alone.
+      if (table === 'rpc/claim_unnotified_versions' && req.method === 'POST') {
+        if (!isServiceRole) return respond(403, { code: '42501', message: 'permission denied' });
+        const { batch } = body as { batch: number };
+        const claimed = publishedSchedules
+          .filter((row) => row.notified_at === null || row.notified_at === undefined)
+          .slice(0, batch);
+        for (const row of claimed) row.notified_at = new Date().toISOString();
+        return respond(
+          200,
+          claimed
+            .filter((row) => row.revoked_at === null)
+            .map((row) => {
+              const job = scheduleJobs.find((each) => each.id === row.job_id);
+              const spec = job?.spec as { horizon?: { tz?: string } } | undefined;
+              return {
+                job_id: row.job_id,
+                version: row.version,
+                ics_feed_token: row.ics_feed_token,
+                names: row.names,
+                tz: spec?.horizon?.tz ?? 'UTC',
+              };
+            }),
+        );
+      }
+      if (table === 'rpc/feed_subscribers' && req.method === 'POST') {
+        if (!isServiceRole) return respond(403, { code: '42501', message: 'permission denied' });
+        const { target_job, feed_token } = body as Record<string, string>;
+        const feed = `/v1/feeds/${feed_token}.ics`;
+        const emails = emailInvitations.filter(
+          (row) =>
+            row.job_id === target_job &&
+            row.kind === 'published_feed' &&
+            String(row.url).endsWith(feed) &&
+            ['sent', 'delivered'].includes(String(row.status)) &&
+            !emailSuppressions.has(String(row.email)),
+        );
+        const subscribed = new Set(
+          calendars
+            .filter((row) => row.source === 'ics' && String(row.feed_url).includes(feed))
+            .map((row) => row.owner_id),
+        );
+        return respond(200, [
+          ...emails.map((row) => ({
+            channel: 'email',
+            email: row.email,
+            unsubscribe_token: row.unsubscribe_token,
+            url: row.url,
+            user_id: null,
+            push: null,
+          })),
+          ...pushTokens
+            .filter((row) => subscribed.has(row.user_id))
+            .map((row) => ({
+              channel: 'push',
+              email: null,
+              unsubscribe_token: null,
+              url: null,
+              user_id: row.user_id,
+              push: row.token,
+            })),
+        ]);
       }
       if (table === 'rpc/record_email_event' && req.method === 'POST') {
         if (!isServiceRole) return respond(403, { code: '42501', message: 'permission denied' });
@@ -572,7 +654,11 @@ export async function startFakePostgrest(
                                       ? availabilityResponses
                                       : table === 'email_invitation'
                                         ? emailInvitations
-                                        : events;
+                                        : table === 'push_token'
+                                          ? pushTokens
+                                          : table === 'publish_notification'
+                                            ? publishNotifications
+                                            : events;
       // The service role bypasses row ownership entirely — real Postgres RLS grants it that way
       // (`0002_rls_policies.sql`'s policies all key off `auth.uid()`, which service-role calls
       // never carry), and it's exactly what the background sync loop needs to see every user's
@@ -617,9 +703,18 @@ export async function startFakePostgrest(
                                     )
                                   : table === 'email_invitation'
                                     ? emailInvitations.filter((row) => row.created_by === sub)
-                                    : events.filter((row) =>
-                                        ownsCalendar(row.calendar_id, sub ?? ''),
-                                      );
+                                    : table === 'push_token'
+                                      ? pushTokens.filter((row) => row.user_id === sub)
+                                      : table === 'publish_notification'
+                                        ? publishNotifications.filter((row) =>
+                                            scheduleJobs.some(
+                                              (job) =>
+                                                job.id === row.job_id && job.created_by === sub,
+                                            ),
+                                          )
+                                        : events.filter((row) =>
+                                            ownsCalendar(row.calendar_id, sub ?? ''),
+                                          );
       const matching = (candidates: Row[]) => {
         const matched = candidates.filter(
           (row) =>
@@ -701,6 +796,9 @@ export async function startFakePostgrest(
             }),
           );
         }
+        if (table === 'publish_notification' && !isServiceRole) {
+          return respond(403, { code: '42501', message: 'row-level security violation' });
+        }
         if (table === 'schedule_solution' && !isServiceRole) {
           return respond(403, { code: '42501', message: 'row-level security violation' });
         }
@@ -779,6 +877,8 @@ export async function startFakePostgrest(
     freeBusyShares,
     emailInvitations,
     emailSuppressions,
+    pushTokens,
+    publishNotifications,
     close: () => new Promise((resolve, reject) => server.close((e) => (e ? reject(e) : resolve()))),
   };
 }

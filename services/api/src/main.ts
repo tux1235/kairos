@@ -1,5 +1,11 @@
 import { buildApp } from './app.js';
-import { createSupabaseAvailabilityStore, createSupabaseScheduleJobStore } from '@kairos/db';
+import {
+  createSupabaseAvailabilityStore,
+  createSupabaseNotificationStore,
+  createSupabaseScheduleJobStore,
+} from '@kairos/db';
+import { createResendSender } from './email.js';
+import { createExpoPushSender, startPublishNotifier } from './publish-notifier.js';
 import { startScheduleWorker } from './schedule-worker.js';
 import { startSyncLoop } from './sync-loop.js';
 
@@ -77,6 +83,29 @@ if (supabaseUrl && supabaseServiceRoleKey) {
       .deleteExpired()
       .catch((err: unknown) => app.log.error(err, 'availability expiry sweep'));
   }, 60 * 60_000);
+
+  // #460: a feed's new version is told to its subscribers, by email (#459's invitations) and by
+  // push to Kairos users whose calendar subscribes to it.
+  const feeds = createSupabaseScheduleJobStore(
+    supabaseUrl,
+    supabaseServiceRoleKey,
+    supabaseServiceRoleKey,
+  );
+  const resendKey = process.env.RESEND_API_KEY;
+  const emailFrom = process.env.KAIROS_EMAIL_FROM;
+  startPublishNotifier({
+    notifications: createSupabaseNotificationStore(
+      supabaseUrl,
+      supabaseServiceRoleKey,
+      supabaseServiceRoleKey,
+    ),
+    readFeed: (token, version) => feeds.readFeed(token, version),
+    email: resendKey && emailFrom ? createResendSender(resendKey, emailFrom) : undefined,
+    push: createExpoPushSender(process.env.EXPO_ACCESS_TOKEN),
+    linkBaseUrl: process.env.KAIROS_LINK_BASE_URL?.replace(/\/+$/, ''),
+    onError: (err) => app.log.error(err, 'publish notifier'),
+  });
+  app.log.info('publish notifier started (30s interval)');
 }
 
 try {
