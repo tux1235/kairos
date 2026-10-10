@@ -11,7 +11,8 @@
  * of the job just made, the form is told, so it stops saying making it again starts a new one.
  */
 import { useEffect, useState } from 'react';
-import { Platform, Share, StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
+import { shareFeedLink } from '../../../src/share-feed';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
 import { PublishedFeed, Text, WithdrawFeedSheet, spacing, useColour } from '@kairos/ui';
@@ -158,11 +159,7 @@ export default function PublishedScreen() {
                 onShare={
                   CAN_SHARE
                     ? () => {
-                        if (link === null) return;
-                        // iOS shares a link as a link; Android's sheet takes text only.
-                        void Share.share(
-                          Platform.OS === 'ios' ? { url: link } : { message: link },
-                        ).catch(() => {});
+                        if (link !== null) shareFeedLink(link);
                       }
                     : undefined
                 }

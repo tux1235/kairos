@@ -1,4 +1,4 @@
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 import { Button } from '../components/Button';
 import { Text } from '../components/Text';
 import { useColour } from '../theme';
@@ -38,8 +38,10 @@ export interface PublishedFeedProps {
  * subscribers have, the one link to give out, and the way to take it back.
  *
  * **The link is shown, not hidden behind its buttons**: it is the thing being handed out, and a
- * coordinator reading it aloud or checking it against a message should be able to. It is
- * selectable, in ink, and wraps anywhere, since a token has no spaces to wrap at. **Copy and
+ * coordinator reading it aloud or checking it against a message should be able to. It is in ink
+ * and wraps anywhere, since a token has no spaces to wrap at. **Pressing it shares it** (owner,
+ * #593): on the iPhone it opened Apple Calendar to subscribe the coordinator's own phone, when
+ * the coordinator means to hand it out. So it opens the share sheet, or copies where there is none. **Copy and
  * Share are quiet members**; the one primary action on the screen stays Publish, in the footer.
  *
  * **Versions are listed once there are two**, newest first, in hairline rows like the timetable's.
@@ -67,9 +69,15 @@ export function PublishedFeed({
       </Text>
       {url === null ? null : (
         <>
-          <Text variant="body" selectable accessibilityLabel={`Feed link, ${url}`}>
-            {url}
-          </Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Feed link, ${url}`}
+            accessibilityHint={onShare === undefined ? 'Copies it' : 'Opens the share sheet'}
+            onPress={onShare ?? onCopy}
+            style={({ pressed }) => pressed && { backgroundColor: colour.surfaceMuted }}
+          >
+            <Text variant="body">{url}</Text>
+          </Pressable>
           <View style={styles.actions}>
             <Button label={copied ? 'Link copied' : 'Copy link'} variant="quiet" onPress={onCopy} />
             {onShare === undefined ? null : (
