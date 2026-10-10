@@ -154,8 +154,12 @@ export function useLocalCalendarEvents(): CalendarStore {
     remove,
     clear: clearAll,
     find,
+    // Nobody invites a calendar that lives only on this device.
+    reply: ignoreReply,
   };
 }
+
+function ignoreReply(): void {}
 
 const NO_CALENDARS: Calendar[] = [];
 

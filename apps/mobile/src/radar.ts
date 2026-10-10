@@ -13,12 +13,12 @@
  *
  * **The fixes are the ones this phone can make now** (owner, 2026-10-08): on the person's own
  * event, a new time or a shorter one. On an event they were invited to, or on a calendar Kairos
- * can only read, the alert says why there is none; delegate, decline and a counter-proposal wait
- * on invitation replies (#486).
+ * can only read, the alert says why it can't be moved; an invitation they can answer offers
+ * Decline, and on Outlook a proposed new time (#583). Delegating waits.
  */
 import { instantToZoned, scanRadar } from '@kairos/core';
 import type { EventSeries, IdentifiedAlert, RadarEvent, RadarEventRef } from '@kairos/core';
-import type { RadarFix, RadarItem } from '@kairos/ui';
+import type { Invitation, RadarFix, RadarItem } from '@kairos/ui';
 import { occurrencesIn } from './occurrences';
 import type { StoredEvent } from './calendar-store';
 
@@ -35,6 +35,8 @@ export interface RadarInput {
   writable: (event: StoredEvent) => boolean;
   /** The person's account addresses, to tell an event they organise from one they're invited to. */
   ownAddresses: readonly string[];
+  /** This account's row on an invitation it can answer (`invitationFor`), or `null`. */
+  invitation: (event: StoredEvent) => Invitation | null;
   /** The travel setting (#471). `0` turns the travel scan off. */
   travelMinutes: number;
   timeZone: string;
@@ -133,6 +135,16 @@ function toItem(
     title: event.title,
   });
   const fixes: RadarFix[] = [];
+  // An invitation is answered rather than moved (#583): after the moves, once per event.
+  const answer = () => {
+    for (const event of events) {
+      const reply = input.invitation(event);
+      if (reply === null) continue;
+      const fix = { eventId: event.id, title: event.title, email: reply.email };
+      if (reply.rsvp !== 'declined') fixes.push({ kind: 'decline', ...fix });
+      if (reply.canPropose) fixes.push({ kind: 'propose', ...fix });
+    }
+  };
 
   if (alert.kind === 'clash') {
     for (const event of events) if (canFix(event)) fixes.push(move(event));
@@ -145,6 +157,8 @@ function toItem(
     const end = events[1].startMs - alert.travelMinutes * MINUTE;
     if (canFix(events[0]) && end > events[0].startMs) fixes.push(shorten(events[0], end));
   }
+
+  answer();
 
   const summary = (event: StoredEvent) => ({
     id: event.id,

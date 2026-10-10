@@ -17,16 +17,19 @@ export interface RadarEventSummary {
 
 /**
  * A fix this phone can make now (owner, 2026-10-08): on the person's own event, move it to a
- * free time or shorten it. Delegate, decline and an invitee's counter-proposal wait on #486.
+ * free time or shorten it; on an invitation they can answer (#583), decline it, or propose a new
+ * time where the provider takes one. Delegating waits.
  */
 export interface RadarFix {
-  kind: 'move' | 'shorten';
+  kind: 'move' | 'shorten' | 'decline' | 'propose';
   /** The board's id for the occurrence it changes. */
   eventId: string;
   /** Its title, which names the fix: two events can each be moved. */
   title: string;
   /** For `shorten`: where the event would end instead. */
   endMs?: number;
+  /** For `decline` and `propose`: this account's address on the invitation. */
+  email?: string;
 }
 
 export interface RadarItem {
@@ -77,9 +80,12 @@ export function describeRadarItem(
   };
 }
 
-/** A fix's word on its pill: `Move Standup`, `Shorten Standup`. */
+const FIX_VERB = { move: 'Move', shorten: 'Shorten', decline: 'Decline' } as const;
+
+/** A fix's word on its pill: `Move Standup`, `Shorten Standup`, `Decline Standup`. */
 export function radarFixLabel(fix: RadarFix): string {
-  return `${fix.kind === 'move' ? 'Move' : 'Shorten'} ${fix.title}`;
+  if (fix.kind === 'propose') return `Propose a new time for ${fix.title}`;
+  return `${FIX_VERB[fix.kind]} ${fix.title}`;
 }
 
 /** What a trip too tight says on the board's block for the event it can't reach (#471). */

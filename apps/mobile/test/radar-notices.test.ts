@@ -59,6 +59,7 @@ const scanOf = (events: StoredEvent[]) =>
     events,
     writable: () => true,
     ownAddresses: [],
+    invitation: () => null,
     travelMinutes: 0,
     timeZone: ZAGREB,
     nowMs: NOW,

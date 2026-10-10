@@ -13,7 +13,20 @@ export interface Invitee {
   /** Where the invitation goes: trimmed and lower-cased, as `addInvitee` keeps it. */
   email: string;
   rsvp: Rsvp;
+  /** On this account's own row (#583): the new time its reply proposed. */
+  proposed?: { startMs: number; endMs: number };
+  /** On this account's own row (#583): why its last reply didn't fully go (NFR-9). */
+  error?: string;
 }
+
+/** This account's own row on an invitation it can answer (#583). */
+export interface Invitation extends Invitee {
+  /** Only Outlook takes a proposed time (#486); Google's API has no counter-proposal. */
+  canPropose: boolean;
+}
+
+/** An answer this account can give: anything but awaiting one. */
+export type Reply = Exclude<Rsvp, 'needs_action'>;
 
 /**
  * The shape an address has to have before an invitation is worth sending to it — the same check

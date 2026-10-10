@@ -8,7 +8,12 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { AccountListItem } from '@kairos/ui';
-import { calendarAccount, calendarProvider, canInvite } from '../src/calendar-accounts';
+import {
+  calendarAccount,
+  calendarProvider,
+  canInvite,
+  invitationFor,
+} from '../src/calendar-accounts';
 
 const ACCOUNTS: AccountListItem[] = [
   { id: 'a1', provider: 'google', status: 'active', email: 'maya@gmail.com', calendars: [] },
@@ -20,6 +25,7 @@ const ACCOUNTS: AccountListItem[] = [
     calendars: [],
   },
   { id: 'a3', provider: 'caldav', status: 'active', email: null, calendars: [] },
+  { id: 'a4', provider: 'microsoft', status: 'active', email: 'maya@outlook.com', calendars: [] },
 ];
 
 describe('calendarAccount', () => {
@@ -88,5 +94,73 @@ describe('canInvite (FR-8, #308)', () => {
 
   it('is false with no calendar known at all', () => {
     expect(canInvite(undefined, ACCOUNTS, undefined)).toBe(false);
+  });
+});
+
+describe('invitationFor (#583)', () => {
+  const google = { connectionId: 'a1', writable: true };
+  const meeting = {
+    organiser: 'boss@company.com',
+    invitees: [
+      { email: 'ana@example.com', rsvp: 'accepted' as const },
+      { email: 'maya@gmail.com', rsvp: 'needs_action' as const },
+    ],
+  };
+
+  it('is this account’s own row on somebody else’s meeting, whatever the case', () => {
+    expect(invitationFor(google, ACCOUNTS, meeting)).toEqual({
+      email: 'maya@gmail.com',
+      rsvp: 'needs_action',
+      canPropose: false,
+    });
+    expect(
+      invitationFor(google, ACCOUNTS, { ...meeting, organiser: 'Boss@Company.com' })?.email,
+    ).toBe('maya@gmail.com');
+  });
+
+  it('carries the last reply’s error and proposal', () => {
+    const replied = {
+      ...meeting,
+      invitees: [
+        {
+          email: 'maya@gmail.com',
+          rsvp: 'tentative' as const,
+          error: 'Not sent.',
+          proposed: { startMs: 1, endMs: 2 },
+        },
+      ],
+    };
+    expect(invitationFor(google, ACCOUNTS, replied)).toMatchObject({
+      error: 'Not sent.',
+      proposed: { startMs: 1, endMs: 2 },
+    });
+  });
+
+  it('can propose a new time only through Outlook, the one provider that takes it', () => {
+    const outlook = {
+      ...meeting,
+      invitees: [{ email: 'maya@outlook.com', rsvp: 'needs_action' as const }],
+    };
+    expect(
+      invitationFor({ connectionId: 'a4', writable: true }, ACCOUNTS, outlook)?.canPropose,
+    ).toBe(true);
+  });
+
+  it('is none on an event this account organises, or made in Kairos', () => {
+    expect(invitationFor(google, ACCOUNTS, { ...meeting, organiser: 'maya@gmail.com' })).toBeNull();
+    expect(invitationFor(google, ACCOUNTS, { invitees: meeting.invitees })).toBeNull();
+  });
+
+  it('is none where this account is not on the list, or the accounts have not answered', () => {
+    expect(
+      invitationFor(google, ACCOUNTS, { ...meeting, invitees: [meeting.invitees[0]!] }),
+    ).toBeNull();
+    expect(invitationFor(google, [], meeting)).toBeNull();
+  });
+
+  it('is none on a calendar Kairos can only read, or one with nobody to send the reply', () => {
+    expect(invitationFor({ ...google, writable: false }, ACCOUNTS, meeting)).toBeNull();
+    expect(invitationFor({ writable: true }, ACCOUNTS, meeting)).toBeNull();
+    expect(invitationFor({ connectionId: 'a3', writable: true }, ACCOUNTS, meeting)).toBeNull();
   });
 });

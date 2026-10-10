@@ -59,7 +59,7 @@ import {
   withOverlays,
 } from '../../src/calendar-store';
 import { useAccounts } from '../../src/accounts';
-import { calendarAccount, canInvite } from '../../src/calendar-accounts';
+import { calendarAccount, canInvite, invitationFor } from '../../src/calendar-accounts';
 import { useReminders } from '../../src/reminder-scheduler';
 import { useEventTaskEditor } from '../../src/event-task-editor';
 import { standaloneTasks, withTasks } from '../../src/event-tasks';
@@ -166,6 +166,8 @@ export default function CalendarScreen() {
   // The radar's list (D-5, #471), and whether the editor opens on its free slots (its Move).
   const [showingRadar, setShowingRadar] = useState(false);
   const [findOnOpen, setFindOnOpen] = useState(false);
+  // And whether it opens on the free times to propose (#583): the radar's Propose.
+  const [proposeOnOpen, setProposeOnOpen] = useState(false);
   // The first day on screen for the day and week views, and any day of the shown month for the
   // month view. The week view snaps it to a week start when it is entered, not on every render:
   // re-deriving it each time would pin the week to one Monday and make paging a no-op.
@@ -181,6 +183,15 @@ export default function CalendarScreen() {
   // #327: a calendar Kairos may only read opens its events as a record. Only one it knows to be
   // read-only: an event whose calendar has not replicated yet stays editable, as before.
   const readOnly = store.calendars.find((it) => it.id === draft?.calendarId)?.writable === false;
+  const storedEvent = draft?.id == null ? undefined : store.find(draft.id);
+  const invitation =
+    storedEvent === undefined
+      ? null
+      : invitationFor(
+          store.calendars.find((it) => it.id === storedEvent.calendarId),
+          accounts.accounts,
+          storedEvent,
+        );
   // The draft as it opened, so a Save that changed only the event's tasks (#467) does not ask
   // which occurrences it applies to: nothing about any of them changed.
   const [openedDraft, setOpenedDraft] = useState<EventDraft | null>(null);
@@ -234,6 +245,12 @@ export default function CalendarScreen() {
         writable: (event) =>
           store.calendars.find((it) => it.id === event.calendarId)?.writable !== false,
         ownAddresses: accounts.accounts.flatMap((it) => (it.email ? [it.email] : [])),
+        invitation: (event) =>
+          invitationFor(
+            store.calendars.find((it) => it.id === event.calendarId),
+            accounts.accounts,
+            event,
+          ),
         travelMinutes: settings.freeTime.travelMinutes,
         timeZone: homeTimeZone,
         nowMs: scanQuarter,
@@ -660,6 +677,15 @@ export default function CalendarScreen() {
         clashes={clashes}
         freeSlots={slots}
         findOnOpen={findOnOpen}
+        // #583: Your reply, on somebody else's meeting this account can answer. A reply goes at
+        // once, to the whole series for now.
+        reply={invitation ?? undefined}
+        onReply={(answer, proposal) => {
+          if (draft?.id != null && invitation !== null) {
+            store.reply(draft.id, invitation.email, answer, proposal);
+          }
+        }}
+        proposeOnOpen={proposeOnOpen}
         notFree={notFreeReason}
         tasks={eventTasks.tasks}
         onTasksChange={eventTasks.onTasksChange}
@@ -728,9 +754,17 @@ export default function CalendarScreen() {
       homeTimeZone,
     ).find((event) => event.id === fix.eventId);
     if (occurrence === undefined) return;
-    setShowingRadar(false);
     const opened = openStored(occurrence, store.find);
+    // Declining needs no sheet: it is the whole answer (#583).
+    if (fix.kind === 'decline') {
+      if (opened.draft.id != null && fix.email !== undefined) {
+        store.reply(opened.draft.id, fix.email, 'declined');
+      }
+      return;
+    }
+    setShowingRadar(false);
     setFindOnOpen(fix.kind === 'move');
+    setProposeOnOpen(fix.kind === 'propose');
     edit(opened);
     if (fix.kind === 'shorten' && fix.endMs !== undefined) {
       setDraft({ ...opened.draft, endMs: fix.endMs });
@@ -921,6 +955,7 @@ export default function CalendarScreen() {
 
   function closeEditor() {
     setFindOnOpen(false);
+    setProposeOnOpen(false);
     setDraft(null);
     setOpenedDraft(null);
     setOccurrenceStart(null);

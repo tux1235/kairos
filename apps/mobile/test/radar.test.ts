@@ -44,6 +44,7 @@ function input(events: StoredEvent[], overrides: Partial<RadarInput> = {}): Rada
     events,
     writable: () => true,
     ownAddresses: ['me@example.com'],
+    invitation: () => null,
     travelMinutes: 30,
     timeZone: ZAGREB,
     nowMs: at(8),
@@ -137,6 +138,46 @@ describe('what can be done from here', () => {
 
     expect(item!.fixes.map(radarFixLabel)).toEqual(['Move Weekly sync', 'Shorten Weekly sync']);
     expect(item!.note).toBe('You’re invited to Dentist, so only its organiser can move it.');
+  });
+
+  it('offers to decline an invitation it can answer, and to propose a time on Outlook (#583)', () => {
+    const invited = { ...dentist, organiser: 'someone@example.com' };
+    const reply = { email: 'me@example.com', rsvp: 'needs_action' as const, canPropose: false };
+    const google = scanBoard(
+      input([series, invited], { invitation: (it) => (it.id === 'dentist' ? reply : null) }),
+    )[0]!;
+
+    expect(google.fixes.map(radarFixLabel)).toEqual([
+      'Move Weekly sync',
+      'Shorten Weekly sync',
+      'Decline Dentist',
+    ]);
+    expect(google.fixes[2]).toEqual({
+      kind: 'decline',
+      eventId: 'dentist',
+      title: 'Dentist',
+      email: 'me@example.com',
+    });
+
+    const outlook = scanBoard(
+      input([series, invited], {
+        invitation: (it) => (it.id === 'dentist' ? { ...reply, canPropose: true } : null),
+      }),
+    )[0]!;
+    expect(outlook.fixes.map(radarFixLabel).slice(2)).toEqual([
+      'Decline Dentist',
+      'Propose a new time for Dentist',
+    ]);
+  });
+
+  it('offers no Decline on an invitation already declined', () => {
+    const invited = { ...dentist, organiser: 'someone@example.com' };
+    const declined = { email: 'me@example.com', rsvp: 'declined' as const, canPropose: true };
+    const [item] = scanBoard(
+      input([series, invited], { invitation: (it) => (it.id === 'dentist' ? declined : null) }),
+    );
+
+    expect(item!.fixes.map(radarFixLabel).slice(2)).toEqual(['Propose a new time for Dentist']);
   });
 
   it('takes an organiser who is one of the person’s own addresses as theirs', () => {

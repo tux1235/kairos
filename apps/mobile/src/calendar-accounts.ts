@@ -11,7 +11,7 @@
  * §12.2). The addresses arrive over `/v1/connections` instead, which is `AccountsProvider` — and
  * is why that provider sits above the board rather than inside Settings.
  */
-import { accountName, type AccountListItem } from '@kairos/ui';
+import { accountName, type AccountListItem, type Invitation, type Invitee } from '@kairos/ui';
 
 /** What the account's own calendars are called when one has to be told from a mirrored one. */
 const OWN = 'Kairos';
@@ -78,4 +78,28 @@ export function canInvite(
   const account = accounts.find((it) => it.id === calendar.connectionId);
   if (account?.provider !== 'google') return false;
   return organiser === undefined || organiser.toLowerCase() === account.email?.toLowerCase();
+}
+
+/**
+ * Whether `event` is an invitation this account can answer, and its own row on it if so.
+ *
+ * Somebody else's meeting (`canInvite`'s other half), on a calendar Kairos may write, mirrored
+ * from an account that sends replies: Google and Outlook (#486; iCloud replies aren't sent yet).
+ * The account's own address has to be on the list: that row is the reply. `null` while
+ * `/v1/connections` has not answered.
+ */
+export function invitationFor(
+  calendar: { connectionId?: string; writable: boolean } | undefined,
+  accounts: readonly AccountListItem[],
+  event: { organiser?: string; invitees?: readonly Invitee[] },
+): Invitation | null {
+  if (calendar === undefined || !calendar.writable || calendar.connectionId === undefined) {
+    return null;
+  }
+  const account = accounts.find((it) => it.id === calendar.connectionId);
+  if (account === undefined || account.provider === 'caldav' || account.email === null) return null;
+  const address = account.email.toLowerCase();
+  if (event.organiser === undefined || event.organiser.toLowerCase() === address) return null;
+  const mine = event.invitees?.find((it) => it.email.toLowerCase() === address);
+  return mine === undefined ? null : { ...mine, canPropose: account.provider === 'microsoft' };
 }

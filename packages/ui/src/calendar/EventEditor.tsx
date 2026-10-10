@@ -22,6 +22,8 @@ import { EventTaskList } from './EventTaskList';
 import type { EventTaskDraft } from './tasks';
 import { InviteeList } from './InviteeList';
 import { describeInvitees, summariseInvitees } from './invitees';
+import type { Invitation, Reply, Rsvp } from './invitees';
+import { Segmented } from '../components/Segmented';
 import { RepeatList } from './RepeatList';
 import { ScopeList } from './ScopeList';
 import type { OccurrenceScope } from './ScopeList';
@@ -62,6 +64,7 @@ type OpenRow =
   | 'tags'
   | 'invitees'
   | 'find'
+  | 'propose'
   | 'save'
   | 'delete'
   | null;
@@ -72,7 +75,8 @@ type OpenRow =
  * the form is two scrollers on one axis — so Day, Starts and Ends keep the docked plane, and so
  * does the Save/Delete question, which belongs to no row.
  */
-type ChoiceRow = 'repeat' | 'alerts' | 'calendar' | 'colour' | 'tags' | 'invitees' | 'find';
+type ChoiceRow =
+  'repeat' | 'alerts' | 'calendar' | 'colour' | 'tags' | 'invitees' | 'find' | 'propose';
 const CHOICE_ROWS: readonly OpenRow[] = [
   'repeat',
   'alerts',
@@ -81,6 +85,7 @@ const CHOICE_ROWS: readonly OpenRow[] = [
   'tags',
   'invitees',
   'find',
+  'propose',
 ];
 const isChoice = (row: OpenRow): row is ChoiceRow => CHOICE_ROWS.includes(row);
 
@@ -108,7 +113,15 @@ const PICKER_NAME = {
   tags: 'Tags',
   invitees: 'Invitees',
   find: 'Find a time',
+  propose: 'Propose a new time',
 } as const;
+
+/** The answers, in the order the organiser's own calendar offers them. */
+const REPLIES: readonly { value: Rsvp; label: string }[] = [
+  { value: 'accepted', label: 'Accept' },
+  { value: 'tentative', label: 'Maybe' },
+  { value: 'declined', label: 'Decline' },
+];
 
 export interface EventEditorProps {
   /** `null` closes the sheet. A draft opens it, new or existing. */
@@ -285,6 +298,18 @@ export interface EventEditorProps {
   /** Open with Find a time already open: the radar's `Move` (#471). Read when the sheet opens. */
   findOnOpen?: boolean;
   /**
+   * This account's row when the event is an invitation it can answer (#583): the Your reply strip
+   * under When, and no Find a time, since somebody else's meeting isn't this person's to move.
+   */
+  reply?: Invitation;
+  /**
+   * An answer, sent at once rather than on Save: a reply is an action, not an edit. A new time
+   * comes with Maybe (Outlook takes one only with Maybe or Decline).
+   */
+  onReply?: (reply: Reply, proposal?: FreeSlot) => void;
+  /** Open with the free times to propose already open: the radar's `Propose` (#583). */
+  proposeOnOpen?: boolean;
+  /**
    * Why this time isn't free (D-4, #471), when the free-time layer is on: `In the travel time
    * before Client (30 min).` Said on the strip after any clash, which is about the edit in hand.
    */
@@ -367,6 +392,9 @@ export function EventEditor({
   freeSlots,
   freeSlotDays = 14,
   findOnOpen = false,
+  reply,
+  onReply,
+  proposeOnOpen = false,
   notFree = null,
   tasks,
   onTasksChange,
@@ -412,7 +440,7 @@ export function EventEditor({
    */
   useEffect(() => {
     // The radar's Move opens the sheet on its free slots (#471); anything else opens closed.
-    setOpen(findOnOpen ? 'find' : null);
+    setOpen(findOnOpen ? 'find' : proposeOnOpen ? 'propose' : null);
     setParsed(null);
     // A sentence read in a cancelled draft is read again in the next one (#552).
     consumed.current = null;
@@ -421,7 +449,8 @@ export function EventEditor({
 
   useEffect(() => {
     // Find a time's slots open right under When, which must stay in sight: the times it changes.
-    if (!isChoice(open) || open === 'find') return;
+    // A proposal's do too, under the reply they are sent with.
+    if (!isChoice(open) || open === 'find' || open === 'propose') return;
     const row = rows.current[open];
     const form = scroll.current;
     // Public on React Native's ScrollView but missing from its types; absent on the web target,
@@ -817,6 +846,10 @@ export function EventEditor({
             message="Title read as a sentence."
             action={{ label: 'Undo', onPress: undoParse }}
           />
+        ) : reply?.error !== undefined ? (
+          // NFR-9: the reply didn't fully go, in the sync's own sentence. Quiet: nothing on this
+          // phone is lost, and answering again is right above it.
+          <Notice message={reply.error} />
         ) : clash !== null ? (
           // Quiet, and with no action: an overlap is often deliberate, and the way out of it is
           // the times directly above.
@@ -905,7 +938,24 @@ export function EventEditor({
         onAllDay={setAllDayTo}
       />
 
-      {freeSlots === undefined || draft.allDay ? null : (
+      {reply === undefined ? null : (
+        <ReplyStrip
+          reply={reply}
+          onReply={(...answer) => onReply?.(...answer)}
+          freeSlots={draft.allDay ? undefined : freeSlots}
+          freeSlotDays={freeSlotDays}
+          length={draft.endMs - draft.startMs}
+          proposing={showing === 'propose'}
+          onPropose={() => toggle('propose')}
+          setRow={(node) => {
+            rows.current.propose = node;
+          }}
+          timeZone={timeZone}
+          locale={locale}
+        />
+      )}
+
+      {freeSlots === undefined || draft.allDay || reply !== undefined ? null : (
         <View
           ref={(node) => {
             rows.current.find = node;
@@ -913,6 +963,7 @@ export function EventEditor({
           style={[styles.find, { borderBottomColor: colour.border }]}
         >
           <FindRow
+            name={PICKER_NAME.find}
             next={
               freeSlots[0] === undefined
                 ? 'Nothing free'
@@ -1429,7 +1480,108 @@ function Tile({
   );
 }
 
+interface ReplyStripProps {
+  reply: Invitation;
+  onReply: (reply: Reply, proposal?: FreeSlot) => void;
+  /** Absent leaves Propose out, as on an all-day event. */
+  freeSlots?: readonly FreeSlot[];
+  freeSlotDays: number;
+  /** The event's length, which a proposed time keeps. */
+  length: number;
+  proposing: boolean;
+  onPropose: () => void;
+  setRow: (node: View | null) => void;
+  timeZone: string;
+  locale?: string;
+}
+
+/**
+ * Your reply (#583; the owner's pick through Impeccable, 2026-10-10): under When, a key over the
+ * three answers as die-cut pills, the one given printed solid. An answer is sent when pressed.
+ *
+ * On Outlook alone, Propose a new time opens the free times under it, Find a time's construction,
+ * and the one pressed goes as Maybe. The time last proposed is said under the answers.
+ */
+function ReplyStrip({
+  reply,
+  onReply,
+  freeSlots,
+  freeSlotDays,
+  length,
+  proposing,
+  onPropose,
+  setRow,
+  timeZone,
+  locale,
+}: ReplyStripProps) {
+  const colour = useColour();
+  const clock = clockFormat(locale, timeZone);
+  const day = new Intl.DateTimeFormat(locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone,
+  });
+  const dayOnly = new Intl.DateTimeFormat(locale, { day: 'numeric', month: 'short', timeZone });
+  const proposed = reply.proposed;
+  const first = freeSlots?.[0];
+
+  return (
+    <View ref={setRow} style={[styles.reply, { borderBottomColor: colour.border }]}>
+      <View style={styles.tileKey}>
+        <Icon name="check" ink={colour.textFaint} size={13} weight={2.2} />
+        <Text variant="caption" tone="faint" caps numberOfLines={1} style={styles.key}>
+          Your reply
+        </Text>
+      </View>
+      <Segmented
+        label="Your reply"
+        options={REPLIES}
+        value={reply.rsvp}
+        onChange={(answer) => {
+          if (answer !== 'needs_action') onReply(answer);
+        }}
+      />
+      {proposed === undefined ? null : (
+        <Text variant="caption" tone="muted" numeric>
+          {`You proposed ${day.format(new Date(proposed.startMs))} ${clock.format(new Date(proposed.startMs))}–${clock.format(new Date(proposed.endMs))}`}
+        </Text>
+      )}
+      {!reply.canPropose || freeSlots === undefined ? null : (
+        <View>
+          <FindRow
+            name={PICKER_NAME.propose}
+            next={
+              first === undefined
+                ? 'Nothing free'
+                : `${dayOnly.format(new Date(first.startMs))} ${clock.format(new Date(first.startMs))}`
+            }
+            open={proposing}
+            onPress={onPropose}
+          />
+          {proposing ? (
+            <FreeSlotList
+              label={PICKER_NAME.propose}
+              slots={freeSlots}
+              days={freeSlotDays}
+              timeZone={timeZone}
+              locale={locale}
+              onChoose={(slot) => {
+                onReply('tentative', { startMs: slot.startMs, endMs: slot.startMs + length });
+                // Sent, so the list closes, as Find a time's does on a choice.
+                onPropose();
+              }}
+            />
+          ) : null}
+        </View>
+      )}
+    </View>
+  );
+}
+
 interface FindRowProps {
+  /** Find a time, or a proposal's Propose a new time (#583). */
+  name: string;
   /** The first free time that fits, `9 Oct 13:00`, or `Nothing free`. */
   next: string;
   open: boolean;
@@ -1440,12 +1592,12 @@ interface FindRowProps {
  * Find a time (#471), under When: a tile's key over the next free time that fits, and a chevron
  * that says the slots open below. The whole width is the target.
  */
-function FindRow({ next, open, onPress }: FindRowProps) {
+function FindRow({ name, next, open, onPress }: FindRowProps) {
   const colour = useColour();
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${PICKER_NAME.find}, next free ${next}`}
+      accessibilityLabel={`${name}, next free ${next}`}
       accessibilityState={{ expanded: open }}
       aria-expanded={open}
       onPress={onPress}
@@ -1455,7 +1607,7 @@ function FindRow({ next, open, onPress }: FindRowProps) {
         <View style={styles.tileKey}>
           <Icon name="clock" ink={colour.textFaint} size={13} weight={2.2} />
           <Text variant="caption" tone="faint" caps numberOfLines={1} style={styles.key}>
-            {PICKER_NAME.find}
+            {name}
           </Text>
         </View>
         <Text
@@ -1732,6 +1884,7 @@ const styles = StyleSheet.create({
   tiles: { flexDirection: 'row', flexWrap: 'wrap', borderBottomWidth: 1 },
   // Find a time (#471): one full-width tile under When, its slots opening inside its rule.
   find: { borderBottomWidth: 1, paddingBottom: spacing.xs },
+  reply: { borderBottomWidth: 1, paddingVertical: 10, gap: spacing.sm },
   findRow: {
     minHeight: 58,
     flexDirection: 'row',

@@ -108,6 +108,11 @@ const participant = new Table({
   email: column.text,
   role: column.text,
   rsvp_status: column.text,
+  // An invitee's reply (#583, `0025`): a new time it proposed, and why it didn't go.
+  proposed_start_utc: column.text,
+  proposed_end_utc: column.text,
+  reply_error: column.text,
+  updated_at: column.text,
   created_at: column.text,
 });
 

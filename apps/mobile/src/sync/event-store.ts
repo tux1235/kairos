@@ -43,6 +43,24 @@ function toRsvp(value: string | null): Rsvp {
     : 'needs_action';
 }
 
+/** A participant row as the editor holds it: the reply, and on this account's own row its outcome. */
+function toInvitee(row: {
+  email: string;
+  rsvp_status: string | null;
+  proposed_start_utc: string | null;
+  proposed_end_utc: string | null;
+  reply_error: string | null;
+}): Invitee {
+  const startMs = row.proposed_start_utc === null ? NaN : Date.parse(row.proposed_start_utc);
+  const endMs = row.proposed_end_utc === null ? NaN : Date.parse(row.proposed_end_utc);
+  return {
+    email: row.email.toLowerCase(),
+    rsvp: toRsvp(row.rsvp_status),
+    ...(Number.isNaN(startMs) || Number.isNaN(endMs) ? {} : { proposed: { startMs, endMs } }),
+    ...(row.reply_error === null ? {} : { error: row.reply_error }),
+  };
+}
+
 /** What a read of the device's calendar produced, and what it had to leave out. */
 export interface SyncedRead {
   events: StoredEvent[];
@@ -93,11 +111,17 @@ export async function readSyncedEvents(
     email: string;
     role: string | null;
     rsvp_status: string | null;
-  }>('SELECT event_id, email, role, rsvp_status FROM participant ORDER BY email')) {
+    proposed_start_utc: string | null;
+    proposed_end_utc: string | null;
+    reply_error: string | null;
+  }>(
+    `SELECT event_id, email, role, rsvp_status, proposed_start_utc, proposed_end_utc, reply_error
+       FROM participant ORDER BY email`,
+  )) {
     const entry = invited.get(it.event_id) ?? { invitees: [] };
     if (it.role === 'organiser') entry.organiser = it.email;
     // A row this phone just added has not been back from the server yet, and carries no reply.
-    else entry.invitees.push({ email: it.email.toLowerCase(), rsvp: toRsvp(it.rsvp_status) });
+    else entry.invitees.push(toInvitee(it));
     invited.set(it.event_id, entry);
   }
 
@@ -318,6 +342,32 @@ export async function saveSyncedEvent(
 }
 
 /** Delete an event; its reminders are columns on the row and go with it. */
+/**
+ * This account's reply to an invitation (#583, `0025`): its own row, by address. The sync sends
+ * it to the provider and writes `reply_error` if it didn't go; the last error is cleared here,
+ * because it was about the reply this one replaces. A reply without a new time clears one.
+ */
+export async function replySyncedInvitation(
+  db: AbstractPowerSyncDatabase,
+  eventId: string,
+  email: string,
+  rsvp: Exclude<Rsvp, 'needs_action'>,
+  proposal?: { startMs: number; endMs: number },
+): Promise<void> {
+  await db.execute(
+    `UPDATE participant
+        SET rsvp_status = ?, proposed_start_utc = ?, proposed_end_utc = ?, reply_error = NULL
+      WHERE event_id = ? AND lower(email) = ? AND coalesce(role, '') <> 'organiser'`,
+    [
+      rsvp,
+      proposal === undefined ? null : new Date(proposal.startMs).toISOString(),
+      proposal === undefined ? null : new Date(proposal.endMs).toISOString(),
+      eventId,
+      email.toLowerCase(),
+    ],
+  );
+}
+
 export async function removeSyncedEvent(db: AbstractPowerSyncDatabase, id: string): Promise<void> {
   await db.execute('DELETE FROM event WHERE id = ?', [id]);
 }

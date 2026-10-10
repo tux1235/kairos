@@ -681,7 +681,8 @@ off event alerts. Pressing one opens the board's radar sheet.
 each problem soonest first, printed on the paper under a hairline. When it bites in faint `label`
 figures, what is wrong as a `heading` (`Weekly sync overlaps Dentist`, `No time to get to
 Client`), the detail and any note in `caption` `textMuted`, then its fixes as quiet pills that
-wrap, each naming its event (`Move Dentist`, `Shorten Weekly sync`). The row is not a target; only
+wrap, each naming its event (`Move Dentist`, `Shorten Weekly sync`, and on an invitation `Decline
+Dentist` and, on Outlook, `Propose a new time for Dentist`, #583). The row is not a target; only
 its fixes are. No danger ink here: every row is a problem, and the board's edge carries the one
 danger mark. Empty, it says `Nothing ahead in the next 60 days.` and what the radar checks.
 
@@ -735,6 +736,13 @@ Cancel the `quiet` outlined pill and Save the `primary` plate, each 8dp in from 
   inside its rule without scrolling When away: up to six hairline rows, the window's start in
   800 figures and `free until 17:00` in `caption` `textMuted`. A row is an action, not a
   choice: it moves the times above and closes. The radar's `Move` opens the editor with it open.
+- **Your reply** (#583; the owner's pick, 2026-10-10) takes Find a time's place on somebody
+  else's meeting this account can answer: the `check` key over the three answers as a
+  **Segmented** row (`Accept` · `Maybe` · `Decline`), the one given printed solid, none while it
+  awaits one. An answer goes when pressed, not on Save. On Outlook alone, **Propose a new time**
+  is Find a time's tile and list under it: the time pressed goes with Maybe, keeping the event's
+  length, and `You proposed Thu 15 Oct 13:00–14:00` follows in `caption` `textMuted`. Why the
+  last reply didn't go is a quiet Notice, after the parse's undo.
 - **Why a time isn't free** (#471), while the layer is on, is a quiet Notice after any clash:
   `In the travel time before Client (30 min).`
 
