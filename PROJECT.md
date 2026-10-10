@@ -214,7 +214,7 @@ Tasks tab is unseen on a device.
    (2026-10-10); Resend still showed the domain pending. **Left, the owner's:** Resend says
    Verified; a sending-access API key; a webhook to `/v1/webhooks/email` (`email.delivered`,
    `.bounced`, `.complained`); `RESEND_API_KEY`, `KAIROS_EMAIL_FROM` (`Kairos
-   <invite@justkairos.com>`), `RESEND_WEBHOOK_SECRET` on the API, then Deploy; optionally
+<invite@justkairos.com>`), `RESEND_WEBHOOK_SECRET` on the API, then Deploy; optionally
    `invite@` as a Workspace alias so replies land. Then #459's and #580's checks. **#580 is built** (Dev A, 2026-10-10, shaped with the owner):
    `Email a group` on the link (Check) and on a live feed, a group chosen or made from pasted lines
    or a CSV, ticks, and each email's outcome on its person's row; the `web` service serves
