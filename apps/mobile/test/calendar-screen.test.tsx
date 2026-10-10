@@ -500,6 +500,34 @@ describe('the year view (FR-4)', () => {
   });
 });
 
+describe('the year on the day views (#587)', () => {
+  /** The line under the weekday: the month, the ISO week and, outside this year, the year. */
+  function posterMeta(): string {
+    return screen.getByText(/week \d+/).textContent ?? '';
+  }
+
+  it('names the year when the board has left this one', async () => {
+    // A year paged back keeps its day and month, so the day views sat in September 2025 with
+    // nothing on screen saying so, and New made the event there (found on the device pass).
+    await renderScreenReady(<CalendarScreen />, PHONE);
+    switchTo('Year');
+    page('Previous');
+    switchTo('Day');
+
+    expect(shownDayKeys()[0]).toMatch(/^2025-09-/);
+    expect(posterMeta()).toContain('2025');
+    expect(todayControl().getAttribute('aria-label')).toContain('2025');
+  });
+
+  it('leaves this year unsaid', async () => {
+    await renderScreenReady(<CalendarScreen />, PHONE);
+    switchTo('Day');
+
+    expect(posterMeta()).not.toContain('2026');
+    expect(todayControl().getAttribute('aria-label')).not.toContain('2026');
+  });
+});
+
 describe('month density (FR-4)', () => {
   /** Density is on the header's layers sheet, with the overlays and done tasks (#507). */
   function setDensity(density: 'Compact' | 'Full') {

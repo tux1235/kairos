@@ -472,10 +472,14 @@ export default function CalendarScreen() {
             numeral={String(focus.day).padStart(2, '0')}
             title={format(focus.key, { weekday: 'long' })}
             shortTitle={format(focus.key, { weekday: 'short' })}
-            meta={posterMeta(focus.key, homeTimeZone)}
+            meta={posterMeta(focus.key, homeTimeZone, todayKey)}
             accessibilityLabel={
-              format(focus.key, { weekday: 'long', day: 'numeric', month: 'long' }) +
-              (focus.key === todayKey ? ', today' : '')
+              format(focus.key, {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+                ...yearIfOther(focus.key, todayKey),
+              }) + (focus.key === todayKey ? ', today' : '')
             }
             onToday={showingToday ? undefined : goToday}
             onStep={(direction) => setAnchorKey(step(direction))}
@@ -1047,12 +1051,21 @@ function isTimeGrid(view: CalendarView): boolean {
  * The line under the poster's weekday: the month and the ISO week, the comp's
  * `October · week 41`. The zone joins it only when the board is not drawing the phone's own: a
  * calendar that hides which zone it is drawing would lie, and one that always says the obvious
- * spends the line on nothing.
+ * spends the line on nothing. The year joins the month by the same rule (#587): a board paged
+ * into another year looked exactly like this one, and New made its event there.
  */
-function posterMeta(key: string, homeTimeZone: string): string {
-  const parts = [format(key, { month: 'long' }), `week ${isoWeek(key)}`];
+function posterMeta(key: string, homeTimeZone: string, todayKey: string): string {
+  const parts = [
+    format(key, { month: 'long', ...yearIfOther(key, todayKey) }),
+    `week ${isoWeek(key)}`,
+  ];
   if (homeTimeZone !== deviceTimeZone()) parts.push(homeTimeZone);
   return parts.join(' · ');
+}
+
+/** The year, for a formatter, only when the day is not in this one. */
+function yearIfOther(key: string, todayKey: string): Intl.DateTimeFormatOptions {
+  return key.slice(0, 4) === todayKey.slice(0, 4) ? {} : { year: 'numeric' };
 }
 
 /** ISO 8601 week number of a civil date: weeks start on Monday, week 1 holds the first Thursday. */
