@@ -7,6 +7,7 @@ import { newTaskDraft } from '@kairos/ui';
 import { leftByDelete, taskChanges } from '../src/event-tasks';
 import {
   makeDraftGroup,
+  makeGroup,
   parseStoredGroups,
   parseStoredTasks,
   releaseGroup,
@@ -21,6 +22,21 @@ const work = { id: 'g-work', name: 'Work', position: 0 };
 function task(overrides: Partial<StoredTask> = {}): StoredTask {
   return { id: 't1', title: 'Lab report', dueMs: null, allDay: false, done: false, ...overrides };
 }
+
+describe('making a group on its own (#591)', () => {
+  it('makes it last, under its trimmed name', () => {
+    expect(makeGroup(' Exams ', [work], () => 'g-exams')).toEqual({
+      id: 'g-exams',
+      name: 'Exams',
+      position: 1,
+    });
+  });
+
+  it('makes nothing for an empty name, or one a group already has', () => {
+    expect(makeGroup('  ', [work], () => 'x')).toBeNull();
+    expect(makeGroup('work', [work], () => 'x')).toBeNull();
+  });
+});
 
 describe('saving a draft with a group', () => {
   it('makes a typed group last, and puts the task in it', () => {

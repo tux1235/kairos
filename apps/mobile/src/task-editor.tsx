@@ -52,8 +52,8 @@ export function useTaskEditor(): TaskEditor {
       <TaskSheet
         draft={draft}
         onChange={setDraft}
-        onSave={() => {
-          if (draft !== null) store.save(draft);
+        onSave={(saved) => {
+          store.save(saved);
           close();
         }}
         onDismiss={close}

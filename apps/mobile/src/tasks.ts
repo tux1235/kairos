@@ -26,6 +26,7 @@ import { readEvents } from './event-storage';
 import { resolveTasks, standalone } from './event-tasks';
 import {
   makeDraftGroup,
+  makeGroup,
   putTasks,
   readGroups,
   readTasks,
@@ -202,6 +203,19 @@ export function useTasks(): TaskStore {
     [apply],
   );
 
+  const addGroup = useCallback(
+    (name: string) => {
+      const made = makeGroup(name, groups ?? [], randomUUID);
+      if (made === null) return;
+      setGroups((current) => (current === null ? current : [...current, made]));
+      apply(
+        (current) => current,
+        () => fileSyncedTasks(powerSync(), [made], []),
+      );
+    },
+    [groups, apply],
+  );
+
   const renameGroup = useCallback(
     (id: string, name: string) => {
       setGroups((current) =>
@@ -240,6 +254,7 @@ export function useTasks(): TaskStore {
     put,
     setDone,
     remove,
+    addGroup,
     renameGroup,
     removeGroup,
   };

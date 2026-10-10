@@ -773,6 +773,10 @@ whole due date (an event's task: `Chemistry lab · Tue, Oct 6 · 14:00`), becaus
 says the day, and an overdue one is `danger` on its own row. The date groups below hold the tasks in
 no group. A group with nothing open keeps its head, and a hairline row in muted `caption` reads
 `Nothing open.`, so it can still be renamed or deleted. Done tasks stay together under Done.
+A group can also be made on its own (#591): a quiet `+ Group` pill beside the masthead's count
+(its accessible name is `New group`) opens **NewTaskGroupSheet**, Edit group's sheet without
+Delete: a Name and `Make`, held back while the name is empty. The group shows as an empty head.
+A name a group already has makes nothing.
 
 **TaskGroupSheet** (`calendar/TaskGroupSheet.tsx`). `Edit group`: the Name field, Save held back
 while it is empty, and Delete as a `danger` outline at the foot. Delete asks in the same sheet:
@@ -789,8 +793,11 @@ are in view together: a docked date wheel covered the switch, and nobody found t
 The Date row opens the date wheel, and turning Time on opens the time wheel. The **Group** row reads the group's name, or `None`, and opens **TaskGroupList**
 (`calendar/TaskGroupList.tsx`) under itself, as the editor's Tags row opens TagList: the `Make a
 group` field on top, `None` closed off with the rod, then the groups as radios wearing
-`ChoiceMark`'s ring. A typed group is chosen at once and drawn as the last row, and it is made only
-when the task is saved. A name a group already has picks that group.
+`ChoiceMark`'s ring. The field (`Make a group`) has a quiet `Make` beside it, held back while it is
+empty (#591). A typed group is chosen by `Make`, by leaving the field, or by the sheet's Save, which
+makes a name still in the field: before, a Save pressed straight from it lost the name. A chosen
+new group is drawn as the last row, and it is made only when the task is saved. A name a group
+already has picks that group.
 
 ### Overlays (#470)
 
