@@ -492,7 +492,9 @@ The group's own height meets the floor, so each 30dp drawing sits in a full targ
 
 - `boxed` (the default): a 1.5dp `textMuted` edge, `md` radius, 16dp side padding, `minHeight
 MIN_TARGET`, `body` type. Focus turns the edge to `text` at 2dp.
-- `flat`: no box. A 2dp `text` rule appears underneath only on focus. 15/700.
+- `flat`: no box. A 2dp `text` rule appears underneath only on focus. 15/700. Android draws no
+  rule of its own: the app theme's `editTextBackground` is transparent (#601), so its fields start
+  from no padding, as iOS's do.
 - `title`: the event editor's title, 34/40 at 800, tracking −1.4. The placeholder is set
   untracked: Android clipped a tracked one to its first letter (`U`, #588).
 - `note`: 13/16 at 600 in `textMuted`.

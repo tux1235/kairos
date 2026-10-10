@@ -44,6 +44,7 @@
       "expo-font",
       "./plugins/with-exact-alarm-max-sdk",
       "./plugins/with-font-scale-config-change",
+      "./plugins/with-android-edit-text-background",
       "expo-secure-store",
       "expo-web-browser",
       "expo-apple-authentication",
