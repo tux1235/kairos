@@ -15,6 +15,8 @@ import {
   createSupabaseAvailabilityStore,
   createInMemoryInvitationStore,
   createSupabaseInvitationStore,
+  createInMemoryNotificationStore,
+  createSupabaseNotificationStore,
   seedCalendars,
   seedEvents,
   seedUser,
@@ -30,6 +32,8 @@ import {
   type GroupStore,
   type InvitationKind,
   type InvitationStore,
+  type NotificationStore,
+  type PushPlatform,
   type NewGroupResource,
   type NewMember,
   type PublishedSchedule,
@@ -835,6 +839,16 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     (resendKey && emailFrom ? createResendSender(resendKey, emailFrom) : undefined);
   const emailWebhookSecret = options.emailWebhookSecret ?? process.env.RESEND_WEBHOOK_SECRET;
   const invitationDailyLimit = options.invitationDailyLimit ?? 100;
+
+  // #460: a user's device tokens and a job's notifications, by the caller's own token.
+  const devNotificationStore = createInMemoryNotificationStore();
+
+  function notificationStoreFor(request: FastifyRequest): NotificationStore | undefined {
+    if (supabaseUrl === undefined || supabaseAnonKey === undefined) return devNotificationStore;
+    const token = bearerToken(request.headers.authorization);
+    if (token === undefined) return undefined;
+    return createSupabaseNotificationStore(supabaseUrl, supabaseAnonKey, token);
+  }
 
   function publicOrigin(request: FastifyRequest): string {
     const configured = options.apiBaseUrl ?? process.env.KAIROS_API_BASE_URL;
@@ -2571,6 +2585,71 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     }
   });
 
+  // #460: a phone registers its Expo push token, so a feed its user subscribes to can tell it
+  // about a new version. Registering a token another user had makes it the caller's.
+  app.put<{ Body: unknown }>('/v1/me/push-tokens', async (request, reply) => {
+    const store = notificationStoreFor(request);
+    if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+    const b = (request.body ?? {}) as Record<string, unknown>;
+    if (
+      typeof b.token !== 'string' ||
+      b.token.length === 0 ||
+      b.token.length > 200 ||
+      !PUSH_PLATFORMS.includes(b.platform as PushPlatform)
+    ) {
+      return reply
+        .code(400)
+        .send(
+          problem(
+            'Bad request',
+            400,
+            '`token` (up to 200 characters) and `platform` (`ios` or `android`) are required',
+            'validation_error',
+          ),
+        );
+    }
+    try {
+      await store.registerPushToken(b.token, b.platform as PushPlatform);
+      return reply.code(204).send();
+    } catch (err) {
+      return databaseFailure(request, reply, err);
+    }
+  });
+
+  app.delete<{ Params: { token: string } }>('/v1/me/push-tokens/:token', async (request, reply) => {
+    const store = notificationStoreFor(request);
+    if (!store) {
+      return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+    }
+    try {
+      await store.deletePushToken(request.params.token);
+      return reply.code(204).send();
+    } catch (err) {
+      return databaseFailure(request, reply, err);
+    }
+  });
+
+  // #460: who was told about each version of the job's feed, and whether it went (NFR-9).
+  app.get<{ Params: { id: string } }>(
+    '/v1/schedule-jobs/:id/notifications',
+    async (request, reply) => {
+      const jobs = scheduleJobStoreFor(request);
+      const store = notificationStoreFor(request);
+      if (!jobs || !store) {
+        return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+      }
+      if (!UUID.test(request.params.id)) return reply.code(404).send(problem('Not found', 404));
+      try {
+        if (!(await jobs.getJob(request.params.id))) {
+          return reply.code(404).send(problem('Not found', 404));
+        }
+        return { data: await store.listNotifications(request.params.id) };
+      } catch (err) {
+        return databaseFailure(request, reply, err);
+      }
+    },
+  );
+
   // An email's unsubscribe link, signed out: RFC 8058's one-click POST, which a mail app's own
   // Unsubscribe button sends. Never a GET, which a mail scanner follows by itself.
   app.post<{ Params: { token: string } }>(
@@ -2639,6 +2718,7 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
 }
 
 const INVITATION_KINDS: InvitationKind[] = ['availability_link', 'published_feed'];
+const PUSH_PLATFORMS: PushPlatform[] = ['ios', 'android'];
 
 function validateInvitationBody(body: unknown): ValidationResult<{
   job_id: string;

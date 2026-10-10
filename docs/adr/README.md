@@ -37,6 +37,7 @@ part of the record.
 | [028](ADR-028-task-groups.md)                    | Task groups: one per task, delete keeps the tasks        | Accepted |
 | [029](ADR-029-draft-re-solvable-jobs.md)         | Draft jobs, edited and solved again in place             | Accepted |
 | [030](ADR-030-invitation-email.md)               | Invitation email: Resend, plain text, a suppression list | Accepted |
+| [031](ADR-031-feed-subscribers.md)               | Who a feed's subscribers are, and how they are told      | Accepted |
 
 ## Writing one
 

@@ -51,6 +51,8 @@ owner's (ADR-017); without the first two, `POST /v1/groups/{id}/invitations` ans
   and `email.complained`. Without it bounces are not recorded.
 - `KAIROS_API_BASE_URL` (optional): the API's public origin, for the feed and one-click
   unsubscribe URLs in an email; unset, the request's own origin is used.
+- `EXPO_ACCESS_TOKEN` (optional, #460, ADR-031): needed only if push security is turned on in
+  Expo; the publish notifier pushes through Expo's service without it otherwise.
 
 ## The solver on Railway (#367) — [Dev A, ADR-017]
 

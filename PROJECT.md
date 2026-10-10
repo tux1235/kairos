@@ -27,7 +27,7 @@ without duplicates, withdrawn to 404). **Link pages are routes in
 the Expo web target** (ADR-021, #461): Dev A builds and hosts them, Dev B builds the public API
 behind them. Measured cold load: 4.7 s on emulated Fast 3G, 14.1 s on Slow 3G. **#457's
 contract is agreed by all three** (2026-10-06) **and built** (ADR-025): Dev A's proposal as
-written. **#459's email provider is decided:** Resend (ADR-030). #460's "subscriber" is open.
+written. **Decided:** #459's email provider, Resend (ADR-030), and #460's "subscriber" (ADR-031).
 
 **P4 closed 2026-10-03**: the team, acting as coordinator, judged the gimnazija schedule usable
 (relayed by the owner; ADR-020). The live run: job `4e93e2fe…`, solver `0.7.0`, 2.8 s on the
@@ -206,8 +206,12 @@ Tasks tab is unseen on a device.
    `/v1/webhooks/email`. **Left, the owner's:** apply `0023`; verify a sending domain in Resend
    (SPF, DKIM); set `RESEND_API_KEY`, `KAIROS_EMAIL_FROM`, `RESEND_WEBHOOK_SECRET` on the API
    (`infra/README.md`); then #459's manual check. Dev A: the invite control and the
-   `/unsubscribe/{token}` page (the email's visible link opens it). Then #460 (notifying
-   subscribers; decide "subscriber") and
+   `/unsubscribe/{token}` page (the email's visible link opens it), #580. **#460, telling
+   subscribers about version n+1: built** (`0024`, ADR-031). A subscriber is an address the
+   feed was emailed to (email) or a Kairos user whose calendar subscribes to it (Expo push); a
+   30 s sweep in the API claims each new version once and records every email and push
+   (`GET /v1/schedule-jobs/{id}/notifications`). `PUT`/`DELETE /v1/me/push-tokens`. **Left:**
+   the owner applies `0024`; Dev A registers the device's push token (#581). Then
    **#486** (replying to an invitation; the radar's invitee fixes wait on it). Dev B agreed
    #466's split and signed #463's `1.3.0` (2026-10-06).
 
@@ -327,7 +331,9 @@ change, since it `$ref`s `SolveRequest` and `Solution`. Additive; each signed by
 2026-10-06). Migration **`0020_task_group.sql`** (#537, ADR-028), additive, no `openapi.yaml`
 change. Migration **`0022_availability_avoid.sql`** and `openapi.yaml`'s optional `avoid` on
 `AvailabilityAnswer` and `AvailabilityResponse` (#571), signed by all three (relayed, 2026-10-09).
-Migration **`0023_email_invitation.sql`** and `openapi.yaml`'s `/v1/groups/{id}/invitations`,
+Migration **`0024_publish_notification.sql`** and `openapi.yaml`'s `/v1/me/push-tokens` and
+`/v1/schedule-jobs/{id}/notifications` (#460, ADR-031), signed by all three (relayed,
+2026-10-10). Migration **`0023_email_invitation.sql`** and `openapi.yaml`'s `/v1/groups/{id}/invitations`,
 `/v1/email/unsubscribe/{token}` and `/v1/webhooks/email` (#459, ADR-030), signed by all three
 (relayed by the owner, 2026-10-10). Migration **`0021_schedule_job_draft.sql`** and `openapi.yaml` (#469, ADR-029):
 `?solve=false`, `PATCH /v1/schedule-jobs/{id}`, `POST …/{id}/solve`, the `draft` status and

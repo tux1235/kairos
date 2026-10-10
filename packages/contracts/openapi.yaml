@@ -76,6 +76,46 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
 
+  /v1/me/push-tokens:
+    put:
+      tags: [me]
+      operationId: registerPushToken
+      summary: Register this device's Expo push token (#460)
+      description: |
+        So a feed the caller subscribes to in Kairos (an `ics` calendar on its URL) can tell this
+        device about a new version. A token another user registered becomes the caller's.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, platform]
+              properties:
+                token: { type: string, minLength: 1, maxLength: 200 }
+                platform: { type: string, enum: [ios, android] }
+      responses:
+        '204': { description: Registered }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /v1/me/push-tokens/{token}:
+    delete:
+      tags: [me]
+      operationId: deletePushToken
+      summary: Stop pushes to this device, on sign-out (#460)
+      parameters:
+        - name: token
+          in: path
+          required: true
+          description: The Expo push token, URL-encoded.
+          schema: { type: string }
+      responses:
+        '204': { description: Removed, or never the caller's }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
   /v1/calendars:
     get:
       tags: [calendars]
@@ -532,6 +572,38 @@ paths:
                   data:
                     type: array
                     items: { $ref: '#/components/schemas/PublishedSchedule' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
+  /v1/schedule-jobs/{id}/notifications:
+    get:
+      tags: [feeds]
+      operationId: listPublishNotifications
+      summary: Who was told about each new version of the job's feed, and whether it went (#460)
+      description: |
+        When the job's feed gets version n+1, its subscribers are told what changed, within
+        about a minute: every address the feed was emailed to (#459) by email, and every Kairos
+        user whose calendar subscribes to the feed by a push to each of their devices. A
+        subscriber in an outside calendar app is anonymous and is not told; the app picks up
+        the change itself. Newest version first; `failed` carries the reason (NFR-9).
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/PublishNotification' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
@@ -2064,6 +2136,21 @@ components:
         expires_at: { type: string, format: date-time }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }
+
+    PublishNotification:
+      description: One email or push about one version of a feed (#460). A push names its user, never their device.
+      type: object
+      required: [id, job_id, version, channel, email, user_id, status, error, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        job_id: { type: string, format: uuid }
+        version: { type: integer, minimum: 2 }
+        channel: { type: string, enum: [email, push] }
+        email: { type: [string, 'null'], description: Set for `email`. }
+        user_id: { type: [string, 'null'], format: uuid, description: Set for `push`. }
+        status: { type: string, enum: [sent, failed] }
+        error: { type: [string, 'null'] }
+        created_at: { type: string, format: date-time }
 
     InvitationRequest:
       description: What to email a roster (#459).

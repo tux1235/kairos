@@ -961,3 +961,60 @@ describe('invitation emails (0023, #459)', () => {
     expect(sql.match(/security definer set search_path = public/g)).toHaveLength(3);
   });
 });
+
+describe('telling subscribers about version n+1 (0024, #460)', () => {
+  const sql = read('0024_publish_notification.sql')
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n')
+    .toLowerCase();
+
+  it('lets a user see and delete only their own push tokens, and register through a function', () => {
+    expect(sql).toMatch(/alter table push_token enable row level security/);
+    expect(sql).toMatch(
+      /create policy push_token_select_own on push_token\s+for select using \(user_id = auth\.uid\(\)\)/,
+    );
+    expect(sql).toMatch(
+      /create policy push_token_delete_own on push_token\s+for delete using \(user_id = auth\.uid\(\)\)/,
+    );
+    expect(sql).not.toMatch(/policy[^;]*on push_token\s+for (insert|update|all)/);
+    expect(sql).toMatch(
+      /revoke execute on function register_push_token\(text, text\) from public, anon/,
+    );
+  });
+
+  it('marks every version published before it as told, so nobody hears of an old change', () => {
+    expect(sql).toMatch(/alter table published_schedule\s+add column notified_at timestamptz/);
+    expect(sql).toMatch(
+      /update published_schedule set notified_at = published_at where notified_at is null/,
+    );
+  });
+
+  it('shows a job’s notifications to its owner, and lets nobody but the service role write them', () => {
+    expect(sql).toMatch(/alter table publish_notification enable row level security/);
+    expect(sql).toMatch(
+      /create policy publish_notification_select_via_job on publish_notification\s+for select/,
+    );
+    expect(sql).not.toMatch(/policy[^;]*on publish_notification\s+for (insert|update|delete|all)/);
+  });
+
+  it('runs the sweep’s functions as the service role only, skipping withdrawn feeds', () => {
+    expect(sql).toMatch(
+      /revoke execute on function claim_unnotified_versions\(integer\) from public, anon, authenticated/,
+    );
+    expect(sql).toMatch(
+      /revoke execute on function feed_subscribers\(uuid, text\) from public, anon, authenticated/,
+    );
+    const claim = /create function claim_unnotified_versions[\s\S]*?\$\$;/.exec(sql)![0];
+    expect(claim).toMatch(/for update skip locked/);
+    expect(claim).toMatch(/claimed\.revoked_at is null/);
+    const subscribers = /create function feed_subscribers[\s\S]*?\$\$;/.exec(sql)![0];
+    expect(subscribers).toMatch(/from email_suppression/);
+    expect(subscribers).toMatch(/calendar\.source = 'ics'/);
+  });
+
+  it('pins the search path of every security definer function', () => {
+    expect(sql.match(/security definer/g)).toHaveLength(3);
+    expect(sql.match(/security definer set search_path = public/g)).toHaveLength(3);
+  });
+});
