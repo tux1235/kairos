@@ -13,6 +13,8 @@ import {
   createSupabaseScheduleJobStore,
   createInMemoryAvailabilityStore,
   createSupabaseAvailabilityStore,
+  createInMemoryInvitationStore,
+  createSupabaseInvitationStore,
   seedCalendars,
   seedEvents,
   seedUser,
@@ -26,6 +28,8 @@ import {
   type EventPatch,
   type EventStore,
   type GroupStore,
+  type InvitationKind,
+  type InvitationStore,
   type NewGroupResource,
   type NewMember,
   type PublishedSchedule,
@@ -71,6 +75,14 @@ import {
 import { runQueuedScheduleJobs } from './schedule-worker.js';
 import { parseRosterCsv } from './roster-csv.js';
 import { sharedBusy } from './shared-free-busy.js';
+import {
+  MAX_BATCH,
+  WEBHOOK_EVENTS,
+  createResendSender,
+  invitationEmail,
+  verifyWebhook,
+  type EmailSender,
+} from './email.js';
 
 export interface BuildOptions {
   /** Base URL of the solver service. Requests are proxied, never re-implemented here. */
@@ -103,6 +115,18 @@ export interface BuildOptions {
    * `publicRateWindowMs`. */
   publicRateLimit?: number;
   publicRateWindowMs?: number;
+  /** #459: the public origin of this API, for the feed and unsubscribe URLs an email carries.
+   * Unset means the request's own (`X-Forwarded-Proto` and `Host`). */
+  apiBaseUrl?: string;
+  /** #459: sends invitation emails. Unset means Resend from `RESEND_API_KEY` and
+   * `KAIROS_EMAIL_FROM`, or, without both, `POST /v1/groups/{id}/invitations` answers 503. */
+  emailSender?: EmailSender;
+  /** #459: Resend's webhook signing secret (`whsec_…`); unset means the webhook answers 503. */
+  emailWebhookSecret?: string;
+  /** #459: the service-role key, for the webhook's writes. */
+  supabaseServiceRoleKey?: string;
+  /** #459: invitation emails one coordinator may send in a day. */
+  invitationDailyLimit?: number;
   logger?: boolean;
 }
 
@@ -779,6 +803,45 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       .header('retry-after', String(Math.ceil((entry.resetAt - now) / 1000)))
       .send(problem('Too many requests', 429));
     return true;
+  }
+
+  // #459: invitation emails (ADR-030). The coordinator's by their own token, the unsubscribe
+  // link's signed out, the webhook's as the service role.
+  const devInvitationStore = createInMemoryInvitationStore();
+  const serviceRoleKey = options.supabaseServiceRoleKey ?? process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+  function invitationStoreFor(request: FastifyRequest): InvitationStore | undefined {
+    if (supabaseUrl === undefined || supabaseAnonKey === undefined) return devInvitationStore;
+    const token = bearerToken(request.headers.authorization);
+    if (token === undefined) return undefined;
+    return createSupabaseInvitationStore(supabaseUrl, supabaseAnonKey, token);
+  }
+
+  function publicInvitationStore(): InvitationStore {
+    if (supabaseUrl === undefined || supabaseAnonKey === undefined) return devInvitationStore;
+    return createSupabaseInvitationStore(supabaseUrl, supabaseAnonKey, supabaseAnonKey);
+  }
+
+  function serviceInvitationStore(): InvitationStore | undefined {
+    if (supabaseUrl === undefined || supabaseAnonKey === undefined) return devInvitationStore;
+    if (serviceRoleKey === undefined) return undefined;
+    return createSupabaseInvitationStore(supabaseUrl, serviceRoleKey, serviceRoleKey);
+  }
+
+  const resendKey = process.env.RESEND_API_KEY;
+  const emailFrom = process.env.KAIROS_EMAIL_FROM;
+  const emailSender =
+    options.emailSender ??
+    (resendKey && emailFrom ? createResendSender(resendKey, emailFrom) : undefined);
+  const emailWebhookSecret = options.emailWebhookSecret ?? process.env.RESEND_WEBHOOK_SECRET;
+  const invitationDailyLimit = options.invitationDailyLimit ?? 100;
+
+  function publicOrigin(request: FastifyRequest): string {
+    const configured = options.apiBaseUrl ?? process.env.KAIROS_API_BASE_URL;
+    if (configured) return configured.replace(/\/+$/, '');
+    const forwarded = request.headers['x-forwarded-proto'];
+    const proto = (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(',')[0]?.trim();
+    return `${proto || request.protocol}://${request.headers.host}`;
   }
 
   // #406: a store throws alike when PostgREST rejects the caller's token and when the database is
@@ -2359,7 +2422,263 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     }
   });
 
+  // #459: a coordinator emails the people on a group's roster a job's availability link or its
+  // published feed, one email each (D-2, D-3; ADR-030). Every email's outcome is recorded and
+  // listed back (NFR-9); an unsubscribed or bounced address is never emailed (NFR-5).
+  app.post<{ Params: { id: string }; Body: unknown }>(
+    '/v1/groups/:id/invitations',
+    async (request, reply) => {
+      const groups = groupStoreFor(request);
+      const jobs = scheduleJobStoreFor(request);
+      const availability = availabilityStoreFor(request);
+      const invitations = invitationStoreFor(request);
+      const me = userStoreFor(request);
+      if (!groups || !jobs || !availability || !invitations || !me) {
+        return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+      }
+      const body = validateInvitationBody(request.body);
+      if (!body.ok) {
+        return reply.code(400).send(problem('Bad request', 400, body.error, 'validation_error'));
+      }
+      if (emailSender === undefined) {
+        return reply
+          .code(503)
+          .send(problem('Email unavailable', 503, 'Email is not configured on this server'));
+      }
+      const group = await groupOrReply(groups, request.params.id, request, reply);
+      if (!group) return reply;
+      const bad = (detail: string) =>
+        reply.code(400).send(problem('Bad request', 400, detail, 'validation_error'));
+      try {
+        const job = await jobs.getJob(body.value.job_id);
+        if (!job) return reply.code(404).send(problem('Not found', 404));
+
+        let url: string;
+        let jobName: string;
+        if (body.value.kind === 'availability_link') {
+          const link = (await availability.listLinks(job.id)).find(
+            (each) => each.id === body.value.link_id,
+          );
+          if (!link) return reply.code(404).send(problem('Not found', 404));
+          if (Date.parse(link.expires_at) <= Date.now()) return bad('The link has closed');
+          const publicUrl = toPublicLink(link).url;
+          if (publicUrl === null) {
+            return reply
+              .code(503)
+              .send(problem('Email unavailable', 503, 'Links have no web address on this server'));
+          }
+          url = publicUrl;
+          jobName = link.job_name;
+        } else {
+          const live = (await jobs.listPublished(job.id)).find((each) => each.revoked_at === null);
+          if (!live) return bad('The job has no live feed');
+          url = `${publicOrigin(request)}${toPublicPublished(live).feed_path}`;
+          jobName = live.name ?? 'Kairos schedule';
+        }
+
+        const members = await groups.listMembers(group.id);
+        const wanted = body.value.member_ids;
+        if (wanted !== undefined) {
+          const known = new Set(members.map((member) => member.id));
+          const unknown = wanted.find((id) => !known.has(id));
+          if (unknown !== undefined) return bad(`No member ${unknown} on this roster`);
+        }
+        const seen = new Set<string>();
+        const recipients: { membership_id: string; email: string }[] = [];
+        for (const member of members) {
+          if (wanted !== undefined && !wanted.includes(member.id)) continue;
+          if (member.email === null || seen.has(member.email)) continue;
+          seen.add(member.email);
+          recipients.push({ membership_id: member.id, email: member.email });
+        }
+        if (recipients.length === 0) return bad('Nobody chosen has an email address');
+        if (recipients.length > MAX_BATCH) return bad(`At most ${MAX_BATCH} people at a time`);
+        const dayAgo = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString();
+        if ((await invitations.countSince(dayAgo)) + recipients.length > invitationDailyLimit) {
+          return reply
+            .code(429)
+            .header('retry-after', String(60 * 60))
+            .send(
+              problem(
+                'Too many requests',
+                429,
+                `At most ${invitationDailyLimit} invitation emails a day`,
+              ),
+            );
+        }
+
+        const queued = await invitations.queueInvitations(group.id, {
+          job_id: job.id,
+          kind: body.value.kind,
+          url,
+          recipients,
+        });
+        if (!queued) return reply.code(404).send(problem('Not found', 404));
+        const profile = await me.getCurrentUser();
+        const senderName = profile.ok
+          ? (profile.value.display_name ?? profile.value.email)
+          : 'Someone';
+        const origin = publicOrigin(request);
+        const toSend = queued.filter((each) => each.status === 'queued');
+        const results = await emailSender.send(
+          toSend.map((each) => ({
+            to: each.email,
+            ...invitationEmail({
+              kind: body.value.kind,
+              jobName,
+              senderName,
+              url,
+              unsubscribeUrl: `${origin}/v1/email/unsubscribe/${each.unsubscribe_token}`,
+              unsubscribePageUrl: `${linkBaseUrl ?? origin}/unsubscribe/${each.unsubscribe_token}`,
+            }),
+          })),
+        );
+        const outcome = new Map<string, { status: 'sent' | 'failed'; error: string | null }>();
+        for (const [index, each] of toSend.entries()) {
+          const result = results[index] ?? { ok: false, error: 'No answer from the provider' };
+          if (result.ok) {
+            await invitations.recordSent(each.id, result.id);
+            outcome.set(each.id, { status: 'sent', error: null });
+          } else {
+            await invitations.recordFailed(each.id, result.error);
+            outcome.set(each.id, { status: 'failed', error: result.error });
+          }
+        }
+        return reply.code(201).send({
+          data: queued.map(({ unsubscribe_token: _token, ...each }) => ({
+            ...each,
+            ...outcome.get(each.id),
+          })),
+        });
+      } catch (err) {
+        return databaseFailure(request, reply, err);
+      }
+    },
+  );
+
+  app.get<{ Params: { id: string } }>('/v1/groups/:id/invitations', async (request, reply) => {
+    const groups = groupStoreFor(request);
+    const invitations = invitationStoreFor(request);
+    if (!groups || !invitations) {
+      return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+    }
+    const group = await groupOrReply(groups, request.params.id, request, reply);
+    if (!group) return reply;
+    try {
+      return { data: await invitations.listInvitations(group.id) };
+    } catch (err) {
+      return databaseFailure(request, reply, err);
+    }
+  });
+
+  // An email's unsubscribe link, signed out: RFC 8058's one-click POST, which a mail app's own
+  // Unsubscribe button sends. Never a GET, which a mail scanner follows by itself.
+  app.post<{ Params: { token: string } }>(
+    '/v1/email/unsubscribe/:token',
+    async (request, reply) => {
+      if (rateLimited(request, reply)) return reply;
+      reply.header('cache-control', 'no-store').header('referrer-policy', 'no-referrer');
+      try {
+        if (!(await publicInvitationStore().unsubscribe(request.params.token))) {
+          return reply.code(404).send(problem('Not found', 404));
+        }
+        return reply.code(204).send();
+      } catch (err) {
+        return databaseFailure(request, reply, err);
+      }
+    },
+  );
+
+  // Resend's webhook: what became of each email. Its signature is over the raw body, so this
+  // route reads the body as text, in a scope of its own.
+  void app.register(async (scope) => {
+    scope.removeContentTypeParser('application/json');
+    scope.addContentTypeParser('application/json', { parseAs: 'string' }, (_req, body, done) =>
+      done(null, body),
+    );
+    scope.post<{ Body: string }>('/v1/webhooks/email', async (request, reply) => {
+      const store = serviceInvitationStore();
+      if (emailWebhookSecret === undefined || store === undefined) {
+        return reply.code(503).send(problem('Webhook unavailable', 503));
+      }
+      const header = (name: string) => {
+        const value = request.headers[name];
+        return Array.isArray(value) ? value[0] : value;
+      };
+      const body = typeof request.body === 'string' ? request.body : '';
+      const signed = verifyWebhook(
+        emailWebhookSecret,
+        {
+          id: header('svix-id'),
+          timestamp: header('svix-timestamp'),
+          signature: header('svix-signature'),
+        },
+        body,
+      );
+      if (!signed) return reply.code(401).send(problem('Unauthorized', 401, 'Bad signature'));
+      let payload: { type?: string; data?: { email_id?: string; bounce?: { message?: string } } };
+      try {
+        payload = JSON.parse(body) as typeof payload;
+      } catch {
+        return reply.code(400).send(problem('Bad request', 400, 'Body must be JSON'));
+      }
+      const event = WEBHOOK_EVENTS[payload.type ?? ''];
+      const messageId = payload.data?.email_id;
+      // Every other event type is acknowledged and ignored, so the provider stops retrying it.
+      if (event === undefined || typeof messageId !== 'string') return reply.code(204).send();
+      try {
+        await store.recordEvent(messageId, event, payload.data?.bounce?.message ?? null);
+        return reply.code(204).send();
+      } catch (err) {
+        return databaseFailure(request, reply, err);
+      }
+    });
+  });
+
   return app;
+}
+
+const INVITATION_KINDS: InvitationKind[] = ['availability_link', 'published_feed'];
+
+function validateInvitationBody(body: unknown): ValidationResult<{
+  job_id: string;
+  kind: InvitationKind;
+  link_id?: string;
+  member_ids?: string[];
+}> {
+  if (typeof body !== 'object' || body === null) {
+    return { ok: false, error: 'Body must be an object' };
+  }
+  const b = body as Record<string, unknown>;
+  if (typeof b.job_id !== 'string' || !UUID.test(b.job_id)) {
+    return { ok: false, error: '`job_id` must be a uuid' };
+  }
+  if (!INVITATION_KINDS.includes(b.kind as InvitationKind)) {
+    return { ok: false, error: '`kind` must be `availability_link` or `published_feed`' };
+  }
+  const kind = b.kind as InvitationKind;
+  if (kind === 'availability_link' && (typeof b.link_id !== 'string' || !UUID.test(b.link_id))) {
+    return { ok: false, error: '`link_id` must be a uuid for an availability link' };
+  }
+  if (
+    b.member_ids !== undefined &&
+    !(
+      Array.isArray(b.member_ids) &&
+      b.member_ids.length > 0 &&
+      b.member_ids.every((id) => typeof id === 'string' && UUID.test(id))
+    )
+  ) {
+    return { ok: false, error: '`member_ids` must be a non-empty array of uuids' };
+  }
+  return {
+    ok: true,
+    value: {
+      job_id: b.job_id,
+      kind,
+      ...(kind === 'availability_link' ? { link_id: b.link_id as string } : {}),
+      ...(b.member_ids === undefined ? {} : { member_ids: b.member_ids as string[] }),
+    },
+  };
 }
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;

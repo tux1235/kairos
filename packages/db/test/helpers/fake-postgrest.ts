@@ -35,6 +35,8 @@ export interface FakePostgrest {
   availabilityLinks: Row[];
   availabilityResponses: Row[];
   freeBusyShares: Row[];
+  emailInvitations: Row[];
+  emailSuppressions: Set<string>;
   close(): Promise<void>;
 }
 
@@ -100,6 +102,8 @@ export async function startFakePostgrest(
   const availabilityLinks: Row[] = [];
   const availabilityResponses: Row[] = [];
   const freeBusyShares: Row[] = [];
+  const emailInvitations: Row[] = [];
+  const emailSuppressions = new Set<string>();
   const isLive = (row: Row | undefined) =>
     row !== undefined && Date.parse(String(row.expires_at)) > Date.now();
   // 0014: members and resources are scoped through their group's creator.
@@ -129,6 +133,14 @@ export async function startFakePostgrest(
         res.writeHead(status, { 'content-type': 'application/json' });
         res.end(payload === undefined ? '' : JSON.stringify(payload));
       };
+
+      // 0023's `unsubscribe_email`: granted to anon, by token only.
+      if (table === 'rpc/unsubscribe_email' && req.method === 'POST') {
+        const { token } = body as { token: string };
+        const row = emailInvitations.find((each) => each.unsubscribe_token === token);
+        if (row !== undefined) emailSuppressions.add(String(row.email));
+        return respond(200, row !== undefined);
+      }
 
       // 0017's `published_feed`: granted to anon, so it answers with no signed-in caller at all.
       if (table === 'rpc/published_feed' && req.method === 'POST') {
@@ -253,6 +265,54 @@ export async function startFakePostgrest(
       // 0017's `publish_schedule` and `revoke_schedule_feed`: they check the job's owner themselves.
       const ownsJob = (jobId: unknown) =>
         scheduleJobs.some((job) => job.id === jobId && job.created_by === sub);
+
+      // 0023's `queue_email_invitations` checks the group and the job are the caller's, and
+      // `record_email_event` is the service role's alone.
+      if (table === 'rpc/queue_email_invitations' && req.method === 'POST') {
+        const { target_group, target_job, invite_kind, invite_url, recipients } = body as {
+          target_group: string;
+          target_job: string;
+          invite_kind: string;
+          invite_url: string;
+          recipients: { membership_id: string | null; email: string }[];
+        };
+        if (!ownsGroup(target_group, sub!) || !ownsJob(target_job)) {
+          return respond(404, { code: 'P0002', message: 'no group or job for this caller' });
+        }
+        const created = recipients.map((recipient, index): Row => {
+          const email = recipient.email.toLowerCase();
+          const stamp = new Date(Date.now() + emailInvitations.length + index).toISOString();
+          return {
+            id: `invitation-${emailInvitations.length + index + 1}`,
+            created_by: sub,
+            group_id: target_group,
+            membership_id: recipient.membership_id,
+            job_id: target_job,
+            email,
+            kind: invite_kind,
+            url: invite_url,
+            status: emailSuppressions.has(email) ? 'suppressed' : 'queued',
+            error: null,
+            provider_message_id: null,
+            unsubscribe_token: `unsubscribe-${emailInvitations.length + index + 1}`,
+            created_at: stamp,
+            updated_at: stamp,
+          };
+        });
+        emailInvitations.push(...created);
+        return respond(200, created);
+      }
+      if (table === 'rpc/record_email_event' && req.method === 'POST') {
+        if (!isServiceRole) return respond(403, { code: '42501', message: 'permission denied' });
+        const { message_id, event, detail } = body as Record<string, string | null>;
+        const row = emailInvitations.find((each) => each.provider_message_id === message_id);
+        if (row === undefined) return respond(200, false);
+        const keep =
+          event === 'delivered' && ['bounced', 'complained'].includes(String(row.status));
+        Object.assign(row, { status: keep ? row.status : event, error: detail ?? row.error });
+        if (event !== 'delivered') emailSuppressions.add(String(row.email));
+        return respond(200, true);
+      }
       if (table === 'rpc/publish_schedule' && req.method === 'POST') {
         const { target_job, target_rank, schedule_names } = body as {
           target_job: string;
@@ -465,6 +525,10 @@ export async function startFakePostgrest(
       const ltFilters = [...url.searchParams]
         .map(([key, value]) => [key, /^lt\.(.*)$/.exec(value)?.[1]] as const)
         .filter((pair): pair is [string, string] => pair[1] !== undefined);
+      // `.gte(col, value)` on an ISO instant — #459 counts a day's invitations.
+      const gteFilters = [...url.searchParams]
+        .map(([key, value]) => [key, /^gte\.(.*)$/.exec(value)?.[1]] as const)
+        .filter((pair): pair is [string, string] => pair[1] !== undefined);
       // `.gt(col, value)` on an ISO instant — #457 lists only unexpired responses.
       const gtFilters = [...url.searchParams]
         .map(([key, value]) => [key, /^gt\.(.*)$/.exec(value)?.[1]] as const)
@@ -506,7 +570,9 @@ export async function startFakePostgrest(
                                     ? availabilityLinks
                                     : table === 'availability_response'
                                       ? availabilityResponses
-                                      : events;
+                                      : table === 'email_invitation'
+                                        ? emailInvitations
+                                        : events;
       // The service role bypasses row ownership entirely — real Postgres RLS grants it that way
       // (`0002_rls_policies.sql`'s policies all key off `auth.uid()`, which service-role calls
       // never carry), and it's exactly what the background sync loop needs to see every user's
@@ -549,9 +615,11 @@ export async function startFakePostgrest(
                                         (job) => job.id === row.job_id && job.created_by === sub,
                                       ),
                                     )
-                                  : events.filter((row) =>
-                                      ownsCalendar(row.calendar_id, sub ?? ''),
-                                    );
+                                  : table === 'email_invitation'
+                                    ? emailInvitations.filter((row) => row.created_by === sub)
+                                    : events.filter((row) =>
+                                        ownsCalendar(row.calendar_id, sub ?? ''),
+                                      );
       const matching = (candidates: Row[]) => {
         const matched = candidates.filter(
           (row) =>
@@ -559,6 +627,7 @@ export async function startFakePostgrest(
             inFilters.every(([key, values]) => values.includes(String(row[key]))) &&
             ltFilters.every(([key, value]) => String(row[key]) < value) &&
             gtFilters.every(([key, value]) => String(row[key]) > value) &&
+            gteFilters.every(([key, value]) => String(row[key]) >= value) &&
             isFilters.every(([key, value]) =>
               value === 'null'
                 ? row[key] === null || row[key] === undefined
@@ -576,6 +645,12 @@ export async function startFakePostgrest(
       };
 
       if (req.method === 'GET') return respond(200, matching(scoped));
+      // `.select(..., { count: 'exact', head: true })`: the count in `Content-Range`, no body.
+      if (req.method === 'HEAD') {
+        const count = matching(scoped).length;
+        res.writeHead(200, { 'content-range': `*/${count}` });
+        return res.end();
+      }
 
       if (req.method === 'POST') {
         const inputs = (Array.isArray(body) ? body : [body]) as Record<string, unknown>[];
@@ -702,6 +777,8 @@ export async function startFakePostgrest(
     availabilityLinks,
     availabilityResponses,
     freeBusyShares,
+    emailInvitations,
+    emailSuppressions,
     close: () => new Promise((resolve, reject) => server.close((e) => (e ? reject(e) : resolve()))),
   };
 }

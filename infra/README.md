@@ -37,6 +37,21 @@ since Railway stops reading Config as Code on 2026-12-01).
   `database: ok` and `solver: ok`.
 - **Restart** from the service's Deployments tab (Restart), or push to `main`.
 
+## Invitation email (#459) — [Dev B, ADR-030]
+
+The API sends invitation emails through Resend. Setting the variables on Railway is the Railway
+owner's (ADR-017); without the first two, `POST /v1/groups/{id}/invitations` answers 503.
+
+- `RESEND_API_KEY`: a Resend API key with sending access.
+- `KAIROS_EMAIL_FROM`: the sender, e.g. `Kairos <invite@your-domain>`, on a domain verified in
+  Resend (its SPF and DKIM records added at the DNS host). Until then Resend sends only to the
+  account's own address.
+- `RESEND_WEBHOOK_SECRET`: the `whsec_…` secret of a Resend webhook pointed at
+  `https://<api domain>/v1/webhooks/email`, subscribed to `email.delivered`, `email.bounced`
+  and `email.complained`. Without it bounces are not recorded.
+- `KAIROS_API_BASE_URL` (optional): the API's public origin, for the feed and one-click
+  unsubscribe URLs in an email; unset, the request's own origin is used.
+
 ## The solver on Railway (#367) — [Dev A, ADR-017]
 
 `services/solver` runs as its own Railway service, `solver` (live since 2026-09-29), from
