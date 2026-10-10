@@ -33,6 +33,7 @@ function publish(next: Record<string, string | undefined>) {
 }
 
 const push = vi.fn();
+const navigate = vi.fn();
 const back = vi.fn();
 const replace = vi.fn((href: string) => {
   const query = href.split('?')[1];
@@ -42,7 +43,7 @@ const setParams = vi.fn((next: Record<string, string | undefined>) =>
   publish({ ...params, ...next }),
 );
 
-export const router = { push, back, replace, setParams };
+export const router = { push, navigate, back, replace, setParams };
 
 /**
  * The tab bar's destinations as the shell registers them, read back with `tabScreens()`.
@@ -85,11 +86,12 @@ export function useLocalSearchParams<T>(): T {
 
 /** The calls made since the last `resetNavigation()`. */
 export function navigation() {
-  return { push, back, replace, setParams };
+  return { push, navigate, back, replace, setParams };
 }
 
 export function resetNavigation() {
   push.mockClear();
+  navigate.mockClear();
   back.mockClear();
   replace.mockClear();
   setParams.mockClear();

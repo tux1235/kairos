@@ -13,6 +13,7 @@ import { EVENTS_KEY } from '../src/event-storage';
 import { renderScreenReady } from './screen';
 import { RADAR_SEEN_KEY } from '../src/radar-notices';
 import { notificationState, press } from './expo-notifications';
+import { navigation, resetNavigation } from './expo-router';
 
 /** 11:00 on Thursday 10 September 2026 in Europe/Zagreb. */
 const NOW = Date.parse('2026-09-10T09:00:00.000Z');
@@ -173,5 +174,33 @@ describe('the radar’s notifications (#548)', () => {
     await waitFor(() => expect(localStorage.getItem(RADAR_SEEN_KEY)).not.toBeNull());
     expect(notificationState.presented).toEqual([]);
     expect(screen.getByRole('button', { name: 'Radar, 1 problem ahead' })).toBeTruthy();
+  });
+});
+
+describe('a push saying a subscribed schedule changed (#581)', () => {
+  beforeEach(() => resetNavigation());
+
+  const PUSH = {
+    content: {
+      title: 'Exams changed',
+      body: '1 session moved.',
+      data: { kind: 'published_schedule', job_id: 'job-1', version: 2 },
+    },
+    trigger: null,
+  };
+
+  it('opens the calendar it changed when it is pressed', async () => {
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    act(() => press(PUSH));
+    expect(navigation().navigate).toHaveBeenCalledWith('/');
+  });
+
+  it('opens the calendar when its press launched the app', async () => {
+    press(PUSH);
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    await waitFor(() => expect(navigation().navigate).toHaveBeenCalledWith('/'));
+    expect(notificationState.lastResponse).toBeNull();
+    // And it is not the radar's.
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 });

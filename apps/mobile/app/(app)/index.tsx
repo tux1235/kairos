@@ -263,6 +263,8 @@ export default function CalendarScreen() {
   }, [store.ready, scan, homeTimeZone, reminders.permission]);
   // A radar notification opens the radar, on this board.
   useEffect(() => notifications.onRadarOpened(() => setShowingRadar(true)), []);
+  // A push saying a subscribed schedule changed (#581) opens the calendar it changed in.
+  useEffect(() => notifications.onScheduleChanged(() => router.navigate('/')), []);
   // A trip there is no time for marks the block of the event it can't reach.
   const warnings = useMemo(
     () =>
