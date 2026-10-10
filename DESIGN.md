@@ -775,7 +775,9 @@ and `Delete Work` in `danger` beside `Cancel`, which goes back to editing.
 one, and the square alone where that lands on an event.
 
 **TaskSheet** (`calendar/TaskSheet.tsx`). Title, Group, due date by wheel, Delete as a `danger`
-outline. The **Group** row reads the group's name, or `None`, and opens **TaskGroupList**
+outline. Turning **Due** on sets today and opens nothing, so the Date row and the **Time** switch
+are in view together: a docked date wheel covered the switch, and nobody found the time (#590).
+The Date row opens the date wheel, and turning Time on opens the time wheel. The **Group** row reads the group's name, or `None`, and opens **TaskGroupList**
 (`calendar/TaskGroupList.tsx`) under itself, as the editor's Tags row opens TagList: the `Make a
 group` field on top, `None` closed off with the rod, then the groups as radios wearing
 `ChoiceMark`'s ring. A typed group is chosen at once and drawn as the last row, and it is made only
