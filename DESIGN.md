@@ -877,6 +877,16 @@ Four tabs closed by a 2dp key rule on top. The labels are 11.5/700, sentence cas
 together. The active tab sits on a pink disc at 0.55 on paper and 0.75 on black stock, blended.
 There are no caps labels above the tabs.
 
+### The app icon (#595)
+
+**Two drums** (owner's pick from six comps, 2026-10-10): a K in Bricolage Grotesque's Display 800
+cut, set at 600 of a 1024 square, in key ink, over a pink K printed 34 right and 26 down, off register.
+On Overprint the key multiplies over the pink. The iPhone's night icon is the same print on Black
+Stock: the key screens over `#FF5CC2`, so where they meet it reads pale pink. Android's adaptive icon
+draws the mark at 0.7 on a paper background, inside the 66dp safe circle, and its themed icon is the
+key K alone. The splash is the mark at 160 wide on paper, or on the black stock at night. The favicon
+is the light icon at 48. There's no grain: at 60px it reads as dirt. The source is `assets/icon.svg`.
+
 ## 8. Do's and Don'ts
 
 ### Do
