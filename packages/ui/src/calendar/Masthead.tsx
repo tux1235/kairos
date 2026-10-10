@@ -35,17 +35,29 @@ const GAP = 10;
 /** The smallest the name is set when it has to give way, as a share of the display size. */
 const MIN_SCALE = 0.55;
 
+/** Left over when the name is set to its room, so a fraction of a point can't break a line. */
+const SPARE = 1;
+
+/** Wide enough that nothing measured inside it is ever wrapped. */
+const MEASURE_WIDTH = 10000;
+
 /**
- * How the name fits its room, from its natural width at display size: the scale it is set at,
- * and whether it wraps. It gives way down to `MIN_SCALE`; a name still too long there (a job's
- * name on the availability page, #468) wraps onto more lines at that size rather than being cut.
- * Before anything is measured it is set whole.
+ * How the name fits its room, from its natural width at display size and its widest word's: the
+ * scale it is set at, and whether it wraps. It gives way down to `MIN_SCALE`; a name still too
+ * long there (a job's name on the availability page, #468) wraps between its words at that size
+ * rather than being cut. A word too wide for the room even at `MIN_SCALE` is set smaller until it
+ * fits whole: a name never breaks inside a word (#586). Before anything is measured it is set whole.
  */
-export function mastheadFit(natural: number, room: number): { scale: number; wraps: boolean } {
-  if (natural <= 0 || room <= 0) return { scale: 1, wraps: false };
-  const scale = room / natural;
+export function mastheadFit(
+  natural: number,
+  word: number,
+  room: number,
+): { scale: number; wraps: boolean } {
+  if (natural <= 0 || word <= 0 || room <= 0) return { scale: 1, wraps: false };
+  const fits = room - SPARE;
+  const scale = fits / natural;
   return scale < MIN_SCALE
-    ? { scale: MIN_SCALE, wraps: true }
+    ? { scale: Math.min(MIN_SCALE, fits / word), wraps: true }
     : { scale: Math.min(1, scale), wraps: false };
 }
 
@@ -72,7 +84,8 @@ export function mastheadControlsBeside(
  * Where the controls are many, they take a row of their own above the name when they don't fit
  * beside it (`actionsAbove`), so the name keeps its full size. **A name still too long gives way** rather than being cut: its
  * natural width is measured and it is set smaller by exactly as much as its room needs
- * (`September` on a 320dp phone). It never drops below `MIN_SCALE`; past that it wraps.
+ * (`September` on a 320dp phone). Past `MIN_SCALE` it wraps between its words, smaller still only
+ * when a word is too wide for the room whole.
  */
 export function Masthead({
   title,
@@ -82,9 +95,9 @@ export function Masthead({
   onToday,
   actionsAbove = false,
 }: MastheadProps) {
-  // The name's natural width, kept with the name it was measured for: a new name is set whole
-  // and measured again. It is measured only while the name sits on one line.
-  const [measured, setMeasured] = useState({ title, width: 0 });
+  // The name's natural width and its widest word's, kept with the name they were measured for: a
+  // new name is set whole and measured again.
+  const [measured, setMeasured] = useState({ title, width: 0, word: 0 });
   const [area, setArea] = useState(0);
   const [kickerWidth, setKickerWidth] = useState(0);
   // The masthead's own width and the controls', for whether they fit beside the name.
@@ -93,7 +106,14 @@ export function Masthead({
   // What the name may take: the words' area less the kicker and the gap before it.
   const room = area - (kicker === undefined ? 0 : kickerWidth + GAP);
   const natural = measured.title === title ? measured.width : 0;
-  const { scale, wraps } = mastheadFit(natural, room);
+  const { scale, wraps } = mastheadFit(natural, measured.title === title ? measured.word : 0, room);
+  const measure = (key: 'width' | 'word') => (event: LayoutChangeEvent) => {
+    const { width: measuredWidth } = event.nativeEvent.layout;
+    setMeasured((it) => ({
+      ...(it.title === title ? it : { title, width: 0, word: 0 }),
+      [key]: measuredWidth,
+    }));
+  };
   const size = typography.display.fontSize * scale;
   const above =
     actionsAbove &&
@@ -108,6 +128,19 @@ export function Masthead({
 
   return (
     <View style={styles.masthead} onLayout={(event) => setWidth(event.nativeEvent.layout.width)}>
+      {/* The name measured at display size where nothing constrains it, out of sight and outside
+          the heading: laid out in its room, it measures at most the room's width, and iOS splits a
+          word wider than that (#586). Once whole, and once a word to a line for the widest word. */}
+      <View aria-hidden pointerEvents="none" style={styles.clip}>
+        <View style={styles.measure} testID="masthead-measure">
+          <Text variant="display" onLayout={measure('width')}>
+            {title}
+          </Text>
+          <Text variant="display" onLayout={measure('word')}>
+            {title.split(/\s+/).join('\n')}
+          </Text>
+        </View>
+      </View>
       {above && actions !== undefined ? (
         <View style={styles.above} onLayout={onActionsLayout}>
           {actions}
@@ -124,15 +157,11 @@ export function Masthead({
           style={styles.words}
           onLayout={(event) => setArea(event.nativeEvent.layout.width)}
         >
-          {/* On one line the name is laid out at its natural width inside, which is what is
-              measured, and set smaller until that width fits. Wrapped, it takes the room's width,
-              with the display token's looser leading between its lines. */}
+          {/* Set smaller until its natural width fits the room. Wrapped, it takes the room's
+              width, with the display token's looser leading between its lines. */}
           <View style={styles.titleRoom}>
             <Text
               variant="display"
-              onLayout={(event) => {
-                if (!wraps) setMeasured({ title, width: event.nativeEvent.layout.width / scale });
-              }}
               style={[
                 wraps ? styles.titleWrapped : styles.title,
                 {
@@ -175,6 +204,14 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: GAP },
   words: { flexDirection: 'row', alignItems: 'flex-end', gap: GAP, flex: 1, minWidth: 0 },
   titleRoom: { flexShrink: 1, minWidth: 0, overflow: 'hidden', flexDirection: 'row' },
+  clip: { position: 'absolute', width: 0, height: 0, overflow: 'hidden' },
+  measure: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    width: MEASURE_WIDTH,
+    alignItems: 'flex-start',
+  },
   title: { flexShrink: 0 },
   titleWrapped: { flexShrink: 1, minWidth: 0 },
   kicker: { fontSize: 20, letterSpacing: -0.5, paddingBottom: 6, flexShrink: 0 },

@@ -164,7 +164,7 @@ const lastBody = () => server.requests.at(-1)!.body as { respondent_label: strin
 describe('the availability link', () => {
   it("shows the job, its days and the window as a grid of the viewer's times", async () => {
     await open();
-    expect(screen.getByText('Exam week')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Exam week' })).toBeTruthy();
     expect(
       screen.getByText("Tap the times you're busy. Everything else counts as free."),
     ).toBeTruthy();
