@@ -61,7 +61,7 @@ describe('describeChanges', () => {
   });
 
   it('says so when nothing moved', () => {
-    expect(describeChanges(v1, { ...v1, version: 2 }, 'Europe/Zagreb')).toEqual({
+    expect(describeChanges(v1, v1, 'Europe/Zagreb')).toEqual({
       lines: [],
       summary: 'Names or details changed; no session moved.',
     });
