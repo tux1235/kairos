@@ -26,8 +26,14 @@ export interface PosterHeaderProps {
   onStep: (direction: -1 | 1) => void;
   /** What one step is called: `week`, `day`, `3 days`. */
   unit: string;
-  /** The header's controls, at its trailing edge: Search and the layers button. */
+  /**
+   * The header's controls: Search, the layers button, the radar and the pager's arrows. They take
+   * a row of their own above the numeral, as on the month (owner, 2026-10-10, #589), so the
+   * weekday and its meta keep the width beside it.
+   */
   actions?: ReactNode;
+  /** The way up a level (`Week` from a day), at the leading end of the controls' row (#589). */
+  up?: ReactNode;
 }
 
 /**
@@ -67,6 +73,7 @@ export function PosterHeader({
   onStep,
   unit,
   actions,
+  up,
 }: PosterHeaderProps) {
   const { colour, scheme } = useTheme();
   // The weekday's natural widths, long and short, and the room the controls leave it: measured,
@@ -87,95 +94,102 @@ export function PosterHeader({
   };
 
   return (
-    <View style={styles.row}>
-      <Pressable
-        accessibilityRole="adjustable"
-        accessibilityLabel={accessibilityLabel}
-        accessibilityHint={onToday === undefined ? undefined : 'Goes back to today'}
-        accessibilityActions={[
-          { name: 'increment', label: `Next ${unit}` },
-          { name: 'decrement', label: `Previous ${unit}` },
-          ...(onToday === undefined ? [] : [{ name: 'activate', label: 'Today' }]),
-        ]}
-        onAccessibilityAction={onAction}
-        disabled={onToday === undefined}
-        onPress={onToday}
-        testID="today"
-        style={styles.numeral}
-      >
-        {/* The second drum: riso blue, slid right and down, blended into the stock. */}
-        <Text
-          aria-hidden
-          numeric
-          numberOfLines={1}
-          allowFontScaling={false}
-          style={[
-            styles.figure,
-            styles.registration,
-            {
-              color: inks[scheme].blue,
-              opacity: scheme === 'dark' ? 0.95 : 0.9,
-              mixBlendMode: blend[scheme],
-            },
+    <View style={styles.header}>
+      {actions === undefined && up === undefined ? null : (
+        <View style={styles.above}>
+          {up}
+          <View style={styles.actions}>{actions}</View>
+        </View>
+      )}
+      <View style={styles.row}>
+        <Pressable
+          accessibilityRole="adjustable"
+          accessibilityLabel={accessibilityLabel}
+          accessibilityHint={onToday === undefined ? undefined : 'Goes back to today'}
+          accessibilityActions={[
+            { name: 'increment', label: `Next ${unit}` },
+            { name: 'decrement', label: `Previous ${unit}` },
+            ...(onToday === undefined ? [] : [{ name: 'activate', label: 'Today' }]),
           ]}
+          onAccessibilityAction={onAction}
+          disabled={onToday === undefined}
+          onPress={onToday}
+          testID="today"
+          style={styles.numeral}
         >
-          {numeral}
-        </Text>
-        <Text
-          numeric
-          numberOfLines={1}
-          allowFontScaling={false}
-          style={[styles.figure, { color: colour.accent }]}
-        >
-          {numeral}
-        </Text>
-      </Pressable>
-      <View style={styles.meta} onLayout={(event) => setRoom(event.nativeEvent.layout.width)}>
-        {shortTitle === undefined ? null : (
-          // Both names on lines of their own, out of sight, to read their natural widths.
-          <View aria-hidden pointerEvents="none" style={styles.measure}>
-            <Text
-              variant="title"
-              numberOfLines={1}
-              style={[styles.title, styles.natural]}
-              onLayout={(event) => {
-                const long = event.nativeEvent.layout.width;
-                setNatural((it) => ({ title, long, short: it.title === title ? it.short : 0 }));
-              }}
-            >
-              {title}
-            </Text>
-            <Text
-              variant="title"
-              numberOfLines={1}
-              style={[styles.title, styles.natural]}
-              onLayout={(event) => {
-                const short = event.nativeEvent.layout.width;
-                setNatural((it) => ({ title, long: it.title === title ? it.long : 0, short }));
-              }}
-            >
-              {shortTitle}
-            </Text>
-          </View>
-        )}
-        <Text
-          variant="title"
-          numberOfLines={1}
-          style={[
-            styles.title,
-            fit.scale < 1 && {
-              fontSize: typography.title.fontSize * fit.scale,
-              lineHeight: TITLE_LINE * fit.scale,
-            },
-          ]}
-        >
-          {shown}
-        </Text>
-        <Text variant="label" tone="muted" numberOfLines={1} style={styles.sub}>
-          {meta}
-        </Text>
+          {/* The second drum: riso blue, slid right and down, blended into the stock. */}
+          <Text
+            aria-hidden
+            numeric
+            numberOfLines={1}
+            allowFontScaling={false}
+            style={[
+              styles.figure,
+              styles.registration,
+              {
+                color: inks[scheme].blue,
+                opacity: scheme === 'dark' ? 0.95 : 0.9,
+                mixBlendMode: blend[scheme],
+              },
+            ]}
+          >
+            {numeral}
+          </Text>
+          <Text
+            numeric
+            numberOfLines={1}
+            allowFontScaling={false}
+            style={[styles.figure, { color: colour.accent }]}
+          >
+            {numeral}
+          </Text>
+        </Pressable>
+        <View style={styles.meta} onLayout={(event) => setRoom(event.nativeEvent.layout.width)}>
+          {shortTitle === undefined ? null : (
+            // Both names on lines of their own, out of sight, to read their natural widths.
+            <View aria-hidden pointerEvents="none" style={styles.measure}>
+              <Text
+                variant="title"
+                numberOfLines={1}
+                style={[styles.title, styles.natural]}
+                onLayout={(event) => {
+                  const long = event.nativeEvent.layout.width;
+                  setNatural((it) => ({ title, long, short: it.title === title ? it.short : 0 }));
+                }}
+              >
+                {title}
+              </Text>
+              <Text
+                variant="title"
+                numberOfLines={1}
+                style={[styles.title, styles.natural]}
+                onLayout={(event) => {
+                  const short = event.nativeEvent.layout.width;
+                  setNatural((it) => ({ title, long: it.title === title ? it.long : 0, short }));
+                }}
+              >
+                {shortTitle}
+              </Text>
+            </View>
+          )}
+          <Text
+            variant="title"
+            numberOfLines={1}
+            style={[
+              styles.title,
+              fit.scale < 1 && {
+                fontSize: typography.title.fontSize * fit.scale,
+                lineHeight: TITLE_LINE * fit.scale,
+              },
+            ]}
+          >
+            {shown}
+          </Text>
+          <Text variant="label" tone="muted" numberOfLines={1} style={styles.sub}>
+            {meta}
+          </Text>
+        </View>
       </View>
-      {actions === undefined ? null : <View style={styles.actions}>{actions}</View>}
     </View>
   );
 }
@@ -186,13 +200,10 @@ const TITLE_LINE = 24;
 const TITLE_MIN_SCALE = 20 / 22;
 
 const styles = StyleSheet.create({
-  row: {
-    flexDirection: 'row',
-    alignItems: 'flex-end',
-    gap: 12,
-    paddingTop: spacing.xs,
-    paddingHorizontal: spacing.md,
-  },
+  header: { paddingTop: spacing.xs, paddingHorizontal: spacing.md },
+  // The way up at the leading end, the controls at the trailing one, as the month's row above.
+  above: { flexDirection: 'row', alignItems: 'center' },
+  row: { flexDirection: 'row', alignItems: 'flex-end', gap: 12 },
   numeral: { flexShrink: 0 },
   // The comps' poster numeral: 84dp, the heaviest cut at its largest optical size, set tight.
   //
@@ -220,17 +231,11 @@ const styles = StyleSheet.create({
     letterSpacing: -5,
   },
   registration: { position: 'absolute', left: 2.5, top: 2 },
-  // The room between the numeral and the controls: what the weekday is measured against.
+  // The room beside the numeral: what the weekday is measured against.
   meta: { flex: 1, minWidth: 0, paddingBottom: spacing.xs },
   measure: { position: 'absolute', left: 0, top: 0, width: 1000, opacity: 0 },
   natural: { alignSelf: 'flex-start' },
   title: { lineHeight: TITLE_LINE },
   sub: { fontWeight: '600' },
-  actions: {
-    marginLeft: 'auto',
-    flexDirection: 'row',
-    alignSelf: 'flex-start',
-    marginTop: 6,
-    gap: 2,
-  },
+  actions: { marginLeft: 'auto', flexDirection: 'row', gap: 2 },
 });

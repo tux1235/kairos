@@ -79,6 +79,20 @@ These were found against the comps in the finish review (#507, 2026-10-06) and k
 - **A list set straight under a masthead's rod draws no hairline above its first row**
   (`LinkList`'s `underRule`, Settings), so the two rules never double up.
 
+## Amendment: arrows on the phone and the way up (2026-10-10, #589)
+
+The owner, after the device pass: the phone had no arrows, only the swipe, and the first design's
+way up was missed. Decision 6 is amended:
+
+- **Day, 3 days and Week carry the pager's two arrows on every pointer**, not only a mouse (#563).
+  With Search, layers and the radar they take a row of their own above the numeral, as on the
+  month, so the weekday and its meta keep the width beside it. Swiping still pages.
+- **A way up a level, named for where it goes**: `‹ Week` on Day and 3 days, `‹ Month` on Week,
+  `‹ Year` on Month and Agenda, at the leading end of that row, drawn as a page's Back is
+  (`plain`). It keeps the date in view. Android's Back climbs the same ladder while the calendar
+  tab is in front, and leaves from the year as before. The year has none.
+- The view pills stay.
+
 ## Revisit condition
 
 Revisit the grain if scrolling the week board drops below 60 fps on `kairos-pixel-7` or the
