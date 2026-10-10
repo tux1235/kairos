@@ -38,6 +38,7 @@ import type { Session, SupabaseClient, User } from '@supabase/supabase-js';
 import { deviceTimeZone } from '../device-time-zone';
 import { authCodeFromUrl, authErrorFromUrl, isAuthPopup, redirectUrl } from './callback';
 import { fetchProfile, type UserProfile } from './api';
+import { forgetPushToken, registerPushToken } from './push-tokens';
 import { checkEmailAddress } from './email-address';
 import { supabaseClient } from './supabase';
 
@@ -353,6 +354,35 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
    * off before that save and arrives after it must not put `Set password` back.
    */
   const userId = session?.user.id ?? null;
+
+  /**
+   * This device's push token on the account (#581): registered once per account, so a published
+   * schedule it subscribes to can say it changed. Tried again whenever the app comes back to the
+   * front, which is where someone who has just allowed notifications lands.
+   */
+  const accessToken = useRef<string | null>(null);
+  accessToken.current = session?.access_token ?? null;
+  const pushToken = useRef<string | null>(null);
+  useEffect(() => {
+    pushToken.current = null;
+    if (userId === null) return;
+    let cancelled = false;
+    const register = () => {
+      const token = accessToken.current;
+      if (pushToken.current !== null || token === null) return;
+      void registerPushToken(token).then((registered) => {
+        if (!cancelled && registered !== null) pushToken.current = registered;
+      });
+    };
+    register();
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') register();
+    });
+    return () => {
+      cancelled = true;
+      subscription.remove();
+    };
+  }, [userId]);
   useEffect(() => {
     setHasPassword(null);
     if (client === null || userId === null) return;
@@ -663,6 +693,11 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
   const signOut = useCallback(async () => {
     if (client === null) return;
     setError(null);
+    // Before the session goes: the token is removed as the account it was registered under.
+    const registered = pushToken.current;
+    const token = accessToken.current;
+    pushToken.current = null;
+    if (registered !== null && token !== null) await forgetPushToken(token, registered);
     await client.auth.signOut();
   }, [client]);
 

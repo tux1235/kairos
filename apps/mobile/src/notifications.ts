@@ -172,16 +172,22 @@ export const notifications: NotificationsApi = {
   },
 
   onRadarOpened(listener: () => void) {
-    const opened = (response: Notifications.NotificationResponse | null) => {
-      if (response?.notification.request.content.data?.radar === true) listener();
-    };
-    // The press that launched the app happened before anything was listening.
-    void Notifications.getLastNotificationResponseAsync().then((response) => {
-      opened(response);
-      if (response !== null) void Notifications.clearLastNotificationResponseAsync();
-    });
-    const subscription = Notifications.addNotificationResponseReceivedListener(opened);
-    return () => subscription.remove();
+    return onPressed((data) => data?.radar === true, listener);
+  },
+
+  async pushToken() {
+    try {
+      // The project id is read from the build's own config (`extra.eas.projectId`).
+      const { data } = await Notifications.getExpoPushTokenAsync();
+      return { token: data, platform: Platform.OS === 'ios' ? 'ios' : 'android' };
+    } catch {
+      return null;
+    }
+  },
+
+  // Sent by the API for a new version of a feed this account subscribes to (ADR-031).
+  onScheduleChanged(listener: () => void) {
+    return onPressed((data) => data?.kind === 'published_schedule', listener);
   },
 
   async replaceScheduled(reminders: readonly PlannedReminder[]) {
@@ -226,6 +232,27 @@ export const notifications: NotificationsApi = {
     }
   },
 };
+
+/**
+ * Call `listener` when a notification whose data `matches` is pressed. The press that launched
+ * the app happened before anything was listening, so it is read back too, and cleared only by
+ * the listener it was for.
+ */
+function onPressed(
+  matches: (data: Record<string, unknown> | undefined) => boolean,
+  listener: () => void,
+): () => void {
+  const opened = (response: Notifications.NotificationResponse | null) => {
+    if (response === null || !matches(response.notification.request.content.data)) return false;
+    listener();
+    return true;
+  };
+  void Notifications.getLastNotificationResponseAsync().then((response) => {
+    if (opened(response)) void Notifications.clearLastNotificationResponseAsync();
+  });
+  const subscription = Notifications.addNotificationResponseReceivedListener(opened);
+  return () => subscription.remove();
+}
 
 /**
  * Create the alarm channel if the phone has not got one, and clear away the one that was wrong.

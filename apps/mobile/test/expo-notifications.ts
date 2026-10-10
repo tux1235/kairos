@@ -46,7 +46,13 @@ export const notificationState = {
   /** The press that launched the app, and whoever is listening for the next. */
   lastResponse: null as NotificationResponse | null,
   responseListeners: [] as ((response: NotificationResponse) => void)[],
+  /**
+   * The device's Expo push token (#581), or why the phone gave none: an Android build without
+   * Firebase throws rather than answering.
+   */
+  pushToken: 'ExponentPushToken[device]' as string | Error,
   reset() {
+    this.pushToken = 'ExponentPushToken[device]';
     this.presented = [];
     this.dismissed = [];
     this.lastResponse = null;
@@ -101,6 +107,11 @@ export async function dismissNotificationAsync(identifier: string): Promise<void
     (it) => it.identifier !== identifier,
   );
 }
+export async function getExpoPushTokenAsync(): Promise<{ type: 'expo'; data: string }> {
+  if (notificationState.pushToken instanceof Error) throw notificationState.pushToken;
+  return { type: 'expo', data: notificationState.pushToken };
+}
+
 export const SchedulableTriggerInputTypes = { DATE: 'date' } as const;
 
 export function setNotificationHandler(): void {}

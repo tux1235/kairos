@@ -217,7 +217,7 @@ Tasks tab is unseen on a device.
    feed was emailed to (email) or a Kairos user whose calendar subscribes to it (Expo push); a
    30 s sweep in the API claims each new version once and records every email and push
    (`GET /v1/schedule-jobs/{id}/notifications`). `PUT`/`DELETE /v1/me/push-tokens`. **Left:**
-   the owner applies `0024`; Dev A registers the device's push token (#581). **#486, replying
+   the owner applies `0024`. **#581 is built** (Dev A, 2026-10-10): signed in with notifications allowed, the phone registers its Expo push token, removes it on sign-out, and a pressed `published_schedule` push opens the Calendar tab. **Android needs Firebase before its pushes work** (owner: a Firebase project, `google-services.json` as `android.googleServicesFile`, and the FCM V1 key in EAS credentials); until then an Android phone registers nothing. iOS has `aps-environment`; EAS needs an APNs key (`eas credentials`). **#486, replying
    to an invitation: built** (`0025`, no `openapi.yaml` change). The device writes the user's
    own `participant` row (`rsvp_status`, and `proposed_*_utc` for a new time); the sync sends
    it as their reply: Google, as their attendee `responseStatus` (sendUpdates=all); Outlook,

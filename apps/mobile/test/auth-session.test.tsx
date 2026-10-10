@@ -22,6 +22,8 @@ import { linkingState } from './expo-linking';
 import { navigation, resetNavigation } from './expo-router';
 import { webBrowserState } from './expo-web-browser';
 import { AppleAuthenticationScope, CancelledError, appleState } from './expo-apple-authentication';
+import { Platform } from 'react-native';
+import { notificationState } from './expo-notifications';
 
 const API_URL = 'https://api.kairos.test';
 const USER = { id: '2b2f0c9e-6a0e-4c1f-9f2e-6e0a3d5b7c11', email: 'dev@kairos.app' };
@@ -793,6 +795,108 @@ describe('signing out', () => {
     expect(store.status).toBe('signed-out');
     expect(store.email).toBeNull();
     expect(store.profile).toBeNull();
+  });
+});
+
+/**
+ * The device's push token (#581, D-3): registered once signed in with notifications allowed, so
+ * a published schedule the account subscribes to can say it changed, and removed on sign-out
+ * while the session can still say whose it was.
+ */
+describe('the device’s push token', () => {
+  const PUT_PATH = `${API_URL}/v1/me/push-tokens`;
+  const os = Platform.OS;
+
+  beforeEach(() => {
+    Object.defineProperty(Platform, 'OS', { value: 'ios', configurable: true });
+  });
+  afterEach(() => {
+    Object.defineProperty(Platform, 'OS', { value: os, configurable: true });
+  });
+
+  const requests = (fetchMock: ReturnType<typeof stubApi>) =>
+    (fetchMock.mock.calls as unknown as [string, RequestInit][]).map(([url, init]) => ({
+      url,
+      method: init.method ?? 'GET',
+      body: init.body,
+      bearer: (init.headers as Record<string, string>).Authorization,
+    }));
+
+  it('is registered after sign-in, with notifications allowed', async () => {
+    notificationState.permission = { granted: true, canAskAgain: false };
+    const fetchMock = stubApi(200);
+    await mount(fakeSupabase(sessionFor('stored-token')).client);
+
+    await waitFor(() =>
+      expect(requests(fetchMock)).toContainEqual({
+        url: PUT_PATH,
+        method: 'PUT',
+        body: JSON.stringify({ token: 'ExponentPushToken[device]', platform: 'ios' }),
+        bearer: 'Bearer stored-token',
+      }),
+    );
+  });
+
+  it('is not registered without permission, and nobody is asked for it', async () => {
+    const fetchMock = stubApi(200);
+    await mount(fakeSupabase(sessionFor('stored-token')).client);
+    await waitFor(() => expect(store.profile).toEqual(PROFILE));
+
+    expect(requests(fetchMock).map((it) => it.url)).not.toContain(PUT_PATH);
+    expect(notificationState.asked).toBe(false);
+  });
+
+  it('is removed on sign-out, with the session it was registered under', async () => {
+    notificationState.permission = { granted: true, canAskAgain: false };
+    const fetchMock = stubApi(200);
+    const project = fakeSupabase(sessionFor('stored-token'));
+    await mount(project.client);
+    await waitFor(() => expect(requests(fetchMock).map((it) => it.method)).toContain('PUT'));
+
+    let signOutsWhenRemoved = -1;
+    fetchMock.mockImplementation(async (...args: unknown[]) => {
+      if ((args[1] as RequestInit).method === 'DELETE')
+        signOutsWhenRemoved = project.calls.signOuts;
+      return new Response(null, { status: 204 });
+    });
+    await act(async () => {
+      await store.signOut();
+    });
+
+    expect(requests(fetchMock)).toContainEqual({
+      url: `${PUT_PATH}/ExponentPushToken%5Bdevice%5D`,
+      method: 'DELETE',
+      body: undefined,
+      bearer: 'Bearer stored-token',
+    });
+    expect(signOutsWhenRemoved).toBe(0);
+    expect(store.status).toBe('signed-out');
+  });
+
+  it('signs out all the same when the token cannot be removed', async () => {
+    notificationState.permission = { granted: true, canAskAgain: false };
+    const fetchMock = stubApi(200);
+    await mount(fakeSupabase(sessionFor('stored-token')).client);
+    await waitFor(() => expect(requests(fetchMock).map((it) => it.method)).toContain('PUT'));
+
+    fetchMock.mockRejectedValue(new TypeError('Network request failed'));
+    await act(async () => {
+      await store.signOut();
+    });
+
+    expect(store.status).toBe('signed-out');
+  });
+
+  it('signs in all the same when the phone gives no token', async () => {
+    // An Android build with no Firebase project throws here rather than answering.
+    notificationState.permission = { granted: true, canAskAgain: false };
+    notificationState.pushToken = new Error('Default FirebaseApp is not initialized');
+    const fetchMock = stubApi(200);
+    await mount(fakeSupabase(sessionFor('stored-token')).client);
+    await waitFor(() => expect(store.profile).toEqual(PROFILE));
+
+    expect(requests(fetchMock).map((it) => it.url)).not.toContain(PUT_PATH);
+    expect(store.error).toBeNull();
   });
 });
 

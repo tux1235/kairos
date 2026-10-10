@@ -209,4 +209,14 @@ export interface NotificationsApi {
    * app. Returns the way to stop listening.
    */
   onRadarOpened: (listener: () => void) => () => void;
+  /**
+   * This device's Expo push token (#581), or `null` where there is none: the browser, or a phone
+   * that could not give one (an Android build without Firebase throws rather than answering).
+   */
+  pushToken: () => Promise<{ token: string; platform: 'ios' | 'android' } | null>;
+  /**
+   * Call `listener` when a push saying a subscribed schedule changed is pressed, including the
+   * one that launched the app. Returns the way to stop listening.
+   */
+  onScheduleChanged: (listener: () => void) => () => void;
 }

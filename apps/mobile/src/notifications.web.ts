@@ -32,4 +32,7 @@ export const notifications: NotificationsApi = {
   presentRadar: async () => {},
   withdrawRadar: async () => {},
   onRadarOpened: () => () => {},
+  // No push either (#581): a browser would need a service worker, and Kairos has none.
+  pushToken: async () => null,
+  onScheduleChanged: () => () => {},
 };
