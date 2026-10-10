@@ -141,17 +141,54 @@ describe('the masthead', () => {
   });
 
   it('sets a name whole until it is measured, and whole when it fits', () => {
-    expect(mastheadFit(0, 358)).toEqual({ scale: 1, wraps: false });
-    expect(mastheadFit(250, 358)).toEqual({ scale: 1, wraps: false });
+    expect(mastheadFit(0, 0, 358)).toEqual({ scale: 1, wraps: false });
+    expect(mastheadFit(250, 250, 358)).toEqual({ scale: 1, wraps: false });
   });
 
-  it('sets a long name smaller by as much as its room needs', () => {
-    expect(mastheadFit(400, 300)).toEqual({ scale: 0.75, wraps: false });
+  it('sets a long name smaller by as much as its room needs, less a point to spare', () => {
+    expect(mastheadFit(400, 400, 301)).toEqual({ scale: 0.75, wraps: false });
   });
 
   it('wraps a name still too long at its smallest, rather than cutting it (#468)', () => {
     // A job's name on the availability page: "Team meeting, week of 19 October" at 390dp.
-    expect(mastheadFit(1100, 358)).toEqual({ scale: 0.55, wraps: true });
+    expect(mastheadFit(1100, 230, 358)).toEqual({ scale: 0.55, wraps: true });
+  });
+
+  /**
+   * Widths measured from Bricolage Display 800 at the iPhone's 200% Text Size (#586), where the
+   * iPhone printed `Sched-ule job` and `Septemb-er`.
+   */
+  it('wraps between words, and never inside one (#586)', () => {
+    // "Schedule job" is 569 and "Schedule" 415, beside the Schedule tab's + (304 of room).
+    expect(mastheadFit(569, 415, 304)).toEqual({ scale: 0.55, wraps: true });
+    // "September" is 502, beside its 2026 (258 of room): it is set smaller until it fits whole.
+    const { scale } = mastheadFit(502, 502, 258);
+    expect(502 * scale).toBeLessThanOrEqual(257);
+    expect(scale).toBeGreaterThan(0.5);
+  });
+
+  it('measures the name where nothing constrains it, out of sight and out of the reading (#586)', () => {
+    // Laid out inside its room, a name is measured at most as wide as the room: iOS then split a
+    // word too wide for it, and the masthead never knew to set it smaller.
+    renderBoard(<Masthead title="Schedule job" actions={<button type="button">New</button>} />);
+
+    const measure = screen.getByTestId('masthead-measure');
+    const style = getComputedStyle(measure);
+    expect(style.position).toBe('absolute');
+    expect(parseFloat(style.width)).toBeGreaterThanOrEqual(10000);
+    // Inside a frame that clips it to nothing, hidden from a reader, and outside the heading.
+    const clip = measure.parentElement!;
+    expect(clip.getAttribute('aria-hidden')).toBe('true');
+    expect(getComputedStyle(clip).overflowX).toBe('hidden');
+    expect(getComputedStyle(clip).overflowY).toBe('hidden');
+    expect(getComputedStyle(clip).width).toBe('0px');
+    expect(screen.getByRole('heading').contains(measure)).toBe(false);
+    const prints = Array.from(measure.querySelectorAll('div'))
+      .map((it) => it.textContent)
+      .filter((it) => it !== measure.textContent);
+    // The whole name on one line, and its words a line each, so the widest word is measured too.
+    expect(prints).toEqual(['Schedule job', 'Schedule\njob']);
+    expect(screen.getByRole('heading', { name: 'Schedule job' })).toBeTruthy();
   });
 
   /**
