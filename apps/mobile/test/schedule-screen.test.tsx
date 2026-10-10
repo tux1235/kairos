@@ -157,6 +157,7 @@ beforeEach(() => {
         });
       }
       if (url.endsWith('/v1/schedule-jobs/job-1/free-busy')) return Response.json({ data: [] });
+      if (url.endsWith('/v1/groups')) return Response.json({ data: [] });
       if (url.endsWith('/v1/schedule-jobs') && init?.method === 'POST') {
         server.submitted.push(JSON.parse(init.body as string) as SolveRequest);
         return Response.json(
@@ -607,6 +608,16 @@ describe('asking for availability (#469, D-2)', () => {
     expect(screen.getByText('Link copied: https://kairos.test/availability/tok')).toBeTruthy();
   });
 
+  it('offers to email the link to a group once there is one (#580)', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    goTo('Check');
+    expect(screen.queryByRole('button', { name: 'Email a group' })).toBeNull();
+    await makeLink();
+    fireEvent.click(screen.getByRole('button', { name: 'Email a group' }));
+    expect(await screen.findByText('Email the link')).toBeTruthy();
+  });
+
   it('says who has answered, by the name they gave', async () => {
     await renderSchedule();
     buildSmallJob();
@@ -723,6 +734,25 @@ describe('asking for availability (#469, D-2)', () => {
     await waitFor(() => expect(server.edits).toHaveLength(1), { timeout: 3000 });
     expect(server.edits[0]!.resources).toHaveLength(2);
   });
+
+  it('sends no late save of an edit after Make the schedule saved the job', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    await makeLink();
+    addRoom('Hall B', 'Exam hall', '30');
+    // Straight to Make, inside the wait before the edit would be saved on its own.
+    goTo('Check');
+    fireEvent.click(screen.getByRole('button', { name: 'Check the job' }));
+    await screen.findByText(/^Feasible/);
+    fireEvent.click(screen.getByRole('button', { name: 'Make the schedule' }));
+    await waitFor(() => expect(server.solves).toBe(1));
+    const made = server.edits.length;
+
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1200));
+    });
+    expect(server.edits).toHaveLength(made);
+  }, 15_000);
 
   it('opens on the last saved job, and New job starts again from nothing', async () => {
     await renderSchedule();

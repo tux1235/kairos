@@ -44,12 +44,14 @@ import {
   SessionTimetable,
   Text,
   WithdrawFeedSheet,
+  EmailRosterSheet,
   coverSentence,
   spacing,
   useColour,
 } from '@kairos/ui';
 import type { SoftConstraintType } from '@kairos/contracts';
 import { useAuth } from '../../../src/auth/session';
+import { useRosterEmail } from '../../../src/roster-email-sheet';
 import { useSettings } from '../../../src/calendar-settings';
 import {
   SOLVER_BUDGET_SECONDS,
@@ -129,6 +131,10 @@ export default function ScheduleJobScreen() {
   // Follow the job until it ends. A read that fails is tried again on the next beat: the job
   // is on the server, and nothing here is lost by waiting for it.
   const jobId = run?.jobId;
+  // #580: the live feed emailed to a group's roster.
+  const rosterEmail = useRosterEmail(
+    jobId === undefined ? null : { jobId, kind: 'published_feed' },
+  );
   const solve = run?.solve;
   useEffect(() => {
     if (jobId === undefined) return;
@@ -354,6 +360,7 @@ export default function ScheduleJobScreen() {
               }
             : undefined
         }
+        onEmail={live === null ? undefined : rosterEmail.start}
         onWithdraw={() => {
           setSheetError(null);
           setWithdrawing(true);
@@ -380,6 +387,12 @@ export default function ScheduleJobScreen() {
             error={sheetError}
             onPublish={() => void publish()}
             onDismiss={() => setPublishing(false)}
+            bottomInset={insets.bottom}
+            topInset={insets.top}
+          />
+          <EmailRosterSheet
+            {...rosterEmail.sheet}
+            title="Email the feed"
             bottomInset={insets.bottom}
             topInset={insets.top}
           />

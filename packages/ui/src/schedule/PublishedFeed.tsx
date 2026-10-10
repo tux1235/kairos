@@ -25,6 +25,8 @@ export interface PublishedFeedProps {
   onCopy: () => void;
   /** Absent where the platform has no share sheet (a desktop browser). */
   onShare?: () => void;
+  /** Email a group's roster the feed (#580). Absent where it can't be. */
+  onEmail?: () => void;
   onWithdraw: () => void;
   /**
    * The sentence before Withdraw. By default it says making the job again keeps this feed;
@@ -58,6 +60,7 @@ export function PublishedFeed({
   copied,
   onCopy,
   onShare,
+  onEmail,
   onWithdraw,
   note = 'Changing the job and making it again keeps this link. Subscribers get the new schedule once you publish it.',
 }: PublishedFeedProps) {
@@ -82,6 +85,9 @@ export function PublishedFeed({
             <Button label={copied ? 'Link copied' : 'Copy link'} variant="quiet" onPress={onCopy} />
             {onShare === undefined ? null : (
               <Button label="Share" variant="quiet" leading="export" onPress={onShare} />
+            )}
+            {onEmail === undefined ? null : (
+              <Button label="Email a group" variant="quiet" onPress={onEmail} />
             )}
           </View>
         </>

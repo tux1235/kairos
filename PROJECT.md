@@ -188,7 +188,7 @@ Tasks tab is unseen on a device.
    found all-day events taking whole days (fixed), the editor's Cancel and Save under a tall
    status bar (#551, fixed: a tall sheet now stops short of it) and a sentence not read again in the next new event (#552, fixed). **#561 fixed** (owner, 2026-10-09): on iOS the editor drew no day (a slim reading's `flexBasis: 'auto'` over `flex: 1` is a zero basis on native); it is drawn now, with a chevron, as it opens the date wheel. Check it on the next builds. **#563 fixed** (owner, web): the day views carry the pager's arrows where the pointer is a mouse and the window is 600 wide or more, and Month's controls sit beside its name where they fit. **#565, #567 done** (owner): Day and 3 days open on today from a board that shows it. #549 asks Dev C about core's travel
    rule across days.
-4. **The device pass is done** (see #507 above). **Every finding from the pass is fixed** (#585–#593, #595, #601; 2026-10-10). **Next: new iOS and Android builds** (native: `expo-splash-screen` and the EditText theme plugin are new), and a device pass of all of it on both phones, which closes #507. #594: its web sync is P8+ (owner), and its Google sign-in waits on the owner adding the Supabase redirect URL. Feature ideas: #596 (P8+) and #609 (a tutorial per tab, P6's onboarding).
+4. **The device pass is done** (see #507 above). **Every finding from the pass is fixed** (#585–#593, #595, #601; 2026-10-10). **The remaining P5 client features are built too** (#489, #581, #583, #383, #580; 2026-10-10). **Next: new iOS and Android builds** (native: `expo-splash-screen`, the EditText theme plugin and push registration are new; Android push needs the owner's Firebase setup first), and a device pass of all of it on both phones, which closes #507. #594: its web sync is P8+ (owner), and its Google sign-in waits on the owner adding the Supabase redirect URL. Feature ideas: #596 (P8+) and #609 (a tutorial per tab, P6's onboarding).
    #365 on a phone passed except #593. **Unchecked:** Android at 200% Text Size, the Schedule
    tab on Android.
 
@@ -211,8 +211,10 @@ Tasks tab is unseen on a device.
    `POST /v1/email/unsubscribe/{token}` (one-click) and Resend's webhook at
    `/v1/webhooks/email`. **Left, the owner's:** apply `0023`; verify a sending domain in Resend
    (SPF, DKIM); set `RESEND_API_KEY`, `KAIROS_EMAIL_FROM`, `RESEND_WEBHOOK_SECRET` on the API
-   (`infra/README.md`); then #459's manual check. Dev A: the invite control and the
-   `/unsubscribe/{token}` page (the email's visible link opens it), #580. **#460, telling
+   (`infra/README.md`); then #459's manual check. **#580 is built** (Dev A, 2026-10-10, shaped with the owner):
+   `Email a group` on the link (Check) and on a live feed, a group chosen or made from pasted lines
+   or a CSV, ticks, and each email's outcome on its person's row; the `web` service serves
+   `/unsubscribe/{token}`, which confirms before it calls the API. **#460, telling
    subscribers about version n+1: built** (`0024`, ADR-031). A subscriber is an address the
    feed was emailed to (email) or a Kairos user whose calendar subscribes to it (Expo push); a
    30 s sweep in the API claims each new version once and records every email and push

@@ -4,7 +4,8 @@
 //
 // A static export writes one HTML file per route, so a dynamic route is one file with its
 // brackets in the name: `availability/[token].html`. Every link's own path is rewritten to
-// that file, and the page reads its token from the address once it runs. Anything else is
+// that file (and an email's unsubscribe path to `unsubscribe/[token].html`), and the page reads
+// its token from the address once it runs. Anything else is
 // served as exported — `/settings` from `settings.html` or `settings/index.html` — and an
 // unknown path gets the export's own not-found page with a 404.
 //
@@ -58,12 +59,16 @@ function load(dir) {
 }
 load(root);
 
-const LINK_PAGE = 'availability/[token].html';
-const LINK_PATH = /^\/availability\/[^/]+\/?$/;
+/** The pages reached by a token in their path: an availability link, and an email's unsubscribe. */
+const TOKEN_PAGES = [
+  { page: 'availability/[token].html', path: /^\/availability\/[^/]+\/?$/ },
+  { page: 'unsubscribe/[token].html', path: /^\/unsubscribe\/[^/]+\/?$/ },
+];
 
 /** The exported file a request path names, or `undefined`. */
 function resolve(pathname) {
-  if (LINK_PATH.test(pathname)) return LINK_PAGE;
+  const tokenPage = TOKEN_PAGES.find((it) => it.path.test(pathname));
+  if (tokenPage !== undefined) return tokenPage.page;
   const clean = pathname.replace(/^\/+|\/+$/g, '');
   // An exported file's own name may hold brackets or a group's parentheses; a request may not,
   // so a link page is reached only through the rewrite and a group only through its URL.
@@ -106,7 +111,7 @@ const server = http.createServer((request, response) => {
     'X-Content-Type-Options': 'nosniff',
     Vary: 'Accept-Encoding',
   };
-  if (key === LINK_PAGE) headers['X-Robots-Tag'] = 'noindex, nofollow';
+  if (TOKEN_PAGES.some((it) => it.page === key)) headers['X-Robots-Tag'] = 'noindex, nofollow';
   const gzip = /\bgzip\b/.test(request.headers['accept-encoding'] ?? '');
   if (gzip) headers['Content-Encoding'] = 'gzip';
   const body = gzip ? file.gzip : file.raw;
