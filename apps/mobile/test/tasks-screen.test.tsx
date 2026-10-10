@@ -181,7 +181,7 @@ describe('task groups (#537, ADR-028)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'New task' }));
     fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Lab report' } });
     fireEvent.click(screen.getByRole('button', { name: 'Group, None' }));
-    const field = screen.getByLabelText('New group');
+    const field = screen.getByLabelText('Make a group');
     fireEvent.change(field, { target: { value: ' Work ' } });
     fireEvent.blur(field);
     expect(screen.getByRole('radio', { name: 'Group, Work' })).toBeTruthy();
@@ -203,12 +203,69 @@ describe('task groups (#537, ADR-028)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'New task' }));
     fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Lab report' } });
     fireEvent.click(screen.getByRole('button', { name: 'Group, None' }));
-    const field = screen.getByLabelText('New group');
+    const field = screen.getByLabelText('Make a group');
     fireEvent.change(field, { target: { value: 'Work' } });
     fireEvent.blur(field);
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
 
     expect(await stored<unknown[]>(GROUPS_KEY)).toEqual([]);
+  });
+
+  // #591: the owner found making a group easily lost. A typed name is made with `Make`, and kept
+  // when Save is pressed straight from the field, before it was ever left.
+  it('makes a typed group with Make', async () => {
+    renderScreen(<TasksScreen />);
+    await screen.findByText('Nothing to do yet.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'New task' }));
+    fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Lab report' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Group, None' }));
+    fireEvent.change(screen.getByLabelText('Make a group'), { target: { value: 'Work' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Make' }));
+
+    expect(screen.getByRole('radio', { name: 'Group, Work' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+  });
+
+  it('keeps a typed group when Save is pressed straight from the field', async () => {
+    renderScreen(<TasksScreen />);
+    await screen.findByText('Nothing to do yet.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'New task' }));
+    fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Lab report' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Group, None' }));
+    fireEvent.change(screen.getByLabelText('Make a group'), { target: { value: 'Work' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('button', { name: 'Edit group Work' })).toBeTruthy();
+    expect(await stored<unknown[]>(GROUPS_KEY)).toMatchObject([{ name: 'Work' }]);
+  });
+
+  it('makes a group from the Tasks tab, with nothing in it yet', async () => {
+    renderScreen(<TasksScreen />);
+    await screen.findByText('Nothing to do yet.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'New group' }));
+    const make = () => screen.getByRole('button', { name: 'Make' });
+    expect(make().getAttribute('aria-disabled')).toBe('true');
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: ' Exams ' } });
+    fireEvent.click(make());
+
+    expect(await screen.findByRole('button', { name: 'Edit group Exams' })).toBeTruthy();
+    expect(await stored<unknown[]>(GROUPS_KEY)).toMatchObject([{ name: 'Exams', position: 0 }]);
+  });
+
+  it('makes no second group with a name one already has', async () => {
+    await seedGroups([work]);
+    renderScreen(<TasksScreen />);
+    await screen.findByRole('button', { name: 'Edit group Work' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'New group' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'work' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Make' }));
+
+    expect(await stored<unknown[]>(GROUPS_KEY)).toHaveLength(1);
   });
 
   it('keeps a group with nothing open, saying so', async () => {

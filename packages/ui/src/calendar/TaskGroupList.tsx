@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
+import { Button } from '../components/Button';
 import { ChoiceMark } from '../components/ChoiceMark';
 import { Text } from '../components/Text';
 import { TextField } from '../components/TextField';
@@ -18,6 +19,11 @@ export interface TaskGroupListProps {
   /** A group typed here that is made when the task is saved. */
   newGroup: string | null;
   onChange: (choice: { id: string } | { name: string } | null) => void;
+  /**
+   * What is typed in the new group's field and not yet made, as it is typed: the sheet makes it on
+   * Save, so a name is never lost to a Save pressed before the field was left (#591).
+   */
+  onTyped?: (text: string) => void;
 }
 
 /**
@@ -30,8 +36,19 @@ export interface TaskGroupListProps {
  * **A typed group is chosen at once and made only when the task is saved**, so it is drawn as a
  * row like the others, chosen, at the end. A name a group already has picks that group instead
  * (`setTaskGroup`), so a second `Work` is never made by typing.
+ *
+ * **A typed name is made by `Make`** beside the field, or by leaving it, or by the sheet's Save
+ * (owner, 2026-10-10, #591): before, it was made only when the field was left, and a Save pressed
+ * straight from it lost the name.
  */
-export function TaskGroupList({ label, groups, groupId, newGroup, onChange }: TaskGroupListProps) {
+export function TaskGroupList({
+  label,
+  groups,
+  groupId,
+  newGroup,
+  onChange,
+  onTyped,
+}: TaskGroupListProps) {
   const colour = useColour();
   const [typed, setTyped] = useState('');
   const none = groupId === null && newGroup === null;
@@ -47,21 +64,28 @@ export function TaskGroupList({ label, groups, groupId, newGroup, onChange }: Ta
       : [{ key: 'new', name: newGroup, chosen: true, choose: () => undefined }]),
   ];
 
+  const type = (text: string) => {
+    setTyped(text);
+    onTyped?.(text);
+  };
   const add = () => {
     const name = typed.trim();
-    setTyped('');
+    type('');
     if (name !== '') onChange({ name });
   };
 
   return (
     <>
-      <TextField
-        label="New group"
-        value={typed}
-        onChange={setTyped}
-        onCommit={add}
-        placeholder="Make a group"
-      />
+      <View style={styles.make}>
+        <TextField
+          label="Make a group"
+          value={typed}
+          onChange={type}
+          onCommit={add}
+          placeholder="Make a group"
+        />
+        <Button label="Make" variant="quiet" disabled={typed.trim() === ''} onPress={add} />
+      </View>
       <View accessibilityRole="radiogroup" style={[styles.group, { borderColor: colour.border }]}>
         <Pressable
           accessibilityRole="radio"
@@ -115,6 +139,8 @@ export function TaskGroupList({ label, groups, groupId, newGroup, onChange }: Ta
 }
 
 const styles = StyleSheet.create({
+  // The field takes the row, and `Make` sits at its end, level with it.
+  make: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   // `TagList`'s group: hairline rows straight on the paper, a rule above and below the set.
   group: {
     borderTopWidth: 1,

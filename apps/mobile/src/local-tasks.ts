@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { randomUUID } from 'expo-crypto';
-import { nextGroupPosition } from '@kairos/ui';
+import { groupNamed, nextGroupPosition } from '@kairos/ui';
 import type { NamedTaskGroup, TaskDraft } from '@kairos/ui';
 import { useNotices } from './notices';
 import type { StoredTask, TaskStore } from './task-store';
@@ -157,6 +157,20 @@ export function makeDraftGroup(
   return { draft: placed, made };
 }
 
+/**
+ * A group made on its own, from the Tasks tab (#591): last of `groups`. Nothing for an empty name,
+ * or one a group already has, which typing it in a task's Group list would pick instead.
+ */
+export function makeGroup(
+  name: string,
+  groups: readonly NamedTaskGroup[],
+  newId: () => string,
+): NamedTaskGroup | null {
+  const trimmed = name.trim();
+  if (trimmed === '' || groupNamed(groups, trimmed) !== undefined) return null;
+  return { id: newId(), name: trimmed, position: nextGroupPosition(groups) };
+}
+
 /** The tasks once `groupId` is deleted: in no group, and otherwise as they were (ADR-028). */
 export function releaseGroup(tasks: readonly StoredTask[], groupId: string): StoredTask[] {
   return tasks.map((task) => (task.groupId === groupId ? withGroup(task, undefined) : task));
@@ -265,6 +279,14 @@ export function useLocalTasks(): TaskStore {
     [commit],
   );
 
+  const addGroup = useCallback(
+    (name: string) => {
+      const made = makeGroup(name, groupsNow.current, randomUUID);
+      if (made !== null) commitGroups((current) => [...current, made]);
+    },
+    [commitGroups],
+  );
+
   const renameGroup = useCallback(
     (id: string, name: string) =>
       commitGroups((current) =>
@@ -289,6 +311,7 @@ export function useLocalTasks(): TaskStore {
     put,
     setDone,
     remove,
+    addGroup,
     renameGroup,
     removeGroup,
   };

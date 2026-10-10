@@ -62,6 +62,11 @@ export interface TaskStore {
   /** Tick a task done, or open it again. */
   setDone: (id: string, done: boolean) => void;
   remove: (id: string) => void;
+  /**
+   * Make a group with nothing in it yet, from the Tasks tab (#591). A name a group already has
+   * makes nothing.
+   */
+  addGroup: (name: string) => void;
   /** Rename a group. The name is trimmed and not empty: the sheet holds Save back until it is. */
   renameGroup: (id: string, name: string) => void;
   /** Delete a group. Its tasks stay, in no group (ADR-028). */

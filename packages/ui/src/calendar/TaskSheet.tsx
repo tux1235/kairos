@@ -32,7 +32,11 @@ export interface TaskSheetProps {
   /** The task being edited, or `null` for no sheet. */
   draft: TaskDraft | null;
   onChange: (draft: TaskDraft) => void;
-  onSave: () => void;
+  /**
+   * Save, with the draft to save: `draft` as it stands, or with a group typed and not yet made
+   * put in it (#591).
+   */
+  onSave: (draft: TaskDraft) => void;
   onDismiss: () => void;
   /** Offered only for a task that exists. */
   onDelete?: () => void;
@@ -86,6 +90,8 @@ export function TaskSheet({
 }: TaskSheetProps) {
   const [showing, setShowing] = useState<Plane | null>(null);
   const [choosingGroup, setChoosingGroup] = useState(false);
+  // A group's name typed in the Group list and not yet made: Save makes it (#591).
+  const [typedGroup, setTypedGroup] = useState('');
   const clock = useMemo(() => clockFormat(locale, timeZone), [locale, timeZone]);
   const dayLabel = useMemo(
     () =>
@@ -106,6 +112,7 @@ export function TaskSheet({
   const dismiss = () => {
     close();
     setChoosingGroup(false);
+    setTypedGroup('');
     onDismiss();
   };
   // A group the store no longer has reads as none, as the Tasks tab files it (`groupTasks`).
@@ -157,7 +164,12 @@ export function TaskSheet({
             onPress={() => {
               close();
               setChoosingGroup(false);
-              onSave();
+              setTypedGroup('');
+              onSave(
+                typedGroup.trim() === ''
+                  ? draft
+                  : setTaskGroup(draft, { name: typedGroup }, groups ?? []),
+              );
             }}
           />
         </>
@@ -190,6 +202,7 @@ export function TaskSheet({
                 groupId={group?.id ?? null}
                 newGroup={draft.newGroup ?? null}
                 onChange={(choice) => onChange(setTaskGroup(draft, choice, groups))}
+                onTyped={setTypedGroup}
               />
             </View>
           ) : null}

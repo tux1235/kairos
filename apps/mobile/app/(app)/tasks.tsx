@@ -13,6 +13,7 @@ import {
   spacing,
   taskDayKey,
   taskDueLabel,
+  NewTaskGroupSheet,
   TaskGroupSheet,
   TaskRow,
   Text,
@@ -57,6 +58,7 @@ export default function TasksScreen() {
   const [showDone, setShowDone] = useState(false);
   const [clearingDone, setClearingDone] = useState(false);
   const [editingGroup, setEditingGroup] = useState<string | null>(null);
+  const [makingGroup, setMakingGroup] = useState(false);
   const { say } = useNotices();
   const insets = useSafeAreaInsets();
 
@@ -121,13 +123,24 @@ export default function TasksScreen() {
       title="Tasks"
       kicker={store.ready && open > 0 ? `${open} open` : undefined}
       action={
-        <Button
-          label="New task"
-          icon="plus"
-          large
-          disabled={!store.ready}
-          onPress={() => editor.open()}
-        />
+        <>
+          {/* A group made on its own, before any task is in it (owner, 2026-10-10, #591). */}
+          <Button
+            label="Group"
+            leading="plus"
+            variant="quiet"
+            accessibilityLabel="New group"
+            disabled={!store.ready}
+            onPress={() => setMakingGroup(true)}
+          />
+          <Button
+            label="New task"
+            icon="plus"
+            large
+            disabled={!store.ready}
+            onPress={() => editor.open()}
+          />
+        </>
       }
       sheets={
         <>
@@ -142,6 +155,13 @@ export default function TasksScreen() {
               setClearingDone(false);
               say(count === 1 ? 'Deleted 1 done task.' : `Deleted ${count} done tasks.`);
             }}
+            bottomInset={insets.bottom}
+            topInset={insets.top}
+          />
+          <NewTaskGroupSheet
+            visible={makingGroup}
+            onMake={(name) => store.addGroup(name)}
+            onDismiss={() => setMakingGroup(false)}
             bottomInset={insets.bottom}
             topInset={insets.top}
           />
@@ -170,7 +190,7 @@ export default function TasksScreen() {
         </>
       }
     >
-      {!store.ready ? null : store.tasks.length === 0 ? (
+      {!store.ready ? null : store.tasks.length === 0 && store.groups.length === 0 ? (
         <View style={styles.empty}>
           <Text variant="body" tone="muted">
             Nothing to do yet.
