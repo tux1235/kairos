@@ -224,8 +224,10 @@ Tasks tab is unseen on a device.
    through accept/tentativelyAccept/decline, with a new time on Maybe or Decline only. Google's
    API has no counter-proposal and iCloud replies aren't sent yet: both are written to
    `participant.reply_error`, as is any refusal (NFR-9). **Deploy order: apply `0025` before
-   the API**, whose sync reads its columns. Dev A: reply controls, `reply_error` on the device
-   and the radar's invitee fixes (#583). Dev B agreed
+   the API**, whose sync reads its columns. **#583 is built** (Dev A, 2026-10-10, shaped with the owner): a Your reply strip
+   under When (Accept · Maybe · Decline, sent when pressed), Propose a new time from the free
+   times on Outlook only, `reply_error` as the sheet's notice, and the radar's Decline and Propose
+   fixes. Replies go to the whole series. Dev B agreed
    #466's split and signed #463's `1.3.0` (2026-10-06).
 
 **Scheduling (Dev C)**

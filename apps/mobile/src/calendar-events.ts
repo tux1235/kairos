@@ -43,6 +43,7 @@ import {
   readCalendars,
   readSyncedEvents,
   removeSyncedEvent,
+  replySyncedInvitation,
   saveSyncedEvent,
   updateSyncedCalendar,
 } from './sync/event-store';
@@ -506,6 +507,40 @@ export function useCalendarEvents(): CalendarStore {
 
   const find = useCallback((id: string) => events?.find((event) => event.id === id), [events]);
 
+  const reply = useCallback<CalendarStore['reply']>(
+    (eventId, email, rsvp, proposal) => {
+      const address = email.toLowerCase();
+      // Optimistic, like a save: the sheet shows the answer at once, and the read that follows
+      // the write produces the same row.
+      setEvents(
+        (current) =>
+          current?.map((event) =>
+            event.id !== eventId
+              ? event
+              : {
+                  ...event,
+                  invitees: event.invitees?.map((it) =>
+                    it.email !== address
+                      ? it
+                      : {
+                          email: it.email,
+                          rsvp,
+                          ...(proposal === undefined ? {} : { proposed: proposal }),
+                        },
+                  ),
+                },
+          ) ?? current,
+      );
+      const write = (): Promise<boolean> =>
+        replySyncedInvitation(powerSync(), eventId, address, rsvp, proposal).then(
+          () => true,
+          () => false,
+        );
+      void write().then((ok) => (ok ? clear('events') : report('events', write)));
+    },
+    [report, clear],
+  );
+
   // Until it is known whether a signed-out device holds an account's calendar, nothing is drawn:
   // drawing the local store first would flash a different calendar before the real one arrives.
   if (deciding) {
@@ -522,6 +557,7 @@ export function useCalendarEvents(): CalendarStore {
       remove,
       clear: clearAll,
       find,
+      reply,
     };
   }
   if (!synced) return local;
@@ -540,5 +576,6 @@ export function useCalendarEvents(): CalendarStore {
     remove,
     clear: clearAll,
     find,
+    reply,
   };
 }

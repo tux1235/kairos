@@ -4,7 +4,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { EventEditor, SearchView, inviteesIn, searchEvents, tagsIn } from '@kairos/ui';
 import type { EventDraft, OccurrenceScope, SearchableEvent } from '@kairos/ui';
 import { useAccounts } from '../../src/accounts';
-import { canInvite } from '../../src/calendar-accounts';
+import { canInvite, invitationFor } from '../../src/calendar-accounts';
 import { clashesWith } from '../../src/conflicts';
 import { useHomeTimeZone } from '../../src/home-time-zone';
 import {
@@ -71,6 +71,16 @@ export default function SearchScreen() {
   // #327: a calendar Kairos may only read opens its events as a record. Only one it knows to be
   // read-only: an event whose calendar has not replicated yet stays editable, as before.
   const readOnly = store.calendars.find((it) => it.id === draft?.calendarId)?.writable === false;
+  // See the board: Your reply, on an invitation this account can answer (#583).
+  const storedEvent = draft?.id == null ? undefined : store.find(draft.id);
+  const invitation =
+    storedEvent === undefined
+      ? null
+      : invitationFor(
+          store.calendars.find((it) => it.id === storedEvent.calendarId),
+          accounts.accounts,
+          storedEvent,
+        );
   // See the board: the draft as it opened, and the event's tasks beside it until Save (#467).
   const [openedDraft, setOpenedDraft] = useState<EventDraft | null>(null);
   const eventTasks = useEventTaskEditor();
@@ -165,6 +175,12 @@ export default function SearchScreen() {
         )}
         knownInvitees={knownInvitees}
         clashes={clashes}
+        reply={invitation ?? undefined}
+        onReply={(answer, proposal) => {
+          if (draft?.id != null && invitation !== null) {
+            store.reply(draft.id, invitation.email, answer, proposal);
+          }
+        }}
         tasks={eventTasks.tasks}
         onTasksChange={eventTasks.onTasksChange}
         keptTasks={eventTasks.keptTasks}

@@ -9,7 +9,7 @@
 import { createContext, useContext } from 'react';
 import type { ReactNode } from 'react';
 import { compareOverlays } from '@kairos/ui';
-import type { EventDraft, GridEvent, Invitee, OverlayToggle } from '@kairos/ui';
+import type { EventDraft, GridEvent, Invitee, OverlayToggle, Rsvp } from '@kairos/ui';
 import { useCalendarEvents } from './calendar-events';
 
 /**
@@ -232,6 +232,16 @@ export interface CalendarStore {
   /** Delete every event. Settings asks first (`ClearCalendarSheet`); this does not. */
   clear: () => void;
   find: (id: string) => StoredEvent | undefined;
+  /**
+   * Answer an invitation as `email`, this account's address on it (#583): accept, maybe or
+   * decline, with a new time where the provider takes one. The whole series, for now.
+   */
+  reply: (
+    eventId: string,
+    email: string,
+    rsvp: Exclude<Rsvp, 'needs_action'>,
+    proposal?: { startMs: number; endMs: number },
+  ) => void;
 }
 
 const CalendarStoreContext = createContext<CalendarStore | null>(null);

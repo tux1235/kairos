@@ -160,6 +160,8 @@ export function noticeStoredCalendar(
     writable: (event) =>
       calendar.calendars.find((it) => it.id === event.calendarId)?.writable !== false,
     ownAddresses: [],
+    // A notification says what's wrong; answering is done on the board.
+    invitation: () => null,
     travelMinutes,
     timeZone,
     nowMs,

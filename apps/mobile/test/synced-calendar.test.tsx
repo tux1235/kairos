@@ -402,6 +402,104 @@ describe('the calendar a signed-in device reads', () => {
     });
   });
 
+  describe('replying to an invitation (#583, #486)', () => {
+    /** Ana's meeting, which this account is invited to. */
+    async function seedInvitation(mine = "'needs_action', NULL, NULL, NULL"): Promise<void> {
+      await seedCalendar();
+      await database.execute(
+        'INSERT INTO event (id, calendar_id, title, start_utc, end_utc, tz) VALUES (?,?,?,?,?,?)',
+        ['e1', USER.id, 'Review', '2026-09-11T09:00:00Z', '2026-09-11T10:00:00Z', ZONE],
+      );
+      await database.execute(
+        "INSERT INTO participant (id, event_id, email, role, rsvp_status) VALUES ('p0','e1','ana@example.com','organiser','accepted')",
+      );
+      await database.execute(
+        `INSERT INTO participant (id, event_id, email, role, rsvp_status, proposed_start_utc, proposed_end_utc, reply_error)
+           VALUES ('p1','e1','dev@kairos.test','required',${mine})`,
+      );
+    }
+
+    async function mineRow() {
+      return database.get<{
+        rsvp_status: string;
+        proposed_start_utc: string | null;
+        proposed_end_utc: string | null;
+        reply_error: string | null;
+      }>(
+        "SELECT rsvp_status, proposed_start_utc, proposed_end_utc, reply_error FROM participant WHERE id = 'p1'",
+      );
+    }
+
+    it('reads why the last reply did not go, and the time it proposed', async () => {
+      await seedInvitation(
+        "'tentative', '2026-09-11T13:00:00Z', '2026-09-11T14:00:00Z', 'Google has no way to propose a new time, so your reply was sent without it.'",
+      );
+      await mount();
+
+      expect(store.find('e1')?.invitees).toEqual([
+        {
+          email: 'dev@kairos.test',
+          rsvp: 'tentative',
+          proposed: {
+            startMs: Date.UTC(2026, 8, 11, 13, 0),
+            endMs: Date.UTC(2026, 8, 11, 14, 0),
+          },
+          error: 'Google has no way to propose a new time, so your reply was sent without it.',
+        },
+      ]);
+    });
+
+    it('writes the answer to this account’s own row, and clears the last error', async () => {
+      await seedInvitation("'needs_action', NULL, NULL, 'Outlook refused the reply.'");
+      await mount();
+
+      await act(async () => store.reply('e1', 'DEV@kairos.test', 'declined'));
+      await settle();
+
+      expect(await mineRow()).toEqual({
+        rsvp_status: 'declined',
+        proposed_start_utc: null,
+        proposed_end_utc: null,
+        reply_error: null,
+      });
+      // The organiser's row is nobody's to answer.
+      expect(
+        (
+          await database.get<{ rsvp_status: string }>(
+            "SELECT rsvp_status FROM participant WHERE id = 'p0'",
+          )
+        ).rsvp_status,
+      ).toBe('accepted');
+      expect(store.find('e1')?.invitees).toEqual([{ email: 'dev@kairos.test', rsvp: 'declined' }]);
+    });
+
+    it('writes a proposed time with the answer, and a later answer without one clears it', async () => {
+      await seedInvitation();
+      await mount();
+      const proposal = {
+        startMs: Date.UTC(2026, 8, 11, 13, 0),
+        endMs: Date.UTC(2026, 8, 11, 14, 0),
+      };
+
+      await act(async () => store.reply('e1', 'dev@kairos.test', 'tentative', proposal));
+      await settle();
+      expect(await mineRow()).toMatchObject({
+        rsvp_status: 'tentative',
+        proposed_start_utc: '2026-09-11T13:00:00.000Z',
+        proposed_end_utc: '2026-09-11T14:00:00.000Z',
+      });
+      expect(store.find('e1')?.invitees?.[0]?.proposed).toEqual(proposal);
+
+      await act(async () => store.reply('e1', 'dev@kairos.test', 'accepted'));
+      await settle();
+      expect(await mineRow()).toMatchObject({
+        rsvp_status: 'accepted',
+        proposed_start_utc: null,
+        proposed_end_utc: null,
+      });
+    });
+  });
+
   it('writes a new event into the database rather than into the blob', async () => {
     await seedCalendar();
     await mount();
