@@ -831,7 +831,9 @@ outranks every Try-to rule.
 
 **PublishSheet**, **PublishedFeed**, **WithdrawFeedSheet**. The feed's address as a value, Copy
 as a quiet button, and Withdraw as a `danger` outline at the foot after a sentence saying what
-withdrawing does.
+withdrawing does. Pressing the address opens the share sheet, or copies it where there is none,
+with the `surfaceMuted` press fill a list row has. It is shared as text, so the iPhone never offers
+to subscribe the coordinator's own phone (#593).
 
 **The Published list** (`app/(app)/schedule/published.tsx`, #542). A quiet `Published` pill in the
 Schedule tab's masthead opens it. It is pushed over the tab, as the result is. Each live feed

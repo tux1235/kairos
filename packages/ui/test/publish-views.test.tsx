@@ -108,6 +108,22 @@ describe('PublishedFeed', () => {
     expect(screen.queryByRole('button', { name: 'Share' })).toBeNull();
   });
 
+  it('shares the link when it is pressed, and copies it where there is no share sheet (#593)', () => {
+    const props = renderFeed();
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Feed link, https://api.example/v1/feeds/tok.ics' }),
+    );
+    expect(props.onShare).toHaveBeenCalled();
+    expect(props.onCopy).not.toHaveBeenCalled();
+    cleanup();
+
+    const desktop = renderFeed({ onShare: undefined });
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Feed link, https://api.example/v1/feeds/tok.ics' }),
+    );
+    expect(desktop.onCopy).toHaveBeenCalled();
+  });
+
   it('lists no versions while there is only one', () => {
     renderFeed({ versions: ROWS.slice(1) });
     expect(screen.queryByText('Versions')).toBeNull();
