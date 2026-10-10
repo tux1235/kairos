@@ -273,14 +273,18 @@ describe('the task sheet', () => {
     expect(onSave).toHaveBeenCalled();
   });
 
-  it('offers the date and the Time switch once Due is on, and opens the date wheel', () => {
+  it('offers the date and the Time switch once Due is on, with no wheel over them (#590)', () => {
     const { current } = sheet({ ...newTaskDraft(), title: 'Lab report' });
 
     expect(screen.queryByText('Time')).toBeNull();
     fireEvent.click(screen.getByRole('switch', { name: 'Due' }));
 
+    // The docked date wheel covered the Time switch on a phone, so nobody found the time.
     expect(current().allDay).toBe(true);
     expect(screen.getByRole('switch', { name: 'Time' })).toBeTruthy();
+    expect(screen.queryAllByRole('button', { name: /^Due date day/ })).toHaveLength(0);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Due date, / }));
     expect(screen.getAllByRole('button', { name: /^Due date day/ }).length).toBeGreaterThan(0);
   });
 

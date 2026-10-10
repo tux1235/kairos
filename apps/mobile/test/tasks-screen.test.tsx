@@ -51,8 +51,9 @@ describe('the Tasks tab', () => {
     // Awaited: under a loaded run the sheet can mount a tick after the press.
     fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Lab report' } });
     fireEvent.click(screen.getByRole('switch', { name: 'Due' }));
-    // The date wheel opens on today; tomorrow is the next row down. Matched loosely: the wheel's
-    // digits are the machine's locale's (`4`, `04`, `4.`).
+    // Due sets today and opens nothing (#590); the Date row opens the wheel, and tomorrow is the
+    // next row down. Matched loosely: the wheel's digits are the machine's locale's (`4`, `04`, `4.`).
+    fireEvent.click(screen.getByRole('button', { name: /^Due date, / }));
     fireEvent.click(screen.getByRole('button', { name: /^Due date day, 0?4\.?$/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 

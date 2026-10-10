@@ -54,8 +54,10 @@ export interface TaskSheetProps {
  * **The rows are the editor's own**, because a task's due is a date and maybe a time, which the
  * event editor already sets: a `Due` switch, and once it is on, the date as a `Disclosure` over
  * the docked date wheel and a `Time` switch. Left off, the task is due that date, all day; turned
- * on, it is due at a time, set on the docked time wheel. Turning either switch on opens its
- * wheel, since the switch was the question "when?" and the wheel is the answer.
+ * on, it is due at a time, set on the docked time wheel. Turning Time on opens its wheel, since
+ * the switch was the question "at what time?" and the wheel is the answer. Turning Due on opens
+ * nothing (#590): it sets today, and the date wheel docked over the Time switch, so nobody found
+ * the time. The Date row opens the date wheel.
  *
  * Save stays the one loaded member and is held back until there is a title: a task with no words
  * is nothing to tick off, and the server refuses an empty one. Delete is the ruled `danger`
@@ -213,7 +215,9 @@ export function TaskSheet({
               value={hasDue}
               onChange={(on) => {
                 onChange(setTaskDue(draft, on, timeZone, Date.now()));
-                setShowing(on ? 'day' : null);
+                // No wheel opens: docked, it covered the Time switch below, and nobody found
+                // that a task can be due at a time (#590). Today is set; Date opens the wheel.
+                setShowing(null);
               }}
             />
           </Field>
