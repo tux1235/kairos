@@ -25,7 +25,7 @@ const link = () => ({
   window: { start: '08:00', end: '20:00' },
   expires_at: later(),
 });
-const answer = { respondent_label: 'Ana', slots: 'AAAA' };
+const answer = { respondent_label: 'Ana', slots: 'AAAA', avoid: null };
 
 let fake: FakePostgrest | undefined;
 
@@ -102,7 +102,7 @@ describe.each(stores)('%s availability store (#457)', (_name, make) => {
     expect(respondent).toEqual(expect.any(String));
     expect(await signedOut.readResponse(token, respondent!)).toEqual(answer);
 
-    const changed = { respondent_label: 'Ana K.', slots: 'gAAA' };
+    const changed = { respondent_label: 'Ana K.', slots: 'gAAA', avoid: 'QAAA' };
     expect(await signedOut.updateResponse(token, respondent!, changed)).toBe(true);
     expect(await signedOut.readResponse(token, respondent!)).toEqual(changed);
     expect(await signedOut.updateResponse(token, 'nope', changed)).toBe(false);
@@ -110,7 +110,7 @@ describe.each(stores)('%s availability store (#457)', (_name, make) => {
 
     const listed = await owner.listResponses(job.id);
     expect(listed).toHaveLength(1);
-    expect(listed[0]).toMatchObject({ respondent_label: 'Ana K.', slots: 'gAAA' });
+    expect(listed[0]).toMatchObject({ respondent_label: 'Ana K.', slots: 'gAAA', avoid: 'QAAA' });
     expect(listed[0]).not.toHaveProperty('respondent_token');
   });
 

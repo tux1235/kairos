@@ -874,3 +874,43 @@ describe('draft, re-solvable schedule jobs (0021, #469)', () => {
     expect(sql.match(/security definer set search_path = public/g)).toHaveLength(3);
   });
 });
+
+describe('avoid-times on an availability answer (0022, #571)', () => {
+  const sql = read('0022_availability_avoid.sql')
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n')
+    .toLowerCase();
+
+  it('adds one nullable column and nothing else to the table', () => {
+    expect(sql).toMatch(/alter table availability_response\s+add column avoid text/);
+    expect(sql).not.toMatch(/avoid text not null/);
+    expect(sql).not.toMatch(/create policy|alter policy/);
+  });
+
+  it('keeps the respondent’s functions callable without `avoid`, by token only', () => {
+    for (const fn of ['submit_availability_response', 'update_availability_response']) {
+      const body = new RegExp(String.raw`create function ${fn}[\s\S]*?\$\$;`).exec(sql)![0];
+      expect(body).toMatch(/response_avoid text default null/);
+      expect(body).toMatch(/expires_at > now\(\)/);
+    }
+    const read = /create function availability_response_by_token[\s\S]*?\$\$;/.exec(sql)![0];
+    expect(read).toMatch(/respondent_token = respondent/);
+    expect(read).toMatch(/expires_at > now\(\)/);
+    expect(read).toMatch(/availability_response\.avoid/);
+    expect(sql).toMatch(
+      /grant execute on function submit_availability_response\(text, text, text, text\) to anon, authenticated/,
+    );
+    expect(sql).toMatch(
+      /grant execute on function update_availability_response\(text, text, text, text, text\)\s+to anon, authenticated/,
+    );
+    expect(sql).toMatch(
+      /grant execute on function availability_response_by_token\(text, text\) to anon, authenticated/,
+    );
+  });
+
+  it('pins the search path of every security definer function', () => {
+    expect(sql.match(/security definer/g)).toHaveLength(3);
+    expect(sql.match(/security definer set search_path = public/g)).toHaveLength(3);
+  });
+});

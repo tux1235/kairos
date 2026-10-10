@@ -1915,6 +1915,14 @@ components:
             The grid's bitmap: bit `i` is slot `i`, most significant bit first, padded to whole
             bytes, standard padded base64; 1 = busy. Exactly `ceil(floor((end − start) /
             slot_minutes) / 8)` bytes. Bits for slots outside the window are ignored.
+        avoid:
+          type: [string, 'null']
+          format: byte
+          description: |
+            #571: the slots the respondent would rather not have, on the same grid and in the
+            same encoding as `slots`; 1 = rather not. If present, exactly as long as `slots`
+            (400 otherwise). A slot set in both is busy: busy wins. Left out or `null`, nothing
+            is avoided.
 
     AvailabilityResponse:
       description: An answer, as the job's owner sees it. Never the respondent's token.
@@ -1925,6 +1933,12 @@ components:
         link_id: { type: string, format: uuid }
         respondent_label: { type: string }
         slots: { type: string, format: byte }
+        avoid:
+          type: [string, 'null']
+          format: byte
+          description: |
+            #571: the respondent's avoid-times, as on `AvailabilityAnswer`; `null` for none.
+            Always sent; out of `required` only so that adding it stays additive.
         expires_at: { type: string, format: date-time }
         created_at: { type: string, format: date-time }
         updated_at: { type: string, format: date-time }

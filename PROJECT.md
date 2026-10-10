@@ -43,7 +43,8 @@ comes ahead of phase work** in its stream — event identity (ADR-009) first.
 **Migrations.** Everything through **`0021` (#469, draft jobs) is applied live**
 (`0018` and `0019` by the owner on 2026-10-06, `0020` on 2026-10-08 with
 `sync-streams.yaml`'s `owned_task_group` deployed and the publication and grants checked, `0021`
-on 2026-10-09), and the API is redeployed with #469's `PATCH /v1/schedule-jobs/{id}` and
+on 2026-10-09). **`0022` (#571, avoid-times) is merged, not applied: the owner applies it,
+then redeploys the API** (its new parameters default to `null`, so either order works). The API is redeployed with #469's `PATCH /v1/schedule-jobs/{id}` and
 `POST …/{id}/solve` answering (401 without a token, 2026-10-09). A stream change that reads a new column goes **after** its migration. Without corepack:
 from `packages/db`, `npx tsc -p tsconfig.build.json`, then `node dist/migrate-cli.js
 status|apply` with `DATABASE_URL` set. **Contracts:** `solver.schema.json` is at `1.3.0` (#463). The solver service
@@ -159,7 +160,7 @@ Tasks tab is unseen on a device.
    the coordinator picks whose it is. Check and Make the schedule send everyone's busy time.
    Making a saved job again solves it in place, and a live feed keeps serving until the next
    publish. **Left: #469's manual check, in the next device pass** (owner, 2026-10-09: a 3-person
-   job, one person busy all Monday from a private window, then nothing on Monday for them). **#383 waits on #571** (owner, 2026-10-09: avoid-times come from people through the link, which needs an `avoid` bitmap on an answer; signed by all three 2026-10-09, Dev B to build). **#525 is done** (closed 2026-10-09, live check passed on the `web` service; `DESIGN.md` the link page). A quiet `Use Kairos?` line above the grid signs a visitor in on the link page itself, by a mailed code or by Google, shares on one confirm, and offers Stop sharing on return. It uses the Supabase client, not `AuthProvider`, which lands on Settings (`src/availability-sign-in.ts`).
+   job, one person busy all Monday from a private window, then nothing on Monday for them). **#383's contract is built** (#571: an answer's optional `avoid` bitmap, same grid as `slots`; live once the owner applies `0022`). **#525 is done** (closed 2026-10-09, live check passed on the `web` service; `DESIGN.md` the link page). A quiet `Use Kairos?` line above the grid signs a visitor in on the link page itself, by a mailed code or by Google, shares on one confirm, and offers Stop sharing on return. It uses the Supabase client, not `AuthProvider`, which lands on Settings (`src/availability-sign-in.ts`).
 2. **#365, publishing: done** (closed 2026-10-05; `DESIGN.md` "Publishing"). The live check
    passed end to end on Railway: Google moved the republished sessions without duplicates, and
    the withdrawn link answers 404. **#503 is merged** (Dev B): `GET /v1/published-schedules`
@@ -195,9 +196,10 @@ Tasks tab is unseen on a device.
    turning them into `Participant.busy` is core's `aggregateAvailability`, called by #469.
 2. **#537's `task_group` is live** (`0020`, ADR-028, applied by the owner 2026-10-08; the
    client shipped in #556). **#469's draft, re-solvable jobs are live** (`0021`, ADR-029,
-   applied 2026-10-09). **#571, avoid-times on an answer: signed by all three** (2026-10-09;
-   for #383): build the optional `avoid` bitmap, migration `0022` (the owner applies it) and the
-   API's validation.
+   applied 2026-10-09). **#571, avoid-times on an answer: built** (`0022`, signed by all three
+   2026-10-09): `AvailabilityAnswer.avoid` and `AvailabilityResponse.avoid`, checked with
+   `decodeSlotBitmap` like `slots`. **Left: the owner applies `0022` and redeploys the API**;
+   then #383 (Dev A) can read it.
 3. **#459** (invitation
    emails; picks the email provider), #460 (notifying subscribers; decide "subscriber") and
    **#486** (replying to an invitation; the radar's invitee fixes wait on it). Dev B agreed
@@ -317,7 +319,9 @@ and public `/v1/availability/{token}` routes (#457, ADR-025). `openapi.yaml`'s
 change, since it `$ref`s `SolveRequest` and `Solution`. Additive; each signed by all three
 (relayed by the owner: #457, #458, #503 on 2026-10-06; #463 by Dev A on 2026-10-04 and Dev B on
 2026-10-06). Migration **`0020_task_group.sql`** (#537, ADR-028), additive, no `openapi.yaml`
-change. Migration **`0021_schedule_job_draft.sql`** and `openapi.yaml` (#469, ADR-029):
+change. Migration **`0022_availability_avoid.sql`** and `openapi.yaml`'s optional `avoid` on
+`AvailabilityAnswer` and `AvailabilityResponse` (#571), signed by all three (relayed, 2026-10-09).
+Migration **`0021_schedule_job_draft.sql`** and `openapi.yaml` (#469, ADR-029):
 `?solve=false`, `PATCH /v1/schedule-jobs/{id}`, `POST …/{id}/solve`, the `draft` status and
 `ScheduleJob.revision` (always sent, listed as optional so the change stays additive). Signed by
 all three (relayed by the owner: #537 on

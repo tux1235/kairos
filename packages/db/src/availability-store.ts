@@ -49,6 +49,8 @@ export interface AvailabilityResponse {
   link_id: string;
   respondent_label: string;
   slots: string;
+  /** #571: the same grid, 1 = rather not; `null` for nothing avoided. */
+  avoid: string | null;
   expires_at: string;
   created_at: string;
   updated_at: string;
@@ -57,6 +59,8 @@ export interface AvailabilityResponse {
 export interface AvailabilityAnswer {
   respondent_label: string;
   slots: string;
+  /** #571: the same grid as `slots`, 1 = rather not; `null` for nothing avoided. */
+  avoid: string | null;
 }
 
 type BusyStatus = 'busy' | 'free' | 'tentative';
@@ -174,12 +178,14 @@ function linkOf(row: LinkRow): AvailabilityLink {
 
 function responseOf(row: AvailabilityResponse): AvailabilityResponse {
   const { id, link_id, respondent_label, slots, expires_at, created_at, updated_at } = row;
-  return { id, link_id, respondent_label, slots, expires_at, created_at, updated_at };
+  const avoid = row.avoid ?? null;
+  return { id, link_id, respondent_label, slots, avoid, expires_at, created_at, updated_at };
 }
 
 const LINK_COLUMNS =
   'id, job_id, token, job_name, window_start, window_end, slot_minutes, expires_at, created_at';
-const RESPONSE_COLUMNS = 'id, link_id, respondent_label, slots, expires_at, created_at, updated_at';
+const RESPONSE_COLUMNS =
+  'id, link_id, respondent_label, slots, avoid, expires_at, created_at, updated_at';
 
 /** PostgREST's answer to `0018`'s `P0002`: no such job of the caller's, or no live link. */
 const NOT_FOUND = 'P0002';
@@ -269,7 +275,13 @@ export function createInMemoryAvailabilityStore(
           each.respondent_token === respondentToken &&
           live(each.expires_at),
       );
-      return row && { respondent_label: row.respondent_label, slots: row.slots };
+      return (
+        row && {
+          respondent_label: row.respondent_label,
+          slots: row.slots,
+          avoid: row.avoid ?? null,
+        }
+      );
     },
 
     async updateResponse(token, respondentToken, answer) {
@@ -397,6 +409,7 @@ export function createSupabaseAvailabilityStore(
         link_token: token,
         label: answer.respondent_label,
         response_slots: answer.slots,
+        response_avoid: answer.avoid,
       });
       if (error?.code === NOT_FOUND) return undefined;
       if (error) throw new Error(error.message);
@@ -410,7 +423,13 @@ export function createSupabaseAvailabilityStore(
       });
       if (error) throw new Error(error.message);
       const row = ((data ?? []) as AvailabilityAnswer[])[0];
-      return row && { respondent_label: row.respondent_label, slots: row.slots };
+      return (
+        row && {
+          respondent_label: row.respondent_label,
+          slots: row.slots,
+          avoid: row.avoid ?? null,
+        }
+      );
     },
 
     async updateResponse(token, respondentToken, answer) {
@@ -419,6 +438,7 @@ export function createSupabaseAvailabilityStore(
         respondent: respondentToken,
         label: answer.respondent_label,
         response_slots: answer.slots,
+        response_avoid: answer.avoid,
       });
       if (error) throw new Error(error.message);
       return data as boolean;
