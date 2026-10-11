@@ -9,11 +9,35 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { day, renderBoard, rgb } from './board';
 import { CALENDAR_VIEWS, ViewPills } from '../src/calendar/ViewPills';
 import { PosterHeader } from '../src/calendar/PosterHeader';
+import { pillScale } from '../src/calendar/ViewPills';
 import { Masthead, mastheadControlsBeside, mastheadFit } from '../src/calendar/Masthead';
 import { NewFab } from '../src/calendar/NewFab';
 import { DisplaySheet } from '../src/calendar/DisplaySheet';
 
 afterEach(cleanup);
+
+describe('the view pills’ fit (#626)', () => {
+  // The six words' natural widths at 13dp, and the room the row leaves them once its padding,
+  // edges and gaps are taken out.
+  it('follow Text Size while the row has room', () => {
+    expect(pillScale(220, 300, 1)).toBe(1);
+    expect(pillScale(220, 300, 1.25)).toBe(1.25);
+  });
+
+  it('stop growing when the row is full, so all six stay in view', () => {
+    expect(pillScale(220, 250, 1.25)).toBeCloseTo(250 / 220);
+    expect(pillScale(220, 200, 1)).toBeCloseTo(200 / 220);
+  });
+
+  it('never go below 0.85; past that the row scrolls', () => {
+    expect(pillScale(220, 100, 1)).toBe(0.85);
+  });
+
+  it('set the words at Text Size until they are measured', () => {
+    expect(pillScale(0, 300, 1.25)).toBe(1.25);
+    expect(pillScale(220, 0, 1.25)).toBe(1.25);
+  });
+});
 
 describe('the view pills', () => {
   it('offer all six views FR-4 names, none of them behind anything', () => {
