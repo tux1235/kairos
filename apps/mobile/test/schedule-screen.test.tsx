@@ -608,6 +608,33 @@ describe('asking for availability (#469, D-2)', () => {
     expect(screen.getByText('Link copied: https://kairos.test/availability/tok')).toBeTruthy();
   });
 
+  it('copies the link beside the share sheet, where there is one (#630)', async () => {
+    const share = vi.fn(async () => {});
+    Object.defineProperty(navigator, 'share', { value: share, configurable: true });
+    try {
+      await renderSchedule();
+      buildSmallJob();
+      await makeLink();
+      await waitFor(() => expect(share).toHaveBeenCalledOnce());
+      expect(clipboardState.copied).toEqual([]);
+
+      fireEvent.click(screen.getByRole('button', { name: 'Copy link' }));
+      await waitFor(() =>
+        expect(clipboardState.copied).toEqual(['https://kairos.test/availability/tok']),
+      );
+      expect(screen.getByRole('button', { name: 'Link copied' })).toBeTruthy();
+    } finally {
+      Reflect.deleteProperty(navigator, 'share');
+    }
+  });
+
+  it('offers no second copy where sharing already copies (#630)', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    await makeLink();
+    expect(screen.queryByRole('button', { name: 'Copy link' })).toBeNull();
+  });
+
   it('offers to email the link to a group once there is one (#580)', async () => {
     await renderSchedule();
     buildSmallJob();
