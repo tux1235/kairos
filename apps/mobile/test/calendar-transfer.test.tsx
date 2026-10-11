@@ -19,6 +19,7 @@ import CalendarSettings from '../app/(app)/settings/calendar';
 import type { Calendar, CalendarStore, DataSource, StoredEvent } from '../src/calendar-store';
 import type * as CalendarStoreModule from '../src/calendar-store';
 import { renderScreen } from './screen';
+import { resetNavigation, router } from './expo-router';
 import { documentPickerState } from './expo-document-picker';
 import { fileSystemState } from './expo-file-system';
 import { sharingState } from './expo-sharing';
@@ -427,5 +428,62 @@ describe('import', () => {
 
     expect(screen.queryByText(/show twice/)).toBeNull();
     expect(server.requests).toHaveLength(1);
+  });
+});
+
+describe('a file or a feed opened in Kairos from elsewhere (#633)', () => {
+  afterEach(() => resetNavigation());
+
+  it('starts an import of the opened file, as if it had been picked', async () => {
+    fileSystemState.files.set('file:///Inbox/term%20dates.ics', ICS);
+    router.replace(
+      '/settings/calendar?import=' + encodeURIComponent('file:///Inbox/term%20dates.ics'),
+    );
+    await renderCalendar();
+
+    expect(screen.getByText('term dates.ics')).toBeTruthy();
+    await press('Import into, Work');
+    expect(server.requests).toEqual([
+      { method: 'POST', path: '/v1/calendars/c2/import', body: JSON.stringify({ ics: ICS }) },
+    ]);
+  });
+
+  it('says so when the opened file can’t be read', async () => {
+    router.replace('/settings/calendar?import=' + encodeURIComponent('content://gone/1'));
+    await renderCalendar();
+
+    expect(screen.getByText(/couldn’t read that file/)).toBeTruthy();
+    expect(server.requests).toEqual([]);
+  });
+
+  it('opens Subscribe with the opened address filled in, and sends nothing until pressed', async () => {
+    router.replace(
+      '/settings/calendar?subscribe=' + encodeURIComponent('webcal://example.com/holidays.ics'),
+    );
+    await renderCalendar();
+
+    expect((screen.getByLabelText('Address') as HTMLInputElement).value).toBe(
+      'webcal://example.com/holidays.ics',
+    );
+    expect(server.requests).toEqual([]);
+    await press('Subscribe');
+    expect(server.requests).toEqual([
+      {
+        method: 'POST',
+        path: '/v1/calendars/subscriptions',
+        body: JSON.stringify({ url: 'webcal://example.com/holidays.ics' }),
+      },
+    ]);
+  });
+
+  it('asks a phone with no account to sign in first', async () => {
+    fakeStore.source = 'device';
+    router.replace(
+      '/settings/calendar?subscribe=' + encodeURIComponent('webcal://example.com/holidays.ics'),
+    );
+    await renderCalendar();
+
+    expect(screen.getByText(/Sign in to add a calendar to Kairos/)).toBeTruthy();
+    expect(screen.queryByLabelText('Address')).toBeNull();
   });
 });

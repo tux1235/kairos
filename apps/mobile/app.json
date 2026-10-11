@@ -14,7 +14,15 @@
       "supportsTablet": true,
       "usesAppleSignIn": true,
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleDocumentTypes": [
+          {
+            "CFBundleTypeName": "iCalendar file",
+            "LSHandlerRank": "Alternate",
+            "LSItemContentTypes": ["com.apple.ical.ics"]
+          }
+        ],
+        "LSSupportsOpeningDocumentsInPlace": false
       },
       "icon": {
         "light": "./assets/icon.png",
@@ -32,6 +40,35 @@
       "permissions": [
         "android.permission.USE_EXACT_ALARM",
         "android.permission.SCHEDULE_EXACT_ALARM"
+      ],
+      "intentFilters": [
+        {
+          "action": "VIEW",
+          "category": ["DEFAULT", "BROWSABLE"],
+          "data": [
+            {
+              "scheme": "webcal"
+            }
+          ]
+        },
+        {
+          "action": "VIEW",
+          "category": ["DEFAULT"],
+          "data": [
+            {
+              "scheme": "content",
+              "mimeType": "text/calendar"
+            },
+            {
+              "scheme": "file",
+              "mimeType": "text/calendar"
+            },
+            {
+              "scheme": "content",
+              "mimeType": "application/ics"
+            }
+          ]
+        }
       ]
     },
     "web": {

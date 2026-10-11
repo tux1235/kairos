@@ -12,7 +12,9 @@ export interface FeedSubscription {
   open: boolean;
   busy: boolean;
   error: string | null;
-  start: () => void;
+  /** The address the sheet opens with, when Kairos was opened on a feed's link (#633). */
+  initialUrl: string;
+  start: (url?: string) => void;
   subscribe: (url: string) => Promise<void>;
   dismiss: () => void;
 }
@@ -30,9 +32,11 @@ export function useFeedSubscription(): FeedSubscription {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [initialUrl, setInitialUrl] = useState('');
 
-  const start = useCallback(() => {
+  const start = useCallback((url?: string) => {
     setError(null);
+    setInitialUrl(url ?? '');
     setOpen(true);
   }, []);
 
@@ -64,5 +68,5 @@ export function useFeedSubscription(): FeedSubscription {
     [auth.client, notices],
   );
 
-  return { open, busy, error, start, subscribe, dismiss };
+  return { open, busy, error, initialUrl, start, subscribe, dismiss };
 }
