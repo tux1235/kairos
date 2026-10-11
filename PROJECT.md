@@ -204,7 +204,7 @@ Tasks tab is unseen on a device.
    - **#633:** Kairos offered for `.ics` files on both phones and for `webcal:` on Android. This is native config, so it needs the next builds.
    - **#631** (owner's pick, A): date-only tasks are one count a day in the band (`1 task`, `3 tasks`; the number alone in a week's narrow column), and pressing it opens the day's tasks to tick, open or add to.
 
-   None of these has been seen on a phone: check them, and 125% Text Size, on the next builds. Also open: #624 and #625 from #383's check, and #639, solver tests that fail CI on slow runners (Dev C, with Dev B's CI).
+   None of these has been seen on a phone: check them, and 125% Text Size, on the next builds. #624 and #625 from #383's check are fixed: Check reads answers again on returning to the app and on a pull, and counts them while the job has an error. Also open: #639, solver tests that fail CI on slow runners (Dev C, with Dev B's CI).
    #365 on a phone passed except #593. **Unchecked:** Android at 200% Text Size, the Schedule
    tab on Android.
 

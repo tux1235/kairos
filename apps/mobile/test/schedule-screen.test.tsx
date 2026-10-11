@@ -17,6 +17,20 @@ import { navigation, resetNavigation } from './expo-router';
 import { renderScreen } from './screen';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { SCHEDULE_DRAFT_KEY } from '../src/schedule-draft-store';
+import { AppState } from 'react-native';
+import type * as ReactNative from 'react-native';
+
+// react-native-web's RefreshControl drops `onRefresh`, and jsdom has no pull: the test pulls by
+// calling what the screen handed it (#624).
+const refreshState = vi.hoisted(() => ({ onRefresh: undefined as (() => void) | undefined }));
+vi.mock('react-native', async (importOriginal) => {
+  const native = await importOriginal<typeof ReactNative>();
+  const RefreshControl = (props: { onRefresh?: () => void }) => {
+    refreshState.onRefresh = props.onRefresh;
+    return (native.RefreshControl as unknown as (it: object) => unknown)(props);
+  };
+  return { ...native, RefreshControl };
+});
 
 const API_URL = 'http://api.test';
 const USER = { id: 'user-1', email: 'tomas@school.example' };
@@ -657,6 +671,64 @@ describe('asking for availability (#469, D-2)', () => {
     expect(screen.getByLabelText('Ben, 2 sessions, Not answered yet')).toBeTruthy();
   });
 
+  it('still counts who answered while the job has an error, and weighs their times (#625)', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    await makeLink();
+    server.answers = [{ id: 'a1', label: 'Ana', busy: [], avoid: [16, 17] }];
+    // An error away from the job's dates: a session with no length.
+    goTo('Sessions');
+    fireEvent.click(screen.getByRole('button', { name: /^Physics,/ }));
+    type('Minutes', '');
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await reopenCheck();
+
+    expect(await screen.findByText('1 of 3 answered')).toBeTruthy();
+    expect(screen.getByLabelText('Ana, 1 session, Answered')).toBeTruthy();
+
+    goTo('Rules');
+    fireEvent.click(
+      screen.getByRole('button', { name: 'Respect people’s preferred times, priority Off' }),
+    );
+    fireEvent.click(screen.getByRole('radio', { name: 'High' }));
+    expect(
+      screen.getByText('Weighs the times Ana would rather not have, from their answers.'),
+    ).toBeTruthy();
+  });
+
+  it('reads the answers again when the app comes back to the front (#624)', async () => {
+    const listeners: ((state: string) => void)[] = [];
+    const listen = vi.spyOn(AppState, 'addEventListener').mockImplementation((type, listener) => {
+      if (type === 'change') listeners.push(listener as (state: string) => void);
+      return { remove: () => {} } as ReturnType<typeof AppState.addEventListener>;
+    });
+    try {
+      await renderSchedule();
+      buildSmallJob();
+      await makeLink();
+      expect(await screen.findByText('0 of 3 answered')).toBeTruthy();
+
+      server.answers = [{ id: 'a1', label: 'Ana', busy: [] }];
+      await act(async () => listeners.forEach((listener) => listener('active')));
+
+      expect(await screen.findByText('1 of 3 answered')).toBeTruthy();
+    } finally {
+      listen.mockRestore();
+    }
+  });
+
+  it('reads the answers again on a pull (#624)', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    await makeLink();
+    expect(await screen.findByText('0 of 3 answered')).toBeTruthy();
+
+    server.answers = [{ id: 'a1', label: 'Ana', busy: [] }];
+    await act(async () => refreshState.onRefresh?.());
+
+    expect(await screen.findByText('1 of 3 answered')).toBeTruthy();
+  });
+
   it('asks whose an answer is when its name is nobody’s in the job', async () => {
     await renderSchedule();
     buildSmallJob();
@@ -772,7 +844,8 @@ describe('asking for availability (#469, D-2)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Check the job' }));
     await screen.findByText(/^Feasible/);
     fireEvent.click(screen.getByRole('button', { name: 'Make the schedule' }));
-    await waitFor(() => expect(server.solves).toBe(1));
+    // Longer than `waitFor`'s 1 s: a loaded CI runner took longer to answer (#643's run).
+    await waitFor(() => expect(server.solves).toBe(1), { timeout: 5000 });
     const made = server.edits.length;
 
     await act(async () => {

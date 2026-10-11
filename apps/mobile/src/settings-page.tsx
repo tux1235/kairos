@@ -10,8 +10,9 @@
  * The sheets a screen opens are passed as `sheets` rather than children, so they sit outside the
  * scroll and rise over the whole screen, header included, the way they did on the single screen.
  */
-import type { ReactNode, RefObject } from 'react';
+import type { ReactElement, ReactNode, RefObject } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
+import type { RefreshControlProps } from 'react-native';
 import { router } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, Masthead, MIN_TARGET, spacing, Text, useColour } from '@kairos/ui';
@@ -41,6 +42,8 @@ export interface SettingsPageProps {
    * screen's one action, which must not sit below a list that can run to 200 rows (#362).
    */
   footer?: ReactNode;
+  /** The list's pull to refresh: Schedule's Check, reading the link's answers again (#624). */
+  refreshControl?: ReactElement<RefreshControlProps>;
 }
 
 export function SettingsPage({
@@ -55,6 +58,7 @@ export function SettingsPage({
   band,
   scrollRef,
   footer,
+  refreshControl,
 }: SettingsPageProps) {
   const colour = useColour();
   const insets = useSafeAreaInsets();
@@ -95,7 +99,11 @@ export function SettingsPage({
       {band}
       {/* The list scrolls. A section clears a 780dp phone today and does not at the top of the
           OS font scale, and Dynamic Type is a commitment rather than a best effort. */}
-      <ScrollView ref={scrollRef} contentContainerStyle={settingsStyles.content}>
+      <ScrollView
+        ref={scrollRef}
+        contentContainerStyle={settingsStyles.content}
+        refreshControl={refreshControl}
+      >
         {children}
       </ScrollView>
       {footer === undefined ? null : (
