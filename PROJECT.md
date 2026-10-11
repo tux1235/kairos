@@ -191,9 +191,10 @@ Tasks tab is unseen on a device.
    defined and each run hung until Android stopped it; and a run scanned the moment the socket
    opened, before the sync. Both fixed (the task is defined in the bundle's entry, `index.ts`;
    a run waits for a sync finished since it connected). With the app closed, a clash added on
-   the iPhone was then told on Android (`Radar A overlaps Radar B`). Neither phone's build has
-   the fix (JS only: any new build carries it). **#548 stays open:** Android's closed-app
-   withdrawal, iOS over days, and the radar-on-the-board check re-run with plainer steps. **The
+   the iPhone was then told on Android (`Radar A overlaps Radar B`), and deleting one on the
+   iPhone was taken back by WorkManager's own next run. Neither phone's build has the fix (JS
+   only: any new build carries it). **#548 stays open:** iOS over days, and the
+   radar-on-the-board check re-run with plainer steps. **The
    emulator check passed** (2026-10-08, on the owner's account, test events deleted after):
    the trip shortened the gap, and one alert named the clash six weeks out with its fixes. It
    found all-day events taking whole days (fixed), the editor's Cancel and Save under a tall
