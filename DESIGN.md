@@ -64,6 +64,12 @@ typography:
     fontWeight: 700
     lineHeight: '16px'
     letterSpacing: '0.1px'
+  note:
+    fontFamily: 'Bricolage Grotesque (opsz 14)'
+    fontSize: '13px'
+    fontWeight: 600
+    lineHeight: '18px'
+    letterSpacing: '0.1px'
   caption:
     fontFamily: 'Bricolage Grotesque (opsz 14)'
     fontSize: '11px'
@@ -335,7 +341,8 @@ The ramp is heavy and tightly tracked, the way a poster sets type. Body type is 
 | `heading` | 16.5 / 20   | 700    | −0.2     | Row labels in LinkList, task titles                      |
 | `body`    | 15 / 20     | 600    | 0        | Values, button words (at 800), readings                  |
 | `label`   | 13 / 16     | 700    | 0.1      | Pills, segmented cells, Field labels, month dates        |
-| `caption` | 11 / 14     | 600    | 0.2      | Details, hints, counts, year dates                       |
+| `note`    | 13 / 18     | 600    | 0.1      | A sentence of explanation: settings, rules, sheets       |
+| `caption` | 11 / 14     | 600    | 0.2      | Details, counts, year dates: the board's metadata        |
 
 Sizes set off the ramp are each tied to one geometry, and each is named in its component's
 section: the poster numeral (84 / 72, ls −5), the editor title (34 / 40, ls −1.4), the editor's
@@ -347,6 +354,13 @@ surface uses the ramp.
 durations, hour labels) sets in tabular figures through `Text numeric` (`fontVariantNumeric` on
 the web, `fontVariant` natively). A column of times that shifts as the digits change can't be
 scanned.
+
+**A sentence is a note, a reading is a caption (#629).** Explanation a person reads as a
+sentence (under a setting, a rule, in a sheet) is `note` at 13, the iPhone's footnote size: at
+the 11 of `caption` it read too small on Settings and Schedule at 100% Text Size. `caption` stays
+for the board's metadata (an event's details, counts, the year's dates), where density is the
+point (FR-4). The Schedule tab's step labels are `label` at 13, capped at 1.1× so the five still
+fit a 390dp phone.
 
 **The Sentence Case Rule.** Words that act (button words, sheet titles, tab labels, pill labels)
 are sentence case. Caps (`caps`: uppercase plus `CAPS_LETTER_SPACING` 0.8) are kept for words
@@ -578,7 +592,7 @@ ladder while the calendar is the tab in front. The year has none.
 **Masthead** (`calendar/Masthead.tsx`). Every other page's head: the page's name at display size
 (line 54, scaling down to 0.55 to fit). A name still too long at 0.55 wraps between its words at
 that size on the display token's leading (line 32), never cut: a job's name on the availability
-page (#468). It never breaks inside a word: a word too wide for the room even at 0.55 (`September`
+page (#468). Set smaller, it keeps the display cut it was measured in: below 48dp the type scale would pick the title cut, about 10% wider, and `Schedule job` beside Published came out cut (#629). It never breaks inside a word: a word too wide for the room even at 0.55 (`September`
 at a 200% Text Size) is set smaller until it is whole (#586). The name is measured off-screen,
 where nothing constrains it, since in its room it can never measure wider than the room. Beside it, an optional figure in `title` at 20dp in pink:
 the year on the month and agenda, the count of open tasks on Tasks. The figure is a reading (a

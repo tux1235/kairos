@@ -121,7 +121,7 @@ export function PublishedFeed({
       {url === null ? null : (
         <>
           {note === null ? null : (
-            <Text variant="caption" tone="muted">
+            <Text variant="note" tone="muted">
               {note}
             </Text>
           )}

@@ -36,6 +36,12 @@ describe('typography', () => {
     }
   });
 
+  it('sets a sentence of explanation at 13, never the 11 of a metadata caption (#629)', () => {
+    expect(typography.note.fontSize).toBe(13);
+    expect(typography.note.fontSize).toBeGreaterThan(typography.caption.fontSize);
+    expect(typography.note.fontWeight).toBe('600');
+  });
+
   it('tightens tracking as the type grows, the way a grotesque is set', () => {
     expect(typography.title.letterSpacing).toBeLessThan(typography.body.letterSpacing);
     expect(typography.caption.letterSpacing).toBeGreaterThan(typography.body.letterSpacing);

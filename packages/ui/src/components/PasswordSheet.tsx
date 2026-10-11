@@ -67,7 +67,7 @@ export function PasswordSheet({
           onPress={onSave}
         />
       </View>
-      <Text variant="caption" tone="muted" style={styles.note}>
+      <Text variant="note" tone="muted" style={styles.note}>
         {`For ${email}. It replaces any password this account already has, and signing in by link or Google keeps working.`}
       </Text>
     </Sheet>

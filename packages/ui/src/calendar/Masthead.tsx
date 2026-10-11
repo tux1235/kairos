@@ -3,7 +3,8 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
 import type { ReactNode } from 'react';
 import { Text } from '../components/Text';
-import { spacing, typography } from '../tokens';
+import { fonts, spacing, typography } from '../tokens';
+import type { TextStyle } from 'react-native';
 
 export interface MastheadProps {
   /** The page's name, printed large: `October`, `Tasks`. */
@@ -67,6 +68,20 @@ export function mastheadFit(
 }
 
 /**
+ * The name's type at a scale: size, leading and tracking scaled together, and always the display
+ * cut it was measured in. Below 48dp `fontFamilyFor` would pick the title cut, which is wider,
+ * so a name set at 0.7 came out about 10% wider than its room and was cut (#629).
+ */
+export function mastheadNameStyle(scale: number, wraps: boolean): TextStyle {
+  return {
+    fontFamily: fonts.display800,
+    fontSize: typography.display.fontSize * scale,
+    lineHeight: Math.round((wraps ? typography.display.lineHeight : 54) * scale),
+    letterSpacing: typography.display.letterSpacing * scale,
+  };
+}
+
+/**
  * Whether the controls fit beside the name (#563): the name at its natural, full-size width, its
  * kicker and the gaps, and the controls, inside the masthead's content width. Not before all of it
  * is measured, so a phone never draws them beside the name first.
@@ -120,7 +135,6 @@ export function Masthead({
       [key]: measuredWidth,
     }));
   };
-  const size = typography.display.fontSize * scale;
   const above =
     actionsAbove &&
     !mastheadControlsBeside(
@@ -173,14 +187,7 @@ export function Masthead({
           <View style={styles.titleRoom}>
             <Text
               variant="display"
-              style={[
-                wraps ? styles.titleWrapped : styles.title,
-                {
-                  fontSize: size,
-                  lineHeight: Math.round((wraps ? typography.display.lineHeight : 54) * scale),
-                  letterSpacing: typography.display.letterSpacing * scale,
-                },
-              ]}
+              style={[wraps ? styles.titleWrapped : styles.title, mastheadNameStyle(scale, wraps)]}
             >
               {title}
             </Text>

@@ -270,7 +270,7 @@ export default function AccountSettings() {
             />
           </Field>
         ) : null}
-        <Text variant="caption" tone="muted" style={settingsStyles.note}>
+        <Text variant="note" tone="muted" style={settingsStyles.note}>
           {accountNote(auth.status)}
         </Text>
       </View>
@@ -285,7 +285,7 @@ export default function AccountSettings() {
           </Text>
         </Field>
         {dataSource.note !== '' && (
-          <Text variant="caption" tone="muted" style={settingsStyles.note}>
+          <Text variant="note" tone="muted" style={settingsStyles.note}>
             {dataSource.note}
           </Text>
         )}

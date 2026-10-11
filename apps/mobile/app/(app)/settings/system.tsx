@@ -31,7 +31,7 @@ export default function SystemSettings() {
         <Field label="Dark mode" last>
           <Switch label="Dark mode" value={scheme === 'dark'} onChange={toggle} />
         </Field>
-        <Text variant="caption" tone="muted" style={settingsStyles.note}>
+        <Text variant="note" tone="muted" style={settingsStyles.note}>
           Starts on whatever the phone is set to. After that, this is the setting.
         </Text>
       </View>

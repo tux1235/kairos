@@ -238,7 +238,7 @@ export default function CalendarSettings() {
             onChange={settings.setWeekNumbers}
           />
         </Field>
-        <Text variant="caption" tone="muted" style={settingsStyles.note}>
+        <Text variant="note" tone="muted" style={settingsStyles.note}>
           ISO week numbers in a gutter beside the month. The month is the only view whose rows are
           weeks.
         </Text>
@@ -273,7 +273,7 @@ export default function CalendarSettings() {
               />
               {/* Hiding tidies the board; it does not silence anything, and that is the one thing
                   about it nobody could guess (owner, 2026-09-16). */}
-              <Text variant="caption" tone="muted" style={settingsStyles.note}>
+              <Text variant="note" tone="muted" style={settingsStyles.note}>
                 {allHidden
                   ? 'Every calendar is hidden, so the board is empty. Their alerts still arrive.'
                   : 'Hidden calendars leave the board and search, and still send their alerts.'}
@@ -287,7 +287,7 @@ export default function CalendarSettings() {
 
           {/* The rows without an X, said as a rule rather than left to read as a bug (#239). */}
           {signedIn && kept !== null ? (
-            <Text variant="caption" tone="muted" style={styles.kept}>
+            <Text variant="note" tone="muted" style={styles.kept}>
               {`A calendar you make can be deleted from its row. ${kept}`}
             </Text>
           ) : null}

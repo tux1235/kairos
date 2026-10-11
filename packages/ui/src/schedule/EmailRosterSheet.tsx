@@ -223,7 +223,7 @@ export function EmailRosterSheet({
               <Button label="Choose a .csv file" variant="quiet" onPress={onPickFile} />
             </View>
           )}
-          <Text variant="caption" tone="muted">
+          <Text variant="note" tone="muted">
             Paste from a spreadsheet or an email. A CSV needs a name column; email is read too.
           </Text>
         </View>

@@ -124,7 +124,7 @@ export function AvailabilityLinkSheet({
           onPress={() => toggle('to')}
         />
       </Field>
-      <Text variant="caption" tone="muted" style={styles.note}>
+      <Text variant="note" tone="muted" style={styles.note}>
         People see the link’s name and the job’s dates and hours, nothing else. It closes after the
         last day.
       </Text>
