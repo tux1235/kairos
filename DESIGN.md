@@ -781,10 +781,13 @@ whole due date (an event's task: `Chemistry lab · Tue, Oct 6 · 14:00`), becaus
 says the day, and an overdue one is `danger` on its own row. The date groups below hold the tasks in
 no group. A group with nothing open keeps its head, and a hairline row in muted `caption` reads
 `Nothing open.`, so it can still be renamed or deleted. Done tasks stay together under Done.
-A group can also be made on its own (#591): a quiet `+ Group` pill beside the masthead's count
-(its accessible name is `New group`) opens **NewTaskGroupSheet**, Edit group's sheet without
-Delete: a Name and `Make`, held back while the name is empty. The group shows as an empty head.
-A name a group already has makes nothing.
+A group can also be made on its own (#591): a quiet `New group` pill, its words alone, opens
+**NewTaskGroupSheet**, Edit group's sheet without Delete: a Name and `Make`, held back while the
+name is empty. The group shows as an empty head. A name a group already has makes nothing. The
+pill and the round `+` (New task) are one pair, level on their centres and 8dp apart. They sit
+beside the name where the name at full size, its count and the pair fit, and on a row of their own
+above it otherwise, as on the month, so `Tasks` is never squeezed. Before, a plus in the pill read
+as two pluses beside the New button, and the two sat top-aligned at different heights (#627).
 
 **TaskGroupSheet** (`calendar/TaskGroupSheet.tsx`). `Edit group`: the Name field, Save held back
 while it is empty, and Delete as a `danger` outline at the foot. Delete asks in the same sheet:

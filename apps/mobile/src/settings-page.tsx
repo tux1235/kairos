@@ -28,6 +28,8 @@ export interface SettingsPageProps {
   backLabel?: string;
   /** A control at the far end of the title's row: the Tasks tab's `+` plate (#467). */
   action?: ReactNode;
+  /** The masthead's `actionsAbove`: the action on a row above the name when it crowds it. */
+  actionsAbove?: boolean;
   children: ReactNode;
   sheets?: ReactNode;
   /** Held under the header and above the list, out of its scroll: Schedule's step rule (#538). */
@@ -47,6 +49,7 @@ export function SettingsPage({
   back = false,
   backLabel = 'Settings',
   action,
+  actionsAbove,
   children,
   sheets,
   band,
@@ -86,7 +89,7 @@ export function SettingsPage({
           </>
         ) : (
           // A tab's own page: its name as the Tasks comp prints it (#507).
-          <Masthead title={title} kicker={kicker} actions={action} />
+          <Masthead title={title} kicker={kicker} actions={action} actionsAbove={actionsAbove} />
         )}
       </View>
       {band}
