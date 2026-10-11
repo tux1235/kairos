@@ -185,14 +185,28 @@ export function PosterHeader({
           >
             {shown}
           </Text>
-          <Text variant="label" tone="muted" numberOfLines={1} style={styles.sub}>
-            {meta}
+          <Text variant="label" tone="muted" numberOfLines={2} style={styles.sub}>
+            {unbrokenParts(meta)}
           </Text>
         </View>
       </View>
     </View>
   );
 }
+
+/**
+ * The meta line with its parts kept whole: it breaks only after a `·`, so a larger Text Size
+ * takes the time zone onto a second line instead of cutting it to `E…` (#647).
+ */
+export function unbrokenParts(meta: string): string {
+  return meta
+    .split(' · ')
+    .map((part) => part.replace(/ /g, NO_BREAK))
+    .join(`${NO_BREAK}· `);
+}
+
+/** A space a line never breaks at. */
+const NO_BREAK = String.fromCharCode(0xa0);
 
 /** The weekday's line, at full size. */
 const TITLE_LINE = 24;

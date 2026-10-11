@@ -129,8 +129,10 @@ export function SessionSheet({
               <Button label="Delete" variant="danger" onPress={onDelete} />
             </View>
           )}
-          <Button label="Cancel" variant="quiet" onPress={onDismiss} />
-          <Button label="Save" onPress={onSave} />
+          <View style={styles.pair}>
+            <Button label="Cancel" variant="quiet" onPress={onDismiss} />
+            <Button label="Save" onPress={onSave} />
+          </View>
         </>
       }
     >
@@ -242,6 +244,8 @@ export function SessionSheet({
 
 const styles = StyleSheet.create({
   deleteSlot: { marginRight: 'auto' },
+  // Cancel and Save stay together, and go under Delete when the three don't fit a line (#647).
+  pair: { flexDirection: 'row', gap: spacing.sm, marginLeft: 'auto' },
   // The paste is the one group of its own: the times answer "when", this answers "who".
   people: { marginTop: spacing.sm },
   paste: { flex: 1, gap: spacing.xs },

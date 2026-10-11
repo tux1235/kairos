@@ -157,21 +157,23 @@ export function TaskSheet({
               <Button label="Delete" variant="danger" onPress={onDelete} />
             </View>
           )}
-          <Button label="Cancel" variant="quiet" onPress={dismiss} />
-          <Button
-            label="Save"
-            disabled={draft.title.trim() === ''}
-            onPress={() => {
-              close();
-              setChoosingGroup(false);
-              setTypedGroup('');
-              onSave(
-                typedGroup.trim() === ''
-                  ? draft
-                  : setTaskGroup(draft, { name: typedGroup }, groups ?? []),
-              );
-            }}
-          />
+          <View style={styles.pair}>
+            <Button label="Cancel" variant="quiet" onPress={dismiss} />
+            <Button
+              label="Save"
+              disabled={draft.title.trim() === ''}
+              onPress={() => {
+                close();
+                setChoosingGroup(false);
+                setTypedGroup('');
+                onSave(
+                  typedGroup.trim() === ''
+                    ? draft
+                    : setTaskGroup(draft, { name: typedGroup }, groups ?? []),
+                );
+              }}
+            />
+          </View>
         </>
       }
     >
@@ -277,6 +279,8 @@ export function TaskSheet({
 
 const styles = StyleSheet.create({
   deleteSlot: { marginRight: 'auto' },
+  // Cancel and Save stay together, and go under Delete when the three don't fit a line (#647).
+  pair: { flexDirection: 'row', gap: spacing.sm, marginLeft: 'auto' },
   // The choice list under its row, a step above the next field.
   groups: { paddingBottom: spacing.md },
   // The Due row's reading for an event's task: `Disclosure`'s floor-high row with no control in it.

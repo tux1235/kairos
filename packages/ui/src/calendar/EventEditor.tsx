@@ -1286,7 +1286,7 @@ function TimeBlock({
     <View style={[styles.timeBlock, { borderColor: colour.borderStrong }]}>
       <View style={styles.dayLine}>
         <Reader name={PICKER_NAME.day} value={day} open={open === 'day'} onPress={onDay} slim>
-          <Text variant="title" numeric numberOfLines={1} style={styles.day}>
+          <Text variant="title" numeric numberOfLines={2} style={styles.day}>
             {day}
           </Text>
           {/* The day opens its wheel as the times do, and says so: in key ink, it read as a
@@ -1856,12 +1856,25 @@ const styles = StyleSheet.create({
     paddingTop: 10,
     paddingBottom: 12,
   },
-  dayLine: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  // The switch goes under the day, still at the trailing edge, when the two don't fit on one line:
+  // at 200% the day was cut to `Sun, Oct 11, …` beside it (#647).
+  dayLine: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    rowGap: spacing.xs,
+  },
   // The day in the heavy cut at the masthead figure's 20dp: at 14 it read small beside the 40dp
   // times (#588).
   day: { flexShrink: 1, fontSize: 20, letterSpacing: -0.5 },
   allDay: { fontSize: 14, fontWeight: '600' },
-  allDayTarget: { minHeight: 24, justifyContent: 'center', paddingLeft: spacing.md },
+  allDayTarget: {
+    minHeight: 24,
+    justifyContent: 'center',
+    paddingLeft: spacing.md,
+    marginLeft: 'auto',
+  },
   // Its own style, not `reader`'s with `flexBasis: 'auto'` over it: beside `flex: 1`, native
   // layout reads `auto` as unset and takes a basis of 0, which drew the day at no width on iOS
   // while the web drew it whole (#561).

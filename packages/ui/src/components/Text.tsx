@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from 'react';
-import { Dimensions, Platform, StyleSheet, Text as RNText } from 'react-native';
-import type { TextProps as RNTextProps, TextStyle } from 'react-native';
+import { Dimensions, PixelRatio, Platform, StyleSheet, Text as RNText } from 'react-native';
+import type { StyleProp, TextProps as RNTextProps, TextStyle } from 'react-native';
 import { useColour } from '../theme';
 import { CAPS_LETTER_SPACING, fontFamilyFor, typography } from '../tokens';
 import type { Palette, TypographyVariant } from '../tokens';
@@ -81,8 +81,34 @@ function toneColour(palette: Palette, tone: TextTone): string {
  * the same always-changing one, so the workaround still holds.
  */
 export function useFontScaleMultiplierCap(maxScale?: number): number {
-  const scale = useSyncExternalStore(subscribeToFontScale, readFontScale, readFontScale);
+  return capFor(useFontScale(), maxScale);
+}
+
+function capFor(scale: number, maxScale?: number): number {
   return maxScale !== undefined && scale > maxScale ? maxScale : 100 + scale;
+}
+
+function useFontScale(): number {
+  return useSyncExternalStore(subscribeToFontScale, readFontScale, readFontScale);
+}
+
+/**
+ * Capped text on Android, set at the cap by hand and drawn with font scaling off (#646).
+ *
+ * React Native 0.86's Android text takes `maxFontSizeMultiplier` for the font size alone: the line
+ * height and the tracking keep growing with the full Text Size, and the capped size is rounded up
+ * to a whole pixel, past the cap. So a box sized for the cap was outgrown there: Year's dates read
+ * `1..` at 125%, and the now flag `16:3.` at 200% (#647). Here the size is rounded down instead,
+ * and the line and the tracking grow by the cap and no more, as they do on iOS.
+ */
+export function cappedOnAndroid(style: TextStyle, cap: number, density: number): TextStyle {
+  const pinned: TextStyle = {};
+  // A hundredth of a pixel under the whole one, so the round up lands on it and not past it.
+  if (style.fontSize !== undefined)
+    pinned.fontSize = (Math.floor(style.fontSize * cap * density) - 0.01) / density;
+  if (style.lineHeight !== undefined) pinned.lineHeight = style.lineHeight * cap;
+  if (style.letterSpacing !== undefined) pinned.letterSpacing = style.letterSpacing * cap;
+  return pinned;
 }
 
 // One `Dimensions` listener for every text on screen, not one each: hundreds of them slowed every
@@ -124,20 +150,25 @@ export function Text({
   ...rest
 }: TextProps) {
   const palette = useColour();
-  const maxFontSizeMultiplier = useFontScaleMultiplierCap(maxScale);
+  const fontScale = useFontScale();
   const face = faceOf(variant, style);
+  const set: StyleProp<TextStyle>[] = [
+    typography[variant],
+    { color: toneColour(palette, tone) },
+    caps && { textTransform: 'uppercase', letterSpacing: CAPS_LETTER_SPACING },
+    numeric && TABULAR,
+    style,
+  ];
+  const pinned =
+    Platform.OS === 'android' && maxScale !== undefined && fontScale > maxScale
+      ? cappedOnAndroid(StyleSheet.flatten(set), maxScale, PixelRatio.get())
+      : null;
 
   return (
     <RNText
-      maxFontSizeMultiplier={maxFontSizeMultiplier}
-      style={[
-        typography[variant],
-        { color: toneColour(palette, tone) },
-        caps && { textTransform: 'uppercase', letterSpacing: CAPS_LETTER_SPACING },
-        numeric && TABULAR,
-        style,
-        face,
-      ]}
+      maxFontSizeMultiplier={capFor(fontScale, maxScale)}
+      allowFontScaling={pinned ? false : undefined}
+      style={[...set, pinned, face]}
       {...rest}
     />
   );

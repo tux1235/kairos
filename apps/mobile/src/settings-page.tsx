@@ -148,6 +148,17 @@ export const settingsStyles = StyleSheet.create({
   // long, and the way out of the account is the part that must stay reachable. The Password row's
   // sentence yields the same way, so `Change password` stays whole at a large Text Size (#585).
   account: { flexShrink: 1 },
+  // The Password row's sentence and button share a line while both fit, and the button goes under
+  // the sentence, still at the trailing edge, when they don't: squeezed beside it at 200%, the
+  // sentence broke mid-word into a column four letters wide (#647).
+  wraps: {
+    flex: 1,
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  trailing: { marginLeft: 'auto' },
   note: { paddingBottom: spacing.sm },
   // A sentence standing for a section's state (Accounts, #165), and the one control under it.
   lead: { paddingVertical: spacing.md },

@@ -594,10 +594,27 @@ describe('when a sign-in lands', () => {
     expect(await screen.findByText(`Signed in as ${USER.email}.`)).toBeTruthy();
   });
 
-  it('takes the sentence away again on the way out, so it cannot outlive being true', async () => {
+  /** Signed out, then signed in from a link, which is what says the sentence. */
+  async function signInFromLink() {
+    const project = fakeSupabase();
+    renderSettings(project.client);
+    fireEvent.click(button('Sign in'));
+    act(() => project.arrive());
+    expect(await screen.findByText(`Signed in as ${USER.email}.`)).toBeTruthy();
+  }
+
+  it('says nothing on opening Account already signed in (#648)', async () => {
+    // The finding: the sentence greeted every visit to Account, and every launch, and stayed
+    // over the board after it, when nobody had just signed in.
     const project = fakeSupabase(true);
     renderSettings(project.client);
-    expect(await screen.findByText(`Signed in as ${USER.email}.`)).toBeTruthy();
+    expect(await screen.findByText(USER.email)).toBeTruthy();
+
+    expect(screen.queryByText(`Signed in as ${USER.email}.`)).toBeNull();
+  });
+
+  it('takes the sentence away again on the way out, so it cannot outlive being true', async () => {
+    await signInFromLink();
 
     fireEvent.click(button('Sign out'));
 
@@ -605,9 +622,7 @@ describe('when a sign-in lands', () => {
   });
 
   it('is dismissed by being read, having nothing else to offer', async () => {
-    const project = fakeSupabase(true);
-    renderSettings(project.client);
-    expect(await screen.findByText(`Signed in as ${USER.email}.`)).toBeTruthy();
+    await signInFromLink();
 
     fireEvent.click(button('Dismiss'));
 

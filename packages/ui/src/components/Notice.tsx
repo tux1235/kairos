@@ -1,4 +1,5 @@
-import { StyleSheet, View } from 'react-native';
+import { useState } from 'react';
+import { Platform, StyleSheet, View } from 'react-native';
 import { Button } from './Button';
 import { Text } from './Text';
 import { useColour } from '../theme';
@@ -59,6 +60,11 @@ export interface NoticeProps {
 export function Notice({ message, spoken, tone = 'quiet', action }: NoticeProps) {
   const colour = useColour();
   const failure = tone === 'failure';
+  const shown = Platform.OS === 'web' ? message : addressesWhole(message);
+  // The strip's inner width and the action's, for whether the sentence keeps enough room beside it.
+  const [room, setRoom] = useState(0);
+  const [actionWidth, setActionWidth] = useState(0);
+  const stacked = actionWidth > 0 && room - actionWidth - spacing.md < room * MESSAGE_SHARE;
 
   return (
     <View
@@ -69,8 +75,10 @@ export function Notice({ message, spoken, tone = 'quiet', action }: NoticeProps)
       accessibilityLiveRegion={failure ? 'assertive' : 'polite'}
       style={[
         styles.strip,
+        stacked && styles.stacked,
         { backgroundColor: colour.surface, borderTopColor: colour.borderStrong },
       ]}
+      onLayout={(event) => setRoom(event.nativeEvent.layout.width - 2 * spacing.md)}
     >
       {/* The message yields and the action does not: a control that shrinks below its label is
           a control nobody can read, and `flexShrink` defaults to 0 in React Native, so the text
@@ -79,16 +87,45 @@ export function Notice({ message, spoken, tone = 'quiet', action }: NoticeProps)
         variant="body"
         tone={failure ? 'danger' : 'default'}
         style={styles.message}
-        accessibilityLabel={spoken}
+        accessibilityLabel={spoken ?? (shown === message ? undefined : message)}
       >
-        {message}
+        {shown}
       </Text>
       {action === undefined ? null : (
-        <Button label={action.label} variant="quiet" onPress={action.onPress} />
+        <View
+          style={styles.action}
+          onLayout={(event) => setActionWidth(event.nativeEvent.layout.width)}
+        >
+          <Button label={action.label} variant="quiet" onPress={action.onPress} />
+        </View>
       )}
     </View>
   );
 }
+
+/**
+ * Each address in a sentence kept whole on a phone (#650). Android breaks one at its dots,
+ * `Signed in as matijat2004@gmail` over `.com.`, though it fits a line of its own, and at 200% left
+ * the full stop alone on a line. A word joiner either side of each `.` in it holds those together,
+ * the sentence's full stop included. Where the address is wider than a line it still breaks
+ * before its `@`, the conventional place. A screen reader is given the sentence as written. The
+ * web keeps an address whole already.
+ */
+export function addressesWhole(message: string): string {
+  return message.replace(ADDRESS, (address) =>
+    address.replace(/\./g, `${WORD_JOINER}.${WORD_JOINER}`),
+  );
+}
+
+/**
+ * The least of the strip the sentence keeps beside its action. Less, and the action goes under it:
+ * at 200% that is every strip, and at 100% and 125% none on a Pixel 7.
+ */
+const MESSAGE_SHARE = 5 / 8;
+
+// It ends before a sentence's own stop: `ana@gmail.com.` is the address and a full stop.
+const ADDRESS = /[^\s@]+@[^\s@]+\.[^\s@]*[^\s@.,;:!?]/g;
+const WORD_JOINER = String.fromCharCode(0x2060);
 
 const styles = StyleSheet.create({
   strip: {
@@ -99,5 +136,9 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.md,
   },
+  // The action under the sentence, at the trailing edge (#650): beside it at 200%, an address
+  // broke mid-word and the full stop stood alone on a line.
+  stacked: { flexDirection: 'column', alignItems: 'stretch', gap: spacing.sm },
   message: { flexShrink: 1 },
+  action: { alignSelf: 'flex-end' },
 });

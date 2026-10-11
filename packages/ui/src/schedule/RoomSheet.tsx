@@ -3,6 +3,7 @@ import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Sheet } from '../components/Sheet';
 import { TextField } from '../components/TextField';
+import { spacing } from '../tokens';
 
 /** One room as the sheet edits it, as typed. */
 export interface RoomSheetValue {
@@ -54,8 +55,10 @@ export function RoomSheet({
               <Button label="Delete" variant="danger" onPress={onDelete} />
             </View>
           )}
-          <Button label="Cancel" variant="quiet" onPress={onDismiss} />
-          <Button label="Save" onPress={onSave} />
+          <View style={styles.pair}>
+            <Button label="Cancel" variant="quiet" onPress={onDismiss} />
+            <Button label="Save" onPress={onSave} />
+          </View>
         </>
       }
     >
@@ -90,4 +93,6 @@ export function RoomSheet({
 
 const styles = StyleSheet.create({
   deleteSlot: { marginRight: 'auto' },
+  // Cancel and Save stay together, and go under Delete when the three don't fit a line (#647).
+  pair: { flexDirection: 'row', gap: spacing.sm, marginLeft: 'auto' },
 });
