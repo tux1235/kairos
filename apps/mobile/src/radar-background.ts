@@ -19,9 +19,10 @@
  * The zone is the phone's. The account's is read with the profile, which needs the network and
  * the app's providers; for a person whose phone and account agree, that is the same zone.
  *
- * `TaskManager.defineTask` runs when this module is imported, which `app/_layout.tsx` does, so
- * the task exists before the OS asks for it on a launch with no screen. The web target has
- * `radar-background.web.ts` instead.
+ * `TaskManager.defineTask` runs when this module is imported, which the bundle's entry
+ * (`index.ts`) does before the router, so the task exists when the OS asks for it on a launch
+ * with no screen. Such a launch renders no root, so an import under `app/` would never run on it.
+ * The web target has `radar-background.web.ts` instead.
  */
 import * as BackgroundTask from 'expo-background-task';
 import * as TaskManager from 'expo-task-manager';
@@ -95,10 +96,11 @@ async function readStoredCalendar(timeZone: string): Promise<StoredCalendar | nu
     const ours = session !== null && !db.currentStatus.connected && !db.currentStatus.connecting;
     try {
       if (ours) {
+        const since = Date.now();
         await db.connect(createConnector({ supabase: client, onWriteDiscarded: () => {} }), {
           connectionMethod: SyncStreamConnectionMethod.WEB_SOCKET,
         });
-        await settled(db);
+        await settled(db, since);
       }
       if (session !== null || (await defaultCalendarId(db)) !== null) {
         const [{ events }, calendars] = await Promise.all([
@@ -115,13 +117,17 @@ async function readStoredCalendar(timeZone: string): Promise<StoredCalendar | nu
   return events === null ? null : { events, calendars: [] };
 }
 
-/** Connected and done downloading, or `SYNC_WAIT_MS` gone: then the scan reads what it has. */
-async function settled(db: ReturnType<typeof powerSync>): Promise<void> {
+/**
+ * A sync finished since `since`, or `SYNC_WAIT_MS` gone: then the scan reads what it has.
+ * Connected and not downloading is not enough: that holds the moment the socket opens, before
+ * the server has sent anything, and a scan then reads the calendar from before the sync.
+ */
+export async function settled(db: ReturnType<typeof powerSync>, since: number): Promise<void> {
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), SYNC_WAIT_MS);
   try {
     await db.waitForStatus(
-      (status) => status.connected && !status.dataFlowStatus.downloading,
+      (status) => (status.lastSyncedAt?.getTime() ?? 0) >= since,
       abort.signal,
     );
   } catch {

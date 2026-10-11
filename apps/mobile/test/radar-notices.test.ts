@@ -6,7 +6,7 @@
  */
 import { beforeEach, describe, expect, it } from 'vitest';
 import { notifications } from '../src/notifications';
-import { RADAR_TASK, registerRadarTask } from '../src/radar-background';
+import { RADAR_TASK, registerRadarTask, settled } from '../src/radar-background';
 import {
   MAX_NOTICES,
   RADAR_SEEN_KEY,
@@ -238,5 +238,41 @@ describe('the background task', () => {
     expect(notificationState.presented.map((it) => it.content.title)).toEqual([
       'Weekly sync overlaps Dentist',
     ]);
+  });
+
+  it('scans only once a sync has finished since it connected, not when the socket opens', async () => {
+    // Found on the emulator: a run that scanned at "connected, not downloading" read the
+    // calendar as it was before the sync, and missed a clash added on another phone.
+    type Status = Parameters<Parameters<Parameters<typeof settled>[0]['waitForStatus']>[0]>[0];
+    let waiting: { predicate: (status: Status) => boolean; resolve: () => void } | null = null;
+    const db = {
+      waitForStatus: (predicate: (status: Status) => boolean) =>
+        new Promise<void>((resolve) => {
+          waiting = { predicate, resolve };
+        }),
+    } as unknown as Parameters<typeof settled>[0];
+    const emit = (status: Partial<Status>) => {
+      if (waiting?.predicate(status as Status)) waiting.resolve();
+    };
+    let done = false;
+    const run = settled(db, NOW).then(() => {
+      done = true;
+    });
+
+    emit({
+      connected: true,
+      dataFlowStatus: { downloading: false, uploading: false },
+      lastSyncedAt: new Date(NOW - HOUR),
+    });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(done).toBe(false);
+
+    emit({
+      connected: true,
+      dataFlowStatus: { downloading: false, uploading: false },
+      lastSyncedAt: new Date(NOW + 2_000),
+    });
+    await run;
+    expect(done).toBe(true);
   });
 });
