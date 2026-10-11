@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import type { AccessibilityActionEvent } from 'react-native';
 import type { ReactNode } from 'react';
 import { Text } from '../components/Text';
@@ -121,7 +121,7 @@ export function PosterHeader({
           <Text
             aria-hidden
             numeric
-            numberOfLines={1}
+            numberOfLines={FIGURE_LINES}
             allowFontScaling={false}
             style={[
               styles.figure,
@@ -137,7 +137,7 @@ export function PosterHeader({
           </Text>
           <Text
             numeric
-            numberOfLines={1}
+            numberOfLines={FIGURE_LINES}
             allowFontScaling={false}
             style={[styles.figure, { color: colour.accent }]}
           >
@@ -198,6 +198,13 @@ export function PosterHeader({
 const TITLE_LINE = 24;
 /** 20dp of the title's 22: the smallest size still set in the title cut. */
 const TITLE_MIN_SCALE = 20 / 22;
+
+/**
+ * One line on native. Not on the web, where `numberOfLines` is `max-width: 100%`: the figure's
+ * margin makes its box 5dp narrower than its print, so a capped print never fits and ended in an
+ * ellipsis, `11` as `1..` (#632). Two figures with no space between them never wrap.
+ */
+const FIGURE_LINES = Platform.OS === 'web' ? undefined : 1;
 
 const styles = StyleSheet.create({
   header: { paddingTop: spacing.xs, paddingHorizontal: spacing.md },

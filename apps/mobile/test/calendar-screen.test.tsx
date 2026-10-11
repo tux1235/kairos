@@ -12,7 +12,7 @@
  * depend on the machine running them.
  */
 import { act, cleanup, fireEvent, screen } from '@testing-library/react';
-import { BackHandler } from 'react-native';
+import { BackHandler, Platform } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CalendarScreen from '../app/(app)/index';
 import { DEFAULT_SETTINGS } from '../src/settings-storage';
@@ -239,7 +239,14 @@ describe('the way up', () => {
       onBack = () => handler({ type: 'hardwareBackPress' } as never);
       return { remove: () => {} };
     });
-    await renderScreenReady(<CalendarScreen />, PHONE);
+    // Android's, which has the button. The web registers nothing (the test below).
+    const os = Platform.OS;
+    Object.defineProperty(Platform, 'OS', { value: 'android', configurable: true, writable: true });
+    try {
+      await renderScreenReady(<CalendarScreen />, PHONE);
+    } finally {
+      Object.defineProperty(Platform, 'OS', { value: os, configurable: true, writable: true });
+    }
     switchTo('Day');
 
     let handled: boolean | null | undefined;
@@ -255,6 +262,13 @@ describe('the way up', () => {
       handled = onBack?.();
     });
     expect(handled).toBe(false);
+    vi.restoreAllMocks();
+  });
+
+  it('asks the web for no Back handler, which it reports as an error (#632)', async () => {
+    const register = vi.spyOn(BackHandler, 'addEventListener');
+    await renderScreenReady(<CalendarScreen />, PHONE);
+    expect(register).not.toHaveBeenCalled();
     vi.restoreAllMocks();
   });
 
