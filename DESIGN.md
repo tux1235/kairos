@@ -909,7 +909,10 @@ under its head and above the roster. It reads `Ask for availability` with no lin
 link` after the link closes. The head's reading becomes `2 of 5 answered`. Each person stays one
 hairline row, with a last column, at least 72dp wide and set right, reading `Answered` in ink or
 `Not yet` (or `Other dates`) muted. Answers whose name is nobody's in the job are a LinkList
-group, **Answers to match**, above People, each row reading `Which person?`.
+group, **Answers to match**, above People, each row reading `Which person?`. The answers are
+read again whenever Check opens, when the app comes back to the front, and on a pull, which only
+Check offers; its spinner is key ink on `surface`, not the platform's colour (#624). They are read
+against the job's dates alone, so an error elsewhere in the job doesn't hide who answered (#625).
 **AvailabilityLinkSheet** has a lead saying the link is for everyone and its hours bound the job,
 then Link name and Daily from and to as Disclosures that open time wheels on the docked plane, a
 muted caption, and Cancel with `Make the link`. **AnswerMatchSheet** is CoverSheet's construction

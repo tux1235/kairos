@@ -329,6 +329,23 @@ function instant(fields: ZonedFields, timeZone: string): string {
   return new Date(zonedToInstant(fields, timeZone)).toISOString();
 }
 
+/**
+ * The job's days in its zone, from its first midnight to the one after its last day, or `null`
+ * when the dates or the zone can't be read. A job with an error elsewhere still has its days, and
+ * the availability link's answers are read against them (#625).
+ */
+export function jobHorizon(draft: JobDraft): SolveRequest['horizon'] | null {
+  const firstDay = parseDay(draft.firstDay);
+  const lastDay = parseDay(draft.lastDay);
+  if (!knownZone(draft.timeZone) || firstDay === undefined || lastDay === undefined) return null;
+  const dayAfterLast = civilAt(civilDayNumber(lastDay.year, lastDay.month, lastDay.day) + 1);
+  return {
+    start: instant(firstDay, draft.timeZone),
+    end: instant({ ...dayAfterLast, hour: 0, minute: 0, second: 0 }, draft.timeZone),
+    tz: draft.timeZone,
+  };
+}
+
 export function buildSolveRequest(draft: JobDraft): BuildResult {
   const problems: DraftProblem[] = [];
   const zoneOk = knownZone(draft.timeZone);
@@ -393,15 +410,10 @@ export function buildSolveRequest(draft: JobDraft): BuildResult {
     return { ok: false, problems };
   }
 
-  const dayAfterLast = civilAt(civilDayNumber(lastDay.year, lastDay.month, lastDay.day) + 1);
   return {
     ok: true,
     request: {
-      horizon: {
-        start: instant(firstDay, draft.timeZone),
-        end: instant({ ...dayAfterLast, hour: 0, minute: 0, second: 0 }, draft.timeZone),
-        tz: draft.timeZone,
-      },
+      horizon: jobHorizon(draft)!,
       sessions,
       participants: roster.map((person) => ({ id: person.key, busy: [] })),
       resources: draft.rooms.map((room) => ({

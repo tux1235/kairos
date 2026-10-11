@@ -45,7 +45,15 @@
  */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { ScrollView } from 'react-native';
-import { Platform, Pressable, Share, StyleSheet, View } from 'react-native';
+import {
+  AppState,
+  Platform,
+  Pressable,
+  RefreshControl,
+  Share,
+  StyleSheet,
+  View,
+} from 'react-native';
 import * as Clipboard from 'expo-clipboard';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { router } from 'expo-router';
@@ -95,6 +103,7 @@ import { useSettings } from '../../../src/calendar-settings';
 import { useHomeTimeZone } from '../../../src/home-time-zone';
 import {
   buildSolveRequest,
+  jobHorizon,
   parseNames,
   personOf,
   placeConflicts,
@@ -614,27 +623,43 @@ export default function ScheduleScreen() {
     // `tokenOf` reads the client at call time.
   }, [draft, saved]);
 
-  // Who has answered, read again each time Check is opened: answers arrive over days.
+  // Who has answered, read again each time Check is opened: answers arrive over days. While it is
+  // open, read again when the app comes back to the front and on a pull (#624): an answer sent
+  // meanwhile otherwise waited for Check to be left and opened again.
+  const [answersAsked, setAnswersAsked] = useState(0);
+  const [pulled, setPulled] = useState(false);
+  useEffect(() => {
+    if (step !== 'check' || saved === null) return;
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setAnswersAsked((it) => it + 1);
+    });
+    return () => subscription.remove();
+  }, [step, saved]);
   useEffect(() => {
     if (step !== 'check' || saved === null) return;
     let live = true;
     void (async () => {
-      const token = await tokenOf();
-      if (token === null || !live) return;
-      const [made, responses, shared] = await Promise.all([
-        listAvailabilityLinks(token, saved),
-        listAvailabilityResponses(token, saved),
-        listSharedFreeBusy(token, saved),
-      ]);
-      if (!live) return;
-      if (made.ok) setLinks(made.job);
-      if (responses.ok && shared.ok) setAnswers(answersOf(responses.job, shared.job));
+      try {
+        const token = await tokenOf();
+        if (token === null || !live) return;
+        const [made, responses, shared] = await Promise.all([
+          listAvailabilityLinks(token, saved),
+          listAvailabilityResponses(token, saved),
+          listSharedFreeBusy(token, saved),
+        ]);
+        if (!live) return;
+        if (made.ok) setLinks(made.job);
+        if (responses.ok && shared.ok) setAnswers(answersOf(responses.job, shared.job));
+      } finally {
+        // A pull's spinner stops however the read ended.
+        if (live) setPulled(false);
+      }
     })();
     return () => {
       live = false;
     };
     // `tokenOf` reads the client at call time.
-  }, [step, saved]);
+  }, [step, saved, answersAsked]);
 
   const built = useMemo(() => buildSolveRequest(draft), [draft]);
   const link = openLink(links, Date.now());
@@ -644,9 +669,12 @@ export default function ScheduleScreen() {
       ? null
       : { jobId: saved, kind: 'availability_link', linkId: link.id },
   );
+  // The job's days, not the whole request: an error in a session or a rule leaves the dates the
+  // answers were given for, and Check still says who answered (#625).
+  const horizon = useMemo(() => jobHorizon(draft), [draft]);
   const grid = useMemo(
-    () => (link !== null && built.ok ? gridOf(built.request, link) : null),
-    [link, built],
+    () => (link !== null && horizon !== null ? gridOf({ horizon }, link) : null),
+    [link, horizon],
   );
   const availability = useMemo(
     () => (grid === null ? null : readAvailability(roster, answers, matches, grid)),
@@ -913,6 +941,21 @@ export default function ScheduleScreen() {
         />
       }
       scrollRef={scroll}
+      refreshControl={
+        step !== 'check' || saved === null ? undefined : (
+          // In key ink on the page's stock, as the board's own marks are, not the platform's blue.
+          <RefreshControl
+            tintColor={colour.text}
+            colors={[colour.text]}
+            progressBackgroundColor={colour.surface}
+            refreshing={pulled}
+            onRefresh={() => {
+              setPulled(true);
+              setAnswersAsked((it) => it + 1);
+            }}
+          />
+        )
+      }
       band={<StepRule current={step} marks={marksOnStep} onPress={go} />}
       footer={
         <View style={styles.foot}>

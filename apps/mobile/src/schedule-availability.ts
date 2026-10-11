@@ -162,7 +162,7 @@ export function answersOf(
 export type Matches = Readonly<Record<string, string | null>>;
 
 /** The grid the job's link offers, on the request's horizon. */
-export function gridOf(request: SolveRequest, link: AvailabilityLink): SlotGrid {
+export function gridOf(request: Pick<SolveRequest, 'horizon'>, link: AvailabilityLink): SlotGrid {
   return {
     startMs: Date.parse(request.horizon.start),
     endMs: Date.parse(request.horizon.end),
