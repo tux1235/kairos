@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Platform, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -74,9 +74,16 @@ export default function AccountSettings() {
    * shell's strip says it, in the quiet configuration, naming the address because that is the
    * one part of a sign-in only the reader can check. It is dismissed by being read, and taken
    * away by a sign-out, which is what makes it a state and not a toast.
+   *
+   * **It is said when a sign-in finishes, and only then** (#648): from signed out to signed in.
+   * Opening this page while already signed in, or a launch passing through `loading`, says
+   * nothing, or it would greet every visit to Account and linger over the board after it.
    */
   const { say, hush } = useNotices();
+  const statusBefore = useRef(auth.status);
   useEffect(() => {
+    const was = statusBefore.current;
+    statusBefore.current = auth.status;
     if (auth.status !== 'signed-in') {
       // Not every non-`signed-in` status is a sign-out — `loading` is the first of them on every
       // launch — but none of them is a state the sentence is true in, and `hush` on nothing said
@@ -91,6 +98,7 @@ export default function AccountSettings() {
     // An account with no address on it is not a state this project can produce today — every
     // route in is an email one — but the type says it can, and `Signed in as null.` is the
     // reading that would ship if it ever did.
+    if (was !== 'signed-out') return;
     say(auth.email === null ? 'Signed in.' : `Signed in as ${auth.email}.`);
   }, [auth.status, auth.email]);
 
@@ -256,18 +264,22 @@ export default function AccountSettings() {
             has a password; `has_password()` does (0004), and until it answers the row says `Set`. */}
         {auth.status === 'signed-in' ? (
           <Field label="Password" last>
-            <Text variant="body" tone="muted" style={settingsStyles.account}>
-              Sign in on any device
-            </Text>
-            <Button
-              label={auth.hasPassword === true ? 'Change password' : 'Set password'}
-              variant="quiet"
-              onPress={() => {
-                setNewPassword('');
-                setPasswordError(null);
-                setSettingPassword(true);
-              }}
-            />
+            <View style={settingsStyles.wraps}>
+              <Text variant="body" tone="muted" style={settingsStyles.account}>
+                Sign in on any device
+              </Text>
+              <View style={settingsStyles.trailing}>
+                <Button
+                  label={auth.hasPassword === true ? 'Change password' : 'Set password'}
+                  variant="quiet"
+                  onPress={() => {
+                    setNewPassword('');
+                    setPasswordError(null);
+                    setSettingPassword(true);
+                  }}
+                />
+              </View>
+            </View>
           </Field>
         ) : null}
         <Text variant="note" tone="muted" style={settingsStyles.note}>

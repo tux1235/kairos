@@ -951,24 +951,21 @@ function EventBlock({
           </Text>
           <TaskCount tasks={tasks} markOnly={narrow} />
         </View>
-      ) : (
+      ) : Platform.OS === 'web' ? (
+        // The web target's line clamp always ends in an ellipsis, whatever `ellipsizeMode` says,
+        // so there the box is cut to the lines' height instead.
         <Text
           variant="caption"
-          // The web target's line clamp always ends in an ellipsis, whatever `ellipsizeMode`
-          // says, so there the box is cut to the lines' height instead.
-          numberOfLines={Platform.OS === 'web' ? undefined : layout.titleLines}
-          ellipsizeMode="clip"
           style={[
             styles.blockTitle,
             styles.clipped,
-            Platform.OS === 'web' && {
-              maxHeight: layout.titleLines * BLOCK_LINE,
-              overflow: 'hidden',
-            },
+            { maxHeight: layout.titleLines * BLOCK_LINE, overflow: 'hidden' },
           ]}
         >
           {event.title}
         </Text>
+      ) : (
+        <TrimmedTitle title={event.title} lines={layout.titleLines} lineHeight={lineHeight} />
       )}
       {/* The start, under the title, where the block is tall enough: the comp's `14:00`. The
           whole range is on the block's accessible name. */}
@@ -1237,6 +1234,41 @@ function AllDayChip({ event, colour, scheme, onPress }: AllDayChipProps) {
   );
 }
 
+/**
+ * A block's title on a phone, broken only between its words (#650). Each word is set on its own,
+ * so a word too wide for the block is trimmed at the block's edge and the next starts a line of
+ * its own: the comp's `Chemis` over `lab`. Set as one text, a phone broke the word itself and
+ * carried its end onto the next line (`Diplo` over `mski p`).
+ */
+function TrimmedTitle({
+  title,
+  lines,
+  lineHeight,
+}: {
+  title: string;
+  lines: number;
+  lineHeight: number;
+}) {
+  return (
+    <View style={[styles.words, { maxHeight: lines * lineHeight, columnGap: lineHeight / 4 }]}>
+      {title
+        .split(/\s+/)
+        .filter((word) => word !== '')
+        .map((word, index) => (
+          <Text
+            key={index}
+            variant="caption"
+            numberOfLines={1}
+            ellipsizeMode="clip"
+            style={styles.blockTitle}
+          >
+            {word}
+          </Text>
+        ))}
+    </View>
+  );
+}
+
 /** What a block draws: how many lines its title takes, and which of its tasks it lists or counts. */
 export interface BlockLayout {
   titleLines: number;
@@ -1409,6 +1441,7 @@ const styles = StyleSheet.create({
     gap: 3,
   },
   shrinks: { flexShrink: 1 },
+  words: { flexDirection: 'row', flexWrap: 'wrap', overflow: 'hidden' },
   // A title wider than its block is cut at the block's edge, as a print is trimmed, rather than
   // broken mid-word or ellipsised: the comp's `Chemis` over `lab`. The web target takes the
   // words whole; a phone breaks a word that cannot fit a line by itself. A one-line title there

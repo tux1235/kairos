@@ -182,9 +182,10 @@ export default function TasksScreen() {
             onRename={(id, name) => store.renameGroup(id, name)}
             onDelete={(id) => {
               const name = edited?.name;
+              const count = store.tasks.filter((task) => task.groupId === id).length;
               store.removeGroup(id);
               setEditingGroup(null);
-              if (name !== undefined) say(`Deleted ${name}. Its tasks are still here.`);
+              if (name !== undefined) say(groupDeleted(name, count));
             }}
             onDismiss={() => setEditingGroup(null)}
             bottomInset={insets.bottom}
@@ -303,6 +304,14 @@ export default function TasksScreen() {
 function isOverdue(task: StoredTask, todayKey: string, timeZone: string): boolean {
   const day = taskDayKey(task, timeZone);
   return !task.done && day !== null && day < todayKey;
+}
+
+/**
+ * What deleting a group says. Its tasks stay, out of any group; an empty group had none, so it
+ * says only that it went, not that tasks are "still here" (#650).
+ */
+function groupDeleted(name: string, tasks: number): string {
+  return tasks === 0 ? `Deleted ${name}.` : `Deleted ${name}. Its tasks are still here.`;
 }
 
 /** What a group's head says, and in which ink. */

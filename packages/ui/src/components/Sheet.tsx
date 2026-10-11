@@ -387,6 +387,7 @@ const styles = StyleSheet.create({
   notice: { flexShrink: 0 },
   footer: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     justifyContent: 'flex-end',
     gap: spacing.sm,
     paddingHorizontal: spacing.md,

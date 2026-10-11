@@ -17,6 +17,7 @@ import {
   RadarSheet,
   SwipePager,
   TimeGridView,
+  UpButton,
   ViewPills,
   YearView,
   buildAgenda,
@@ -507,15 +508,7 @@ export default function CalendarScreen() {
   // where it goes. The year has none.
   const up = UP[view];
   const upControl =
-    up === null ? undefined : (
-      <Button
-        label={up.name}
-        leading="previous"
-        variant="plain"
-        accessibilityLabel={`Back to ${up.name}`}
-        onPress={() => changeView(up.view)}
-      />
-    );
+    up === null ? undefined : <UpButton name={up.name} onPress={() => changeView(up.view)} />;
 
   return (
     <View style={[styles.screen, { backgroundColor: colour.background }]}>

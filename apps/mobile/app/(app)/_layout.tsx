@@ -136,7 +136,7 @@ function Shell() {
               <Text
                 variant="caption"
                 numberOfLines={1}
-                maxFontSizeMultiplier={cap}
+                maxScale={cap}
                 style={[styles.tabLabel, { color }]}
               >
                 {children}

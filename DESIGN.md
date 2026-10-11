@@ -380,6 +380,13 @@ scale: the month's disc is its 22dp line at that scale plus 8 (30 at 1×, 39 at 
 week row is the disc plus 24. Events and tasks are content and follow Text Size in full; a timed
 task's grid mark is the chip's 14dp line at the full scale plus 4, never under 18.
 
+On Android a cap holds the line and the tracking too (#646). React Native caps the font size
+alone there: the line and the tracking went on growing with the full Text Size, and the capped
+size was rounded up a pixel past the cap, so the year's `11` read `1..` at 125% and the now pill
+`16:3.` at 200%. Past its cap a capped Text on Android is set at the capped values outright
+(`cappedOnAndroid`), its size a hair under a whole pixel so the round up lands on it. The tab
+labels are capped the same way (`Schedule`, whole at 200%).
+
 ## 4. Layout
 
 **Spacing** is a 4dp ladder: `xs` 4, `sm` 8, `md` 16, `lg` 24, `xl` 32. Page gutters are 16dp.
@@ -535,7 +542,10 @@ only gradients in the system. `DateTimeWheels` puts the date, hour and minute wh
 **Notice** (`components/Notice.tsx`). A strip on `surface` closed by a 2dp `borderStrong` rod on
 top. A `body` message (`danger` tone for a failure) and an optional quiet Button. A failure is
 `role="alert"` and assertive, a quiet notice polite. The caller owns how long it shows, so it is
-not a prop.
+not a prop. When the action would leave the sentence less than 5/8 of the strip (a 200% Text
+Size), the action goes under the sentence at the trailing edge (#650). On a phone an address in
+the sentence breaks only before it, never at its dots (`gmail.` / `com.`); its full stop is the
+sentence's own.
 
 **Grain** (`components/Grain.tsx`). See Elevation & Depth.
 
@@ -545,7 +555,9 @@ not a prop.
 its top corners trimmed at `lg` 18 and a 2dp `borderStrong` rod across the top of the plane. No
 grabber. The title is sentence case in `title`, or a `header` replaces it (the editor's
 Cancel / Save bar). It takes 85% of the screen at most, or 94% when `tall`. The footer sits on a
-1dp `border` hairline with its buttons right-aligned. The sheet carries its own grain. It rides
+1dp `border` hairline with its buttons right-aligned. When they don't fit one line (a 200% Text
+Size), a destructive action keeps the leading end of the first line and Cancel and the primary
+go together under it, at the trailing end (#647). The sheet carries its own grain. It rides
 the keyboard so the focused field and the title stay on screen. A choice inside a sheet opens in
 place as a plane with its own title, never as a second sheet stacked on the first.
 
@@ -573,7 +585,8 @@ ink, and iOS cut that edge (#585). It keeps its size at
 every Text Size; the weekday and meta beside it scale. A second impression in `inks.blue` sits 2.5dp right and 2dp
 down, blended, at 0.9 opacity on paper and 0.95 on black stock: the misregistered second drum.
 The weekday is in `title`, the meta in `label` `textMuted`: the month and the ISO week
-(`October · week 41`). Outside this year the month is written with its year in the locale's own
+(`October · week 41`). The meta breaks only after a `·`, onto a second line at most, so a large
+Text Size takes the time zone whole onto its own line rather than cutting it (#647). Outside this year the month is written with its year in the locale's own
 form (`October 2025 · week 41`), and so is the numeral's spoken name, so a board paged into
 another year never looks like this one (#587). This year is left unsaid. The numeral is adjustable (swiping
 increments or decrements the board) and pressing it goes to today. Search, layers, the radar and
@@ -586,7 +599,10 @@ where the face changes cut (#471).
 
 **The way up** (#589). A `plain` button with the `previous` chevron, named for the level above:
 `Week` on Day and 3 days, `Month` on Week, `Year` on Month and Agenda (its accessible name is
-`Back to Week`, as a page's Back is). It keeps the date in view. Android's Back climbs the same
+`Back to Week`, as a page's Back is). It keeps the date in view. It takes the room the controls
+leave, and where its word doesn't fit there (a 200% Text Size) it keeps the chevron alone, as a
+platform's Back drops a title it has no room for: the word pushed the pager's Next arrow off the
+screen (#647). Its accessible name is the same either way. Android's Back climbs the same
 ladder while the calendar is the tab in front. The year has none.
 
 **Masthead** (`calendar/Masthead.tsx`). Every other page's head: the page's name at display size
@@ -628,7 +644,10 @@ it: the comp's example sentence was dropped (owner, 2026-10-06). It carries the 
 - **An event block** is one solid, calm fill: a flat tint of the ink (0.3 on paper, 0.32 on black
   stock; the comps' halftone read as a line pattern on a phone, #529), and a solid 3dp top edge in
   the ink (left off when the event continues from the day before). The whole block blends. The
-  title is 10.5/12/800 in key ink, clipped, not ellipsised. The start time at 9.5/12/600 in
+  title is 10.5/12/800 in key ink, clipped, not ellipsised. On a phone it is clipped a word at a
+  time (#650): each word on its own line when the column is narrow, a word too wide for the
+  column cut at its edge (`Diplo / projek`, as the comp's `Chemis / lab`), never broken into a
+  second line mid-word (`Diplom- / ski`). The start time at 9.5/12/600 in
   `textMuted` shows when the block is taller than 36dp. Pressed doubles the flat tint.
 - **Clashes overprint.** Overlapping events are offset by 0.32 of the column (minimum width 0.4)
   and printed over each other, not squeezed side by side. The crossing shows as the mixed ink.
@@ -729,7 +748,8 @@ Cancel the `quiet` outlined pill and Save the `primary` plate, each 8dp in from 
   ink, its chevron in key ink too (#588: at 13dp in grey it read small beside the times).
 - **When** sits between two 2dp key rules. The day, in `title`'s heavy cut at 20dp, tracking −0.5
   (the masthead figure's size; 14 read small beside the 40dp times, #588), and the all-day toggle
-  sit on one line. The day carries the 20dp chevron in key ink, turned up while its wheel is open: in key
+  sit on one line; when both don't fit (a 200% Text Size), the day keeps the line, on two at
+  most, and the toggle goes under it at the trailing end, never cutting the day (#647). The day carries the 20dp chevron in key ink, turned up while its wheel is open: in key
   ink beside the blue figures, without it the day read as a heading, not a value (#561). Under
   it, the start and end times are figures at 40/44/800, tracking −2, in riso blue, blended, with
   a thin drawn arrow between them. They open the wheels in place.
@@ -843,6 +863,10 @@ each and one under the last, at least 64dp tall. The label is `heading`, the cur
 `body` `textMuted` (tabular), a problem `body` `danger`. A 16dp chevron in `textMuted` sits at
 the end. Pressed is `surfaceMuted`. With `underRule`, the first hairline is left off, because a
 masthead's rod already closes the band above it.
+
+A row that pairs a sentence with a button (Account's Password) puts the button under the
+sentence, at the trailing end, when the two don't fit a line: beside it at 200% the sentence
+broke mid-word (#647).
 
 **CalendarList**, **AccountList**. LinkList-style rows: a swatch or account name, the reading,
 and a failure said in `danger` words in place of the reading. A removable calendar or account

@@ -303,6 +303,25 @@ describe('task groups (#537, ADR-028)', () => {
     expect(await stored<unknown[]>(GROUPS_KEY)).toMatchObject([{ name: 'Exams', position: 0 }]);
   });
 
+  it('keeps a typed name when the sheet closes without making it (#649)', async () => {
+    renderScreen(<TasksScreen />);
+    await screen.findByText('Nothing to do yet.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'New group' }));
+    fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Exams' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await vi.waitFor(() => expect(screen.queryByLabelText('Name')).toBeNull());
+
+    fireEvent.click(screen.getByRole('button', { name: 'New group' }));
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('Exams');
+    fireEvent.click(screen.getByRole('button', { name: 'Make' }));
+    await screen.findByRole('button', { name: 'Edit group Exams' });
+
+    // Made, it is gone: the next new group starts empty.
+    fireEvent.click(screen.getByRole('button', { name: 'New group' }));
+    expect((screen.getByLabelText('Name') as HTMLInputElement).value).toBe('');
+  });
+
   it('makes no second group with a name one already has', async () => {
     await seedGroups([work]);
     renderScreen(<TasksScreen />);
@@ -341,6 +360,18 @@ describe('task groups (#537, ADR-028)', () => {
     expect(await stored<unknown[]>(GROUPS_KEY)).toEqual([{ ...work, name: 'Studio' }]);
   });
 
+  it('says only that an empty group went, not that its tasks are still here (#650)', async () => {
+    await seedGroups([work]);
+    renderScreen(<TasksScreen />);
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit group Work' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete Work' }));
+
+    expect(await screen.findByText('Deleted Work.')).toBeTruthy();
+    expect(screen.queryByText(/still here/)).toBeNull();
+  });
+
   it('deletes a group once asked, and its tasks go back under their dates', async () => {
     await seedGroups([work]);
     await seed([
@@ -366,6 +397,7 @@ describe('task groups (#537, ADR-028)', () => {
     );
     const heads = screen.getAllByRole('heading').map((head) => head.textContent);
     expect(heads).toEqual(['Tasks2 open', expect.stringMatching(/4/), 'No date1']);
+    expect(screen.getByText('Deleted Work. Its tasks are still here.')).toBeTruthy();
     expect(await stored<unknown[]>(GROUPS_KEY)).toEqual([]);
     const tasks = await stored<{ groupId?: string }[]>(TASKS_KEY);
     expect(tasks.every((it) => it.groupId === undefined)).toBe(true);

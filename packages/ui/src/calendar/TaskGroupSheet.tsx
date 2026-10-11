@@ -58,12 +58,14 @@ function Editing({
         topInset={topInset}
         footer={
           <>
-            <Button label="Cancel" variant="quiet" onPress={() => setDeleting(false)} />
-            <Button
-              label={`Delete ${group.name}`}
-              variant="danger"
-              onPress={() => onDelete(group.id)}
-            />
+            <View style={styles.pair}>
+              <Button label="Cancel" variant="quiet" onPress={() => setDeleting(false)} />
+              <Button
+                label={`Delete ${group.name}`}
+                variant="danger"
+                onPress={() => onDelete(group.id)}
+              />
+            </View>
           </>
         }
       >
@@ -120,10 +122,15 @@ export interface NewTaskGroupSheetProps {
  * while it is empty. The group is drawn as an empty head, and tasks are filed into it from their
  * sheets. A name a group already has makes nothing (the store's rule, as typing one in a task's
  * Group list picks that group).
+ *
+ * **A typed name is kept until a group is made from it** (#649), as the sign-in sheet keeps a typed
+ * address: a tap on the board above the sheet closed it and lost the name, the complaint #591 was
+ * about ("it cancels too easily"). Open it again and the name is there.
  */
 export function NewTaskGroupSheet({ visible, ...props }: NewTaskGroupSheetProps) {
+  const [name, setName] = useState('');
   if (!visible) return null;
-  return <Making {...props} />;
+  return <Making {...props} name={name} setName={setName} />;
 }
 
 function Making({
@@ -131,12 +138,14 @@ function Making({
   onDismiss,
   bottomInset,
   topInset,
-}: Omit<NewTaskGroupSheetProps, 'visible'>) {
-  const [name, setName] = useState('');
+  name,
+  setName,
+}: Omit<NewTaskGroupSheetProps, 'visible'> & { name: string; setName: (name: string) => void }) {
   const trimmed = name.trim();
   const make = () => {
     if (trimmed === '') return;
     onMake(trimmed);
+    setName('');
     onDismiss();
   };
   return (
@@ -169,5 +178,7 @@ export function taskGroupDeleteNote(count: number): string {
 
 const styles = StyleSheet.create({
   deleteSlot: { marginRight: 'auto' },
+  // Cancel and Save stay together, and go under Delete when the three don't fit a line (#647).
+  pair: { flexDirection: 'row', gap: spacing.sm, marginLeft: 'auto' },
   sentence: { paddingBottom: spacing.sm },
 });

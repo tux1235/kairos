@@ -59,6 +59,7 @@ export * from './calendar/RadarSheet';
 export * from './calendar/FreeSlotList';
 export * from './calendar/PosterHeader';
 export * from './calendar/Masthead';
+export * from './calendar/UpButton';
 export * from './calendar/NewFab';
 export * from './calendar/SwipePager';
 export * from './calendar/TimeGridView';
