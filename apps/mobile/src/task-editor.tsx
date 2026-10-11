@@ -17,6 +17,8 @@ import type { StoredTask } from './task-store';
 export interface TaskEditor {
   /** Open the sheet on a task, or on a new one. */
   open: (task?: StoredTask) => void;
+  /** Open the sheet on a new task due on the day that starts at `dayMs`, as a date (#631). */
+  openOn: (dayMs: number) => void;
   /** The sheet itself, to be drawn last on the screen so it rises over everything. */
   sheet: ReactElement;
 }
@@ -48,6 +50,7 @@ export function useTaskEditor(): TaskEditor {
                 : {}),
             },
       ),
+    openOn: (dayMs) => setDraft({ ...newTaskDraft(), dueMs: dayMs, allDay: true }),
     sheet: (
       <TaskSheet
         draft={draft}

@@ -136,20 +136,51 @@ describe('clearing the Done group (#535)', () => {
 });
 
 describe('tasks on the board', () => {
-  it('draws a task due tomorrow in the week’s band, and opens its sheet from the chip', async () => {
+  it('counts a task due tomorrow in the week’s band, and opens it from the day’s tasks (#631)', async () => {
     await seed([{ id: 'c', title: 'Lab report', dueMs: TOMORROW, allDay: true, done: false }]);
     await renderScreenReady(<CalendarScreen />);
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Lab report, task' }));
+    fireEvent.click(await screen.findByRole('button', { name: /, 1 task$/ }));
+    expect(screen.getByText(/^Tasks · /)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Lab report' }));
 
     expect(screen.getByText('Edit task')).toBeTruthy();
     expect(screen.getByLabelText('Title')).toHaveProperty('value', 'Lab report');
   });
 
+  it('ticks a task from the day’s tasks, and keeps the sheet open (#631)', async () => {
+    await seed([{ id: 'c', title: 'Lab report', dueMs: TOMORROW, allDay: true, done: false }]);
+    await renderScreenReady(<CalendarScreen />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /, 1 task$/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Lab report' }));
+
+    expect(await screen.findByRole('button', { name: /, 1 task, 1 done$/ })).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: 'Lab report' }).getAttribute('aria-checked')).toBe(
+      'true',
+    );
+  });
+
+  it('starts a new task due on the day from the day’s tasks (#631)', async () => {
+    await seed([{ id: 'c', title: 'Lab report', dueMs: TOMORROW, allDay: true, done: false }]);
+    await renderScreenReady(<CalendarScreen />);
+
+    fireEvent.click(await screen.findByRole('button', { name: /, 1 task$/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'New task' }));
+    fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Buy flasks' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByRole('button', { name: /, 2 tasks$/ })).toBeTruthy();
+    const stored = JSON.parse((await AsyncStorage.getItem(TASKS_KEY))!) as object[];
+    expect(stored).toContainEqual(
+      expect.objectContaining({ title: 'Buy flasks', dueMs: TOMORROW, allDay: true }),
+    );
+  });
+
   it('hides done tasks from the board when the layers sheet says so', async () => {
     await seed([{ id: 'c', title: 'Lab report', dueMs: TOMORROW, allDay: true, done: true }]);
     await renderScreenReady(<CalendarScreen />);
-    expect(await screen.findByRole('button', { name: 'Lab report, task, done' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: /, 1 task, 1 done$/ })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Show' }));
     fireEvent.click(
@@ -158,7 +189,7 @@ describe('tasks on the board', () => {
       }),
     );
 
-    expect(screen.queryByRole('button', { name: /Lab report/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /1 task/ })).toBeNull();
   });
 });
 

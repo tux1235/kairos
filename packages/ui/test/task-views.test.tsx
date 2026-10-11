@@ -15,7 +15,8 @@ import { AgendaView } from '../src/calendar/AgendaView';
 import { MonthView, shownInCell } from '../src/calendar/MonthView';
 import { TaskRow } from '../src/calendar/TaskRow';
 import { TaskSheet } from '../src/calendar/TaskSheet';
-import { TimeGridView } from '../src/calendar/TimeGridView';
+import { TimeGridView, bandTaskReading } from '../src/calendar/TimeGridView';
+import { DayTasksSheet } from '../src/calendar/DayTasksSheet';
 import { DisplaySheet } from '../src/calendar/DisplaySheet';
 import { buildAgenda } from '../src/calendar/agenda';
 import { buildMonthGrid } from '../src/calendar/month-grid';
@@ -76,37 +77,105 @@ describe('a task on the board', () => {
     expect(screen.getByTestId('grid-task').style.right).toBe('0px');
   });
 
-  it('keeps date-only tasks above the grid, one line a day, with +N for the rest (#531)', () => {
+  it('counts date-only tasks above the grid, one line a day, even one (#631)', () => {
     board([
       task({ id: 'a', title: 'Alpha' }),
-      task({ id: 'b', title: 'Beta' }),
-      task({ id: 'c', title: 'Gamma' }),
+      task({ id: 'b', title: 'Beta', dueMs: OCT_6 + 24 * HOUR }),
+      task({ id: 'c', title: 'Gamma', dueMs: OCT_6 + 24 * HOUR, done: true }),
+      task({ id: 'd', title: 'Delta', dueMs: OCT_6 + 24 * HOUR }),
     ]);
 
-    expect(screen.getByTestId('time-grid-body').textContent).not.toContain('Alpha');
-    expect(screen.getByRole('button', { name: 'Alpha, task' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Beta, task' })).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: '2 more tasks' }));
-    expect(screen.getByRole('button', { name: 'Gamma, task' })).toBeTruthy();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Fewer tasks' }));
-    expect(screen.queryByRole('button', { name: 'Gamma, task' })).toBeNull();
+    const band = screen.getByRole('button', { name: 'Tue 6 Oct, 1 task' }).parentElement!;
+    expect(band.textContent).toContain('1 task');
+    expect(screen.getByRole('button', { name: 'Wed 7 Oct, 3 tasks, 1 done' }).textContent).toBe(
+      '3 tasks',
+    );
+    // No title in the band, and none on the grid: the day's sheet is where they are read.
+    expect(screen.queryByText('Alpha')).toBeNull();
+    expect(screen.queryByRole('button', { name: /more tasks|Fewer tasks/ })).toBeNull();
   });
 
-  it('opens the sheet when pressed, and never ticks in place', () => {
-    const open = board([task({ id: 'a' })]);
+  it('opens the day’s tasks when the count is pressed (#631)', () => {
+    const grid = buildTimeGrid({
+      start: '2026-10-05',
+      dayCount: 7,
+      timeZone: ZAGREB,
+      tasks: [task({ id: 'a' })],
+    });
+    const open = vi.fn();
+    renderBoard(<TimeGridView grid={grid} locale="en-GB" onSelectDayTasks={open} />);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Lab report, task' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tue 6 Oct, 1 task' }));
+
+    expect(open).toHaveBeenCalledWith(expect.objectContaining({ key: '2026-10-06' }));
+  });
+
+  it('opens the task sheet when a timed chip is pressed, and never ticks in place', () => {
+    const open = board([task({ id: 'a', dueMs: OCT_6 + 15 * HOUR, allDay: false })]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Lab report, task, 15:00' }));
 
     expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: 'a' }));
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
   it('says a done task is done', () => {
-    board([task({ id: 'a', done: true })]);
+    board([task({ id: 'a', dueMs: OCT_6 + 15 * HOUR, allDay: false, done: true })]);
 
-    expect(screen.getByRole('button', { name: 'Lab report, task, done' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Lab report, task, 15:00, done' })).toBeTruthy();
+  });
+});
+
+describe('the count in the band (#631)', () => {
+  it('reads in words where the column has room, and the number alone where it has not', () => {
+    expect(bandTaskReading(3, 117, 1)).toBe('3 tasks');
+    expect(bandTaskReading(1, 117, 1)).toBe('1 task');
+    expect(bandTaskReading(3, 50, 1)).toBe('3');
+    // Words at 125% Text Size need a wider column.
+    expect(bandTaskReading(3, 66, 1)).toBe('3 tasks');
+    expect(bandTaskReading(3, 66, 1.25)).toBe('3');
+    // A column not yet measured reads in words, as a block's range does.
+    expect(bandTaskReading(3, 0, 1)).toBe('3 tasks');
+  });
+});
+
+describe('a day’s tasks (#631)', () => {
+  function sheet(tasks: GridTask[]) {
+    const props = { onToggle: vi.fn(), onSelect: vi.fn(), onNew: vi.fn(), onDismiss: vi.fn() };
+    renderBoard(
+      <DayTasksSheet dayMs={OCT_6} tasks={tasks} timeZone={ZAGREB} locale="en-GB" {...props} />,
+    );
+    return props;
+  }
+
+  it('is named for its day and lists open tasks before done ones', () => {
+    sheet([
+      task({ id: 'a', title: 'Already done', done: true }),
+      task({ id: 'b', title: 'Still to do' }),
+    ]);
+
+    expect(screen.getByText('Tasks · Tue 6 Oct')).toBeTruthy();
+    const text = document.body.textContent ?? '';
+    expect(text.indexOf('Still to do')).toBeLessThan(text.indexOf('Already done'));
+  });
+
+  it('ticks from the checkbox, opens from the row, and starts a new task on the day', () => {
+    const props = sheet([task({ id: 'b', title: 'Still to do' })]);
+
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Still to do' }));
+    expect(props.onToggle).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Still to do' }));
+    expect(props.onSelect).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }));
+
+    fireEvent.click(screen.getByRole('button', { name: 'New task' }));
+    expect(props.onNew).toHaveBeenCalled();
+  });
+
+  it('says so when the day has nothing left on it', () => {
+    sheet([]);
+
+    expect(screen.getByText('Nothing due this day.')).toBeTruthy();
   });
 });
 

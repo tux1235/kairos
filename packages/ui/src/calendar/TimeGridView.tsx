@@ -18,6 +18,7 @@ import type { GridEvent } from './month-grid';
 import type { GestureResponderEvent, TextStyle } from 'react-native';
 import { tagged } from './tags';
 import { OverlayMark } from './OverlayMark';
+import { ChoiceMark } from '../components/ChoiceMark';
 import { TaskChip, TaskCount, tasksSpoken } from './TaskChip';
 import type { GridTask } from './tasks';
 import type { TimeGrid, TimeGridColumn, TimeGridPlacement } from './time-grid';
@@ -112,8 +113,13 @@ const TRACKS_SHARE = 0.4;
 const TASK_MARK = 18;
 /** The task chip's line, which the mark holds with 2dp of air either side. */
 const TASK_LINE = 14;
-/** Makes the band's 18dp `+N` and `Less` up to the 44dp target on every side. */
+/** Makes the band's 18dp task count up to the 44dp target on every side. */
 const HIT_SLOP = { top: 13, bottom: 13, left: 8, right: 8 };
+/**
+ * A column at least this wide, at 1x, reads its date-only tasks in words (`3 tasks`); a narrower
+ * one, a week's on a phone, the number alone after the square, as an event's count does (#631).
+ */
+const COUNT_WORDS_WIDTH = 60;
 /** A lane wide enough to title its rods is at least this wide, and never wider than the next. */
 const TRACK_TITLED_MIN = 56;
 const TRACK_TITLED_MAX = 96;
@@ -161,6 +167,8 @@ export interface TimeGridViewProps {
   onSelectDay?: (column: TimeGridColumn) => void;
   /** A task on the board was pressed: open the task sheet (#467). */
   onSelectTask?: (task: GridTask) => void;
+  /** A day's task count in the band was pressed: open that day's date-only tasks (#631). */
+  onSelectDayTasks?: (column: TimeGridColumn) => void;
   /**
    * The free-time layer (D-4, #471), when it is on: the time that isn't free for a reason other
    * than an event, screened in faint key ink and named where the column has room.
@@ -199,6 +207,7 @@ export function TimeGridView({
   onSelectSlot,
   onSelectEvents,
   onSelectTask,
+  onSelectDayTasks,
   notFree,
   warnings,
 }: TimeGridViewProps) {
@@ -224,10 +233,19 @@ export function TimeGridView({
   const hasAllDay = columns.some(
     (column) => column.allDay.length > 0 || column.tasks.some((task) => task.allDay),
   );
-  // The band gives date-only tasks one line a day; `+N` opens every day's list, `Less` folds it.
-  const [tasksOpen, setTasksOpen] = useState(false);
 
   const clock = useMemo(() => clockFormat(locale, grid.timeZone), [locale, grid.timeZone]);
+  // The day a band count is for, in its spoken name: `Tue 6 Oct, 3 tasks`.
+  const dayName = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale, {
+        weekday: 'short',
+        day: 'numeric',
+        month: 'short',
+        timeZone: grid.timeZone,
+      }),
+    [locale, grid.timeZone],
+  );
 
   const anchorMinute = initialScrollMinute(nowMinute, workingStartMinute);
   const todayColumn = columns.find((column) => column.key === todayKey);
@@ -285,8 +303,6 @@ export function TimeGridView({
         {hasAllDay
           ? columns.map((column, index) => {
               const dated = column.tasks.filter((task) => task.allDay);
-              const shown = tasksOpen ? dated : dated.slice(0, 1);
-              const more = dated.length - shown.length;
               return (
                 <View key={column.key} style={styles.allDayCell}>
                   {index > 0 ? <DayRule colour={colour.border} /> : null}
@@ -302,33 +318,17 @@ export function TimeGridView({
                     />
                   ))}
                   {/* A day's bookings first, then what is due on it with no time (#467): one line,
-                    the rest counted at its end (owner, 2026-10-07, #531). */}
-                  {shown.map((task, line) => (
-                    <View key={task.id} style={styles.taskLine}>
-                      <View style={styles.shrinks}>
-                        <TaskChip
-                          task={task}
-                          onPress={
-                            onSelectTask === undefined ? undefined : () => onSelectTask(task)
-                          }
-                        />
-                      </View>
-                      {line === 0 && more > 0 ? (
-                        <BandToggle
-                          label={`+${more}`}
-                          name={`${more} more ${more === 1 ? 'task' : 'tasks'}`}
-                          onPress={() => setTasksOpen(true)}
-                        />
-                      ) : null}
-                    </View>
-                  ))}
-                  {tasksOpen && dated.length > 1 ? (
-                    <BandToggle
-                      label="Less"
-                      name="Fewer tasks"
-                      onPress={() => setTasksOpen(false)}
+                    a count even for one, that opens the day's tasks (owner, 2026-10-11, #631). */}
+                  {dated.length === 0 ? null : (
+                    <BandTasks
+                      tasks={dated}
+                      reading={bandTaskReading(dated.length, columnWidth, fontScale)}
+                      day={dayName.format(new Date(column.startMs))}
+                      onPress={
+                        onSelectDayTasks === undefined ? undefined : () => onSelectDayTasks(column)
+                      }
                     />
-                  ) : null}
+                  )}
                 </View>
               );
             })
@@ -613,25 +613,48 @@ function taskMarks(
     });
 }
 
-interface BandToggleProps {
-  label: string;
-  /** What a reader hears: `2 more tasks`, `Fewer tasks`. */
-  name: string;
-  onPress: () => void;
+/**
+ * How the band reads a day's date-only tasks (#631): `1 task`, `3 tasks`, or the number alone in a
+ * column too narrow for the words at this Text Size. A column not yet measured reads in words.
+ */
+export function bandTaskReading(count: number, columnWidth: number, fontScale: number): string {
+  if (columnWidth > 0 && columnWidth < COUNT_WORDS_WIDTH * fontScale) return String(count);
+  return `${count} ${count === 1 ? 'task' : 'tasks'}`;
 }
 
-/** The band's `+N` and `Less`: a caption-sized button, with slop to make up the target. */
-function BandToggle({ label, name, onPress }: BandToggleProps) {
+interface BandTasksProps {
+  tasks: readonly GridTask[];
+  reading: string;
+  /** The column's day, said first: in a week, the count is otherwise one of seven alike. */
+  day: string;
+  /** Opens the day's tasks. Without it the count is drawn and not a target. */
+  onPress?: () => void;
+}
+
+/**
+ * A day's date-only tasks in the band (#631): the square, ticked when every one is done, and how
+ * many. A caption-sized button, with slop to make up the target.
+ */
+function BandTasks({ tasks, reading, day, onPress }: BandTasksProps) {
+  const done = tasks.every((task) => task.done);
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={name}
+      accessibilityLabel={`${day}, ${tasksSpoken(tasks)}`}
+      disabled={onPress === undefined}
       hitSlop={HIT_SLOP}
       onPress={onPress}
-      style={styles.bandToggle}
+      style={styles.bandTasks}
     >
-      <Text variant="caption" tone="muted" numeric numberOfLines={1} style={styles.bandToggleText}>
-        {label}
+      <ChoiceMark kind="many" chosen={done} small />
+      <Text
+        variant="caption"
+        tone={done ? 'faint' : 'default'}
+        numeric
+        numberOfLines={1}
+        style={styles.bandTasksText}
+      >
+        {reading}
       </Text>
     </Pressable>
   );
@@ -1299,9 +1322,16 @@ const styles = StyleSheet.create({
   allDayRow: { flexDirection: 'row', borderBottomWidth: 2 },
   allDayRowFull: { paddingTop: spacing.xs, paddingBottom: 6 },
   allDayCell: { flex: 1, minWidth: 0, paddingHorizontal: 2, gap: 2 },
-  taskLine: { flexDirection: 'row', alignItems: 'center', gap: 2 },
-  bandToggle: { minHeight: 18, justifyContent: 'center', alignSelf: 'flex-start' },
-  bandToggleText: { fontSize: 9.5, lineHeight: 14, fontWeight: '800' },
+  // The task chip's line: its square, 3dp, then the count in its 9.5dp type at the count's weight.
+  bandTasks: {
+    minHeight: 18,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 3,
+    alignSelf: 'flex-start',
+    maxWidth: '100%',
+  },
+  bandTasksText: { flexShrink: 1, fontSize: 9.5, lineHeight: 14, fontWeight: '800' },
   // A timed task's mark (#531): the band chip's line on a scrap of stock, as wide as it needs. Its
   // height is set where it is drawn, from Text Size (#533).
   gridTask: {
