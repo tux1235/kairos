@@ -60,7 +60,7 @@ is pinned onto every job as `solver_version`.
 (`kairosapi-production-2a59.up.railway.app`, `web-production-1176b.up.railway.app`) stay
 attached, since iOS build 21 names the old API and sent links name the old `web`. The next
 builds take `EXPO_PUBLIC_API_URL=https://api.justkairos.com` from EAS's `preview` and `production`
-environments (to set). Settings live in the dashboard, not `railway.json` (#373; `infra/README.md`). On
+environments (set 2026-10-11; `preview` had none before). Settings live in the dashboard, not `railway.json` (#373; `infra/README.md`). On
 the API: `KAIROS_WEB_ORIGINS` is `http://localhost:8082` and both `web` origins;
 `KAIROS_LINK_BASE_URL` is `https://app.justkairos.com`; `KAIROS_API_BASE_URL` (feed addresses) is
 `https://api.justkairos.com`, as are the Google and Microsoft redirect URIs.
