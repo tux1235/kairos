@@ -8,6 +8,7 @@ import {
   Button,
   DisplaySheet,
   EventEditor,
+  DayTasksSheet,
   EventPicker,
   Masthead,
   MonthView,
@@ -112,6 +113,8 @@ export default function CalendarScreen() {
   const taskStore = useTaskStore();
   const taskEditor = useTaskEditor();
   const [doneTasks, setDoneTasks] = useState<DoneTasks>('show');
+  // The day whose date-only tasks are open, from its count in the band (#631).
+  const [tasksDayKey, setTasksDayKey] = useState<string | null>(null);
   const tasks = useMemo(
     () => (doneTasks === 'hide' ? taskStore.tasks.filter((task) => !task.done) : taskStore.tasks),
     [taskStore.tasks, doneTasks],
@@ -313,6 +316,8 @@ export default function CalendarScreen() {
       }),
     [anchorKey, dayCount, shown, tasks, dayTasks],
   );
+  // Read from the grid each render, so a task ticked in the sheet shows ticked there.
+  const tasksDay = timeGrid.columns.find((column) => column.key === tasksDayKey);
 
   const monthGrid = useMemo(() => {
     const [year, month] = civilParts(anchorKey);
@@ -627,6 +632,7 @@ export default function CalendarScreen() {
             onSelectSlot={openSlot}
             onSelectEvents={openEvents}
             onSelectTask={openTask}
+            onSelectDayTasks={(column) => setTasksDayKey(column.key)}
             notFree={notFree}
             warnings={warnings}
           />
@@ -736,6 +742,26 @@ export default function CalendarScreen() {
         timeZone={homeTimeZone}
         bottomInset={insets.bottom}
       />
+
+      {tasksDay === undefined ? null : (
+        <DayTasksSheet
+          dayMs={tasksDay.startMs}
+          tasks={tasksDay.tasks.filter((task) => task.allDay)}
+          timeZone={homeTimeZone}
+          onToggle={(task) => taskStore.setDone(task.id, !task.done)}
+          onSelect={(task) => {
+            setTasksDayKey(null);
+            openTask(task);
+          }}
+          onNew={() => {
+            setTasksDayKey(null);
+            taskEditor.openOn(tasksDay.startMs);
+          }}
+          onDismiss={() => setTasksDayKey(null)}
+          bottomInset={insets.bottom}
+          topInset={insets.top}
+        />
+      )}
 
       {taskEditor.sheet}
     </View>
