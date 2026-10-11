@@ -51,16 +51,21 @@ status|apply` with `DATABASE_URL` set. **Contracts:** `solver.schema.json` is at
 reads it from `packages/contracts` at run time, so **a deploy must carry both** — the version
 is pinned onto every job as `solver_version`.
 
-**Hosting (Railway, Dev A's since ADR-017).** The API runs at
-`https://kairosapi-production-2a59.up.railway.app` (one always-on instance, sync loop and job
-worker in it; `/health` reports `database` and `solver`). The solver is its own private service
-(#367). The web export is the `web` service at **`https://web-production-1176b.up.railway.app`**
-(2026-10-03, #468): the link pages and the signed-in web app, whose `EXPO_PUBLIC_*` are read at
-build time, so changing one needs a redeploy. Settings live in the dashboard, not `railway.json`
-(#373; `infra/README.md`). `KAIROS_WEB_ORIGINS` is `http://localhost:8082` and that domain.
+**Hosting (Railway, Dev A's since ADR-017).** The API runs at **`https://api.justkairos.com`**
+(one always-on instance, sync loop and job worker in it; `/health` reports `database` and
+`solver`). The solver is its own private service (#367). The web export is the `web` service at
+**`https://app.justkairos.com`** (#468): the link pages and the signed-in web app, whose
+`EXPO_PUBLIC_*` are read at build time, so changing one needs a redeploy. **Custom domains since
+2026-10-11 (#619):** CNAMEs at Squarespace to Railway's targets. The old addresses
+(`kairosapi-production-2a59.up.railway.app`, `web-production-1176b.up.railway.app`) stay
+attached, since iOS build 21 names the old API and sent links name the old `web`. The next
+builds take `EXPO_PUBLIC_API_URL=https://api.justkairos.com` from EAS's `preview` and `production`
+environments (to set). Settings live in the dashboard, not `railway.json` (#373; `infra/README.md`). On
+the API: `KAIROS_WEB_ORIGINS` is `http://localhost:8082` and both `web` origins;
+`KAIROS_LINK_BASE_URL` is `https://app.justkairos.com`; `KAIROS_API_BASE_URL` (feed addresses) is
+`https://api.justkairos.com`, as are the Google and Microsoft redirect URIs.
 Supabase's redirect URLs name the `web` domain's `/availability/*` (owner, 2026-10-09, #525), so the link page signs in there; the signed-in web app's `auth/callback` there is not on the list.
-`KAIROS_LINK_BASE_URL` on the API service is the `web` domain (live 2026-10-06: links carry
-their full `url`). A variable edit waits for **Deploy** before the service sees it.
+A variable edit waits for **Deploy** before the service sees it.
 **If a merge doesn't show up live, check the
 service's Deployments tab first** (automatic deploys have stuck at "in progress"; on
 2026-10-06 the API stayed on a commit before #519 until the latest commit was deployed). A
@@ -209,13 +214,13 @@ Tasks tab is unseen on a device.
    across coordinators, 100 a day per coordinator). `POST`/`GET /v1/groups/{id}/invitations`,
    `POST /v1/email/unsubscribe/{token}` (one-click) and Resend's webhook at
    `/v1/webhooks/email`. `0023` is applied. **The sending domain is `justkairos.com`** (the
-   owner's, DNS at Squarespace, mail on Google Workspace): Resend's records (`send` MX and SPF,
-   `resend._domainkey`, region `eu-west-1`) and a `_dmarc` `p=none` are live in DNS
-   (2026-10-10); Resend still showed the domain pending. **Left, the owner's:** Resend says
-   Verified; a sending-access API key; a webhook to `/v1/webhooks/email` (`email.delivered`,
-   `.bounced`, `.complained`); `RESEND_API_KEY`, `KAIROS_EMAIL_FROM` (`invite@justkairos.com`,
-   named Kairos), `RESEND_WEBHOOK_SECRET` on the API, then Deploy; optionally
-   `invite@` as a Workspace alias so replies land. Then #459's and #580's checks. **#580 is built** (Dev A, 2026-10-10, shaped with the owner):
+   owner's, DNS at Squarespace, mail on Google Workspace). **Resend says Verified**
+   (2026-10-11): `resend._domainkey` TXT, SPF as CNAMEs `send` → `send.forge.rmta.net` and
+   `rsend` → `rsend-euw1.forge.rmta.net` (Resend's newer scheme; the old `send` MX and TXT are
+   gone), region `eu-west-1`, `_dmarc` `p=none`. The webhook is
+   `https://api.justkairos.com/v1/webhooks/email` (`email.delivered`, `.bounced`, `.complained`)
+   and checks signatures (secret set). `KAIROS_EMAIL_FROM` is `Kairos <invite@justkairos.com>`,
+   which should be a Workspace alias so replies land. **Next: #459's and #580's checks.** **#580 is built** (Dev A, 2026-10-10, shaped with the owner):
    `Email a group` on the link (Check) and on a live feed, a group chosen or made from pasted lines
    or a CSV, ticks, and each email's outcome on its person's row; the `web` service serves
    `/unsubscribe/{token}`, which confirms before it calls the API. **#460, telling
