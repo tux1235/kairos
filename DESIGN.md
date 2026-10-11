@@ -592,7 +592,7 @@ sit beside the name.
 **ViewPills** (`calendar/ViewPills.tsx`). Day, 3 days, Week, Month, Agenda, Year as a horizontal
 tablist of die-cut pills: 30dp, 1.5dp edge, 7dp side padding, 5dp apart, each inside a
 `MIN_TARGET` target. 7 rather than the comp's 9 so all six fit a 390dp phone at the default Text
-Size (382dp; owner, 2026-10-10, #585); a larger Text Size scrolls the row. Live is the `field` plate with an `onField` word (`fieldPressed` pressed).
+Size (382dp; owner, 2026-10-10, #585). The words follow Text Size until the six fill the row, then stop growing, and on a narrower phone they give way down to 0.85× (11dp), so all six stay in view without a sideways scroll (#626); only past that does the row scroll. Their accessible names are whole either way. Live is the `field` plate with an `onField` word (`fieldPressed` pressed).
 The rest are transparent with an `outline` edge and an `outlineInk` word (`surfaceMuted` pressed).
 `aria-selected`.
 
