@@ -80,7 +80,7 @@ CI token, more than two services need.
 
 ## The web target on Railway (#468) — [Dev A, ADR-017, ADR-021]
 
-The `web` service (live since 2026-10-03 at `https://web-production-1176b.up.railway.app`): the
+The `web` service (live since 2026-10-03; at `https://app.justkairos.com` since 2026-10-11, #619): the
 static web export of `apps/mobile`, served by `apps/mobile/scripts/serve-web.mjs`. It is what
 an availability link opens (`/availability/<token>`, every token answered with the one exported
 link page), and the signed-in web app at the same origin. Built from `apps/mobile/Dockerfile`,
@@ -94,6 +94,12 @@ from the repository root; that Dockerfile has its own `Dockerfile.dockerignore`,
   `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY`, as references to the API's
   `SUPABASE_*`. `PORT=8080`, which the domain targets.
 - **Deploy:** a public domain; Healthcheck Path `/`. Any number of replicas: it holds no state.
+- **Custom domains (#619):** `app.justkairos.com` on this service (port `8080`) and
+  `api.justkairos.com` on the API, each a CNAME plus a `_railway-verify` TXT record at
+  Squarespace. The Railway addresses stay attached for builds and links that already name them.
+  On the API, `KAIROS_LINK_BASE_URL` and `KAIROS_API_BASE_URL` name the new hosts, so links and
+  feed addresses carry them; the Google and Microsoft OAuth redirect URIs do too, listed in both
+  consoles next to the old ones.
 - **Then, on the API:** add this service's origin to `KAIROS_WEB_ORIGINS`, or the browser is refused
   every call (#405).
 - **Running** means `/availability/anything` answers 200 with `X-Robots-Tag: noindex, nofollow`,

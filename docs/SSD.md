@@ -535,6 +535,7 @@ Eight phases. Each has an explicit **exit criterion** — the phase is not compl
 
 - Closed beta with at least one real school or club running an actual exam week or term timetable through the product.
 - Store listings, screenshots, privacy manifests, data-safety declarations; App Store review is a known source of delay — submit early.
+- Kairos on its own addresses: the web app and API on `justkairos.com` subdomains (#619, done 2026-10-11), and sign-in naming Kairos rather than the Supabase project — an auth custom domain plus verified Google and Microsoft branding, both weeks-long reviews, so start early (#620). *(Amended 2026-10-11: the spec named no address for the web release.)*
 - Load testing, error-budget review, runbooks, on-call rotation among three people.
 - Fix only what beta reveals. Resist adding features; the deferred list in Section 5.3 exists for exactly this moment.
 
