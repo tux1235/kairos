@@ -428,9 +428,12 @@ function emptyJob(timeZone: string): JobState {
 const SAVE_AFTER_MS = 800;
 
 /** A share sheet exists on both phones, and in a browser only where it offers one. */
-const CAN_SHARE =
-  Platform.OS !== 'web' ||
-  (typeof navigator !== 'undefined' && typeof navigator.share === 'function');
+function canShare(): boolean {
+  return (
+    Platform.OS !== 'web' ||
+    (typeof navigator !== 'undefined' && typeof navigator.share === 'function')
+  );
+}
 
 /** The highest number among a draft's row keys, so a restored draft's next row gets a new one. */
 function highestKey(job: JobState): number {
@@ -493,6 +496,8 @@ export default function ScheduleScreen() {
   const [linkError, setLinkError] = useState<string | null>(null);
   /** What sharing the link last said, where there was no share sheet to say it. */
   const [linkSaid, setLinkSaid] = useState<string | null>(null);
+  /** The link last put on the clipboard by Copy link (#630), so its button can say so. */
+  const [copiedLink, setCopiedLink] = useState<string | null>(null);
   const [matching, setMatching] = useState<Answer | null>(null);
   /** The link just made, shared once its sheet has left the screen. */
   const shareNext = useRef<AvailabilityLink | null>(null);
@@ -749,7 +754,7 @@ export default function ScheduleScreen() {
       return;
     }
     const url = made.url;
-    if (CAN_SHARE) {
+    if (canShare()) {
       // iOS shares a link as a link; Android's sheet takes text only.
       void Share.share(Platform.OS === 'ios' ? { url } : { message: url }).catch(() => {});
       return;
@@ -1239,6 +1244,19 @@ export default function ScheduleScreen() {
                   variant="quiet"
                   onPress={askForAvailability}
                 />
+                {/* Where Share opens a sheet, Copy beside it, as a feed has (#630). Where there is
+                    no sheet, Share already copies. */}
+                {link === null || link.url === null || !canShare() ? null : (
+                  <Button
+                    label={copiedLink === link.url ? 'Link copied' : 'Copy link'}
+                    variant="quiet"
+                    onPress={() => {
+                      const url = link.url;
+                      if (url === null) return;
+                      void Clipboard.setStringAsync(url).then(() => setCopiedLink(url));
+                    }}
+                  />
+                )}
                 {link === null ? null : (
                   <Button label="Email a group" variant="quiet" onPress={rosterEmail.start} />
                 )}
