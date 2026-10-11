@@ -1,4 +1,4 @@
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme';
 import { MIN_TARGET, blend, inkFor, radius, spacing } from '../tokens';
@@ -39,7 +39,17 @@ export interface EventRowProps {
  * `clash` badge on its title and `overlaps …` in words (NFR-6). Its own tasks (#467) are the
  * week block's count at the title's end, the square and how many are still open.
  */
+/**
+ * The time column's width at 100% Text Size, from Bricolage's own widths (measured in the web
+ * build): `All-day` at 15/800 is 52.6dp, a clock reading 41.7. A search result's day caption
+ * above it, `Wed 28 Oct` at 12/600, is 66.4. The old 48 cut `All-day`, and every reading past
+ * 100%, to `…` (#628). The column grows with Text Size, as its words do.
+ */
+const WHEN_WIDTH = 54;
+const WHEN_WIDTH_WITH_DAY = 68;
+
 export function EventRow({ event, day, time, until, calendar, overlaps, onPress }: EventRowProps) {
+  const { fontScale } = useWindowDimensions();
   const { colour, scheme } = useTheme();
   const place = event.location?.trim() ?? '';
   const tags = event.tags ?? [];
@@ -78,7 +88,12 @@ export function EventRow({ event, day, time, until, calendar, overlaps, onPress 
         pressed && { backgroundColor: colour.surfaceMuted },
       ]}
     >
-      <View style={styles.when}>
+      <View
+        style={[
+          styles.when,
+          { width: Math.ceil((day === undefined ? WHEN_WIDTH : WHEN_WIDTH_WITH_DAY) * fontScale) },
+        ]}
+      >
         {day === undefined ? null : (
           <Text variant="caption" tone="faint" numeric numberOfLines={1}>
             {day}
@@ -158,7 +173,7 @@ const styles = StyleSheet.create({
     minHeight: MIN_TARGET,
   },
   // The reading never yields to the title: a row whose time is cut is no longer a timetable.
-  when: { width: 48, flexShrink: 0, paddingTop: 3 },
+  when: { flexShrink: 0, paddingTop: 3 },
   time: { fontSize: 15, fontWeight: '800' },
   markColumn: { width: 14, alignItems: 'center', paddingTop: 6 },
   swatch: { width: 14, height: 14, borderRadius: radius.pill },
