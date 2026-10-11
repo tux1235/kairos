@@ -242,6 +242,22 @@ describe('task groups (#537, ADR-028)', () => {
     expect(await stored<unknown[]>(GROUPS_KEY)).toMatchObject([{ name: 'Work' }]);
   });
 
+  it('sets the masthead’s actions as one pair above the name when they crowd it (#627)', async () => {
+    renderScreen(<TasksScreen />);
+    await screen.findByText('Nothing to do yet.');
+
+    // Its words alone: a plus here beside the New task button's read as two pluses.
+    const group = screen.getByRole('button', { name: 'New group' });
+    expect(group.textContent).toBe('New group');
+    expect(group.querySelector('svg')).toBeNull();
+    // Unmeasured, the controls sit on the row above the name, so the name is never squeezed
+    // into `Task-s` beside them.
+    const name = screen.getByRole('heading', { name: /^Tasks/ });
+    const newTask = screen.getByRole('button', { name: 'New task' });
+    expect(newTask.compareDocumentPosition(name) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(group.parentElement).toBe(newTask.parentElement);
+  });
+
   it('makes a group from the Tasks tab, with nothing in it yet', async () => {
     renderScreen(<TasksScreen />);
     await screen.findByText('Nothing to do yet.');

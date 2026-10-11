@@ -122,14 +122,17 @@ export default function TasksScreen() {
     <SettingsPage
       title="Tasks"
       kicker={store.ready && open > 0 ? `${open} open` : undefined}
+      // On a row of their own above the name whenever the name at full size, its count and the
+      // pair don't fit side by side, as on the month: beside them, `Tasks` was squeezed (#627).
+      actionsAbove
       action={
-        <>
+        // One pair, level on their centres: the words of `New group`, then the round `+`. A plus
+        // in the first read as two pluses side by side (owner, 2026-10-11, #627).
+        <View style={styles.actions}>
           {/* A group made on its own, before any task is in it (owner, 2026-10-10, #591). */}
           <Button
-            label="Group"
-            leading="plus"
+            label="New group"
             variant="quiet"
-            accessibilityLabel="New group"
             disabled={!store.ready}
             onPress={() => setMakingGroup(true)}
           />
@@ -140,7 +143,7 @@ export default function TasksScreen() {
             disabled={!store.ready}
             onPress={() => editor.open()}
           />
-        </>
+        </View>
       }
       sheets={
         <>
@@ -313,6 +316,7 @@ function groupHead(key: string, format: Intl.DateTimeFormat): { name: string; to
 }
 
 const styles = StyleSheet.create({
+  actions: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
   // The Tasks comp's group head: the day heavy at 21dp, its count small and faint beside it. More
   // space above it than below, so a head belongs to what follows.
   head: {
