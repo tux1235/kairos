@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { router, useLocalSearchParams } from 'expo-router';
 import {
   Button,
   CalendarEditSheet,
@@ -29,6 +30,8 @@ import { calendarAccount, calendarProvider } from '../../../src/calendar-account
 import { useCalendarTransfer } from '../../../src/calendar-transfer';
 import { useFeedSubscription } from '../../../src/feed-subscription';
 import { SettingsPage, WEEK_START_OPTIONS, settingsStyles } from '../../../src/settings-page';
+import { useNotices } from '../../../src/notices';
+import { readOpenedFile } from '../../../src/open-with';
 
 /**
  * The calendar's own shape (FR-15): the settings that change what the board draws, and the
@@ -80,7 +83,7 @@ export default function CalendarSettings() {
   const [naming, setNaming] = useState(false);
   // #239: only a calendar somebody made can go, and the sheet names how many events go with it.
   // Since #385 its row's X asks; what has no X is said under the list.
-  const { userId } = useAuth();
+  const { userId, status } = useAuth();
   const [deleting, setDeleting] = useState<string | null>(null);
   const deletable = useMemo(
     () =>
@@ -98,6 +101,36 @@ export default function CalendarSettings() {
   const transfer = useCalendarTransfer();
   const feed = useFeedSubscription();
   const signedIn = store.source === 'synced' || store.source === 'waiting';
+  const notices = useNotices();
+
+  // #633: a calendar file or a feed's link opened in Kairos from elsewhere lands here
+  // (`src/open-with.ts`). Once the session is known, and once per address: a file starts its
+  // import as if picked, a link opens Subscribe filled in. Nothing is sent before a press.
+  const opened = useLocalSearchParams<{ import?: string; subscribe?: string }>();
+  const handled = useRef<string | null>(null);
+  useEffect(() => {
+    const address = opened.import ?? opened.subscribe;
+    if (address === undefined || handled.current === address || status === 'loading') return;
+    handled.current = address;
+    router.setParams({ import: undefined, subscribe: undefined });
+    if (!signedIn) {
+      notices.say(
+        'Sign in to add a calendar to Kairos. Import and Subscribe are here once you have.',
+      );
+      return;
+    }
+    if (opened.subscribe !== undefined) {
+      feed.start(opened.subscribe);
+      return;
+    }
+    void readOpenedFile(address).then((file) => {
+      if (file === null) {
+        notices.say('Kairos couldn’t read that file. Open it again, or import it from here.');
+      } else {
+        transfer.startImportFrom(file);
+      }
+    });
+  }, [opened.import, opened.subscribe, status, signedIn, notices, feed, transfer]);
 
   return (
     <SettingsPage
@@ -146,6 +179,7 @@ export default function CalendarSettings() {
             error={feed.error}
             onSubscribe={(url) => void feed.subscribe(url)}
             onDismiss={feed.dismiss}
+            initialUrl={feed.initialUrl}
             bottomInset={insets.bottom}
             topInset={insets.top}
           />
@@ -323,7 +357,7 @@ export default function CalendarSettings() {
               leading="feed"
               variant="quiet"
               accessibilityLabel="Subscribe to a calendar"
-              onPress={feed.start}
+              onPress={() => feed.start()}
             />
           </View>
         </View>

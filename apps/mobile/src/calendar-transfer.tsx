@@ -32,6 +32,8 @@ export interface CalendarTransfer {
   flow: Flow | null;
   startExport: () => void;
   startImport: () => Promise<void>;
+  /** An import of a file Kairos was opened with, as if it had been picked (#633). */
+  startImportFrom: (file: PickedFile) => void;
   choose: (calendarId: string) => void;
   /** Try a failed transfer again. */
   proceed: () => void;
@@ -116,6 +118,11 @@ export function useCalendarTransfer(): CalendarTransfer {
     if (file !== null) begin({ direction: 'import', file, step: { kind: 'choose' } });
   }, [begin]);
 
+  const startImportFrom = useCallback(
+    (file: PickedFile) => begin({ direction: 'import', file, step: { kind: 'choose' } }),
+    [begin],
+  );
+
   const choose = useCallback(
     (calendarId: string) => {
       if (flow !== null) chooseIn(flow, calendarId);
@@ -140,5 +147,5 @@ export function useCalendarTransfer(): CalendarTransfer {
     );
   }, [notices]);
 
-  return { flow, startExport, startImport, choose, proceed, dismiss, closed };
+  return { flow, startExport, startImport, startImportFrom, choose, proceed, dismiss, closed };
 }

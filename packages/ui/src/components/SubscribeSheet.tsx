@@ -16,6 +16,8 @@ export interface SubscribeSheetProps {
   error: string | null;
   onSubscribe: (url: string) => void;
   onDismiss: () => void;
+  /** The address the sheet opens with: a `webcal:` link opened in Kairos (#633). */
+  initialUrl?: string;
   bottomInset?: number;
   topInset?: number;
 }
@@ -42,12 +44,13 @@ export function SubscribeSheet({
   onDismiss,
   bottomInset,
   topInset,
+  initialUrl = '',
 }: SubscribeSheetProps) {
-  const [url, setUrl] = useState('');
+  const [url, setUrl] = useState(initialUrl);
 
   useEffect(() => {
-    if (visible) setUrl('');
-  }, [visible]);
+    if (visible) setUrl(initialUrl);
+  }, [visible, initialUrl]);
 
   const trimmed = url.trim();
 
