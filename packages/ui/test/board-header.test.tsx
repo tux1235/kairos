@@ -112,6 +112,18 @@ describe('the poster header', () => {
     }
   });
 
+  it('never caps the numeral at its box’s width on the web, which cut 11 to 1.. (#632)', () => {
+    poster();
+
+    // `numberOfLines` is `max-width: 100%` on the web. With the margin above, the box is the
+    // print's width less 5, so a capped print never fits it and ends in an ellipsis.
+    for (const print of screen.getAllByText('06')) {
+      const style = getComputedStyle(print);
+      expect(style.maxWidth).not.toBe('100%');
+      expect(style.textOverflow).not.toBe('ellipsis');
+    }
+  });
+
   it('goes back to today when the numeral is pressed, and only when there is a today to go to', () => {
     const onToday = vi.fn();
     poster(onToday);

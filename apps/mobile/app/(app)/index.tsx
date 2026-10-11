@@ -445,6 +445,8 @@ export default function CalendarScreen() {
   };
   useFocusEffect(
     useCallback(() => {
+      // The web has no hardware Back, and `react-native-web` says so as an error on every focus.
+      if (Platform.OS === 'web') return undefined;
       const subscription = BackHandler.addEventListener('hardwareBackPress', () => goUp.current());
       return () => subscription.remove();
     }, []),
