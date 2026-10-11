@@ -10,9 +10,6 @@ import text800 from '../assets/fonts/Bricolage-Text-800.ttf';
 import title700 from '../assets/fonts/Bricolage-Title-700.ttf';
 import title800 from '../assets/fonts/Bricolage-Title-800.ttf';
 import display800 from '../assets/fonts/Bricolage-Display-800.ttf';
-// Defines the radar's background task (#548) as the bundle loads, so it exists when the OS
-// launches the app with no screen to run it.
-import '../src/radar-background';
 
 /**
  * The root: two worlds that share nothing above this line (#468, ADR-021).
