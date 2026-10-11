@@ -274,6 +274,9 @@ export const typography = {
   title: { fontSize: 22, lineHeight: 26, fontWeight: '800', letterSpacing: -0.6 },
   heading: { fontSize: 16.5, lineHeight: 20, fontWeight: '700', letterSpacing: -0.2 },
   body: { fontSize: 15, lineHeight: 20, fontWeight: '600', letterSpacing: 0 },
+  // A sentence of explanation under a setting, a rule or in a sheet (#629): the iPhone's
+  // footnote size. `caption` stays the board's metadata, where density is the point.
+  note: { fontSize: 13, lineHeight: 18, fontWeight: '600', letterSpacing: 0.1 },
   label: { fontSize: 13, lineHeight: 16, fontWeight: '700', letterSpacing: 0.1 },
   caption: { fontSize: 11, lineHeight: 14, fontWeight: '600', letterSpacing: 0.2 },
 } as const;

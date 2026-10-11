@@ -78,7 +78,7 @@ export function SubscribeSheet({
           placeholder="webcal://example.com/calendar.ics"
         />
       </Field>
-      <Text variant="caption" tone="muted" style={styles.note}>
+      <Text variant="note" tone="muted" style={styles.note}>
         It is read-only here and kept up to date. Delete the calendar to unsubscribe.
       </Text>
     </Sheet>

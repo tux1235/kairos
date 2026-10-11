@@ -85,7 +85,7 @@ export function PublishSheet({
           placeholder="Kairos schedule"
         />
       </Field>
-      <Text variant="caption" tone="muted" style={styles.note}>
+      <Text variant="note" tone="muted" style={styles.note}>
         What subscribers see it called in their calendar list.
       </Text>
     </Sheet>

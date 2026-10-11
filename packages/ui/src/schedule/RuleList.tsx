@@ -401,11 +401,11 @@ export function RuleList({
         {sets.length === 0 ? null : (
           <Settings>
             {twice === null ? null : (
-              <Text variant="caption" tone="muted">
+              <Text variant="note" tone="muted">
                 {twice}
               </Text>
             )}
-            <Text variant="caption" tone="muted">
+            <Text variant="note" tone="muted">
               Applies to rooms. A session that needs no room isn’t limited.
             </Text>
             <View style={styles.add}>
@@ -440,7 +440,7 @@ export function RuleList({
                 placeholder="30"
               />
             </Field>
-            <Text variant="caption" tone="muted">
+            <Text variant="note" tone="muted">
               Covers everyone.
             </Text>
           </Settings>
@@ -457,7 +457,7 @@ export function RuleList({
         {value.shareRooms ? (
           <Settings>{coverRow({ rule: 'resource_capacity' }, `${SHARE}, rooms`)}</Settings>
         ) : null}
-        <Text variant="caption" tone="muted" style={styles.note}>
+        <Text variant="note" tone="muted" style={styles.note}>
           A room can hold several sessions at once, up to its seats. Off, it holds one at a time,
           whatever its seats.
         </Text>
@@ -465,7 +465,7 @@ export function RuleList({
 
       <View style={[styles.group, { borderTopColor: colour.border }]}>
         <GroupHead title="Try to" />
-        <Text variant="caption" tone="muted" style={styles.lead}>
+        <Text variant="note" tone="muted" style={styles.lead}>
           The solver trades these off. A higher priority wins over a lower one.
         </Text>
         {PREFERENCES.map(({ key, rule, sentence }, index) => {
@@ -506,7 +506,7 @@ export function RuleList({
                     </Field>
                   ) : null}
                   {key === 'preferredTimes' ? (
-                    <Text variant="caption" tone="muted">
+                    <Text variant="note" tone="muted">
                       {preferringSentence(preferring)}
                     </Text>
                   ) : null}
@@ -518,7 +518,7 @@ export function RuleList({
         })}
       </View>
 
-      <Text variant="caption" tone="muted" style={styles.kept}>
+      <Text variant="note" tone="muted" style={styles.kept}>
         Always kept: nobody and no room is in two places at once, and a session with a set time
         stays inside it.
       </Text>

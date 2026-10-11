@@ -275,7 +275,7 @@ export function SignInSheet({
         <Button label="Continue with Google" variant="quiet" disabled={busy} onPress={onGoogle} />
       </View>
 
-      <Text variant="caption" tone="muted" style={styles.note}>
+      <Text variant="note" tone="muted" style={styles.note}>
         Without an account, the calendar stays on this device.
       </Text>
     </Sheet>

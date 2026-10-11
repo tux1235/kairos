@@ -101,7 +101,7 @@ export default function NotificationSettings() {
             </Text>
           )}
         </Field>
-        <Text variant="caption" tone="muted" style={settingsStyles.note}>
+        <Text variant="note" tone="muted" style={settingsStyles.note}>
           {reminders.permission === 'granted'
             ? scheduledReading(reminders.scheduled)
             : PERMISSION_NOTE[reminders.permission]}

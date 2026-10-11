@@ -10,7 +10,12 @@ import { day, renderBoard, rgb } from './board';
 import { CALENDAR_VIEWS, ViewPills } from '../src/calendar/ViewPills';
 import { PosterHeader } from '../src/calendar/PosterHeader';
 import { pillScale } from '../src/calendar/ViewPills';
-import { Masthead, mastheadControlsBeside, mastheadFit } from '../src/calendar/Masthead';
+import {
+  Masthead,
+  mastheadControlsBeside,
+  mastheadFit,
+  mastheadNameStyle,
+} from '../src/calendar/Masthead';
 import { NewFab } from '../src/calendar/NewFab';
 import { DisplaySheet } from '../src/calendar/DisplaySheet';
 
@@ -157,6 +162,22 @@ describe('the poster header', () => {
 
     poster(undefined);
     expect(screen.getByLabelText('Tuesday 6 October').getAttribute('aria-disabled')).toBe('true');
+  });
+});
+
+describe('the masthead’s name when it gives way (#629)', () => {
+  it('keeps the display cut it was measured in, however small it is set', () => {
+    // Below 48dp `fontFamilyFor` picks the wider title cut, so a name set at 0.7 came out
+    // about 10% wider than measured, and was cut: `Schedule jo` beside Published.
+    for (const scale of [1, 0.8, 0.7, 0.55]) {
+      expect(mastheadNameStyle(scale, false).fontFamily).toBe('Bricolage-Display-800');
+    }
+  });
+
+  it('scales its size, leading and tracking by the same amount', () => {
+    const style = mastheadNameStyle(0.5, false);
+    expect(style.fontSize).toBe(28);
+    expect(style.letterSpacing).toBe(-1.5);
   });
 });
 

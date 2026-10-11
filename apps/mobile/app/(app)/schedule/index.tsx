@@ -1418,10 +1418,12 @@ function StepRule({
               ]}
             />
             <Text
-              variant="caption"
+              variant="label"
               tone={count > 0 ? 'danger' : selected ? 'default' : 'muted'}
               numberOfLines={1}
-              maxScale={1.2}
+              // 13 rather than 11, as Settings' and the rules' sentences are now (#629); capped at
+              // 1.1× so the five still fit a 390dp phone's width whole.
+              maxScale={1.1}
               style={styles.ruleName}
             >
               {it.title}
@@ -1524,5 +1526,5 @@ const styles = StyleSheet.create({
   rule: { flexDirection: 'row', gap: 5, paddingHorizontal: spacing.md },
   ruleCell: { flex: 1, minWidth: 0, minHeight: MIN_TARGET, paddingTop: spacing.sm, gap: 5 },
   bar: { height: 3 },
-  ruleName: { fontSize: 11.5, lineHeight: 14, fontWeight: '700' },
+  ruleName: { lineHeight: 16 },
 });
