@@ -9,6 +9,7 @@
  */
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { Dimensions } from 'react-native';
 import { day, renderBoard, rgb } from './board';
 import { AgendaView } from '../src/calendar/AgendaView';
 import { buildAgenda } from '../src/calendar/agenda';
@@ -152,5 +153,34 @@ describe('a clash on the list (FR-2)', () => {
     expect(screen.getByRole('button', { name: /^Coaches meeting/ }).textContent).not.toContain(
       'clash',
     );
+  });
+});
+
+describe('the time column (#628)', () => {
+  /** The column the reading sits in: the time's own box's parent. */
+  function column(reading: string): number {
+    return parseFloat(
+      getComputedStyle(screen.getByText(reading).parentElement as HTMLElement).width,
+    );
+  }
+
+  it('fits All-day, which at 15/800 is 52.6dp, wider than the old 48', () => {
+    open([event({ id: 'a', allDay: true })]);
+
+    expect(column('All-day')).toBeGreaterThanOrEqual(53);
+  });
+
+  it('grows with Text Size, so 09:00 at 125% (52.1dp) is whole', () => {
+    const real = Dimensions.get;
+    vi.spyOn(Dimensions, 'get').mockImplementation((dim) => ({ ...real(dim), fontScale: 1.25 }));
+    try {
+      open([event({ id: 'a' }), event({ id: 'b', allDay: true })]);
+
+      expect(column('09:00')).toBeGreaterThanOrEqual(1.25 * 52.6);
+      // One column down the list: every row's is as wide as the widest reading needs.
+      expect(column('09:00')).toBe(column('All-day'));
+    } finally {
+      vi.restoreAllMocks();
+    }
   });
 });
