@@ -209,11 +209,13 @@ describe('createSupabaseEventStore feed calendars (#160)', () => {
     const calendar = await store.createFeedCalendar({
       name: 'Holidays',
       feedUrl: 'https://example.com/holidays.ics',
+      overlay: true,
     });
     expect(fake!.calendars.at(-1)).toMatchObject({
       owner_id: userA,
       source: 'ics',
       writable: false,
+      overlay: true,
       feed_url: 'https://example.com/holidays.ics',
     });
 

@@ -420,7 +420,9 @@ function validateRosterBody(body: unknown): ValidationResult<string> {
 
 // #160: a feed URL is fetched from this server, so only the three schemes a calendar feed is
 // published under — never `file:` or anything else a URL parser accepts.
-function validateSubscriptionBody(body: unknown): ValidationResult<{ url: string; name?: string }> {
+function validateSubscriptionBody(
+  body: unknown,
+): ValidationResult<{ url: string; name?: string; overlay: boolean }> {
   if (typeof body !== 'object' || body === null) {
     return { ok: false, error: 'Body must be an object' };
   }
@@ -431,7 +433,11 @@ function validateSubscriptionBody(body: unknown): ValidationResult<{ url: string
   if (b.name !== undefined && (typeof b.name !== 'string' || b.name.trim() === '')) {
     return { ok: false, error: '`name`, when given, must be a non-empty string' };
   }
-  return { ok: true, value: { url: b.url, name: b.name?.trim() } };
+  // #655: a feed is an overlay unless the request says otherwise.
+  if (b.overlay !== undefined && typeof b.overlay !== 'boolean') {
+    return { ok: false, error: '`overlay`, when given, must be a boolean' };
+  }
+  return { ok: true, value: { url: b.url, name: b.name?.trim(), overlay: b.overlay ?? true } };
 }
 
 function isNameMap(value: unknown): value is Record<string, string> {
@@ -1204,7 +1210,11 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
 
     try {
       const name = body.value.name ?? feedName(body.value.url, fetched.body ?? '');
-      const calendar = await store.createFeedCalendar({ name, feedUrl: body.value.url });
+      const calendar = await store.createFeedCalendar({
+        name,
+        feedUrl: body.value.url,
+        overlay: body.value.overlay,
+      });
       // #294: answered once the calendar exists; its events follow. Writing a real feed's events
       // took up to two minutes, and the client already says they "will appear shortly". A fill
       // that fails leaves `feed_refreshed_at` null, which the next sweep treats as due.

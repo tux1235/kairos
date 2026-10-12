@@ -12,7 +12,7 @@ import {
 } from './event-store.js';
 import { subjectFromToken } from './supabase-connection-store.js';
 
-const CALENDAR_COLUMNS = 'id, owner_id, source, name, colour, visible, writable';
+const CALENDAR_COLUMNS = 'id, owner_id, source, name, colour, visible, writable, overlay';
 const EVENT_COLUMNS =
   'id, calendar_id, title, start_utc, end_utc, tz, all_day, rrule, location, notes, url, busy_status, alerts, alarm, colour, tags, uid, etag, provider_event_id, updated_at';
 
@@ -214,7 +214,7 @@ export function createSupabaseEventStore(
       if (error) throw new Error(error.message);
     },
 
-    async createFeedCalendar({ name, feedUrl }) {
+    async createFeedCalendar({ name, feedUrl, overlay }) {
       const { data, error } = await client
         .from('calendar')
         .insert({
@@ -222,6 +222,7 @@ export function createSupabaseEventStore(
           source: 'ics',
           name,
           writable: false,
+          overlay,
           feed_url: feedUrl,
         })
         .select(CALENDAR_COLUMNS)

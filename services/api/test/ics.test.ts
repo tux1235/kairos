@@ -399,7 +399,13 @@ describe('POST /v1/calendars/subscriptions (#160)', () => {
     });
     expect(response.statusCode).toBe(201);
     const calendar = response.json().data;
-    expect(calendar).toMatchObject({ name: 'School holidays', source: 'ics', writable: false });
+    expect(calendar).toMatchObject({
+      name: 'School holidays',
+      source: 'ics',
+      writable: false,
+      // #655: a feed is an overlay unless the request says otherwise.
+      overlay: true,
+    });
     expect(fetchMock.mock.calls[0]![0]).toBe('https://school.example/holidays.ics');
 
     // #294: the events are written after the answer.
@@ -419,6 +425,28 @@ describe('POST /v1/calendars/subscriptions (#160)', () => {
     });
     expect(imported.statusCode).toBe(400);
     expect(imported.json().code).toBe('invalid_calendar');
+  });
+
+  it('makes an ordinary read-only calendar when asked for no overlay (#655)', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response(feed, { status: 200 })));
+
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/calendars/subscriptions',
+      payload: { url: 'https://school.example/plain.ics', overlay: false },
+    });
+    expect(response.statusCode).toBe(201);
+    expect(response.json().data).toMatchObject({ source: 'ics', overlay: false });
+  });
+
+  it('refuses an overlay that is not a boolean (#655)', async () => {
+    const response = await app.inject({
+      method: 'POST',
+      url: '/v1/calendars/subscriptions',
+      payload: { url: 'https://school.example/plain.ics', overlay: 'yes' },
+    });
+    expect(response.statusCode).toBe(400);
+    expect(response.json().code).toBe('validation_error');
   });
 
   it('refuses a URL that is not webcal or http(s)', async () => {

@@ -204,6 +204,7 @@ describe('refreshIcsFeed', () => {
     const calendar = await store.createFeedCalendar({
       name: 'Holidays',
       feedUrl: 'https://example.com/holidays.ics',
+      overlay: true,
     });
     const feed = async () => (await store.listFeedCalendars())[0]!;
     const titles = async () =>

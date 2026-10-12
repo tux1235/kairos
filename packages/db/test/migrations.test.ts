@@ -1040,3 +1040,23 @@ describe('an invitee’s reply (0025, #486)', () => {
     expect(sql).not.toMatch(/policy/);
   });
 });
+
+describe('any calendar an overlay, and back (0026, #655, ADR-033)', () => {
+  const sql = read('0026_calendar_overlay.sql')
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n')
+    .toLowerCase();
+
+  it('adds the switch, off, and turns it on for every feed there is', () => {
+    expect(sql).toMatch(/alter table calendar add column overlay boolean not null default false;/);
+    expect(sql).toMatch(/update calendar set overlay = true where source = 'ics';/);
+  });
+
+  it('leaves overlays out of shared free/busy, where it left out feeds, and keeps the grants', () => {
+    expect(sql).toMatch(/create or replace function shared_busy_events\(target_job uuid\)/);
+    expect(sql).toMatch(/and not calendar\.overlay/);
+    expect(sql).not.toMatch(/source <> 'ics'/);
+    expect(sql).not.toMatch(/grant|revoke|policy/);
+  });
+});

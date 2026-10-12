@@ -916,7 +916,7 @@ paths:
       description: |
         Instead of marking the grid by hand, a Kairos user lets the job's owner see when they are
         busy: busy intervals over the job's horizon from all their calendars, Kairos and mirrored,
-        except subscribed ICS feeds (overlays). Never a title, place, note or calendar name
+        except overlays (`Calendar.overlay`, #655). Never a title, place, note or calendar name
         (D-2). Consent is per job; sharing again changes nothing. Revoke it with `DELETE`.
       parameters:
         - $ref: '#/components/parameters/LinkToken'
@@ -1717,6 +1717,12 @@ components:
         source:
           type: string
           enum: [local, google, microsoft, caldav, ics]
+        overlay:
+          type: boolean
+          description: |
+            Somebody else's schedule laid over the owner's own (D-3, #655, 0026): drawn as a
+            track, and left out of clashes, free time, the radar and shared free/busy. Any
+            calendar can be one; a subscribed feed is one unless subscribed with `overlay: false`.
 
     AccountConnection:
       description: |
@@ -1897,6 +1903,10 @@ components:
         name:
           type: string
           description: The calendar's name. Defaults to the feed's `X-WR-CALNAME`, else its host.
+        overlay:
+          type: boolean
+          default: true
+          description: Whether the new calendar is an overlay (#655). Defaults to `true`.
 
     IcsImportRequest:
       type: object

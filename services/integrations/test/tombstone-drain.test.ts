@@ -27,6 +27,7 @@ function setUp(source: SeedCalendar['source'], writable = true) {
     colour: '#3B82F6',
     visible: true,
     writable,
+    overlay: false,
   };
   const calendar = {
     id: 'cal-1',
