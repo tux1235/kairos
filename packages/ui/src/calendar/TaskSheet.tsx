@@ -73,7 +73,7 @@ export interface TaskSheetProps {
  * and when that is, in ink rather than the cord, because nothing here changes it.
  *
  * **The Group row** (#537, ADR-028) reads the task's group, or `None`, and opens `TaskGroupList`
- * under itself, as the editor's Tags row does: a choice list, not a wheel, so not the docked plane.
+ * under itself: a choice list with a field to type a new group in, so it stays in the form.
  * An event's task can be in a group too; the two are independent.
  */
 export function TaskSheet({
