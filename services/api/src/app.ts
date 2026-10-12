@@ -46,6 +46,7 @@ import {
 import {
   calendarToIcs,
   icsToEvents,
+  foldRepeats,
   icsAppearance,
   pulledAppearance,
   exchangeGoogleCode,
@@ -1095,7 +1096,10 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
           // fall through with 'UTC'
         }
 
-        const { events, exceptions, skipped } = icsToEvents(body.value, calendar.id, defaultTz);
+        const parsed = icsToEvents(body.value, calendar.id, defaultTz);
+        const { exceptions, skipped } = parsed;
+        // #656: lessons a timetable wrote one by one, where they are plainly one series.
+        const events = foldRepeats(parsed.events, exceptions, defaultTz);
         const imported = [];
         const failed: SkippedVevent[] = [...skipped];
         // #223 / ADR-009 decision 2: an event whose UID is already in this calendar is updated,

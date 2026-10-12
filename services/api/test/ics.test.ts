@@ -283,6 +283,54 @@ describe('single occurrences and re-import (#223, #159)', () => {
   });
 });
 
+// #656 (ADR-032): a timetable that writes each week's lecture as its own VEVENT.
+describe('obvious repeats on import (#656)', () => {
+  const ics = vcalendar(
+    [7, 14, 21, 28].map((day) =>
+      [
+        'BEGIN:VEVENT',
+        `UID:lecture-${day}@faculty.example`,
+        `DTSTART;TZID=Europe/Zagreb:202612${String(day).padStart(2, '0')}T081500`,
+        `DTEND;TZID=Europe/Zagreb:202612${String(day).padStart(2, '0')}T100000`,
+        'SUMMARY:Weekly 656',
+        'LOCATION:Hall B4',
+        'END:VEVENT',
+      ].join('\r\n'),
+    ),
+  );
+
+  async function importIt() {
+    return app.inject({
+      method: 'POST',
+      url: `/v1/calendars/${personal}/import`,
+      payload: { ics },
+    });
+  }
+
+  async function lectures() {
+    const listed = await app.inject({
+      method: 'GET',
+      url: `/v1/events?from=2026-12-01T00:00:00Z&to=2027-01-01T00:00:00Z&calendar_id=${personal}`,
+    });
+    return listed.json().data.filter((event: { title: string }) => event.title === 'Weekly 656');
+  }
+
+  it('makes four weekly lectures one series', async () => {
+    const first = await importIt();
+    expect(first.statusCode).toBe(200);
+    expect(first.json().data.imported).toHaveLength(1);
+    expect(first.json().data.imported[0]).toMatchObject({
+      rrule: 'FREQ=WEEKLY;COUNT=4',
+      start_utc: '2026-12-07T07:15:00.000Z',
+    });
+  });
+
+  it('updates that series on a second import of the same file, rather than making another', async () => {
+    expect((await importIt()).statusCode).toBe(200);
+    expect(await lectures()).toHaveLength(1);
+  });
+});
+
 // #284: RFC 7986 COLOR and CATEGORIES on import, by the same rule a provider pull follows.
 describe('colour and tags on import (#284)', () => {
   function file(extra: string[]): string {

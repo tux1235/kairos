@@ -160,7 +160,7 @@ None of this is differentiating, and all of it is mandatory. A calendar that sol
 | **FR-7** | Search | Fast local full-text search across events, notes and attendees, working offline. |
 | **FR-8** | Invitations | Send, receive, RSVP and propose-new-time via standard iCalendar/iTIP so it interoperates with Google and Outlook users. |
 | **FR-9** | Time zones | Per-event time zones, a secondary timezone rail in day/week views, and a travel mode that shifts the display on arrival. |
-| **FR-10** | Import / export | ICS import and export, subscription to remote ICS feeds (how most schools already publish timetables), and full data export. |
+| **FR-10** | Import / export | ICS import and export, subscription to remote ICS feeds (how most schools already publish timetables), and full data export. *(Amended 2026-10-12, ADR-032, #656: a file import folds obvious weekly and monthly repeats, written one by one, into one series.)* |
 | **FR-11** | Widgets & platform surfaces | Home-screen widgets on both platforms, iOS Live Activity for the next event, Siri/Google Assistant intents for "add event", share-sheet capture. |
 | **FR-12** | Natural language entry | Type "coffee with Ana thursday 3pm at Kaffeine for 45m" and get a correct event. Deterministic parser first; an optional model-assisted fallback for unparsed input. |
 | **FR-13** | Colour & categorisation | Per-calendar and per-event colours, plus tags. Colour is a priority system for users, so it must survive sync to external providers where possible. |
