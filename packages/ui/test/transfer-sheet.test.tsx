@@ -50,6 +50,22 @@ describe('TransferSheet — choosing a calendar', () => {
     expect(screen.getByRole('button', { name: 'Import into, Personal' })).toBeTruthy();
   });
 
+  it('offers an import a new overlay calendar as its last row, and an export none (#655)', () => {
+    const onChooseNewOverlay = vi.fn();
+    const props = renderSheet({ direction: 'import', onChooseNewOverlay });
+
+    const rows = screen.getAllByRole('button', { name: /^Import into, / });
+    expect(rows.at(-1)?.getAttribute('aria-label')).toBe('Import into, a new overlay calendar');
+    expect(screen.getByText(/never a clash or busy time/)).toBeTruthy();
+    fireEvent.click(rows.at(-1)!);
+    expect(onChooseNewOverlay).toHaveBeenCalledTimes(1);
+    expect(props.onChoose).not.toHaveBeenCalled();
+    cleanup();
+
+    renderSheet({ onChooseNewOverlay });
+    expect(screen.queryByText('New overlay calendar')).toBeNull();
+  });
+
   it('leaves with Cancel and nothing chosen', () => {
     const props = renderSheet();
 

@@ -785,6 +785,39 @@ describe('the account’s calendars (FR-13)', () => {
     expect(store.calendars[0]?.visible).toBe(false);
     expect(store.events.map((event) => event.title)).toEqual(['Dentist']);
   });
+
+  it('switch to an overlay and back, and still are once re-read (#655)', async () => {
+    await seedCalendar();
+    await mount();
+
+    await act(async () => {
+      store.updateCalendar(USER.id, { overlay: true });
+    });
+    await settle();
+    expect(store.calendars[0]?.overlay).toBe(true);
+
+    await act(async () => {
+      store.updateCalendar(USER.id, { overlay: false });
+    });
+    await settle();
+    expect(store.calendars[0]?.overlay).toBeFalsy();
+  });
+
+  it('can be made as an overlay, and say the new one’s id (#655)', async () => {
+    await seedCalendar();
+    await mount();
+
+    let id: string | null = null;
+    await act(async () => {
+      id = store.createCalendar('Timetable', '#0D9488', true);
+    });
+    await settle();
+
+    expect(store.calendars.find((it) => it.id === id)).toMatchObject({
+      name: 'Timetable',
+      overlay: true,
+    });
+  });
 });
 
 describe('clearing the calendar, signed in', () => {

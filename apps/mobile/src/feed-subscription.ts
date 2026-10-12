@@ -15,7 +15,8 @@ export interface FeedSubscription {
   /** The address the sheet opens with, when Kairos was opened on a feed's link (#633). */
   initialUrl: string;
   start: (url?: string) => void;
-  subscribe: (url: string) => Promise<void>;
+  /** `overlay`: drawn as somebody else's schedule (#655). */
+  subscribe: (url: string, overlay: boolean) => Promise<void>;
   dismiss: () => void;
 }
 
@@ -43,7 +44,7 @@ export function useFeedSubscription(): FeedSubscription {
   const dismiss = useCallback(() => setOpen(false), []);
 
   const subscribe = useCallback(
-    async (url: string) => {
+    async (url: string, overlay: boolean) => {
       setError(null);
       setBusy(true);
       try {
@@ -54,7 +55,7 @@ export function useFeedSubscription(): FeedSubscription {
           setError(FAILURE.unavailable);
           return;
         }
-        const result = await subscribeFeed(token, url);
+        const result = await subscribeFeed(token, url, overlay);
         if (!result.ok) {
           setError(FAILURE[result.reason]);
           return;

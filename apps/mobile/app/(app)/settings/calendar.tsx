@@ -162,10 +162,14 @@ export default function CalendarSettings() {
                     // #385: the ones that can be deleted are the ones made here — a feed's name
                     // is set once, at subscribe, so a new one holds.
                     renamable: deletable.some((it) => it.id === editingCalendar.id),
+                    overlay: editingCalendar.overlay === true,
                   }
             }
             onChange={(hex) => {
               if (editing !== null) store.updateCalendar(editing, { colour: hex });
+            }}
+            onOverlayChange={(overlay) => {
+              if (editing !== null) store.updateCalendar(editing, { overlay });
             }}
             onRename={(name) => {
               if (editing !== null) store.updateCalendar(editing, { name });
@@ -177,7 +181,7 @@ export default function CalendarSettings() {
             visible={feed.open}
             busy={feed.busy}
             error={feed.error}
-            onSubscribe={(url) => void feed.subscribe(url)}
+            onSubscribe={(url, overlay) => void feed.subscribe(url, overlay)}
             onDismiss={feed.dismiss}
             initialUrl={feed.initialUrl}
             bottomInset={insets.bottom}
@@ -216,6 +220,7 @@ export default function CalendarSettings() {
             }
             step={transfer.flow?.step ?? { kind: 'choose' }}
             onChoose={transfer.choose}
+            onChooseNewOverlay={transfer.chooseNewOverlay}
             onRetry={transfer.proceed}
             onDismiss={transfer.dismiss}
             onClosed={transfer.closed}

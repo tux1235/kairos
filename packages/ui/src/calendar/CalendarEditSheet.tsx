@@ -3,6 +3,7 @@ import { StyleSheet } from 'react-native';
 import { Button } from '../components/Button';
 import { Field } from '../components/Field';
 import { Sheet } from '../components/Sheet';
+import { Switch } from '../components/Switch';
 import { Text } from '../components/Text';
 import { TextField } from '../components/TextField';
 import { calendarColourName, spacing } from '../tokens';
@@ -13,8 +14,10 @@ export interface CalendarEditSheetProps {
    * The calendar being edited. `null` closes the sheet. `renamable` is a calendar made in the app
    * (#385): a mirrored calendar's name is its provider's, and the account's own is its account's.
    */
-  calendar: { name: string; colour: string; renamable: boolean } | null;
+  calendar: { name: string; colour: string; renamable: boolean; overlay: boolean } | null;
   onChange: (hex: string) => void;
+  /** Draw it as somebody else's schedule, or as the person's own again (#655). */
+  onOverlayChange: (overlay: boolean) => void;
   /** A new name, trimmed, only when it differs from the old one and is not empty. */
   onRename: (name: string) => void;
   onDismiss: () => void;
@@ -33,6 +36,9 @@ export interface CalendarEditSheetProps {
  * closes**, not per key: a name is one change, and a write per key would queue a sync per letter.
  * Left empty it keeps the old name, which the sheet says before it happens rather than after.
  * Where the name is not offered, the sheet says which calendars can be renamed.
+ *
+ * **Overlay** (#655, ADR-033) turns any calendar into somebody else's schedule and back, applied
+ * at once like the colour: an overlay draws as a track and is never a clash or busy time.
  */
 export function CalendarEditSheet(props: CalendarEditSheetProps) {
   if (props.calendar === null) return null;
@@ -43,6 +49,7 @@ export function CalendarEditSheet(props: CalendarEditSheetProps) {
 function Editing({
   calendar,
   onChange,
+  onOverlayChange,
   onRename,
   onDismiss,
   bottomInset,
@@ -89,6 +96,17 @@ function Editing({
         </>
       )}
       <ColourPalette value={calendar.colour} onChange={onChange} />
+      <Field
+        label="Overlay"
+        below={
+          <Text variant="caption" tone="muted">
+            Draws it as somebody else’s schedule, beside your events. It is never a clash or busy
+            time.
+          </Text>
+        }
+      >
+        <Switch label="Overlay" value={calendar.overlay} onChange={onOverlayChange} />
+      </Field>
     </Sheet>
   );
 }

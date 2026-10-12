@@ -53,3 +53,10 @@ someone else's, the switch is doing two jobs, and "don't count as busy" wants it
   the column, and subscribing writes it.
 - The client's device schema gets `overlay`, read in place of `source = 'ics'`. A null (a device
   that has not seen the column yet) still reads `source = 'ics'`.
+- **The client** switches it on the calendar's edit sheet, sends it from Subscribe (on by
+  default), and Import ends its calendar list in **New overlay calendar**: a calendar made on the
+  device as an overlay, named after the file, and imported into once the server knows it (the
+  import retries a 404 for up to 10 s while the new row is on the sync queue). An ordinary new
+  calendar's insert leaves the column out, so it is the same write it was before `0026`.
+- The editor still offers a writable overlay as the place for a new event; nothing has asked
+  otherwise.

@@ -11,19 +11,21 @@ import { calendarColours, inkFor } from '../src/tokens';
 
 afterEach(cleanup);
 
-function sheet(colour: string, renamable = false, name = 'Personal') {
+function sheet(colour: string, renamable = false, name = 'Personal', overlay = false) {
   const onChange = vi.fn();
+  const onOverlayChange = vi.fn();
   const onRename = vi.fn();
   const onDismiss = vi.fn();
   renderBoard(
     <CalendarEditSheet
-      calendar={{ name, colour, renamable }}
+      calendar={{ name, colour, renamable, overlay }}
       onChange={onChange}
+      onOverlayChange={onOverlayChange}
       onRename={onRename}
       onDismiss={onDismiss}
     />,
   );
-  return { onChange, onRename, onDismiss };
+  return { onChange, onOverlayChange, onRename, onDismiss };
 }
 
 function swatches(): HTMLElement[] {
@@ -36,11 +38,26 @@ describe('CalendarEditSheet', () => {
       <CalendarEditSheet
         calendar={null}
         onChange={vi.fn()}
+        onOverlayChange={vi.fn()}
         onRename={vi.fn()}
         onDismiss={vi.fn()}
       />,
     );
     expect(screen.queryByRole('radiogroup')).toBeNull();
+  });
+
+  it('switches any calendar to an overlay and back, at once (#655)', () => {
+    const plain = sheet('#3B82F6');
+    const overlay = screen.getByRole('switch', { name: 'Overlay' });
+    expect(overlay.getAttribute('aria-checked')).toBe('false');
+    fireEvent.click(overlay);
+    expect(plain.onOverlayChange).toHaveBeenCalledWith(true);
+    expect(plain.onDismiss).not.toHaveBeenCalled();
+    cleanup();
+
+    const drawn = sheet('#3B82F6', false, 'Timetable', true);
+    fireEvent.click(screen.getByRole('switch', { name: 'Overlay' }));
+    expect(drawn.onOverlayChange).toHaveBeenCalledWith(false);
   });
 
   it('is titled Edit calendar', () => {

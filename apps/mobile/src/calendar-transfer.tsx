@@ -8,15 +8,20 @@
  *
  * **One press on the calendar is the whole decision.** With one calendar there is no choosing
  * either, so `Export a calendar` exports it. (A warning step stood here while neither codec
- * carried a changed occurrence; #205 and #223 made them carry it, and the step went.)
+ * carried a changed occurrence; #205 and #223 made them carry it, and the step went.) An import
+ * always asks, because a new overlay calendar is always a second choice (#655).
  */
 import { useCallback, useRef, useState } from 'react';
-import type { TransferDirection, TransferStep } from '@kairos/ui';
+import { calendarColours, type TransferDirection, type TransferStep } from '@kairos/ui';
 import { useAuth } from './auth/session';
 import { useCalendarStore } from './calendar-store';
 import { pickIcsFile, shareIcs, type PickedFile } from './ics-files';
 import { exportCalendar, importCalendar } from './ics-transfer';
 import { useNotices } from './notices';
+
+/** How long an import into a calendar made a moment ago waits for the server to know it. */
+const MADE_WAITS = 10;
+const MADE_WAIT_MS = 1000;
 
 interface Flow {
   direction: TransferDirection;
@@ -35,6 +40,8 @@ export interface CalendarTransfer {
   /** An import of a file Kairos was opened with, as if it had been picked (#633). */
   startImportFrom: (file: PickedFile) => void;
   choose: (calendarId: string) => void;
+  /** Import into a new calendar, made an overlay (#655). */
+  chooseNewOverlay: () => void;
   /** Try a failed transfer again. */
   proceed: () => void;
   dismiss: () => void;
@@ -56,8 +63,10 @@ export function useCalendarTransfer(): CalendarTransfer {
   );
 
   const run = useCallback(
-    async (open: Flow, calendarId: string) => {
-      const calendarName = nameOf(calendarId);
+    // `made`: a calendar this import just made (#655), named here because the store's list may
+    // not hold it yet.
+    async (open: Flow, calendarId: string, made?: string) => {
+      const calendarName = made ?? nameOf(calendarId);
       setFlow({ ...open, calendarId, step: { kind: 'working', calendarName } });
       const session = await auth.client?.auth.getSession();
       const token = session?.data.session?.access_token ?? null;
@@ -77,7 +86,13 @@ export function useCalendarTransfer(): CalendarTransfer {
       // An event the device already held was updated in place by its UID, not imported (#223):
       // the server keeps its id, so the ids known before the call tell the two apart.
       const known = new Set(store.events.map((event) => event.id));
-      const result = await importCalendar(token, calendarId, open.file?.text ?? '');
+      let result = await importCalendar(token, calendarId, open.file?.text ?? '');
+      // A calendar made a moment ago reaches the server on the sync queue, so the server may not
+      // know it yet: wait for it rather than fail. Importing again is safe, by UID (#223).
+      for (let wait = 0; made !== undefined && !result.ok && wait < MADE_WAITS; wait++) {
+        await new Promise((resolve) => setTimeout(resolve, MADE_WAIT_MS));
+        result = await importCalendar(token, calendarId, open.file?.text ?? '');
+      }
       if (!result.ok) return failed();
       const updated = result.imported.filter((id) => known.has(id)).length;
       setFlow({
@@ -102,7 +117,11 @@ export function useCalendarTransfer(): CalendarTransfer {
 
   const begin = useCallback(
     (open: Flow) => {
-      const only = store.calendars.length === 1 ? store.calendars[0] : undefined;
+      // An import always has a second choice, a new overlay calendar (#655), so it always asks.
+      const only =
+        open.direction === 'export' && store.calendars.length === 1
+          ? store.calendars[0]
+          : undefined;
       if (only !== undefined) chooseIn(open, only.id);
       else setFlow(open);
     },
@@ -130,6 +149,19 @@ export function useCalendarTransfer(): CalendarTransfer {
     [chooseIn, flow],
   );
 
+  // #655: the file becomes a calendar of its own, an overlay, named after the file and in the
+  // first colour no calendar has yet.
+  const chooseNewOverlay = useCallback(() => {
+    if (flow === null) return;
+    const name = flow.file?.name.replace(/\.ics$/i, '').trim() || 'Imported';
+    const taken = new Set(store.calendars.map((it) => it.colour.toUpperCase()));
+    const colour = (
+      calendarColours.find((it) => !taken.has(it.hex.toUpperCase())) ?? calendarColours[0]
+    ).hex;
+    const id = store.createCalendar(name, colour, true);
+    if (id !== null) void run(flow, id, name);
+  }, [flow, run, store]);
+
   const proceed = useCallback(() => {
     if (flow?.calendarId !== undefined) void run(flow, flow.calendarId);
   }, [flow, run]);
@@ -147,5 +179,15 @@ export function useCalendarTransfer(): CalendarTransfer {
     );
   }, [notices]);
 
-  return { flow, startExport, startImport, startImportFrom, choose, proceed, dismiss, closed };
+  return {
+    flow,
+    startExport,
+    startImport,
+    startImportFrom,
+    choose,
+    chooseNewOverlay,
+    proceed,
+    dismiss,
+    closed,
+  };
 }

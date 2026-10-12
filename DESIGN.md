@@ -872,6 +872,13 @@ already has picks that group.
 else's time laid over yours. It is always a rod or a ring, never a screen, so it can't be
 mistaken for your own event.
 
+Any calendar can be one (#655, ADR-033). The calendar's edit sheet has an **Overlay** switch
+under the palette, applied at once like the colour. Subscribe has the same switch under the
+address, on by default. Import's calendar list ends in a **New overlay calendar** row: led by
+an OverlayMark in `textMuted`, it is a destination like the rows above it. Each says the same
+thing in a `caption` `textMuted`: it is drawn beside your events and is never a clash or busy
+time.
+
 ### Settings and accounts
 
 **The Settings tab** (`apps/mobile/app/(app)/settings/`). Each page is a Masthead over a
