@@ -122,6 +122,18 @@ export function buildAgenda<T extends GridEvent, K extends GridTask = GridTask>(
 }
 
 /**
+ * Where a list opens (#654): the first day drawn on or after `from` — today, on the month that
+ * holds it — or `'end'` when every day drawn is before it. `undefined` asks for the list's top.
+ */
+export function openingDay(
+  days: readonly Pick<AgendaDay, 'key'>[],
+  from: string | undefined,
+): string | 'end' | undefined {
+  if (from === undefined) return undefined;
+  return days.find((day) => day.key >= from)?.key ?? 'end';
+}
+
+/**
  * Which of a day's events overlap another of the person's own, by id, with the title of the first
  * one each overlaps: what a row says as `overlaps Dentist` (FR-2). All-day events and an overlay's
  * are left out — neither books the time the person's own events clash over.

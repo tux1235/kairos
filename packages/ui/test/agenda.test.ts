@@ -8,7 +8,7 @@
  * DST day still behave.
  */
 import { describe, expect, it } from 'vitest';
-import { buildAgenda } from '../src/calendar/agenda';
+import { buildAgenda, openingDay } from '../src/calendar/agenda';
 import type { GridEvent } from '../src/calendar/month-grid';
 
 const ZAGREB = 'Europe/Zagreb';
@@ -201,5 +201,35 @@ describe('what each day carries', () => {
       // Thursday.
       weekday: 4,
     });
+  });
+});
+
+describe('the day the list opens on (#654)', () => {
+  const DAY = 24 * HOUR;
+  // Something on the 10th, the 12th and the 14th of September.
+  const days = agenda(
+    [
+      event({ id: 'a' }),
+      event({ id: 'b', startMs: SEP_10 + 2 * DAY + 9 * HOUR }),
+      event({ id: 'c', startMs: SEP_10 + 4 * DAY + 9 * HOUR }),
+    ],
+    '2026-09-01',
+    30,
+  );
+
+  it('is the day asked for when something is on it', () => {
+    expect(openingDay(days, '2026-09-12')).toBe('2026-09-12');
+  });
+
+  it('is the next day with something on it when the day asked for is empty', () => {
+    expect(openingDay(days, '2026-09-11')).toBe('2026-09-12');
+  });
+
+  it('is the end of the list when nothing comes after it', () => {
+    expect(openingDay(days, '2026-09-20')).toBe('end');
+  });
+
+  it('is the top of the list when nothing is asked for', () => {
+    expect(openingDay(days, undefined)).toBeUndefined();
   });
 });

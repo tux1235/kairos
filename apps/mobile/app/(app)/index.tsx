@@ -601,8 +601,11 @@ export default function CalendarScreen() {
           </ScrollView>
         ) : view === 'agenda' ? (
           <AgendaView
+            // A month of its own each time, so paging opens the next at its top (#654).
+            key={anchorKey.slice(0, 7)}
             days={agendaDays}
             todayKey={todayKey}
+            openOn={anchorKey.slice(0, 7) === todayKey.slice(0, 7) ? todayKey : undefined}
             timeZone={homeTimeZone}
             onSelect={openEvent}
             onSelectTask={openTask}
