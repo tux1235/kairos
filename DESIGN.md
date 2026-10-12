@@ -239,7 +239,7 @@ interface itself owns.
 | Sheet / strip       | `surface`       | `#F7F7F3`         | `#151517`          | Sheets and the Notice strip; one step up only at night |
 | Pressed / out-of    | `surfaceMuted`  | `#ECEBE6`         | `#1D1D20`          | Pressed rows and pills, out-of-month cells, out-of-day |
 | Hairline            | `border`        | `#D9D7D2`         | `#2A2A2E`          | Row dividers, hour lines, cell edges                   |
-| Key rule            | `borderStrong`  | `#1D1B20`         | `#EFECE7`          | 2dp structural rules, the docked plane, busy plates    |
+| Key rule            | `borderStrong`  | `#1D1B20`         | `#EFECE7`          | 2dp structural rules, the pop-up's rod, busy plates    |
 | Key ink (type)      | `text`          | `#1D1B20`         | `#EFECE7`          | All type and unchosen marks                            |
 | Secondary type      | `textMuted`     | `#4F4C55`         | `#B9B4BD`          | Details, readings, the boxed field's border            |
 | Faint type          | `textFaint`     | `#6E6A74`         | `#8F8A95`          | Hour labels, weekday heads, disabled words             |
@@ -424,7 +424,7 @@ and `EventPicker` asks. The grid never picks the top one silently.
 
 ## 5. Elevation & Depth
 
-The world is flat, as a print is. Depth comes from overprint and rules, not shadow. Two things
+The world is flat, as a print is. Depth comes from overprint and rules, not shadow. Three things
 are the exception.
 
 **The sheet.** A sheet rises from the bottom over a `scrim` at 0.5. Its edge against the page is
@@ -432,6 +432,15 @@ the docked plane: a 2dp `borderStrong` rod across the top of the plane it docks 
 sheet's top corners trimmed at `lg` 18. There is no grabber and no top rule drawn on the sheet
 itself. It rises by 24dp and fades in over 200ms ease-out cubic. Reduce Motion drops the
 translate.
+
+**The pop-up** (#657). A picker or a question set inside a sheet — a date or time wheel, the
+Repeat, Alerts, Calendar, Colour or Tags list, the This event / All events question — is a card
+in the middle of the screen, over the sheet blurred (`expo-blur`, intensity 40, the scheme's
+tint) and tinted with `scrim` at 0.2. Where there is no blur, the tint is the full 0.5. The card
+is the paper itself, opaque and grained: corners at `lg` 18, a 2dp `borderStrong` rod across the
+top, at most 360dp wide and 16dp in from the edges, clear of the safe area and the keyboard. It
+has no shadow; the blur is the depth. It fades in and grows from 0.96 over 200ms ease-out cubic,
+and Reduce Motion drops the growing.
 
 **The New button's shadow.** The New button is the one object that floats over the content, and
 the comp gives it a soft ambient drop: `shadowColor #141218`, opacity 0.25, radius 9, offset 0/6,
@@ -558,8 +567,16 @@ Cancel / Save bar). It takes 85% of the screen at most, or 94% when `tall`. The 
 1dp `border` hairline with its buttons right-aligned. When they don't fit one line (a 200% Text
 Size), a destructive action keeps the leading end of the first line and Cancel and the primary
 go together under it, at the trailing end (#647). The sheet carries its own grain. It rides
-the keyboard so the focused field and the title stay on screen. A choice inside a sheet opens in
-place as a plane with its own title, never as a second sheet stacked on the first.
+the keyboard so the focused field and the title stay on screen.
+
+A choice inside a sheet is a **pop-up** (#657, see Elevation & Depth), never a second sheet
+stacked on the first. Its head is the PickerPlane row: what it sets in `label` caps `textMuted`,
+and a quiet Done (Keep editing for the save question). Done, a tap outside and Back all close it.
+A wheel keeps what it was turned to; a single-choice list closes on the row pressed; the save
+question closes with nothing saved. While it is open, the sheet behind is hidden from a screen
+reader and the card is a modal dialog; at 200% Text Size it scrolls inside itself. Invitees, Find
+a time and Propose stay in place under their rows: a small form and two sets of slots, not one
+value.
 
 **SignInSheet**, **PasswordSheet**, **ICloudSheet**, **SubscribeSheet**, **CodeField**. Boxed
 TextFields under Field labels and one primary button. Errors are said in `danger` words under the
@@ -786,7 +803,7 @@ Cancel the `quiet` outlined pill and Save the `primary` plate, each 8dp in from 
   `In the travel time before Client (30 min).`
 
 **RepeatList**, **AlertList**, **TagList**, **ScopeList**, **EventColourList**,
-**CalendarChoiceList**, **InviteeList**. Choice lists that open in place as a plane. Each row is
+**CalendarChoiceList**, **InviteeList**. Choice lists, on a pop-up (InviteeList in place). Each row is
 a ChoiceMark and a label on a hairline. The zero choice (Never, No alert, No tags, The calendar's
 colour) sits first, under a 2dp key rod. TagList's field placeholder is "Add a tag".
 
@@ -938,7 +955,7 @@ read again whenever Check opens, when the app comes back to the front, and on a 
 Check offers; its spinner is key ink on `surface`, not the platform's colour (#624). They are read
 against the job's dates alone, so an error elsewhere in the job doesn't hide who answered (#625).
 **AvailabilityLinkSheet** has a lead saying the link is for everyone and its hours bound the job,
-then Link name and Daily from and to as Disclosures that open time wheels on the docked plane, a
+then Link name and Daily from and to as Disclosures that open time wheels on a pop-up, a
 muted caption, and Cancel with `Make the link`. **AnswerMatchSheet** is CoverSheet's construction
 as a single choice: `Nobody in this job` as the zero under the rod, then each person with their
 session count, and a filter past eight. New job is a quiet button on When, under a muted line

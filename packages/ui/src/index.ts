@@ -15,6 +15,7 @@ export * from './components/Field';
 export * from './components/LinkList';
 export * from './components/Segmented';
 export * from './components/Sheet';
+export * from './components/backdrop';
 export * from './components/Notice';
 export * from './components/wheel-geometry';
 export * from './components/Wheel';

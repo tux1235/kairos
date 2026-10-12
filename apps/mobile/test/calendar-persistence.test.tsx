@@ -174,6 +174,7 @@ describe('alerts across a relaunch (FR-6)', () => {
     press(/^Coffee with Ana/);
     press('Alerts, None');
     fireEvent.click(screen.getByRole('checkbox', { name: 'Alerts, 30 minutes before' }));
+    press('Done');
     press('Save');
 
     await relaunch();
@@ -395,6 +396,7 @@ describe('alerts across a relaunch (FR-6)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Alerts, / }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Alerts, 10 minutes before' }));
     fireEvent.click(screen.getByRole('switch', { name: 'Alarm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     cleanup();
@@ -414,6 +416,7 @@ describe('alerts across a relaunch (FR-6)', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Alerts, / }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Alerts, 10 minutes before' }));
     fireEvent.click(screen.getByRole('switch', { name: 'Alarm' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     cleanup();

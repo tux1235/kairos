@@ -93,6 +93,25 @@ way up was missed. Decision 6 is amended:
   tab is in front, and leaves from the year as before. The year has none.
 - The view pills stay.
 
+## Amendment: pickers and choices pop up (2026-10-12, #657)
+
+The owner asked for the date wheel and the This event / All events question, and every such
+choice, to pop up in the middle of the screen over a blurred background, the way Apple's do.
+They close on a tap outside or on their own Done. A picker docked at the foot of the editor read
+as more form, and a list opened in place pushed the form about. So:
+
+- **A choice inside a sheet is a centred card**: the wheels, the Repeat, Alerts, Calendar,
+  Colour and Tags lists, and the occurrence question, in the editor, the task sheet and the
+  Schedule tab's sheets. Invitees, Find a time and Propose stay in place: a small form and two
+  sets of slots, not one value.
+- **The card is opaque paper**, grained, with the sheet's 2dp key rod and 18dp corners. It is
+  not frosted glass: the world stays print. The depth is a **real blur of the sheet behind**
+  (`expo-blur`, handed to `packages/ui` by the app), tinted lightly with `scrim`. This is the one
+  blur in the world, and a third exception to "flat" beside the sheet and the New button.
+- **Outside the card means "not now"**: a wheel keeps what it was turned to, as Done does; the
+  occurrence question closes with nothing saved and the edit still open.
+- A build without the native blur falls back to the dimmed scrim alone.
+
 ## Revisit condition
 
 Revisit the grain if scrolling the week board drops below 60 fps on `kairos-pixel-7` or the

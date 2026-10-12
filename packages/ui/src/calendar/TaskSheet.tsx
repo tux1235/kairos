@@ -24,7 +24,7 @@ import {
 import type { NamedTaskGroup, TaskDraft } from './tasks';
 import { MIN_TARGET, spacing } from '../tokens';
 
-/** What the docked plane is setting, and the name its reading and its wheel carry. */
+/** What the pop-up is setting (#657), and the name its reading and its wheel carry. */
 type Plane = 'day' | 'time';
 const PLANE_NAME: Record<Plane, string> = { day: 'Due date', time: 'Due time' };
 
@@ -57,8 +57,8 @@ export interface TaskSheetProps {
  *
  * **The rows are the editor's own**, because a task's due is a date and maybe a time, which the
  * event editor already sets: a `Due` switch, and once it is on, the date as a `Disclosure` over
- * the docked date wheel and a `Time` switch. Left off, the task is due that date, all day; turned
- * on, it is due at a time, set on the docked time wheel. Turning Time on opens its wheel, since
+ * the date wheel's pop-up and a `Time` switch. Left off, the task is due that date, all day;
+ * turned on, it is due at a time, set on the time wheel's pop-up (#657). Turning Time on opens its wheel, since
  * the switch was the question "at what time?" and the wheel is the answer. Turning Due on opens
  * nothing (#590): it sets today, and the date wheel docked over the Time switch, so nobody found
  * the time. The Date row opens the date wheel.
@@ -73,7 +73,7 @@ export interface TaskSheetProps {
  * and when that is, in ink rather than the cord, because nothing here changes it.
  *
  * **The Group row** (#537, ADR-028) reads the task's group, or `None`, and opens `TaskGroupList`
- * under itself, as the editor's Tags row does: a choice list, not a wheel, so not the docked plane.
+ * under itself: a choice list with a field to type a new group in, so it stays in the form.
  * An event's task can be in a group too; the two are independent.
  */
 export function TaskSheet({
