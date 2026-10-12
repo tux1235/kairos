@@ -89,6 +89,7 @@ describe('on this device’s own calendar', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Tags, None' }));
     // The other event's tag is offered, so this one is not filed under a second spelling of it.
     fireEvent.click(screen.getByRole('checkbox', { name: 'Tags, Exam' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     cleanup();

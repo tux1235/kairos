@@ -50,7 +50,7 @@ import {
 import type { EventDraft } from './event-draft';
 
 /**
- * What the docked plane is showing. One thing at a time: three open wheels are not a form.
+ * What the pop-up is showing (#657), or the in-place row that is open. One thing at a time.
  * `save` and `delete` are the question of which occurrences (#116), not a row's picker.
  */
 type OpenRow =
@@ -70,23 +70,14 @@ type OpenRow =
   | null;
 
 /**
- * The rows whose choices open in place, under the row itself (#350). A list scrolls with the form
- * rather than locking it, so it can sit where it was asked for. The wheels cannot — a wheel inside
- * the form is two scrollers on one axis — so Day, Starts and Ends keep the docked plane, and so
- * does the Save/Delete question, which belongs to no row.
+ * The rows whose choices open in place, under the row itself (#350). Everything else — the
+ * wheels, the Repeat, Alerts, Calendar, Colour and Tags lists, and the Save/Delete question —
+ * pops up in the middle of the screen (#657): one value set, then straight back to the form.
+ * These three stay in the form because they are not one value: Invitees is a small form of its
+ * own, and Find a time and Propose are slots that belong under the times they change.
  */
-type ChoiceRow =
-  'repeat' | 'alerts' | 'calendar' | 'colour' | 'tags' | 'invitees' | 'find' | 'propose';
-const CHOICE_ROWS: readonly OpenRow[] = [
-  'repeat',
-  'alerts',
-  'calendar',
-  'colour',
-  'tags',
-  'invitees',
-  'find',
-  'propose',
-];
+type ChoiceRow = 'invitees' | 'find' | 'propose';
+const CHOICE_ROWS: readonly OpenRow[] = ['invitees', 'find', 'propose'];
 const isChoice = (row: OpenRow): row is ChoiceRow => CHOICE_ROWS.includes(row);
 
 /** One array rather than a fresh `[]` per render, so a memo over the prop is not defeated. */
@@ -134,7 +125,7 @@ export interface EventEditorProps {
   onDelete?: (scope?: OccurrenceScope) => void;
   /**
    * Which occurrences of a repeating event Save may apply to (FR-5, #116), in the order offered.
-   * More than one and Save asks on the docked plane first; one is passed straight to `onSave`.
+   * More than one and Save asks on a pop-up first; one is passed straight to `onSave`.
    * The caller decides what is on offer — the sheet does not know which occurrence it holds.
    */
   saveScopes?: readonly OccurrenceScope[];
@@ -344,11 +335,11 @@ export interface EventEditorProps {
  * set to the quarter-hour because a press has to be worth taking, which put every other minute
  * out of reach and a date three weeks out thirty presses away. One picker is open at a time.
  *
- * **The wheel opens on the sheet's own docked plane, not inside the row that discloses it.**
+ * **The wheel pops up in the middle of the screen (#657), not inside the row that discloses it.**
  * Opening it in the row made the form ~290dp taller than the sheet on a 390x780 board, and Ends,
  * Location and Notes went below an edge that could not be scrolled to — the one thing the device
- * pass of 2026-09-03 did not clear. Docked, the picker takes its space *from* the form rather
- * than adding to it, so every row stays reachable without committing to a value first.
+ * pass of 2026-09-03 did not clear. Docked at the sheet's foot it read as more form. As a card
+ * over the blurred sheet it adds nothing to the form: one value set, then straight back.
  *
  * **The Title field is FR-12's one entry point.** Committing it — blur, or return — reads what
  * was typed as a sentence and fills Day, Starts, Ends and Location from it, leaving the reduced
@@ -812,7 +803,62 @@ export function EventEditor({
           </PickerPlane>
         ) : (
           <PickerPlane title={PICKER_NAME[showing]} onDone={close}>
-            {showing === 'day' ? (
+            {showing === 'calendar' ? (
+              <CalendarChoiceList
+                label={PICKER_NAME.calendar}
+                calendars={calendars}
+                value={shownCalendarId}
+                onChange={(calendarId) => choose({ ...draft, calendarId })}
+              />
+            ) : showing === 'colour' ? (
+              <EventColourList
+                label={PICKER_NAME.colour}
+                value={draft.ownColour}
+                calendarColour={zeroColour}
+                // The draft's `colour` is what the board draws, so it moves with the choice.
+                onChange={(ownColour) =>
+                  choose({ ...draft, ownColour, colour: ownColour ?? zeroColour })
+                }
+              />
+            ) : showing === 'repeat' ? (
+              <RepeatList
+                label={PICKER_NAME.repeat}
+                value={draft.rrule}
+                onChange={(rrule) => choose({ ...draft, rrule })}
+                startMs={draft.startMs}
+                reading={repeatReading}
+              />
+            ) : showing === 'alerts' ? (
+              <>
+                <AlertList
+                  label={PICKER_NAME.alerts}
+                  offsets={offsets}
+                  value={draft.alerts}
+                  onChange={(alerts) => changeTelling({ ...draft, alerts })}
+                  allDay={draft.allDay}
+                  locale={locale}
+                />
+                {/* Below the list rather than in it, because it is not one of the offsets: the
+                    alarm is a property of the whole set. Absent where the platform cannot sound
+                    one. */}
+                {canAlarm ? (
+                  <Field label="Alarm" last>
+                    <Switch
+                      label="Alarm"
+                      value={draft.alarm}
+                      onChange={(alarm) => changeTelling({ ...draft, alarm })}
+                    />
+                  </Field>
+                ) : null}
+              </>
+            ) : showing === 'tags' ? (
+              <TagList
+                label={PICKER_NAME.tags}
+                value={draft.tags}
+                known={knownTags}
+                onChange={(tags) => onChange({ ...draft, tags })}
+              />
+            ) : showing === 'day' ? (
               <DateWheel
                 label={PICKER_NAME.day}
                 value={startDate(draft, timeZone)}
@@ -888,12 +934,7 @@ export function EventEditor({
       {/* Which calendar it is in and where, on one line under the title. It opens the calendar
           list when there is more than one to choose between (#236, #250). Its dot is the ink the
           event prints in, and is where that ink is chosen (FR-13): the comp has no Colour row. */}
-      <View
-        ref={(node) => {
-          rows.current.calendar = node;
-          rows.current.colour = node;
-        }}
-      >
+      <View>
         <CalendarLine
           name={calendars.length > 0 || calendarName !== undefined ? calendarValue : undefined}
           spokenName={calendarSpoken}
@@ -905,24 +946,6 @@ export function EventEditor({
           colourOpen={showing === 'colour'}
           onColour={canColourAndTag ? () => toggle('colour') : undefined}
         />
-        {showing === 'calendar' ? (
-          <CalendarChoiceList
-            label={PICKER_NAME.calendar}
-            calendars={calendars}
-            value={shownCalendarId}
-            onChange={(calendarId) => choose({ ...draft, calendarId })}
-          />
-        ) : showing === 'colour' ? (
-          <EventColourList
-            label={PICKER_NAME.colour}
-            value={draft.ownColour}
-            calendarColour={zeroColour}
-            // The draft's `colour` is what the board draws, so it moves with the choice.
-            onChange={(ownColour) =>
-              choose({ ...draft, ownColour, colour: ownColour ?? zeroColour })
-            }
-          />
-        ) : null}
       </View>
 
       <TimeBlock
@@ -992,14 +1015,8 @@ export function EventEditor({
       )}
 
       {/* Repeat and Alerts are the two times still to know about *when*; Where and Notes say what
-          happens there. Their choices open under the tiles (#350). */}
-      <View
-        ref={(node) => {
-          rows.current.repeat = node;
-          rows.current.alerts = node;
-        }}
-        style={[styles.tiles, { borderBottomColor: colour.border }]}
-      >
+          happens there. Their choices pop up (#657). */}
+      <View style={[styles.tiles, { borderBottomColor: colour.border }]}>
         <Tile
           icon="repeat"
           title="Repeat"
@@ -1041,38 +1058,6 @@ export function EventEditor({
           />
         </Tile>
       </View>
-      {showing === 'repeat' ? (
-        <RepeatList
-          label={PICKER_NAME.repeat}
-          value={draft.rrule}
-          onChange={(rrule) => choose({ ...draft, rrule })}
-          startMs={draft.startMs}
-          reading={repeatReading}
-        />
-      ) : showing === 'alerts' ? (
-        <>
-          <AlertList
-            label={PICKER_NAME.alerts}
-            offsets={offsets}
-            value={draft.alerts}
-            onChange={(alerts) => changeTelling({ ...draft, alerts })}
-            allDay={draft.allDay}
-            locale={locale}
-          />
-          {/* Below the list rather than in it, because it is not one of the offsets: the alarm is
-              a property of the whole set. Absent where the platform cannot sound one. */}
-          {canAlarm ? (
-            <Field label="Alarm" last>
-              <Switch
-                label="Alarm"
-                value={draft.alarm}
-                onChange={(alarm) => changeTelling({ ...draft, alarm })}
-              />
-            </Field>
-          ) : null}
-        </>
-      ) : null}
-
       {tasksSection}
 
       {/* Who is coming (FR-8, #308). Absent where nobody would send the invitation. */}
@@ -1101,24 +1086,14 @@ export function EventEditor({
       {/* What the event is filed as (FR-13): its tags as rubber stamps. Its own colour is the
           calendar line's dot, above. */}
       {canColourAndTag ? (
-        <View ref={(node) => void (rows.current.tags = node)}>
-          <Section title="Tags">
-            <Stamps
-              tags={draft.tags}
-              open={showing === 'tags'}
-              onPress={() => toggle('tags')}
-              summary={tagsValue}
-            />
-            {showing === 'tags' ? (
-              <TagList
-                label={PICKER_NAME.tags}
-                value={draft.tags}
-                known={knownTags}
-                onChange={(tags) => onChange({ ...draft, tags })}
-              />
-            ) : null}
-          </Section>
-        </View>
+        <Section title="Tags">
+          <Stamps
+            tags={draft.tags}
+            open={showing === 'tags'}
+            onPress={() => toggle('tags')}
+            summary={tagsValue}
+          />
+        </Section>
       ) : null}
 
       {draft.allDay ? (
@@ -1266,7 +1241,7 @@ interface TimeBlockProps {
 /**
  * When, as the editor comp prints it: between two key rules, the day with the all-day switch
  * opposite it, then the start and the end as large riso-blue figures with an arrow between. Each
- * reading opens its wheel on the docked plane.
+ * reading opens its wheel on a pop-up (#657).
  */
 function TimeBlock({
   day,
@@ -1715,20 +1690,20 @@ export interface PickerPlaneProps {
 }
 
 /**
- * The head of the docked picker plane: what is being set, and the way out of it. Exported for
+ * The head of a pop-up (#657): what is being set, and the way out of it. Exported for
  * `SessionSheet` (#362), whose window is set on the same plane.
  *
- * The **title is the reason the plane can be docked at all.** A wheel inside its own row is
- * named by the row above it; a wheel at the foot of the sheet has scrolled away from that row,
- * so it has to say for itself which of three readings it is about to change.
+ * The **title is what lets the card stand apart from its row.** A wheel inside its own row is
+ * named by the row above it; a wheel on a card has its row behind the blur, so it has to say
+ * for itself which of three readings it is about to change.
  *
  * `Done` is a quiet member — an unloaded one. Nothing is committed by pressing it: the value has
  * been the draft's since the wheel came to rest, and Save is still the only loaded control on
  * the sheet. Making this one a plate would put two of them on screen offering different things.
  *
  * It is the third way out of a picker, not the only one, for the reason the sheet itself gives
- * three: the reading that opened it closes it again, the system Back button closes it, and this
- * is here for anyone who reaches neither.
+ * three: a tap outside the card closes it, the system Back button closes it, and this is here
+ * for anyone who reaches neither.
  */
 export function PickerPlane({ title, onDone, doneLabel = 'Done', children }: PickerPlaneProps) {
   return (
@@ -1767,7 +1742,7 @@ export interface DisclosureProps {
 }
 
 /**
- * A reading that opens what sets it: a wheel on the docked plane, or a choice list under the row.
+ * A reading that opens what sets it: a wheel or a list on a pop-up, or a list under the row.
  * Exported for the Schedule Job's date rows and `SessionSheet` (#362).
  *
  * The reading is drawn in the cord **whether or not it is open**: a value that only turns blue

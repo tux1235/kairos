@@ -363,6 +363,9 @@ describe('the task sheet', () => {
     fireEvent.click(screen.getByRole('switch', { name: 'Time' }));
 
     expect(current().allDay).toBe(false);
+    // The time pops up to be set (#657); its reading is there once it closes.
+    expect(screen.getByTestId('sheet-plane').textContent).toContain('Due time');
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.getByRole('button', { name: 'Due time, 09:00' })).toBeTruthy();
   });
 

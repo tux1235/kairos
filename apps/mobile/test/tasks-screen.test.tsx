@@ -55,6 +55,7 @@ describe('the Tasks tab', () => {
     // next row down. Matched loosely: the wheel's digits are the machine's locale's (`4`, `04`, `4.`).
     fireEvent.click(screen.getByRole('button', { name: /^Due date, / }));
     fireEvent.click(screen.getByRole('button', { name: /^Due date day, 0?4\.?$/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
 
     expect(await screen.findByRole('button', { name: /^Lab report, / })).toBeTruthy();

@@ -143,18 +143,12 @@ describe('editing', () => {
   });
 
   /**
-   * **The defect this plane exists for.** A picker used to open inside the row that discloses
-   * it, which made the form ~290dp taller than the sheet on a 390x780 board: Ends, Location and
-   * Notes went below an edge the sheet could not scroll to, and the only way to reach them was
-   * to pick a time first — the wrong order for anyone who opened the picker to look. Confirmed
-   * on the Android device pass of 2026-09-03, and the one thing that pass did not clear.
-   *
-   * Docked, the wheel takes its space *from* the form rather than adding to it. jsdom performs
-   * no layout, so what is asserted here is the structure that makes it true — the wheel is a
-   * sibling of the form and not a descendant of it — rather than a measurement. The dp are a
-   * device-pass check (NFR-1); this is what keeps the shape from quietly coming back.
+   * **A picker pops up over the form (#657), never inside it.** Inside its row it once made the
+   * form ~290dp taller than the sheet, burying Ends, Location and Notes (the Android pass of
+   * 2026-09-03); docked at the foot it read as more form. As a card it adds nothing to the form,
+   * and while it is open it is the whole screen to a screen reader, as a modal dialog.
    */
-  it('opens the picker beside the form, not inside it, so no row is pushed out of reach', () => {
+  it('opens the picker as a pop-up over the form, which it hides until it closes', () => {
     open(newDraft());
     fireEvent.click(reading('Start time', '15:00'));
 
@@ -162,8 +156,11 @@ describe('editing', () => {
     const wheel = screen.getByRole('button', { name: 'Start time hour, 09' });
     expect(form.contains(wheel)).toBe(false);
     expect(screen.getByTestId('sheet-plane').contains(wheel)).toBe(true);
+    expect(screen.getByTestId('sheet-root').getAttribute('aria-hidden')).toBe('true');
+    expect(screen.queryByRole('button', { name: 'End time, 15:30' })).toBeNull();
 
-    // And every row the picker used to bury is still on the sheet while it is open.
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    // Every row is back, and none was pushed out of reach.
     expect(reading('End time', '15:30')).toBeTruthy();
     expect(screen.getByLabelText('Location')).toBeTruthy();
     expect(screen.getByLabelText('Notes')).toBeTruthy();
@@ -194,6 +191,7 @@ describe('editing', () => {
     // the same name the reading and the wheel's own rows carry.
     fireEvent.click(reading('End time', '15:30'));
     expect(screen.getByText('End time')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
 
     fireEvent.click(reading('Start time', '15:00'));
     expect(screen.getByText('Start time')).toBeTruthy();
@@ -256,18 +254,28 @@ describe('editing', () => {
 
     fireEvent.click(reading('Start time', '15:00'));
     expect(screen.getByRole('button', { name: 'Start time hour, 09' })).toBeTruthy();
+    // The other readings are behind the pop-up until it closes.
+    expect(screen.queryByRole('button', { name: 'Day, Thu, 10 Sept 2026' })).toBeNull();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     fireEvent.click(reading('Day', 'Thu, 10 Sept 2026'));
     expect(screen.queryByRole('button', { name: /^Start time hour/ })).toBeNull();
     expect(screen.getByRole('button', { name: 'Day month, Feb' })).toBeTruthy();
   });
 
-  it('shuts the picker it has open when its own reading is pressed again', () => {
-    open(newDraft());
+  it('closes a wheel on a tap outside it, keeping what it was turned to (#657)', () => {
+    const draft = newDraft();
+    const { onChange, onDismiss } = open(draft);
 
-    fireEvent.click(reading('Day', 'Thu, 10 Sept 2026'));
-    fireEvent.click(reading('Day', 'Thu, 10 Sept 2026'));
-    expect(screen.queryByRole('button', { name: /^Day month/ })).toBeNull();
+    fireEvent.click(reading('Start time', '15:00'));
+    fireEvent.click(screen.getByRole('button', { name: 'Start time minute, 07' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+    expect(screen.queryByTestId('sheet-plane')).toBeNull();
+    expect(onChange).toHaveBeenLastCalledWith(
+      expect.objectContaining({ startMs: draft.startMs + 7 * MINUTE }),
+    );
+    expect(onDismiss).not.toHaveBeenCalled();
   });
 
   it('sets a date by its parts, which is what the +/- on a date could never do', () => {
@@ -473,46 +481,36 @@ describe('typing an event as a sentence', () => {
 });
 
 /**
- * Choices open where they were asked for (#350).
+ * Choices pop up (#657).
  *
- * Repeat, Alerts, Tags, Calendar, Colour and Invitees used to dock their list at the foot of the
- * sheet, often a scroll away from the row that opened it, and the owner read it as a dropdown
- * that hid its choices. A list is not a wheel: it scrolls with the form rather than locking it,
- * so it can sit directly under its row. The wheels keep the plane (above).
+ * Repeat, Alerts, Tags, Calendar and Colour once docked at the sheet's foot, then opened in place
+ * under their rows (#350). Now each pops up as a card over the form, the way a wheel does: one
+ * value set, then straight back. Invitees stays in place, a small form rather than one value.
  */
-describe('choices open in place (#350)', () => {
+describe('choices pop up (#657)', () => {
   const form = () => screen.getByTestId('sheet-content');
 
-  it('opens a choice list inside the form, under its row, with no plane', () => {
+  it('opens a choice list on the pop-up, named, and not in the form', () => {
     open(newDraft());
     fireEvent.click(reading('Repeat', 'Never'));
 
     const never = screen.getByRole('radio', { name: 'Repeat, Never' });
-    expect(form().contains(never)).toBe(true);
-    expect(screen.queryByTestId('sheet-plane')).toBeNull();
-    expect(reading('Repeat', 'Never').getAttribute('aria-expanded')).toBe('true');
-
-    // Under the tiles its reading is one of (#507): after the Alerts tile beside it, and in its
-    // own order.
-    const order = Array.from(form().querySelectorAll('[aria-label]')).map((node) =>
-      node.getAttribute('aria-label'),
-    );
-    expect(order.lastIndexOf('Repeat, Never')).toBeLessThan(order.indexOf('Repeat, Daily'));
-    expect(order.findIndex((name) => name?.startsWith('Alerts, ') ?? false)).toBeLessThan(
-      order.indexOf('Repeat, Daily'),
-    );
+    expect(form().contains(never)).toBe(false);
+    expect(screen.getByTestId('sheet-plane').contains(never)).toBe(true);
+    expect(screen.getByTestId('sheet-plane').textContent).toContain('Repeat');
   });
 
-  it('keeps one open at a time, and closes it from its own row', () => {
+  it('keeps one open at a time, and closes it with Done', () => {
     open(newDraft());
 
-    fireEvent.click(reading('Repeat', 'Never'));
     fireEvent.click(reading('Alerts', 'None'));
-    expect(screen.queryByRole('radio', { name: 'Repeat, Never' })).toBeNull();
     expect(screen.getByRole('checkbox', { name: 'Alerts, None' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Repeat, Never' })).toBeNull();
 
-    fireEvent.click(reading('Alerts', 'None'));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.queryByRole('checkbox', { name: 'Alerts, None' })).toBeNull();
+    fireEvent.click(reading('Repeat', 'Never'));
+    expect(screen.getByRole('radio', { name: 'Repeat, Never' })).toBeTruthy();
   });
 
   it('closes a single choice once it is made', () => {
@@ -522,7 +520,7 @@ describe('choices open in place (#350)', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Repeat, Daily' }));
 
     expect(onChange).toHaveBeenCalledWith(expect.objectContaining({ rrule: 'FREQ=DAILY' }));
-    expect(screen.queryByRole('radio', { name: 'Repeat, Daily' })).toBeNull();
+    expect(screen.queryByTestId('sheet-plane')).toBeNull();
   });
 
   it('stays open while several are ticked', () => {
@@ -534,11 +532,12 @@ describe('choices open in place (#350)', () => {
     expect(screen.getByRole('checkbox', { name: 'Alerts, 10 minutes before' })).toBeTruthy();
   });
 
-  it('still docks the wheels, which lock the form while they spin', () => {
-    open(newDraft());
-    fireEvent.click(reading('Start time', '15:00'));
+  it('keeps Invitees in the form, under its row', () => {
+    open(newDraft(), { canInvite: true });
+    fireEvent.click(reading('Invitees', 'None'));
 
-    expect(screen.getByTestId('sheet-plane')).toBeTruthy();
+    expect(screen.queryByTestId('sheet-plane')).toBeNull();
+    expect(form().contains(screen.getByLabelText('Invite by email'))).toBe(true);
   });
 });
 
@@ -707,13 +706,12 @@ describe('alerts (FR-6)', () => {
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
-  it('opens its list under its own row, which names it, rather than on the plane (#350)', () => {
+  it('opens its list on a pop-up that names it (#657)', () => {
     open(newDraft());
 
     fireEvent.click(reading('Alerts', 'None'));
-    // Under its row, so the row's own name is the only title it needs.
-    expect(screen.getAllByText('Alerts')).toHaveLength(1);
-    expect(screen.queryByTestId('sheet-plane')).toBeNull();
+    // Its row is behind the card, so the card says what it sets.
+    expect(screen.getByTestId('sheet-plane').textContent).toContain('Alerts');
     expect(screen.getByRole('checkbox', { name: 'Alerts, 10 minutes before' })).toBeTruthy();
   });
 
@@ -1115,6 +1113,18 @@ describe('repeating (FR-5)', () => {
       expect(screen.queryByText('Save changes to')).toBeNull();
     });
 
+    it('saves nothing on a tap outside the question, and goes back to the edit (#657)', () => {
+      const { onSave, onDismiss } = open(series(), { saveScopes: ALL });
+
+      fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Close' }));
+
+      expect(onSave).not.toHaveBeenCalled();
+      expect(onDismiss).not.toHaveBeenCalled();
+      expect(screen.queryByTestId('sheet-plane')).toBeNull();
+      expect(screen.getByRole('button', { name: 'Save' })).toBeTruthy();
+    });
+
     it('saves at once when there is only one answer', () => {
       const { onSave } = open(series(), { saveScopes: ['all'] });
 
@@ -1169,8 +1179,8 @@ describe('its own colour and tags (FR-13)', () => {
 
     fireEvent.click(reading('Colour', 'Calendar colour'));
 
-    // Under the calendar line whose dot opened it, with no title of its own (#350, #507).
-    expect(screen.queryAllByText('Colour')).toHaveLength(0);
+    // On a pop-up titled with what it sets, since the dot that opened it is behind (#657).
+    expect(screen.getByTestId('sheet-plane').textContent).toContain('Colour');
     // The zero, then the ten.
     expect(screen.getAllByRole('radio')).toHaveLength(11);
     expect(swatch('Calendar colour').getAttribute('aria-checked')).toBe('true');

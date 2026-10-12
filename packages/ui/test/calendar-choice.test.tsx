@@ -249,7 +249,10 @@ describe('the editor’s Calendar row', () => {
 
     fireEvent.click(reading('Calendar', 'Personal'));
     expect(screen.getByRole('radio', { name: 'Calendar, Work' })).toBeTruthy();
+    // The Colour dot is behind the pop-up until it closes (#657).
+    expect(screen.queryByRole('button', { name: 'Colour, Calendar colour' })).toBeNull();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     fireEvent.click(reading('Colour', 'Calendar colour'));
     expect(screen.queryByRole('radio', { name: 'Calendar, Work' })).toBeNull();
   });

@@ -34,7 +34,7 @@ export interface ScopeListProps {
 }
 
 /**
- * The answer to "which of them?" — asked on the editor's docked plane when Save or Delete is
+ * The answer to "which of them?" — asked on a pop-up over the editor (#657) when Save or Delete is
  * pressed on one occurrence of a repeating event.
  *
  * **`RepeatList`'s rows, but every one is the action rather than a choice held for later.** The

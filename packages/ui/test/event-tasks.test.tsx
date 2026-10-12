@@ -128,10 +128,8 @@ describe('deleting an event with tasks', () => {
     expect(onDelete).not.toHaveBeenCalled();
     const plane = within(screen.getByTestId('sheet-plane'));
     expect(plane.getByText('Delete Chemistry lab. Its 2 tasks stay in Tasks.')).toBeTruthy();
-    // The sheet's Delete is held while the plane asks, so a second press is not a lost one. It is
-    // first: it closes the form, and the plane is docked below the form.
-    const footer = screen.getAllByRole('button', { name: 'Delete event' }).at(0)!;
-    expect(footer.getAttribute('aria-disabled')).toBe('true');
+    // The sheet's Delete is behind the pop-up while it asks (#657), so it cannot be pressed twice.
+    expect(screen.getAllByRole('button', { name: 'Delete event' })).toHaveLength(1);
 
     fireEvent.click(plane.getByRole('button', { name: 'Delete event' }));
     expect(onDelete).toHaveBeenCalledTimes(1);

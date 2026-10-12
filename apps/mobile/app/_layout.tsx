@@ -10,6 +10,10 @@ import text800 from '../assets/fonts/Bricolage-Text-800.ttf';
 import title700 from '../assets/fonts/Bricolage-Title-700.ttf';
 import title800 from '../assets/fonts/Bricolage-Title-800.ttf';
 import display800 from '../assets/fonts/Bricolage-Display-800.ttf';
+import { registerBackdropBlur } from '../src/backdrop-blur';
+
+// The blur behind a sheet's pop-ups (#657), handed to `packages/ui` once, before any sheet opens.
+registerBackdropBlur();
 
 /**
  * The root: two worlds that share nothing above this line (#468, ADR-021).

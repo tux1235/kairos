@@ -332,6 +332,16 @@ export const CAPS_LETTER_SPACING = 0.8;
  */
 export const SCRIM_OPACITY = 0.5;
 
+/**
+ * The tint laid over a pop-up's blur (#657): light, because the blur already pushes the sheet
+ * back, but there, so the card's edge stands clear of whatever the blur leaves readable. With no
+ * blur the pop-up's ground is the full `SCRIM_OPACITY`.
+ */
+export const BLUR_TINT_OPACITY = 0.2;
+
+/** A pop-up card's widest (#657): a wheel's three columns and a list's longest row, no wider. */
+export const POPUP_MAX_WIDTH = 360;
+
 /** How long a state change takes. Operate mode: users are in flow, not watching choreography. */
 export const duration = {
   /** A press going down. */

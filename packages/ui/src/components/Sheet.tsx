@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  AccessibilityInfo,
   Animated,
   Easing,
   Keyboard,
@@ -13,11 +14,19 @@ import {
 } from 'react-native';
 import type { KeyboardEvent, LayoutChangeEvent } from 'react-native';
 import type { ReactNode, RefObject } from 'react';
+import { backdropBlur } from './backdrop';
 import { Grain } from './Grain';
 import { Text } from './Text';
-import { useColour } from '../theme';
+import { useColour, useTheme } from '../theme';
 import { useReducedMotion } from '../motion';
-import { SCRIM_OPACITY, duration, radius, spacing } from '../tokens';
+import {
+  BLUR_TINT_OPACITY,
+  POPUP_MAX_WIDTH,
+  SCRIM_OPACITY,
+  duration,
+  radius,
+  spacing,
+} from '../tokens';
 
 export interface SheetProps {
   visible: boolean;
@@ -55,20 +64,20 @@ export interface SheetProps {
    */
   topInset?: number;
   /**
-   * A picker docked between the scrolling form and the footer, on a plane of its own.
+   * A picker or a question, as a pop-up card in the middle of the screen (#657): one value set
+   * or one question answered, then straight back to the form.
    *
-   * A picker that opens *inside* a row makes the form taller than the sheet it is in, and the
-   * rows past it fall below an edge the sheet cannot scroll to. Docked here it takes its space
-   * from the form instead of adding to it: the form shrinks to what is left and every row of it
-   * stays reachable, which is the whole reason this slot exists rather than a taller row.
-   *
-   * Its top edge is closed with the board header's own 2dp `borderStrong` rod — the same rule
-   * that closes the sheet itself — so it reads as a second plane and not as more form.
+   * The sheet behind is blurred (`backdrop.ts`) and lightly tinted, so the card stands clear of
+   * it without a shadow — the world stays flat, and the blur is the depth. The card is the paper
+   * itself, opaque, with its grain, 18dp corners and the 2dp `borderStrong` key rod on top, the
+   * rule that closes the sheet. It is at most 360dp wide, 16dp in from the edges, and scrolls
+   * inside itself when Text Size makes it taller than the screen.
    */
   plane?: ReactNode;
   /**
-   * Closes `plane`. The system Back button and Escape route here while a plane is open, so the
-   * first Back leaves the picker rather than the whole sheet — which is what discards work.
+   * Closes `plane`. Tapping outside the card, the system Back button and Escape all route here
+   * while it is open, so the first Back leaves the pop-up rather than the whole sheet — which is
+   * what discards work. Left out, they close the sheet.
    */
   onPlaneClose?: () => void;
   /**
@@ -146,8 +155,8 @@ export function keyboardLift({
  *
  * Dismissal is offered three ways because three platforms expect different ones: the scrim for
  * touch, `onRequestClose` for Android's system back and web's Escape, and an explicit control in
- * the footer for anyone who reaches neither. While a `plane` is docked, that middle one closes
- * the plane instead: the first Back on a phone leaves the picker, not the work.
+ * the footer for anyone who reaches neither. While a `plane` pops up, that middle one closes
+ * the pop-up instead: the first Back on a phone leaves the picker, not the work.
  *
  * **It rides the keyboard** (#96): the bottom edge sits on it, the form is what yields, and the
  * notice and footer stay pinned directly above it — see `keyboardLift`. That is the sheet's
@@ -184,8 +193,14 @@ export function Sheet({
   tall = false,
 }: SheetProps) {
   const colour = useColour();
+  const { scheme } = useTheme();
   const reducedMotion = useReducedMotion();
   const rise = useRef(new Animated.Value(0)).current;
+  const pop = useRef(new Animated.Value(0)).current;
+  const popping = plane !== undefined;
+  const blur = backdropBlur();
+  const behind = useRef<View>(null);
+  const card = useRef<View>(null);
   const [keyboard, setKeyboard] = useState(0);
   const [height, setHeight] = useState(0);
   /** The modal's height the last time it was measured with the keyboard down. */
@@ -253,16 +268,45 @@ export function Sheet({
     }).start();
   }, [visible, reducedMotion, rise]);
 
+  // The pop-up fades in and grows from 0.96; under Reduce Motion it only fades (#657). A screen
+  // reader is taken into it, since everything behind it is hidden while it is open.
+  useEffect(() => {
+    if (!popping) {
+      pop.setValue(0);
+      return;
+    }
+    if (Platform.OS !== 'web' && card.current !== null) {
+      AccessibilityInfo.sendAccessibilityEvent(card.current, 'focus');
+    }
+    Animated.timing(pop, {
+      toValue: 1,
+      duration: duration.base,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [popping, pop]);
+
+  const Behind = blur?.Target ?? View;
+  const closePlane = onPlaneClose ?? onDismiss;
+
   return (
     <Modal
       visible={visible}
       transparent
       animationType="none"
-      onRequestClose={plane === undefined || onPlaneClose === undefined ? onDismiss : onPlaneClose}
+      onRequestClose={popping ? closePlane : onDismiss}
       onDismiss={Platform.OS === 'android' ? undefined : onClosed}
       accessibilityViewIsModal
     >
-      <View testID="sheet-root" style={[styles.root, { paddingBottom: lift }]} onLayout={measure}>
+      <Behind
+        ref={behind}
+        testID="sheet-root"
+        style={[styles.root, { paddingBottom: lift }]}
+        onLayout={measure}
+        // While the pop-up is open it is the whole screen to a screen reader.
+        aria-hidden={popping}
+        importantForAccessibility={popping ? 'no-hide-descendants' : 'auto'}
+      >
         {/* The scrim is a dismiss target, and says so. Without the label a screen reader meets
             an unnamed full-screen button sitting over the content it wants to read. */}
         <Pressable
@@ -318,15 +362,6 @@ export function Sheet({
             {children}
           </ScrollView>
 
-          {plane === undefined ? null : (
-            <View
-              testID="sheet-plane"
-              style={[styles.plane, { borderTopColor: colour.borderStrong }]}
-            >
-              {plane}
-            </View>
-          )}
-
           {notice === undefined ? null : <View style={styles.notice}>{notice}</View>}
 
           {footer === undefined ? null : (
@@ -336,7 +371,65 @@ export function Sheet({
           {/* A sheet is its own window, so it carries its own paper. */}
           <Grain />
         </Animated.View>
-      </View>
+      </Behind>
+
+      {popping ? (
+        <Animated.View
+          style={[
+            styles.popLayer,
+            {
+              paddingTop: topInset + spacing.md,
+              paddingBottom: (keyboard > 0 ? lift : bottomInset) + spacing.md,
+              opacity: pop,
+            },
+          ]}
+        >
+          {blur === null ? null : (
+            <blur.View target={behind} scheme={scheme} style={StyleSheet.absoluteFill} />
+          )}
+          {/* Outside the card is "not now": a wheel keeps what it was turned to, a question
+              leaves nothing done. Named, for the sheet scrim's reason. */}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+            onPress={closePlane}
+            style={[
+              StyleSheet.absoluteFill,
+              {
+                backgroundColor: colour.scrim,
+                opacity: blur === null ? SCRIM_OPACITY : BLUR_TINT_OPACITY,
+              },
+            ]}
+          />
+          <Animated.View
+            ref={card}
+            testID="sheet-plane"
+            role="dialog"
+            aria-modal
+            accessibilityViewIsModal
+            style={[
+              styles.card,
+              {
+                backgroundColor: colour.surface,
+                transform: reducedMotion
+                  ? []
+                  : [{ scale: pop.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) }],
+              },
+            ]}
+          >
+            <View style={[styles.rod, { backgroundColor: colour.borderStrong }]} />
+            <ScrollView
+              style={styles.cardScroll}
+              contentContainerStyle={styles.cardContent}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
+            >
+              {plane}
+            </ScrollView>
+            <Grain />
+          </Animated.View>
+        </Animated.View>
+      ) : null}
     </Modal>
   );
 }
@@ -375,14 +468,30 @@ const styles = StyleSheet.create({
   tallForm: { flex: 1 },
   tallContent: { flexGrow: 1 },
   content: { paddingHorizontal: spacing.md, paddingBottom: spacing.md },
-  // Closed with the 2dp rod, not a hairline: a hairline separates rows *within* a plane, and
-  // this is where one plane ends and another begins.
-  plane: {
-    borderTopWidth: 2,
+  // The pop-up's layer covers the sheet and centres the card in what the insets and the
+  // keyboard leave.
+  popLayer: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
     paddingHorizontal: spacing.md,
-    paddingBottom: spacing.sm,
-    flexShrink: 0,
   },
+  card: {
+    width: '100%',
+    maxWidth: POPUP_MAX_WIDTH,
+    maxHeight: '100%',
+    borderRadius: radius.lg,
+    overflow: 'hidden',
+  },
+  // The key rod: the 2dp rule that closes a sheet, here closing the card's top edge. A bar
+  // rather than a border, so the trimmed corners cut it instead of bending it.
+  rod: { height: 2 },
+  cardScroll: { flexGrow: 0, flexShrink: 1 },
+  cardContent: { paddingHorizontal: spacing.md, paddingBottom: spacing.sm },
   // No rule and no padding of its own: the Notice inside draws the rod and holds its own air.
   notice: { flexShrink: 0 },
   footer: {
