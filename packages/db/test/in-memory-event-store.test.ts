@@ -213,6 +213,7 @@ describe('createInMemoryEventStore feed calendars (#160)', () => {
     const calendar = await store.createFeedCalendar({
       name: 'Holidays',
       feedUrl: 'webcal://example.com/holidays.ics',
+      overlay: true,
     });
     expect(calendar).toMatchObject({ name: 'Holidays', source: 'ics', writable: false });
     expect((await store.listCalendars()).map((c) => c.id)).toContain(calendar.id);
@@ -245,7 +246,11 @@ describe('createInMemoryEventStore feed calendars (#160)', () => {
 
   it('does not leak a feed calendar into another store built from the same seed', async () => {
     const first = createInMemoryEventStore(seedCalendars, []);
-    await first.createFeedCalendar({ name: 'Feed', feedUrl: 'https://example.com/a.ics' });
+    await first.createFeedCalendar({
+      name: 'Feed',
+      feedUrl: 'https://example.com/a.ics',
+      overlay: true,
+    });
     const second = createInMemoryEventStore(seedCalendars, []);
     expect(await second.listCalendars()).toHaveLength(seedCalendars.length);
   });

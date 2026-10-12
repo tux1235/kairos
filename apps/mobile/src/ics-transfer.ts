@@ -79,13 +79,17 @@ export type SubscribeResult =
  * it once before it creates anything, so an address that is not a calendar now creates nothing;
  * the new calendar and its events then reach this phone by replicating, like any other.
  */
-export async function subscribeFeed(token: string, url: string): Promise<SubscribeResult> {
+export async function subscribeFeed(
+  token: string,
+  url: string,
+  overlay: boolean,
+): Promise<SubscribeResult> {
   if (!configured()) return { ok: false, reason: 'unconfigured' };
   try {
     const response = await apiFetch('/v1/calendars/subscriptions', token, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url }),
+      body: JSON.stringify({ url, overlay }),
     });
     if (response.status === 400) return { ok: false, reason: 'invalid' };
     if (!response.ok) {

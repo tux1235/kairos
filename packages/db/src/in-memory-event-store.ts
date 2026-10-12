@@ -203,7 +203,7 @@ export function createInMemoryEventStore(
       if (index !== -1) tombstones.splice(index, 1);
     },
 
-    async createFeedCalendar({ name, feedUrl }) {
+    async createFeedCalendar({ name, feedUrl, overlay }) {
       const calendar: SeedCalendar = {
         id: randomUUID(),
         owner_id: calendarList[0]?.owner_id ?? 'dev-user',
@@ -212,6 +212,7 @@ export function createInMemoryEventStore(
         colour: '#3B82F6',
         visible: true,
         writable: false,
+        overlay,
       };
       calendarList.push(calendar);
       calendarIds.add(calendar.id);

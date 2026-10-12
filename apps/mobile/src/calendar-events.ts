@@ -440,7 +440,7 @@ export function useCalendarEvents(): CalendarStore {
   }, [report, clear]);
 
   const updateCalendar = useCallback(
-    (id: string, change: Partial<Pick<Calendar, 'colour' | 'visible' | 'name'>>) => {
+    (id: string, change: Partial<Pick<Calendar, 'colour' | 'visible' | 'name' | 'overlay'>>) => {
       // Optimistic like `save`; the subscription re-reads the calendar and its events' colour.
       setCalendars((current) => current.map((it) => (it.id === id ? { ...it, ...change } : it)));
       // #252 on this path. Re-reading "the calendar *and its events' colour*" is what this used
@@ -469,22 +469,23 @@ export function useCalendarEvents(): CalendarStore {
   );
 
   const createCalendar = useCallback(
-    (name: string, colour: string) => {
-      if (userId === null) return;
+    (name: string, colour: string, overlay = false) => {
+      if (userId === null) return null;
       const id = randomUUID();
       // Optimistic like `updateCalendar`, and in `readCalendars`' own order so the new row does
       // not jump when the subscription re-reads it.
       setCalendars((current) =>
-        [...current, { id, name, colour, visible: true, writable: true }].sort(
+        [...current, { id, name, colour, visible: true, writable: true, overlay }].sort(
           (a, b) => a.name.localeCompare(b.name) || a.id.localeCompare(b.id),
         ),
       );
       const write = (): Promise<boolean> =>
-        createSyncedCalendar(powerSync(), { id, ownerId: userId, name, colour }).then(
+        createSyncedCalendar(powerSync(), { id, ownerId: userId, name, colour, overlay }).then(
           () => true,
           () => false,
         );
       void write().then((ok) => (ok ? clear('events') : report('events', write)));
+      return id;
     },
     [userId, report, clear],
   );

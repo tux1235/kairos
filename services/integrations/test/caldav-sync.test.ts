@@ -26,6 +26,7 @@ const seedCalendars: SeedCalendar[] = [
     colour: '#FF2968',
     visible: true,
     writable: true,
+    overlay: false,
   },
 ];
 

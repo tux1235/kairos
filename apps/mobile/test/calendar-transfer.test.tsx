@@ -28,6 +28,8 @@ const fakeStore = vi.hoisted(() => ({
   source: 'synced' as DataSource,
   calendars: [] as Calendar[],
   events: [] as StoredEvent[],
+  /** #655: the calendars the screen made, and what it asked for. */
+  created: [] as { name: string; colour: string; overlay?: boolean }[],
 }));
 
 vi.mock('../src/calendar-store', async (importOriginal) => {
@@ -40,6 +42,10 @@ vi.mock('../src/calendar-store', async (importOriginal) => {
         source: fakeStore.source,
         calendars: fakeStore.calendars,
         events: fakeStore.events,
+        createCalendar: (name: string, colour: string, overlay?: boolean) => {
+          fakeStore.created.push({ name, colour, overlay });
+          return 'c-new';
+        },
       }) as CalendarStore,
   };
 });
@@ -89,6 +95,8 @@ const server = {
   /** #160: what `POST /v1/calendars/subscriptions` answers. */
   subscribeStatus: 201,
   subscribeTitle: null as string | null,
+  /** #655: how many imports answer 404 first, as for a calendar still on the sync queue. */
+  unknownFor: 0,
 };
 
 function stubApi() {
@@ -110,6 +118,10 @@ function stubApi() {
       if (url.pathname.startsWith('/v1/calendars/')) {
         server.requests.push({ method, path: url.pathname, body: init.body as string });
         if (server.status !== 200) return new Response(null, { status: server.status });
+        if (url.pathname.endsWith('/import') && server.unknownFor > 0) {
+          server.unknownFor -= 1;
+          return new Response(null, { status: 404 });
+        }
         if (url.pathname.endsWith('/ics')) return new Response(ICS, { status: 200 });
         return Response.json({
           data: {
@@ -179,7 +191,9 @@ beforeEach(() => {
   fakeStore.source = 'synced';
   fakeStore.calendars = [PERSONAL, WORK];
   fakeStore.events = [];
+  fakeStore.created = [];
   server.status = 200;
+  server.unknownFor = 0;
   server.imported = [];
   server.skipped = [];
   server.requests = [];
@@ -259,7 +273,7 @@ describe('subscribing to a feed (#160)', () => {
       {
         method: 'POST',
         path: '/v1/calendars/subscriptions',
-        body: JSON.stringify({ url: 'webcal://example.com/holidays.ics' }),
+        body: JSON.stringify({ url: 'webcal://example.com/holidays.ics', overlay: true }),
       },
     ]);
     expect(screen.getByText(/Subscribed to UK holidays/)).toBeTruthy();
@@ -402,6 +416,39 @@ describe('import', () => {
     expect(screen.queryByText(/imported into Work/)).toBeNull();
   });
 
+  it('makes a new overlay named after the file, and waits for the server to know it (#655)', async () => {
+    pickFile('Timetable.ics', ICS);
+    server.imported = ['new-1', 'new-2'];
+    server.unknownFor = 1;
+    await renderCalendar();
+    await press('Import a file');
+
+    await press('Import into, a new overlay calendar');
+    // A colour neither of the two calendars has.
+    expect(fakeStore.created).toHaveLength(1);
+    expect(fakeStore.created[0]).toMatchObject({ name: 'Timetable', overlay: true });
+    expect([PERSONAL.colour, WORK.colour]).not.toContain(fakeStore.created[0]?.colour);
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 1100));
+    });
+
+    expect(server.requests.map((it) => it.path)).toEqual([
+      '/v1/calendars/c-new/import',
+      '/v1/calendars/c-new/import',
+    ]);
+    expect(screen.getByText('2 events imported into Timetable.')).toBeTruthy();
+  });
+
+  it('asks where a file goes even with one calendar, because a new overlay is a choice (#655)', async () => {
+    pickFile('term.ics', ICS);
+    fakeStore.calendars = [WORK];
+    await renderCalendar();
+    await press('Import a file');
+
+    expect(server.requests).toEqual([]);
+    expect(screen.getByRole('button', { name: 'Import into, Work' })).toBeTruthy();
+  });
+
   it('says which events the calendar already had were updated rather than imported', async () => {
     pickFile('term.ics', ICS);
     fakeStore.events = [series('e1', 'c2'), series('e2', 'c2')];
@@ -471,7 +518,7 @@ describe('a file or a feed opened in Kairos from elsewhere (#633)', () => {
       {
         method: 'POST',
         path: '/v1/calendars/subscriptions',
-        body: JSON.stringify({ url: 'webcal://example.com/holidays.ics' }),
+        body: JSON.stringify({ url: 'webcal://example.com/holidays.ics', overlay: true }),
       },
     ]);
   });

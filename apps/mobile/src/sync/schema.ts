@@ -45,6 +45,8 @@ const calendar = new Table({
   writable: column.integer,
   /** Why a subscribed feed's last refresh failed (`0011`, #160), or null. The server's words. */
   feed_error: column.text,
+  /** Drawn as somebody else's schedule (`0026`, #655, ADR-033). Postgres `boolean` → 0/1. */
+  overlay: column.integer,
   created_at: column.text,
   updated_at: column.text,
 });

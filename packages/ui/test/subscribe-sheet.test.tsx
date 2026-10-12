@@ -41,7 +41,18 @@ describe('the subscribe sheet', () => {
     });
     fireEvent.click(subscribe());
 
-    expect(props.onSubscribe).toHaveBeenCalledWith('webcal://example.com/holidays.ics');
+    expect(props.onSubscribe).toHaveBeenCalledWith('webcal://example.com/holidays.ics', true);
+  });
+
+  it('makes an overlay unless Overlay is switched off (#655)', () => {
+    const props = open({ initialUrl: 'webcal://example.com/mine.ics' });
+    const overlay = screen.getByRole('switch', { name: 'Overlay' });
+    expect(overlay.getAttribute('aria-checked')).toBe('true');
+
+    fireEvent.click(overlay);
+    fireEvent.click(subscribe());
+
+    expect(props.onSubscribe).toHaveBeenCalledWith('webcal://example.com/mine.ics', false);
   });
 
   it('says what a subscription is: read-only, kept up to date, left by deleting it', () => {

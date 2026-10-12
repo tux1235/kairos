@@ -102,10 +102,10 @@ export interface Calendar {
    */
   feedFailed?: true;
   /**
-   * Present, and true, when it is an overlay (D-3, #470): a subscribed feed, which is somebody
-   * else's schedule — drawn as a track beside the person's own events, never a clash or busy time.
+   * True when it is an overlay (D-3, #470): somebody else's schedule — drawn as a track beside
+   * the person's own events, never a clash or busy time. Any calendar can be one (#655, ADR-033).
    */
-  overlay?: true;
+  overlay?: boolean;
 }
 
 /**
@@ -200,7 +200,7 @@ export interface CalendarStore {
    */
   updateCalendar: (
     id: string,
-    change: Partial<Pick<Calendar, 'colour' | 'visible' | 'name'>>,
+    change: Partial<Pick<Calendar, 'colour' | 'visible' | 'name' | 'overlay'>>,
   ) => void;
   /**
    * Make a calendar of this account's own (#236, FR-2). Queued like any other write; the
@@ -208,8 +208,11 @@ export interface CalendarStore {
    *
    * A signed-out device has no calendar rows at all, so this does nothing there — Settings only
    * offers it when signed in, the same condition import/export is under.
+   *
+   * `overlay` makes it one from the start (#655): Import's new overlay calendar. Returns the new
+   * calendar's id, or `null` where nothing was made.
    */
-  createCalendar: (name: string, colour: string) => void;
+  createCalendar: (name: string, colour: string, overlay?: boolean) => string | null;
   /**
    * Delete a calendar and every event in it (#239, FR-2). Settings asks first and names the count;
    * this does not. Only a calendar `deletableCalendars` offers is deleted — anything else is left

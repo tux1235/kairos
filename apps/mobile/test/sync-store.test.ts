@@ -849,6 +849,31 @@ describe('creating a calendar', () => {
 
     await expect(defaultCalendarId(db)).resolves.toBe('new-1');
   });
+
+  it('makes it an overlay when asked, and writes the column only then (#655)', async () => {
+    await db.execute('DELETE FROM ps_crud');
+    await createSyncedCalendar(db, {
+      id: 'plain',
+      ownerId: 'user-1',
+      name: 'Admin',
+      colour: '#C026D3',
+    });
+    await createSyncedCalendar(db, {
+      id: 'timetable',
+      ownerId: 'user-1',
+      name: 'Timetable',
+      colour: '#0D9488',
+      overlay: true,
+    });
+
+    const calendars = await readCalendars(db);
+    expect(calendars.find((it) => it.id === 'timetable')?.overlay).toBe(true);
+    expect(calendars.find((it) => it.id === 'plain')?.overlay).toBeUndefined();
+    // An ordinary calendar's insert is the one it was before `0026`: the server's default holds.
+    const crud = (await db.getCrudBatch(10))?.crud ?? [];
+    expect(crud.find((it) => it.id === 'plain')?.opData).not.toHaveProperty('overlay');
+    expect(crud.find((it) => it.id === 'timetable')?.opData).toMatchObject({ overlay: 1 });
+  });
 });
 
 /** Per-calendar colour and visibility (FR-13), on the columns `0001_init.sql` already has. */
@@ -895,6 +920,30 @@ describe('the calendars on this device', () => {
     expect(calendars.find((it) => it.id === 'c1')?.overlay).toBe(true);
     expect(calendars.find((it) => it.id === 'c2')?.overlay).toBeUndefined();
     expect(calendars.find((it) => it.id === 'c3')?.overlay).toBeUndefined();
+  });
+
+  it('reads the overlay column once it has replicated, over the source (#655)', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    await db.execute("UPDATE calendar SET source = 'ics', overlay = 0 WHERE id = ?", ['c1']);
+    await seedCalendar('c2', '#10B981');
+    await db.execute("UPDATE calendar SET source = 'google', overlay = 1 WHERE id = ?", ['c2']);
+
+    const calendars = await readCalendars(db);
+    expect(calendars.find((it) => it.id === 'c1')?.overlay).toBeUndefined();
+    expect(calendars.find((it) => it.id === 'c2')?.overlay).toBe(true);
+  });
+
+  it('switches a calendar to an overlay and back, queued for the account (#655)', async () => {
+    await seedCalendar('c1', '#3B82F6');
+    await db.execute('DELETE FROM ps_crud');
+
+    await updateSyncedCalendar(db, 'c1', { overlay: true });
+    expect((await readCalendars(db))[0]?.overlay).toBe(true);
+    const transaction = await db.getNextCrudTransaction();
+    expect(transaction?.crud[0]).toMatchObject({ op: 'PATCH', id: 'c1', opData: { overlay: 1 } });
+
+    await updateSyncedCalendar(db, 'c1', { overlay: false });
+    expect((await readCalendars(db))[0]?.overlay).toBeUndefined();
   });
 
   it('draws every event in the colour its calendar is changed to', async () => {

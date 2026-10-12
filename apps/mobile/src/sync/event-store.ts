@@ -428,9 +428,10 @@ export async function readCalendars(db: AbstractPowerSyncDatabase): Promise<Cale
     account_connection_id: string | null;
     source: string | null;
     feed_error: string | null;
+    overlay: number | null;
   }>(
-    'SELECT id, name, colour, visible, writable, account_connection_id, source, feed_error ' +
-      'FROM calendar ORDER BY name, id',
+    'SELECT id, name, colour, visible, writable, account_connection_id, source, feed_error, ' +
+      'overlay FROM calendar ORDER BY name, id',
   );
   return rows.map((row) => ({
     id: row.id,
@@ -441,8 +442,11 @@ export async function readCalendars(db: AbstractPowerSyncDatabase): Promise<Cale
     // calendar that has not finished replicating must not silently stop accepting events.
     writable: row.writable !== 0,
     ...(row.account_connection_id === null ? {} : { connectionId: row.account_connection_id }),
-    // A subscribed feed is an overlay (D-3, #470): somebody else's schedule, drawn as a track.
-    ...(row.source === 'ics' ? { overlay: true as const } : {}),
+    // An overlay is somebody else's schedule, drawn as a track (D-3, #470); any calendar can be
+    // one (#655). A null is a row from before `0026`, which made every subscribed feed one.
+    ...((row.overlay === null ? row.source === 'ics' : row.overlay !== 0)
+      ? { overlay: true as const }
+      : {}),
     // The server's own words are not shown (a library's message, like a sync's `detail`); what
     // the screen needs is that the feed is failing at all.
     ...(row.feed_error === null ? {} : { feedFailed: true as const }),
@@ -460,11 +464,16 @@ export async function readCalendars(db: AbstractPowerSyncDatabase): Promise<Cale
  */
 export async function createSyncedCalendar(
   db: AbstractPowerSyncDatabase,
-  calendar: { id: string; ownerId: string; name: string; colour: string },
+  calendar: { id: string; ownerId: string; name: string; colour: string; overlay?: boolean },
 ): Promise<void> {
+  // `overlay` is written only when set (#655): an ordinary calendar takes `0026`'s default, so
+  // its insert is the same one it was before the column existed.
   await db.execute(
-    'INSERT INTO calendar (id, owner_id, source, name, colour, visible, writable) ' +
-      "VALUES (?, ?, 'local', ?, ?, 1, 1)",
+    calendar.overlay === true
+      ? 'INSERT INTO calendar (id, owner_id, source, name, colour, visible, writable, overlay) ' +
+          "VALUES (?, ?, 'local', ?, ?, 1, 1, 1)"
+      : 'INSERT INTO calendar (id, owner_id, source, name, colour, visible, writable) ' +
+          "VALUES (?, ?, 'local', ?, ?, 1, 1)",
     [calendar.id, calendar.ownerId, calendar.name, calendar.colour],
   );
 }
@@ -502,7 +511,7 @@ export async function deleteSyncedCalendar(
 export async function updateSyncedCalendar(
   db: AbstractPowerSyncDatabase,
   id: string,
-  change: Partial<Pick<Calendar, 'colour' | 'visible' | 'name'>>,
+  change: Partial<Pick<Calendar, 'colour' | 'visible' | 'name' | 'overlay'>>,
 ): Promise<void> {
   const sets: string[] = [];
   const values: (string | number)[] = [];
@@ -519,6 +528,11 @@ export async function updateSyncedCalendar(
   if (change.visible !== undefined) {
     sets.push('visible = ?');
     values.push(change.visible ? 1 : 0);
+  }
+  // #655: any calendar can be drawn as an overlay and back; `calendar_all_own` lets the owner.
+  if (change.overlay !== undefined) {
+    sets.push('overlay = ?');
+    values.push(change.overlay ? 1 : 0);
   }
   if (sets.length === 0) return;
   await db.execute(`UPDATE calendar SET ${sets.join(', ')} WHERE id = ?`, [...values, id]);

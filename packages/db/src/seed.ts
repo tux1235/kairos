@@ -26,6 +26,8 @@ export interface SeedCalendar {
   colour: string;
   visible: boolean;
   writable: boolean;
+  /** Somebody else's schedule laid over one's own (0026, #655, D-3): drawn as a track, never a clash. */
+  overlay: boolean;
 }
 
 export interface SeedEvent {
@@ -58,6 +60,7 @@ export const seedCalendars: SeedCalendar[] = [
     colour: '#3B82F6',
     visible: true,
     writable: true,
+    overlay: false,
   },
   {
     id: '00000000-0000-4000-8000-000000000102',
@@ -68,6 +71,7 @@ export const seedCalendars: SeedCalendar[] = [
     visible: true,
     // Mirrored from a provider: we do not own it (SSD §6.6).
     writable: false,
+    overlay: false,
   },
 ];
 

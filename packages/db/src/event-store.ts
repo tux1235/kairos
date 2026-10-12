@@ -204,7 +204,12 @@ export interface EventStore {
   listTombstones(calendarId: string): Promise<ProviderTombstone[]>;
   deleteTombstone(id: string): Promise<void>;
   /** #160: a new read-only `ics` calendar owned by the caller. */
-  createFeedCalendar(input: { name: string; feedUrl: string }): Promise<SeedCalendar>;
+  createFeedCalendar(input: {
+    name: string;
+    feedUrl: string;
+    /** Whether it is drawn as an overlay (0026, #655). */
+    overlay: boolean;
+  }): Promise<SeedCalendar>;
   /** Every feed calendar the caller can see — every user's under the service role (the sweep). */
   listFeedCalendars(): Promise<FeedCalendar[]>;
   recordFeedRefresh(calendarId: string, refresh: FeedRefresh): Promise<void>;
