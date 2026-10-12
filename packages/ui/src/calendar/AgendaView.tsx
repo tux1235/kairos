@@ -1,8 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Text } from '../components/Text';
 import { spacing } from '../tokens';
-import { overlapsWith } from './agenda';
+import { openingDay, overlapsWith } from './agenda';
 import { clockFormat } from './clock';
 import { EventRow } from './EventRow';
 import { overlayDayLabel } from './overlays';
@@ -36,6 +36,11 @@ export interface AgendaViewProps {
   emptyDay?: string;
   /** Inside another scroller (the month): the list is drawn as it is, not given its own. */
   embedded?: boolean;
+  /**
+   * `YYYY-MM-DD`: open scrolled to this day, or the first after it with something on it, with
+   * the days before it a scroll up away (#654). Read once, when the list is first laid out.
+   */
+  openOn?: string;
 }
 
 /**
@@ -65,7 +70,10 @@ export function AgendaView({
   calendarOf,
   emptyDay,
   embedded = false,
+  openOn,
 }: AgendaViewProps) {
+  const scroller = useRef<ScrollView>(null);
+  const opened = useRef(false);
   // The events' own zone is the viewer's and `EventRow` reads instants, so the clock is zoned and
   // the head is not: a head is written from civil fields formatted in UTC, which keeps a date
   // from drifting by a day at either end.
@@ -94,12 +102,26 @@ export function AgendaView({
     );
   }
 
+  const opening = embedded ? undefined : openingDay(days, openOn);
+
   const list = days.map((day) => {
     const overlaps = overlapsWith(day.events);
     const isToday = day.key === todayKey;
     const nothing = day.events.length + day.tasks.length + day.overlays.length === 0;
     return (
-      <View key={day.key} style={styles.day}>
+      <View
+        key={day.key}
+        style={styles.day}
+        onLayout={
+          day.key === opening
+            ? (layout) => {
+                if (opened.current) return;
+                opened.current = true;
+                scroller.current?.scrollTo({ y: layout.nativeEvent.layout.y, animated: false });
+              }
+            : undefined
+        }
+      >
         <View
           accessibilityRole="header"
           accessibilityLabel={headLabel.format(utcDate(day)) + (isToday ? ', today' : '')}
@@ -159,7 +181,23 @@ export function AgendaView({
   });
 
   if (embedded) return <View style={styles.list}>{list}</View>;
-  return <ScrollView contentContainerStyle={styles.list}>{list}</ScrollView>;
+  return (
+    <ScrollView
+      ref={scroller}
+      contentContainerStyle={styles.list}
+      onContentSizeChange={
+        opening === 'end'
+          ? () => {
+              if (opened.current) return;
+              opened.current = true;
+              scroller.current?.scrollToEnd({ animated: false });
+            }
+          : undefined
+      }
+    >
+      {list}
+    </ScrollView>
+  );
 }
 
 interface OverlaySummaryProps {
