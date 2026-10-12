@@ -10,3 +10,4 @@ export * from './microsoft-sync.js';
 export * from './appearance.js';
 export * from './tombstone-drain.js';
 export * from './reply.js';
+export * from './ics-repeats.js';

@@ -38,6 +38,7 @@ part of the record.
 | [029](ADR-029-draft-re-solvable-jobs.md)         | Draft jobs, edited and solved again in place             | Accepted |
 | [030](ADR-030-invitation-email.md)               | Invitation email: Resend, plain text, a suppression list | Accepted |
 | [031](ADR-031-feed-subscribers.md)               | Who a feed's subscribers are, and how they are told      | Accepted |
+| [032](ADR-032-import-folds-obvious-repeats.md)   | Import folds obvious weekly and monthly repeats          | Accepted |
 
 ## Writing one
 
