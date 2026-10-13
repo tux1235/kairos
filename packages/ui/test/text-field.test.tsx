@@ -7,6 +7,7 @@
  * left to a screenshot, because a boundary is only a boundary if it clears 3:1 on both benches.
  */
 import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { Platform } from 'react-native';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { day, night, renderBoard, renderOn, rgb } from './board';
 import { TextField } from '../src/components/TextField';
@@ -89,5 +90,29 @@ describe('TextField', () => {
     renderBoard(<TextField label="Name" value="" onChange={onChange} />);
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Hall 2b' } });
     expect(onChange).toHaveBeenLastCalledWith('Hall 2b');
+  });
+
+  // #674: a long title wraps onto its own lines on a phone, so it is read from its first word
+  // instead of being left scrolled to its end. The web keeps one line: its multi-line input
+  // doesn't grow with its text.
+  it('wraps a title on a phone, and turns a pasted line break into a space (#674)', () => {
+    const was = Platform.OS;
+    Object.assign(Platform, { OS: 'android' });
+    try {
+      const onChange = vi.fn();
+      renderBoard(<TextField label="Title" value="" onChange={onChange} appearance="title" />);
+      const title = screen.getByLabelText('Title');
+
+      expect(title.tagName).toBe('TEXTAREA');
+      fireEvent.change(title, { target: { value: 'Standup\nwith the team' } });
+      expect(onChange).toHaveBeenLastCalledWith('Standup with the team');
+    } finally {
+      Object.assign(Platform, { OS: was });
+    }
+  });
+
+  it('keeps a title to one line on the web (#674)', () => {
+    renderBoard(<TextField label="Title" value="" onChange={vi.fn()} appearance="title" />);
+    expect(screen.getByLabelText('Title').tagName).toBe('INPUT');
   });
 });

@@ -93,13 +93,24 @@ export function TextField({
   const colour = useColour();
   const [focused, setFocused] = useState(false);
   const maxFontSizeMultiplier = useFontScaleMultiplierCap();
+  // A title wraps onto its own lines instead of scrolling sideways, so a long one is read from its
+  // first word (#674). Return still ends it, and a pasted line break becomes a space. Not on the
+  // web: its multi-line input doesn't grow with its text, and a browser shows a blurred field's
+  // start already.
+  const wraps = appearance === 'title' && Platform.OS !== 'web';
 
   const input = (
     <TextInput
       maxFontSizeMultiplier={maxFontSizeMultiplier}
       accessibilityLabel={label}
       value={value}
-      onChangeText={kind === 'number' ? (text) => onChange(text.replace(/\D/g, '')) : onChange}
+      onChangeText={
+        kind === 'number'
+          ? (text) => onChange(text.replace(/\D/g, ''))
+          : wraps
+            ? (text) => onChange(text.replace(/\s*\n+\s*/g, ' '))
+            : onChange
+      }
       placeholder={placeholder}
       placeholderTextColor={colour.textMuted}
       selectionColor={colour.accent}
@@ -109,7 +120,8 @@ export function TextField({
       autoCorrect={kind === 'text'}
       autoComplete={AUTOCOMPLETE[kind]}
       secureTextEntry={(kind === 'password' || kind === 'new-password') && !revealed}
-      multiline={multiline}
+      multiline={multiline || wraps}
+      submitBehavior={wraps ? 'blurAndSubmit' : undefined}
       onFocus={() => setFocused(true)}
       onBlur={() => {
         setFocused(false);
@@ -126,6 +138,7 @@ export function TextField({
           : [
               styles.flat,
               appearance === 'title' && styles.title,
+              wraps && styles.titleWrapped,
               // Android clips a tracked placeholder to its first letter (`U`, #588); typed text
               // with the same tracking draws whole. So the placeholder is set untracked.
               appearance === 'title' && value === '' && styles.untracked,
@@ -208,6 +221,8 @@ const styles = StyleSheet.create({
     letterSpacing: -1.4,
     fontFamily: fontFamilyFor('800', 34),
   },
+  // Up to four lines and its rule; a title longer than that scrolls inside the field.
+  titleWrapped: { maxHeight: 4 * 40 + 2, textAlignVertical: 'top' },
   untracked: { letterSpacing: 0 },
   note: { fontSize: 13, lineHeight: 16, minHeight: 28, fontFamily: fontFamilyFor('600', 13) },
   withTrailing: { flex: 1, flexDirection: 'row' },
