@@ -89,6 +89,19 @@ describe('the Tasks tab', () => {
     expect(screen.getByText('Old one')).toBeTruthy();
   });
 
+  it('moves a task into Today when midnight passes with the tab open (#666)', async () => {
+    await seed([{ id: 'c', title: 'Lab report', dueMs: TOMORROW, allDay: true, done: false }]);
+    // 23:59:59.9 in Zagreb: the minute tick re-arms every 100ms until the faked clock moves.
+    vi.setSystemTime(Date.parse('2026-10-03T21:59:59.900Z'));
+    renderScreen(<TasksScreen />);
+    await screen.findByText('Lab report');
+    expect(screen.queryByRole('heading', { name: 'Today1' })).toBeNull();
+
+    vi.setSystemTime(Date.parse('2026-10-03T22:00:00.200Z'));
+
+    expect(await screen.findByRole('heading', { name: 'Today1' })).toBeTruthy();
+  });
+
   it('ticks a task done from its checkbox and moves it under Done', async () => {
     await seed([{ id: 'c', title: 'Lab report', dueMs: TOMORROW, allDay: true, done: false }]);
     renderScreen(<TasksScreen />);

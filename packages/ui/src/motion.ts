@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo } from 'react-native';
+import { AccessibilityInfo, AppState } from 'react-native';
 
 /**
  * Whether the platform has been asked to reduce motion.
@@ -41,6 +41,10 @@ export function useReducedMotion(): boolean {
  * The now rail has to step with the minute or it is decoration. Scheduling to the *boundary*
  * rather than every 60s keeps it from drifting into the middle of a minute and stepping visibly
  * late, which on a timetable is the one error nobody forgives.
+ *
+ * It also ticks the moment the app comes back to the foreground: a phone does not run the JS
+ * timers of an app in the background, so a day that turned over while it was away would otherwise
+ * wait for the old timeout (#666).
  */
 export function useMinuteTick(): number {
   const [tick, setTick] = useState(() => Date.now());
@@ -60,7 +64,16 @@ export function useMinuteTick(): number {
     };
 
     schedule();
-    return () => clearTimeout(timer);
+    const subscription = AppState.addEventListener?.('change', (state) => {
+      if (state !== 'active') return;
+      clearTimeout(timer);
+      setTick(Date.now());
+      schedule();
+    });
+    return () => {
+      clearTimeout(timer);
+      subscription?.remove?.();
+    };
   }, []);
 
   return tick;

@@ -11,7 +11,7 @@
  * label is formatted with `Intl` in the viewer's locale and would otherwise make these tests
  * depend on the machine running them.
  */
-import { act, cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen, waitFor } from '@testing-library/react';
 import { BackHandler, Platform } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CalendarScreen from '../app/(app)/index';
@@ -349,6 +349,47 @@ describe('the Today button', () => {
 
     page('Next');
     expect(todayIsInert()).toBe(false);
+  });
+});
+
+describe('midnight passing while the app is open (#666)', () => {
+  /** 23:59:59.9 on Sunday 13 September in Zagreb, the last day of the week the board opens on. */
+  const BEFORE_MIDNIGHT = Date.parse('2026-09-13T21:59:59.900Z');
+  /** A fifth of a second later: Monday the 14th, the first day of the next week. */
+  const AFTER_MIDNIGHT = Date.parse('2026-09-13T22:00:00.200Z');
+
+  /**
+   * The minute tick schedules a real timeout to the next minute boundary of the faked clock, so
+   * with the clock 100ms short of one it fires within a blink and re-arms until the clock moves.
+   */
+  async function crossMidnight() {
+    vi.setSystemTime(BEFORE_MIDNIGHT);
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    vi.setSystemTime(AFTER_MIDNIGHT);
+  }
+
+  it('moves a board that was showing today on to the new day', async () => {
+    await crossMidnight();
+
+    await waitFor(() => expect(shownDayKeys()[0]).toBe('2026-09-14'));
+    expect(todayIsInert()).toBe(true);
+  });
+
+  it('leaves a board that was paged elsewhere where it is, and the Today button goes to the new day', async () => {
+    vi.setSystemTime(BEFORE_MIDNIGHT);
+    await renderScreenReady(<CalendarScreen />, DESKTOP);
+    page('Next');
+    page('Next');
+    expect(shownDayKeys()[0]).toBe('2026-09-21');
+    vi.setSystemTime(AFTER_MIDNIGHT);
+    // The tick re-arms every 100ms while the faked clock sits short of a minute boundary.
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 350));
+    });
+
+    expect(shownDayKeys()[0]).toBe('2026-09-21');
+    goToday();
+    expect(shownDayKeys()[0]).toBe('2026-09-14');
   });
 });
 

@@ -153,10 +153,11 @@ export default function CalendarScreen() {
   // capture cannot show it, which is exactly why it has to be reasoned about rather than seen.
   const insets = useSafeAreaInsets();
   const homeTimeZone = useHomeTimeZone();
-  const today = useMemo(() => instantToZoned(Date.now(), homeTimeZone), [homeTimeZone]);
-  const todayKey = dayKey(today.year, today.month, today.day);
   // The now rail steps with the wall clock rather than with whatever else happens to re-render.
+  // So does today, or an app left open past midnight keeps yesterday (#666).
   const minute = useMinuteTick();
+  const today = useMemo(() => instantToZoned(minute, homeTimeZone), [minute, homeTimeZone]);
+  const todayKey = dayKey(today.year, today.month, today.day);
 
   // The board is what opens, not the month: the time grid with the current hour and the now rail
   // on screen is the answer to "what is happening", and it is the reason the rest exists.
@@ -412,6 +413,24 @@ export default function CalendarScreen() {
   const todayColumn = timeGrid.columns.find((column) => column.key === todayKey);
   const nowMinute = todayColumn ? (minute - todayColumn.startMs) / 60_000 : undefined;
   const showingToday = isShowingToday(view, timeGrid.columns, anchorKey, todayKey);
+
+  /**
+   * Midnight passing moves a board that was showing today on to the new day, when the new day is
+   * not on it (the day view, or the week's last day). A board paged elsewhere stays, and so does
+   * one that still holds the new today: the month, the year and the 3 days keep their place.
+   */
+  const lastTodayKey = useRef(todayKey);
+  useEffect(() => {
+    const was = lastTodayKey.current;
+    lastTodayKey.current = todayKey;
+    if (was === todayKey) return;
+    if (
+      isShowingToday(view, timeGrid.columns, anchorKey, was) &&
+      !isShowingToday(view, timeGrid.columns, anchorKey, todayKey)
+    ) {
+      setAnchorKey(snapTo(view, todayKey, settings.weekStartsOn));
+    }
+  }, [todayKey]);
   // The day the poster numeral names: today when it is on the board, else the first day shown.
   const focus = todayColumn ??
     timeGrid.columns[0] ?? { key: anchorKey, day: civilParts(anchorKey)[2] };
