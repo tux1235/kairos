@@ -32,3 +32,7 @@ line-length = 100
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# #639: wall-clock checks of NFR-4 mean nothing on a shared PR runner, so `pytest` leaves them
+# out and `node scripts/venv.mjs bench` (CI's weekly run) runs only them.
+markers = ["benchmark: times a solve against NFR-4; run by `bench`, not `test`"]
+addopts = "-m 'not benchmark'"

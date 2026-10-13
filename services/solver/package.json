@@ -7,6 +7,7 @@
     "setup": "node scripts/venv.mjs setup",
     "dev": "node scripts/venv.mjs dev",
     "test": "node scripts/venv.mjs test",
+    "bench": "node scripts/venv.mjs bench",
     "lint": "node scripts/venv.mjs lint"
   }
 }

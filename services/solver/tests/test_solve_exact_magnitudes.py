@@ -163,7 +163,9 @@ def _recount(request: dict, solution: dict) -> dict[tuple[str, str], int]:
 
 def test_every_ranks_magnitudes_match_its_assignments(school_job: tuple[dict, dict]) -> None:
     request, result = school_job
-    assert len(result["solutions"]) >= 2  # the alternatives too, which stop on their own limit
+    # Every rank found is recounted. How many alternatives fit in their time limit depends on the
+    # machine (#639); that they're found at all is test_solve_objective_and_ranks.py's.
+    assert result["solutions"]
     for solution in result["solutions"]:
         expected = _recount(request, solution)
         reported = {
