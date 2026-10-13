@@ -9,6 +9,9 @@ feasible" ceiling was never what NFR-4 asked for.
 The first-feasible test below calls the objective-free phase directly (the same one `solve()`
 itself runs first, and the only one it runs at all when nothing is declared to optimise) so its
 timing is immune to how long — or whether — a later optimising pass takes.
+
+All three are wall-clock checks, so they carry the `benchmark` mark (#639): a PR runner shares
+its CPU with every other package's suite, and the weekly CI run measures them instead.
 """
 
 from __future__ import annotations
@@ -16,6 +19,7 @@ from __future__ import annotations
 import json
 import time
 
+import pytest
 from ortools.sat.python import cp_model
 
 from app.contract import REPO_ROOT
@@ -27,6 +31,9 @@ BENCHMARK_FIXTURES_DIR = REPO_ROOT / "services" / "solver" / "benchmarks" / "fix
 def _load(name: str) -> dict:
     with (BENCHMARK_FIXTURES_DIR / name).open(encoding="utf-8") as handle:
         return json.load(handle)
+
+
+pytestmark = pytest.mark.benchmark
 
 
 def test_school_200_students_reaches_a_first_feasible_schedule_within_ten_seconds() -> None:

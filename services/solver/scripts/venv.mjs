@@ -83,11 +83,15 @@ switch (task) {
     ensureSetup();
     run(venvPython, ['-m', 'pytest', '-q']);
     break;
+  case 'bench':
+    ensureSetup();
+    run(venvPython, ['-m', 'pytest', '-q', '-m', 'benchmark']);
+    break;
   case 'lint':
     ensureSetup();
     run(venvPython, ['-m', 'ruff', 'check', '.']);
     break;
   default:
-    console.error(`Unknown task: ${task}. Expected one of: setup, dev, test, lint.`);
+    console.error(`Unknown task: ${task}. Expected one of: setup, dev, test, bench, lint.`);
     process.exit(1);
 }

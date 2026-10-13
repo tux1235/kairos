@@ -47,13 +47,39 @@ jobs:
       - run: pnpm format:check
       - run: pnpm lint
       - run: pnpm typecheck
-      - run: pnpm test
+      # #639: the solver's time-limited CP-SAT searches run on their own, after the vitest suites,
+      # rather than sharing two vCPUs with them under one `turbo run test`.
+      - run: pnpm test --filter=!@kairos/solver
+      - run: pnpm --filter @kairos/solver test
 
       # `pnpm test` never bundles, so a change that breaks Metro or trips over a package the
       # web target cannot resolve would otherwise go green. The export is the client's build
       # step: it bundles every route and statically renders each one (ADR-004).
       - name: Bundle the web target
         run: pnpm --filter @kairos/mobile build:web
+
+  benchmark:
+    name: solver benchmark (NFR-4, #639)
+    runs-on: ubuntu-latest
+    # Wall-clock timing means something only on a runner doing nothing else, so the PR gate
+    # leaves it out and the weekly run measures NFR-4's 10 s first-feasible and 60 s optimised.
+    if: github.event_name != 'pull_request'
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - run: pnpm solver:setup
+      - run: pnpm --filter @kairos/solver bench
 
   migration-drift:
     name: migration drift (packages/db, #75)
