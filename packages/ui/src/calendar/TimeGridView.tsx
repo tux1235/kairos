@@ -64,9 +64,12 @@ const MIN_BLOCK_HEIGHT = BLOCK_EDGE + 3 + BLOCK_LINE;
 const BLOCK_CHROME = BLOCK_EDGE + 3;
 /** Taller than this, a block has room for its start time under the title, as in the comp. */
 const TIME_MIN_HEIGHT = 36;
-/** Blocks sit 1.5dp in from a column's leading edge and leave 6.5dp at its trailing edge. */
+/**
+ * Blocks sit 1.5dp in from a column's edges. With overlays the trailing edge is theirs, a lane
+ * each; with none it is not kept for them: the 6.5dp the comp left there read as a reserved lane
+ * and took a tenth of a week column from the title (#671).
+ */
 const BLOCK_LEAD = 1.5;
-const BLOCK_TRAIL = 6.5;
 /**
  * How far each clashing event is offset from the one before it, as a share of the column. They
  * overprint rather than sit side by side, so both stay as wide as a title needs and the overlap
@@ -517,7 +520,7 @@ export function TimeGridView({
                     styles.own,
                     {
                       left: BLOCK_LEAD,
-                      right: grid.tracks.length > 0 ? lanes.lane * grid.tracks.length : BLOCK_TRAIL,
+                      right: grid.tracks.length > 0 ? lanes.lane * grid.tracks.length : BLOCK_LEAD,
                     },
                   ]}
                 >

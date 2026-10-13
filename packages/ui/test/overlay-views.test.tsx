@@ -84,6 +84,22 @@ describe('the week board', () => {
     expect(labelled('Standup, 09:00 – 10:00')).toBeTruthy();
   });
 
+  // #671: with nothing shown as an overlay, no strip is kept at the trailing edge for one.
+  it('keeps no lane at the trailing edge until an overlay has a lesson in view', () => {
+    const trailing = () => {
+      let node = labelled('Standup').parentElement;
+      while (node !== null && getComputedStyle(node).left !== '1.5px') node = node.parentElement;
+      return getComputedStyle(node as HTMLElement).right;
+    };
+
+    board([standup]);
+    expect(trailing()).toBe('1.5px');
+
+    cleanup();
+    board([standup, maths]);
+    expect(trailing()).toBe('8px');
+  });
+
   it('opens a lesson from its rod', () => {
     const onSelectEvents = board([maths]);
 
