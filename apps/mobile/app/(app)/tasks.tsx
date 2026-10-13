@@ -18,6 +18,7 @@ import {
   TaskRow,
   Text,
   useColour,
+  useMinuteTick,
 } from '@kairos/ui';
 import type { TextTone } from '@kairos/ui';
 import { useHomeTimeZone } from '../../src/home-time-zone';
@@ -62,12 +63,14 @@ export default function TasksScreen() {
   const { say } = useNotices();
   const insets = useSafeAreaInsets();
 
+  // Re-read on the minute, or a tab left open past midnight keeps yesterday's Today group (#666).
+  const minute = useMinuteTick();
   const todayKey = useMemo(() => {
-    const today = instantToZoned(Date.now(), timeZone);
+    const today = instantToZoned(minute, timeZone);
     return [today.year, today.month, today.day]
       .map((part, index) => String(part).padStart(index === 0 ? 4 : 2, '0'))
       .join('-');
-  }, [timeZone]);
+  }, [minute, timeZone]);
   const groups = useMemo(
     () => groupTasks(store.tasks, todayKey, timeZone, store.groups),
     [store.tasks, todayKey, timeZone, store.groups],
