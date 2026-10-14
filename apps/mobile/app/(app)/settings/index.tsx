@@ -41,7 +41,11 @@ export default function SettingsIndex() {
           items={[
             {
               label: 'Calendar',
-              reading: `${weekStart} · ${formatWorkingHours(settings.workingHours)}`,
+              reading: `${weekStart} · ${
+                settings.workingHoursOn
+                  ? formatWorkingHours(settings.workingHours)
+                  : 'Working hours off'
+              }`,
               onPress: () => router.push('/settings/calendar'),
             },
             {

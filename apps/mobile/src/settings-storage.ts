@@ -45,6 +45,11 @@ export interface CalendarSettings {
   weekNumbers: boolean;
   /** When the working day starts and ends, in the viewer's own zone. */
   workingHours: WorkingHours;
+  /**
+   * Whether the working day bounds free time (#683). Off, free time and Find a time use the
+   * whole day; `workingHours` is kept, and its start still places a new event (owner, 2026-10-14).
+   */
+  workingHoursOn: boolean;
   /** What a new event's alerts start as (FR-6, FR-15). */
   defaultAlerts: DefaultAlerts;
   /**
@@ -66,6 +71,7 @@ export const DEFAULT_SETTINGS: CalendarSettings = {
   weekStartsOn: 1,
   weekNumbers: false,
   workingHours: DEFAULT_WORKING_HOURS,
+  workingHoursOn: true,
   // Ten minutes before a timed event, and nothing for an all-day one. A meeting is a thing you
   // have to arrive at, so a warning is the useful default; an all-day event is a fact about the
   // day rather than an appointment, and a push about every one of them is the noise that makes
@@ -124,6 +130,10 @@ export function parseSettings(raw: string | null): CalendarSettings {
     weekNumbers:
       typeof stored.weekNumbers === 'boolean' ? stored.weekNumbers : DEFAULT_SETTINGS.weekNumbers,
     workingHours: parseWorkingHours(stored.workingHours),
+    workingHoursOn:
+      typeof stored.workingHoursOn === 'boolean'
+        ? stored.workingHoursOn
+        : DEFAULT_SETTINGS.workingHoursOn,
     defaultAlerts: parseDefaultAlerts(stored.defaultAlerts),
     freeTime: parseFreeTime(stored.freeTime),
   };

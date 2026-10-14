@@ -111,6 +111,17 @@ describe('the screened time on the board', () => {
     expect(outside[0]!.label).toBe('Outside hours');
   });
 
+  it('screens nothing as outside hours when working hours are off (#683)', () => {
+    const off = input({ workingHours: null });
+
+    expect(notFreeTime(off, THU, THU + DAY).some((it) => it.reason === 'outside_hours')).toBe(
+      false,
+    );
+    expect(whyNotFree(draft(at(18), at(19)), off)).toBeNull();
+    // Find a time searches the whole day: the first hour free is midnight, not 09:00.
+    expect(freeSlots(draft(at(9), at(10)), off, THU)[0]?.startMs).toBe(THU);
+  });
+
   it('applies the working day to every day of the week, Sunday included', () => {
     const hours = weeklyHours({ startHour: 8, endHour: 16 });
 

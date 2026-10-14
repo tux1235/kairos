@@ -23,6 +23,7 @@ export interface SettingsStore extends CalendarSettings {
   setWeekStartsOn: (weekStartsOn: WeekStart) => void;
   setWeekNumbers: (weekNumbers: boolean) => void;
   setWorkingHours: (workingHours: WorkingHours) => void;
+  setWorkingHoursOn: (workingHoursOn: boolean) => void;
   setDefaultAlerts: (defaultAlerts: DefaultAlerts) => void;
   setFreeTime: (freeTime: FreeTimeSettings) => void;
 }
@@ -90,6 +91,10 @@ export function SettingsProvider({ children, initial }: SettingsProviderProps) {
     (workingHours: WorkingHours) => change({ workingHours }),
     [change],
   );
+  const setWorkingHoursOn = useCallback(
+    (workingHoursOn: boolean) => change({ workingHoursOn }),
+    [change],
+  );
   const setDefaultAlerts = useCallback(
     (defaultAlerts: DefaultAlerts) => change({ defaultAlerts }),
     [change],
@@ -106,6 +111,7 @@ export function SettingsProvider({ children, initial }: SettingsProviderProps) {
         setWeekStartsOn,
         setWeekNumbers,
         setWorkingHours,
+        setWorkingHoursOn,
         setDefaultAlerts,
         setFreeTime,
       }}
