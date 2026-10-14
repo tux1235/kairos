@@ -688,13 +688,16 @@ Office`, `Buffer`, `Rest`) at 9.5/12/700 in `textMuted` where the column is wide
   day, every other at its head. It is no target; a touch goes through it to the grid.
 - **A trip there is no time for** (D-5, #471) prints the later event's 3dp top edge in `danger`,
   and its time line reads `10 min to get here, 30 needed` in key ink at 9.5/12/800.
-- The band above the grid holds all-day events and date-only tasks only. Date-only tasks get one
-  line a day, always a count, even for one (owner, 2026-10-11, #631): the small square, ticked
-  when every one is done, then `1 task` or `3 tasks` at 9.5/14/800, faint when all are done. A
+- The band above the grid holds all-day events and the day's task count. Every task due that
+  day is counted, a timed one as well as its mark on the grid (owner, 2026-10-14, #672), so any
+  task opens the band. One line a day, always a count, even for one (owner, 2026-10-11, #631):
+  the small square, ticked when every one is done, then `1 task` or `3 tasks` at 9.5/14/800,
+  faint when all are done. A
   column narrower than 60dp at 1x (scaled by Text Size), a week's on a phone, prints the number
   alone, as an event's count does. The band never grows: pressing the count opens
   **DayTasksSheet** (`calendar/DayTasksSheet.tsx`), `Tasks · Tue 6 Oct`, the day's TaskRows with
-  no date line (the name says the day), open ones first and done ones at the foot, and `New task`
+  no date line (the name says the day) and a timed one's time after its detail, as in the agenda,
+  open ones first (date-only, then by time) and done ones at the foot, and `New task`
   in the footer, which opens the task sheet due on that day.
 
 **MonthView** (`calendar/MonthView.tsx`).
