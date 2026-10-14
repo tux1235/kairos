@@ -351,6 +351,18 @@ describe('the Schedule tab', { timeout: 15_000 }, () => {
     });
   });
 
+  it('hands the job’s name to its result, for the published calendar (#688)', async () => {
+    await renderSchedule();
+    type('Job name', '  Exam week ');
+    buildSmallJob();
+    fireEvent.click(checkButton());
+    await screen.findByText(/^Feasible/);
+    fireEvent.click(screen.getByRole('button', { name: 'Make the schedule' }));
+
+    await waitFor(() => expect(navigation().push).toHaveBeenCalledWith('/schedule/job'));
+    expect(heldRun?.name).toBe('Exam week');
+  });
+
   it('says when the job could not be sent, keeping it ready to make again', async () => {
     await renderSchedule();
     buildSmallJob();
@@ -837,6 +849,35 @@ describe('asking for availability (#469, D-2)', () => {
     expect(
       screen.getByRole('button', { name: 'Respect people’s preferred times, priority Off' }),
     ).toBeTruthy();
+  });
+
+  it('names the link after the job, and keeps the name with the saved job (#688)', async () => {
+    await renderSchedule();
+    type('Job name', 'Exam week');
+    buildSmallJob();
+    await makeLink();
+    expect(server.linkBodies).toEqual([
+      { name: 'Exam week', window: { start: '08:00', end: '20:00' } },
+    ]);
+    cleanup();
+
+    await renderSchedule();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'New job' })).toBeTruthy());
+    expect(screen.getByLabelText('Job name')).toHaveProperty('value', 'Exam week');
+  });
+
+  it('opens a job saved before it had a name with none (#688)', async () => {
+    await renderSchedule();
+    buildSmallJob();
+    await makeLink();
+    cleanup();
+    const stored = JSON.parse((await AsyncStorage.getItem(SCHEDULE_DRAFT_KEY))!);
+    delete stored.job.name;
+    await AsyncStorage.setItem(SCHEDULE_DRAFT_KEY, JSON.stringify(stored));
+
+    await renderSchedule();
+    await waitFor(() => expect(screen.getByRole('button', { name: 'New job' })).toBeTruthy());
+    expect(screen.getByLabelText('Job name')).toHaveProperty('value', '');
   });
 
   it('saves an edit to a saved job once typing stops', async () => {

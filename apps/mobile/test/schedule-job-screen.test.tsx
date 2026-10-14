@@ -544,6 +544,17 @@ describe('publishing the schedule (#365)', () => {
     expect(screen.getByRole('button', { name: 'Publish this schedule' })).toBeTruthy();
   });
 
+  it('offers the job’s name as the calendar’s (#688)', async () => {
+    server.reads['job-1'] = [succeeded()];
+    await renderJob({ ...runOf(), name: 'Exam week' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Publish this schedule' }));
+
+    expect(screen.getByLabelText('Calendar name')).toHaveProperty('value', 'Exam week');
+    fireEvent.click(screen.getByRole('button', { name: 'Publish' }));
+    await screen.findByText(/^This schedule is published · version 1 · /);
+    expect(server.publishes[0]).toMatchObject({ name: 'Exam week' });
+  });
+
   it('keeps the sheet open, with what went wrong, when a publish is refused', async () => {
     server.reads['job-1'] = [succeeded()];
     server.writeStatus = 502;

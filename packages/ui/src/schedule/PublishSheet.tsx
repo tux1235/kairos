@@ -34,8 +34,8 @@ export interface PublishSheetProps {
  * on screen becomes the feed people subscribe to in the calendar app they already use.
  *
  * **One field, the calendar's name**, because it is what a subscriber's calendar list will call
- * it and the job has no name of its own. Left blank, the feed reads `Kairos schedule`, which the
- * placeholder says.
+ * it. It starts as the job's name, from When (#688). Left blank, the feed reads `Kairos schedule`,
+ * which the placeholder says.
  *
  * **One sentence saying what goes out**, since the feed is public to anyone with its link: every
  * session with its room, never people's names (ADR-023). Republishing says instead what
