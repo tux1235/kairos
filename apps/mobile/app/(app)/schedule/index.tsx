@@ -231,6 +231,8 @@ function problemSentence(problem: DraftProblem): string {
     return COVERS_NOTHING[problem.field as CoverKind];
   }
   switch (problem.field) {
+    case 'dayOrder':
+      return 'The last day can’t be before the first.';
     case 'sessions':
       return 'Add at least one session.';
     case 'durationMin':
