@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "990197026377",
+    "project_id": "kairos-a7107",
+    "storage_bucket": "kairos-a7107.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:990197026377:android:7332f34c2a3691caecf998",
+        "android_client_info": {
+          "package_name": "app.kairos.client"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCL9FKoCUua35D7l9Q4OkxI8QQfWnCP1fE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
