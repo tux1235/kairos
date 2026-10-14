@@ -7,6 +7,7 @@ import type { FormatsPlugin } from 'ajv-formats';
 import { solverSchema, type Conflict, type SolveRequest } from '@kairos/contracts';
 import {
   buildSolveRequest,
+  jobHorizon,
   parseNames,
   placeConflicts,
   rosterOf,
@@ -160,10 +161,18 @@ describe('buildSolveRequest', () => {
       expect(Date.parse(horizon.end) - Date.parse(horizon.start)).toBe(47 * 3_600_000);
     });
 
-    it('still emits a last day before the first, for /validate to report', () => {
-      const request = built(smallJob({ firstDay: '2026-09-11', lastDay: '2026-09-07' }));
-      expect(acceptedBySchema(request)).toBe(true);
-      expect(Date.parse(request.horizon.end)).toBeLessThan(Date.parse(request.horizon.start));
+    it('refuses a last day before the first, on When (#687)', () => {
+      const draft = smallJob({ firstDay: '2026-09-11', lastDay: '2026-09-07' });
+      expect(buildSolveRequest(draft)).toEqual({
+        ok: false,
+        problems: [{ step: 'when', field: 'dayOrder' }],
+      });
+      expect(jobHorizon(draft)).toBeNull();
+    });
+
+    it('takes a first and last day on the same date as one day', () => {
+      const { horizon } = built(smallJob({ firstDay: '2026-09-07', lastDay: '2026-09-07' }));
+      expect(Date.parse(horizon.end) - Date.parse(horizon.start)).toBe(24 * 3_600_000);
     });
   });
 

@@ -440,6 +440,21 @@ describe('the Schedule tab', { timeout: 15_000 }, () => {
     expect(server.sent).toHaveLength(0);
   });
 
+  it('marks a last day before the first on When, without asking the server (#687)', async () => {
+    await renderSchedule();
+    addSession('Maths', '60', 'Ana');
+    goTo('When');
+    fireEvent.click(screen.getByRole('button', { name: /^Last day, / }));
+    const lastYear = new Date().getFullYear() - 1;
+    fireEvent.click(screen.getByRole('button', { name: `Last day year, ${lastYear}` }));
+    fireEvent.click(checkButton());
+
+    expect(await screen.findByText('1 to fix before it can be checked.')).toBeTruthy();
+    expect(screen.getByText('The last day can’t be before the first.')).toBeTruthy();
+    expect(screen.getByText('Time zone')).toBeTruthy();
+    expect(server.sent).toHaveLength(0);
+  });
+
   it('says that Kairos, not the coordinator, got it wrong when the solver cannot read the job', async () => {
     await renderSchedule();
     buildSmallJob();
