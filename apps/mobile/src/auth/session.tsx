@@ -698,7 +698,9 @@ export function AuthProvider({ children, client = supabaseClient() }: AuthProvid
     const token = accessToken.current;
     pushToken.current = null;
     if (registered !== null && token !== null) await forgetPushToken(token, registered);
-    await client.auth.signOut();
+    // This device's session only (#670): supabase-js's default scope is `global`, which revokes
+    // every session of the account, so signing out on one phone signed the other one out too.
+    await client.auth.signOut({ scope: 'local' });
   }, [client]);
 
   const store = useMemo<AuthStore>(
