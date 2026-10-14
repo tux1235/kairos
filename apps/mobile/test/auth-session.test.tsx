@@ -61,6 +61,7 @@ function fakeSupabase(stored: ReturnType<typeof sessionFor> | null = null) {
     verified: [] as { email: string; token: string; type: string }[],
     upserts: [] as { table: string; values: Record<string, unknown>; options?: unknown }[],
     signOuts: 0,
+    signOutScopes: [] as (string | undefined)[],
     passwordSignIns: [] as { email: string; password: string }[],
     signUps: [] as { email: string; password: string; options?: { emailRedirectTo?: string } }[],
     resets: [] as { email: string; options?: { redirectTo?: string } }[],
@@ -135,8 +136,9 @@ function fakeSupabase(stored: ReturnType<typeof sessionFor> | null = null) {
         emit();
         return { data: { session }, error: null };
       },
-      async signOut() {
+      async signOut(options?: { scope?: string }) {
         calls.signOuts += 1;
+        calls.signOutScopes.push(options?.scope);
         session = null;
         emit();
         return { error: null };
@@ -795,6 +797,19 @@ describe('signing out', () => {
     expect(store.status).toBe('signed-out');
     expect(store.email).toBeNull();
     expect(store.profile).toBeNull();
+  });
+
+  // #670: supabase-js revokes every session of the account unless told otherwise, so a Sign out
+  // on one phone signed the other one out too.
+  it('ends this device’s session only', async () => {
+    const project = fakeSupabase(sessionFor('stored-token'));
+    await mount(project.client);
+
+    await act(async () => {
+      await store.signOut();
+    });
+
+    expect(project.calls.signOutScopes).toEqual(['local']);
   });
 });
 
