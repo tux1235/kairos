@@ -76,6 +76,12 @@ describe('the index', () => {
     expect(section('Notifications').textContent).toBe('NotificationsBlocked');
   });
 
+  it('says the working day is off rather than reading hours that do nothing (#683)', () => {
+    renderScreen(<Index />, 1280, { ...DEFAULT_SETTINGS, workingHoursOn: false });
+
+    expect(section('Calendar').textContent).toBe('CalendarMonday · Working hours off');
+  });
+
   it('opens the section a row names', () => {
     renderScreen(<Index />);
 
@@ -212,6 +218,21 @@ describe('working hours (FR-15)', () => {
       workingHours: { startHour: 6, endHour: 14 },
     });
     expect(row().textContent).toBe('06:00 – 14:00');
+  });
+
+  it('turns off with a switch, which takes the hours away and says what off does (#683)', () => {
+    renderScreen(<CalendarSettings />);
+    expect(isOn('Working hours')).toBe(true);
+    expect(screen.queryByText(/use the whole day/)).toBeNull();
+
+    fireEvent.click(switchNamed('Working hours'));
+
+    expect(isOn('Working hours')).toBe(false);
+    expect(screen.queryByRole('button', { name: /^Working hours,/ })).toBeNull();
+    expect(screen.getByText('Free time and Find a time use the whole day.')).toBeTruthy();
+
+    fireEvent.click(switchNamed('Working hours'));
+    expect(row().textContent).toBe('09:00 – 17:00');
   });
 });
 

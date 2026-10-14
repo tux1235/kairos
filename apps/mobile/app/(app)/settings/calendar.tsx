@@ -242,20 +242,41 @@ export default function CalendarSettings() {
           </View>
         </Field>
 
-        <Field label="Working hours">
-          {/* The reading is the control, the way the editor's date rows are: this world puts
-              no chevron beside a value it is already inviting you to press. */}
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={'Working hours, ' + formatWorkingHours(settings.workingHours)}
-            onPress={() => setPickingHours(true)}
-            style={settingsStyles.disclosure}
-          >
-            <Text variant="body" tone="default" numeric numberOfLines={1}>
-              {formatWorkingHours(settings.workingHours)}
-            </Text>
-          </Pressable>
+        {/* #683: off, the hours row goes and the switch's own row says what off does, inside its
+            rule. The hours are kept, so turning it on again gives back the day chosen before. */}
+        <Field
+          label="Working hours"
+          below={
+            settings.workingHoursOn ? undefined : (
+              <Text variant="note" tone="muted">
+                Free time and Find a time use the whole day.
+              </Text>
+            )
+          }
+        >
+          <Switch
+            label="Working hours"
+            value={settings.workingHoursOn}
+            onChange={settings.setWorkingHoursOn}
+          />
         </Field>
+
+        {settings.workingHoursOn ? (
+          <Field label="Hours">
+            {/* The reading is the control, the way the editor's date rows are: this world puts
+                no chevron beside a value it is already inviting you to press. */}
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={'Working hours, ' + formatWorkingHours(settings.workingHours)}
+              onPress={() => setPickingHours(true)}
+              style={settingsStyles.disclosure}
+            >
+              <Text variant="body" tone="default" numeric numberOfLines={1}>
+                {formatWorkingHours(settings.workingHours)}
+              </Text>
+            </Pressable>
+          </Field>
+        ) : null}
 
         <Field label="Free time">
           <Pressable

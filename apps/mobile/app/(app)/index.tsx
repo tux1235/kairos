@@ -225,10 +225,10 @@ export default function CalendarScreen() {
     () => ({
       events: own,
       settings: settings.freeTime,
-      workingHours: settings.workingHours,
+      workingHours: settings.workingHoursOn ? settings.workingHours : null,
       timeZone: homeTimeZone,
     }),
-    [own, settings.freeTime, settings.workingHours, homeTimeZone],
+    [own, settings.freeTime, settings.workingHours, settings.workingHoursOn, homeTimeZone],
   );
   // The editor's "Find a time" and its sentence about the hour, for the draft on screen. Not on
   // a record, which cannot be moved.

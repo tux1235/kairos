@@ -110,6 +110,10 @@ function workingHoursRow(): HTMLElement {
   return screen.getByRole('button', { name: /^Working hours,/ });
 }
 
+function workingHoursSwitch(): HTMLElement {
+  return screen.getByRole('switch', { name: 'Working hours' });
+}
+
 function timedAlertsRow(): HTMLElement {
   return screen.getByRole('button', { name: /^Timed event alerts,/ });
 }
@@ -197,6 +201,21 @@ describe('across a relaunch', () => {
     expect(workingHoursRow().textContent).toBe('09:00 – 15:00');
   });
 
+  it('keeps working hours off, and the hours chosen before it (#683)', async () => {
+    await launch();
+    fireEvent.click(workingHoursRow());
+    fireEvent.click(screen.getByRole('button', { name: 'Working day end, 15' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.click(workingHoursSwitch());
+
+    await relaunch();
+
+    expect(workingHoursSwitch().getAttribute('aria-checked')).toBe('false');
+    expect(screen.queryByRole('button', { name: /^Working hours,/ })).toBeNull();
+    fireEvent.click(workingHoursSwitch());
+    expect(workingHoursRow().textContent).toBe('09:00 – 15:00');
+  });
+
   it('keeps the default alerts, for both kinds of event', async () => {
     await launch();
     fireEvent.click(timedAlertsRow());
@@ -217,6 +236,7 @@ describe('across a relaunch', () => {
 
     expect(shownDayKeys()[0]).toBe('2026-09-06');
     expect(workingHoursRow().textContent).toBe('09:00 – 17:00');
+    expect(workingHoursSwitch().getAttribute('aria-checked')).toBe('true');
   });
 
   it('will not draw a week that starts on a day the grid has no answer for', async () => {

@@ -35,7 +35,8 @@ export interface FreeTimeInput {
   /** The person's own events, as the board holds them (overlays already left out). */
   events: readonly StoredEvent[];
   settings: FreeTimeSettings;
-  workingHours: WorkingHours;
+  /** `null` when working hours are off (#683): the whole day can be free. */
+  workingHours: WorkingHours | null;
   timeZone: string;
 }
 
@@ -53,7 +54,7 @@ function options(input: FreeTimeInput): FreeTimeOptions {
   const { settings } = input;
   return {
     timeZone: input.timeZone,
-    workingHours: weeklyHours(input.workingHours),
+    workingHours: input.workingHours === null ? undefined : weeklyHours(input.workingHours),
     bufferMinutes: settings.bufferMinutes,
     travelMinutes: settings.travelMinutes,
     recovery: settings.recovery ?? undefined,
@@ -166,7 +167,9 @@ export function whyNotFree(draft: EventDraft, input: FreeTimeInput): string | nu
   const minutes = Math.round((piece.endMs - piece.startMs) / MINUTE);
   switch (piece.reason) {
     case 'outside_hours':
-      return `Outside your working hours, ${formatWorkingHours(input.workingHours)}.`;
+      return input.workingHours === null
+        ? null
+        : `Outside your working hours, ${formatWorkingHours(input.workingHours)}.`;
     case 'travel': {
       const to = nextPlaced(piece, events);
       return to === undefined
