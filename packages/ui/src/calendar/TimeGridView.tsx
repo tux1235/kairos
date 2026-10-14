@@ -231,11 +231,9 @@ export function TimeGridView({
   const columns = grid.columns;
   const lanes = trackLanes(columnWidth, grid.tracks.length);
   const bodyMinutes = Math.max(...columns.map((column) => column.lengthMinutes));
-  // A task due at a time is a mark on the grid at that time; only a date-only one goes in the
-  // band (owner, 2026-10-07, #531), so a day whose tasks all have times leaves the band shut.
-  const hasAllDay = columns.some(
-    (column) => column.allDay.length > 0 || column.tasks.some((task) => task.allDay),
-  );
+  // A task due at a time is a mark on the grid at that time (#531), and is counted in the band as
+  // well, with the day's date-only ones (owner, 2026-10-14, #672): any task opens the band.
+  const hasAllDay = columns.some((column) => column.allDay.length > 0 || column.tasks.length > 0);
 
   const clock = useMemo(() => clockFormat(locale, grid.timeZone), [locale, grid.timeZone]);
   // The day a band count is for, in its spoken name: `Tue 6 Oct, 3 tasks`.
@@ -304,37 +302,34 @@ export function TimeGridView({
       >
         <View style={styles.gutter} />
         {hasAllDay
-          ? columns.map((column, index) => {
-              const dated = column.tasks.filter((task) => task.allDay);
-              return (
-                <View key={column.key} style={styles.allDayCell}>
-                  {index > 0 ? <DayRule colour={colour.border} /> : null}
-                  {column.allDay.map((event) => (
-                    <AllDayChip
-                      key={event.id}
-                      event={event}
-                      colour={colour}
-                      scheme={scheme}
-                      onPress={
-                        onSelectEvents === undefined ? undefined : () => onSelectEvents([event])
-                      }
-                    />
-                  ))}
-                  {/* A day's bookings first, then what is due on it with no time (#467): one line,
-                    a count even for one, that opens the day's tasks (owner, 2026-10-11, #631). */}
-                  {dated.length === 0 ? null : (
-                    <BandTasks
-                      tasks={dated}
-                      reading={bandTaskReading(dated.length, columnWidth, fontScale)}
-                      day={dayName.format(new Date(column.startMs))}
-                      onPress={
-                        onSelectDayTasks === undefined ? undefined : () => onSelectDayTasks(column)
-                      }
-                    />
-                  )}
-                </View>
-              );
-            })
+          ? columns.map((column, index) => (
+              <View key={column.key} style={styles.allDayCell}>
+                {index > 0 ? <DayRule colour={colour.border} /> : null}
+                {column.allDay.map((event) => (
+                  <AllDayChip
+                    key={event.id}
+                    event={event}
+                    colour={colour}
+                    scheme={scheme}
+                    onPress={
+                      onSelectEvents === undefined ? undefined : () => onSelectEvents([event])
+                    }
+                  />
+                ))}
+                {/* A day's bookings first, then everything due on it (#467, #672): one line, a
+                    count even for one, that opens the day's tasks (owner, 2026-10-11, #631). */}
+                {column.tasks.length === 0 ? null : (
+                  <BandTasks
+                    tasks={column.tasks}
+                    reading={bandTaskReading(column.tasks.length, columnWidth, fontScale)}
+                    day={dayName.format(new Date(column.startMs))}
+                    onPress={
+                      onSelectDayTasks === undefined ? undefined : () => onSelectDayTasks(column)
+                    }
+                  />
+                )}
+              </View>
+            ))
           : null}
       </View>
 
@@ -617,7 +612,7 @@ function taskMarks(
 }
 
 /**
- * How the band reads a day's date-only tasks (#631): `1 task`, `3 tasks`, or the number alone in a
+ * How the band reads a day's tasks (#631, #672): `1 task`, `3 tasks`, or the number alone in a
  * column too narrow for the words at this Text Size. A column not yet measured reads in words.
  */
 export function bandTaskReading(count: number, columnWidth: number, fontScale: number): string {
@@ -635,8 +630,8 @@ interface BandTasksProps {
 }
 
 /**
- * A day's date-only tasks in the band (#631): the square, ticked when every one is done, and how
- * many. A caption-sized button, with slop to make up the target.
+ * A day's tasks in the band (#631), timed ones too (#672): the square, ticked when every one is
+ * done, and how many. A caption-sized button, with slop to make up the target.
  */
 function BandTasks({ tasks, reading, day, onPress }: BandTasksProps) {
   const done = tasks.every((task) => task.done);

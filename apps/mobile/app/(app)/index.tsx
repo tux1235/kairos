@@ -114,7 +114,7 @@ export default function CalendarScreen() {
   const taskStore = useTaskStore();
   const taskEditor = useTaskEditor();
   const [doneTasks, setDoneTasks] = useState<DoneTasks>('show');
-  // The day whose date-only tasks are open, from its count in the band (#631).
+  // The day whose tasks are open, from its count in the band (#631, #672).
   const [tasksDayKey, setTasksDayKey] = useState<string | null>(null);
   const tasks = useMemo(
     () => (doneTasks === 'hide' ? taskStore.tasks.filter((task) => !task.done) : taskStore.tasks),
@@ -761,7 +761,7 @@ export default function CalendarScreen() {
       {tasksDay === undefined ? null : (
         <DayTasksSheet
           dayMs={tasksDay.startMs}
-          tasks={tasksDay.tasks.filter((task) => task.allDay)}
+          tasks={tasksDay.tasks}
           timeZone={homeTimeZone}
           onToggle={(task) => taskStore.setDone(task.id, !task.done)}
           onSelect={(task) => {

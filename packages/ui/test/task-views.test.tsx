@@ -95,6 +95,32 @@ describe('a task on the board', () => {
     expect(screen.queryByRole('button', { name: /more tasks|Fewer tasks/ })).toBeNull();
   });
 
+  it('counts a day’s timed tasks too, and still draws them on the grid (#672)', () => {
+    board([
+      task({ id: 'a', title: 'Alpha' }),
+      task({ id: 'b', title: 'Beta' }),
+      task({ id: 'c', title: 'Hand in', dueMs: OCT_6 + 15 * HOUR, allDay: false }),
+    ]);
+
+    expect(screen.getByRole('button', { name: 'Tue 6 Oct, 3 tasks' }).textContent).toBe('3 tasks');
+    expect(screen.getByRole('button', { name: 'Hand in, task, 15:00' })).toBeTruthy();
+  });
+
+  it('opens the band for a day whose only task has a time (#672)', () => {
+    board([task({ id: 'a', title: 'Hand in', dueMs: OCT_6 + 15 * HOUR, allDay: false })]);
+
+    expect(screen.getByRole('button', { name: 'Tue 6 Oct, 1 task' })).toBeTruthy();
+  });
+
+  it('ticks the day’s square only when its timed tasks are done as well (#672)', () => {
+    board([
+      task({ id: 'a', done: true }),
+      task({ id: 'b', title: 'Hand in', dueMs: OCT_6 + 15 * HOUR, allDay: false }),
+    ]);
+
+    expect(screen.getByRole('button', { name: 'Tue 6 Oct, 2 tasks, 1 done' })).toBeTruthy();
+  });
+
   it('opens the day’s tasks when the count is pressed (#631)', () => {
     const grid = buildTimeGrid({
       start: '2026-10-05',
@@ -157,6 +183,12 @@ describe('a day’s tasks (#631)', () => {
     expect(screen.getByText('Tasks · Tue 6 Oct')).toBeTruthy();
     const text = document.body.textContent ?? '';
     expect(text.indexOf('Still to do')).toBeLessThan(text.indexOf('Already done'));
+  });
+
+  it('says a timed task’s time on its row (#672)', () => {
+    sheet([task({ id: 'a', title: 'Hand in', dueMs: OCT_6 + 15 * HOUR, allDay: false })]);
+
+    expect(screen.getByText('15:00')).toBeTruthy();
   });
 
   it('ticks from the checkbox, opens from the row, and starts a new task on the day', () => {
