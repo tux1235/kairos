@@ -13,6 +13,8 @@ export interface ScheduleRun {
   jobId: string;
   request: SolveRequest;
   names: NameBook;
+  /** The job's own name, kept on this device (#688): the published calendar's starts from it. */
+  name?: string;
   /**
    * The job has a live feed (#365). Making the job again keeps it serving until the new schedule
    * is published (#469, ADR-029), and the form says so before it is pressed.

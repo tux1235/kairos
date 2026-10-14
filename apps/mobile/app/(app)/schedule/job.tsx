@@ -113,7 +113,7 @@ export default function ScheduleJobScreen() {
   const [sending, setSending] = useState(false);
   const [versions, setVersions] = useState<Versions>('loading');
   const [publishing, setPublishing] = useState(false);
-  const [calendarName, setCalendarName] = useState('');
+  const [calendarName, setCalendarName] = useState(run?.name ?? '');
   const [withdrawing, setWithdrawing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [sheetError, setSheetError] = useState<string | null>(null);

@@ -74,6 +74,7 @@ import {
   RuleList,
   SessionSheet,
   Text,
+  TextField,
   civilDayLabel,
   coverOf,
   coverSentence,
@@ -148,6 +149,8 @@ import { useRosterEmail } from '../../../src/roster-email-sheet';
 import { SettingsPage, settingsStyles } from '../../../src/settings-page';
 
 interface JobState {
+  /** The job's own name (#688): the link's and the published calendar's start from it. */
+  name: string;
   firstDay: CivilDate;
   lastDay: CivilDate;
   sessions: { key: string; value: SessionSheetValue }[];
@@ -432,7 +435,14 @@ function addDays(date: CivilDate, days: number): CivilDate {
 
 function emptyJob(timeZone: string): JobState {
   const first = today(timeZone);
-  return { firstDay: first, lastDay: addDays(first, 4), sessions: [], rooms: [], rules: RULES_OFF };
+  return {
+    name: '',
+    firstDay: first,
+    lastDay: addDays(first, 4),
+    sessions: [],
+    rooms: [],
+    rules: RULES_OFF,
+  };
 }
 
 /** How long after the last edit a saved job is saved to the server again (#469). */
@@ -466,11 +476,11 @@ function shortDay(date: CivilDate): string {
   }).format(Date.UTC(date.year, date.month - 1, date.day));
 }
 
-/** A new link's first reading: the job's dates, and the hours its rooms open or a working day. */
+/** A new link's first reading: the job's name or dates, and the hours its rooms open or a working day. */
 function linkValueOf(job: JobState): AvailabilityLinkValue {
   const hours = job.rules.openingHours;
   return {
-    name: `Availability, ${shortDay(job.firstDay)} – ${shortDay(job.lastDay)}`,
+    name: job.name.trim() || `Availability, ${shortDay(job.firstDay)} – ${shortDay(job.lastDay)}`,
     from:
       hours.length === 0
         ? { hour: 8, minute: 0 }
@@ -558,8 +568,13 @@ export default function ScheduleScreen() {
     void readScheduleDraft<JobState>().then((stored) => {
       if (!live || stored === null || version.current > 0) return;
       nextKey.current = highestKey(stored.job);
-      // A rule added since it was saved (#383's preferred times) opens off.
-      setJob({ ...stored.job, rules: { ...RULES_OFF, ...stored.job.rules } });
+      // A rule added since it was saved (#383's preferred times) opens off; a job saved before
+      // it had a name (#688) opens with none.
+      setJob({
+        ...stored.job,
+        name: stored.job.name ?? '',
+        rules: { ...RULES_OFF, ...stored.job.rules },
+      });
       setSaved(stored.jobId);
       setMatches(stored.matches);
     });
@@ -772,7 +787,8 @@ export default function ScheduleScreen() {
         return;
       }
     }
-    setRun({ jobId, request, names: nameBookOf(draft), solve: Date.now() });
+    const name = job.name.trim();
+    setRun({ jobId, request, names: nameBookOf(draft), ...(name && { name }), solve: Date.now() });
     setOutcome({ kind: 'feasible' });
     router.push('/schedule/job');
   };
@@ -1093,6 +1109,15 @@ export default function ScheduleScreen() {
       {step !== 'when' ? null : (
         <View style={settingsStyles.group}>
           <SectionHead title="When" count={whenMarks.length} />
+          <Field label="Job name">
+            <TextField
+              label="Job name"
+              value={job.name}
+              // Not an edit: the server never has the name, and a check still holds.
+              onChange={(name) => setJob((it) => ({ ...it, name }))}
+              placeholder="Exam week"
+            />
+          </Field>
           {dayRow('first', 'First day')}
           {dayRow('last', 'Last day')}
           <Field label="Time zone" last>

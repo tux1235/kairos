@@ -908,7 +908,9 @@ Bars are key ink up to the current step and hairline after it. A step with somet
 `danger`, and its spoken name says the count. Each bar is a tab with a target at least 44dp tall.
 The footer is closed by the 2dp rod. It holds a plain `Back` and a primary `Next: Rooms`. On
 Check it holds Check the job, with the last check's sentence above the row. Check recaps the
-steps as a LinkList over the People roster.
+steps as a LinkList over the People roster. When opens on `Job name` (#688), a boxed field like a
+room's Name, over the first and last day. It is kept on this device with the job, and the link's
+name and the published calendar's start from it. Naming the job is not an edit: a check holds.
 
 RuleList, RoomSheet, SessionSheet and CoverSheet are choice lists and fields on hairlines, with
 the zero row under a 2dp key rod. A rule's priority reads as a word beside it.
@@ -965,7 +967,7 @@ read again whenever Check opens, when the app comes back to the front, and on a 
 Check offers; its spinner is key ink on `surface`, not the platform's colour (#624). They are read
 against the job's dates alone, so an error elsewhere in the job doesn't hide who answered (#625).
 **AvailabilityLinkSheet** has a lead saying the link is for everyone and its hours bound the job,
-then Link name and Daily from and to as Disclosures that open time wheels on a pop-up, a
+then Link name (the job's name, or `Availability` with its dates) and Daily from and to as Disclosures that open time wheels on a pop-up, a
 muted caption, and Cancel with `Make the link`. **AnswerMatchSheet** is CoverSheet's construction
 as a single choice: `Nobody in this job` as the zero under the rod, then each person with their
 session count, and a filter past eight. New job is a quiet button on When, under a muted line
