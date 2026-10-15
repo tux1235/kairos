@@ -467,6 +467,21 @@ describe('the Schedule tab', { timeout: 15_000 }, () => {
     expect(server.sent).toHaveLength(0);
   });
 
+  it('says a last day before the first on When as it is set, before Check (#699)', async () => {
+    await renderSchedule();
+    goTo('When');
+    expect(screen.queryByText('The last day can’t be before the first.')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Last day, / }));
+    const thisYear = new Date().getFullYear();
+    fireEvent.click(screen.getByRole('button', { name: `Last day year, ${thisYear - 1}` }));
+    expect(screen.getByText('The last day can’t be before the first.')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: `Last day year, ${thisYear + 1}` }));
+    expect(screen.queryByText('The last day can’t be before the first.')).toBeNull();
+    expect(server.sent).toHaveLength(0);
+  });
+
   it('says that Kairos, not the coordinator, got it wrong when the solver cannot read the job', async () => {
     await renderSchedule();
     buildSmallJob();

@@ -588,7 +588,19 @@ export default function ScheduleScreen() {
     if (saved !== null) void writeScheduleDraft({ jobId: saved, job, matches });
   }, [saved, job, matches]);
 
-  const marks = outcome.kind === 'marked' ? outcome.marks : [];
+  const built = useMemo(() => buildSolveRequest(draft), [draft]);
+  // A last day before the first is said on When as soon as it is set, not once Check is pressed
+  // (#699); the rest of what can't be sent waits for Check. Said once, though a check marks it too.
+  const crossed: Mark[] =
+    !built.ok && built.problems.some((problem) => problem.field === 'dayOrder')
+      ? [{ step: 'when', sentence: problemSentence({ step: 'when', field: 'dayOrder' }) }]
+      : [];
+  const marks = [
+    ...crossed,
+    ...(outcome.kind === 'marked'
+      ? outcome.marks.filter((mark) => !crossed.some((it) => it.sentence === mark.sentence))
+      : []),
+  ];
   const marksOn = (step: WizardStep) => marks.filter((mark) => mark.step === step);
   const markFor = (step: WizardStep, key: string) =>
     marks
@@ -678,7 +690,6 @@ export default function ScheduleScreen() {
     // `tokenOf` reads the client at call time.
   }, [step, saved, answersAsked]);
 
-  const built = useMemo(() => buildSolveRequest(draft), [draft]);
   const link = openLink(links, Date.now());
   // #580: the link emailed to a group's roster, each person their own.
   const rosterEmail = useRosterEmail(
