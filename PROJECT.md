@@ -79,12 +79,13 @@ offered); when Settings offers **Reconnect**, use it, never disconnect, which de
 mirrored calendars.
 `KAIROS_OAUTH_REDIRECT_ALLOWLIST` must include `kairos://`.
 
-**Builds.** **At `6271a4d`** (#548's closed-app fix, built 2026-10-11): iOS **build 23** (EAS
-`7f9115a7`, production) and Android dev build **`778f8db4`**. **Pass 3 ran on them
-(2026-10-13).** They carry everything merged through #653, #585–#650 among it, and the native config of
-#595 (icon, splash), #601 (field underline) and #633 (`.ics`, `webcal:`). iOS 23 runs `6271a4d`'s
-JS (no `expo-updates`), so it has none of #654–#657. The Android dev build runs `main` through
-Metro, so it has them, but without `expo-blur`: #657's pop-ups stand on the dimmed scrim there.
+**Builds.** **At `28d739d`** (built 2026-10-14): iOS **build 24** (EAS `1d5abdd7`, production;
+submitted to TestFlight 2026-10-15) and Android **preview** APK **`f3971c72`** (a release build:
+its JS is fixed at `28d739d`, no Metro; talks to `api.justkairos.com`). They carry everything
+merged through #691: #654–#657 with `expo-blur`, #666, #670–#674, #683, #687, #688, and
+Firebase pushes on Android (#685). **Not yet checked on either phone.** Before them, at `6271a4d`
+(2026-10-11): iOS **build 23** (`7f9115a7`) and Android dev build **`778f8db4`**, on which
+**pass 3 ran (2026-10-13)**; the dev build runs `main` through Metro but without `expo-blur`.
 Build 22 (`ab77d7a6`) and Android `3fbc119e`, at `a834e92`, came between; pass 2's checklist for
 them was never ticked. Builds before #548 (iOS 20 `b9468ba4`, Android `b7cc5ce5` and older)
 crash on `main`. `ITSAppUsesNonExemptEncryption: false` skips TestFlight's compliance step.
