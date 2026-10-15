@@ -653,7 +653,9 @@ it: the comp's example sentence was dropped (owner, 2026-10-06). It carries the 
 - 43dp per hour, a 38dp gutter. Hour labels are two digits (`09`) at 10/12/700 in `textFaint`,
   hidden where they would collide with the now pill.
 - Hours are `border` hairlines. On 3 days and Week a 1dp `border` rule runs down each day's
-  leading edge, through the band and the grid, so the days read apart (#529).
+  leading edge, through the band and the grid, so the days read apart (#529). What sits in a day
+  is set in from that rule, not from the column's edge under it, so a block has the same 1.5dp of
+  paper either side and reads as centred in its day (#702).
 - Column heads: the weekday in caps 10/12/700, tracking 0.6, `textFaint` (today in key ink). The
   date in `title` at 19/22 (today in pink). Past columns sit at 0.45 opacity. Pressing a head
   opens that day. On a one-column grid it isn't pressable.

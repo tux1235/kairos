@@ -71,6 +71,12 @@ const TIME_MIN_HEIGHT = 36;
  */
 const BLOCK_LEAD = 1.5;
 /**
+ * The rule down a day's leading edge. What sits in the day is set in from the rule, not from the
+ * column's edge under it: from the edge, a block had 0.5dp of paper after the rule and 1.5dp before
+ * the next, and read as off-centre in its day (#702).
+ */
+const DAY_RULE = 1;
+/**
  * How far each clashing event is offset from the one before it, as a share of the column. They
  * overprint rather than sit side by side, so both stay as wide as a title needs and the overlap
  * shows through both inks. Never so far that a fourth would be squeezed below 40% of the column.
@@ -303,7 +309,10 @@ export function TimeGridView({
         <View style={styles.gutter} />
         {hasAllDay
           ? columns.map((column, index) => (
-              <View key={column.key} style={styles.allDayCell}>
+              <View
+                key={column.key}
+                style={[styles.allDayCell, index > 0 && { paddingLeft: 2 + DAY_RULE }]}
+              >
                 {index > 0 ? <DayRule colour={colour.border} /> : null}
                 {column.allDay.map((event) => (
                   <AllDayChip
@@ -514,7 +523,7 @@ export function TimeGridView({
                   style={[
                     styles.own,
                     {
-                      left: BLOCK_LEAD,
+                      left: index > 0 ? DAY_RULE + BLOCK_LEAD : BLOCK_LEAD,
                       right: grid.tracks.length > 0 ? lanes.lane * grid.tracks.length : BLOCK_LEAD,
                     },
                   ]}
@@ -1402,7 +1411,7 @@ const styles = StyleSheet.create({
   nowPillText: { fontSize: 9.5, lineHeight: 12, fontWeight: '800' },
   column: { flex: 1, minWidth: 0 },
   hourLine: { position: 'absolute', left: 0, right: 0, height: 1 },
-  dayRule: { position: 'absolute', top: 0, bottom: 0, left: 0, width: 1 },
+  dayRule: { position: 'absolute', top: 0, bottom: 0, left: 0, width: DAY_RULE },
   outsideDay: { position: 'absolute', left: 0, right: 0, bottom: 0 },
   block: {
     position: 'absolute',

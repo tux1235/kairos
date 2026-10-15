@@ -100,6 +100,26 @@ describe('the week board', () => {
     expect(trailing()).toBe('8px');
   });
 
+  // #702: a day after the first has a 1dp rule down its leading edge. Set in from the column's
+  // edge, a block had 0.5dp of paper after the rule and 1.5dp before the next day: off-centre.
+  it('sets a day’s blocks as far from its rule as from the next day', () => {
+    const tuesday = event({ id: 'tuesday', title: 'Tuesday standup', startMs: MON + 33 * HOUR });
+    board([standup, tuesday]);
+
+    const own = (title: string) => {
+      let node = labelled(title).parentElement;
+      while (node !== null && getComputedStyle(node).position !== 'absolute') {
+        node = node.parentElement;
+      }
+      while (node !== null && getComputedStyle(node).right !== '1.5px') node = node.parentElement;
+      return getComputedStyle(node as HTMLElement);
+    };
+    // Monday, the first day, has no rule.
+    expect(own('Standup').left).toBe('1.5px');
+    expect(own('Tuesday standup').left).toBe('2.5px');
+    expect(own('Tuesday standup').right).toBe('1.5px');
+  });
+
   it('opens a lesson from its rod', () => {
     const onSelectEvents = board([maths]);
 
