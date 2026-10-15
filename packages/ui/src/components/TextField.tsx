@@ -221,8 +221,10 @@ const styles = StyleSheet.create({
     letterSpacing: -1.4,
     fontFamily: fontFamilyFor('800', 34),
   },
-  // Up to four lines and its rule; a title longer than that scrolls inside the field.
-  titleWrapped: { maxHeight: 4 * 40 + 2, textAlignVertical: 'top' },
+  // Up to four lines and its rule; a title longer than that scrolls inside the field. Sized by its
+  // text: beside `flex: 1` native layout takes a basis of 0, which left the field at its floor,
+  // less than one line, and iOS showed a strip from the title's middle (#693).
+  titleWrapped: { flex: 0, flexBasis: 'auto', maxHeight: 4 * 40 + 2, textAlignVertical: 'top' },
   untracked: { letterSpacing: 0 },
   note: { fontSize: 13, lineHeight: 16, minHeight: 28, fontFamily: fontFamilyFor('600', 13) },
   withTrailing: { flex: 1, flexDirection: 'row' },
