@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderBoard } from './board';
 import { Wheel } from '../src/components/Wheel';
+import { offsetForIndex } from '../src/components/wheel-geometry';
 import { DateWheel, TimeWheel } from '../src/calendar/DateTimeWheels';
 
 afterEach(cleanup);
@@ -44,6 +45,32 @@ describe('Wheel', () => {
     expect(screen.getAllByRole('button')).toHaveLength(OPTIONS.length);
     fireEvent.click(screen.getByRole('button', { name: 'Start time hour, Three' }));
     expect(onChange).toHaveBeenCalledWith(3);
+  });
+
+  it('keeps a spin still settling when it is closed (#701)', () => {
+    // A tap outside the pop-up unmounts the wheel. A flick still coasting, or inside its settle,
+    // used to be dropped with the timer; the row in the band as it closes is the answer.
+    const onChange = vi.fn();
+    const { unmount } = renderBoard(
+      <Wheel label="Start time hour" options={OPTIONS} value={1} onChange={onChange} />,
+    );
+    const list = screen.getByRole('button', { name: 'Start time hour, One' }).parentElement!
+      .parentElement!.parentElement!;
+    list.scrollTop = offsetForIndex(2);
+    fireEvent.scroll(list);
+    expect(onChange).not.toHaveBeenCalled();
+
+    unmount();
+    expect(onChange.mock.calls).toEqual([[3]]);
+  });
+
+  it('reports nothing when it is closed without a spin', () => {
+    const onChange = vi.fn();
+    const { unmount } = renderBoard(
+      <Wheel label="Start time hour" options={OPTIONS} value={1} onChange={onChange} />,
+    );
+    unmount();
+    expect(onChange).not.toHaveBeenCalled();
   });
 
   it('marks the row it is resting on', () => {
