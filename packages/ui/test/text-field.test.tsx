@@ -111,6 +111,22 @@ describe('TextField', () => {
     }
   });
 
+  // #693: beside `flex: 1`, native layout takes a basis of 0, so in the editor's auto-height box
+  // the wrapped title was its 28dp floor, less than one line, and iOS showed a strip from its
+  // middle. The wrapped title is sized by its text instead.
+  it('sizes a wrapped title by its text, not by a zero flex basis (#693)', () => {
+    const was = Platform.OS;
+    Object.assign(Platform, { OS: 'ios' });
+    try {
+      renderBoard(<TextField label="Title" value="Exam" onChange={vi.fn()} appearance="title" />);
+      const style = getComputedStyle(screen.getByLabelText('Title'));
+      expect(style.flexGrow).toBe('0');
+      expect(style.flexBasis).toBe('auto');
+    } finally {
+      Object.assign(Platform, { OS: was });
+    }
+  });
+
   it('keeps a title to one line on the web (#674)', () => {
     renderBoard(<TextField label="Title" value="" onChange={vi.fn()} appearance="title" />);
     expect(screen.getByLabelText('Title').tagName).toBe('INPUT');
