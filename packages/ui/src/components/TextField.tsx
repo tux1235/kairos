@@ -47,6 +47,13 @@ export interface TextFieldProps {
    */
   onCommit?: () => void;
   /**
+   * The return key was pressed, and only that: a field whose blur means "leave it", as a pop-up's
+   * closing does (#694), where `onCommit` would act on the way out.
+   */
+  onSubmit?: () => void;
+  /** Focused as it mounts: a pop-up that is only this field (#694). */
+  autoFocus?: boolean;
+  /**
    * A 44dp control drawn inside the box at its end: the password's eye. The text stops short of
    * it, so a long value never runs underneath.
    */
@@ -87,6 +94,8 @@ export function TextField({
   kind = 'text',
   revealed = false,
   onCommit,
+  onSubmit,
+  autoFocus,
   trailing,
   appearance = 'boxed',
 }: TextFieldProps) {
@@ -127,7 +136,11 @@ export function TextField({
         setFocused(false);
         onCommit?.();
       }}
-      onSubmitEditing={onCommit}
+      onSubmitEditing={() => {
+        onCommit?.();
+        onSubmit?.();
+      }}
+      autoFocus={autoFocus}
       style={[
         styles.input,
         multiline && appearance === 'boxed' && styles.multiline,

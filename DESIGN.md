@@ -571,7 +571,7 @@ the keyboard so the focused field and the title stay on screen.
 
 A choice inside a sheet is a **pop-up** (#657, see Elevation & Depth), never a second sheet
 stacked on the first. Its head is the PickerPlane row: what it sets in `label` caps `textMuted`,
-and a quiet Done (Keep editing for the save question). Done, a tap outside and Back all close it.
+and a quiet Done (Keep editing for the save question, Cancel for New task). Done, a tap outside and Back all close it.
 A wheel keeps what it was turned to; a single-choice list closes on the row pressed; the save
 question closes with nothing saved. While it is open, the sheet behind is hidden from a screen
 reader and the card is a modal dialog; at 200% Text Size it scrolls inside itself. Invitees, Find
@@ -779,7 +779,10 @@ Cancel the `quiet` outlined pill and Save the `primary` plate, each 8dp in from 
 - **Tags are rubber stamps**: `sm`-radius outlines at 1.6dp, 12.5/800, in a row that keeps the
   floor. "+ Add a tag" (a dashed stamp) shows only when the event has no tags. Once it has one,
   the row itself opens the tag list.
-- The checklist is the event's tasks (EventTaskList): a dashed square for the next one, and each
+- The checklist is the event's tasks (EventTaskList): a dashed square for the next one, on an
+  `Add a task` row in `textMuted` that opens the `New task` pop-up (#694): one boxed `Task` field,
+  focused, and the primary Add at the trailing end under it, held back until there are words. Add
+  or Return adds and closes; the head's quiet Cancel, a tap outside and Back add nothing. Each
   task's × kept, faint (`textFaint`) and small (14dp), in a full `MIN_TARGET` square. Removing a
   task is possible here without competing with ticking it. On a repeating event the checklist
   carries a note, "For Tue 14 Oct only, not every time it repeats.", because a checklist belongs

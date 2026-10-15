@@ -90,9 +90,11 @@ async function openLab() {
 }
 
 function addTask(title: string) {
-  const field = screen.getByLabelText('New task');
-  fireEvent.change(field, { target: { value: title } });
-  fireEvent.blur(field);
+  // On the editor's New task pop-up (#694).
+  fireEvent.click(screen.getByRole('button', { name: 'Add a task' }));
+  const plane = within(screen.getByTestId('sheet-plane'));
+  fireEvent.change(plane.getByLabelText('Task'), { target: { value: title } });
+  fireEvent.click(plane.getByRole('button', { name: 'Add' }));
 }
 
 describe('a task added in the event editor', () => {

@@ -7,7 +7,7 @@
  * change would be accepted here and then lost — the feed's next refresh, or the provider's
  * refusal, puts the event back.
  */
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { cleanup, fireEvent, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderBoard } from './board';
 import { EventEditor } from '../src/calendar/EventEditor';
@@ -181,7 +181,7 @@ describe('an event Kairos may only read, with its tasks (#544)', () => {
     open(timed(), { tasks: [coat], onTasksChange: vi.fn() });
 
     expect(screen.getByRole('checkbox', { name: 'Bring lab coat' })).toBeTruthy();
-    expect(screen.getByLabelText('New task')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Add a task' })).toBeTruthy();
     expect(
       screen.getByText(
         "Kairos can only read UK bank holidays, so this event can't be changed here. Tasks you add stay in Kairos.",
@@ -195,10 +195,11 @@ describe('an event Kairos may only read, with its tasks (#544)', () => {
   it('adds a task from the record', () => {
     const onTasksChange = vi.fn();
     open(timed(), { tasks: [], onTasksChange });
-    const field = screen.getByLabelText('New task');
+    fireEvent.click(screen.getByRole('button', { name: 'Add a task' }));
+    const plane = within(screen.getByTestId('sheet-plane'));
 
-    fireEvent.change(field, { target: { value: 'Read chapter 4' } });
-    fireEvent.blur(field);
+    fireEvent.change(plane.getByLabelText('Task'), { target: { value: 'Read chapter 4' } });
+    fireEvent.click(plane.getByRole('button', { name: 'Add' }));
 
     expect(onTasksChange).toHaveBeenCalledWith([
       { id: null, title: 'Read chapter 4', done: false },
@@ -207,7 +208,7 @@ describe('an event Kairos may only read, with its tasks (#544)', () => {
 
   it('leaves the tasks out where the caller has not wired them', () => {
     open(timed());
-    expect(screen.queryByLabelText('New task')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add a task' })).toBeNull();
   });
 });
 
