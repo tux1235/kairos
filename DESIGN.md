@@ -629,7 +629,9 @@ that size on the display token's leading (line 32), never cut: a job's name on t
 page (#468). Set smaller, it keeps the display cut it was measured in: below 48dp the type scale would pick the title cut, about 10% wider, and `Schedule job` beside Published came out cut (#629). It never breaks inside a word: a word too wide for the room even at 0.55 (`September`
 at a 200% Text Size) is set smaller until it is whole (#586). The name is measured off-screen,
 where nothing constrains it, since in its room it can never measure wider than the room. Beside it, an optional figure in `title` at 20dp in pink:
-the year on the month and agenda, the count of open tasks on Tasks. The figure is a reading (a
+the year on the month and agenda, the count of open tasks on Tasks. It stands at least 10dp clear of the
+name's last letter: the name's room keeps the 3dp its −3 tracking leaves past its print, so the
+`s` of `Tasks` is neither cut (#673) nor touching the figure (#700). The figure is a reading (a
 number about the page), never a category label. Pressing the name goes to today. `actionsAbove`
 puts the page's controls on their own row above the name when they don't fit beside it (the
 month, owner decision 2026-10-06, for a 390dp phone). Where the name at full size, its figure and

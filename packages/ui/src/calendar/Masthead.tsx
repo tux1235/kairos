@@ -85,8 +85,9 @@ export function mastheadNameStyle(scale: number, wraps: boolean): TextStyle {
  * What the name's tracking takes off the end of its print, at a scale (#673). The tracking ends
  * the print that far inside the last letter's advance, and iOS draws no text outside its frame, so
  * the last letter's right edge was cut (`Tasks`' final `s`, as the numeral's figure in #585). The
- * name's room is padded by as much and its margin takes it out of the layout again, so the ink has
- * its room back and nothing beside it moves.
+ * name's room is padded by as much, so the ink has its room back. The padding stays in the layout:
+ * taken out again by a margin, the `s` reached into the gap and touched the kicker on the iPhone
+ * (#700), so the name is fitted with it.
  */
 export function mastheadTrail(scale: number): number {
   return Math.abs(typography.display.letterSpacing) * scale;
@@ -137,8 +138,11 @@ export function Masthead({
   const [actionsWidth, setActionsWidth] = useState(0);
   // What the name may take: the words' area less the kicker and the gap before it.
   const room = area - (kicker === undefined ? 0 : kickerWidth + GAP);
-  const natural = measured.title === title ? measured.width : 0;
-  const { scale, wraps } = mastheadFit(natural, measured.title === title ? measured.word : 0, room);
+  // Each with the trail its tracking leaves past the print, which the name's room keeps (#700).
+  const inked = (width: number) =>
+    measured.title === title && width > 0 ? width + mastheadTrail(1) : 0;
+  const natural = inked(measured.width);
+  const { scale, wraps } = mastheadFit(natural, inked(measured.word), room);
   const measure = (key: 'width' | 'word') => (event: LayoutChangeEvent) => {
     const { width: measuredWidth } = event.nativeEvent.layout;
     setMeasured((it) => ({
@@ -195,12 +199,7 @@ export function Masthead({
         >
           {/* Set smaller until its natural width fits the room. Wrapped, it takes the room's
               width, with the display token's looser leading between its lines. */}
-          <View
-            style={[
-              styles.titleRoom,
-              { paddingRight: mastheadTrail(scale), marginRight: -mastheadTrail(scale) },
-            ]}
-          >
+          <View style={[styles.titleRoom, { paddingRight: mastheadTrail(scale) }]}>
             <Text
               variant="display"
               style={[wraps ? styles.titleWrapped : styles.title, mastheadNameStyle(scale, wraps)]}

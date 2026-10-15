@@ -181,16 +181,17 @@ describe('the masthead’s name when it gives way (#629)', () => {
     expect(style.letterSpacing).toBe(-1.5);
   });
 
-  it('pads its room by what its tracking takes off the last letter, and takes it out again (#673)', () => {
+  it('pads its room by what its tracking takes off the last letter, and keeps it (#673, #700)', () => {
     // The tracking ends the print inside the last letter's advance, and iOS draws nothing outside
     // a text's frame, so `Tasks` lost the edge of its `s`. The padding gives the ink its room.
+    // Taken out again by a margin, the `s` reached into the gap and touched `8 open`.
     expect(mastheadTrail(1)).toBe(3);
     expect(mastheadTrail(0.5)).toBe(1.5);
 
     renderBoard(<Masthead title="Tasks" kicker="8 open" />);
     const style = getComputedStyle(screen.getByTestId('today').firstElementChild as HTMLElement);
     expect(style.paddingRight).toBe('3px');
-    expect(style.marginRight).toBe('-3px');
+    expect(style.marginRight).not.toBe('-3px');
   });
 });
 
