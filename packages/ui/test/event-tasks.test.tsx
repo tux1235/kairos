@@ -2,7 +2,7 @@
 /**
  * An event's tasks on the editor and on the task sheet (#467, ADR-022).
  *
- * What is the sheets' own: the TASKS group adds from its field and ticks and removes from its
+ * What is the sheets' own: the TASKS group adds on a pop-up (#694) and ticks and removes from its
  * rows, without writing anything; a repeating event says its tasks are one occurrence's; Delete
  * says the tasks stay before it acts; and an event's task names its event where the Due rows would
  * be, because its due is the event's.
@@ -57,13 +57,19 @@ function open(draft: EventDraft, overrides: Record<string, unknown> = {}) {
 describe('the event editor’s TASKS group', () => {
   it('is left out where the caller has not wired tasks', () => {
     open(lab(), { tasks: undefined, onTasksChange: undefined });
-    expect(screen.queryByLabelText('New task')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add a task' })).toBeNull();
   });
 
-  it('adds what was typed once, though the field commits twice on return', () => {
+  // #694: a task is added on a pop-up, as every other choice on the sheet is set (#657), so its
+  // field is in the middle of the screen and not under the keyboard at the sheet's foot.
+  it('adds a task on a pop-up, once, though the field commits twice on return (#694)', () => {
     const { onTasksChange } = open(lab());
-    const field = screen.getByLabelText('New task') as HTMLInputElement;
+    expect(screen.queryByTestId('sheet-plane')).toBeNull();
 
+    fireEvent.click(screen.getByRole('button', { name: 'Add a task' }));
+    const plane = within(screen.getByTestId('sheet-plane'));
+    expect(plane.getByText('New task')).toBeTruthy();
+    const field = plane.getByLabelText('Task');
     fireEvent.change(field, { target: { value: '  Print worksheet ' } });
     fireEvent.keyDown(field, { key: 'Enter' });
     fireEvent.blur(field);
@@ -73,13 +79,43 @@ describe('the event editor’s TASKS group', () => {
       coat,
       { id: null, title: 'Print worksheet', done: false },
     ]);
-    expect(field.value).toBe('');
+    expect(screen.queryByTestId('sheet-plane')).toBeNull();
   });
 
-  it('adds nothing for an empty field', () => {
+  it('holds Add back until there are words, then adds and closes (#694)', () => {
     const { onTasksChange } = open(lab());
-    fireEvent.blur(screen.getByLabelText('New task'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add a task' }));
+    const plane = within(screen.getByTestId('sheet-plane'));
+
+    fireEvent.change(plane.getByLabelText('Task'), { target: { value: '   ' } });
+    fireEvent.click(plane.getByRole('button', { name: 'Add' }));
     expect(onTasksChange).not.toHaveBeenCalled();
+
+    fireEvent.change(plane.getByLabelText('Task'), { target: { value: 'Label the beakers' } });
+    fireEvent.click(plane.getByRole('button', { name: 'Add' }));
+    expect(onTasksChange).toHaveBeenCalledWith([
+      coat,
+      { id: null, title: 'Label the beakers', done: false },
+    ]);
+    expect(screen.queryByTestId('sheet-plane')).toBeNull();
+  });
+
+  it('adds nothing on Cancel, though words were typed (#694)', () => {
+    const { onTasksChange } = open(lab());
+    fireEvent.click(screen.getByRole('button', { name: 'Add a task' }));
+    const plane = within(screen.getByTestId('sheet-plane'));
+    const field = plane.getByLabelText('Task');
+
+    fireEvent.change(field, { target: { value: 'Never mind' } });
+    fireEvent.blur(field);
+    fireEvent.click(plane.getByRole('button', { name: 'Cancel' }));
+
+    expect(onTasksChange).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('sheet-plane')).toBeNull();
+
+    // And the next opening starts empty.
+    fireEvent.click(screen.getByRole('button', { name: 'Add a task' }));
+    expect((screen.getByLabelText('Task') as HTMLInputElement).value).toBe('');
   });
 
   it('ticks a task from its row, and takes it off from its own cross', () => {

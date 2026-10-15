@@ -51,7 +51,8 @@ import type { EventDraft } from './event-draft';
 
 /**
  * What the pop-up is showing (#657), or the in-place row that is open. One thing at a time.
- * `save` and `delete` are the question of which occurrences (#116), not a row's picker.
+ * `save` and `delete` are the question of which occurrences (#116), not a row's picker. `task` is
+ * the `New task` pop-up the TASKS group's `Add a task` opens (#694).
  */
 type OpenRow =
   | 'day'
@@ -67,6 +68,7 @@ type OpenRow =
   | 'propose'
   | 'save'
   | 'delete'
+  | 'task'
   | null;
 
 /**
@@ -105,6 +107,7 @@ const PICKER_NAME = {
   invitees: 'Invitees',
   find: 'Find a time',
   propose: 'Propose a new time',
+  task: 'New task',
 } as const;
 
 /** The answers, in the order the organiser's own calendar offers them. */
@@ -395,6 +398,8 @@ export function EventEditor({
   // Which picker is showing is the sheet's own business, not the draft's: it is undone by
   // closing the sheet, and the caller has no use for it.
   const [open, setOpen] = useState<OpenRow>(null);
+  // The words typed on the `New task` pop-up (#694), emptied each time it opens.
+  const [newTask, setNewTask] = useState('');
   // The form, and each choice row in it: an opened list is brought to the top of the sheet, or a
   // row near the foot would open its choices below the fold (#350).
   const scroll = useRef<ScrollView | null>(null);
@@ -522,6 +527,33 @@ export function EventEditor({
       ? `${chosenCalendar.name}, ${chosenCalendar.account}`
       : calendarValue;
 
+  /**
+   * The `New task` pop-up (#694): one field and Add, held back until there are words. Add or
+   * Return puts the task on the list and closes it; Cancel, a tap outside and Back close it with
+   * nothing added, which is why the field acts on Return alone and not on its blur.
+   */
+  const addTask = () => {
+    const title = newTask.trim();
+    if (title === '' || onTasksChange === undefined) return;
+    onTasksChange([...(tasks ?? []), { id: null, title, done: false }]);
+    close();
+  };
+  const taskPlane =
+    showing !== 'task' ? undefined : (
+      <PickerPlane title={PICKER_NAME.task} doneLabel="Cancel" onDone={close}>
+        <TextField
+          label="Task"
+          value={newTask}
+          onChange={setNewTask}
+          onSubmit={addTask}
+          autoFocus
+        />
+        <View style={styles.planeFoot}>
+          <Button label="Add" onPress={addTask} disabled={newTask.trim() === ''} />
+        </View>
+      </PickerPlane>
+    );
+
   const doneTasks = (tasks ?? []).filter((task) => task.done).length;
   // What has to be done for it (#467, ADR-022). A repeating event's tasks are the occurrence's
   // own, which the line under the list says. On a record too (#544): the tasks are the owner's,
@@ -537,6 +569,10 @@ export function EventEditor({
         <EventTaskList
           value={tasks ?? []}
           onChange={onTasksChange}
+          onAdd={() => {
+            setNewTask('');
+            setOpen('task');
+          }}
           note={
             draft.rrule === null
               ? undefined
@@ -565,6 +601,8 @@ export function EventEditor({
         onDismiss={onDismiss}
         bottomInset={bottomInset}
         topInset={topInset}
+        onPlaneClose={close}
+        plane={taskPlane}
         notice={
           // Quiet and with no action: nothing failed, and there is nowhere in Kairos to take it.
           <Notice
@@ -767,8 +805,9 @@ export function EventEditor({
       onPlaneClose={close}
       scrollRef={scroll}
       plane={
-        showing === null || isChoice(showing) ? undefined : showing === 'save' ||
-          showing === 'delete' ? (
+        showing === null || isChoice(showing) ? undefined : showing === 'task' ? (
+          taskPlane
+        ) : showing === 'save' || showing === 'delete' ? (
           <PickerPlane title={SCOPE_QUESTION[showing]} doneLabel="Keep editing" onDone={close}>
             {showing === 'delete' && deleteNote !== undefined ? (
               <Text variant="body" style={styles.planeNote}>
@@ -1938,4 +1977,6 @@ const styles = StyleSheet.create({
   note: { paddingTop: spacing.sm },
   // Delete's sentence, between the plane's head and what it asks.
   planeNote: { paddingBottom: spacing.sm },
+  // The New task pop-up's Add, at the trailing end under its field, as a sheet's footer sets it.
+  planeFoot: { flexDirection: 'row', justifyContent: 'flex-end', paddingTop: spacing.md },
 });

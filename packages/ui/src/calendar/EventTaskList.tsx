@@ -1,9 +1,7 @@
-import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ChoiceMark } from '../components/ChoiceMark';
 import { Icon } from '../components/Icon';
 import { Text } from '../components/Text';
-import { TextField } from '../components/TextField';
 import { useColour } from '../theme';
 import { MIN_TARGET, radius, spacing } from '../tokens';
 import type { EventTaskDraft } from './tasks';
@@ -12,6 +10,8 @@ export interface EventTaskListProps {
   /** The event's tasks, in the order they were added. */
   value: readonly EventTaskDraft[];
   onChange: (tasks: EventTaskDraft[]) => void;
+  /** The `Add a task` row was pressed: the editor opens its `New task` pop-up (#694). */
+  onAdd: () => void;
   /**
    * A muted line under the list. A repeating event's tasks belong to the one occurrence the sheet
    * was opened on, and this is where the editor says which.
@@ -23,8 +23,8 @@ export interface EventTaskListProps {
  * The event editor's TASKS group (#467, ADR-022), as the editor comp prints it (#507): what has to
  * be done for this event, one ruled row each, then an `Add a task` row with a dashed square.
  *
- * A task is added when that row's field is committed — return, or leaving it — with no Add button
- * to find. **Two targets per row, side by side.** The row ticks the task; the cross at the far end
+ * That row opens the editor's `New task` pop-up (#694), as every other choice on the sheet opens
+ * one (#657): a field at the sheet's foot sat under the keyboard. **Two targets per row, side by side.** The row ticks the task; the cross at the far end
  * takes it off the event, a separate target, because the one press that loses words must not be
  * the press that ticks. It is drawn small and in faint ink, so the list still reads as the comp's. Done is the filled square, the struck title in faint ink, and
  * the checkbox's state for the ear.
@@ -32,19 +32,8 @@ export interface EventTaskListProps {
  * Nothing here is written. The list is the editor's draft, kept or thrown away with the event's
  * own Save and Cancel.
  */
-export function EventTaskList({ value, onChange, note }: EventTaskListProps) {
+export function EventTaskList({ value, onChange, onAdd, note }: EventTaskListProps) {
   const colour = useColour();
-  const [typed, setTyped] = useState('');
-  // The field commits twice on return (blur and submit), so the text is read from here and
-  // emptied at once: the second commit then finds nothing to add.
-  const pending = useRef('');
-
-  const add = () => {
-    const title = pending.current.trim();
-    pending.current = '';
-    setTyped('');
-    if (title !== '') onChange([...value, { id: null, title, done: false }]);
-  };
 
   return (
     <>
@@ -90,22 +79,21 @@ export function EventTaskList({ value, onChange, note }: EventTaskListProps) {
           </Pressable>
         </View>
       ))}
-      <View style={[styles.row, { borderBottomColor: colour.border }]}>
+      <Pressable
+        accessibilityRole="button"
+        onPress={onAdd}
+        style={({ pressed }) => [
+          styles.row,
+          styles.add,
+          { borderBottomColor: colour.border },
+          pressed && { backgroundColor: colour.surfaceMuted },
+        ]}
+      >
         <View style={[styles.dashed, { borderColor: colour.textFaint }]} />
-        <View style={styles.text}>
-          <TextField
-            label="New task"
-            value={typed}
-            onChange={(text) => {
-              pending.current = text;
-              setTyped(text);
-            }}
-            onCommit={add}
-            placeholder="Add a task"
-            appearance="flat"
-          />
-        </View>
-      </View>
+        <Text variant="body" tone="muted" style={styles.text}>
+          Add a task
+        </Text>
+      </Pressable>
       {note === undefined ? null : (
         <Text variant="caption" tone="muted" style={styles.note}>
           {note}
@@ -128,6 +116,8 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
   },
   text: { flex: 1, fontSize: 15.5 },
+  // The tick row's height and inset, so the dashed square sits under the ticked ones.
+  add: { minHeight: MIN_TARGET, paddingVertical: spacing.xs },
   struck: { textDecorationLine: 'line-through' },
   remove: {
     width: MIN_TARGET,
