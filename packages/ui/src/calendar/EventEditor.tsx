@@ -52,7 +52,7 @@ import type { EventDraft } from './event-draft';
 /**
  * What the pop-up is showing (#657), or the in-place row that is open. One thing at a time.
  * `save` and `delete` are the question of which occurrences (#116), not a row's picker. `task` is
- * the `New task` pop-up the TASKS group's `Add a task` opens (#694).
+ * the `New task` pop-up the TASKS group's `Add a task` opens (#694); `notes`, the Notes tile's (#697).
  */
 type OpenRow =
   | 'day'
@@ -69,6 +69,7 @@ type OpenRow =
   | 'save'
   | 'delete'
   | 'task'
+  | 'notes'
   | null;
 
 /**
@@ -108,6 +109,7 @@ const PICKER_NAME = {
   find: 'Find a time',
   propose: 'Propose a new time',
   task: 'New task',
+  notes: 'Notes',
 } as const;
 
 /** The answers, in the order the organiser's own calendar offers them. */
@@ -842,7 +844,17 @@ export function EventEditor({
           </PickerPlane>
         ) : (
           <PickerPlane title={PICKER_NAME[showing]} onDone={close}>
-            {showing === 'calendar' ? (
+            {showing === 'notes' ? (
+              // The draft as typed, as a wheel's turn is, so Done keeps it (#697).
+              <TextField
+                label={PICKER_NAME.notes}
+                value={draft.notes}
+                onChange={(notes) => onChange({ ...draft, notes })}
+                placeholder="Add notes"
+                multiline
+                autoFocus
+              />
+            ) : showing === 'calendar' ? (
               <CalendarChoiceList
                 label={PICKER_NAME.calendar}
                 calendars={calendars}
@@ -1054,7 +1066,7 @@ export function EventEditor({
       )}
 
       {/* Repeat and Alerts are the two times still to know about *when*; Where and Notes say what
-          happens there. Their choices pop up (#657). */}
+          happens there. Their choices pop up (#657), and the notes are written on one (#697). */}
       <View style={[styles.tiles, { borderBottomColor: colour.border }]}>
         <Tile
           icon="repeat"
@@ -1086,16 +1098,17 @@ export function EventEditor({
             />
           </View>
         </Tile>
-        <Tile icon="note" title="Notes" right>
-          <TextField
-            label="Notes"
-            value={draft.notes}
-            onChange={(notes) => onChange({ ...draft, notes })}
-            placeholder="Add notes"
-            multiline
-            appearance="note"
-          />
-        </Tile>
+        <Tile
+          icon="note"
+          title="Notes"
+          name={PICKER_NAME.notes}
+          value={draft.notes === '' ? 'Add notes' : draft.notes}
+          spokenValue={draft.notes === '' ? 'None' : draft.notes}
+          quiet
+          right
+          open={showing === 'notes'}
+          onPress={() => toggle('notes')}
+        />
       </View>
       {tasksSection}
 

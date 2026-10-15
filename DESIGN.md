@@ -572,6 +572,7 @@ the keyboard so the focused field and the title stay on screen.
 A choice inside a sheet is a **pop-up** (#657, see Elevation & Depth), never a second sheet
 stacked on the first. Its head is the PickerPlane row: what it sets in `label` caps `textMuted`,
 and a quiet Done (Keep editing for the save question, Cancel for New task). Done, a tap outside and Back all close it.
+Notes is one (#697): its field keeps what is typed, so closing it keeps the note.
 A wheel keeps what it was turned to; a single-choice list closes on the row pressed; the save
 question closes with nothing saved. While it is open, the sheet behind is hidden from a screen
 reader and the card is a modal dialog; at 200% Text Size it scrolls inside itself. Invitees, Find
@@ -775,7 +776,9 @@ Cancel the `quiet` outlined pill and Save the `primary` plate, each 8dp in from 
   a thin drawn arrow between them. They open the wheels in place.
 - The tiles: a two-across grid of values divided by hairlines, each tile at least 58dp. A key in
   10.5/800 caps, tracking 0.8, names the value (Alerts, Repeat, Invitees, Colour) and the value
-  sits under it at 700.
+  sits under it at 700. The Notes tile is a reading too (#697): up to three lines of the note, or
+  a quiet `Add notes`, that opens the `Notes` pop-up, one boxed multi-line field, focused. What is
+  typed is kept as it is typed, so Done, a tap outside and Back all close it with the note kept.
 - **Tags are rubber stamps**: `sm`-radius outlines at 1.6dp, 12.5/800, in a row that keeps the
   floor. "+ Add a tag" (a dashed stamp) shows only when the event has no tags. Once it has one,
   the row itself opens the tag list.
