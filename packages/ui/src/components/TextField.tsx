@@ -61,10 +61,9 @@ export interface TextFieldProps {
   /**
    * `boxed` (the default) outlines the field. `flat` prints it straight on the paper with a key
    * rule under it while it is typed into: a value inside a tile or a list row, where the tile or
-   * row already says where it is. `title` is `flat` at the editor's 34dp heading size, `note` at its
-   * notes tile's 13dp in the second ink (#507).
+   * row already says where it is. `title` is `flat` at the editor's 34dp heading size (#507).
    */
-  appearance?: 'boxed' | 'flat' | 'title' | 'note';
+  appearance?: 'boxed' | 'flat' | 'title';
 }
 
 /**
@@ -155,9 +154,8 @@ export function TextField({
               // Android clips a tracked placeholder to its first letter (`U`, #588); typed text
               // with the same tracking draws whole. So the placeholder is set untracked.
               appearance === 'title' && value === '' && styles.untracked,
-              appearance === 'note' && styles.note,
               {
-                color: appearance === 'note' ? colour.textMuted : colour.text,
+                color: colour.text,
                 borderBottomColor: focused ? colour.text : 'transparent',
               },
             ],
@@ -239,7 +237,6 @@ const styles = StyleSheet.create({
   // less than one line, and iOS showed a strip from the title's middle (#693).
   titleWrapped: { flex: 0, flexBasis: 'auto', maxHeight: 4 * 40 + 2, textAlignVertical: 'top' },
   untracked: { letterSpacing: 0 },
-  note: { fontSize: 13, lineHeight: 16, minHeight: 28, fontFamily: fontFamilyFor('600', 13) },
   withTrailing: { flex: 1, flexDirection: 'row' },
   // After the focused padding, so the cord's extra dp never lets the text under the control.
   beforeTrailing: { paddingRight: MIN_TARGET },

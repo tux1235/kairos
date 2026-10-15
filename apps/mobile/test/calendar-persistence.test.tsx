@@ -109,14 +109,17 @@ describe('across a relaunch', () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
     press(/^Coffee with Ana/);
     fireEvent.change(screen.getByLabelText('Location'), { target: { value: 'Kaffeine' } });
+    // On the editor's Notes pop-up (#697).
+    press(/^Notes, /);
     fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'Bring the book' } });
+    press('Done');
     press('Save');
 
     await relaunch();
     press(/^Coffee with Ana/);
 
     expect((screen.getByLabelText('Location') as HTMLInputElement).value).toBe('Kaffeine');
-    expect((screen.getByLabelText('Notes') as HTMLInputElement).value).toBe('Bring the book');
+    expect(screen.getByRole('button', { name: 'Notes, Bring the book' })).toBeTruthy();
   });
 
   /**

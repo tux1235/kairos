@@ -7,7 +7,7 @@
  * decisions rather than plumbing: Delete exists only when there is something to delete, and a
  * reading discloses the wheel that sets it, one at a time.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { day, renderBoard, rgb } from './board';
 import { ThemeProvider } from '../src/theme';
@@ -110,7 +110,26 @@ describe('what the sheet is for', () => {
 
     expect(screen.getByLabelText('Title')).toHaveProperty('value', 'Coffee with Ana');
     expect(screen.getByLabelText('Location')).toHaveProperty('value', 'Kaffeine');
-    expect(screen.getByLabelText('Notes')).toHaveProperty('value', 'Ask about the roster');
+    // The notes are a reading, opened on a pop-up (#697).
+    expect(screen.getByRole('button', { name: 'Notes, Ask about the roster' })).toBeTruthy();
+  });
+
+  // #697: every other value on the sheet opens on a pop-up (#657), and since #694 so does a task.
+  // The notes do too. They are the draft as they're typed, so Done keeps them, as a wheel does.
+  it('opens the notes on a pop-up, writes them to the draft as typed, and closes on Done (#697)', () => {
+    const { onChange } = open(newDraft());
+    expect(screen.queryByTestId('sheet-plane')).toBeNull();
+    expect(screen.getByText('Add notes')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Notes, None' }));
+    const plane = within(screen.getByTestId('sheet-plane'));
+    const field = plane.getByLabelText('Notes');
+    expect(field.tagName).toBe('TEXTAREA');
+    fireEvent.change(field, { target: { value: 'Bring the book' } });
+    expect(onChange).toHaveBeenLastCalledWith(expect.objectContaining({ notes: 'Bring the book' }));
+
+    fireEvent.click(plane.getByRole('button', { name: 'Done' }));
+    expect(screen.queryByTestId('sheet-plane')).toBeNull();
   });
 });
 
@@ -163,7 +182,7 @@ describe('editing', () => {
     // Every row is back, and none was pushed out of reach.
     expect(reading('End time', '15:30')).toBeTruthy();
     expect(screen.getByLabelText('Location')).toBeTruthy();
-    expect(screen.getByLabelText('Notes')).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Notes, / })).toBeTruthy();
   });
 
   /**
@@ -1383,7 +1402,7 @@ describe('who it invites (FR-8)', () => {
     const invitees = names.indexOf('Invitees, None');
     expect(invitees).toBeGreaterThan(-1);
     expect(invitees).toBeLessThan(names.indexOf('Tags, None'));
-    expect(screen.getByLabelText('Notes')).toBeTruthy();
+    expect(invitees).toBeGreaterThan(names.indexOf('Notes, None'));
   });
 
   it('counts the people and who accepted on the row, and says each of them to the ear', () => {
