@@ -107,7 +107,21 @@ export function Wheel({
     scroller.current?.scrollTo({ y: offsetForIndex(index), animated: false });
   }, [index]);
 
-  useEffect(() => () => clearSettle(settle), []);
+  // Where a spin last was, while its settle is still to come. Closing the wheel's pop-up unmounts
+  // it, and a spin still coasting, or within its settle, was dropped with the timer (#701): the
+  // row in the band as it goes is the answer, as a tap outside promises (#657).
+  const spun = useRef<number | null>(null);
+  const flush = useRef(() => {});
+  flush.current = () => {
+    if (spun.current !== null) take(spun.current);
+  };
+  useEffect(
+    () => () => {
+      clearSettle(settle);
+      flush.current();
+    },
+    [],
+  );
 
   return (
     <View style={styles.column}>
@@ -137,6 +151,7 @@ export function Wheel({
           listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
             const y = event.nativeEvent.contentOffset.y;
             clearSettle(settle);
+            spun.current = y;
             settle.current = setTimeout(() => commit(y), SETTLE_MS);
           },
         })}
@@ -211,15 +226,21 @@ export function Wheel({
 
   function commit(y: number) {
     const at = indexAtOffset(y, rows.length);
-    const next = rows[at];
-    if (next === undefined) return;
+    if (rows[at] === undefined) return;
     // Back to the resting copy, so the next spin has its run-up again. Within that copy the snap
     // is the short animated one it always was; a spin that crossed into the run-up is put back
     // with no animation, because the rows there are these rows and the jump cannot be seen —
     // where animating it would be a two-thousand-dp flight past everything.
     const rest = home + (at % count);
     scroller.current?.scrollTo({ y: offsetForIndex(rest), animated: rest === at });
-    if (next.value !== value) onChange(next.value);
+    take(y);
+  }
+
+  /** The value at a resting offset, reported if it is new. */
+  function take(y: number) {
+    spun.current = null;
+    const next = rows[indexAtOffset(y, rows.length)];
+    if (next !== undefined && next.value !== value) onChange(next.value);
   }
 }
 
