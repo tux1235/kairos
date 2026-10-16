@@ -111,7 +111,9 @@ describe('across a relaunch', () => {
     fireEvent.change(screen.getByLabelText('Location'), { target: { value: 'Kaffeine' } });
     // On the editor's Notes pop-up (#697).
     press(/^Notes, /);
-    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'Bring the book' } });
+    fireEvent.change(screen.getByRole('textbox', { name: 'Notes' }), {
+      target: { value: 'Bring the book' },
+    });
     press('Done');
     press('Save');
 

@@ -8,7 +8,7 @@ import { Field } from '../components/Field';
 import { Icon } from '../components/Icon';
 import type { IconName } from '../components/Icon';
 import { Notice } from '../components/Notice';
-import { Sheet } from '../components/Sheet';
+import { PLANE_TITLE, Sheet } from '../components/Sheet';
 import { Switch } from '../components/Switch';
 import { TextField } from '../components/TextField';
 import { Text } from '../components/Text';
@@ -1761,7 +1761,14 @@ export function PickerPlane({ title, onDone, doneLabel = 'Done', children }: Pic
   return (
     <>
       <View style={styles.planeHead}>
-        <Text variant="label" tone="muted" caps numberOfLines={1} style={styles.planeTitle}>
+        <Text
+          variant="label"
+          tone="muted"
+          caps
+          numberOfLines={1}
+          nativeID={PLANE_TITLE}
+          style={styles.planeTitle}
+        >
           {title}
         </Text>
         <Button label={doneLabel} variant="quiet" onPress={onDone} />

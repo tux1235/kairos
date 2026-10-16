@@ -297,6 +297,8 @@ export function Sheet({
       onRequestClose={popping ? closePlane : onDismiss}
       onDismiss={Platform.OS === 'android' ? undefined : onClosed}
       accessibilityViewIsModal
+      // The dialog's name, said as it opens: without it a screen reader says "dialog" (#734).
+      aria-label={title}
     >
       <Behind
         ref={behind}
@@ -406,6 +408,7 @@ export function Sheet({
             testID="sheet-plane"
             role="dialog"
             aria-modal
+            aria-labelledby={PLANE_TITLE}
             accessibilityViewIsModal
             style={[
               styles.card,
@@ -433,6 +436,12 @@ export function Sheet({
     </Modal>
   );
 }
+
+/**
+ * The pop-up's title, which names its card (#734). Every pop-up is a `PickerPlane`, which sets
+ * its title under this id, and only one is ever open.
+ */
+export const PLANE_TITLE = 'sheet-plane-title';
 
 const styles = StyleSheet.create({
   root: { flex: 1, justifyContent: 'flex-end' },
