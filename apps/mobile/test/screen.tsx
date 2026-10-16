@@ -169,13 +169,17 @@ export async function renderScreenReady(
 /**
  * The day keys currently on screen, in order.
  *
- * Both calendar views label every day cell `YYYY-MM-DD, …`, which is the one part of the
- * rendered output that does not move with the viewer's locale — the header's range label is
- * formatted with `Intl` and would make these assertions depend on the machine running them.
+ * Both calendar views tag every day cell `day:YYYY-MM-DD`, which is the one part of the rendered
+ * output that does not move with the viewer's locale: the cells say their date as a person would,
+ * formatted with `Intl` (#731), and would make these assertions depend on the machine running them.
  */
 export function shownDayKeys(): string[] {
-  return Array.from(document.querySelectorAll('[aria-label]'))
-    .map((node) => node.getAttribute('aria-label') ?? '')
-    .filter((label) => /^\d{4}-\d{2}-\d{2},/.test(label))
-    .map((label) => label.slice(0, 10));
+  return Array.from(document.querySelectorAll('[data-testid^="day:"]')).map((node) =>
+    (node.getAttribute('data-testid') ?? '').slice(4),
+  );
+}
+
+/** The cell for one day, by its key, whatever the locale says it as. */
+export function dayCell(key: string): HTMLElement | null {
+  return document.querySelector(`[data-testid="day:${key}"]`);
 }

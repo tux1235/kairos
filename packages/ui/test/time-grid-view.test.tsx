@@ -68,12 +68,12 @@ describe('TimeGridView', () => {
     expect(labelled(container, 'Lunch').getAttribute('aria-label')).not.toContain('tagged');
   });
 
-  it('draws one labelled column per day', () => {
+  it('draws one labelled column per day, named as it is printed, never by its key (#731)', () => {
     const { container } = renderBoard(<TimeGridView grid={grid('2026-09-14', 7)} locale="en-GB" />);
     const headers = Array.from(container.querySelectorAll('[aria-label]'));
     expect(headers).toHaveLength(7);
-    expect(headers[0]?.getAttribute('aria-label')).toBe('2026-09-14, Mon');
-    expect(headers[6]?.getAttribute('aria-label')).toBe('2026-09-20, Sun');
+    expect(headers[0]?.getAttribute('aria-label')).toBe('Mon 14 September');
+    expect(headers[6]?.getAttribute('aria-label')).toBe('Sun 20 September');
   });
 
   it('prints today’s date in the spot pink and says today in its name (NFR-6)', () => {
@@ -87,8 +87,10 @@ describe('TimeGridView', () => {
     expect(dates).toHaveLength(1);
     expect(dates[0]?.textContent).toBe('15');
     expect(getComputedStyle(dates[0] as HTMLElement).color).toBe(rgb(day.accent));
-    expect(labelled(container, '2026-09-15').getAttribute('aria-label')).toContain('today');
-    expect(labelled(container, '2026-09-14').getAttribute('aria-label')).not.toContain('today');
+    expect(labelled(container, 'Tue 15 September').getAttribute('aria-label')).toContain('today');
+    expect(labelled(container, 'Mon 14 September').getAttribute('aria-label')).not.toContain(
+      'today',
+    );
   });
 
   it('names a day already gone at reduced strength', () => {
@@ -97,8 +99,8 @@ describe('TimeGridView', () => {
     );
     const inner = (key: string) => labelled(container, key).firstElementChild as HTMLElement;
 
-    expect(getComputedStyle(inner('2026-09-14')).opacity).toBe('0.45');
-    expect(getComputedStyle(inner('2026-09-15')).opacity).not.toBe('0.45');
+    expect(getComputedStyle(inner('Mon 14 September')).opacity).toBe('0.45');
+    expect(getComputedStyle(inner('Tue 15 September')).opacity).not.toBe('0.45');
   });
 
   it('positions a timed event on the grid’s own minute scale', () => {
@@ -419,7 +421,7 @@ describe('the board’s lines', () => {
     const body = container.querySelector('[data-testid="time-grid-body"]') as HTMLElement;
     const width = (node: HTMLElement) => getComputedStyle(node).borderLeftWidth || '0px';
 
-    expect(width(labelled(container, '2026-11-02'))).toBe('0px');
+    expect(width(labelled(container, 'Mon 2 November'))).toBe('0px');
     expect(width(body.children[2] as HTMLElement)).toBe('0px');
   });
 });
@@ -545,7 +547,7 @@ describe('opening a day from its header', () => {
   it('makes each column header a button on a week', () => {
     renderBoard(<TimeGridView grid={grid('2026-09-14', 7)} locale="en-GB" onSelectDay={vi.fn()} />);
 
-    expect(header('2026-09-16, Wed')).toBeTruthy();
+    expect(header('Wed 16 September')).toBeTruthy();
   });
 
   it('reports the column that was pressed, not the one the week starts on', () => {
@@ -554,7 +556,7 @@ describe('opening a day from its header', () => {
       <TimeGridView grid={grid('2026-09-14', 7)} locale="en-GB" onSelectDay={onSelectDay} />,
     );
 
-    fireEvent.click(header('2026-09-16, Wed') as HTMLElement);
+    fireEvent.click(header('Wed 16 September') as HTMLElement);
 
     expect(onSelectDay.mock.calls[0]![0]).toMatchObject({ key: '2026-09-16' });
   });
@@ -564,13 +566,13 @@ describe('opening a day from its header', () => {
     // with silence.
     renderBoard(<TimeGridView grid={grid('2026-09-16', 1)} locale="en-GB" onSelectDay={vi.fn()} />);
 
-    expect(header('2026-09-16, Wed')).toBeNull();
+    expect(header('Wed 16 September')).toBeNull();
   });
 
   it('leaves the header inert when no caller wants the day', () => {
     renderBoard(<TimeGridView grid={grid('2026-09-14', 7)} locale="en-GB" />);
 
-    expect(header('2026-09-16, Wed')).toBeNull();
+    expect(header('Wed 16 September')).toBeNull();
   });
 
   it('keeps naming today in the header it made pressable', () => {
@@ -584,6 +586,6 @@ describe('opening a day from its header', () => {
       />,
     );
 
-    expect(header('2026-09-16, Wed, today')).toBeTruthy();
+    expect(header('Wed 16 September, today')).toBeTruthy();
   });
 });

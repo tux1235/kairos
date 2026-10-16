@@ -27,9 +27,20 @@ function dayCells(container: HTMLElement) {
   return Array.from(container.querySelectorAll('[aria-label]'));
 }
 
+/** The day as its cell names it, in the platform locale the views fall back to (#731). */
+function spoken(key: string): string {
+  const [year, month, date] = key.split('-').map(Number) as [number, number, number];
+  return new Intl.DateTimeFormat(undefined, {
+    weekday: 'long',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(Date.UTC(year, month - 1, date));
+}
+
 function cellFor(container: HTMLElement, key: string) {
   const found = dayCells(container).find((node) =>
-    node.getAttribute('aria-label')?.startsWith(key),
+    node.getAttribute('aria-label')?.startsWith(spoken(key) + ','),
   );
   if (!found) throw new Error('No cell labelled ' + key);
   return found as HTMLElement;
@@ -102,7 +113,7 @@ describe('MonthView', () => {
     expect(getComputedStyle(date).whiteSpace).toBe('nowrap');
   });
 
-  it('announces the date and the event count on every cell', () => {
+  it('announces the date as words and the event count on every cell (#731)', () => {
     const meeting: GridEvent = {
       id: 'e1',
       title: 'Coffee with Ana',
@@ -111,11 +122,10 @@ describe('MonthView', () => {
       allDay: false,
       colour: '#3B82F6',
     };
-    const { container } = renderBoard(<MonthView grid={grid([meeting])} />);
-    expect(cellFor(container, '2026-09-10').getAttribute('aria-label')).toBe('2026-09-10, 1 event');
-    expect(cellFor(container, '2026-09-11').getAttribute('aria-label')).toBe(
-      '2026-09-11, 0 events',
-    );
+    // Never its key: `2026-09-10` is read digit by digit, and matches nothing a voice user says.
+    renderBoard(<MonthView grid={grid([meeting])} locale="en-GB" />);
+    expect(screen.getByLabelText('Thursday 10 September, 1 event')).toBeTruthy();
+    expect(screen.getByLabelText('Friday 11 September, 0 events')).toBeTruthy();
   });
 
   it('prints a day’s events as up to five dots, and counts every one in its name', () => {
@@ -135,7 +145,7 @@ describe('MonthView', () => {
 
     expect(cell.querySelectorAll('[data-testid="cell-dot"]')).toHaveLength(5);
     // The count itself stays truthful even though only five are printed.
-    expect(cell.getAttribute('aria-label')).toBe('2026-09-17, 40 events');
+    expect(cell.getAttribute('aria-label')).toBe(spoken('2026-09-17') + ', 40 events');
   });
 
   it('keeps a past day’s dots in their calendar’s ink, only dimmed (#529)', () => {
@@ -237,7 +247,7 @@ describe('MonthView, tapped (FR-4)', () => {
     // The cells and nothing else: a dot is no target. The cell selects the day, and the list
     // under the month is where an event is reached.
     expect(screen.getAllByRole('button')).toHaveLength(35);
-    expect(screen.getByRole('button', { name: '2026-09-10, 1 event' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: spoken('2026-09-10') + ', 1 event' })).toBeTruthy();
   });
 
   it('stays inert, and unannounced, when no handler is given', () => {
@@ -282,7 +292,7 @@ describe('MonthView — week numbers (FR-15)', () => {
   it('still draws seven day cells to a row, so the month is not eight days wide', () => {
     const { container } = renderBoard(<MonthView grid={grid()} showWeekNumbers />);
     expect(
-      dayCells(container).filter((node) => /^\d{4}-/.test(node.getAttribute('aria-label')!)),
+      dayCells(container).filter((node) => / events?\b/.test(node.getAttribute('aria-label')!)),
     ).toHaveLength(35);
   });
 

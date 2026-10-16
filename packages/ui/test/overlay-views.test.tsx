@@ -144,13 +144,15 @@ describe('a month cell', () => {
       timeZone: ZAGREB,
       events: [standup, maths, physics, christmas],
     });
-    renderBoard(<MonthView grid={grid} onSelectDay={vi.fn()} />);
+    renderBoard(<MonthView grid={grid} locale="en-GB" onSelectDay={vi.fn()} />);
 
     expect(
-      labelled('2026-09-14, 1 event, Gimnazija: 2 events, Holidays: Christmas Day'),
+      labelled('Monday 14 September, 1 event, Gimnazija: 2 events, Holidays: Christmas Day'),
     ).toBeTruthy();
     // A compact cell prints its own events as dots; an overlay is never one of them.
-    expect(labelled('2026-09-14').querySelectorAll('[data-testid="cell-dot"]')).toHaveLength(1);
+    expect(
+      labelled('Monday 14 September').querySelectorAll('[data-testid="cell-dot"]'),
+    ).toHaveLength(1);
   });
 
   it('gives an overlay one line at full density — its name and count, or its one event’s title', () => {

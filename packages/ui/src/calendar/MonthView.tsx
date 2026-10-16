@@ -75,6 +75,17 @@ export function MonthView({
     () => weekdayNames(grid.weekStartsOn, locale),
     [grid.weekStartsOn, locale],
   );
+  // What a reader hears for a day: `Thursday 1 October`, never its key, `2026-10-01` (#731).
+  const spoken = useMemo(
+    () =>
+      new Intl.DateTimeFormat(locale, {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long',
+        timeZone: 'UTC',
+      }),
+    [locale],
+  );
   const full = density === 'full';
 
   // Which cell of a row carries its week number: the row's Monday, wherever the week start
@@ -102,6 +113,7 @@ export function MonthView({
           <DayCell
             key={day.key}
             day={day}
+            date={spoken.format(Date.UTC(day.year, day.month - 1, day.day))}
             isToday={day.key === todayKey}
             maxEvents={Number.POSITIVE_INFINITY}
             onPress={onSelectDay === undefined ? undefined : () => onSelectDay(day)}
@@ -110,6 +122,7 @@ export function MonthView({
           <DotCell
             key={day.key}
             day={day}
+            date={spoken.format(Date.UTC(day.year, day.month - 1, day.day))}
             isToday={day.key === todayKey}
             isSelected={day.key === selectedKey}
             isPast={todayKey !== undefined && day.key < todayKey}
@@ -186,6 +199,8 @@ function WeekNumber({ day }: { day: MonthDayCell }) {
 
 interface DayCellProps {
   day: MonthDayCell;
+  /** The day as a reader hears it: `Thursday 1 October`. */
+  date: string;
   isToday: boolean;
   maxEvents: number;
   onPress?: () => void;
@@ -202,7 +217,7 @@ interface DayCellProps {
  * DESIGN.md already commits to. It is drawn as an inset overlay rather than on the cell's own
  * border so the day number does not shift 2dp under the finger.
  */
-function DayCell({ day, isToday, maxEvents, onPress }: DayCellProps) {
+function DayCell({ day, date, isToday, maxEvents, onPress }: DayCellProps) {
   const colour = useColour();
   const { fontScale } = useWindowDimensions();
   // The height the cell has for its lines, once measured. A compact month divides the screen
@@ -236,7 +251,9 @@ function DayCell({ day, isToday, maxEvents, onPress }: DayCellProps) {
   return (
     <Pressable
       accessibilityRole={onPress === undefined ? undefined : 'button'}
-      accessibilityLabel={cellLabel(day, isToday)}
+      accessibilityLabel={cellLabel(day, date, isToday)}
+      // The key for tests and tooling: the name a reader hears moves with the locale.
+      testID={`day:${day.key}`}
       disabled={onPress === undefined}
       onPress={onPress}
       style={[
@@ -318,6 +335,8 @@ function DayCell({ day, isToday, maxEvents, onPress }: DayCellProps) {
  */
 interface DotCellProps {
   day: MonthDayCell;
+  /** The day as a reader hears it: `Thursday 1 October`. */
+  date: string;
   isToday: boolean;
   isSelected: boolean;
   /** A day before today: printed in grey, its dots dimmed. */
@@ -339,7 +358,7 @@ const MAX_DOTS = 5;
  * outside the month or already past is grey, its dots dimmed. Every state is also in the cell's
  * name (NFR-6), and the whole cell is the target.
  */
-function DotCell({ day, isToday, isSelected, isPast, overdue, onPress }: DotCellProps) {
+function DotCell({ day, date, isToday, isSelected, isPast, overdue, onPress }: DotCellProps) {
   const { colour, scheme } = useTheme();
   const size = disc(useWindowDimensions().fontScale);
   const grey = !day.inDisplayedMonth || isPast;
@@ -350,9 +369,11 @@ function DotCell({ day, isToday, isSelected, isPast, overdue, onPress }: DotCell
     <Pressable
       accessibilityRole={onPress === undefined ? undefined : 'button'}
       accessibilityLabel={
-        cellLabel(day, isToday) + (isSelected ? ', selected' : '') + (overdue ? ', overdue' : '')
+        cellLabel(day, date, isToday) +
+        (isSelected ? ', selected' : '') +
+        (overdue ? ', overdue' : '')
       }
-      aria-selected={isSelected}
+      testID={`day:${day.key}`}
       disabled={onPress === undefined}
       onPress={onPress}
       style={({ pressed }) => [
@@ -464,12 +485,12 @@ function OverlayLine({ day }: { day: OverlayDay }) {
   );
 }
 
-function cellLabel(day: MonthDayCell, isToday: boolean): string {
+function cellLabel(day: MonthDayCell, date: string, isToday: boolean): string {
   const count = day.events.length;
   const events = count === 1 ? '1 event' : count + ' events';
   const due = day.tasks.length;
   const tasks = due === 0 ? null : due === 1 ? '1 task' : due + ' tasks';
-  return [day.key, isToday ? 'today' : null, events, tasks, ...day.overlays.map(overlayDayLabel)]
+  return [date, isToday ? 'today' : null, events, tasks, ...day.overlays.map(overlayDayLabel)]
     .filter(Boolean)
     .join(', ');
 }
