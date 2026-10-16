@@ -1193,6 +1193,16 @@ describe('its own colour and tags (FR-13)', () => {
     expect(tags).toBeGreaterThan(alerts);
   });
 
+  it('makes the dot a 24px target on the web, where hitSlop does not reach (#735)', () => {
+    open(newDraft());
+
+    // The 16px dot and the padding round it; the margin takes the padding back, so it sits put.
+    const target = getComputedStyle(reading('Colour', 'Calendar colour'));
+    expect(16 + 2 * parseFloat(target.paddingTop)).toBeGreaterThanOrEqual(24);
+    expect(16 + 2 * parseFloat(target.paddingLeft)).toBeGreaterThanOrEqual(24);
+    expect(target.marginLeft).toBe(`-${target.paddingLeft}`);
+  });
+
   it('discloses the palette, with the calendar’s colour chosen until another is', () => {
     open(newDraft());
 
