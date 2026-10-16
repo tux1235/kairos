@@ -407,10 +407,13 @@ export function TimeGridView({
               // `accessible={false}` keeps the column from collapsing into a single
               // screen-reader node: the blocks inside it are the things worth reaching, and each
               // one is its own button. This Pressable exists for *pointer* geometry only —
-              // resolving a touch that landed near a block, or on open grid.
+              // resolving a touch that landed near a block, or on open grid. `tabIndex={-1}` is
+              // the same for a keyboard: react-native-web ignores `accessible`, and each column
+              // was a nameless Tab stop (#728).
               <Pressable
                 key={column.key}
                 accessible={false}
+                tabIndex={-1}
                 onLayout={(event) => setColumnWidth(event.nativeEvent.layout.width)}
                 onPress={(event) => {
                   const point = pressPoint(event);
