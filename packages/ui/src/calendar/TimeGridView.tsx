@@ -23,6 +23,7 @@ import { TaskChip, TaskCount, tasksSpoken } from './TaskChip';
 import type { GridTask } from './tasks';
 import type { TimeGrid, TimeGridColumn, TimeGridPlacement } from './time-grid';
 import { notFreeInColumn } from './free-time';
+import { overlapsWith } from './agenda';
 import type { ColumnNotFree, NotFreeTime } from './free-time';
 import type { ColumnLanes } from './time-grid-hit';
 
@@ -403,6 +404,8 @@ export function TimeGridView({
 
           {columns.map((column, index) => {
             const isToday = column.key === todayKey;
+            const day = columns.length > 1 ? headerLabel(column, locale, false) : undefined;
+            const clashes = overlapsWith(column.timed.map((placement) => placement.event));
             return (
               // `accessible={false}` keeps the column from collapsing into a single
               // screen-reader node: the blocks inside it are the things worth reaching, and each
@@ -511,6 +514,7 @@ export function TimeGridView({
                         scheme={scheme}
                         titled={lanes.titled}
                         lineHeight={lineHeight}
+                        day={day}
                         onPress={
                           onSelectEvents === undefined
                             ? undefined
@@ -542,6 +546,8 @@ export function TimeGridView({
                       lineHeight={lineHeight}
                       warning={warnings?.get(placement.event.id)}
                       danger={colour.danger}
+                      day={day}
+                      clash={clashes.get(placement.event.id)}
                       onPress={
                         onSelectEvents === undefined
                           ? undefined
@@ -886,6 +892,10 @@ interface EventBlockProps {
   /** A trip to it there is no time for (#471): said on its time line, its edge in `danger`. */
   warning?: string;
   danger: string;
+  /** Its day, said on a board of several (#737). */
+  day?: string;
+  /** The title of the first of the person's own events it overlaps (#737). */
+  clash?: string;
   onPress?: () => void;
 }
 
@@ -909,6 +919,8 @@ function EventBlock({
   lineHeight,
   warning,
   danger,
+  day,
+  clash,
   onPress,
 }: EventBlockProps) {
   const { event, startMinute, endMinute, continuesBefore } = placement;
@@ -927,7 +939,9 @@ function EventBlock({
   return (
     <Pressable
       accessibilityRole={onPress === undefined ? undefined : 'button'}
-      accessibilityLabel={[blockLabel(placement, range), warning].filter(Boolean).join(', ')}
+      accessibilityLabel={[blockLabel(placement, range, day, clash), warning]
+        .filter(Boolean)
+        .join(', ')}
       disabled={onPress === undefined}
       onPress={onPress}
       style={({ pressed }) => [
@@ -1123,6 +1137,8 @@ interface TrackRodProps {
   titled: boolean;
   /** One title line at the OS font scale. */
   lineHeight: number;
+  /** Its day, said on a board of several (#737). */
+  day?: string;
   onPress?: () => void;
 }
 
@@ -1141,6 +1157,7 @@ function TrackRod({
   scheme,
   titled,
   lineHeight,
+  day,
   onPress,
 }: TrackRodProps) {
   const { event, startMinute, endMinute } = placement;
@@ -1151,7 +1168,7 @@ function TrackRod({
   return (
     <Pressable
       accessibilityRole={onPress === undefined ? undefined : 'button'}
-      accessibilityLabel={`${event.overlay?.name ?? ''}: ${blockLabel(placement, range)}`}
+      accessibilityLabel={`${event.overlay?.name ?? ''}: ${blockLabel(placement, range, day)}`}
       disabled={onPress === undefined}
       onPress={onPress}
       testID="track-rod"
@@ -1338,13 +1355,25 @@ function headerLabel(column: TimeGridColumn, locale: string | undefined, isToday
   return isToday ? date + ', today' : date;
 }
 
-function blockLabel(placement: TimeGridPlacement, range: string): string {
+/**
+ * A block's name, in the agenda row's order (#737): its day on a board of several, where a
+ * repeating event would otherwise read the same five times, and a clash, which the board only
+ * draws as an overprint.
+ */
+function blockLabel(
+  placement: TimeGridPlacement,
+  range: string,
+  day: string | undefined,
+  clash?: string,
+): string {
   return [
     placement.event.title,
+    day,
     range,
     placement.continuesBefore ? 'continues from the previous day' : null,
     placement.continuesAfter ? 'continues into the next day' : null,
     tagged(placement.event.tags),
+    clash === undefined ? null : `clashes with ${clash}`,
     tasksSpoken(placement.event.tasks),
   ]
     .filter(Boolean)

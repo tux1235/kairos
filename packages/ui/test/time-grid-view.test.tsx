@@ -121,6 +121,52 @@ describe('TimeGridView', () => {
     expect(block.getAttribute('aria-label')).toBe('Standup, 09:00 – 10:00');
   });
 
+  it('says a block’s day on a board of several, where a repeat would read the same (#737)', () => {
+    const at = Date.parse('2026-09-14T07:00:00.000Z');
+    const standups = [0, 1].map((day) =>
+      event({
+        id: `s${day}`,
+        title: 'Standup',
+        startMs: at + day * 86_400_000,
+        endMs: at + day * 86_400_000 + 1_800_000,
+      }),
+    );
+    const { container } = renderBoard(
+      <TimeGridView grid={grid('2026-09-14', 3, standups)} locale="en-GB" />,
+    );
+
+    expect(
+      Array.from(container.querySelectorAll('[aria-label^="Standup"]')).map((node) =>
+        node.getAttribute('aria-label'),
+      ),
+    ).toEqual([
+      'Standup, Mon 14 September, 09:00 – 09:30',
+      'Standup, Tue 15 September, 09:00 – 09:30',
+    ]);
+  });
+
+  it('says a clash, as the agenda’s row does, and nothing on one that only touches (#737)', () => {
+    const at = Date.parse('2026-09-14T07:00:00.000Z');
+    const { container } = renderBoard(
+      <TimeGridView
+        grid={grid('2026-09-14', 1, [
+          event({ id: 'a', title: 'Interview', startMs: at, endMs: at + 7_200_000 }),
+          event({ id: 'b', title: 'Review', startMs: at + 3_600_000, endMs: at + 10_800_000 }),
+          event({ id: 'c', title: 'After', startMs: at + 10_800_000, endMs: at + 14_400_000 }),
+        ])}
+        locale="en-GB"
+      />,
+    );
+
+    expect(labelled(container, 'Interview').getAttribute('aria-label')).toBe(
+      'Interview, 09:00 – 11:00, clashes with Review',
+    );
+    expect(labelled(container, 'Review').getAttribute('aria-label')).toBe(
+      'Review, 10:00 – 12:00, clashes with Interview',
+    );
+    expect(labelled(container, 'After').getAttribute('aria-label')).toBe('After, 12:00 – 13:00');
+  });
+
   it('overprints clashing events offset from each other, and leaves touching ones full width', () => {
     const events = [
       event({
