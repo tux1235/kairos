@@ -1071,5 +1071,8 @@ These drawings are smaller than `MIN_TARGET` by intent. Each one says why:
   known shortfall, not a pattern to copy.
 - **The editor's all-day toggle and slim rows are 24dp**, inside the When block, where the full
   row beside them is a full target.
+- **The editor's colour dot is 24 on the web** (#735). On a phone its slop takes it to 46, but the
+  web has no slop, and growing the box itself would draw a 46 focus ring off the sheet's edge
+  round a 16dp dot. 24 is WCAG 2.5.8's floor.
 - **An event block shorter than a target** is read against `MIN_TOUCH_MINUTES`, so the tap
   band meets the floor even where the drawing doesn't.

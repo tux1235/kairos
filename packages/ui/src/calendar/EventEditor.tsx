@@ -1851,8 +1851,11 @@ export function Disclosure({ name, value, spokenValue, swatch, open, onPress }: 
  */
 const SLOP = { top: 10, bottom: 10, left: 0, right: 0 };
 
-/** The calendar line's dot, grown to the touch floor: into the margin, and up and down. */
-const DOT_SLOP = { top: 12, bottom: 12, left: 18, right: 6 };
+/**
+ * The calendar line's dot, grown to the touch floor: into the margin, and up and down. The web
+ * has no slop, so there the target is `dotTarget`'s 24 (#735).
+ */
+const DOT_SLOP = { top: 11, bottom: 11, left: 17, right: 5 };
 
 /** Exported for the caller that opens a new draft and wants the same default the sheet assumes. */
 export { DEFAULT_DURATION_MINUTES };
@@ -1879,8 +1882,9 @@ const styles = StyleSheet.create({
   },
   // At the calendar name's 15dp, as the times' riso blue is beside its 40 (#588).
   calendarSwatch: { width: 16, height: 16, borderRadius: radius.pill },
-  // The dot drawn at the comp's size, its press shown as a disc just round it.
-  dotTarget: { padding: 3, margin: -3, borderRadius: radius.pill },
+  // The dot drawn at the comp's size, its press shown as a disc just round it: 24 across, the web's
+  // target floor (WCAG 2.5.8), and the margin takes the padding back so the dot sits put (#735).
+  dotTarget: { padding: 4, margin: -4, borderRadius: radius.pill },
   calendarText: { flexShrink: 1, fontWeight: '700' },
   // When: between two 2dp key rules.
   timeBlock: {
