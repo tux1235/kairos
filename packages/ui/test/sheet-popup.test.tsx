@@ -11,6 +11,7 @@ import { Sheet } from '../src/components/Sheet';
 import { setBackdropBlur } from '../src/components/backdrop';
 import type { BackdropBlur } from '../src/components/backdrop';
 import { Text } from '../src/components/Text';
+import { PickerPlane } from '../src/calendar/EventEditor';
 
 afterEach(() => {
   cleanup();
@@ -32,6 +33,14 @@ function sheet(plane: boolean, onPlaneClose = vi.fn(), onDismiss = vi.fn()) {
   return { onPlaneClose, onDismiss };
 }
 
+describe('Sheet', () => {
+  it('is a dialog named by its title, which a screen reader says as it opens (#734)', () => {
+    sheet(false);
+
+    expect(screen.getByRole('dialog', { name: 'New event' })).toBeTruthy();
+  });
+});
+
 describe('Sheet — the pop-up', () => {
   it('is a modal card over the form, which it hides from a screen reader', () => {
     sheet(true);
@@ -41,6 +50,27 @@ describe('Sheet — the pop-up', () => {
     expect(card.textContent).toContain('Start time');
     expect(screen.getByTestId('sheet-content').contains(card)).toBe(false);
     expect(screen.getByTestId('sheet-root').getAttribute('aria-hidden')).toBe('true');
+  });
+
+  it('says its name when it opens, as the sheet says its own (#734)', () => {
+    renderBoard(
+      <Sheet
+        visible
+        title="New event"
+        onDismiss={vi.fn()}
+        plane={
+          <PickerPlane title="Start time" onDone={vi.fn()}>
+            <Text>The wheel</Text>
+          </PickerPlane>
+        }
+      >
+        <Text>The form</Text>
+      </Sheet>,
+    );
+
+    expect(screen.getByTestId('sheet-plane')).toBe(
+      screen.getByRole('dialog', { name: 'Start time' }),
+    );
   });
 
   it('is not there, and hides nothing, until there is something to pop up', () => {
