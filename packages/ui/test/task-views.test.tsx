@@ -228,7 +228,13 @@ describe('a task in a month cell', () => {
       })),
     });
     const { container } = renderBoard(
-      <MonthView grid={grid} todayKey="2026-10-08" density={density} onSelectDay={vi.fn()} />,
+      <MonthView
+        grid={grid}
+        todayKey="2026-10-08"
+        density={density}
+        locale="en-GB"
+        onSelectDay={vi.fn()}
+      />,
     );
     return container;
   }
@@ -236,7 +242,7 @@ describe('a task in a month cell', () => {
   it('counts towards the cell’s name, and marks the cell with the comp’s square', () => {
     const container = month([task({ id: 'a' }), task({ id: 'b', title: 'Pack' })], 3);
 
-    const cell = screen.getByRole('button', { name: /^2026-10-06, 3 events, 2 tasks/ });
+    const cell = screen.getByRole('button', { name: /^Tuesday 6 October, 3 events, 2 tasks/ });
     expect(cell.querySelectorAll('[data-testid="cell-task"]')).toHaveLength(1);
     // A compact cell prints dots, not titles.
     expect(screen.queryByText('Lab report')).toBeNull();
@@ -246,14 +252,14 @@ describe('a task in a month cell', () => {
   it('marks a day only while something on it is still to do', () => {
     month([task({ id: 'a', done: true })]);
 
-    const cell = screen.getByRole('button', { name: /^2026-10-06/ });
+    const cell = screen.getByRole('button', { name: /^Tuesday 6 October/ });
     expect(cell.querySelectorAll('[data-testid="cell-task"]')).toHaveLength(0);
   });
 
   it('cuts the square in red, and says overdue, when it was due before today', () => {
     month([task({ id: 'a' })]);
 
-    const cell = screen.getByRole('button', { name: /^2026-10-06, .*overdue$/ });
+    const cell = screen.getByRole('button', { name: /^Tuesday 6 October, .*overdue$/ });
     const mark = cell.querySelector('[data-testid="cell-task"]') as HTMLElement;
     expect(getComputedStyle(mark).borderTopColor).toBe(rgb(day.danger));
   });
@@ -268,7 +274,7 @@ describe('a task in a month cell', () => {
       'full',
     );
 
-    const text = screen.getByRole('button', { name: /^2026-10-06/ }).textContent ?? '';
+    const text = screen.getByRole('button', { name: /^Tuesday 6 October/ }).textContent ?? '';
     expect(text.indexOf('Event 0')).toBeLessThan(text.indexOf('Still to do'));
     expect(text.indexOf('Still to do')).toBeLessThan(text.indexOf('Already done'));
   });

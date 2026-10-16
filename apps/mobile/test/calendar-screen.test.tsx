@@ -16,7 +16,7 @@ import { BackHandler, Platform } from 'react-native';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CalendarScreen from '../app/(app)/index';
 import { DEFAULT_SETTINGS } from '../src/settings-storage';
-import { renderScreenReady, shownDayKeys } from './screen';
+import { dayCell, renderScreenReady, shownDayKeys } from './screen';
 import { seedDemoCalendar } from './fixtures/calendar';
 
 /** 11:00 on Thursday 10 September 2026 in Europe/Zagreb, the fixture's home zone. */
@@ -404,7 +404,7 @@ describe('tapping a day header in the week view', () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
     switchTo('Week');
 
-    fireEvent.click(screen.getByRole('button', { name: /^2026-09-09/ }));
+    fireEvent.click(dayCell('2026-09-09') as HTMLElement);
 
     expect(shownDayKeys()).toEqual(['2026-09-09']);
   });
@@ -415,17 +415,15 @@ describe('tapping a day header in the week view', () => {
     await renderScreenReady(<CalendarScreen />, DESKTOP);
     switchTo('Day');
 
-    expect(screen.queryByRole('button', { name: /^2026-09-10/ })).toBeNull();
+    expect(dayCell('2026-09-10')).not.toBeNull();
+    expect(dayCell('2026-09-10')?.getAttribute('role')).not.toBe('button');
   });
 });
 
 describe('tapping a date in the month view (FR-4)', () => {
-  /** The month grid's cells are the only buttons whose name opens with a day key. */
   function pressDay(key: string) {
-    const cell = screen
-      .getAllByRole('button')
-      .find((node) => node.getAttribute('aria-label')?.startsWith(key));
-    if (cell === undefined) throw new Error('No day cell for ' + key);
+    const cell = dayCell(key);
+    if (cell === null) throw new Error('No day cell for ' + key);
     fireEvent.click(cell);
   }
 
@@ -435,12 +433,7 @@ describe('tapping a date in the month view (FR-4)', () => {
     pressDay('2026-09-14');
 
     expect(liveView()).toBe('Month');
-    expect(
-      screen
-        .getAllByRole('button')
-        .find((node) => node.getAttribute('aria-label')?.startsWith('2026-09-14'))
-        ?.getAttribute('aria-label'),
-    ).toContain('selected');
+    expect(dayCell('2026-09-14')?.getAttribute('aria-label')).toContain('selected');
   });
 
   it('opens that day, not the week around it, on a press on the day already selected', async () => {
@@ -501,7 +494,7 @@ describe('the view pills (FR-4)', () => {
   it('come back down to where the board was: a header opens its day', async () => {
     // The drill-down gestures still hand off one level down: a week's header opens that day.
     await renderScreenReady(<CalendarScreen />, DESKTOP);
-    fireEvent.click(screen.getByRole('button', { name: /^2026-09-07/ }));
+    fireEvent.click(dayCell('2026-09-07') as HTMLElement);
 
     expect(liveView()).toBe('Day');
     expect(shownDayKeys()).toEqual([WEEK_START]);

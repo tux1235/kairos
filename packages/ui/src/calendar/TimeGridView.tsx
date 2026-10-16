@@ -839,13 +839,13 @@ function ColumnHeader({ column, isToday, isPast, locale, onPress }: ColumnHeader
     </View>
   );
 
-  const name = headerLabel(column, weekday, isToday);
+  const name = headerLabel(column, locale, isToday);
 
   // Inert on a grid that is already one day. A target that does nothing is worse than no target:
   // it invites the press and then answers it with silence.
   if (onPress === undefined) {
     return (
-      <View style={styles.headerCell} accessibilityLabel={name}>
+      <View style={styles.headerCell} accessibilityLabel={name} testID={`day:${column.key}`}>
         {content}
       </View>
     );
@@ -855,6 +855,8 @@ function ColumnHeader({ column, isToday, isPast, locale, onPress }: ColumnHeader
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={name}
+      // The key for tests and tooling: the name a reader hears moves with the locale.
+      testID={`day:${column.key}`}
       onPress={onPress}
       style={({ pressed }) => [
         styles.headerCell,
@@ -1320,8 +1322,15 @@ export function blockLayout(lines: number, tasks: number, narrow: boolean): Bloc
   return { ...none, titleLines: 1, count: below === 1 };
 }
 
-function headerLabel(column: TimeGridColumn, weekday: string, isToday: boolean): string {
-  return [column.key, weekday, isToday ? 'today' : null].filter(Boolean).join(', ');
+/** `Mon 14 September, today`: what the header prints, then the month, never its key (#731). */
+function headerLabel(column: TimeGridColumn, locale: string | undefined, isToday: boolean): string {
+  const date = new Intl.DateTimeFormat(locale, {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(new Date(Date.UTC(column.year, column.month - 1, column.day)));
+  return isToday ? date + ', today' : date;
 }
 
 function blockLabel(placement: TimeGridPlacement, range: string): string {
