@@ -8,404 +8,167 @@
 > **It records _state_, not history.** Git holds the history. **Do not add a session block on
 > top — edit the sections below to say what is true now**, and delete a section the moment it
 > stops being true. Everything above `# Reference` stays under ~150 lines (CLAUDE.md §0).
-> Last pruned: **2026-10-03**, at P4's close — about 490 lines down to this. The P3 and P4
-> narratives, per-issue checks and per-PR history came out; all of it is in git and on the issues.
+> Last pruned: **2026-10-16**, at P5's close — about 410 lines down to this. The P5 narrative,
+> per-issue checks and device-pass results came out; all of it is in git and on the issues.
 
 ---
 
 ## Current phase
 
-**P5 — Coordination & sharing** (SSD §10), **opened 2026-10-03** when P4 closed. **Exit:** an
-outsider with no account responds to a link in under 60 seconds on a phone, and the coordinator
-publishes a schedule that a Google Calendar user subscribes to without installing anything.
-**First, all three:** tasks with due dates on the calendar surface (FR-14, ADR-006) — schema and
-sync (B), views (A), tasks in D-4 free time (C); if P5 can't hold them, they go to `phase:P8+`.
-**P5 is filed** (2026-10-03, #455–#471 with #365 and #383). The exit's two halves run through
-#457 → #468 (a link answered) and #456 → #365 (a feed subscribed). **The first half is met**
-(#468 closed 2026-10-16: three people new to the page answered the link on the mid-range Android
-in 41, 20 and 30 s, each answer matching its card). **The second half is met**
-(#365 closed 2026-10-05: published, subscribed in Google Calendar, republished, moved by Google
-without duplicates, withdrawn to 404). **Link pages are routes in
-the Expo web target** (ADR-021, #461): Dev A builds and hosts them, Dev B builds the public API
-behind them. Measured cold load: 4.7 s on emulated Fast 3G, 14.1 s on Slow 3G. **#457's
-contract is agreed by all three** (2026-10-06) **and built** (ADR-025): Dev A's proposal as
-written. **Decided:** #459's email provider, Resend (ADR-030), and #460's "subscriber" (ADR-031).
+**P6 — Monetisation & polish** (SSD §10), **opened 2026-10-16** when P5 closed. **Exit:** a
+purchase completes on iOS, Android and web, entitlements are honoured across devices, and a full
+accessibility audit passes. **P6 is filed** (2026-10-16): #711–#725, with #609 (onboarding).
+**#711 comes first**: the `subscription` table and `GET /v1/me/entitlements`. The tier limits
+(#712), both stores (#713, #714), the paywall (#717) and the priority queue (#724) all read it.
+**The owner's store setup starts now**, since agreements take days (#713): Apple's Paid Apps
+agreement with banking and tax, a Play merchant account, a RevenueCat project and a Stripe account.
 
-**P4 closed 2026-10-03**: the team, acting as coordinator, judged the gimnazija schedule usable
-(relayed by the owner; ADR-020). The live run: job `4e93e2fe…`, solver `0.7.0`, 2.8 s on the
-server, every hard rule held in all 3 ranks including the weekly limit (#446); rank 1's
-timetable is on #444. The real school or club moves to P7's closed beta. #442 (worse schedules
-on `0.6.0`) closed as not a regression: the noise is Railway's trial plan capping the solver at
-2 vCPU against its 4 CP-SAT workers. **When the owner moves to Hobby (8 vCPU), re-run #364's job
-four times** (`r442.mjs`; results to compare on #442).
+**P5 closed 2026-10-16** (the owner): both halves of its exit were met. **A link answered:**
+#468's timed test, three people new to the page on the mid-range Android, 41, 20 and 30 s, each
+answer matching its card. **A feed subscribed:** #365, 2026-10-05, published, subscribed in Google
+Calendar, republished, moved by Google without duplicates, withdrawn to 404. **Carried into P6:**
+#507 (the redesign, ADR-024; it closes once #693, #694, #697 and #699–#702 are seen on the next
+builds), #549, #594, #603 and #511.
 
-**P3 closed 2026-09-28 without its soak** (ADR-016). **A duplicate or lost event found in use
-comes ahead of phase work** in its stream — event identity (ADR-009) first.
+**P4 closed 2026-10-03** (ADR-020). **When the owner moves Railway to Hobby (8 vCPU), re-run
+#364's job four times** (`r442.mjs`; compare on #442). **P3 closed 2026-09-28** (ADR-016). **A
+duplicate or lost event found in use comes ahead of phase work** in its stream (ADR-009 first).
 
-**Migrations.** Everything through **`0021` (#469, draft jobs) is applied live**
-(`0018` and `0019` by the owner on 2026-10-06, `0020` on 2026-10-08 with
-`sync-streams.yaml`'s `owned_task_group` deployed and the publication and grants checked, `0021`
-on 2026-10-09). **`0022`–`0025` are applied** (owner, 2026-10-10) and the API is redeployed
-with them: `/v1/me/push-tokens` and `/v1/groups/{id}/invitations` answer 401 without a token,
-`/v1/webhooks/email` 503 until Resend's secret is set. **`0026` (#655, `calendar.overlay`, ADR-033; sign-off waived by the owner) is applied** (owner, 2026-10-12), before the API carrying it deployed. A stream change that reads a new column goes **after** its migration. Without corepack:
-from `packages/db`, `npx tsc -p tsconfig.build.json`, then `node dist/migrate-cli.js
-status|apply` with `DATABASE_URL` set. **Contracts:** `solver.schema.json` is at `1.3.0` (#463). The solver service
-reads it from `packages/contracts` at run time, so **a deploy must carry both** — the version
-is pinned onto every job as `solver_version`.
+**Migrations.** Everything through **`0026` is applied live** (2026-10-12). A stream change that
+reads a new column goes **after** its migration. Without corepack: from `packages/db`, `npx tsc -p
+tsconfig.build.json`, then `node dist/migrate-cli.js status|apply` with `DATABASE_URL` set.
+**Contracts:** `solver.schema.json` is at `1.3.0`. The solver reads it from `packages/contracts`
+at run time, so **a deploy must carry both**; the version is pinned on every job as
+`solver_version`.
 
-**Hosting (Railway, Dev A's since ADR-017).** The API runs at **`https://api.justkairos.com`**
-(one always-on instance, sync loop and job worker in it; `/health` reports `database` and
-`solver`). The solver is its own private service (#367). The web export is the `web` service at
-**`https://app.justkairos.com`** (#468): the link pages and the signed-in web app, whose
-`EXPO_PUBLIC_*` are read at build time, so changing one needs a redeploy. **Custom domains since
-2026-10-11 (#619):** CNAMEs at Squarespace to Railway's targets. The old addresses
-(`kairosapi-production-2a59.up.railway.app`, `web-production-1176b.up.railway.app`) stay
-attached, since iOS builds 21 and 22 name the old API and sent links name the old `web`. The next
-builds take `EXPO_PUBLIC_API_URL=https://api.justkairos.com` from EAS's `preview` and `production`
-environments (set 2026-10-11; `preview` had none before). Settings live in the dashboard, not `railway.json` (#373; `infra/README.md`). On
-the API: `KAIROS_WEB_ORIGINS` is `http://localhost:8082` and both `web` origins;
-`KAIROS_LINK_BASE_URL` is `https://app.justkairos.com`; `KAIROS_API_BASE_URL` (feed addresses) is
-`https://api.justkairos.com`, as are the Google and Microsoft redirect URIs.
-Supabase's redirect URLs name the `web` domain's `/availability/*` (owner, 2026-10-09, #525), so the link page signs in there; the signed-in web app's `auth/callback` there is not on the list.
-A variable edit waits for **Deploy** before the service sees it.
-**If a merge doesn't show up live, check the
-service's Deployments tab first** (automatic deploys have stuck at "in progress"; on
-2026-10-06 the API stayed on a commit before #519 until the latest commit was deployed). A
-route merged but not deployed answers Fastify's `Route GET:… not found`. The laptop
-API and ngrok are retired — don't run them with the service-role key, or two sync loops run.
-**Trial plan: 2 vCPU per service**; the owner is moving to Hobby.
+**Hosting (Railway, Dev A's since ADR-017).** The API is **`https://api.justkairos.com`** (one
+always-on instance with the sync loop, the job worker and the notification sweep; `/health`
+reports `database` and `solver`). The solver is its own private service (#367). The `web` service
+is **`https://app.justkairos.com`**: the link pages, `/unsubscribe/{token}` and the signed-in web
+app. Its `EXPO_PUBLIC_*` are read at build time, so a change needs a redeploy. The old
+`*.up.railway.app` addresses stay attached for builds 21–22 and links already sent. On the API:
+`KAIROS_WEB_ORIGINS` is `http://localhost:8082` and both `web` origins, `KAIROS_LINK_BASE_URL`
+the `web` domain, `KAIROS_API_BASE_URL` and the Google and Microsoft redirect URIs the API
+domain. Settings live in the dashboard, not `railway.json` (`infra/README.md`). A variable edit
+waits for **Deploy**. **If a merge doesn't show up live, check the Deployments tab first**
+(automatic deploys have stuck). The laptop API and ngrok are retired. **Trial plan: 2 vCPU per
+service.** Email is Resend on `justkairos.com` (ADR-030, verified); Android pushes go through
+Firebase `kairos-a7107`; **iOS pushes need EAS's APNs key** (`eas credentials`).
 
-**Google OAuth stays in Testing** (publishing needs a privacy policy and terms, a launch task):
-refresh tokens expire after 7 days. On 2026-10-06 a manual sync was enough (no Reconnect was
-offered); when Settings offers **Reconnect**, use it, never disconnect, which deletes the
-mirrored calendars.
-`KAIROS_OAUTH_REDIRECT_ALLOWLIST` must include `kairos://`.
+**Google OAuth stays in Testing** (publishing needs a privacy policy and terms; #620 is P7's):
+refresh tokens expire after 7 days. When Settings offers **Reconnect**, use it. Never
+disconnect, which deletes the mirrored calendars. `KAIROS_OAUTH_REDIRECT_ALLOWLIST` must include
+`kairos://`. Supabase's redirect URLs list `app.justkairos.com/availability/*`, but not the web
+app's `auth/callback` (#594, the owner's).
 
-**Builds.** **At `28d739d`** (built 2026-10-14): iOS **build 24** (EAS `1d5abdd7`, production;
-submitted to TestFlight 2026-10-15) and Android **preview** APK **`f3971c72`** (a release build:
-its JS is fixed at `28d739d`, no Metro; talks to `api.justkairos.com`). They carry everything
-merged through #691: #654–#657 with `expo-blur`, #666, #670–#674, #683, #687, #688, and
-Firebase pushes on Android (#685). **Not yet checked on either phone.** Before them, at `6271a4d`
-(2026-10-11): iOS **build 23** (`7f9115a7`) and Android dev build **`778f8db4`**, on which
-**pass 3 ran (2026-10-13)**; the dev build runs `main` through Metro but without `expo-blur`.
-Build 22 (`ab77d7a6`) and Android `3fbc119e`, at `a834e92`, came between; pass 2's checklist for
-them was never ticked. Builds before #548 (iOS 20 `b9468ba4`, Android `b7cc5ce5` and older)
-crash on `main`. `ITSAppUsesNonExemptEncryption: false` skips TestFlight's compliance step.
+**Builds.** iOS **build 24** (EAS `1d5abdd7`, TestFlight) and Android preview APK **`f3971c72`**
+(a release build talking to `api.justkairos.com`), both at `28d739d` (2026-10-14). **Device pass 4
+ran on them** (2026-10-15; results on #507). **The next builds carry, unseen on a phone:** #693,
+#694, #697, #699, #700, #701 and #702. Builds before #548 crash on `main`. Always confirm the
+current builds with `eas build:list` from `apps/mobile`. `ITSAppUsesNonExemptEncryption: false`
+skips TestFlight's compliance step. P6's native work (RevenueCat's SDK, widgets, the Live
+Activity, intents, the share extension) all needs new builds: batch them.
 
 ---
 
 ## Where each stream stands
 
-| Stream     | Dev | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ---------- | --- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Client     | A   | **P2–P4 done.** P4: the Schedule tab (#362), rules and what they cover (#363, #382), the job's result (#364) and comparing ranks (#434), all passed against Railway; Text Size applies at once (#421, NFR-6); the icon set (#385). Every look went through Impeccable; `DESIGN.md` has "The Schedule tab" and "The job's result". **P5:** #468's link page is built (see Next); the calendar's routes moved into the `app/(app)/` group so the link page sits outside the tab shell (URLs unchanged); **#467's tasks (FR-14) are done**: standalone and an event's, drawn inside the event, device pass passed on both phones 2026-10-04. **#365's publishing is done** (closed 2026-10-05, live check passed on Railway and Google Calendar). **#507, the Overprint / Black Stock redesign (ADR-024), is built** and `DESIGN.md` records it; it waits on new builds and a device pass. **#471, D-4 and D-5 on the board, is built** (2026-10-08, through Impeccable). |
-| Platform   | B   | **P5 started:** the `task` table, RLS and sync (#455, `0015`, ADR-022), live 2026-10-03; #494's `0016` live 2026-10-04. **#456's feeds merged (#500) and live**: `0017` applied and the API redeployed by the owner, 2026-10-04. **#457's availability links merged and live** (`0018`, ADR-025). **#503 merged and live**: a feed's `name` and `GET /v1/published-schedules`. **#458 merged and live**: a Kairos user shares free/busy with a job through its link (`0019`, ADR-026). `0018`, `0019` applied and the API redeployed 2026-10-06. P4: schedule jobs (`0013`), groups, rosters and rooms (`0014`), CORS (#405), 401 for a bad token (#406). All three providers sync on one loop (`sync-loop.ts`), one sync at a time per connection (#425).                                                                                                                                                                                                             |
-| Scheduling | C   | **P5 started:** availability aggregation (#462) merged: link bitmaps and shared free/busy into `Participant.busy`, on Dev A's slot encoding (agreed on #457). True free time (#464) and task suggestions (#465) merged; conflict radar (#466) done in core — detectors, the scan over one window, stable alert ids and the diff between scans; optional attendance and the `max_attendance` objective (#463) built on contract `1.3.0` (ADR-027). P2–P4: solver `0.7.0`, CP-SAT with all hard and soft types, ranked solutions, the weekly limit (#446), plain-language advice.                                                                                                                                                                                                                                                                                                                                                                                        |
+| Stream     | Dev | State                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| ---------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Client     | A   | **P2–P5 done.** P5: tasks and task groups (FR-14), the link page (D-2, #468), the Schedule tab's five steps with answers, optional people and preferred times (#469, #489, #383), publishing and the Published list (#365, #542), overlays (#470, #655), free time and the radar with background notifications (#471, #548), replies (#583), group emails (#580), pushes (#581), and the Overprint / Black Stock redesign (#507, ADR-024; `DESIGN.md`). Every look went through Impeccable. |
+| Platform   | B   | **P2–P5 done.** P5: tasks (`0015`, `0020`), feeds (#456), links and shared free/busy (#457, #458), draft jobs (#469), avoid-times (#571), invitation email (#459), telling subscribers (#460), replies (#486), overlays (`0026`). All live.                                                                                                                                                                                                                                                 |
+| Scheduling | C   | **P2–P5 done.** P5: availability aggregation (#462), true free time (#464), task suggestions (#465), the radar's detectors and diff (#466), `max_attendance` on contract `1.3.0` (#463). Solver `0.7.0`; its wall-clock tests run in CI's weekly `benchmark` job (#639).                                                                                                                                                                                                                    |
 
 ---
 
 ## Next 3 issues per stream (ordered — start at the top)
 
-**Client (Dev A)** — every look through Impeccable, `shape` first (CLAUDE.md §5).
+**Client (Dev A)**: every look through Impeccable, `shape` first (CLAUDE.md §5).
 
-**#507, the redesign, comes first** (owner, 2026-10-05; ADR-024): **Overprint** by day and
-**Black Stock** by night, from the gallery's comps, which are the contract ("exactly like the
-preview"). It lands on `main` one PR at a time. **1. Foundation: done** (both palettes,
-Bricolage Grotesque, grain, riso inks for calendar colours, the comps' SVG icons, pills,
-sheets, the tab bar). **2. Day, 3 days and Week: done** (poster numeral, which is also the way
-to today; view pills replace the View menu and the back-up ladder; halftone events that
-overprint when they clash; 43dp hours; the FAB on the day views and Agenda; swipe paging, arrow
-keys on the web, the numeral adjustable for screen readers; a layers sheet with overlays, month
-density and done tasks). Month, Agenda and Year have a masthead with Search, layers and the
-arrows on a row above the name (owner's choices, 2026-10-06). **3. Month: done** (dots,
-the task square, overlay bars, today ringed, the selected day solid and its list under the grid;
-a first press selects a day, a second opens it; the agenda shares the list's rows, with clashes
-and overlay summaries on the day head). **4. The editor: done** (Cancel and Save bar, the title
-typed as a heading, calendar line, the ruled time block with large riso-blue times, the four tiles,
-task rows, tags as stamps, Delete at the foot; every behaviour kept). **5. Tasks: done** (masthead
-with the open count, heavy day heads, overdue in red, event tasks with their event's ink; every
-tab's page frame now has the masthead). **6. The rest: done** (choice lists as hairline sets,
-overlay chips as pills, Search and the Schedule and Settings heads in the Tasks style; pink kept
-to today and now). **The finish review's fixes: done** (the editor's foot and title, week titles, the month's list ordered by time with an event's tasks as its count, the grain re-sampled, task rows, the year's ring and one pink month, Settings' single rule). **7. `DESIGN.md`: done**, rewritten from the build; the colour picker's swatches now print in their ink. The New button reads just `New` (owner, 2026-10-06: no example sentence). **The owner's list after using it (2026-10-07), one PR each:** **#529 done** (the numeral's line box, which cut its tops on native; a solid near-black night stock with no grain; a rule between days on 3 days and Week; events as one calm flat tint, no halftone; month dots keep their ink on past days). **#531 done** (owner's option 1: a task due at a time sits on the grid at that time, the square alone where it lands on an event; date-only tasks get one line a day in the band, with `+N` and `Less`). **#533 done** (Text Size: the board's day names, dates and hour readings stop at 1.4×, the now pill and the year's dates at 1.2×, and their boxes grow by the same capped scale, so no date is cut to `1…`; events and tasks still scale in full; needs a 200% Text Size check on the device pass). **#535 done** (the Tasks tab's Done head ends in `Clear`; a sheet naming the count deletes every done task through the store, so the deletes sync). **#538 done** (the Schedule tab is five steps, When, Sessions, Rooms, Rules and Check, under a step rule whose bars are tabs. Back and Next sit in the footer. A failed check opens the first step with something to fix, and Check recaps the job over People). **Task groups (#537): built** (2026-10-08; ADR-028, `0020`; `DESIGN.md` Tasks). Owner's choices through `shape`: the groups come first on the Tasks tab, above the date groups; a group is made from the task sheet's Group row; `Edit` on its head renames or deletes it, and a delete keeps its tasks. The device schema has `task_group` and `task.group_id`, and a phone with no account keeps groups on the device. `0020` is live, so groups sync; #537's end-to-end check (make, fill, rename and delete a group on a signed-in phone) passed on both phones. **The device pass ran 2026-10-10** (iOS 21, Android `656bf8ea`; results on #507). Most of it passed on both phones. **#507 closes once these are fixed and seen on the next builds:** **#585 done, unseen on a phone** (measured from the font files: Year's dates capped at 1.15× in a rule as wide as the figures; the numeral's last figure was cut on its right by the −5 tracking, not its top; pills at 7dp a side fit 390dp; the Password row's sentence yields to its button. Android's 200% is unchecked, and the iPhone's tab labels at 200% failed with no detail, so they were left as they are), **#586 done, unseen on a phone** (seen at 200% Text Size: the masthead measured its name inside its room, so the name never measured wider than the room, never shrank on native, and iOS split the word. It is now measured off-screen where nothing constrains it; past 0.55 it wraps between words, and a word too wide even there is set smaller until it is whole) and **#588 done, Android seen on the emulator** (Android clipped the title's tracked placeholder to `U`; it is set untracked now, while typed text keeps the tracking. The day is at 20dp in the heavy cut, the calendar line at 15/700 in key ink, and Cancel is the outlined `quiet` pill: owner's choices). **#601 done, unseen on a build** (Android's own `EditText` underline: React Native 0.86 keeps the theme's drawable under its border, and `underlineColorAndroid` no longer reaches it, so a config plugin sets the theme's `editTextBackground` to transparent. Check every field's height on the next Android build). **Bugs:** **#587 done** (not the wheel: Year's arrows had moved the board back a year, the day views never said which year, and New made the event there; the poster's meta now names the year outside this one) and **#590 done** (owner's choice: turning Due on sets today and opens no wheel, so the Time switch is in view; #531's timed check is still unrun). **Owner's changes after using it:** **#589 done, Android seen on the emulator** (owner's choices: the day views' controls and the arrows on a row above the numeral, as on the month; a `‹ Week` / `‹ Month` / `‹ Year` way up at its start, and Android's Back climbs the same ladder; ADR-024 amended), **#591 done, Android seen on the emulator** (owner's choices: `+ Group` on the Tasks tab opens a New group sheet; the Group list's field has a `Make` button, and Save makes a name still in the field, which it used to lose), **#592 done** (Settings is popped to its root when its tab is left; pressing the tab inside it pops it already), **#593 done** (owner: pressing the feed link opens the share sheet, and it is shared as text, so iOS never hands it to Apple Calendar), #594 (web), **#595 done, unseen on a phone** (owner picked Two drums: the K in key ink over a pink K off register; a night icon on the iPhone, a themed one on Android, and a splash through `expo-splash-screen`, new to this build). The owner is away:
-open choices take the recommended option and are listed on #507. Comps and their HTML are in
-`.impeccable/mocks/overprint/` (gitignored: also in the
-gallery). Colours nudged for AA are listed in ADR-024.
-
-**The first two wait on Dev B** (#457, #456). **#470 is built** (2026-10-04, through Impeccable;
-`DESIGN.md` "Overlays"): a subscribed feed is an overlay, drawn as rods in its own lane on the
-week and day, one summary line per day in month and agenda, shown or hidden from a row of chips
-on the board, and left out of the editor's clashes and the year. Asked on #470: Dev B to agree an
-overlay is an `ics` calendar (no contract), Dev B and Dev C to keep overlays out of D-4, D-5 and
-shared free/busy. **The emulator check passed** (2026-10-04, on the owner's synced account):
-lanes on the week and day, chips hide and show, one line per day in month and agenda, left out
-of the year. **The iPhone passed too** (2026-10-10, build 21), with both of the earlier nits
-gone; **#470 is closed**. Every subscribed feed is an overlay (Settings → Calendar → Subscribe).
-A test feed is a secret gist (`tux1235/8b1c9019…`, `gimnazija.ics`; its lessons repeat weekly from
-Sep 7). Done 2026-10-04: **#491**, tab labels and `MIN_TARGET`, and **#497**, an event's tasks
-marked on a one-line block (found on the iPhone: a 30-minute event at a larger text size drew
-them nowhere; `DESIGN.md` Tasks). #497 passed on build 21. #491's labels at 200% on the
-iPhone failed with no detail noted. #585 left them as they are: note what's cut on the next pass. **#544 done** (owner, 2026-10-07:
-yes, tasks only): a read-only event's record carries its tasks, kept when it closes. The empty
-Tasks tab is unseen on a device.
-
-1. **#468, the account-free availability grid** (D-2, the exit's first half: under 60 s on a
-   phone, timed). **Built against #457's proposed contract** (shaped through Impeccable;
-   `AvailabilityGrid`, `app/availability/[token].tsx`, `src/availability-link.ts`, the web
-   image `apps/mobile/Dockerfile`), and **live on the `web` service**. **#457 is merged on
-   exactly the proposed shape**, so `availability-link.ts` needs no change. **Smoke run passed
-   live** (2026-10-06, Fast 3G + 4× CPU: grid usable 7.9 s, sent 10.7 s, reopened to edit, one
-   response at the owner). **The timed three-person test passed and #468 is closed**
-   (2026-10-16: 41, 20 and 30 s, all three answers matching; the phone and throttle weren't
-   recorded; results on #468). The long link name it found clipping the title now wraps (the masthead
-   wraps past its smallest size, 2026-10-07). Then **#469**,
-   collecting responses in the Schedule tab: `GET …/availability-responses` and, from Kairos
-   users who share instead (#458, merged), `GET …/free-busy`'s intervals; offering a signed-in
-   user "share my calendar instead" is **#525** (done 2026-10-09). #383 (preferred times) follows from the same
-   responses, and **#489 is built** (optional people and who can't come: a second paste per session,
-   `Assignment.absent` on the result; no objective picker, per ADR-027 §4). **#489 is done** (2026-10-10): optional people are on the roster, so their link answers feed `busy` like anyone's, and a test proves it for a session with nobody required.
-   **#469's platform side is live** (ADR-029, `0021`, signed by all three 2026-10-08):
-   `POST /v1/schedule-jobs?solve=false` saves a `draft`, `PATCH /v1/schedule-jobs/{id}` edits
-   it, `POST …/{id}/solve` solves it again in place (`409` while queued or running), and a job
-   carries `revision`. **The Schedule tab's side of #469 is built** (2026-10-09, shaped
-   through Impeccable with the owner; `DESIGN.md` Scheduling). People asks for availability with
-   one link for the whole job. The first link saves the job as a draft, and later edits are saved
-   to it. The tab opens on that saved job, with New job on When. Each person's row says whether
-   they have answered. An answer that names nobody in the job goes under Answers to match, where
-   the coordinator picks whose it is. Check and Make the schedule send everyone's busy time.
-   Making a saved job again solves it in place, and a live feed keeps serving until the next
-   publish. **#469's manual check passed and #469 is closed** (2026-10-10, iPhone: a 3-person
-   job, one person busy all Monday from a private window, nothing on Monday for them; re-solved
-   in place). The owner noted that the saved job reopens on Sessions, not When (asked below). **#383 is done** (2026-10-10, shaped with the owner; live check passed 2026-10-11 on the Android dev build, findings #624 and #625): the link page's `Busy` · `Rather not` switch marks a hatched third state and sends it as #571's `avoid` (live once the owner applies `0022` and redeploys the API); each person's rather-not times go into the request as `preferences` with score −1; Rules offers _Respect people's preferred times_ and says whose times it weighs. **#525 is done** (closed 2026-10-09, live check passed on the `web` service; `DESIGN.md` the link page). A quiet `Use Kairos?` line above the grid signs a visitor in on the link page itself, by a mailed code or by Google, shares on one confirm, and offers Stop sharing on return. It uses the Supabase client, not `AuthProvider`, which lands on Settings (`src/availability-sign-in.ts`).
-2. **#365, publishing: done** (closed 2026-10-05; `DESIGN.md` "Publishing"). The live check
-   passed end to end on Railway: Google moved the republished sessions without duplicates, and
-   the withdrawn link answers 404. **#503 is merged** (Dev B): `GET /v1/published-schedules`
-   lists the live feeds, each with its `name`. **The Published list is built** (#542): every
-   live feed with Copy, Share and Withdraw, opened from the Schedule tab's masthead.
-3. **#471, free time and the radar: built** (2026-10-08; `DESIGN.md` the board, RadarSheet,
-   Find a time). Owner's choices, all through `shape`: the settings live **on the device**
-   (Settings, Calendar, Free time: travel 30 min by default, buffer and rest off; no migration),
-   working hours apply **every day**, and the fixes are **only what works now** (Move opens the
-   editor on Find a time, Shorten opens it with the end moved; an invited or read-only event gets
-   a note instead). A layers-sheet switch screens what isn't free; the header's radar counts
-   problems 60 days ahead. **#548, its notifications: built** (2026-10-09; owner: a background
-   task, not only at the next open). A new problem is told once, a gone one is taken back, and
-   the list of what has been told is kept on the device. A device's first scan only writes that
-   list down. Pressing a notification opens the radar. The OS runs the scan about every 15
-   minutes at best on Android, and when iOS decides; each run syncs for up to 20 s first.
-   **On the device pass (2026-10-10):** a background clash was told once on both phones, and the
-   tap opened the radar. Withdrawal was seen on the iPhone, and on Android on 2026-10-11 (the
-   board's scan; a second scan sent nothing). **The closed-app path had never run** (found
-   2026-10-11 on the emulator): a launch with no screen never loads `app/`, so the task wasn't
-   defined and each run hung until Android stopped it; and a run scanned the moment the socket
-   opened, before the sync. Both fixed (the task is defined in the bundle's entry, `index.ts`;
-   a run waits for a sync finished since it connected). With the app closed, a clash added on
-   the iPhone was then told on Android (`Radar A overlaps Radar B`), and deleting one on the
-   iPhone was taken back by WorkManager's own next run. **#548 is closed** (2026-10-14): pass 3
-   passed the radar on the board on both phones and a clash told with the iPhone closed. **The
-   emulator check passed** (2026-10-08, on the owner's account, test events deleted after):
-   the trip shortened the gap, and one alert named the clash six weeks out with its fixes. It
-   found all-day events taking whole days (fixed), the editor's Cancel and Save under a tall
-   status bar (#551, fixed: a tall sheet now stops short of it) and a sentence not read again in the next new event (#552, fixed). **#561 fixed** (owner, 2026-10-09): on iOS the editor drew no day (a slim reading's `flexBasis: 'auto'` over `flex: 1` is a zero basis on native); it is drawn now, with a chevron, as it opens the date wheel. Check it on the next builds. **#563 fixed** (owner, web): the day views carry the pager's arrows where the pointer is a mouse and the window is 600 wide or more, and Month's controls sit beside its name where they fit. **#565, #567 done** (owner): Day and 3 days open on today from a board that shows it. #549 asks Dev C about core's travel
-   rule across days.
-4. **The device pass is done** (see #507 above). **Every finding from the pass is fixed** (#585–#593, #595, #601; 2026-10-10). **The remaining P5 client features are built too** (#489, #581, #583, #383, #580; 2026-10-10). **iOS 23 and Android `778f8db4` carry all of them** (2026-10-11, see Builds). **The Android half of the device pass ran** (2026-10-11, the emulator over adb, `main` at 13fe0b1, 100/125/200%; results on #507): #585–#592, #531, #624–#631 and #548's withdrawal passed, and its five findings are **fixed and seen on the emulator** (2026-10-11, through Impeccable, recommended options taken and recorded on each issue): **#646** (React Native caps only an Android font's size; a capped Text now sets its line and tracking at the cap too, its size under the whole pixel), **#647** (200%: tab labels capped the same way, the way up keeps its chevron alone, the meta wraps after a `·`, the editor's day and Account's sentence keep their line and put the control under them, sheet footers wrap), **#648** (Account says `Signed in as …` only after signing in), **#649** (New group keeps a typed name until it makes it) and **#650** (week titles clipped a word at a time, an empty group's delete says only that it went, a notice keeps an address whole and puts its action under it at 200%). iOS 23 has them, unchecked. **Next, in order:** **the pass 3 findings** (**the device pass ran 2026-10-13** on iOS 23 and Android `778f8db4`; checklist <https://claude.ai/artifact/GJRcUzsKJkGm6mP4HGKDzL>, all 36 marks read back). Passed: every iPhone Text Size check (#585–#629; `Tasks`' last letter clipped, **#673 done, unseen on a phone**: the masthead name's −3 tracking ended its print inside the `s`, and iOS draws nothing outside a frame, so its room is padded by the tracking and its margin takes it out again, as #585 did for the numeral), the Android fields, 200% and Schedule tab, the pop-ups, Agenda, overlays (#654, #655, #657), the radar on both phones (a clash told with the iPhone closed), `.ics` on the iPhone and `webcal:` on Android. **Filed:** **#670 done, unseen on two phones** (a second device signing in signs the first out; **blocks #655's two-phone check**. Sign out used supabase-js's default `global` scope, which ends every session of the account; it ends this device's only now. If neither phone was signed out during the pass, the cause is elsewhere: Supabase's single-session setting is the next suspect), **#671 done, seen on the web** (owner: no overlay on, still a gap; it was the 6.5dp a block left at its column's trailing edge, now 1.5dp as at the leading edge, and an overlay's lane still takes the edge when one has a lesson in view), **#672 done, unseen on a phone** (the day's count leaves out timed tasks; owner's change to #631. Shaped with the owner 2026-10-14: every task due that day is counted and opens the band, a timed one stays on the grid too, and the day's sheet lists it with its time), **#673**, **#674 done, unseen on a phone** (a long title in the editor wraps onto up to four lines on a phone, Return ends it; the web keeps one line). **#693 done, unseen on a phone** (build 24 opened a long title as a strip from its middle on the iPhone: `flex: 1`'s zero basis held the wrapped field at its 28dp floor; it is sized by its text now; check on the next iOS build). **#694 done, seen on the web** (owner, 2026-10-15, through Impeccable: the editor's `Add a task` opens a `New task` pop-up, a field and Add, which closes on Add; check on both phones that the card clears the keyboard), **#697 done, seen on the web** (owner, 2026-10-15: Notes open on a pop-up like the tasks; the tile shows up to three lines and Done, a tap outside or Back keep what was typed; not in build 24), **#675 passed on pass 4** (with build 24's blur the Android card looks finished; to close), **#676** (Android Export can't save to Files; `phase:P8+`). **From #457's checks (2026-10-14):** **#687 done** (a last day before the first is now a problem on When, `The last day can’t be before the first.`; Check, the link and Make the schedule wait for it. JS only) and **#688 done, unseen on a phone** (a job now has a name, `Job name` first on When, kept on the device with the saved job; the link's name and the published calendar's start from it. No contract change: the server never has it. Shaped through Impeccable with the recommended options, recorded on #688. JS only). **#683 done, seen on the web** (owner, 2026-10-14, through Impeccable): a `Working hours` switch in Settings → Calendar, on the device like the hours. Off drops only free time's limits (no `Outside hours`, Find a time uses the whole day); the start hour still places New, the scroll and all-day alerts, and the hours are kept. **#656's** real timetable marks lessons by a counter, so nothing folds (comment on #656). **Device pass 4 ran 2026-10-15** (iOS 24 and Android `f3971c72`; checklist <https://claude.ai/artifact/XfjJRGFMB6zBUrE7yAj8Jn>, 19 of 20 marked, results on #507). Passed: #670, the icons with dark and themed icons set (#595), #657's real blur on both phones, #675, #683, #672, #666 on the iPhone, #671, #654, #655's two-phone check and Subscribe, #688, and **Android's push (#581/#460)**. **Filed, next in order:** **#699 done, seen in tests** (When marked a last day before the first only after Check; it is said there as soon as the dates cross, and goes when they don't. The rest of what can't be sent still waits for Check. JS only), **#700 done, seen on the web** (`Tasks` still touched `N open` at every size: #673's margin took the name's 3dp trail back out, so the `s` reached into the gap. The room keeps the trail now and the name is fitted with it; the figure stands at least 10dp clear of the ink (12dp on the web), through Impeccable; check on the iPhone at 100%, 125% and the far end), **#701 done, unseen on a phone** (a wheel closed while it coasts or within its 140ms settle lost the change: unmount cleared the pending commit. It now takes the row in the band as it closes; check with a hard flick and a quick tap outside, and Back on Android) and **#702 done, seen on the web** (owner: "a bit to the left or right". A day after the first has a 1dp rule down its leading edge, and blocks were set 1.5dp in from the column's edge under it: 0.5dp of paper after the rule, 1.5dp before the next. They are set in from the rule now, 1.5dp either side, measured on the web; the band's chips the same). Ideas, `phase:P8+`: #703 (an empty board through the first sync, about a minute for 1000 events on Android) and #704 (working hours follow the account; needs Dev B). **Not yet seen:** #693, #694 and #697 (after build 24), and #656 on a timetable without lesson numbers. #507 closes once #699–#702 are fixed and seen on the next builds. #468's timed three-person test **passed 2026-10-16**, so both halves of P5's exit are met. iOS's pushes need EAS's APNs key. #594: its web sync is P8+ (owner), and its Google sign-in waits on the owner adding the Supabase redirect URL. Feature ideas: #596 (P8+) and #609 (a tutorial per tab, P6's onboarding). **The owner's list of 2026-10-11 (#626–#633) is done**, built while the owner was away, with the recommended option taken and recorded on each issue except #631, which the owner chose:
-
-   - **#626:** the view pills' words stop growing when the six fill the row, down to 0.85×, so they fit without a scroll.
-   - **#627:** `New group` and the round `+` as one level pair, above the name when it crowds it.
-   - **#628:** Agenda's time column sized to `All-day` and Text Size.
-   - **#629:** a `note` role at 13 for sentences on Settings, Schedule and the sheets. A shrunk masthead name keeps its display cut, where it had come out cut (`Schedule jo`).
-   - **#630:** Copy link beside the link's Share.
-   - **#632:** the web's `1..` numeral, and the web's `BackHandler` error.
-   - **#633:** Kairos offered for `.ics` files on both phones and for `webcal:` on Android. This is native config, so it needs the next builds.
-   - **#631** (owner's pick, A): date-only tasks are one count a day in the band (`1 task`, `3 tasks`; the number alone in a week's narrow column), and pressing it opens the day's tasks to tick, open or add to.
-
-   #626–#631 passed on the Android dev build (2026-10-11). Check them on iOS 23, with #632 on the web and #633 on both. #624 and #625 from #383's check are fixed and passed on Android: Check reads answers again on returning to the app and on a pull, and counts them while the job has an error. **#639 done** (owner's sign-off across the seam): the solver's wall-clock tests carry a `benchmark` mark, which the PR gate leaves out and CI's weekly `benchmark` job runs (`pnpm --filter @kairos/solver bench`, NFR-4's 10 s and 60 s); the solver's suite runs on its own after the vitest suites; the magnitudes test recounts every rank found, not at least two.
-
-   **The owner's list of 2026-10-12, ahead of the next device pass, one PR each:** **#654 done, seen on the web** (Agenda opens on today on the month that holds it, the days before a scroll up; another month opens at its 1st). **#655 done, `0026` live (2026-10-12)** (ADR-033, owner waived sign-off: `calendar.overlay`, every feed backfilled on, shared free/busy leaves overlays out; the client's Overlay switch on a calendar's edit sheet, on Subscribe by default, and Import's **New overlay calendar** row). Then: switch a calendar on one phone and watch the other follow. **#656 built** (ADR-032, FR-10 amended: a file import folds obvious weekly and monthly runs into one series; at least 3, every field the same, exactly 7 days or a month apart on the wall clock, a missed week ends a run; built in `services/integrations` and the import route across the seam, owner's choice; the API redeployed with #660's merge, 2026-10-12; left: an import of a real student timetable). **#657 done, seen on the web** (through Impeccable, owner's choices: the wheels, the Repeat, Alerts, Calendar, Colour and Tags lists and the This event / All events question pop up as an opaque grained card over the sheet blurred by `expo-blur`; a tap outside keeps a wheel's change and saves nothing from the question; ADR-024 amended, `DESIGN.md`'s plane rule rewritten). `expo-blur` is a native module: the current builds don't have it and fall back to the dimmed scrim, so the real blur needs the next builds. **#666 fixed** (owner, 2026-10-13: the board and Tasks kept yesterday as today until a restart): both read today off `useMinuteTick`, which also ticks when the app returns to the foreground; a board that was showing today and no longer holds it (Day, the week's last day) moves on, one paged elsewhere stays. JS only: iOS 23 doesn't have it, Android has it through Metro. Check it by leaving the app across midnight.
-   #365 on a phone passed except #593. **Unchecked:** Android at 200% Text Size, the Schedule
-   tab on Android.
+1. **#722, the accessibility audit** (NFR-6, a third of the exit). It needs no other stream:
+   web first (axe, keyboard, a screen reader), then VoiceOver and TalkBack, 200% type, and no
+   meaning by colour alone. One issue per failure.
+2. **#507's sightings on the next builds**: #693, #694, #697 and #699–#702, then close #507.
+   Batch them with P6's first native work (#718 widgets, #721 the share sheet).
+3. **#717, the paywall**, once #711 is agreed. Then #718–#721 (FR-11) and #609 (onboarding).
+   #594: its Google sign-in waits on the owner's redirect URL; its web sync is P8+.
 
 **Platform (Dev B)**
 
-1. **#457, availability links, and #458, sharing free/busy: merged and live** (ADR-025,
-   ADR-026; `0018`, `0019` applied 2026-10-06). **Their manual checks on Railway passed**
-   (owner, 2026-10-14; results on each issue and in
-   <https://claude.ai/artifact/5pv3yZZfbawt7U9joFg1TE>): a changed answer stays one answer, an
-   expired link answers 410 and the sweep deletes its answers, and a sharer shows as busy with
-   no title, place or calendar name, is scheduled around and is gone after Stop sharing. Responses are read by the owner;
-   turning them into `Participant.busy` is core's `aggregateAvailability`, called by #469.
-2. **#537's `task_group` is live** (`0020`, ADR-028, applied by the owner 2026-10-08; the
-   client shipped in #556). **#469's draft, re-solvable jobs are live** (`0021`, ADR-029,
-   applied 2026-10-09). **#571, avoid-times on an answer: built** (`0022`, signed by all three
-   2026-10-09): `AvailabilityAnswer.avoid` and `AvailabilityResponse.avoid`, checked with
-   `decodeSlotBitmap` like `slots`. **Live** (`0022` applied 2026-10-10).
-3. **#459, invitation emails: built** (`0023`, ADR-030: Resend, plain text, a suppression list
-   across coordinators, 100 a day per coordinator). `POST`/`GET /v1/groups/{id}/invitations`,
-   `POST /v1/email/unsubscribe/{token}` (one-click) and Resend's webhook at
-   `/v1/webhooks/email`. `0023` is applied. **The sending domain is `justkairos.com`** (the
-   owner's, DNS at Squarespace, mail on Google Workspace). **Resend says Verified**
-   (2026-10-11): `resend._domainkey` TXT, SPF as CNAMEs `send` → `send.forge.rmta.net` and
-   `rsend` → `rsend-euw1.forge.rmta.net` (Resend's newer scheme; the old `send` MX and TXT are
-   gone), region `eu-west-1`, `_dmarc` `p=none`. The webhook is
-   `https://api.justkairos.com/v1/webhooks/email` (`email.delivered`, `.bounced`, `.complained`)
-   and checks signatures (secret set). `KAIROS_EMAIL_FROM` is `Kairos <invite@justkairos.com>`,
-   which should be a Workspace alias so replies land. **#459's and #580's live check passed** (owner, 2026-10-11: link and feed emails Sent then Delivered, an unsubscribed address `suppressed` on the next send). **#580 is built** (Dev A, 2026-10-10, shaped with the owner):
-   `Email a group` on the link (Check) and on a live feed, a group chosen or made from pasted lines
-   or a CSV, ticks, and each email's outcome on its person's row; the `web` service serves
-   `/unsubscribe/{token}`, which confirms before it calls the API. **#460, telling
-   subscribers about version n+1: built** (`0024`, ADR-031). A subscriber is an address the
-   feed was emailed to (email) or a Kairos user whose calendar subscribes to it (Expo push); a
-   30 s sweep in the API claims each new version once and records every email and push
-   (`GET /v1/schedule-jobs/{id}/notifications`). `PUT`/`DELETE /v1/me/push-tokens`. Live
-   (`0024` applied 2026-10-10). **#581 is built** (Dev A, 2026-10-10): signed in with notifications allowed, the phone registers its Expo push token, removes it on sign-out, and a pressed `published_schedule` push opens the Calendar tab. **Android's Firebase is set up** (owner, 2026-10-14): project `kairos-a7107`, `google-services.json` committed as `android.googleServicesFile`, the FCM V1 key in EAS credentials. Native config: Android pushes work from build 24; older builds register nothing. iOS has `aps-environment`; EAS needs an APNs key (`eas credentials`). **#486, replying
-   to an invitation: built** (`0025`, no `openapi.yaml` change). The device writes the user's
-   own `participant` row (`rsvp_status`, and `proposed_*_utc` for a new time); the sync sends
-   it as their reply: Google, as their attendee `responseStatus` (sendUpdates=all); Outlook,
-   through accept/tentativelyAccept/decline, with a new time on Maybe or Decline only. Google's
-   API has no counter-proposal and iCloud replies aren't sent yet: both are written to
-   `participant.reply_error`, as is any refusal (NFR-9). Live (`0025` applied 2026-10-10). **#583 is built** (Dev A, 2026-10-10, shaped with the owner; live check passed 2026-10-11 on the Android dev build, Google): a Your reply strip
-   under When (Accept · Maybe · Decline, sent when pressed), Propose a new time from the free
-   times on Outlook only, `reply_error` as the sheet's notice, and the radar's Decline and Propose
-   fixes. Replies go to the whole series. Dev B agreed
-   #466's split and signed #463's `1.3.0` (2026-10-06).
+1. **#711, `subscription` and entitlements** (a migration and `openapi.yaml`, all three sign). It
+   decides how D-4 and D-5, which run on the device, are gated (an ADR, amending §9.4).
+2. **#713 RevenueCat and #714 Stripe**, once the owner's accounts exist. Then #712, the limits.
+3. **#715, the organisation console** (its pages are Dev A's) and **#716, the funnel** (§9.4:
+   measurable before launch).
 
 **Scheduling (Dev C)**
 
-1. **#466, conflict radar: core's part is done.** Detectors merged (#481); the scan layer now
-   with them — `scanRadar` runs all three over one look-ahead window and gives every alert a
-   **stable id**, `diffRadarAlerts` says what is new and what has gone, so a background scan
-   notifies once per problem rather than once per run. All three agreed the split
-   (Dev A 2026-10-04, Dev B 2026-10-06): **clashes and travel on the device**, over the local
-   database (shown since #471; notifications #548), **invalidated sessions on the server** with #460's push
-   (Dev B's). Both sides call the same two functions with different parts of `RadarScanInput`.
-   An invitee's resolutions still wait on #486. #444's fixture is reviewed (comment on #444).
-2. **#463, `max_attendance`: built** (ADR-027, `solver.schema.json` `1.3.0`). An invitee is left
-   out only when no schedule has everybody — phase one assumes full attendance, and the absence
-   count outweighs every declared soft rule. `/validate` refuses an unknown invitee and anyone
-   both required and optional. Limits in ADR-027: a room must seat everyone invited, and soft
-   rules read required sessions only. The Schedule tab sends `optional_participants` and
-   reads `absent` since Dev A's #489.
-3. **Waiting on others:** confirm #464's reading of "recovery needs" (a rest after N minutes
-   of continuous busy time). **#549:** `placeChanges` carries the last place across days,
-   though `free-time.ts`'s header says a day's first event has no trip; header or code? Merged this phase: #462 (#457 can validate a bitmap with
-   `decodeSlotBitmap`; Dev A's grid should offer slots by core's `isSlotOffered`), #464 (true
-   free time; working hours in the DB's shape, travel a fixed buffer) and #465 (task slots;
-   an estimate-less task takes 30 minutes).
+1. **#725, the NL parser's golden file** (core, test first). #720 and #721 build on it.
+2. **#723, NFR-4 on Railway**, with #603 and #511 (the flaky timing tests) and the first feasible
+   answer's own time.
+3. **#724, the priority queue**, after #711, agreed with Dev B (the queue is in `services/api`).
+   **#549** still asks whether core's travel rule should carry a place across days.
 
-**Known limits and follow-ups, kept until they're acted on:**
+**Known limits, kept until they're acted on:**
 
-- **The signed-in web app doesn't sync** (`calendar-events.web.ts`, on purpose since ADR-021).
-  The owner noticed on 2026-10-10. Which phase takes it is open on #594, and so is its Google
-  sign-in, which needs `/auth/callback` on Supabase's redirect list (owner).
-- **Asked of the owner after the pass:** what a published feed's link should do on the iPhone
-  (#593). And is a saved job reopening on Sessions rather than When wanted?
-- **Free time and the radar (#471)** count every timed event as busy and no all-day one:
-  `StoredEvent` has no `busy_status`. Their settings are per device.
-- **Tasks (ADR-022):** shortening or moving a whole series doesn't release the tasks linked to
-  its occurrences, because SQL can't expand an RRULE. The client shows such a task as
-  standalone, due at `occurrence_start_utc`. A linked task created offline is refused on upload
-  if its event was deleted in the meantime.
-- Not built from #360, until something needs them: `schedule_job.group_id`, editing or
-  removing a member or room, filling a job from a group. The first feasible answer's own time
-  (NFR-4's 10 s) isn't visible through the API, only the total.
-- Solver, known and not filed: `/validate` says _Feasible_ when no room can seat a session (the
-  job then comes back `infeasible`); a `room_too_small` code is a contract change plus Dev A's
-  sentence. `min_gap_between_sessions` ignores `applies_to`. The CI benchmark allows one retry
-  for shared-runner variance; `SCHOOL_STREAM_COUNT = 2` must be revisited if the fixture's
-  shape changes.
-
-- **#486's replies go for a whole series only**: replying to one occurrence of a recurring
-  invitation is not built. A reply pulled back before it was sent (the organiser changed the
-  event in the same moment) is overwritten by the provider's copy.
-- **COUNTER works live; its client UI is not built** (#357). Before building accept/decline:
-  Graph has no "decline proposal" call, so check live whether a Kairos edit clears
-  `proposedNewTime` at Outlook (title only = decline, move to the proposed time = accept).
-  `participant.proposed_start_utc`/`proposed_end_utc` replicate for the UI to use.
-- **#161:** removing every invitee within ~30 s of inviting them (before the pull brings
-  Google's organiser row) is undone. **#250:** two calendars with one name inside one Google
-  account look alike; Google draws them alike too.
-- **#352** (an `.ics` import's events appearing only after a force-quit, build 16) is closed for
-  now, not fixed: reopen if it recurs and run the check on the issue first.
-- `most_valuable_relaxation` names the rule costing most in all; the app names the single
-  costliest violation. Either is defensible; Dev A's call.
-- Brand marks stay words (Apple, Google and Microsoft licences): mirrored calendars end with
-  `(Google)`, `(Outlook)` or `(Apple)`.
-- A `calendar` row carries `account_connection_id` and no address, and `account_connection` is
-  in no sync stream, so naming a calendar's account needs `/v1/connections` (#250).
+- **The signed-in web app doesn't sync** (`calendar-events.web.ts`, ADR-021; #594, P8+).
+- **Free time and the radar** count every timed event as busy and no all-day one (`StoredEvent`
+  has no `busy_status`); their settings are per device. Working hours too (#704, P8+).
+- **Tasks (ADR-022):** moving or shortening a whole series doesn't release the tasks on its
+  occurrences. A linked task made offline is refused if its event was deleted meanwhile.
+- **#486's replies go to a whole series only.** iCloud replies and Google counter-proposals are
+  written to `participant.reply_error`. COUNTER's accept/decline UI isn't built (#357).
+- Not built from #360: `schedule_job.group_id`, editing or removing a member or room, filling a
+  job from a group.
+- Solver: `/validate` says _Feasible_ when no room seats a session (the job comes back
+  `infeasible`). `min_gap_between_sessions` ignores `applies_to`.
+- #161: removing every invitee within ~30 s of inviting them is undone. #250: two same-named
+  calendars in one Google account look alike. #352 is closed, not fixed: reopen if it recurs.
+- Brand marks stay words: mirrored calendars end with `(Google)`, `(Outlook)` or `(Apple)`. A
+  `calendar` row has no address; naming its account needs `/v1/connections` (#250).
+- Asked of the owner: is a saved job reopening on Sessions rather than When wanted?
 
 **Design notes worth knowing before touching the sync code:**
 
-- A push never writes back what the same sync's pull just wrote (`pulledIds`). Without that,
-  every provider-side change was patched straight back and came back as a new change.
-- Graph has no incremental feed for series masters, so each Outlook sync lists the calendar
-  and diffs by `@odata.etag`. Its cancelled occurrences are found by expanding the RRULE with
-  `packages/core`, inside a 90-day-back / 400-day-ahead window.
-- The server fetches user-chosen URLs only for ICS feeds, behind an SSRF guard (debt below);
-  CalDAV is iCloud-only for the same reason.
-- CalDAV credentials live in `account_connection.tokens` as `ProviderTokens` (password in
-  `accessToken`, see that type's comment); the username is `account_email`.
+- A push never writes back what the same sync's pull just wrote (`pulledIds`).
+- Graph has no incremental feed for series masters: each Outlook sync lists and diffs by
+  `@odata.etag`, and finds cancelled occurrences by expanding the RRULE with `packages/core`
+  (90 days back, 400 ahead).
+- The server fetches user-chosen URLs only for ICS feeds, behind an SSRF guard; CalDAV is
+  iCloud-only for the same reason. CalDAV credentials are `ProviderTokens` (password in
+  `accessToken`); the username is `account_email`.
 
 ---
 
 ## Open decisions needing all three
 
+- **⚠️ How D-4 and D-5 are gated** (#711): §9.4 says never in client code alone, and both run on
+  the device.
 - **⚠️ Enforce the frozen-surface rule or drop it.** Merges have skipped the all-three check
-  (`0002`, #17, #63, #70; **#446 merged without Dev B's sign-off**, owner's call, recorded on PR
-  #450). Two fixes, both undone: **branch protection** on `packages/contracts` and
-  `packages/db/migrations` (needs a paid GitHub plan for a private repo), and **recording every
-  sign-off on the PR itself**, as #57 and #380 did.
-- **⚠️ The typeface for _Tension_.** The build falls through to the platform sans — three faces
-  where `PRODUCT.md` commits to one design language. Self-hosting is a licensing commitment for
-  the whole team. **The largest single thing between the client and its craft ceiling**, and the
-  one item the Impeccable finish review left at `fix`.
-- **⚠️ Ratify or reverse `.claude/settings.json` — Dev A decided it alone.** It declares the
-  `pbakaus/impeccable` marketplace and enables the plugin, so B and C are prompted to trust a
-  third-party plugin bringing 2 hooks and 4 agents into their sessions. No version pin is possible.
-- **Which phase takes FR-6's other three clauses**, and who owns them — a geocoder is a service,
-  and the daily push is Dev B's P5 notification service.
-- **Whether iOS applies for Apple's critical-alert entitlement.** Until somebody decides, **iOS has
-  no alarm at all**; the flag survives on events, only the control is gone.
-- **Reconcile the two working-hours models** — the DB's per-weekday arrays against `packages/ui`'s
-  single range — before `working_hours` returns to the `User` schema. Needs an issue. Core's
-  true free time (#464) reads the DB's shape, so it no longer waits on this.
-- **Ratify ADR-001, ADR-002 and ADR-004** (ADR-004 commits the team to one component tree);
-  ADR-002's amendment, the store/AsyncStorage split (#69), is proposed and not signed.
-- **Was SDK 57 chosen, or is it what the scaffold produced?** Either answer deserves an ADR.
-- Record the part-time effort
-  multiplier against the SSD's ~23 focused weeks; keep the hand-rolled `Intl` layer or adopt
+  (`0002`, #17, #63, #70, #446; `0026`'s was waived by the owner). Branch protection needs a paid
+  GitHub plan; the other fix is recording every sign-off on the PR itself.
+- **⚠️ Ratify or reverse `.claude/settings.json`** (Dev A alone): it enables the
+  `pbakaus/impeccable` plugin, so B and C are prompted to trust its hooks and agents.
+- **Which phase takes FR-6's other three clauses** (#42–#44), and who owns them.
+- **Whether iOS applies for Apple's critical-alert entitlement.** Until then iOS has no alarm.
+- **Reconcile the two working-hours models** (the DB's per-weekday arrays against the device's
+  single range) before `working_hours` returns to the `User` schema.
+- **Ratify ADR-001, ADR-002 and ADR-004**; ADR-002's amendment (#69) is proposed, not signed.
+- **Was SDK 57 chosen, or what the scaffold produced?** Either answer deserves an ADR. Record the
+  part-time effort multiplier against the SSD's ~23 weeks; keep the `Intl` layer or adopt
   Temporal / Luxon.
 
 ---
 
 ## Contract changes since last phase boundary
 
-**P5:** migration **`0015_task.sql`** (#455, ADR-022): the `task` table, its RLS and three
-triggers. Additive; signed by all three with the event link (relayed by the owner, 2026-10-03).
-No `openapi.yaml` change: tasks sync through PowerSync only. Migration **`0018_availability_link.sql`**
-and `openapi.yaml`'s `/v1/schedule-jobs/{id}/availability-links`, `.../availability-responses`
-and public `/v1/availability/{token}` routes (#457, ADR-025). `openapi.yaml`'s
-`PublishedSchedule.name` and `GET /v1/published-schedules` (#503). Migration
-**`0019_free_busy_share.sql`** and `/v1/availability/{token}/free-busy`,
-`/v1/schedule-jobs/{id}/free-busy` (#458, ADR-026). `solver.schema.json` **`1.3.0`**:
-`Session.optional_participants` and `Assignment.absent` (#463, ADR-027); no `openapi.yaml`
-change, since it `$ref`s `SolveRequest` and `Solution`. Additive; each signed by all three
-(relayed by the owner: #457, #458, #503 on 2026-10-06; #463 by Dev A on 2026-10-04 and Dev B on
-2026-10-06). Migration **`0020_task_group.sql`** (#537, ADR-028), additive, no `openapi.yaml`
-change. Migration **`0022_availability_avoid.sql`** and `openapi.yaml`'s optional `avoid` on
-`AvailabilityAnswer` and `AvailabilityResponse` (#571), signed by all three (relayed, 2026-10-09).
-Migration **`0025_participant_reply.sql`** (#486): `participant.updated_at` with its trigger,
-and `reply_error`. Signed by all three (relayed, 2026-10-10). Migration
-**`0024_publish_notification.sql`** and `openapi.yaml`'s `/v1/me/push-tokens` and
-`/v1/schedule-jobs/{id}/notifications` (#460, ADR-031), signed by all three (relayed,
-2026-10-10). Migration **`0023_email_invitation.sql`** and `openapi.yaml`'s `/v1/groups/{id}/invitations`,
-`/v1/email/unsubscribe/{token}` and `/v1/webhooks/email` (#459, ADR-030), signed by all three
-(relayed by the owner, 2026-10-10). Migration **`0021_schedule_job_draft.sql`** and `openapi.yaml` (#469, ADR-029):
-`?solve=false`, `PATCH /v1/schedule-jobs/{id}`, `POST …/{id}/solve`, the `draft` status and
-`ScheduleJob.revision` (always sent, listed as optional so the change stays additive). Signed by
-all three (relayed by the owner: #537 on
-2026-10-07, #469 on 2026-10-08). P4's were pruned at its close and live in git: `solver.schema.json` `1.1.0`
-(#361, per-type `params`) and `1.2.0` (#446, `max_per_week`, `participant_over_limit`);
-migrations `0013`–`0014` and `openapi.yaml`'s `/v1/schedule-jobs` and `/v1/groups` surfaces
-(#360). All additive; #446's sign-off was incomplete (Open decisions).
+**P6:** none yet. #711–#716 and #723 may each touch `packages/db/migrations`, `openapi.yaml` or
+`solver.schema.json`; all three sign each.
+
+P5's were pruned at its close and live in git: migrations `0015`–`0026` (tasks, feeds, links,
+shared free/busy, task groups, draft jobs, avoid-times, email, push notifications, replies,
+overlays), their `openapi.yaml` surfaces, and `solver.schema.json` `1.3.0` (#463). All additive;
+`0026`'s sign-off was waived by the owner (ADR-033).
 
 ---
 
