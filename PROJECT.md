@@ -86,9 +86,11 @@ Activity, intents, the share extension) all needs new builds: batch them.
 **Client (Dev A)**: every look through Impeccable, `shape` first (CLAUDE.md §5).
 
 1. **#722, the accessibility audit** (NFR-6, a third of the exit). **The web pass ran
-   2026-10-16** (axe, keyboard, reflow; results on #722): **12 failures, #727–#738**. **Fixed:**
-   #728. Fix the rest first; #732 (Black Stock contrast), #733 (400% reflow) and #735 go through Impeccable. Then a
-   person's NVDA pass, then VoiceOver and TalkBack with 200% type as a device-pass checklist.
+   2026-10-16** (axe, keyboard, reflow; results on #722): **12 failures, #727–#738, all fixed
+   the same day** (#740–#745, #747–#752; #732, #733 and #735 through Impeccable). axe now finds
+   no AA failure on the board in either stock. **Next:** a person's NVDA pass on the web (the
+   landmarks, headings and names #734 and #736–#738 added), then VoiceOver and TalkBack with 200%
+   type as a device-pass checklist, which also sees #732's faint past and #735's dot on a phone.
 2. **#507's sightings on the next builds**: #693, #694, #697 and #699–#702, then close #507.
    Batch them with P6's first native work (#718 widgets, #721 the share sheet).
 3. **#717, the paywall**, once #711 is agreed. Then #718–#721 (FR-11) and #609 (onboarding).
@@ -305,6 +307,12 @@ entry, or confirmation it's the identical root cause.
   second needs a shared store. Nothing stops one person answering a link twice (no email, by
   design); the coordinator sees both labels.
 
+- **#722's web pass left these, none an AA failure axe flags (2026-10-16).**
+  - A wheel's rows carry `aria-selected` on buttons.
+  - A one-day grid's inert column head, and a month cell with no press, carry an `aria-label` and no role.
+  - A sheet's title is still an h1 inside its dialog.
+  - The New button can sit over an event the board's own scroll brings into view: the 2.4.11 check the pass left open. #733 keeps it off the masthead's stops only.
+
 - **Overprint loose ends, found writing `DESIGN.md` (2026-10-06, #507).** The New button's
   shadow is the paper's on black stock too (the comp's is deeper). The clash badge and RuleList's
   priority print in pink, outside today and now. The text caret is pink (recorded as a reading of
@@ -318,7 +326,9 @@ entry, or confirmation it's the identical root cause.
   passed alone. Both look like the waits `test/setup.ts` raised to 3s (#275) still being short on
   a loaded runner. **Again 2026-10-07:** #532's reruns each failed on a different test
   (`settings-screen`, the solver benchmarks, `schedule-screen` at its 5s timeout), and
-  `synced-calendar` failed once more in a full local run and passed alone. **CI does not gate merging** (no branch protection) and a push to `main` runs no
+  `synced-calendar` failed once more in a full local run and passed alone. **Again 2026-10-16:**
+  `schedule-screen` failed #740's CI twice and passed on a rerun (#746: 1 run in 2), and
+  `event-colour-tags` timed out at 3s in a full local run and passed alone. **CI does not gate merging** (no branch protection) and a push to `main` runs no
   CI, so read a PR's checks before `gh pr merge`.
 
 - **~~A provider win is never recorded, so the NFR-9 notice cannot fire (#253)~~ — fixed
