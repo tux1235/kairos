@@ -320,6 +320,13 @@ nudges are part of the system: `textFaint` `#7D7983` → `#6E6A74`; pink as text
 `#F7409F` (the ink `#FF48B0` stays for screens); the now pill's word white → key ink on pink;
 red as text `#E8384F` → `danger` `#CF2C45`. Don't revert a nudge to match a comp.
 
+**The Faint, Not Faded Rule.** A quieter state (a day gone by, an event that has ended, a day
+outside the month) is said in a quieter ink or a lighter cut, never by an opacity over its
+type. The fades took a past weekday to 2:1 on black stock and 1.8:1 on paper, and the token
+test can't see an opacity (#732). An opacity may still dim an ink (a screen, a dot, an edge),
+which carries no words. `faded-contrast.test.tsx` measures each word through every opacity
+above it.
+
 ## 3. Typography
 
 **One face, three cuts.** Bricolage Grotesque is bundled as static instances, because a variable
@@ -659,7 +666,7 @@ it: the comp's example sentence was dropped (owner, 2026-10-06). It carries the 
   is set in from that rule, not from the column's edge under it, so a block has the same 1.5dp of
   paper either side and reads as centred in its day (#702).
 - Column heads: the weekday in caps 10/12/700, tracking 0.6, `textFaint` (today in key ink). The
-  date in `title` at 19/22 (today in pink). Past columns sit at 0.45 opacity. Pressing a head
+  date in `title` at 19/22 (today in pink). A past column's date is in `textFaint` (#732). Pressing a head
   opens that day. On a one-column grid it isn't pressable.
 - The all-day band is closed by a 2dp key rule. Its chips are 18dp: the ink at 0.3 tint,
   blended, with the title at 9.5/15/800. An overlay chip shows its OverlayMark and no tint.
@@ -673,7 +680,9 @@ it: the comp's example sentence was dropped (owner, 2026-10-06). It carries the 
   `textMuted` shows when the block is taller than 36dp. Pressed doubles the flat tint.
 - **Clashes overprint.** Overlapping events are offset by 0.32 of the column (minimum width 0.4)
   and printed over each other, not squeezed side by side. The crossing shows as the mixed ink.
-- **Past events print in graphite at half strength**, whatever their calendar.
+- **Past events print in graphite at half strength**, whatever their calendar. The half is the
+  ink's (the screen at half its strength, the edge at half). The words are at full strength, the
+  title in `textMuted` (#732).
 - **Now** is a 2.5dp pink line, blended: solid on today's column and 0.35 on the others, moving
   each minute. Its pill in the gutter is 36×16, radius 8, pink, with the time at 9.5/800 in key
   ink.
@@ -709,7 +718,8 @@ Office`, `Buffer`, `Rest`) at 9.5/12/700 in `textMuted` where the column is wide
 
 - The weekday row is 10/800 caps, tracking 0.6, closed by a 2dp key rule.
 - Cells are hairline-edged. A cell outside the month is `surfaceMuted`, with its date in
-  `textMuted`.
+  `textMuted`. In the compact month, a day outside it has its date in `textFaint` at 500, and a
+  past day in `textFaint` at full weight (#732).
 - Today's date sits in a pink pill collar (2dp), with the date in pink.
 - In the full month, an event is a line: a 3dp ink rule down its leading edge and the title in
   `caption`, then `+N more`. In the compact month, events are 8dp ink dots that overlap and blend

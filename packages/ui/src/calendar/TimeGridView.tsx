@@ -92,6 +92,8 @@ const SCREEN = {
   light: { flat: 0.3 },
   dark: { flat: 0.32 },
 } as const;
+/** How much of its ink an event that has ended keeps: graphite, at half strength. */
+const PAST_STRENGTH = 0.5;
 /** Where the working day starts when the caller does not say (FR-15 makes it a setting). */
 const WORKING_DAY_START_MINUTE = 9 * 60;
 /** How long after the working day starts the board still opens on its start rather than on now. */
@@ -394,7 +396,8 @@ export function TimeGridView({
                   numeric
                   numberOfLines={1}
                   maxScale={PILL_MAX_SCALE}
-                  style={styles.nowPillText}
+                  // Small type on pink is key ink (onAccent), never the stock's light ink (#732).
+                  style={[styles.nowPillText, { color: colour.onAccent }]}
                 >
                   {nowLabel}
                 </Text>
@@ -803,7 +806,7 @@ function NowLine({ minute, solid, label, colour, ink }: NowLineProps) {
 interface ColumnHeaderProps {
   column: TimeGridColumn;
   isToday: boolean;
-  /** A day before today: named at reduced strength, as its events are printed in grey. */
+  /** A day before today: its date in faint ink, as its events are printed in grey. */
   isPast: boolean;
   locale?: string;
   /** Opens this day. Absent on a grid that is already one day, where it would do nothing. */
@@ -813,8 +816,8 @@ interface ColumnHeaderProps {
 /**
  * A day, named over its column: the weekday in small caps over the date. Today's date is printed
  * in the spot pink and its weekday in key ink where the others are faint, and its accessible name
- * says `today`, so it is never carried by the pink alone (NFR-6). A day already gone is named at
- * reduced strength.
+ * says `today`, so it is never carried by the pink alone (NFR-6). A day already gone has its date
+ * in faint ink too, not faded: a fade took a past weekday to 2:1 on black stock (#732).
  */
 function ColumnHeader({ column, isToday, isPast, locale, onPress }: ColumnHeaderProps) {
   const { colour } = useTheme();
@@ -825,7 +828,7 @@ function ColumnHeader({ column, isToday, isPast, locale, onPress }: ColumnHeader
   );
 
   const content = (
-    <View style={[styles.headerInner, isPast && styles.headerPast]}>
+    <View style={styles.headerInner}>
       <Text
         variant="caption"
         tone={isToday ? 'default' : 'faint'}
@@ -838,7 +841,7 @@ function ColumnHeader({ column, isToday, isPast, locale, onPress }: ColumnHeader
       </Text>
       <Text
         variant="title"
-        tone={isToday ? 'accent' : 'default'}
+        tone={isToday ? 'accent' : isPast ? 'faint' : 'default'}
         numeric
         numberOfLines={1}
         maxScale={CHROME_MAX_SCALE}
@@ -883,7 +886,10 @@ interface EventBlockProps {
   placement: TimeGridPlacement;
   clock: Intl.DateTimeFormat;
   scheme: keyof typeof SCREEN;
-  /** It has ended: printed in grey at half strength, as the comp prints the day gone by. */
+  /**
+   * It has ended: printed in grey at half strength, as the comp prints the day gone by. The half is
+   * the ink's, not the type's: its words are in the second ink, at full strength (#732).
+   */
   past: boolean;
   /** A column too narrow for a title and its tasks to both be listed. */
   narrow: boolean;
@@ -934,7 +940,7 @@ function EventBlock({
     narrow,
   );
   const drum = past ? inks[scheme].graphite : inkFor(event.colour, scheme);
-  const screen = SCREEN[scheme];
+  const screen = SCREEN[scheme].flat * (past ? PAST_STRENGTH : 1);
 
   return (
     <Pressable
@@ -951,7 +957,6 @@ function EventBlock({
           height,
           left: `${left}%`,
           width: `${width}%`,
-          opacity: past ? 0.5 : 1,
           mixBlendMode: blend[scheme],
         },
         // The event starts at its top edge, so that is where its ink is solid. A block clipped by
@@ -959,18 +964,23 @@ function EventBlock({
         // A trip there is no time for prints the edge in danger; the words come with it below.
         continuesBefore
           ? null
-          : { borderTopWidth: BLOCK_EDGE, borderTopColor: warning === undefined ? drum : danger },
+          : {
+              borderTopWidth: BLOCK_EDGE,
+              borderTopColor:
+                warning !== undefined ? danger : past ? tint(drum, PAST_STRENGTH) : drum,
+            },
         // Pressed lays the screen a second time: the event's identity stated harder for a moment.
-        pressed && { backgroundColor: tint(drum, screen.flat) },
+        pressed && { backgroundColor: tint(drum, screen) },
       ]}
     >
-      <View aria-hidden style={[styles.screen, { backgroundColor: tint(drum, screen.flat) }]} />
+      <View aria-hidden style={[styles.screen, { backgroundColor: tint(drum, screen) }]} />
       {layout.inline ? (
         // No line beyond the title (#497): its tasks are marked at the line's end, the title
         // giving way. A narrow column has room only for the square, which still says open or done.
         <View style={styles.blockTitleLine}>
           <Text
             variant="caption"
+            tone={past ? 'muted' : 'default'}
             numberOfLines={1}
             ellipsizeMode="clip"
             style={[styles.blockTitle, styles.clipped, styles.shrinks]}
@@ -984,6 +994,7 @@ function EventBlock({
         // so there the box is cut to the lines' height instead.
         <Text
           variant="caption"
+          tone={past ? 'muted' : 'default'}
           style={[
             styles.blockTitle,
             styles.clipped,
@@ -993,7 +1004,12 @@ function EventBlock({
           {event.title}
         </Text>
       ) : (
-        <TrimmedTitle title={event.title} lines={layout.titleLines} lineHeight={lineHeight} />
+        <TrimmedTitle
+          title={event.title}
+          lines={layout.titleLines}
+          lineHeight={lineHeight}
+          muted={past}
+        />
       )}
       {/* The start, under the title, where the block is tall enough: the comp's `14:00`. The
           whole range is on the block's accessible name. */}
@@ -1275,10 +1291,12 @@ function TrimmedTitle({
   title,
   lines,
   lineHeight,
+  muted,
 }: {
   title: string;
   lines: number;
   lineHeight: number;
+  muted: boolean;
 }) {
   return (
     <View style={[styles.words, { maxHeight: lines * lineHeight, columnGap: lineHeight / 4 }]}>
@@ -1289,6 +1307,7 @@ function TrimmedTitle({
           <Text
             key={index}
             variant="caption"
+            tone={muted ? 'muted' : 'default'}
             numberOfLines={1}
             ellipsizeMode="clip"
             style={styles.blockTitle}
@@ -1396,7 +1415,6 @@ const styles = StyleSheet.create({
   headerRow: { flexDirection: 'row', paddingBottom: spacing.xs },
   headerCell: { flex: 1, minWidth: 0 },
   headerInner: { alignItems: 'center' },
-  headerPast: { opacity: 0.45 },
   // The comps' day names: 10dp heavy caps over a 19dp date.
   headerWeekday: { fontSize: 10, lineHeight: 12, fontWeight: '700', letterSpacing: 0.6 },
   headerDate: { fontSize: 19, lineHeight: 22, letterSpacing: -0.5, marginTop: 2 },

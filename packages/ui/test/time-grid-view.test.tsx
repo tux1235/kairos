@@ -93,14 +93,16 @@ describe('TimeGridView', () => {
     );
   });
 
-  it('names a day already gone at reduced strength', () => {
+  it('names a day already gone with its date in faint ink, not faded (#732)', () => {
     const { container } = renderBoard(
       <TimeGridView grid={grid('2026-09-14', 3)} todayKey="2026-09-15" locale="en-GB" />,
     );
     const inner = (key: string) => labelled(container, key).firstElementChild as HTMLElement;
+    const date = (key: string) => getComputedStyle(inner(key).lastElementChild as HTMLElement);
 
-    expect(getComputedStyle(inner('Mon 14 September')).opacity).toBe('0.45');
-    expect(getComputedStyle(inner('Tue 15 September')).opacity).not.toBe('0.45');
+    expect(getComputedStyle(inner('Mon 14 September')).opacity).not.toBe('0.45');
+    expect(date('Mon 14 September').color).toBe(rgb(day.textFaint));
+    expect(date('Wed 16 September').color).toBe(rgb(day.text));
   });
 
   it('positions a timed event on the grid’s own minute scale', () => {
@@ -383,7 +385,7 @@ describe('TimeGridView', () => {
     expect(screen.getByText('23')).toBeTruthy();
   });
 
-  it('prints an event that has ended in grey at half strength', () => {
+  it('prints an event that has ended in grey at half strength, its words at full (#732)', () => {
     const at = Date.parse('2026-09-14T07:00:00.000Z');
     const { container } = renderBoard(
       <TimeGridView
@@ -397,14 +399,20 @@ describe('TimeGridView', () => {
       />,
     );
 
-    expect(getComputedStyle(labelled(container, 'Earlier')).opacity).toBe('0.5');
-    expect(getComputedStyle(labelled(container, 'Earlier')).borderTopColor).toBe(
-      rgb(inks.light.graphite),
-    );
-    expect(getComputedStyle(labelled(container, 'Later')).opacity).toBe('1');
-    expect(getComputedStyle(labelled(container, 'Later')).borderTopColor).toBe(
-      rgb(inks.light.blue),
-    );
+    const earlier = labelled(container, 'Earlier');
+    const later = labelled(container, 'Later');
+    const screenOf = (block: HTMLElement) =>
+      getComputedStyle(block.firstElementChild as HTMLElement).backgroundColor;
+    const graphite = (alpha: number) =>
+      rgb(inks.light.graphite).replace('rgb', 'rgba').replace(')', `, ${alpha})`);
+
+    // The ink at half: the screen at half its strength, the edge at half.
+    expect(screenOf(earlier)).toBe(graphite(0.15));
+    expect(getComputedStyle(earlier).borderTopColor).toBe(graphite(0.5));
+    expect(getComputedStyle(earlier).opacity).not.toBe('0.5');
+    expect(getComputedStyle(screen.getByText('Earlier')).color).toBe(rgb(day.textMuted));
+    expect(getComputedStyle(later).borderTopColor).toBe(rgb(inks.light.blue));
+    expect(getComputedStyle(screen.getByText('Later')).color).toBe(rgb(day.text));
   });
 });
 
