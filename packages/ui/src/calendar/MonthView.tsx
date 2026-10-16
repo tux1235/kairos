@@ -562,7 +562,9 @@ const styles = StyleSheet.create({
     borderColor: 'transparent',
   },
   date: { fontSize: 17, lineHeight: 22, letterSpacing: -0.4 },
-  dateOut: { opacity: 0.6, fontWeight: '500' },
+  // Faint and in the lighter cut, where a past day is faint at full weight: never faded, which took
+  // it to 2.8:1 on black stock (#732).
+  dateOut: { fontWeight: '500' },
   dots: { flexDirection: 'row', marginTop: 3, height: 8 },
   dot: { width: 8, height: 8, borderRadius: radius.pill },
   dotOverlap: { marginLeft: -2 },
