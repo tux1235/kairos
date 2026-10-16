@@ -164,6 +164,17 @@ describe('the poster header', () => {
     poster(undefined);
     expect(screen.getByLabelText('Tuesday 6 October').getAttribute('aria-disabled')).toBe('true');
   });
+
+  it('is a button or a heading on the web, never a slider with no value (NFR-6, #730)', () => {
+    // `adjustable` is a slider to react-native-web, and a slider must carry a value. The swipe
+    // it adjusts is a touch-reader gesture; on the web the pager's arrows already do that job.
+    poster(vi.fn());
+    expect(screen.getByLabelText('Tuesday 6 October').getAttribute('role')).toBe('button');
+    cleanup();
+
+    poster(undefined);
+    expect(screen.getByLabelText('Tuesday 6 October').getAttribute('role')).toBe('heading');
+  });
 });
 
 describe('the masthead’s name when it gives way (#629)', () => {

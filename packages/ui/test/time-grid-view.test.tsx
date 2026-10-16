@@ -228,6 +228,8 @@ describe('TimeGridView', () => {
     const line = labelled(container, 'Now');
 
     expect(line.getAttribute('aria-label')).toBe('Now, 14:30');
+    // A label needs a role to be read on the web; the line is a drawn mark (#730).
+    expect(line.getAttribute('role')).toBe('img');
     // Centred on the minute: the line is 2.5dp thick.
     expect(px(line, 'top')).toBeCloseTo(14.5 * HOUR_PX - 1.25, 1);
     // One line, not one per column.

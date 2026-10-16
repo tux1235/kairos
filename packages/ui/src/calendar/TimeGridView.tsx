@@ -774,6 +774,8 @@ function NowLine({ minute, solid, label, colour, ink }: NowLineProps) {
   return (
     <View
       accessibilityLabel={label === undefined ? undefined : `Now, ${label}`}
+      // On the web a label on a role-less box is ignored or misread (#730): the line is a mark.
+      accessibilityRole={Platform.OS === 'web' && label !== undefined ? 'image' : undefined}
       aria-hidden={label === undefined}
       pointerEvents="none"
       style={[
