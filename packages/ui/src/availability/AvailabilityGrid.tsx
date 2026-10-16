@@ -95,6 +95,7 @@ export function AvailabilityGrid({
     () => ({
       weekday: new Intl.DateTimeFormat(locale, { weekday: 'short', timeZone: 'UTC' }),
       dayOfMonth: new Intl.DateTimeFormat(locale, { day: 'numeric', timeZone: 'UTC' }),
+      month: new Intl.DateTimeFormat(locale, { month: 'long', timeZone: 'UTC' }),
       full: new Intl.DateTimeFormat(locale, {
         weekday: 'long',
         day: 'numeric',
@@ -225,7 +226,11 @@ export function AvailabilityGrid({
         <View style={styles.gutter} />
         {week.days.map((day) => {
           const allMarked = isDayBusy(marks[mark], day);
-          const name = formats.full.format(dayDate(day));
+          // What the header prints, then its month: a voice-control user says what they see
+          // (`tap Mon 19`), so the name has to start with it (#736).
+          const name = [formats.weekday, formats.dayOfMonth, formats.month]
+            .map((format) => format.format(dayDate(day)))
+            .join(' ');
           const open = [...day.cells.values()].some((cell) => !cell.past);
           return (
             <Pressable
@@ -233,7 +238,9 @@ export function AvailabilityGrid({
               accessibilityRole="button"
               aria-pressed={allMarked}
               accessibilityLabel={
-                allMarked ? `Clear ${name}` : `Mark all of ${name} ${MARK_WORD[mark]}`
+                allMarked
+                  ? `${name}, clear the day`
+                  : `${name}, mark the whole day ${MARK_WORD[mark]}`
               }
               disabled={!open}
               onPress={() => apply(toggleMarkDay(marks, day, mark))}
