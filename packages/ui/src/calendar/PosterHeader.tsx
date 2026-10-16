@@ -103,7 +103,12 @@ export function PosterHeader({
       )}
       <View style={styles.row}>
         <Pressable
-          accessibilityRole="adjustable"
+          accessibilityRole={
+            // react-native-web draws `adjustable` as a slider, which must carry a value it has
+            // none of (#730). On the web it is what the month's masthead is: the way back to
+            // today, or the board's heading. Its swipes are a touch reader's; the web has arrows.
+            Platform.OS !== 'web' ? 'adjustable' : onToday === undefined ? 'header' : 'button'
+          }
           accessibilityLabel={accessibilityLabel}
           accessibilityHint={onToday === undefined ? undefined : 'Goes back to today'}
           accessibilityActions={[
