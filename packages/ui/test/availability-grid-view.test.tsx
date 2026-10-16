@@ -74,12 +74,12 @@ describe('AvailabilityGrid', () => {
     expect(cell('Monday 5 October, 08:30 to 09:00').textContent).toBe('');
   });
 
-  it('marks a whole day from its header, then clears it', () => {
+  it('marks a whole day from its header, named first by what it prints (#736), then clears it', () => {
     const onChange = vi.fn();
     renderBoard(<Harness onChange={onChange} />);
-    fireEvent.click(screen.getByRole('button', { name: 'Mark all of Tuesday 6 October busy' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tue 6 October, mark the whole day busy' }));
     expect(onChange).toHaveBeenLastCalledWith(new Set([64, 65, 66, 67]));
-    fireEvent.click(screen.getByRole('button', { name: 'Clear Tuesday 6 October' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Tue 6 October, clear the day' }));
     expect(onChange).toHaveBeenLastCalledWith(new Set());
   });
 
@@ -194,8 +194,8 @@ describe('marking rather not (#383)', () => {
   it('names a day’s header for the mark it paints', () => {
     renderBoard(<Marking onAvoid={vi.fn()} />);
     fireEvent.click(
-      screen.getByRole('button', { name: 'Mark all of Tuesday 6 October rather not' }),
+      screen.getByRole('button', { name: 'Tue 6 October, mark the whole day rather not' }),
     );
-    expect(screen.getByRole('button', { name: 'Clear Tuesday 6 October' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Tue 6 October, clear the day' })).toBeTruthy();
   });
 });
