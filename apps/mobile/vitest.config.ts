@@ -8,7 +8,7 @@ const svgRoot = path.dirname(require.resolve('react-native-svg/package.json'));
 /**
  * The screen harness for `apps/mobile`, mirroring `packages/ui`'s: screens render through
  * `react-native-web`, the same path the app's web target already takes (ADR-004). Ten packages
- * are stubbed — `test/safe-area-context.tsx`, `test/expo-router.tsx`,
+ * are stubbed — `test/safe-area-context.tsx`, `test/expo-router.tsx` (and its `head`),
  * `test/expo-notifications.ts`, `test/alarm-channel.ts`, `test/expo-secure-store.ts`,
  * `test/expo-linking.ts`, `test/expo-web-browser.ts` and the three file modules #72 brought
  * (`test/expo-document-picker.ts`, `test/expo-file-system.ts`, `test/expo-sharing.ts`), and
@@ -46,6 +46,10 @@ export default defineConfig({
       {
         find: /^expo-router$/,
         replacement: new URL('./test/expo-router.tsx', import.meta.url).pathname,
+      },
+      {
+        find: /^expo-router\/head$/,
+        replacement: new URL('./test/expo-router-head.tsx', import.meta.url).pathname,
       },
       {
         find: /^expo-notifications$/,

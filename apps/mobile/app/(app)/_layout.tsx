@@ -1,4 +1,5 @@
-import { Tabs } from 'expo-router';
+import { Tabs, usePathname } from 'expo-router';
+import Head from 'expo-router/head';
 import { useCallback, useState, type ReactNode } from 'react';
 import { StyleSheet, View, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
@@ -14,6 +15,7 @@ import { HomeTimeZoneProvider } from '../../src/home-time-zone';
 import { AuthProvider } from '../../src/auth/session';
 import { AccountsProvider } from '../../src/accounts';
 import { NoticeHost, NoticeProvider } from '../../src/notices';
+import { pageTitle } from '../../src/page-title';
 
 /**
  * The navigation shell (P1, restyled P2). Two destinations is the smallest structure that is
@@ -106,9 +108,14 @@ function Shell() {
   const { colour, scheme } = useTheme();
   const insets = useSafeAreaInsets();
   const { cap, measurer, onRoom } = useTabLabelCap();
+  const pathname = usePathname();
 
   return (
     <>
+      {/* The browser tab names the page (WCAG 2.4.2, #727); nothing on native reads it. */}
+      <Head>
+        <title>{pageTitle(pathname)}</title>
+      </Head>
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       {measurer}
       <Tabs

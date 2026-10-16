@@ -102,3 +102,8 @@ export function resetNavigation() {
 export function useFocusEffect(effect: () => undefined | void | (() => void)) {
   useEffect(effect, [effect]);
 }
+
+/** Which route is on top is not modelled (above): every screen here is the board's. */
+export function usePathname(): string {
+  return '/';
+}
