@@ -110,6 +110,35 @@ describe('the view it opens on', () => {
   });
 });
 
+describe('a window too short for the masthead and the board (#733)', () => {
+  /** The window's height, as a browser zoomed in reports it. */
+  function windowHeight(height: number) {
+    Object.defineProperty(document.documentElement, 'clientHeight', {
+      value: height,
+      configurable: true,
+    });
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+  }
+
+  it('scrolls the masthead away over the board, so the board keeps room of its own', async () => {
+    await renderScreenReady(<CalendarScreen />, 320);
+    const room = () => screen.getByTestId('board-room');
+    expect(getComputedStyle(room()).overflowY).not.toBe('auto');
+
+    // 320×256: a 1280×1024 browser at 400%, where the board was left 0px.
+    windowHeight(256);
+    expect(getComputedStyle(room()).overflowY).toBe('auto');
+    expect(room().contains(screen.getByRole('heading', { level: 1 }))).toBe(true);
+    expect(room().contains(dayCell(TODAY))).toBe(true);
+
+    // Taller again: the masthead stays put over the board.
+    windowHeight(800);
+    expect(getComputedStyle(room()).overflowY).not.toBe('auto');
+  });
+});
+
 describe('paging', () => {
   it('moves a phone week by a whole week', async () => {
     // The regression this harness was written for: the anchor used to be re-derived from the
