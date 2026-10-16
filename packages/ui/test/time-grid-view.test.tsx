@@ -216,6 +216,25 @@ describe('TimeGridView', () => {
     for (const marker of shortfalls) expect(px(marker, 'top')).toBeCloseTo(24 * HOUR_PX, 1);
   });
 
+  it('gives the keyboard only named stops, never the columns themselves (NFR-6, #728)', () => {
+    // A column is a Pressable for pointer geometry. On the web it was a Tab stop with no name,
+    // seven of them on a week, between the header and the first event.
+    const at = Date.parse('2026-09-15T07:00:00.000Z');
+    const { container } = renderBoard(
+      <TimeGridView
+        grid={grid('2026-09-14', 7, [
+          event({ id: 'a', title: 'Paper 2', startMs: at, endMs: at + 3_600_000 }),
+        ])}
+        locale="en-GB"
+        onSelectDay={vi.fn()}
+      />,
+    );
+    const stops = Array.from(container.querySelectorAll<HTMLElement>('[tabindex="0"]'));
+
+    expect(stops.length).toBeGreaterThan(0);
+    for (const stop of stops) expect(stop.getAttribute('aria-label')).toBeTruthy();
+  });
+
   it('draws the current-time line on today’s column only, with the time beside it', () => {
     const { container } = renderBoard(
       <TimeGridView
