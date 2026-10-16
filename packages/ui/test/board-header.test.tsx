@@ -157,23 +157,37 @@ describe('the poster header', () => {
   it('goes back to today when the numeral is pressed, and only when there is a today to go to', () => {
     const onToday = vi.fn();
     poster(onToday);
-    fireEvent.click(screen.getByLabelText('Tuesday 6 October'));
+    fireEvent.click(screen.getByRole('button', { name: 'Tuesday 6 October' }));
     expect(onToday).toHaveBeenCalledOnce();
     cleanup();
 
     poster(undefined);
-    expect(screen.getByLabelText('Tuesday 6 October').getAttribute('aria-disabled')).toBe('true');
+    expect(screen.getByTestId('today').getAttribute('aria-disabled')).toBe('true');
   });
 
   it('is a button or a heading on the web, never a slider with no value (NFR-6, #730)', () => {
     // `adjustable` is a slider to react-native-web, and a slider must carry a value. The swipe
     // it adjusts is a touch-reader gesture; on the web the pager's arrows already do that job.
     poster(vi.fn());
-    expect(screen.getByLabelText('Tuesday 6 October').getAttribute('role')).toBe('button');
+    expect(screen.getByRole('button', { name: 'Tuesday 6 October' })).toBeTruthy();
+    expect(screen.queryByRole('slider')).toBeNull();
     cleanup();
 
     poster(undefined);
-    expect(screen.getByLabelText('Tuesday 6 October').getAttribute('role')).toBe('heading');
+    expect(screen.queryByRole('button', { name: 'Tuesday 6 October' })).toBeNull();
+  });
+
+  it('is the page’s one heading, on today or away from it (#738)', () => {
+    // A reader's headings list finds the board by its date whichever day it is on: away from
+    // today the date is also the way back, a button inside the heading.
+    poster(vi.fn());
+    const heading = screen.getByRole('heading', { level: 1, name: 'Tuesday 6 October' });
+    expect(heading.contains(screen.getByRole('button', { name: 'Tuesday 6 October' }))).toBe(true);
+    cleanup();
+
+    poster(undefined);
+    expect(screen.getAllByRole('heading')).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 1, name: 'Tuesday 6 October' })).toBeTruthy();
   });
 });
 
@@ -220,6 +234,21 @@ describe('the masthead', () => {
     expect(screen.getByLabelText('October 2026')).toBeTruthy();
     expect(getComputedStyle(screen.getByText('2026')).color).toBe(rgb(day.accent));
     expect(screen.getByRole('button', { name: 'Next month' })).toBeTruthy();
+  });
+
+  it('stays the page’s heading when it is also the way back to today (#738)', () => {
+    renderBoard(
+      <Masthead
+        title="November"
+        kicker="2026"
+        accessibilityLabel="November 2026"
+        onToday={vi.fn()}
+      />,
+    );
+
+    const heading = screen.getByRole('heading', { level: 1, name: 'November 2026' });
+    expect(heading.contains(screen.getByRole('button', { name: 'November 2026' }))).toBe(true);
+    expect(screen.getAllByRole('heading')).toHaveLength(1);
   });
 
   it('sets a name whole until it is measured, and whole when it fits', () => {

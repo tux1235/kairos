@@ -8,6 +8,7 @@ export * from './tokens';
 export * from './theme';
 export * from './motion';
 export * from './components/Text';
+export * from './components/heading-level';
 export * from './components/Button';
 export * from './components/Icon';
 export * from './components/Grain';

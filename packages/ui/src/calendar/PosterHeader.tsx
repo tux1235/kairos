@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme';
 import { blend, inks, spacing, typography } from '../tokens';
+import { MastheadHeading } from './MastheadHeading';
 
 export interface PosterHeaderProps {
   /** The day of the month the board is on, two digits: `06`. */
@@ -102,53 +103,58 @@ export function PosterHeader({
         </View>
       )}
       <View style={styles.row}>
-        <Pressable
-          accessibilityRole={
-            // react-native-web draws `adjustable` as a slider, which must carry a value it has
-            // none of (#730). On the web it is what the month's masthead is: the way back to
-            // today, or the board's heading. Its swipes are a touch reader's; the web has arrows.
-            Platform.OS !== 'web' ? 'adjustable' : onToday === undefined ? 'header' : 'button'
-          }
-          accessibilityLabel={accessibilityLabel}
-          accessibilityHint={onToday === undefined ? undefined : 'Goes back to today'}
-          accessibilityActions={[
-            { name: 'increment', label: `Next ${unit}` },
-            { name: 'decrement', label: `Previous ${unit}` },
-            ...(onToday === undefined ? [] : [{ name: 'activate', label: 'Today' }]),
-          ]}
-          onAccessibilityAction={onAction}
-          disabled={onToday === undefined}
-          onPress={onToday}
-          testID="today"
-          style={styles.numeral}
-        >
-          {/* The second drum: riso blue, slid right and down, blended into the stock. */}
-          <Text
-            aria-hidden
-            numeric
-            numberOfLines={FIGURE_LINES}
-            allowFontScaling={false}
-            style={[
-              styles.figure,
-              styles.registration,
-              {
-                color: inks[scheme].blue,
-                opacity: scheme === 'dark' ? 0.95 : 0.9,
-                mixBlendMode: blend[scheme],
-              },
+        <MastheadHeading label={accessibilityLabel} style={styles.numeral}>
+          <Pressable
+            accessibilityRole={
+              // react-native-web draws `adjustable` as a slider, which must carry a value it has
+              // none of (#730). On the web it is what the month's masthead is: the way back to
+              // today, inside the board's heading, or only the heading's print. Its swipes are a
+              // touch reader's; the web has arrows.
+              Platform.OS !== 'web' ? 'adjustable' : onToday === undefined ? undefined : 'button'
+            }
+            accessibilityLabel={
+              Platform.OS === 'web' && onToday === undefined ? undefined : accessibilityLabel
+            }
+            accessibilityHint={onToday === undefined ? undefined : 'Goes back to today'}
+            accessibilityActions={[
+              { name: 'increment', label: `Next ${unit}` },
+              { name: 'decrement', label: `Previous ${unit}` },
+              ...(onToday === undefined ? [] : [{ name: 'activate', label: 'Today' }]),
             ]}
+            onAccessibilityAction={onAction}
+            disabled={onToday === undefined}
+            onPress={onToday}
+            testID="today"
+            style={styles.numeral}
           >
-            {numeral}
-          </Text>
-          <Text
-            numeric
-            numberOfLines={FIGURE_LINES}
-            allowFontScaling={false}
-            style={[styles.figure, { color: colour.accent }]}
-          >
-            {numeral}
-          </Text>
-        </Pressable>
+            {/* The second drum: riso blue, slid right and down, blended into the stock. */}
+            <Text
+              aria-hidden
+              numeric
+              numberOfLines={FIGURE_LINES}
+              allowFontScaling={false}
+              style={[
+                styles.figure,
+                styles.registration,
+                {
+                  color: inks[scheme].blue,
+                  opacity: scheme === 'dark' ? 0.95 : 0.9,
+                  mixBlendMode: blend[scheme],
+                },
+              ]}
+            >
+              {numeral}
+            </Text>
+            <Text
+              numeric
+              numberOfLines={FIGURE_LINES}
+              allowFontScaling={false}
+              style={[styles.figure, { color: colour.accent }]}
+            >
+              {numeral}
+            </Text>
+          </Pressable>
+        </MastheadHeading>
         <View style={styles.meta} onLayout={(event) => setRoom(event.nativeEvent.layout.width)}>
           {shortTitle === undefined ? null : (
             // Both names on lines of their own, out of sight, to read their natural widths.

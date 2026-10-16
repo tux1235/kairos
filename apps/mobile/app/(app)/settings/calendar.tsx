@@ -21,6 +21,7 @@ import {
   keptCalendarsNote,
   spacing,
   useColour,
+  headingLevel,
 } from '@kairos/ui';
 import { useSettings } from '../../../src/calendar-settings';
 import { deletableCalendars, useCalendarStore } from '../../../src/calendar-store';
@@ -310,7 +311,12 @@ export default function CalendarSettings() {
               under the list (#236). Signed in only: a calendar is an account's row, and a
               signed-out phone has none to add to. */}
           <View style={styles.head}>
-            <Text variant="title" accessibilityRole="header" style={styles.headTitle}>
+            <Text
+              variant="title"
+              accessibilityRole="header"
+              {...headingLevel(2)}
+              style={styles.headTitle}
+            >
               Calendars
             </Text>
             {signedIn ? (

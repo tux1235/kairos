@@ -11,6 +11,7 @@ import { buildTimeGrid, startOfWeekKey } from '../calendar/time-grid';
 import { TimeGridView } from '../calendar/TimeGridView';
 import { useColour } from '../theme';
 import { MIN_TARGET, spacing } from '../tokens';
+import { headingLevel } from '../components/heading-level';
 
 /** One placed session of a solved Schedule Job (#364), named. */
 export interface TimetableSession {
@@ -163,7 +164,7 @@ export function SessionTimetable({
       {mode === 'list' ? (
         days.map((day) => (
           <View key={day.key}>
-            <View accessibilityRole="header" style={styles.head}>
+            <View accessibilityRole="header" {...headingLevel(3)} style={styles.head}>
               <Text variant="label" tone="muted" caps numberOfLines={1} style={styles.headName}>
                 {dayLabel.format(civil(day.key))}
               </Text>

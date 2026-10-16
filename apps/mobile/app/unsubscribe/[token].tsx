@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import Head from 'expo-router/head';
 import { useLocalSearchParams } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -24,7 +24,10 @@ export default function UnsubscribeRoute() {
           <title>Kairos</title>
           <meta name="robots" content="noindex, nofollow" />
         </Head>
-        <UnsubscribePage />
+        {/* The page's main content, on the web (#738): it has no shell around it to say so. */}
+        <View role={Platform.OS === 'web' ? 'main' : undefined} style={styles.main}>
+          <UnsubscribePage />
+        </View>
         <Grain />
       </ThemeProvider>
     </SafeAreaProvider>
@@ -74,6 +77,7 @@ function UnsubscribePage() {
 }
 
 const styles = StyleSheet.create({
+  main: { flex: 1 },
   body: { paddingVertical: spacing.md, gap: spacing.md },
   actions: { flexDirection: 'row' },
 });

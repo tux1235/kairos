@@ -15,6 +15,7 @@ import type { WeekStart } from '../calendar/month-grid';
 import { useColour } from '../theme';
 import { MIN_TARGET, radius, spacing } from '../tokens';
 import { timeOfDayLabel } from './schedule-labels';
+import { headingLevel } from '../components/heading-level';
 
 export type RulePriority = 'off' | 'low' | 'medium' | 'high';
 
@@ -590,7 +591,14 @@ function CoverRow({
 
 function GroupHead({ title }: { title: string }) {
   return (
-    <Text variant="label" tone="muted" caps accessibilityRole="header" style={styles.groupHead}>
+    <Text
+      variant="label"
+      tone="muted"
+      caps
+      accessibilityRole="header"
+      {...headingLevel(3)}
+      style={styles.groupHead}
+    >
       {title}
     </Text>
   );

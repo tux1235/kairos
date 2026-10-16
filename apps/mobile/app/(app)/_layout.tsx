@@ -1,7 +1,7 @@
 import { Tabs, usePathname } from 'expo-router';
 import Head from 'expo-router/head';
 import { useCallback, useState, type ReactNode } from 'react';
-import { StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Platform, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Grain, Icon, Text, blend, useTheme } from '@kairos/ui';
@@ -16,6 +16,7 @@ import { AuthProvider } from '../../src/auth/session';
 import { AccountsProvider } from '../../src/accounts';
 import { NoticeHost, NoticeProvider } from '../../src/notices';
 import { pageTitle } from '../../src/page-title';
+import { TabBar } from '../../src/tab-bar';
 
 /**
  * The navigation shell (P1, restyled P2). Two destinations is the smallest structure that is
@@ -119,6 +120,13 @@ function Shell() {
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       {measurer}
       <Tabs
+        // The site's navigation and each page's main content, on the web (#738).
+        tabBar={(props) => <TabBar {...props} />}
+        screenLayout={({ children }) => (
+          <View role={Platform.OS === 'web' ? 'main' : undefined} style={styles.main}>
+            {children}
+          </View>
+        )}
         screenOptions={({ route }) => ({
           // The board header is the first thing on screen: the navigator's own title was a
           // tracked-caps kicker sitting directly above it, saying what the tab bar already says.
@@ -320,6 +328,7 @@ function useTabLabelCap(): {
 }
 
 const styles = StyleSheet.create({
+  main: { flex: 1 },
   tabLabel: { fontSize: 11.5, fontWeight: '700', paddingTop: 4, textAlign: 'center' },
   mark: { width: 24, height: 24, alignItems: 'center', justifyContent: 'center' },
   disc: { position: 'absolute', top: -3, left: 3, width: 30, height: 30, borderRadius: 15 },

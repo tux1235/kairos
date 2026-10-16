@@ -83,6 +83,7 @@ import {
   timeOfDayLabel,
   useColour,
   withCover,
+  headingLevel,
 } from '@kairos/ui';
 import type {
   AvailabilityLinkValue,
@@ -1432,7 +1433,12 @@ function SectionHead({
   return (
     <View style={styles.head}>
       {/* The Tasks comp's group head: heavy, 21dp (#507). */}
-      <Text variant="title" accessibilityRole="header" style={styles.headTitle}>
+      <Text
+        variant="title"
+        accessibilityRole="header"
+        {...headingLevel(2)}
+        style={styles.headTitle}
+      >
         {title}
       </Text>
       {reading === undefined ? null : (
