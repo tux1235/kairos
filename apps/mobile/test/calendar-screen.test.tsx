@@ -634,7 +634,10 @@ describe('the year on the day views (#587)', () => {
     switchTo('Day');
 
     expect(posterMeta()).not.toContain('2026');
-    expect(todayControl().getAttribute('aria-label')).not.toContain('2026');
+    // On today the numeral is no way back to it, so the day's name is the page heading's (#738).
+    const heading = screen.getByRole('heading', { level: 1 });
+    expect(heading.getAttribute('aria-label')).toMatch(/, today$/);
+    expect(heading.getAttribute('aria-label')).not.toContain('2026');
   });
 });
 

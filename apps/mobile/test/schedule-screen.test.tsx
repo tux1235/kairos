@@ -253,6 +253,12 @@ function checkButton() {
 // Each case renders the whole tab and walks its steps, which takes ~2 s alone and past the
 // default 5 s on a loaded CI runner.
 describe('the Schedule tab', { timeout: 15_000 }, () => {
+  it('has one page heading, with the step’s own under it (#738)', async () => {
+    await renderSchedule();
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(screen.getByRole('heading', { level: 2, name: 'When' })).toBeTruthy();
+  });
+
   it('opens on When, shows one step at a time, and walks them with Next and Back', async () => {
     await renderSchedule();
     expect(screen.getByText('Time zone')).toBeTruthy();

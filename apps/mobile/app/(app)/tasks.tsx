@@ -19,6 +19,7 @@ import {
   Text,
   useColour,
   useMinuteTick,
+  headingLevel,
 } from '@kairos/ui';
 import type { TextTone } from '@kairos/ui';
 import { useHomeTimeZone } from '../../src/home-time-zone';
@@ -213,7 +214,11 @@ export default function TasksScreen() {
               {/* A date head's look, ended by `Edit` as Done's head is by `Clear`: the head is
                   a heading, and the one control on it is a word that says what it does. */}
               <View style={styles.doneRow}>
-                <View accessibilityRole="header" style={[styles.head, styles.groupHead]}>
+                <View
+                  accessibilityRole="header"
+                  {...headingLevel(2)}
+                  style={[styles.head, styles.groupHead]}
+                >
                   <Text variant="title" numberOfLines={1} style={styles.headName}>
                     {group.name}
                   </Text>
@@ -248,7 +253,7 @@ export default function TasksScreen() {
             const head = groupHead(group.key, headFormat);
             return (
               <View key={group.key}>
-                <View accessibilityRole="header" style={styles.head}>
+                <View accessibilityRole="header" {...headingLevel(2)} style={styles.head}>
                   <Text variant="title" tone={head.tone} numberOfLines={1} style={styles.headName}>
                     {head.name}
                   </Text>

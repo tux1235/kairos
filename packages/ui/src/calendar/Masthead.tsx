@@ -1,9 +1,10 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Platform, Pressable, StyleSheet, View } from 'react-native';
 import type { LayoutChangeEvent } from 'react-native';
 import type { ReactNode } from 'react';
 import { Text } from '../components/Text';
 import { fonts, spacing, typography } from '../tokens';
+import { MastheadHeading } from './MastheadHeading';
 import type { TextStyle } from 'react-native';
 
 export interface MastheadProps {
@@ -187,39 +188,49 @@ export function Masthead({
         </View>
       ) : null}
       <View style={styles.row}>
-        <Pressable
-          accessibilityRole={onToday === undefined ? 'header' : 'button'}
-          accessibilityLabel={accessibilityLabel}
-          accessibilityHint={onToday === undefined ? undefined : 'Goes back to today'}
-          disabled={onToday === undefined}
-          onPress={onToday}
-          testID="today"
-          style={styles.words}
-          onLayout={(event) => setArea(event.nativeEvent.layout.width)}
-        >
-          {/* Set smaller until its natural width fits the room. Wrapped, it takes the room's
+        <MastheadHeading label={accessibilityLabel} style={styles.heading}>
+          <Pressable
+            // On the web the heading is `MastheadHeading`'s, around this (#738).
+            accessibilityRole={
+              onToday !== undefined ? 'button' : Platform.OS === 'web' ? undefined : 'header'
+            }
+            accessibilityLabel={
+              Platform.OS === 'web' && onToday === undefined ? undefined : accessibilityLabel
+            }
+            accessibilityHint={onToday === undefined ? undefined : 'Goes back to today'}
+            disabled={onToday === undefined}
+            onPress={onToday}
+            testID="today"
+            style={styles.words}
+            onLayout={(event) => setArea(event.nativeEvent.layout.width)}
+          >
+            {/* Set smaller until its natural width fits the room. Wrapped, it takes the room's
               width, with the display token's looser leading between its lines. */}
-          <View style={[styles.titleRoom, { paddingRight: mastheadTrail(scale) }]}>
-            <Text
-              variant="display"
-              style={[wraps ? styles.titleWrapped : styles.title, mastheadNameStyle(scale, wraps)]}
-            >
-              {title}
-            </Text>
-          </View>
-          {kicker === undefined ? null : (
-            <Text
-              variant="title"
-              tone="accent"
-              numeric
-              numberOfLines={1}
-              style={styles.kicker}
-              onLayout={(event) => setKickerWidth(event.nativeEvent.layout.width)}
-            >
-              {kicker}
-            </Text>
-          )}
-        </Pressable>
+            <View style={[styles.titleRoom, { paddingRight: mastheadTrail(scale) }]}>
+              <Text
+                variant="display"
+                style={[
+                  wraps ? styles.titleWrapped : styles.title,
+                  mastheadNameStyle(scale, wraps),
+                ]}
+              >
+                {title}
+              </Text>
+            </View>
+            {kicker === undefined ? null : (
+              <Text
+                variant="title"
+                tone="accent"
+                numeric
+                numberOfLines={1}
+                style={styles.kicker}
+                onLayout={(event) => setKickerWidth(event.nativeEvent.layout.width)}
+              >
+                {kicker}
+              </Text>
+            )}
+          </Pressable>
+        </MastheadHeading>
         {above || actions === undefined ? null : (
           <View style={styles.actions} onLayout={onActionsLayout}>
             {actions}
@@ -238,6 +249,8 @@ const styles = StyleSheet.create({
   above: { flexDirection: 'row', marginLeft: 'auto', gap: 2 },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: GAP },
   words: { flexDirection: 'row', alignItems: 'flex-end', gap: GAP, flex: 1, minWidth: 0 },
+  // The web's heading around `words`, taking the room they took in the row.
+  heading: { flex: 1, minWidth: 0 },
   titleRoom: { flexShrink: 1, minWidth: 0, overflow: 'hidden', flexDirection: 'row' },
   clip: { position: 'absolute', width: 0, height: 0, overflow: 'hidden' },
   measure: {

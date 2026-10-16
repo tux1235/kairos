@@ -179,6 +179,12 @@ describe('the availability link', () => {
     expect(screen.queryByText(/Times are in your zone/)).toBeNull();
   });
 
+  it('is the page’s main content, outside the shell that gives the app’s pages theirs (#738)', async () => {
+    await open();
+    const main = screen.getByRole('main');
+    expect(main.contains(screen.getByRole('heading', { name: 'Exam week' }))).toBe(true);
+  });
+
   it('sends the name and the busy bitmap, then says what was sent', async () => {
     await open();
     fireEvent.click(button(/^Monday 7 October, 09:00 to 09:30/));

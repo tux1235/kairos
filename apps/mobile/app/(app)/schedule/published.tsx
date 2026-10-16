@@ -15,7 +15,14 @@ import { Platform, StyleSheet, View } from 'react-native';
 import { shareFeedLink } from '../../../src/share-feed';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Clipboard from 'expo-clipboard';
-import { PublishedFeed, Text, WithdrawFeedSheet, spacing, useColour } from '@kairos/ui';
+import {
+  PublishedFeed,
+  Text,
+  WithdrawFeedSheet,
+  spacing,
+  useColour,
+  headingLevel,
+} from '@kairos/ui';
 import { useAuth } from '../../../src/auth/session';
 import {
   feedUrl,
@@ -142,7 +149,12 @@ export default function PublishedScreen() {
             >
               {/* The feed's name as the result's section heads are set: heavy, 21dp (#507). */}
               <View style={styles.head}>
-                <Text variant="title" accessibilityRole="header" style={styles.headTitle}>
+                <Text
+                  variant="title"
+                  accessibilityRole="header"
+                  {...headingLevel(2)}
+                  style={styles.headTitle}
+                >
                   {feed.name ?? 'Kairos schedule'}
                 </Text>
               </View>

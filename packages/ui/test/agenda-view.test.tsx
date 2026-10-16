@@ -78,6 +78,13 @@ describe('the day head', () => {
     expect(getComputedStyle(today.firstElementChild as HTMLElement).color).toBe(rgb(day.accent));
     expect(screen.getAllByRole('heading', { name: /, today$/ })).toHaveLength(1);
   });
+
+  it('sets each day as a section under the page’s heading, never a second h1 (#738)', () => {
+    open([event({ id: 'a', title: 'Dentist' })]);
+
+    expect(screen.getAllByRole('heading', { level: 2 }).length).toBeGreaterThan(0);
+    expect(screen.queryAllByRole('heading', { level: 1 })).toHaveLength(0);
+  });
 });
 
 describe('the rows', () => {

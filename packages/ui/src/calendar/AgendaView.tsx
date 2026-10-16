@@ -11,6 +11,7 @@ import { TaskRow } from './TaskRow';
 import type { AgendaDay } from './agenda';
 import type { SearchableEvent } from './search';
 import type { GridTask } from './tasks';
+import { headingLevel } from '../components/heading-level';
 
 export interface AgendaViewProps {
   /** Already bucketed and ordered by `buildAgenda`. This view draws them; it does not sort. */
@@ -124,6 +125,7 @@ export function AgendaView({
       >
         <View
           accessibilityRole="header"
+          {...headingLevel(2)}
           accessibilityLabel={headLabel.format(utcDate(day)) + (isToday ? ', today' : '')}
           style={styles.head}
         >

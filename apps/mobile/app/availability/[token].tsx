@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Platform, StyleSheet, View } from 'react-native';
 import Head from 'expo-router/head';
 import { useLocalSearchParams } from 'expo-router';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -75,7 +75,10 @@ export default function AvailabilityRoute() {
           <meta property="og:title" content="Kairos" />
           <meta property="og:description" content="Mark the times you're busy." />
         </Head>
-        <AvailabilityPage />
+        {/* The page's main content, on the web (#738): it has no shell around it to say so. */}
+        <View role={Platform.OS === 'web' ? 'main' : undefined} style={styles.main}>
+          <AvailabilityPage />
+        </View>
         <Grain />
       </ThemeProvider>
     </SafeAreaProvider>
@@ -455,6 +458,7 @@ export function AvailabilityPage() {
 }
 
 const styles = StyleSheet.create({
+  main: { flex: 1 },
   lead: { paddingVertical: spacing.md },
   intro: { paddingVertical: spacing.md, gap: spacing.xs },
   marking: { paddingBottom: spacing.md },

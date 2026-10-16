@@ -48,6 +48,7 @@ import {
   coverSentence,
   spacing,
   useColour,
+  headingLevel,
 } from '@kairos/ui';
 import type { SoftConstraintType } from '@kairos/contracts';
 import { useAuth } from '../../../src/auth/session';
@@ -582,7 +583,12 @@ function SectionHead({ title }: { title: string }) {
   return (
     <View style={styles.head}>
       {/* The Tasks comp's group head: heavy, 21dp (#507). */}
-      <Text variant="title" accessibilityRole="header" style={styles.headTitle}>
+      <Text
+        variant="title"
+        accessibilityRole="header"
+        {...headingLevel(2)}
+        style={styles.headTitle}
+      >
         {title}
       </Text>
     </View>
