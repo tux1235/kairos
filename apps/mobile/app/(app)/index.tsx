@@ -1,6 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router, useFocusEffect } from 'expo-router';
-import { BackHandler, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import {
+  BackHandler,
+  Platform,
+  ScrollView,
+  StyleSheet,
+  View,
+  useWindowDimensions,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { instantToZoned } from '@kairos/core';
 import {
@@ -477,6 +484,13 @@ export default function CalendarScreen() {
     }, []),
   );
 
+  // A window too short for the masthead and a board under it (#733): a browser at 400% is 320×256,
+  // and there the board was left 0px. In one, the masthead and the pills scroll away over the
+  // board, which keeps the whole window's height for itself.
+  const short = useWindowDimensions().height < SHORT_WINDOW;
+  const [roomHeight, setRoomHeight] = useState(0);
+  const Room = short ? ScrollView : View;
+
   // Nothing is drawn until the device's copy of the calendar is in. This is the gate the store
   // documents, not a loading state: an empty board followed by events appearing would be a
   // designed moment and this is not one — it is the bench, for the frame it takes to read.
@@ -531,128 +545,138 @@ export default function CalendarScreen() {
 
   return (
     <View style={[styles.screen, { backgroundColor: colour.background }]}>
-      <View style={{ paddingTop: insets.top }}>
-        {/* The masthead (#507). The day views print the date as a poster numeral, which is also
+      <Room
+        testID="board-room"
+        // Where the New button floats, a stop that Tab lands on is scrolled clear of it (WCAG
+        // 2.4.11): at 400% it sat over most of the Agenda pill.
+        style={[styles.screen, short && Platform.OS === 'web' ? (FAB_CLEARANCE as object) : null]}
+        onLayout={(event) => setRoomHeight(event.nativeEvent.layout.height)}
+      >
+        <View style={{ paddingTop: insets.top }}>
+          {/* The masthead (#507). The day views print the date as a poster numeral, which is also
             the way back to today; the month, the agenda and the year print their name with the
             pager's arrows. Under it, every view one press away in a row of pills. */}
-        {isTimeGrid(view) ? (
-          <PosterHeader
-            numeral={String(focus.day).padStart(2, '0')}
-            title={format(focus.key, { weekday: 'long' })}
-            shortTitle={format(focus.key, { weekday: 'short' })}
-            meta={posterMeta(focus.key, homeTimeZone, todayKey)}
-            accessibilityLabel={
-              format(focus.key, {
-                weekday: 'long',
-                day: 'numeric',
-                month: 'long',
-                ...yearIfOther(focus.key, todayKey),
-              }) + (focus.key === todayKey ? ', today' : '')
-            }
-            onToday={showingToday ? undefined : goToday}
-            onStep={(direction) => setAnchorKey(step(direction))}
-            unit={PAGER_UNITS[view]}
-            up={upControl}
-            actions={
-              <>
-                {tools}
-                {arrows}
-              </>
-            }
-          />
-        ) : (
-          <Masthead
-            title={view === 'year' ? anchorKey.slice(0, 4) : format(anchorKey, { month: 'long' })}
-            kicker={view === 'year' ? undefined : anchorKey.slice(0, 4)}
-            onToday={showingToday ? undefined : goToday}
-            actionsAbove
-            up={upControl}
-            accessibilityLabel={
-              view === 'year' ? undefined : format(anchorKey, { month: 'long', year: 'numeric' })
-            }
-            actions={
-              <>
-                {tools}
-                {arrows}
-              </>
-            }
-          />
-        )}
-        <View style={styles.pills}>
-          <ViewPills value={view} onChange={changeView} />
+          {isTimeGrid(view) ? (
+            <PosterHeader
+              numeral={String(focus.day).padStart(2, '0')}
+              title={format(focus.key, { weekday: 'long' })}
+              shortTitle={format(focus.key, { weekday: 'short' })}
+              meta={posterMeta(focus.key, homeTimeZone, todayKey)}
+              accessibilityLabel={
+                format(focus.key, {
+                  weekday: 'long',
+                  day: 'numeric',
+                  month: 'long',
+                  ...yearIfOther(focus.key, todayKey),
+                }) + (focus.key === todayKey ? ', today' : '')
+              }
+              onToday={showingToday ? undefined : goToday}
+              onStep={(direction) => setAnchorKey(step(direction))}
+              unit={PAGER_UNITS[view]}
+              up={upControl}
+              actions={
+                <>
+                  {tools}
+                  {arrows}
+                </>
+              }
+            />
+          ) : (
+            <Masthead
+              title={view === 'year' ? anchorKey.slice(0, 4) : format(anchorKey, { month: 'long' })}
+              kicker={view === 'year' ? undefined : anchorKey.slice(0, 4)}
+              onToday={showingToday ? undefined : goToday}
+              actionsAbove
+              up={upControl}
+              accessibilityLabel={
+                view === 'year' ? undefined : format(anchorKey, { month: 'long', year: 'numeric' })
+              }
+              actions={
+                <>
+                  {tools}
+                  {arrows}
+                </>
+              }
+            />
+          )}
+          <View style={styles.pills}>
+            <ViewPills value={view} onChange={changeView} />
+          </View>
         </View>
-      </View>
 
-      <SwipePager onStep={(direction) => setAnchorKey(step(direction))}>
-        {view === 'month' && density === 'full' ? (
-          <MonthView
-            grid={monthGrid}
-            todayKey={todayKey}
-            density="full"
-            showWeekNumbers={settings.weekNumbers}
-            onSelectDay={openDay}
-          />
-        ) : view === 'month' ? (
-          // The Month comp: the grid, and under it the list of the day it has selected.
-          <ScrollView contentContainerStyle={styles.monthScroll}>
-            <MonthView
-              grid={monthGrid}
-              todayKey={todayKey}
-              selectedKey={anchorKey}
-              showWeekNumbers={settings.weekNumbers}
-              onSelectDay={selectDay}
-            />
-            <AgendaView
-              days={[selectedDay]}
-              todayKey={todayKey}
-              timeZone={homeTimeZone}
-              onSelect={openEvent}
-              onSelectTask={openTask}
-              onToggleTask={(task) => taskStore.setDone(task.id, !task.done)}
-              onSelectDay={(key) => {
-                setAnchorKey(key);
-                setView('day');
-              }}
-              calendarOf={calendarOf}
-              emptyDay="Nothing on this day."
-              embedded
-            />
-          </ScrollView>
-        ) : view === 'agenda' ? (
-          <AgendaView
-            // A month of its own each time, so paging opens the next at its top (#654).
-            key={anchorKey.slice(0, 7)}
-            days={agendaDays}
-            todayKey={todayKey}
-            openOn={anchorKey.slice(0, 7) === todayKey.slice(0, 7) ? todayKey : undefined}
-            timeZone={homeTimeZone}
-            onSelect={openEvent}
-            onSelectTask={openTask}
-            onToggleTask={(task) => taskStore.setDone(task.id, !task.done)}
-            onSelectDay={(key) => {
-              setAnchorKey(key);
-              setView('day');
-            }}
-            calendarOf={calendarOf}
-          />
-        ) : view === 'year' ? (
-          <YearView grid={yearGrid} todayKey={todayKey} onSelectMonth={openMonth} />
-        ) : (
-          <TimeGridView
-            grid={timeGrid}
-            todayKey={todayKey}
-            nowMinute={nowMinute}
-            workingStartMinute={settings.workingHours.startHour * 60}
-            onSelectDay={openColumnDay}
-            onSelectSlot={openSlot}
-            onSelectEvents={openEvents}
-            onSelectTask={openTask}
-            onSelectDayTasks={(column) => setTasksDayKey(column.key)}
-            notFree={notFree}
-            warnings={warnings}
-          />
-        )}
-      </SwipePager>
+        <View style={short ? { height: roomHeight } : styles.screen}>
+          <SwipePager onStep={(direction) => setAnchorKey(step(direction))}>
+            {view === 'month' && density === 'full' ? (
+              <MonthView
+                grid={monthGrid}
+                todayKey={todayKey}
+                density="full"
+                showWeekNumbers={settings.weekNumbers}
+                onSelectDay={openDay}
+              />
+            ) : view === 'month' ? (
+              // The Month comp: the grid, and under it the list of the day it has selected.
+              <ScrollView contentContainerStyle={styles.monthScroll}>
+                <MonthView
+                  grid={monthGrid}
+                  todayKey={todayKey}
+                  selectedKey={anchorKey}
+                  showWeekNumbers={settings.weekNumbers}
+                  onSelectDay={selectDay}
+                />
+                <AgendaView
+                  days={[selectedDay]}
+                  todayKey={todayKey}
+                  timeZone={homeTimeZone}
+                  onSelect={openEvent}
+                  onSelectTask={openTask}
+                  onToggleTask={(task) => taskStore.setDone(task.id, !task.done)}
+                  onSelectDay={(key) => {
+                    setAnchorKey(key);
+                    setView('day');
+                  }}
+                  calendarOf={calendarOf}
+                  emptyDay="Nothing on this day."
+                  embedded
+                />
+              </ScrollView>
+            ) : view === 'agenda' ? (
+              <AgendaView
+                // A month of its own each time, so paging opens the next at its top (#654).
+                key={anchorKey.slice(0, 7)}
+                days={agendaDays}
+                todayKey={todayKey}
+                openOn={anchorKey.slice(0, 7) === todayKey.slice(0, 7) ? todayKey : undefined}
+                timeZone={homeTimeZone}
+                onSelect={openEvent}
+                onSelectTask={openTask}
+                onToggleTask={(task) => taskStore.setDone(task.id, !task.done)}
+                onSelectDay={(key) => {
+                  setAnchorKey(key);
+                  setView('day');
+                }}
+                calendarOf={calendarOf}
+              />
+            ) : view === 'year' ? (
+              <YearView grid={yearGrid} todayKey={todayKey} onSelectMonth={openMonth} />
+            ) : (
+              <TimeGridView
+                grid={timeGrid}
+                todayKey={todayKey}
+                nowMinute={nowMinute}
+                workingStartMinute={settings.workingHours.startHour * 60}
+                onSelectDay={openColumnDay}
+                onSelectSlot={openSlot}
+                onSelectEvents={openEvents}
+                onSelectTask={openTask}
+                onSelectDayTasks={(column) => setTasksDayKey(column.key)}
+                notFree={notFree}
+                warnings={warnings}
+              />
+            )}
+          </SwipePager>
+        </View>
+      </Room>
 
       {/* The board's one primary action, over the grid's trailing corner, as the Week comp
           prints it. The example is a sentence the editor reads (FR-12). */}
@@ -1184,6 +1208,15 @@ function isoWeek(key: string): number {
   const yearStart = Date.UTC(date.getUTCFullYear(), 0, 1);
   return Math.ceil(((date.getTime() - yearStart) / DAY_MS + 1) / 7);
 }
+
+/**
+ * The window height under which the masthead scrolls away (#733): the masthead and the pills
+ * (about 190dp), a board with its heads and three hours (about 200) and the tab bar. Every phone
+ * held upright is taller; the web at 200% or 400%, or a phone on its side there, is not.
+ */
+const SHORT_WINDOW = 480;
+/** The New button's 52dp and the 12 it stands up from the edge, kept clear of a focused stop. */
+const FAB_CLEARANCE = { scrollPaddingBottom: 64 };
 
 const styles = StyleSheet.create({
   screen: { flex: 1 },
