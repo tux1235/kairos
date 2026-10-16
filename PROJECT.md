@@ -86,8 +86,8 @@ Activity, intents, the share extension) all needs new builds: batch them.
 **Client (Dev A)**: every look through Impeccable, `shape` first (CLAUDE.md §5).
 
 1. **#722, the accessibility audit** (NFR-6, a third of the exit). **The web pass ran
-   2026-10-16** (axe, keyboard, reflow; results on #722): **12 failures, #727–#738**. Fix them
-   first; #732 (Black Stock contrast), #733 (400% reflow) and #735 go through Impeccable. Then a
+   2026-10-16** (axe, keyboard, reflow; results on #722): **12 failures, #727–#738**. **Fixed:**
+   #728. Fix the rest first; #732 (Black Stock contrast), #733 (400% reflow) and #735 go through Impeccable. Then a
    person's NVDA pass, then VoiceOver and TalkBack with 200% type as a device-pass checklist.
 2. **#507's sightings on the next builds**: #693, #694, #697 and #699–#702, then close #507.
    Batch them with P6's first native work (#718 widgets, #721 the share sheet).
