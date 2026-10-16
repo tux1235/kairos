@@ -80,8 +80,8 @@ describe('the week board', () => {
     board([standup, maths]);
 
     expect(screen.getAllByTestId('track-rod')).toHaveLength(1);
-    expect(labelled('Gimnazija: Maths, 08:00 – 09:00')).toBeTruthy();
-    expect(labelled('Standup, 09:00 – 10:00')).toBeTruthy();
+    expect(labelled('Gimnazija: Maths, Mon 14 September, 08:00 – 09:00')).toBeTruthy();
+    expect(labelled('Standup, Mon 14 September, 09:00 – 10:00')).toBeTruthy();
   });
 
   // #671: with nothing shown as an overlay, no strip is kept at the trailing edge for one.
