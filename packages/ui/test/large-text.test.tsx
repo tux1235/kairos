@@ -79,4 +79,11 @@ describe('the way up (#647)', () => {
 
     expect(screen.getByRole('button', { name: 'Back to Month' }).textContent).toContain('Month');
   });
+
+  it('is one keyboard stop, not its measuring copy as well (NFR-6, #729)', () => {
+    const { container } = renderBoard(<UpButton name="Month" onPress={() => {}} />);
+
+    const stops = Array.from(container.querySelectorAll('[tabindex="0"]'));
+    expect(stops.map((stop) => stop.getAttribute('aria-label'))).toEqual(['Back to Month']);
+  });
 });

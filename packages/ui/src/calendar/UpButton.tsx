@@ -24,13 +24,20 @@ export function UpButton({ name, onPress }: UpButtonProps) {
 
   return (
     <View style={styles.room} onLayout={(event) => setRoom(event.nativeEvent.layout.width)}>
-      {/* The button with its word, out of sight and unconstrained, to read its natural width. */}
+      {/* The button with its word, out of sight and unconstrained, to read its natural width.
+          Out of the keyboard's way too: hidden from a reader, it was still a Tab stop (#729). */}
       <View aria-hidden pointerEvents="none" style={styles.measure}>
         <View
           style={styles.natural}
           onLayout={(event) => setNatural(event.nativeEvent.layout.width)}
         >
-          <Button label={name} leading="previous" variant="plain" onPress={() => {}} />
+          <Button
+            label={name}
+            leading="previous"
+            variant="plain"
+            tabIndex={-1}
+            onPress={() => {}}
+          />
         </View>
       </View>
       {room > 0 && natural > room ? (
