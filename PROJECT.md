@@ -18,8 +18,9 @@
 **P6 — Monetisation & polish** (SSD §10), **opened 2026-10-16** when P5 closed. **Exit:** a
 purchase completes on iOS, Android and web, entitlements are honoured across devices, and a full
 accessibility audit passes. **P6 is filed** (2026-10-16): #711–#725, with #609 (onboarding).
-**#711 comes first**: the `subscription` table and `GET /v1/me/entitlements`. The tier limits
-(#712), both stores (#713, #714), the paywall (#717) and the priority queue (#724) all read it.
+**#711 is merged** (ADR-034): `subscription` (`0027`, **not yet applied live**) and
+`GET /v1/me/entitlements`, read by the tier limits (#712), both stores (#713, #714), the paywall
+(#717) and the priority queue (#724).
 **The owner's store setup starts now**, since agreements take days (#713): Apple's Paid Apps
 agreement with banking and tax, a Play merchant account, a RevenueCat project and a Stripe account.
 
@@ -34,7 +35,8 @@ builds), #549, #594, #603 and #511.
 #364's job four times** (`r442.mjs`; compare on #442). **P3 closed 2026-09-28** (ADR-016). **A
 duplicate or lost event found in use comes ahead of phase work** in its stream (ADR-009 first).
 
-**Migrations.** Everything through **`0026` is applied live** (2026-10-12). A stream change that
+**Migrations.** Everything through **`0026` is applied live** (2026-10-12); **`0027` waits to be
+applied** (Dev B, before the API that reads it deploys). A stream change that
 reads a new column goes **after** its migration. Without corepack: from `packages/db`, `npx tsc -p
 tsconfig.build.json`, then `node dist/migrate-cli.js status|apply` with `DATABASE_URL` set.
 **Contracts:** `solver.schema.json` is at `1.3.0`. The solver reads it from `packages/contracts`
@@ -93,14 +95,16 @@ Activity, intents, the share extension) all needs new builds: batch them.
    type as a device-pass checklist, which also sees #732's faint past and #735's dot on a phone.
 2. **#507's sightings on the next builds**: #693, #694, #697 and #699–#702, then close #507.
    Batch them with P6's first native work (#718 widgets, #721 the share sheet).
-3. **#717, the paywall**, once #711 is agreed. Then #718–#721 (FR-11) and #609 (onboarding).
+3. **#717, the paywall**, on `GET /v1/me/entitlements` (ADR-034): cache it, and gate D-4 and D-5
+   on it. Then #718–#721 (FR-11) and #609 (onboarding).
    #594: its Google sign-in waits on the owner's redirect URL; its web sync is P8+.
 
 **Platform (Dev B)**
 
-1. **#711, `subscription` and entitlements** (a migration and `openapi.yaml`, all three sign). It
-   decides how D-4 and D-5, which run on the device, are gated (an ADR, amending §9.4).
-2. **#713 RevenueCat and #714 Stripe**, once the owner's accounts exist. Then #712, the limits.
+1. **Apply `0027` live**, then deploy. Then **#712, the limits**, against `entitlements.ts`'s
+   `PLANS`, once the owner answers the open decision on groups and feeds below.
+2. **#713 RevenueCat and #714 Stripe**, once the owner's accounts exist: each writes
+   `subscription` as the service role (ADR-034).
 3. **#715, the organisation console** (its pages are Dev A's) and **#716, the funnel** (§9.4:
    measurable before launch).
 
@@ -145,8 +149,8 @@ Activity, intents, the share extension) all needs new builds: batch them.
 
 ## Open decisions needing all three
 
-- **⚠️ How D-4 and D-5 are gated** (#711): §9.4 says never in client code alone, and both run on
-  the device.
+- **⚠️ Do Free and Personal lose groups and publishing?** §9.2 lists both under Organisation, and
+  `PLANS` follows it (ADR-034), but both are open to every user today. #712 waits on the owner.
 - **⚠️ Enforce the frozen-surface rule or drop it.** Merges have skipped the all-three check
   (`0002`, #17, #63, #70, #446; `0026`'s was waived by the owner). Branch protection needs a paid
   GitHub plan; the other fix is recording every sign-off on the PR itself.
@@ -165,8 +169,9 @@ Activity, intents, the share extension) all needs new builds: batch them.
 
 ## Contract changes since last phase boundary
 
-**P6:** none yet. #711–#716 and #723 may each touch `packages/db/migrations`, `openapi.yaml` or
-`solver.schema.json`; all three sign each.
+**P6:** `0027_subscription` and `GET /v1/me/entitlements` with its `Entitlements` schema;
+`User.tier` deprecated (#711, ADR-034; all three signed, relayed by Dev B). Additive. #712–#716
+and #723 may each touch the frozen surfaces; all three sign each.
 
 P5's were pruned at its close and live in git: migrations `0015`–`0026` (tasks, feeds, links,
 shared free/busy, task groups, draft jobs, avoid-times, email, push notifications, replies,

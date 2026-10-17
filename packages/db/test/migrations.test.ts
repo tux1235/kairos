@@ -1060,3 +1060,36 @@ describe('any calendar an overlay, and back (0026, #655, ADR-033)', () => {
     expect(sql).not.toMatch(/grant|revoke|policy/);
   });
 });
+
+describe('what a person or a group has paid for (0027, #711, ADR-034)', () => {
+  const sql = read('0027_subscription.sql')
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n')
+    .toLowerCase();
+
+  it('keys a subscription to a user or a group, exactly one, and a group only to a group plan', () => {
+    expect(sql).toMatch(/create table subscription \(/);
+    expect(sql).toMatch(/user_id\s+uuid references app_user \(id\) on delete cascade/);
+    expect(sql).toMatch(/group_id\s+uuid references app_group \(id\) on delete cascade/);
+    expect(sql).toMatch(/check \(num_nonnulls\(user_id, group_id\) = 1\)/);
+    expect(sql).toMatch(/check \(group_id is null or plan in \('organisation', 'institution'\)\)/);
+    expect(sql).not.toMatch(/'free'/);
+  });
+
+  it('lets no client read or write a row: RLS on, and no policy', () => {
+    expect(sql).toMatch(/alter table subscription enable row level security/);
+    expect(sql).not.toMatch(/create policy/);
+  });
+
+  it("answers the caller's own, their groups', and only those in force", () => {
+    const fn = /create function my_subscriptions\(\)[\s\S]*?\$\$;/.exec(sql)![0];
+    expect(fn).toMatch(/security definer set search_path = public/);
+    expect(fn).toMatch(/subscription\.ends_at is null or subscription\.ends_at > now\(\)/);
+    expect(fn).toMatch(/subscription\.user_id = auth\.uid\(\)/);
+    expect(fn).toMatch(/membership\.user_id = auth\.uid\(\)/);
+    expect(fn).toMatch(/app_group\.created_by = auth\.uid\(\)/);
+    expect(sql).toMatch(/revoke execute on function my_subscriptions\(\) from public, anon;/);
+    expect(sql).toMatch(/grant execute on function my_subscriptions\(\) to authenticated;/);
+  });
+});

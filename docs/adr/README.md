@@ -40,6 +40,7 @@ part of the record.
 | [031](ADR-031-feed-subscribers.md)               | Who a feed's subscribers are, and how they are told      | Accepted |
 | [032](ADR-032-import-folds-obvious-repeats.md)   | Import folds obvious weekly and monthly repeats          | Accepted |
 | [033](ADR-033-any-calendar-an-overlay.md)        | Any calendar can be an overlay, and back                 | Accepted |
+| [034](ADR-034-entitlements.md)                   | Entitlements: one plan table, cached on the device       | Accepted |
 
 ## Writing one
 
