@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   AccessibilityInfo,
   Animated,
@@ -238,6 +238,16 @@ export function Sheet({
     setHeight(next);
   };
 
+  useEffect(() => {
+    if (!visible) return;
+    openSheets += 1;
+    announceSheets();
+    return () => {
+      openSheets -= 1;
+      announceSheets();
+    };
+  }, [visible]);
+
   const wasVisible = useRef(visible);
   useEffect(() => {
     if (Platform.OS === 'android' && wasVisible.current && !visible) onClosed?.();
@@ -434,6 +444,32 @@ export function Sheet({
         </Animated.View>
       ) : null}
     </Modal>
+  );
+}
+
+/**
+ * How many sheets are open, on any screen (#609). A tab tutorial waits for none, so it never
+ * opens over the radar, the editor or a sign-in: the person is in the middle of something there.
+ */
+let openSheets = 0;
+const sheetListeners = new Set<() => void>();
+
+function announceSheets() {
+  for (const listener of sheetListeners) listener();
+}
+
+function watchSheets(listener: () => void) {
+  sheetListeners.add(listener);
+  return () => {
+    sheetListeners.delete(listener);
+  };
+}
+
+export function useOpenSheetCount(): number {
+  return useSyncExternalStore(
+    watchSheets,
+    () => openSheets,
+    () => openSheets,
   );
 }
 

@@ -110,3 +110,5 @@ export * from './schedule/AnswerMatchSheet';
 export * from './availability/ShareCalendarSheet';
 export * from './availability/availability-grid';
 export * from './availability/AvailabilityGrid';
+export * from './tutorial/TutorialSheet';
+export * from './tutorial/tab-tutorials';

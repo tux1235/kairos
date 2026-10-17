@@ -1020,6 +1020,33 @@ where, notes or calendar names). Signed out, it then offers SignInSheet's constr
 caption that it's for people who already use Kairos. Signed in, it says who in muted ink, and the
 footer's primary is `Share busy times`.
 
+### Tutorials (#609)
+
+**TutorialSheet** (`tutorial/TutorialSheet.tsx`, owner through `shape`, 2026-10-17). Calendar,
+Tasks and Schedule each show three slides on a Sheet the first time the tab is opened, once the
+tab has drawn its own content and **only when no other sheet is open** (`useOpenSheetCount()`
+in `Sheet.tsx` counts the visible ones). Settings has none. The head is the tab's name in `title`
+with a plain ✕ (`Close tutorial`). The footer holds the step bars at its leading end: a 3dp bar,
+18 wide, per slide, `borderStrong` up to this one and `border` after it, the Schedule tab's step
+rule drawn small. Plain Back (missing on the first slide) and primary Next, or Done on the last,
+are at the trailing end.
+
+**One way out, and it is final.** Done, ✕, the scrim and Back all mark the tutorial seen on this
+device, so there is no "Don't show this again". Settings › System › Tutorials has **Show tutorials
+again**, which brings all three back and is held back while none has been seen.
+
+The slides sit side by side in one row that moves (`duration.base`, ease-out; it jumps under
+Reduce Motion), so the sheet is as tall as its tallest slide and never jumps. They turn by swipe
+(the board's `SwipePager`), Back and Next, and the arrow keys on the web. Nothing turns by itself.
+
+A slide is a **scene**, then a `heading`, then the body in `note` muted. A scene
+(`tutorial/tab-tutorials.tsx`) is a still print of the tab's own parts at their real size: the
+board's date head, ViewPills, NewFab, TaskRows, the step rule, Segmented. It sits on the
+`background` stock in a hairline frame at `md` radius and at least 184 tall. Event blocks are
+inks at their board tint, with a 3dp top edge. Nothing in a scene can be pressed, focused or read
+(`pointerEvents="none"`, `aria-hidden`, `inert` on the web), so the only controls are the sheet's own. A scene is
+never a screenshot: it is redrawn from the components, so it changes when they do.
+
 ### The tab bar
 
 Four tabs closed by a 2dp key rule on top. The labels are 11.5/700, sentence case, all sized

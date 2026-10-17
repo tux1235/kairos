@@ -28,6 +28,7 @@ import { SettingsPage } from '../../src/settings-page';
 import { useTaskEditor } from '../../src/task-editor';
 import { useTaskStore } from '../../src/task-store';
 import type { StoredTask } from '../../src/task-store';
+import { useTabTutorial } from '../../src/tutorials';
 
 /**
  * The Tasks tab (#467, FR-14): everything due, and everything with no date, in one list.
@@ -63,6 +64,8 @@ export default function TasksScreen() {
   const [makingGroup, setMakingGroup] = useState(false);
   const { say } = useNotices();
   const insets = useSafeAreaInsets();
+  // The Tasks tab's three slides (#609), once its tasks are in.
+  const tutorial = useTabTutorial('tasks', store.ready);
 
   // Re-read on the minute, or a tab left open past midnight keeps yesterday's Today group (#666).
   const minute = useMinuteTick();
@@ -151,6 +154,7 @@ export default function TasksScreen() {
       }
       sheets={
         <>
+          {tutorial.sheet}
           {editor.sheet}
           <ClearDoneSheet
             visible={clearingDone}
