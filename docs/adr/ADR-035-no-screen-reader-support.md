@@ -1,4 +1,4 @@
-# ADR-034 — No screen-reader support in v1.0
+# ADR-035 — No screen-reader support in v1.0
 
 - **Status:** Accepted. The owner decided (2026-10-17).
 - **Date:** 2026-10-17

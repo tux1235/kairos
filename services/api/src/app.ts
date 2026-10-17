@@ -4,6 +4,8 @@ import {
   createInMemoryEventStore,
   createSupabaseEventStore,
   createInMemoryUserStore,
+  createInMemorySubscriptionStore,
+  createSupabaseSubscriptionStore,
   createSupabaseUserStore,
   createInMemoryConnectionStore,
   createSupabaseConnectionStore,
@@ -42,7 +44,9 @@ import {
   type ScheduleNames,
   type StoredEvent,
   type UserStore,
+  type SubscriptionStore,
 } from '@kairos/db';
+import { entitlementsFor } from './entitlements.js';
 import {
   calendarToIcs,
   icsToEvents,
@@ -680,6 +684,16 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     return createSupabaseUserStore(supabaseUrl, supabaseAnonKey, token);
   }
 
+  const devSubscriptionStore = createInMemorySubscriptionStore();
+
+  // Same selection rule as userStoreFor: `my_subscriptions()` (0027) reads the caller's token.
+  function subscriptionStoreFor(request: FastifyRequest): SubscriptionStore | undefined {
+    if (supabaseUrl === undefined || supabaseAnonKey === undefined) return devSubscriptionStore;
+    const token = bearerToken(request.headers.authorization);
+    if (token === undefined) return undefined;
+    return createSupabaseSubscriptionStore(supabaseUrl, supabaseAnonKey, token);
+  }
+
   const devConnectionStore = createInMemoryConnectionStore();
 
   // Dev mode (no Supabase configured) ignores auth entirely for every other store here — a
@@ -1022,6 +1036,19 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       const result = await store.getCurrentUser();
       if (!result.ok) return reply.code(404).send(problem('Not found', 404));
       return { data: result.value };
+    } catch (err) {
+      return databaseFailure(request, reply, err);
+    }
+  });
+
+  // #711, ADR-034: the caller's tier, what it grants and when it renews or ends, evaluated here
+  // against `subscription` (§9.4). The device caches it; D-4 and D-5 read that cache.
+  app.get('/v1/me/entitlements', async (request, reply) => {
+    const store = subscriptionStoreFor(request);
+    if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+
+    try {
+      return { data: entitlementsFor(await store.listActiveSubscriptions()) };
     } catch (err) {
       return databaseFailure(request, reply, err);
     }

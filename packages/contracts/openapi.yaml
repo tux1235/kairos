@@ -76,6 +76,30 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
 
+  /v1/me/entitlements:
+    get:
+      tags: [me]
+      operationId: getEntitlements
+      summary: The caller's tier, what it grants, and when it renews or ends (#711, §9.4)
+      description: |
+        Evaluated on the server against `subscription` (`0027`): the caller's own subscriptions
+        in force and those of every group they belong to or created, the best plan winning.
+        Free is no subscription. The device caches the answer; D-4 and D-5 run there and read
+        that cache (ADR-034). Every limit and feature the server enforces it checks itself.
+        Answering a link, subscribing to a feed and exporting never read it (§9.3).
+      responses:
+        '200':
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { $ref: '#/components/schemas/Entitlements' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '502': { $ref: '#/components/responses/UpstreamUnavailable' }
+
   /v1/me/push-tokens:
     put:
       tags: [me]
@@ -1702,6 +1726,62 @@ components:
         tier:
           type: string
           enum: [free, personal, lifetime, organisation, institution]
+          deprecated: true
+          description: |
+            `app_user.tier`, which the user can write themselves (`0002`), so nothing reads it
+            for entitlements. Read `GET /v1/me/entitlements` instead (ADR-034).
+
+    Entitlements:
+      description: |
+        What `services/api`'s `entitlements.ts` grants the caller's tier (§9.2, ADR-034). A limit
+        of `null` is unlimited.
+      type: object
+      required: [tier, source, group_id, renews_at, ends_at, limits, features]
+      properties:
+        tier:
+          type: string
+          enum: [free, personal, lifetime, organisation, institution]
+        source:
+          description: Where the subscription was bought; `null` on Free.
+          type: [string, 'null']
+          enum: [app_store, play_store, stripe, manual, null]
+        group_id:
+          description: The group whose subscription covers the caller, or `null` for their own.
+          type: [string, 'null']
+          format: uuid
+        renews_at:
+          description: The next renewal; `null` when it won't renew.
+          type: [string, 'null']
+          format: date-time
+        ends_at:
+          description: When access ends; `null` for never (Free, Lifetime, open-ended).
+          type: [string, 'null']
+          format: date-time
+        limits:
+          type: object
+          required: [connected_accounts, active_jobs, participants_per_job]
+          properties:
+            connected_accounts: { type: [integer, 'null'], minimum: 0 }
+            active_jobs: { type: [integer, 'null'], minimum: 0 }
+            participants_per_job: { type: [integer, 'null'], minimum: 0 }
+        features:
+          type: object
+          required:
+            - true_free_time
+            - conflict_radar
+            - custom_widgets
+            - groups
+            - published_feeds
+            - admin_console
+            - priority_queue
+          properties:
+            true_free_time: { type: boolean, description: D-4, on the device. }
+            conflict_radar: { type: boolean, description: D-5, on the device. }
+            custom_widgets: { type: boolean }
+            groups: { type: boolean }
+            published_feeds: { type: boolean }
+            admin_console: { type: boolean }
+            priority_queue: { type: boolean }
 
     Calendar:
       type: object

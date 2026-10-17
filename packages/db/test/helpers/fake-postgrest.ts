@@ -39,6 +39,7 @@ export interface FakePostgrest {
   emailSuppressions: Set<string>;
   pushTokens: Row[];
   publishNotifications: Row[];
+  subscriptions: Row[];
   close(): Promise<void>;
 }
 
@@ -108,6 +109,7 @@ export async function startFakePostgrest(
   const emailSuppressions = new Set<string>();
   const pushTokens: Row[] = [];
   const publishNotifications: Row[] = [];
+  const subscriptions: Row[] = [];
   const isLive = (row: Row | undefined) =>
     row !== undefined && Date.parse(String(row.expires_at)) > Date.now();
   // 0014: members and resources are scoped through their group's creator.
@@ -305,6 +307,27 @@ export async function startFakePostgrest(
         });
         emailInvitations.push(...created);
         return respond(200, created);
+      }
+      // 0027's `my_subscriptions`: the caller's own, and their groups' (member or creator), in
+      // force.
+      if (table === 'rpc/my_subscriptions' && req.method === 'POST') {
+        const inForce = subscriptions.filter(
+          (row) =>
+            (row.ends_at === null || Date.parse(String(row.ends_at)) > Date.now()) &&
+            (row.user_id === sub ||
+              memberships.some((each) => each.group_id === row.group_id && each.user_id === sub) ||
+              groups.some((each) => each.id === row.group_id && each.created_by === sub)),
+        );
+        return respond(
+          200,
+          inForce.map(({ plan, source, renews_at, ends_at, group_id }) => ({
+            plan,
+            source,
+            renews_at,
+            ends_at,
+            group_id,
+          })),
+        );
       }
       // 0024's `register_push_token`: the token is the caller's from now on, whoever had it.
       if (table === 'rpc/register_push_token' && req.method === 'POST') {
@@ -879,6 +902,7 @@ export async function startFakePostgrest(
     emailSuppressions,
     pushTokens,
     publishNotifications,
+    subscriptions,
     close: () => new Promise((resolve, reject) => server.close((e) => (e ? reject(e) : resolve()))),
   };
 }
