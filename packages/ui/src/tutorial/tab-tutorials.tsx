@@ -97,13 +97,7 @@ export const TAB_TUTORIALS: Record<TutorialTabName, TabTutorial> = {
  * frame. It is a picture, so nothing in it can be pressed or reached: no touch lands on it, and
  * on the web it is `inert`, which takes its buttons out of the keyboard's way as well.
  */
-function TutorialScene({
-  children,
-  style,
-}: {
-  children: ReactNode;
-  style?: StyleProp<ViewStyle>;
-}) {
+function TutorialScene({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
   const { colour } = useTheme();
   const node = useRef<View>(null);
 
