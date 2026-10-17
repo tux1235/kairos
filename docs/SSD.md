@@ -279,7 +279,7 @@ Simplified; the authoritative schema lives in `packages/db/migrations`. **Times 
 
 | Entity | Key fields | Notes |
 |---|---|---|
-| `user` | `id, email, display_name, home_tz, working_hours, tier` | `tier` drives entitlement checks. |
+| `user` | `id, email, display_name, home_tz, working_hours, tier` | `tier` drives entitlement checks. *(Amended 2026-10-17, ADR-034, #711: a user can write their own row, so `tier` is no longer read for entitlements; `subscription` is. It goes at a phase boundary.)* |
 | `account_connection` | `id, user_id, provider, tokens (encrypted), sync_token, status` | Google, Microsoft, CalDAV. |
 | `calendar` | `id, owner_id, source, name, colour, visibility, writable` | Local or mirrored from a provider. *(Amended 2026-10-12, ADR-033, #655: adds `overlay`, whether the calendar is drawn as somebody else's schedule (D-3); any calendar can be one, and a subscribed feed is one by default.)* |
 | `event` | `id, calendar_id, title, start_utc, end_utc, tz, all_day, rrule, location, geo, busy_status, alerts, alarm, etag, uid, colour, tags` | One row per series master. *(Amended 2026-09-16, ADR-008: an all-day event runs local midnight to local midnight in its `tz` and follows `busy_status`; `alerts`/`alarm` are columns here. Amended 2026-09-17, ADR-009: `uid` is the iCalendar UID, the cross-provider identity key — nullable, populated by provider sync and ICS import. Amended 2026-09-17, ADR-010: `colour` is a nullable hex, `null` meaning the calendar's colour; `tags` is a `text[]` of names.)* |
@@ -297,7 +297,7 @@ Simplified; the authoritative schema lives in `packages/db/migrations`. **Times 
 | `free_busy_share` | `id, job_id, user_id, created_at` | *(Added 2026-10-06, ADR-026, #458.)* A Kairos user's consent to share free/busy with one job, given through its availability link and revoked by deleting the row. The owner reads the sharer's busy intervals only, never event contents (D-2); subscribed ICS feeds don't count. |
 | `schedule_solution` | `id, job_id, rank, assignments (jsonb), score, explanation (jsonb)` | Multiple candidates per job. *(Amended 2026-10-08, ADR-029: adds `revision`, the job's revision that produced it; kept after a re-solve for the versions published from it.)* |
 | `published_schedule` | `id, solution_id, ics_feed_token, version, published_at` | Backs the subscribable ICS feed (D-3). *(Amended 2026-10-04, ADR-023, #456: adds `job_id`, the line versions count along, so a republish is version n+1 behind the same token; `names`, the schedule's, sessions' and rooms' names sent at publish time, since the solver contract carries only keys; and `revoked_at`, a withdrawn feed. A feed is the whole schedule.)* |
-| `subscription` | `id, subject_id, plan, source, entitlements, renews_at` | `subject` is a user or a group. |
+| `subscription` | `id, subject_id, plan, source, entitlements, renews_at` | `subject` is a user or a group. *(Amended 2026-10-17, ADR-034, #711: `subject_id` is `user_id` and `group_id`, exactly one set, each a foreign key; a group's plan is Organisation or Institution and covers its members and creator. No `entitlements` column: what a plan grants is one table in the API's code. Adds `ends_at`, when access ends. Free is no row; only the service role writes.)* |
 
 ### 6.5 The solver contract
 
@@ -462,7 +462,7 @@ Kairos therefore prices the individual tier defensively and puts the real margin
 
 - Mobile purchases must use App Store and Play in-app purchase (15–30% commission), so RevenueCat abstracts entitlements across stores. Web checkout uses Stripe at full margin; the pricing page may direct users there where store rules permit.
 - Organisation and Institution tiers are sold through the web only — never through IAP — which avoids commission on the highest-value contracts entirely.
-- Entitlements are evaluated **server-side** against the `subscription` table and cached on the client. Never gate a feature purely in client code.
+- Entitlements are evaluated **server-side** against the `subscription` table and cached on the client. Never gate a feature purely in client code. *(Amended 2026-10-17, ADR-034, #711: this holds for every feature the server runs. D-4 and D-5 run only on the device over the person's own data, so they are gated there by the server's entitlement, cached on the device, accepting that a modified client can bypass them.)*
 - Instrument the funnel from day one: link-response → account creation → first Schedule Job → paid conversion. That chain is the business model, and it must be measurable before launch, not after.
 
 ---
