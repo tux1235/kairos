@@ -123,6 +123,7 @@ Recording these prevents the most common three-person-team failure, which is sco
 - **Payroll, attendance registers, or grade books.** Adjacent to the school use case but a different product.
 - **Real-time collaborative editing of a single event by multiple users.** Last-write-wins with a visible conflict banner is sufficient (Section 6.6).
 - **Self-hosting and on-premise deployment.** Note the request if it arrives from schools; it is a v2 conversation.
+- **Screen-reader support** (VoiceOver, TalkBack, NVDA). *(Added 2026-10-17, ADR-034.)* Kairos is read by eye; NFR-6 keeps contrast, text scaling and the colour-alone rule.
 
 ---
 
@@ -135,7 +136,7 @@ Recording these prevents the most common three-person-team failure, which is sco
 | **NFR-3** | Correctness of time | Recurrence, time zones and DST transitions must be exact. Golden-file test suite of at least 200 RFC 5545 recurrence cases, including DST-crossing and leap-year rules, run in CI. |
 | **NFR-4** | Solver responsiveness | A schedule of 60 events / 200 participants returns a first feasible solution within 10s and an optimised one within 60s. Jobs run asynchronously with progress feedback; never block a request thread. |
 | **NFR-5** | Privacy & data protection | GDPR-compliant. Calendar contents encrypted at rest. Availability responses from non-account participants store the minimum viable data and expire automatically. Full export and account deletion in-app. |
-| **NFR-6** | Accessibility | WCAG 2.2 AA on web; full screen-reader labelling on mobile; dynamic type support; no information conveyed by colour alone (relevant given colour-coding is a core feature). |
+| **NFR-6** | Accessibility | WCAG 2.2 AA on web; full screen-reader labelling on mobile; dynamic type support; no information conveyed by colour alone (relevant given colour-coding is a core feature). *(Amended 2026-10-17, ADR-034: screen-reader support is out of scope for v1.0, so no screen-reader labelling is required and no screen-reader pass is run. AA contrast, keyboard use and reflow on web, dynamic type and the colour-alone rule still hold.)* |
 | **NFR-7** | Localisation readiness | No hardcoded strings; locale-aware date, first-day-of-week and 12/24-hour formatting from day one, even if v1.0 ships English only. |
 | **NFR-8** | Testability | Domain logic (recurrence, conflict detection, availability maths) is a pure, platform-independent package with no UI or network dependencies, covered at 90%+. |
 | **NFR-9** | Reliability | 99.5% API availability target. Sync failures must be visible and retryable, never silent. |
@@ -529,7 +530,7 @@ Eight phases. Each has an explicit **exit criterion** — the phase is not compl
 - **Dev A:** paywall and upgrade flows, onboarding, widgets, Live Activity, Siri/Google Assistant "add event" intents and share-sheet capture (FR-11, ADR-006), full accessibility pass (NFR-6).
 - **Dev C:** solver performance tuning, priority queue for paid tiers, natural-language parser hardening.
 
-**Exit:** a purchase completes on iOS, Android and web, entitlements are honoured across devices, and a full accessibility audit passes.
+**Exit:** a purchase completes on iOS, Android and web, entitlements are honoured across devices, and a full accessibility audit passes. *(Amended 2026-10-17, ADR-034, #722: the audit runs no screen-reader pass.)*
 
 ### P7 — Beta and launch (≈3 weeks)
 

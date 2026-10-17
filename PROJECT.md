@@ -88,9 +88,9 @@ Activity, intents, the share extension) all needs new builds: batch them.
 1. **#722, the accessibility audit** (NFR-6, a third of the exit). **The web pass ran
    2026-10-16** (axe, keyboard, reflow; results on #722): **12 failures, #727–#738, all fixed
    the same day** (#740–#745, #747–#752; #732, #733 and #735 through Impeccable). axe now finds
-   no AA failure on the board in either stock. **Next:** a person's NVDA pass on the web (the
-   landmarks, headings and names #734 and #736–#738 added), then VoiceOver and TalkBack with 200%
-   type as a device-pass checklist, which also sees #732's faint past and #735's dot on a phone.
+   no AA failure on the board in either stock. **No screen-reader pass** (ADR-034, 2026-10-17):
+   no NVDA, VoiceOver or TalkBack. **Next:** 200% type as a device-pass checklist, which also
+   sees #732's faint past and #735's dot on a phone; then #722 closes.
 2. **#507's sightings on the next builds**: #693, #694, #697 and #699–#702, then close #507.
    Batch them with P6's first native work (#718 widgets, #721 the share sheet).
 3. **#717, the paywall**, once #711 is agreed. Then #718–#721 (FR-11) and #609 (onboarding).
@@ -307,11 +307,7 @@ entry, or confirmation it's the identical root cause.
   second needs a shared store. Nothing stops one person answering a link twice (no email, by
   design); the coordinator sees both labels.
 
-- **#722's web pass left these, none an AA failure axe flags (2026-10-16).**
-  - A wheel's rows carry `aria-selected` on buttons.
-  - A one-day grid's inert column head, and a month cell with no press, carry an `aria-label` and no role.
-  - A sheet's title is still an h1 inside its dialog.
-  - The New button can sit over an event the board's own scroll brings into view: the 2.4.11 check the pass left open. #733 keeps it off the masthead's stops only.
+- **#722's web pass left the 2.4.11 check open (2026-10-16).** The New button can sit over an event the board's own scroll brings into view. #733 keeps it off the masthead's stops only. (Its three screen-reader-only items were dropped with ADR-034.)
 
 - **Overprint loose ends, found writing `DESIGN.md` (2026-10-06, #507).** The New button's
   shadow is the paper's on black stock too (the comp's is deeper). The clash badge and RuleList's

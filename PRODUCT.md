@@ -193,8 +193,9 @@ attendance tracking, payment collection.
 
 ## Accessibility & Inclusion
 
-- **WCAG 2.2 AA on web; full screen-reader labelling on mobile** (NFR-6). Enforced today by
-  contrast assertions in `packages/ui/test/tokens.test.ts`.
+- **AA contrast, keyboard use and reflow on web** (NFR-6). Enforced today by
+  contrast assertions in `packages/ui/test/tokens.test.ts`. Screen-reader support is out of
+  scope for v1.0 (ADR-034).
 - **No information conveyed by colour alone.** This is load-bearing rather than boilerplate, because
   colour-coding is a core user-facing feature (FR-13): every semantic colour ships alongside an
   icon, label or pattern. Today is the spot pink's first use, and never the pink by itself: in
