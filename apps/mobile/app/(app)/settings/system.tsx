@@ -30,8 +30,7 @@ export default function SystemSettings() {
   const { scheme, toggle } = useTheme();
   const homeTimeZone = useHomeTimeZone();
   const tutorials = useTutorials();
-  const anySeen =
-    tutorials?.seen != null && Object.values(tutorials.seen).some((seen) => seen);
+  const anySeen = tutorials?.seen != null && Object.values(tutorials.seen).some((seen) => seen);
 
   return (
     <SettingsPage title="System" back>
