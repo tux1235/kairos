@@ -41,6 +41,7 @@ part of the record.
 | [032](ADR-032-import-folds-obvious-repeats.md)   | Import folds obvious weekly and monthly repeats          | Accepted |
 | [033](ADR-033-any-calendar-an-overlay.md)        | Any calendar can be an overlay, and back                 | Accepted |
 | [034](ADR-034-entitlements.md)                   | Entitlements: one plan table, cached on the device       | Accepted |
+| [035](ADR-035-no-screen-reader-support.md)       | No screen-reader support in v1.0                         | Accepted |
 
 ## Writing one
 
