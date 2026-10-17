@@ -87,20 +87,19 @@ Activity, intents, the share extension) all needs new builds: batch them.
 
 **Client (Dev A)**: every look through Impeccable, `shape` first (CLAUDE.md §5).
 
-1. **#722, the accessibility audit** (NFR-6, a third of the exit). **The web pass ran
-   2026-10-16** (axe, keyboard, reflow; results on #722): **12 failures, #727–#738, all fixed
-   the same day** (#740–#745, #747–#752; #732, #733 and #735 through Impeccable). axe now finds
-   no AA failure on the board in either stock. **No screen-reader pass** (ADR-035, 2026-10-17):
-   no NVDA, VoiceOver or TalkBack. **Next:** 200% type as a device-pass checklist, which also
-   sees #732's faint past and #735's dot on a phone; then #722 closes.
-2. **#507's sightings on the next builds**: #693, #694, #697 and #699–#702, then close #507.
-   Batch them with P6's first native work (#718 widgets, #721 the share sheet).
-3. **#717, the paywall**, on `GET /v1/me/entitlements` (ADR-034): cache it, and gate D-4 and D-5
-   on it. Then #718–#721 (FR-11).
-   **#609, the tab tutorials, is built** (2026-10-17, through Impeccable `shape`; the decisions are on
-   #609, DESIGN.md › Tutorials): three slides per tab, seen once
-   per device, Settings › Show tutorials again. It closes after its 200% type check in the device
-   pass. Calendar's "type a sentence" slide waits for #720.
+1. **#717, the paywall**, the part that needs no build (no new builds can be made yet,
+   2026-10-17): `shape` it first, then read `GET /v1/me/entitlements` (ADR-034) and cache it for
+   offline, plans in Settings, an offer where a limit is met, and none on a link, a feed or an
+   export (§9.3). Develop against a local API until `0027` is live. Buy and restore wait for #713
+   (RevenueCat, a native module, so a build) and #714 (Stripe), both Dev B's; the limits' numbers
+   follow #712.
+2. **The device pass, once builds can be made:** #722's 200% type checklist (the web pass is done,
+   and there's no screen-reader pass under ADR-035), which also sees #732's faint past and #735's
+   dot, and #609's tutorials at 200% type; then #722 and #609 close. **#609 is built**
+   (2026-10-17; the decisions are on #609, DESIGN.md › Tutorials). Calendar's "type a sentence"
+   slide waits for #720.
+3. **#507's sightings on the next builds**: #693, #694, #697 and #699–#702, then close #507.
+   Batch them with P6's first native work (#718–#721, FR-11).
    #594: its Google sign-in waits on the owner's redirect URL; its web sync is P8+.
 
 **Platform (Dev B)**
