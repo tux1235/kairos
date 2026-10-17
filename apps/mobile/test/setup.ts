@@ -1,4 +1,5 @@
-import { configure } from '@testing-library/react';
+import { createRequire } from 'node:module';
+import { configure, getConfig } from '@testing-library/react';
 import { beforeEach } from 'vitest';
 import { notificationState } from './expo-notifications';
 import { secureStoreState } from './expo-secure-store';
@@ -18,6 +19,38 @@ import { backgroundTaskState } from './expo-background-task';
  * longer is not hiding a hang: a calendar that never reads still fails, three seconds later.
  */
 configure({ asyncUtilTimeout: 3000 });
+
+/**
+ * And once a wait is over, React has finished the update it waited for (#746).
+ *
+ * `react-native-web` gives a Pressable its new `onPress` and `disabled` in a passive effect, a
+ * step after the DOM shows them. After an update from a promise, React's scheduler runs those
+ * effects as a task of its own, and Testing Library's one `setTimeout(0)` after a wait could come
+ * due first on a loaded runner. The next click then reached the button as it was a render ago:
+ * Make the schedule still configured as the disabled Checking…, New group as it was before the
+ * store was ready, and nothing happened. A callback at low priority on the same scheduler runs
+ * after every task already queued at normal priority, those effects among them.
+ * `press-after-wait.test.tsx` draws the gap.
+ */
+const scheduler = createRequire(createRequire(import.meta.url).resolve('react-dom'))(
+  'scheduler',
+) as {
+  unstable_scheduleCallback: (priority: number, callback: () => void) => unknown;
+  unstable_LowPriority: number;
+};
+const settled = () =>
+  new Promise<void>((resolve) => {
+    scheduler.unstable_scheduleCallback(scheduler.unstable_LowPriority, resolve);
+  });
+const asyncWrapper = getConfig().asyncWrapper;
+configure({
+  asyncWrapper: (wait) =>
+    asyncWrapper(async () => {
+      const result = await wait();
+      await settled();
+      return result;
+    }),
+});
 
 /**
  * A fresh device for every test.

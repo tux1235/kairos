@@ -325,17 +325,18 @@ entry, or confirmation it's the identical root cause.
   Tension's words (cord, rigid member); the styles are right. The year has none of the world's
   richer devices (halftone, overprint).
 
-- **Two `apps/mobile` tests flake under load (2026-09-30).** CI failed #392 once on
-  `settings-screen.test.tsx` › clearing the calendar (`Delete 46 events` not found); its rerun passed,
-  and it passed 3/3 locally. Locally, `synced-calendar.test.tsx` failed once in a full run and
-  passed alone. Both look like the waits `test/setup.ts` raised to 3s (#275) still being short on
-  a loaded runner. **Again 2026-10-07:** #532's reruns each failed on a different test
-  (`settings-screen`, the solver benchmarks, `schedule-screen` at its 5s timeout), and
-  `synced-calendar` failed once more in a full local run and passed alone. **Again 2026-10-16:**
-  `schedule-screen` failed #740's CI twice and passed on a rerun (#746: 1 run in 2), and
-  `event-colour-tags` timed out at 3s in a full local run and passed alone. **Again 2026-10-17:** `tasks-screen` ›
-  keeps a typed name (#649) failed a full local run (`Name` not found) and passed alone. **CI does not gate merging** (no branch protection) and a push to `main` runs no
-  CI, so read a PR's checks before `gh pr merge`.
+- **`apps/mobile` tests flake under load: one cause found and fixed (#746, 2026-10-17).** Across
+  the last 100 CI runs, every `schedule-screen` failure (10) pressed Make the schedule, and
+  `tasks-screen`'s (New group) and `settings-screen`'s (Clear calendar) pressed a button the
+  store's read had just enabled: **a click straight after a wait reached the button as it was a
+  render ago.** `react-native-web` configures a Pressable in a passive effect; after an update
+  from a promise, React's scheduler can yield before running it, and Testing Library's one
+  `setTimeout(0)` after `findBy` came due first on a loaded runner. `test/setup.ts` now also
+  waits for a low-priority scheduler callback after every wait, and `press-after-wait.test.tsx`
+  draws the gap (it failed 5/5 without the fix). **Still open:** `synced-calendar` fails now and
+  then in a full run and passes alone; it waits on a SQLite read, not a press. **CI does not
+  gate merging** (no branch protection) and a push to `main` runs no CI, so read a PR's checks
+  before `gh pr merge`.
 
 - **~~A provider win is never recorded, so the NFR-9 notice cannot fire (#253)~~ — fixed
   2026-09-23, test-only.** Found on hardware 2026-09-22: `syncOneConnection` pulled before it
