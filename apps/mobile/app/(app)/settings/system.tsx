@@ -1,8 +1,9 @@
 import { View } from 'react-native';
-import { Field, Switch, Text, useColour, useTheme } from '@kairos/ui';
+import { Button, Field, Switch, Text, useColour, useTheme } from '@kairos/ui';
 import { deviceTimeZone } from '../../../src/device-time-zone';
 import { useHomeTimeZone } from '../../../src/home-time-zone';
 import { SettingsPage, settingsStyles } from '../../../src/settings-page';
+import { useTutorials } from '../../../src/tutorials';
 
 /**
  * The phone's side of things: how the board is lit, and the two zones it is read in.
@@ -19,11 +20,18 @@ import { SettingsPage, settingsStyles } from '../../../src/settings-page';
  *
  * The two zones are readings, not settings: what the client currently *is*, which is why they
  * get a rule of their own rather than a caption explaining that they cannot be pressed.
+ *
+ * **Tutorials** (#609) is the way back to the tab tutorials, which each show once on their own.
+ * One button brings all three back, for the next time each tab is opened; it is held back while
+ * none has been seen, since there is nothing to bring back.
  */
 export default function SystemSettings() {
   const colour = useColour();
   const { scheme, toggle } = useTheme();
   const homeTimeZone = useHomeTimeZone();
+  const tutorials = useTutorials();
+  const anySeen =
+    tutorials?.seen != null && Object.values(tutorials.seen).some((seen) => seen);
 
   return (
     <SettingsPage title="System" back>
@@ -43,6 +51,22 @@ export default function SystemSettings() {
         <Field label="Device time zone" last>
           <Text variant="body">{deviceTimeZone()}</Text>
         </Field>
+      </View>
+
+      <View style={[settingsStyles.group, { borderTopColor: colour.border }]}>
+        <Field label="Tutorials" last>
+          <Button
+            label="Show tutorials again"
+            variant="quiet"
+            disabled={!anySeen}
+            onPress={() => tutorials?.showAgain()}
+          />
+        </Field>
+        <Text variant="note" tone="muted" style={settingsStyles.note}>
+          {anySeen
+            ? 'Calendar, Tasks and Schedule each have three slides, shown the first time you open them.'
+            : 'Each tab shows its slides the next time you open it.'}
+        </Text>
       </View>
     </SettingsPage>
   );

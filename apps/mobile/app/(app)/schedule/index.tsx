@@ -148,6 +148,7 @@ import {
 import { useScheduleRun } from '../../../src/schedule-run';
 import { useRosterEmail } from '../../../src/roster-email-sheet';
 import { SettingsPage, settingsStyles } from '../../../src/settings-page';
+import { useTabTutorial } from '../../../src/tutorials';
 
 interface JobState {
   /** The job's own name (#688): the link's and the published calendar's start from it. */
@@ -500,6 +501,8 @@ export default function ScheduleScreen() {
   const timeZone = useHomeTimeZone();
   const { weekStartsOn } = useSettings();
   const { run, setRun } = useScheduleRun();
+  // The Schedule tab's three slides (#609). The tab draws at once, so it is ready at once.
+  const tutorial = useTabTutorial('schedule', true);
 
   const [job, setJob] = useState<JobState>(() => emptyJob(timeZone));
   const [outcome, setOutcome] = useState<Outcome>({ kind: 'idle' });
@@ -1031,6 +1034,7 @@ export default function ScheduleScreen() {
       }
       sheets={
         <>
+          {tutorial.sheet}
           <SessionSheet
             visible={session !== null}
             isNew={session?.key === null}

@@ -74,6 +74,7 @@ import { useEventTaskEditor } from '../../src/event-task-editor';
 import { standaloneTasks, withTasks } from '../../src/event-tasks';
 import { useTaskEditor } from '../../src/task-editor';
 import { useTaskStore } from '../../src/task-store';
+import { useTabTutorial } from '../../src/tutorials';
 import {
   applyPlan,
   occurrenceScopes,
@@ -159,6 +160,8 @@ export default function CalendarScreen() {
   // board title sits under the Dynamic Island on iOS and the status bar on Android. A browser
   // capture cannot show it, which is exactly why it has to be reasoned about rather than seen.
   const insets = useSafeAreaInsets();
+  // The Calendar's three slides (#609), once the board has its events to stand behind them.
+  const tutorial = useTabTutorial('calendar', store.ready && taskStore.ready);
   const homeTimeZone = useHomeTimeZone();
   // The now rail steps with the wall clock rather than with whatever else happens to re-render.
   // So does today, or an app left open past midnight keeps yesterday (#666).
@@ -456,7 +459,7 @@ export default function CalendarScreen() {
         target.closest('input, textarea, [contenteditable="true"], [role="dialog"]')
       )
         return;
-      if (draft !== null || showingDisplay || showingRadar) return;
+      if (draft !== null || showingDisplay || showingRadar || tutorial.open) return;
       setAnchorKey(step(event.key === 'ArrowRight' ? 1 : -1));
     };
     document.addEventListener('keydown', onKey);
@@ -740,6 +743,8 @@ export default function CalendarScreen() {
         bottomInset={insets.bottom}
         topInset={insets.top}
       />
+
+      {tutorial.sheet}
 
       <DisplaySheet
         visible={showingDisplay}

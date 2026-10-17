@@ -96,7 +96,11 @@ Activity, intents, the share extension) all needs new builds: batch them.
 2. **#507's sightings on the next builds**: #693, #694, #697 and #699–#702, then close #507.
    Batch them with P6's first native work (#718 widgets, #721 the share sheet).
 3. **#717, the paywall**, on `GET /v1/me/entitlements` (ADR-034): cache it, and gate D-4 and D-5
-   on it. Then #718–#721 (FR-11) and #609 (onboarding).
+   on it. Then #718–#721 (FR-11).
+   **#609, the tab tutorials, is built** (2026-10-17, through Impeccable `shape`; the decisions are on
+   #609, DESIGN.md › Tutorials): three slides per tab, seen once
+   per device, Settings › Show tutorials again. It closes after its 200% type check in the device
+   pass. Calendar's "type a sentence" slide waits for #720.
    #594: its Google sign-in waits on the owner's redirect URL; its web sync is P8+.
 
 **Platform (Dev B)**
@@ -329,7 +333,8 @@ entry, or confirmation it's the identical root cause.
   (`settings-screen`, the solver benchmarks, `schedule-screen` at its 5s timeout), and
   `synced-calendar` failed once more in a full local run and passed alone. **Again 2026-10-16:**
   `schedule-screen` failed #740's CI twice and passed on a rerun (#746: 1 run in 2), and
-  `event-colour-tags` timed out at 3s in a full local run and passed alone. **CI does not gate merging** (no branch protection) and a push to `main` runs no
+  `event-colour-tags` timed out at 3s in a full local run and passed alone. **Again 2026-10-17:** `tasks-screen` ›
+  keeps a typed name (#649) failed a full local run (`Name` not found) and passed alone. **CI does not gate merging** (no branch protection) and a push to `main` runs no
   CI, so read a PR's checks before `gh pr merge`.
 
 - **~~A provider win is never recorded, so the NFR-9 notice cannot fire (#253)~~ — fixed

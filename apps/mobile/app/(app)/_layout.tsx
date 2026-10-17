@@ -17,6 +17,7 @@ import { AccountsProvider } from '../../src/accounts';
 import { NoticeHost, NoticeProvider } from '../../src/notices';
 import { pageTitle } from '../../src/page-title';
 import { TabBar } from '../../src/tab-bar';
+import { TutorialProvider } from '../../src/tutorials';
 
 /**
  * The navigation shell (P1, restyled P2). Two destinations is the smallest structure that is
@@ -77,6 +78,10 @@ import { TabBar } from '../../src/tab-bar';
  * four labels grow with the text size together until the widest fills its tab, and stop there
  * together (`useTabLabelCap`, #491), so none is ever cut.
  *
+ * `TutorialProvider` (#609) holds which tab tutorials this device has seen, for the three tabs and
+ * for Settings' Show tutorials again. Like `RemindersProvider` it **gates nothing**: until the
+ * device answers, no tutorial is due, and the board is drawn as it always was.
+ *
  * The paper's grain is laid over the whole shell, above every tab and below every sheet.
  */
 export default function RootLayout() {
@@ -91,7 +96,9 @@ export default function RootLayout() {
                   <TaskStoreProvider>
                     <AccountsProvider>
                       <RemindersProvider>
-                        <Shell />
+                        <TutorialProvider>
+                          <Shell />
+                        </TutorialProvider>
                       </RemindersProvider>
                     </AccountsProvider>
                   </TaskStoreProvider>
