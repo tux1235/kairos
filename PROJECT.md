@@ -71,8 +71,11 @@ current builds with `eas build:list` from `apps/mobile`. `ITSAppUsesNonExemptEnc
 skips TestFlight's compliance step. P6's native work (RevenueCat's SDK, widgets, the Live
 Activity, intents, the share extension) all needs new builds: batch them. **#718's widgets are
 the first:** the next iOS build adds the `ExpoWidgetsTarget` extension
-(`app.kairos.client.ExpoWidgetsTarget`, App Group `group.app.kairos.client`). EAS may need an
-interactive `eas build` or `eas credentials` once to make its profile.
+(`app.kairos.client.ExpoWidgetsTarget`, App Group `group.app.kairos.client`). **Under way
+(2026-10-19), both at `89cdba2`:** Android preview APK `9b2ac959`, queued. The iOS build failed
+non-interactively for want of the extension's profile, and **Dev B is running it interactively**
+(`eas build --platform ios --profile production --auto-submit` from `apps/mobile`, Apple
+login, a new profile for the extension). After that one run, iOS builds go non-interactive again.
 
 ---
 
