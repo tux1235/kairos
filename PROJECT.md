@@ -72,7 +72,7 @@ skips TestFlight's compliance step. P6's native work (RevenueCat's SDK, widgets,
 Activity, intents, the share extension) all needs new builds: batch them. **#718's widgets are
 the first:** the next iOS build adds the `ExpoWidgetsTarget` extension
 (`app.kairos.client.ExpoWidgetsTarget`, App Group `group.app.kairos.client`). **Under way
-(2026-10-19), both at `89cdba2`:** Android preview APK `9b2ac959`, queued. The iOS build failed
+(2026-10-19), both at `89cdba2`:** Android preview APK `9b2ac959`, finished. The iOS build failed
 non-interactively for want of the extension's profile, and **Dev B is running it interactively**
 (`eas build --platform ios --profile production --auto-submit` from `apps/mobile`, Apple
 login, a new profile for the extension). After that one run, iOS builds go non-interactive again.
@@ -108,9 +108,8 @@ login, a new profile for the extension). After that one run, iOS builds go non-i
 3. **#507's sightings on the next builds**: #693, #694, #697 and #699–#702, then close #507.
    Batch them with P6's first native work: **#718's widgets are built** (2026-10-19; DESIGN.md ›
    The Today widget), unseen on a phone. Then #719–#721 (FR-11).
-   **#765, no build:** hand the editor's sentence parser the locale's week start, clock and date
-   order. Until then a 24-hour device's "friday 9:30" isn't read (#725 never guesses a half-day).
-   #594: its Google sign-in waits on the owner's redirect URL; its web sync is P8+.
+   **#765 is built** (2026-10-19): the editor hands the parser the calendar's week start and the
+   locale's clock and date order (`sentence-locale.ts`); the device pass checks it on a phone. #594: its Google sign-in waits on the owner's redirect URL; its web sync is P8+.
 
 **Platform (Dev B)**
 

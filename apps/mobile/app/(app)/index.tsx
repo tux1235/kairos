@@ -733,6 +733,7 @@ export default function CalendarScreen() {
         saveScopes={scopes?.save}
         deleteScopes={scopes?.remove}
         timeZone={homeTimeZone}
+        weekStartsOn={settings.weekStartsOn}
         workingStartHour={settings.workingHours.startHour}
         canAlarm={reminders.deliversAlarms}
         // The permission is the phone's, not the event's (#97): the controls are drawn whatever
