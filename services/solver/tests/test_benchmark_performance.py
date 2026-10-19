@@ -75,6 +75,31 @@ def test_school_200_students_optimises_within_a_generous_budget() -> None:
     assert elapsed < 55, f"took {elapsed:.1f}s, NFR-4 asks for under 60s"
 
 
+def test_nfr4_sized_school_first_feasible_and_optimised_in_time() -> None:
+    # The school above is SSD D-1's 25 subjects; NFR-4 itself names 60 events and 200 people
+    # (#723). Same two numbers, same single retry for a busy runner on the first one.
+    request = _load("school-200-students-60-exams.json")
+    ctx = _build_model(request)
+
+    attempts = []
+    for _ in range(2):
+        started = time.perf_counter()
+        solver = _new_solver(MAX_SOLVE_SECONDS, stop_after_first_solution=True)
+        status = solver.Solve(ctx.model)
+        elapsed = time.perf_counter() - started
+        attempts.append(f"{status} in {elapsed:.1f}s")
+        if status in (cp_model.OPTIMAL, cp_model.FEASIBLE) and elapsed < 10:
+            break
+    else:
+        raise AssertionError(f"neither attempt was feasible within 10s: {attempts}")
+
+    started = time.perf_counter()
+    result = solve(request)
+    elapsed = time.perf_counter() - started
+    assert result["status"] == "succeeded", result.get("error")
+    assert elapsed < 55, f"took {elapsed:.1f}s, NFR-4 asks for under 60s"
+
+
 def test_club_6_coaches_also_solves_promptly() -> None:
     # Not named by NFR-4, but cheap insurance the model isn't overfit to the school shape.
     request = _load("club-6-coaches.json")

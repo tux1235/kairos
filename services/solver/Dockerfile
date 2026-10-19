@@ -7,6 +7,8 @@ WORKDIR /repo/services/solver
 COPY packages/contracts/solver.schema.json /repo/packages/contracts/solver.schema.json
 COPY services/solver/pyproject.toml ./
 COPY services/solver/app app
+# The NFR-4 fixtures and benchmarks/measure.py, so timing can be measured on the host itself (#723).
+COPY services/solver/benchmarks benchmarks
 
 # Editable, as `pnpm solver:setup` installs it: the code stays where contract.py can find the
 # repository root above it.

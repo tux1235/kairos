@@ -13,7 +13,10 @@ leave open (see `_soft_rules`), and each alternative rank differs from the earli
 
 from __future__ import annotations
 
+import logging
 import math
+import os
+import time
 import uuid
 from bisect import bisect_right
 from datetime import datetime, timedelta
@@ -26,6 +29,10 @@ from ortools.sat.python import cp_model
 from .contract import solver_version
 from .validate import parse_instant, validate
 
+#: One line per job with its timings (#723): NFR-4's first feasible schedule apart from the total.
+#: A log line rather than a result field, since a field is a contract change.
+logger = logging.getLogger("kairos.solver")
+
 #: A genuine safety cap so a synchronous POST /solve can never hang, independent of whatever
 #: ceiling a benchmark test asserts against. Used as-is (the whole budget) when nothing is
 #: declared to optimise — `stop_after_first_solution` means CP-SAT returns as soon as it finds
@@ -33,6 +40,9 @@ from .validate import parse_instant, validate
 #: long it usually takes. Left close to NFR-4's 10s rather than an arbitrarily tighter margin,
 #: since there's no diminishing-returns search past the first solution to protect against here.
 MAX_SOLVE_SECONDS = 9.5
+
+#: CP-SAT's parallel search workers. Why 4, and why not more, is in `_new_solver`.
+SEARCH_WORKERS = 4
 
 #: When soft constraints ARE declared, solving happens in two time-boxed phases (see
 #: `_solve_model`), because enabling an objective measurably changes CP-SAT's search strategy —
@@ -265,6 +275,11 @@ class _Model:
         #: case `soft_terms` is left empty, so `_explanation` needs this to tell "nothing was
         #: declared" apart from "something was declared but couldn't be evaluated this time".
         self.soft_terms_evaluated = False
+        #: Wall time of each phase, for the job's log line (#723). `first_feasible_seconds` is
+        #: None when phase one found nothing.
+        self.first_feasible_seconds: float | None = None
+        self.optimise_seconds = 0.0
+        self.alternatives_seconds = 0.0
 
 
 def _build_model(request: dict) -> _Model:
@@ -815,7 +830,7 @@ def _new_solver(max_time_in_seconds: float, stop_after_first_solution: bool) -> 
     # showed up as this exact benchmark's timing becoming considerably more variable run to run
     # (not just slower) once the workload got heavier with #320's soft-constraint machinery.
     # Matching the actual core count is what the CP-SAT docs recommend when it's known.
-    solver.parameters.num_search_workers = 4
+    solver.parameters.num_search_workers = SEARCH_WORKERS
     return solver
 
 
@@ -858,6 +873,8 @@ def _solve_model(
     # proven-safe cap: it stays the fast, "first feasible" phase regardless, matching NFR-4's
     # 10s guarantee on its own.
     fast_solver, fast_status, fast_wall = _solve_phase_one(ctx)
+    if fast_status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
+        ctx.first_feasible_seconds = fast_wall
     if not optimizing or fast_status not in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         return fast_solver, fast_status
 
@@ -891,6 +908,7 @@ def _solve_model(
 
     optimizing_solver = _new_solver(remaining, stop_after_first_solution=False)
     optimizing_status = optimizing_solver.Solve(ctx.model)
+    ctx.optimise_seconds = optimizing_solver.WallTime()
     if optimizing_status in (cp_model.OPTIMAL, cp_model.FEASIBLE):
         ctx.soft_terms_evaluated = True
         return optimizing_solver, optimizing_status
@@ -1130,7 +1148,10 @@ def _result_from_solution(
             "error": "The solver exceeded its time budget without finding or ruling out a feasible schedule.",
         }
 
-    solutions = [_solution(request, solver, ctx), *_alternatives(ctx, request, solver, optimizing)]
+    alternatives_started = time.perf_counter()
+    alternatives = _alternatives(ctx, request, solver, optimizing)
+    ctx.alternatives_seconds = time.perf_counter() - alternatives_started
+    solutions = [_solution(request, solver, ctx), *alternatives]
     # Stable, so on a tie the schedule found first keeps the higher rank.
     solutions.sort(key=lambda solution: -solution["score"])
     return {
@@ -1165,15 +1186,36 @@ def _unseated(request: dict) -> list[str]:
     return reasons
 
 
+def _log_timings(request: dict, result: dict, started: float, ctx: _Model | None) -> None:
+    first = ctx and ctx.first_feasible_seconds
+    logger.info(
+        "solve job=%s status=%s solver_version=%s sessions=%d participants=%d"
+        " first_feasible_s=%s optimise_s=%.2f alternatives_s=%.2f total_s=%.2f"
+        " workers=%d os_cpus=%d",
+        result["job_id"],
+        result["status"],
+        result["solver_version"],
+        len(request["sessions"]),
+        len(request["participants"]),
+        "none" if first is None else f"{first:.2f}",
+        ctx.optimise_seconds if ctx else 0.0,
+        ctx.alternatives_seconds if ctx else 0.0,
+        time.perf_counter() - started,
+        SEARCH_WORKERS,
+        os.cpu_count() or 0,
+    )
+
+
 def solve(request: dict) -> dict:
     """Return a SolveResult body. Synchronous here; the async job queue is Dev B's own P4 work."""
+    started = time.perf_counter()
     job_id = str(uuid.uuid4())
     verdict = validate(request)
     reasons = [conflict["message"] for conflict in verdict["conflicts"]]
     if verdict["feasible"]:
         reasons = _unseated(request)
     if reasons:
-        return {
+        refused = {
             "job_id": job_id,
             "status": "infeasible",
             "progress": 1.0,
@@ -1181,8 +1223,12 @@ def solve(request: dict) -> dict:
             "solutions": [],
             "error": "; ".join(reasons),
         }
+        _log_timings(request, refused, started, None)
+        return refused
 
     ctx = _build_model(request)
     optimizing = bool(_soft_rules(request))
     solver, status = _solve_model(ctx, request, optimizing=optimizing)
-    return _result_from_solution(request, solver, status, ctx, job_id, optimizing)
+    result = _result_from_solution(request, solver, status, ctx, job_id, optimizing)
+    _log_timings(request, result, started, ctx)
+    return result

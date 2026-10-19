@@ -50,11 +50,19 @@ SCHOOL_HORIZON_START = "2026-09-07T06:00:00.000Z"
 SCHOOL_HORIZON_END = "2026-09-21T18:00:00.000Z"  # two weeks
 SCHOOL_STREAM_COUNT = 2  # see generate_school_fixture's docstring note on why this exists
 
+# NFR-4's own size (#723): "60 events / 200 participants". The D-1 school above has 25, so this
+# is the same school with more subjects. Five streams of 12 keep it schedulable: within a stream
+# nearly every pair of subjects shares a student, so a stream needs 12 of the 14 days.
+NFR4_SUBJECT_COUNT = 60
+NFR4_STREAM_COUNT = 5
 
-def generate_school_fixture() -> dict:
+
+def generate_school_fixture(
+    subject_count: int = SCHOOL_SUBJECT_COUNT, stream_count: int = SCHOOL_STREAM_COUNT
+) -> dict:
     rng = random.Random(20260907)  # seeded: same date the horizon starts on, for memorability
 
-    subject_ids = [f"subj-{i + 1:02d}" for i in range(SCHOOL_SUBJECT_COUNT)]
+    subject_ids = [f"subj-{i + 1:02d}" for i in range(subject_count)]
     student_ids = [f"stu-{i + 1:03d}" for i in range(SCHOOL_STUDENT_COUNT)]
 
     # Every student takes 6-9 subjects (a realistic exam-season load). An earlier version of
@@ -70,7 +78,7 @@ def generate_school_fixture() -> dict:
     # draws almost their whole load from one of a few subject groups — which keeps the
     # exam-clash graph the sparse, colourable shape a real timetable has, while still leaving a
     # non-trivial packing problem inside each stream for the solver to actually solve.
-    streams = _chunks(subject_ids, SCHOOL_STREAM_COUNT)
+    streams = _chunks(subject_ids, stream_count)
     subject_participants: dict[str, list[str]] = {s: [] for s in subject_ids}
     for student in student_ids:
         stream = rng.choice(streams)
@@ -363,6 +371,9 @@ def main() -> None:
     FIXTURES_DIR.mkdir(parents=True, exist_ok=True)
     fixtures = {
         "school-200-students.json": generate_school_fixture(),
+        "school-200-students-60-exams.json": generate_school_fixture(
+            NFR4_SUBJECT_COUNT, NFR4_STREAM_COUNT
+        ),
         "club-6-coaches.json": generate_club_fixture(),
         "gimnazija-mock-matura.json": generate_gimnazija_fixture(),
     }

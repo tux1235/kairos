@@ -29,7 +29,7 @@ agreement with banking and tax, a Play merchant account, a RevenueCat project an
 answer matching its card. **A feed subscribed:** #365, 2026-10-05, published, subscribed in Google
 Calendar, republished, moved by Google without duplicates, withdrawn to 404. **Carried into P6:**
 #507 (the redesign, ADR-024; it closes once #693, #694, #697 and #699–#702 are seen on the next
-builds), #549, #594, #603 and #511.
+builds), #549 and #594.
 
 **P4 closed 2026-10-03** (ADR-020). **When the owner moves Railway to Hobby (8 vCPU), re-run
 #364's job four times** (`r442.mjs`; compare on #442). **P3 closed 2026-09-28** (ADR-016). **A
@@ -120,8 +120,13 @@ interactive `eas build` or `eas credentials` once to make its profile.
 
 **Scheduling (Dev C)**
 
-1. **#723, NFR-4 on Railway**, with #603 and #511 (the flaky timing tests) and the first feasible
-   answer's own time.
+1. **#723: only the Railway runs are left** (Dev A, or whoever has `railway ssh`). In the solver
+   service, run `python benchmarks/measure.py --runs 4` and the same with `--fixture
+school-200-students-60-exams.json` (NFR-4's own 60 events), then post the numbers on #723.
+   Repeat once Railway moves to Hobby. Every job now logs its first-feasible time
+   (`solve job=… first_feasible_s=…`). Locally, pinned to 2 cores, first feasible took
+   2.2–2.6 s and optimised 40.4 s. Tune `SEARCH_WORKERS` only if Railway misses. #603 and #511 were
+   fixed by #639 and are closed.
 2. **#724, the priority queue**, after #711, agreed with Dev B (the queue is in `services/api`).
 3. **#549** still asks whether core's travel rule should carry a place across days. **#725 is
    merged**: `parseEventText` has its golden file (`test/golden/nl-parser-cases.json`), which
@@ -184,7 +189,7 @@ interactive `eas build` or `eas credentials` once to make its profile.
 
 **P6:** `0027_subscription` and `GET /v1/me/entitlements` with its `Entitlements` schema;
 `User.tier` deprecated (#711, ADR-034; all three signed, relayed by Dev B). Additive. #712–#716
-and #723 may each touch the frozen surfaces; all three sign each.
+and #723 may each touch the frozen surfaces (#723 didn't: its timings are a log line); all three sign each.
 
 P5's were pruned at its close and live in git: migrations `0015`–`0026` (tasks, feeds, links,
 shared free/busy, task groups, draft jobs, avoid-times, email, push notifications, replies,

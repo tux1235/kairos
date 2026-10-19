@@ -1,0 +1,3010 @@
+{
+  "horizon": {
+    "start": "2026-09-07T06:00:00.000Z",
+    "end": "2026-09-21T18:00:00.000Z",
+    "tz": "Europe/Zagreb"
+  },
+  "sessions": [
+    {
+      "id": "subj-01",
+      "duration_min": 120,
+      "participants": [
+        "stu-002",
+        "stu-008",
+        "stu-019",
+        "stu-035",
+        "stu-037",
+        "stu-040",
+        "stu-043",
+        "stu-046",
+        "stu-048",
+        "stu-053",
+        "stu-059",
+        "stu-065",
+        "stu-067",
+        "stu-083",
+        "stu-089",
+        "stu-098",
+        "stu-104",
+        "stu-117",
+        "stu-133",
+        "stu-154",
+        "stu-156",
+        "stu-157",
+        "stu-163",
+        "stu-164",
+        "stu-172",
+        "stu-179",
+        "stu-180",
+        "stu-187"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-02",
+      "duration_min": 120,
+      "participants": [
+        "stu-002",
+        "stu-008",
+        "stu-030",
+        "stu-035",
+        "stu-037",
+        "stu-040",
+        "stu-046",
+        "stu-048",
+        "stu-051",
+        "stu-053",
+        "stu-067",
+        "stu-080",
+        "stu-083",
+        "stu-089",
+        "stu-098",
+        "stu-109",
+        "stu-111",
+        "stu-133",
+        "stu-149",
+        "stu-154",
+        "stu-156",
+        "stu-157",
+        "stu-163",
+        "stu-164",
+        "stu-180",
+        "stu-195"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-03",
+      "duration_min": 120,
+      "participants": [
+        "stu-002",
+        "stu-008",
+        "stu-019",
+        "stu-037",
+        "stu-040",
+        "stu-043",
+        "stu-051",
+        "stu-059",
+        "stu-067",
+        "stu-080",
+        "stu-083",
+        "stu-098",
+        "stu-104",
+        "stu-109",
+        "stu-117",
+        "stu-133",
+        "stu-149",
+        "stu-154",
+        "stu-156",
+        "stu-163",
+        "stu-172",
+        "stu-179",
+        "stu-180",
+        "stu-187",
+        "stu-195"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-04",
+      "duration_min": 120,
+      "participants": [
+        "stu-019",
+        "stu-030",
+        "stu-035",
+        "stu-037",
+        "stu-040",
+        "stu-046",
+        "stu-048",
+        "stu-051",
+        "stu-065",
+        "stu-067",
+        "stu-080",
+        "stu-083",
+        "stu-089",
+        "stu-098",
+        "stu-104",
+        "stu-111",
+        "stu-117",
+        "stu-133",
+        "stu-142",
+        "stu-149",
+        "stu-154",
+        "stu-163",
+        "stu-164",
+        "stu-187"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-05",
+      "duration_min": 120,
+      "participants": [
+        "stu-002",
+        "stu-008",
+        "stu-019",
+        "stu-030",
+        "stu-035",
+        "stu-037",
+        "stu-040",
+        "stu-046",
+        "stu-048",
+        "stu-065",
+        "stu-067",
+        "stu-080",
+        "stu-104",
+        "stu-109",
+        "stu-154",
+        "stu-156",
+        "stu-157",
+        "stu-172",
+        "stu-179",
+        "stu-195"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-06",
+      "duration_min": 120,
+      "participants": [
+        "stu-002",
+        "stu-019",
+        "stu-040",
+        "stu-043",
+        "stu-053",
+        "stu-059",
+        "stu-065",
+        "stu-067",
+        "stu-080",
+        "stu-083",
+        "stu-089",
+        "stu-098",
+        "stu-104",
+        "stu-109",
+        "stu-111",
+        "stu-117",
+        "stu-133",
+        "stu-142",
+        "stu-154",
+        "stu-156",
+        "stu-164",
+        "stu-179",
+        "stu-180"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-07",
+      "duration_min": 120,
+      "participants": [
+        "stu-019",
+        "stu-030",
+        "stu-035",
+        "stu-040",
+        "stu-043",
+        "stu-048",
+        "stu-051",
+        "stu-053",
+        "stu-059",
+        "stu-065",
+        "stu-080",
+        "stu-083",
+        "stu-089",
+        "stu-098",
+        "stu-104",
+        "stu-111",
+        "stu-117",
+        "stu-133",
+        "stu-142",
+        "stu-163",
+        "stu-164",
+        "stu-179",
+        "stu-180",
+        "stu-195"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-08",
+      "duration_min": 120,
+      "participants": [
+        "stu-008",
+        "stu-035",
+        "stu-037",
+        "stu-043",
+        "stu-048",
+        "stu-053",
+        "stu-059",
+        "stu-065",
+        "stu-083",
+        "stu-089",
+        "stu-104",
+        "stu-109",
+        "stu-111",
+        "stu-133",
+        "stu-142",
+        "stu-149",
+        "stu-157",
+        "stu-163",
+        "stu-164",
+        "stu-172",
+        "stu-195"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-09",
+      "duration_min": 120,
+      "participants": [
+        "stu-002",
+        "stu-008",
+        "stu-030",
+        "stu-040",
+        "stu-043",
+        "stu-051",
+        "stu-053",
+        "stu-059",
+        "stu-067",
+        "stu-104",
+        "stu-109",
+        "stu-111",
+        "stu-117",
+        "stu-142",
+        "stu-149",
+        "stu-154",
+        "stu-156",
+        "stu-163",
+        "stu-172",
+        "stu-179",
+        "stu-180",
+        "stu-187",
+        "stu-195"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-10",
+      "duration_min": 120,
+      "participants": [
+        "stu-008",
+        "stu-019",
+        "stu-030",
+        "stu-035",
+        "stu-046",
+        "stu-048",
+        "stu-053",
+        "stu-059",
+        "stu-080",
+        "stu-083",
+        "stu-089",
+        "stu-111",
+        "stu-133",
+        "stu-154",
+        "stu-156",
+        "stu-157",
+        "stu-163",
+        "stu-164",
+        "stu-180",
+        "stu-187",
+        "stu-195"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-11",
+      "duration_min": 120,
+      "participants": [
+        "stu-002",
+        "stu-008",
+        "stu-019",
+        "stu-030",
+        "stu-037",
+        "stu-040",
+        "stu-053",
+        "stu-065",
+        "stu-067",
+        "stu-080",
+        "stu-089",
+        "stu-098",
+        "stu-117",
+        "stu-133",
+        "stu-142",
+        "stu-156",
+        "stu-157",
+        "stu-163",
+        "stu-172",
+        "stu-180",
+        "stu-195"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-12",
+      "duration_min": 120,
+      "participants": [
+        "stu-008",
+        "stu-019",
+        "stu-030",
+        "stu-043",
+        "stu-046",
+        "stu-048",
+        "stu-051",
+        "stu-053",
+        "stu-059",
+        "stu-065",
+        "stu-067",
+        "stu-083",
+        "stu-089",
+        "stu-104",
+        "stu-109",
+        "stu-111",
+        "stu-117",
+        "stu-142",
+        "stu-149",
+        "stu-156",
+        "stu-164",
+        "stu-172",
+        "stu-180",
+        "stu-187",
+        "stu-195"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-13",
+      "duration_min": 120,
+      "participants": [
+        "stu-005",
+        "stu-026",
+        "stu-042",
+        "stu-047",
+        "stu-064",
+        "stu-075",
+        "stu-084",
+        "stu-092",
+        "stu-095",
+        "stu-096",
+        "stu-097",
+        "stu-116",
+        "stu-120",
+        "stu-121",
+        "stu-124",
+        "stu-134",
+        "stu-162",
+        "stu-171",
+        "stu-177",
+        "stu-183",
+        "stu-185",
+        "stu-186",
+        "stu-193"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-14",
+      "duration_min": 120,
+      "participants": [
+        "stu-010",
+        "stu-025",
+        "stu-041",
+        "stu-042",
+        "stu-047",
+        "stu-049",
+        "stu-060",
+        "stu-064",
+        "stu-075",
+        "stu-078",
+        "stu-084",
+        "stu-092",
+        "stu-095",
+        "stu-097",
+        "stu-116",
+        "stu-121",
+        "stu-134",
+        "stu-162",
+        "stu-171",
+        "stu-177",
+        "stu-183",
+        "stu-185",
+        "stu-198"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-15",
+      "duration_min": 120,
+      "participants": [
+        "stu-001",
+        "stu-005",
+        "stu-010",
+        "stu-026",
+        "stu-041",
+        "stu-049",
+        "stu-062",
+        "stu-064",
+        "stu-075",
+        "stu-084",
+        "stu-092",
+        "stu-095",
+        "stu-120",
+        "stu-121",
+        "stu-124",
+        "stu-134",
+        "stu-162",
+        "stu-171",
+        "stu-177",
+        "stu-183",
+        "stu-193",
+        "stu-198"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-16",
+      "duration_min": 120,
+      "participants": [
+        "stu-001",
+        "stu-016",
+        "stu-026",
+        "stu-042",
+        "stu-057",
+        "stu-060",
+        "stu-062",
+        "stu-070",
+        "stu-096",
+        "stu-097",
+        "stu-116",
+        "stu-121",
+        "stu-124",
+        "stu-162",
+        "stu-185",
+        "stu-186",
+        "stu-193",
+        "stu-198"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-17",
+      "duration_min": 120,
+      "participants": [
+        "stu-001",
+        "stu-005",
+        "stu-010",
+        "stu-016",
+        "stu-025",
+        "stu-041",
+        "stu-042",
+        "stu-047",
+        "stu-049",
+        "stu-057",
+        "stu-062",
+        "stu-070",
+        "stu-078",
+        "stu-092",
+        "stu-096",
+        "stu-097",
+        "stu-116",
+        "stu-120",
+        "stu-124",
+        "stu-134",
+        "stu-177",
+        "stu-185",
+        "stu-186"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-18",
+      "duration_min": 120,
+      "participants": [
+        "stu-005",
+        "stu-010",
+        "stu-016",
+        "stu-026",
+        "stu-041",
+        "stu-049",
+        "stu-057",
+        "stu-060",
+        "stu-062",
+        "stu-064",
+        "stu-070",
+        "stu-078",
+        "stu-084",
+        "stu-092",
+        "stu-095",
+        "stu-116",
+        "stu-121",
+        "stu-134",
+        "stu-162",
+        "stu-171",
+        "stu-177",
+        "stu-185",
+        "stu-186",
+        "stu-193",
+        "stu-198"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-19",
+      "duration_min": 120,
+      "participants": [
+        "stu-001",
+        "stu-010",
+        "stu-016",
+        "stu-041",
+        "stu-042",
+        "stu-047",
+        "stu-057",
+        "stu-070",
+        "stu-075",
+        "stu-092",
+        "stu-095",
+        "stu-096",
+        "stu-120",
+        "stu-177",
+        "stu-183",
+        "stu-186",
+        "stu-193",
+        "stu-198"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-20",
+      "duration_min": 120,
+      "participants": [
+        "stu-001",
+        "stu-005",
+        "stu-010",
+        "stu-016",
+        "stu-025",
+        "stu-026",
+        "stu-047",
+        "stu-057",
+        "stu-060",
+        "stu-064",
+        "stu-070",
+        "stu-075",
+        "stu-078",
+        "stu-095",
+        "stu-096",
+        "stu-097",
+        "stu-116",
+        "stu-120",
+        "stu-124",
+        "stu-162",
+        "stu-177",
+        "stu-183",
+        "stu-185",
+        "stu-186"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-21",
+      "duration_min": 120,
+      "participants": [
+        "stu-005",
+        "stu-010",
+        "stu-016",
+        "stu-025",
+        "stu-041",
+        "stu-047",
+        "stu-049",
+        "stu-084",
+        "stu-092",
+        "stu-095",
+        "stu-096",
+        "stu-116",
+        "stu-120",
+        "stu-121",
+        "stu-134",
+        "stu-171",
+        "stu-177",
+        "stu-185",
+        "stu-186",
+        "stu-198"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-22",
+      "duration_min": 120,
+      "participants": [
+        "stu-001",
+        "stu-010",
+        "stu-016",
+        "stu-025",
+        "stu-026",
+        "stu-041",
+        "stu-042",
+        "stu-047",
+        "stu-049",
+        "stu-057",
+        "stu-060",
+        "stu-062",
+        "stu-075",
+        "stu-078",
+        "stu-084",
+        "stu-096",
+        "stu-097",
+        "stu-120",
+        "stu-121",
+        "stu-134",
+        "stu-162",
+        "stu-177",
+        "stu-183",
+        "stu-185",
+        "stu-198"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-23",
+      "duration_min": 120,
+      "participants": [
+        "stu-001",
+        "stu-005",
+        "stu-016",
+        "stu-026",
+        "stu-041",
+        "stu-042",
+        "stu-047",
+        "stu-060",
+        "stu-062",
+        "stu-064",
+        "stu-084",
+        "stu-092",
+        "stu-095",
+        "stu-096",
+        "stu-124",
+        "stu-134",
+        "stu-171",
+        "stu-183",
+        "stu-185",
+        "stu-193",
+        "stu-198"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-24",
+      "duration_min": 120,
+      "participants": [
+        "stu-016",
+        "stu-025",
+        "stu-026",
+        "stu-041",
+        "stu-042",
+        "stu-047",
+        "stu-049",
+        "stu-057",
+        "stu-062",
+        "stu-064",
+        "stu-070",
+        "stu-075",
+        "stu-078",
+        "stu-084",
+        "stu-095",
+        "stu-121",
+        "stu-134",
+        "stu-183",
+        "stu-186",
+        "stu-193",
+        "stu-198"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-25",
+      "duration_min": 120,
+      "participants": [
+        "stu-003",
+        "stu-011",
+        "stu-018",
+        "stu-027",
+        "stu-058",
+        "stu-066",
+        "stu-101",
+        "stu-105",
+        "stu-108",
+        "stu-115",
+        "stu-119",
+        "stu-125",
+        "stu-127",
+        "stu-136",
+        "stu-137",
+        "stu-146",
+        "stu-152",
+        "stu-153",
+        "stu-168",
+        "stu-169",
+        "stu-199"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-26",
+      "duration_min": 120,
+      "participants": [
+        "stu-003",
+        "stu-012",
+        "stu-018",
+        "stu-023",
+        "stu-028",
+        "stu-034",
+        "stu-050",
+        "stu-052",
+        "stu-058",
+        "stu-061",
+        "stu-066",
+        "stu-068",
+        "stu-077",
+        "stu-086",
+        "stu-090",
+        "stu-101",
+        "stu-108",
+        "stu-119",
+        "stu-125",
+        "stu-136",
+        "stu-137",
+        "stu-143",
+        "stu-146",
+        "stu-153",
+        "stu-169",
+        "stu-174",
+        "stu-175",
+        "stu-178",
+        "stu-181",
+        "stu-196",
+        "stu-199"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-27",
+      "duration_min": 120,
+      "participants": [
+        "stu-003",
+        "stu-012",
+        "stu-018",
+        "stu-023",
+        "stu-027",
+        "stu-028",
+        "stu-050",
+        "stu-052",
+        "stu-061",
+        "stu-066",
+        "stu-068",
+        "stu-076",
+        "stu-077",
+        "stu-086",
+        "stu-090",
+        "stu-105",
+        "stu-108",
+        "stu-115",
+        "stu-127",
+        "stu-132",
+        "stu-137",
+        "stu-146",
+        "stu-152",
+        "stu-153",
+        "stu-168",
+        "stu-169",
+        "stu-178",
+        "stu-191",
+        "stu-199"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-28",
+      "duration_min": 120,
+      "participants": [
+        "stu-011",
+        "stu-028",
+        "stu-034",
+        "stu-050",
+        "stu-052",
+        "stu-061",
+        "stu-066",
+        "stu-068",
+        "stu-076",
+        "stu-077",
+        "stu-086",
+        "stu-090",
+        "stu-101",
+        "stu-105",
+        "stu-115",
+        "stu-119",
+        "stu-132",
+        "stu-136",
+        "stu-137",
+        "stu-152",
+        "stu-168",
+        "stu-175",
+        "stu-181",
+        "stu-196",
+        "stu-199"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-29",
+      "duration_min": 120,
+      "participants": [
+        "stu-011",
+        "stu-012",
+        "stu-023",
+        "stu-027",
+        "stu-028",
+        "stu-034",
+        "stu-050",
+        "stu-058",
+        "stu-061",
+        "stu-068",
+        "stu-076",
+        "stu-077",
+        "stu-086",
+        "stu-090",
+        "stu-101",
+        "stu-119",
+        "stu-122",
+        "stu-125",
+        "stu-132",
+        "stu-137",
+        "stu-152",
+        "stu-153",
+        "stu-168",
+        "stu-175",
+        "stu-178",
+        "stu-181",
+        "stu-191"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-30",
+      "duration_min": 120,
+      "participants": [
+        "stu-011",
+        "stu-012",
+        "stu-018",
+        "stu-027",
+        "stu-028",
+        "stu-034",
+        "stu-052",
+        "stu-058",
+        "stu-061",
+        "stu-066",
+        "stu-090",
+        "stu-108",
+        "stu-115",
+        "stu-119",
+        "stu-122",
+        "stu-125",
+        "stu-132",
+        "stu-136",
+        "stu-143",
+        "stu-146",
+        "stu-152",
+        "stu-174",
+        "stu-175",
+        "stu-181",
+        "stu-196",
+        "stu-199"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-31",
+      "duration_min": 120,
+      "participants": [
+        "stu-011",
+        "stu-018",
+        "stu-023",
+        "stu-027",
+        "stu-050",
+        "stu-052",
+        "stu-061",
+        "stu-068",
+        "stu-076",
+        "stu-077",
+        "stu-086",
+        "stu-090",
+        "stu-101",
+        "stu-105",
+        "stu-115",
+        "stu-119",
+        "stu-132",
+        "stu-136",
+        "stu-137",
+        "stu-146",
+        "stu-152",
+        "stu-168",
+        "stu-174",
+        "stu-178",
+        "stu-196"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-32",
+      "duration_min": 120,
+      "participants": [
+        "stu-018",
+        "stu-023",
+        "stu-027",
+        "stu-034",
+        "stu-050",
+        "stu-052",
+        "stu-058",
+        "stu-061",
+        "stu-076",
+        "stu-086",
+        "stu-090",
+        "stu-101",
+        "stu-105",
+        "stu-108",
+        "stu-122",
+        "stu-125",
+        "stu-136",
+        "stu-143",
+        "stu-146",
+        "stu-152",
+        "stu-153",
+        "stu-168",
+        "stu-169",
+        "stu-175",
+        "stu-178",
+        "stu-181",
+        "stu-191",
+        "stu-199"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-33",
+      "duration_min": 120,
+      "participants": [
+        "stu-003",
+        "stu-028",
+        "stu-034",
+        "stu-052",
+        "stu-061",
+        "stu-066",
+        "stu-076",
+        "stu-077",
+        "stu-086",
+        "stu-105",
+        "stu-108",
+        "stu-115",
+        "stu-119",
+        "stu-122",
+        "stu-127",
+        "stu-136",
+        "stu-143",
+        "stu-146",
+        "stu-153",
+        "stu-175",
+        "stu-178",
+        "stu-181",
+        "stu-191",
+        "stu-196"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-34",
+      "duration_min": 120,
+      "participants": [
+        "stu-003",
+        "stu-023",
+        "stu-052",
+        "stu-058",
+        "stu-061",
+        "stu-066",
+        "stu-068",
+        "stu-077",
+        "stu-086",
+        "stu-101",
+        "stu-108",
+        "stu-115",
+        "stu-122",
+        "stu-127",
+        "stu-137",
+        "stu-143",
+        "stu-153",
+        "stu-168",
+        "stu-169",
+        "stu-174",
+        "stu-178",
+        "stu-181",
+        "stu-191",
+        "stu-196",
+        "stu-199"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-35",
+      "duration_min": 120,
+      "participants": [
+        "stu-003",
+        "stu-011",
+        "stu-012",
+        "stu-027",
+        "stu-028",
+        "stu-034",
+        "stu-052",
+        "stu-058",
+        "stu-066",
+        "stu-076",
+        "stu-077",
+        "stu-086",
+        "stu-105",
+        "stu-115",
+        "stu-119",
+        "stu-122",
+        "stu-127",
+        "stu-136",
+        "stu-137",
+        "stu-143",
+        "stu-146",
+        "stu-168",
+        "stu-169",
+        "stu-174",
+        "stu-175",
+        "stu-178",
+        "stu-181",
+        "stu-196",
+        "stu-199"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-36",
+      "duration_min": 120,
+      "participants": [
+        "stu-012",
+        "stu-018",
+        "stu-034",
+        "stu-058",
+        "stu-066",
+        "stu-068",
+        "stu-076",
+        "stu-101",
+        "stu-105",
+        "stu-115",
+        "stu-122",
+        "stu-125",
+        "stu-127",
+        "stu-132",
+        "stu-136",
+        "stu-143",
+        "stu-146",
+        "stu-152",
+        "stu-153",
+        "stu-168",
+        "stu-174",
+        "stu-181",
+        "stu-191",
+        "stu-199"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-37",
+      "duration_min": 120,
+      "participants": [
+        "stu-004",
+        "stu-006",
+        "stu-013",
+        "stu-014",
+        "stu-032",
+        "stu-045",
+        "stu-055",
+        "stu-056",
+        "stu-072",
+        "stu-081",
+        "stu-088",
+        "stu-094",
+        "stu-099",
+        "stu-103",
+        "stu-112",
+        "stu-113",
+        "stu-114",
+        "stu-118",
+        "stu-123",
+        "stu-128",
+        "stu-138",
+        "stu-139",
+        "stu-141",
+        "stu-145",
+        "stu-148",
+        "stu-159",
+        "stu-166",
+        "stu-176",
+        "stu-188",
+        "stu-190",
+        "stu-192",
+        "stu-197",
+        "stu-200"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-38",
+      "duration_min": 120,
+      "participants": [
+        "stu-004",
+        "stu-014",
+        "stu-031",
+        "stu-032",
+        "stu-045",
+        "stu-056",
+        "stu-073",
+        "stu-079",
+        "stu-081",
+        "stu-082",
+        "stu-088",
+        "stu-091",
+        "stu-093",
+        "stu-094",
+        "stu-103",
+        "stu-112",
+        "stu-113",
+        "stu-139",
+        "stu-140",
+        "stu-145",
+        "stu-148",
+        "stu-155",
+        "stu-173",
+        "stu-176",
+        "stu-182",
+        "stu-184",
+        "stu-188",
+        "stu-190",
+        "stu-192",
+        "stu-197",
+        "stu-200"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-39",
+      "duration_min": 120,
+      "participants": [
+        "stu-004",
+        "stu-006",
+        "stu-014",
+        "stu-017",
+        "stu-020",
+        "stu-045",
+        "stu-056",
+        "stu-072",
+        "stu-081",
+        "stu-082",
+        "stu-085",
+        "stu-091",
+        "stu-094",
+        "stu-099",
+        "stu-103",
+        "stu-112",
+        "stu-114",
+        "stu-123",
+        "stu-138",
+        "stu-140",
+        "stu-145",
+        "stu-148",
+        "stu-155",
+        "stu-159",
+        "stu-166",
+        "stu-182",
+        "stu-184",
+        "stu-188",
+        "stu-197",
+        "stu-200"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-40",
+      "duration_min": 120,
+      "participants": [
+        "stu-006",
+        "stu-013",
+        "stu-017",
+        "stu-020",
+        "stu-022",
+        "stu-032",
+        "stu-055",
+        "stu-056",
+        "stu-079",
+        "stu-082",
+        "stu-085",
+        "stu-088",
+        "stu-093",
+        "stu-113",
+        "stu-114",
+        "stu-118",
+        "stu-128",
+        "stu-138",
+        "stu-139",
+        "stu-140",
+        "stu-145",
+        "stu-148",
+        "stu-159",
+        "stu-173",
+        "stu-176",
+        "stu-182",
+        "stu-184",
+        "stu-188",
+        "stu-190",
+        "stu-197"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-41",
+      "duration_min": 120,
+      "participants": [
+        "stu-004",
+        "stu-006",
+        "stu-013",
+        "stu-014",
+        "stu-024",
+        "stu-055",
+        "stu-072",
+        "stu-073",
+        "stu-079",
+        "stu-081",
+        "stu-082",
+        "stu-085",
+        "stu-088",
+        "stu-091",
+        "stu-093",
+        "stu-094",
+        "stu-099",
+        "stu-112",
+        "stu-113",
+        "stu-118",
+        "stu-123",
+        "stu-128",
+        "stu-139",
+        "stu-140",
+        "stu-148",
+        "stu-155",
+        "stu-159",
+        "stu-166",
+        "stu-173",
+        "stu-176",
+        "stu-182",
+        "stu-184",
+        "stu-190",
+        "stu-197",
+        "stu-200"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-42",
+      "duration_min": 120,
+      "participants": [
+        "stu-006",
+        "stu-013",
+        "stu-014",
+        "stu-017",
+        "stu-022",
+        "stu-024",
+        "stu-032",
+        "stu-045",
+        "stu-055",
+        "stu-072",
+        "stu-073",
+        "stu-079",
+        "stu-081",
+        "stu-082",
+        "stu-088",
+        "stu-091",
+        "stu-093",
+        "stu-094",
+        "stu-099",
+        "stu-103",
+        "stu-112",
+        "stu-113",
+        "stu-114",
+        "stu-118",
+        "stu-123",
+        "stu-128",
+        "stu-139",
+        "stu-140",
+        "stu-141",
+        "stu-159",
+        "stu-173",
+        "stu-182",
+        "stu-184",
+        "stu-200"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-43",
+      "duration_min": 120,
+      "participants": [
+        "stu-006",
+        "stu-013",
+        "stu-017",
+        "stu-020",
+        "stu-022",
+        "stu-024",
+        "stu-031",
+        "stu-032",
+        "stu-045",
+        "stu-055",
+        "stu-072",
+        "stu-079",
+        "stu-081",
+        "stu-082",
+        "stu-085",
+        "stu-091",
+        "stu-093",
+        "stu-112",
+        "stu-114",
+        "stu-118",
+        "stu-123",
+        "stu-138",
+        "stu-139",
+        "stu-141",
+        "stu-145",
+        "stu-188",
+        "stu-192"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-44",
+      "duration_min": 120,
+      "participants": [
+        "stu-004",
+        "stu-013",
+        "stu-020",
+        "stu-022",
+        "stu-031",
+        "stu-032",
+        "stu-056",
+        "stu-073",
+        "stu-079",
+        "stu-081",
+        "stu-085",
+        "stu-088",
+        "stu-093",
+        "stu-103",
+        "stu-112",
+        "stu-113",
+        "stu-114",
+        "stu-123",
+        "stu-128",
+        "stu-138",
+        "stu-141",
+        "stu-145",
+        "stu-148",
+        "stu-176",
+        "stu-182",
+        "stu-192"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-45",
+      "duration_min": 120,
+      "participants": [
+        "stu-004",
+        "stu-006",
+        "stu-017",
+        "stu-020",
+        "stu-022",
+        "stu-024",
+        "stu-031",
+        "stu-032",
+        "stu-055",
+        "stu-072",
+        "stu-073",
+        "stu-079",
+        "stu-088",
+        "stu-091",
+        "stu-093",
+        "stu-094",
+        "stu-099",
+        "stu-118",
+        "stu-123",
+        "stu-138",
+        "stu-141",
+        "stu-145",
+        "stu-148",
+        "stu-155",
+        "stu-166",
+        "stu-173",
+        "stu-184",
+        "stu-190",
+        "stu-192"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-46",
+      "duration_min": 120,
+      "participants": [
+        "stu-004",
+        "stu-013",
+        "stu-017",
+        "stu-020",
+        "stu-022",
+        "stu-031",
+        "stu-032",
+        "stu-045",
+        "stu-055",
+        "stu-056",
+        "stu-072",
+        "stu-073",
+        "stu-081",
+        "stu-082",
+        "stu-085",
+        "stu-088",
+        "stu-091",
+        "stu-094",
+        "stu-099",
+        "stu-113",
+        "stu-118",
+        "stu-123",
+        "stu-128",
+        "stu-139",
+        "stu-145",
+        "stu-148",
+        "stu-155",
+        "stu-166",
+        "stu-182",
+        "stu-184",
+        "stu-188",
+        "stu-190",
+        "stu-192",
+        "stu-197",
+        "stu-200"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-47",
+      "duration_min": 120,
+      "participants": [
+        "stu-004",
+        "stu-006",
+        "stu-013",
+        "stu-014",
+        "stu-020",
+        "stu-022",
+        "stu-024",
+        "stu-032",
+        "stu-045",
+        "stu-055",
+        "stu-079",
+        "stu-091",
+        "stu-094",
+        "stu-099",
+        "stu-103",
+        "stu-112",
+        "stu-113",
+        "stu-114",
+        "stu-138",
+        "stu-139",
+        "stu-140",
+        "stu-145",
+        "stu-148",
+        "stu-173",
+        "stu-176",
+        "stu-182",
+        "stu-188",
+        "stu-190",
+        "stu-192",
+        "stu-197",
+        "stu-200"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-48",
+      "duration_min": 120,
+      "participants": [
+        "stu-004",
+        "stu-006",
+        "stu-013",
+        "stu-017",
+        "stu-020",
+        "stu-024",
+        "stu-031",
+        "stu-072",
+        "stu-073",
+        "stu-085",
+        "stu-091",
+        "stu-093",
+        "stu-094",
+        "stu-099",
+        "stu-112",
+        "stu-118",
+        "stu-123",
+        "stu-128",
+        "stu-139",
+        "stu-140",
+        "stu-141",
+        "stu-155",
+        "stu-159",
+        "stu-166",
+        "stu-173",
+        "stu-176",
+        "stu-182",
+        "stu-188",
+        "stu-200"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-49",
+      "duration_min": 120,
+      "participants": [
+        "stu-007",
+        "stu-009",
+        "stu-015",
+        "stu-029",
+        "stu-033",
+        "stu-038",
+        "stu-039",
+        "stu-044",
+        "stu-054",
+        "stu-063",
+        "stu-069",
+        "stu-071",
+        "stu-087",
+        "stu-100",
+        "stu-102",
+        "stu-107",
+        "stu-110",
+        "stu-130",
+        "stu-135",
+        "stu-147",
+        "stu-150",
+        "stu-151",
+        "stu-161",
+        "stu-165",
+        "stu-167",
+        "stu-170",
+        "stu-189"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-50",
+      "duration_min": 120,
+      "participants": [
+        "stu-007",
+        "stu-009",
+        "stu-021",
+        "stu-033",
+        "stu-036",
+        "stu-038",
+        "stu-044",
+        "stu-069",
+        "stu-074",
+        "stu-087",
+        "stu-102",
+        "stu-110",
+        "stu-126",
+        "stu-129",
+        "stu-130",
+        "stu-131",
+        "stu-135",
+        "stu-147",
+        "stu-151",
+        "stu-158",
+        "stu-160",
+        "stu-165",
+        "stu-167",
+        "stu-170",
+        "stu-194"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-51",
+      "duration_min": 120,
+      "participants": [
+        "stu-021",
+        "stu-029",
+        "stu-036",
+        "stu-038",
+        "stu-039",
+        "stu-044",
+        "stu-054",
+        "stu-063",
+        "stu-074",
+        "stu-087",
+        "stu-107",
+        "stu-110",
+        "stu-126",
+        "stu-129",
+        "stu-130",
+        "stu-147",
+        "stu-151",
+        "stu-158",
+        "stu-165",
+        "stu-194"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-52",
+      "duration_min": 120,
+      "participants": [
+        "stu-007",
+        "stu-015",
+        "stu-021",
+        "stu-033",
+        "stu-036",
+        "stu-038",
+        "stu-044",
+        "stu-054",
+        "stu-063",
+        "stu-069",
+        "stu-071",
+        "stu-087",
+        "stu-100",
+        "stu-102",
+        "stu-106",
+        "stu-107",
+        "stu-129",
+        "stu-131",
+        "stu-135",
+        "stu-151",
+        "stu-158",
+        "stu-160",
+        "stu-161",
+        "stu-170",
+        "stu-189",
+        "stu-194"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-53",
+      "duration_min": 120,
+      "participants": [
+        "stu-033",
+        "stu-039",
+        "stu-063",
+        "stu-069",
+        "stu-074",
+        "stu-100",
+        "stu-110",
+        "stu-126",
+        "stu-131",
+        "stu-147",
+        "stu-167",
+        "stu-170",
+        "stu-189"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-54",
+      "duration_min": 120,
+      "participants": [
+        "stu-007",
+        "stu-015",
+        "stu-021",
+        "stu-029",
+        "stu-036",
+        "stu-038",
+        "stu-039",
+        "stu-044",
+        "stu-054",
+        "stu-063",
+        "stu-071",
+        "stu-100",
+        "stu-106",
+        "stu-107",
+        "stu-126",
+        "stu-129",
+        "stu-131",
+        "stu-135",
+        "stu-144",
+        "stu-147",
+        "stu-151",
+        "stu-158",
+        "stu-160",
+        "stu-161",
+        "stu-165",
+        "stu-167",
+        "stu-170",
+        "stu-189"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-55",
+      "duration_min": 120,
+      "participants": [
+        "stu-033",
+        "stu-036",
+        "stu-038",
+        "stu-039",
+        "stu-044",
+        "stu-054",
+        "stu-063",
+        "stu-069",
+        "stu-100",
+        "stu-102",
+        "stu-106",
+        "stu-107",
+        "stu-110",
+        "stu-129",
+        "stu-130",
+        "stu-135",
+        "stu-144",
+        "stu-147",
+        "stu-150",
+        "stu-151",
+        "stu-158",
+        "stu-160",
+        "stu-167",
+        "stu-189",
+        "stu-194"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-56",
+      "duration_min": 120,
+      "participants": [
+        "stu-009",
+        "stu-021",
+        "stu-039",
+        "stu-087",
+        "stu-100",
+        "stu-102",
+        "stu-106",
+        "stu-107",
+        "stu-110",
+        "stu-126",
+        "stu-130",
+        "stu-131",
+        "stu-135",
+        "stu-150",
+        "stu-158",
+        "stu-161",
+        "stu-165",
+        "stu-167",
+        "stu-170",
+        "stu-189",
+        "stu-194"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-57",
+      "duration_min": 120,
+      "participants": [
+        "stu-009",
+        "stu-021",
+        "stu-029",
+        "stu-033",
+        "stu-036",
+        "stu-038",
+        "stu-039",
+        "stu-044",
+        "stu-054",
+        "stu-063",
+        "stu-069",
+        "stu-087",
+        "stu-106",
+        "stu-107",
+        "stu-110",
+        "stu-126",
+        "stu-131",
+        "stu-144",
+        "stu-147",
+        "stu-150",
+        "stu-151",
+        "stu-158",
+        "stu-160",
+        "stu-161",
+        "stu-165",
+        "stu-189",
+        "stu-194"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-58",
+      "duration_min": 120,
+      "participants": [
+        "stu-007",
+        "stu-009",
+        "stu-015",
+        "stu-021",
+        "stu-029",
+        "stu-033",
+        "stu-036",
+        "stu-038",
+        "stu-039",
+        "stu-044",
+        "stu-054",
+        "stu-063",
+        "stu-071",
+        "stu-074",
+        "stu-087",
+        "stu-100",
+        "stu-102",
+        "stu-106",
+        "stu-126",
+        "stu-135",
+        "stu-144",
+        "stu-150",
+        "stu-151",
+        "stu-158",
+        "stu-160",
+        "stu-165",
+        "stu-167",
+        "stu-194"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-59",
+      "duration_min": 120,
+      "participants": [
+        "stu-015",
+        "stu-021",
+        "stu-033",
+        "stu-036",
+        "stu-038",
+        "stu-044",
+        "stu-063",
+        "stu-071",
+        "stu-074",
+        "stu-087",
+        "stu-100",
+        "stu-106",
+        "stu-107",
+        "stu-110",
+        "stu-126",
+        "stu-130",
+        "stu-131",
+        "stu-135",
+        "stu-144",
+        "stu-147",
+        "stu-150",
+        "stu-151",
+        "stu-160",
+        "stu-165",
+        "stu-170"
+      ],
+      "resource_class": "exam_hall"
+    },
+    {
+      "id": "subj-60",
+      "duration_min": 120,
+      "participants": [
+        "stu-007",
+        "stu-009",
+        "stu-015",
+        "stu-029",
+        "stu-033",
+        "stu-054",
+        "stu-069",
+        "stu-071",
+        "stu-074",
+        "stu-087",
+        "stu-100",
+        "stu-102",
+        "stu-106",
+        "stu-107",
+        "stu-110",
+        "stu-126",
+        "stu-129",
+        "stu-130",
+        "stu-131",
+        "stu-135",
+        "stu-144",
+        "stu-147",
+        "stu-150",
+        "stu-160",
+        "stu-161",
+        "stu-170"
+      ],
+      "resource_class": "exam_hall"
+    }
+  ],
+  "participants": [
+    {
+      "id": "stu-001",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-002",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-003",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-004",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-005",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-006",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-007",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-008",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-009",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-010",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-011",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-012",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-013",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-014",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-015",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-016",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-017",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-018",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-019",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-020",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-021",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-022",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-023",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-024",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-025",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-026",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-027",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-028",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-029",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-030",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-031",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-032",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-033",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-034",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-035",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-036",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-037",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-038",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-039",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-040",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-041",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-042",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-043",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-044",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-045",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-046",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-047",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-048",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-049",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-050",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-051",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-052",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-053",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-054",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-055",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-056",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-057",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-058",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-059",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-060",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-061",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-062",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-063",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-064",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-065",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-066",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-067",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-068",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-069",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-070",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-071",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-072",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-073",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-074",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-075",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-076",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-077",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-078",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-079",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-080",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-081",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-082",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-083",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-084",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-085",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-086",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-087",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-088",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-089",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-090",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-091",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-092",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-093",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-094",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-095",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-096",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-097",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-098",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-099",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-100",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-101",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-102",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-103",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-104",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-105",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-106",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-107",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-108",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-109",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-110",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-111",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-112",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-113",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-114",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-115",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-116",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-117",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-118",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-119",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-120",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-121",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-122",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-123",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-124",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-125",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-126",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-127",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-128",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-129",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-130",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-131",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-132",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-133",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-134",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-135",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-136",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-137",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-138",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-139",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-140",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-141",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-142",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-143",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-144",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-145",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-146",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-147",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-148",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-149",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-150",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-151",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-152",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-153",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-154",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-155",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-156",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-157",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-158",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-159",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-160",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-161",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-162",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-163",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-164",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-165",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-166",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-167",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-168",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-169",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-170",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-171",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-172",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-173",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-174",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-175",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-176",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-177",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-178",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-179",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-180",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-181",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-182",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-183",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-184",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-185",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-186",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-187",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-188",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-189",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-190",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-191",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-192",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-193",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-194",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-195",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-196",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-197",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-198",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-199",
+      "busy": [],
+      "max_per_day": 1
+    },
+    {
+      "id": "stu-200",
+      "busy": [],
+      "max_per_day": 1
+    }
+  ],
+  "resources": [
+    {
+      "id": "hall-a",
+      "class": "exam_hall",
+      "capacity": 80,
+      "busy": []
+    },
+    {
+      "id": "hall-b",
+      "class": "exam_hall",
+      "capacity": 80,
+      "busy": []
+    },
+    {
+      "id": "hall-c",
+      "class": "exam_hall",
+      "capacity": 80,
+      "busy": []
+    },
+    {
+      "id": "hall-d",
+      "class": "exam_hall",
+      "capacity": 80,
+      "busy": []
+    },
+    {
+      "id": "hall-e",
+      "class": "exam_hall",
+      "capacity": 80,
+      "busy": []
+    },
+    {
+      "id": "hall-f",
+      "class": "exam_hall",
+      "capacity": 80,
+      "busy": []
+    }
+  ],
+  "hard": [
+    {
+      "type": "no_double_booking"
+    },
+    {
+      "type": "min_gap_between_sessions",
+      "params": {
+        "min_gap_min": 60
+      }
+    }
+  ],
+  "soft": [
+    {
+      "type": "compactness",
+      "weight": 1
+    },
+    {
+      "type": "fair_load",
+      "weight": 2
+    }
+  ],
+  "objective": "compact"
+}
