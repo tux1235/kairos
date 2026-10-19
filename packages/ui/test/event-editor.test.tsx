@@ -489,6 +489,58 @@ describe('typing an event as a sentence', () => {
     expect((onChange.mock.calls[0]![0] as EventDraft).title).toBe('standup');
   });
 
+  it("reads a time without am/pm on a 24-hour locale's clock, and not on a 12-hour one", () => {
+    const gb = titled('review friday 9:30');
+    gb.onChange.mockClear();
+    fireEvent.blur(gb.title);
+    // Friday 11 September, 09:30 Zagreb.
+    expect((gb.onChange.mock.calls[0]![0] as EventDraft).startMs).toBe(
+      SEP_10 + 24 * 60 * MINUTE + 9.5 * 60 * MINUTE,
+    );
+    cleanup();
+
+    const us = open({ ...newDraft(), title: 'review friday 9:30' }, { now: NOW, locale: 'en-US' });
+    us.onChange.mockClear();
+    fireEvent.blur(screen.getByLabelText('Title'));
+    expect(us.onChange).not.toHaveBeenCalled();
+  });
+
+  it("reads a numeric date in the locale's order", () => {
+    const us = open({ ...newDraft(), title: 'pay rent 3/2 9am' }, { now: NOW, locale: 'en-US' });
+    us.onChange.mockClear();
+    fireEvent.blur(screen.getByLabelText('Title'));
+    // 2 March 2027, 09:00 Zagreb (CET).
+    expect((us.onChange.mock.calls[0]![0] as EventDraft).startMs).toBe(Date.UTC(2027, 2, 2, 8));
+    cleanup();
+
+    const gb = titled('pay rent 3/2 9am');
+    gb.onChange.mockClear();
+    fireEvent.blur(gb.title);
+    // 3 February 2027.
+    expect((gb.onChange.mock.calls[0]![0] as EventDraft).startMs).toBe(Date.UTC(2027, 1, 3, 8));
+  });
+
+  it('counts "next friday" in the week the calendar starts on', () => {
+    /** Sunday 13 September 2026, 09:00 Zagreb. */
+    const sunday = () => SEP_10 + 3 * 24 * 60 * MINUTE + 9 * 60 * MINUTE;
+    const commit = (weekStartsOn: 0 | 1) => {
+      const { onChange } = open(
+        { ...newDraft(), title: 'retro next friday 3pm' },
+        { now: sunday, weekStartsOn },
+      );
+      onChange.mockClear();
+      fireEvent.blur(screen.getByLabelText('Title'));
+      const startMs = (onChange.mock.calls[0]![0] as EventDraft).startMs;
+      cleanup();
+      return startMs;
+    };
+
+    // A Monday week has the Sunday at its end, so next week's Friday is the 18th; a Sunday
+    // week has just begun, so it is the 25th.
+    expect(commit(1)).toBe(SEP_10 + 8 * 24 * 60 * MINUTE + 15 * 60 * MINUTE);
+    expect(commit(0)).toBe(SEP_10 + 15 * 24 * 60 * MINUTE + 15 * 60 * MINUTE);
+  });
+
   it('turns all-day off rather than hiding the time it was just given', () => {
     const allDay = { ...newDraft(), allDay: true };
     const { onChange, title } = titled('standup tomorrow 3pm', allDay);

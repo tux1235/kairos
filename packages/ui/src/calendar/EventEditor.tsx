@@ -28,6 +28,8 @@ import { RepeatList } from './RepeatList';
 import { ScopeList } from './ScopeList';
 import type { OccurrenceScope } from './ScopeList';
 import { describeRepeat, repeatOf } from './repeat';
+import type { WeekStart } from './month-grid';
+import { sentenceLocale } from './sentence-locale';
 import { DateWheel, TimeWheel } from './DateTimeWheels';
 import { alertOffsets, describeAlerts, realignAlerts, summariseAlerts } from './alerts';
 import { describeClashes } from './clashes';
@@ -150,6 +152,11 @@ export interface EventEditorProps {
    * a bare `Date.now()` so the parse is testable without faking time inside a render.
    */
   now?: () => number;
+  /**
+   * The week the calendar starts on, which "next friday" is counted in (FR-12, #765). Absent, the
+   * parser's own Monday — the same default as the month grid's.
+   */
+  weekStartsOn?: WeekStart;
   /**
    * The hour the working day starts (FR-15) — the hour an all-day event's alerts fire at.
    *
@@ -370,6 +377,7 @@ export function EventEditor({
   bottomInset,
   topInset,
   now = Date.now,
+  weekStartsOn,
   workingStartHour = DEFAULT_WORKING_HOURS.startHour,
   canAlarm = true,
   notifying = 'granted',
@@ -702,16 +710,23 @@ export function EventEditor({
    * rows they have to be able to trust — and `parseEventText` takes `now`, so it would also
    * make the result depend on where they happened to pause.
    *
-   * **A sentence is read once.** That is not tidiness: the parser takes the *first* date and
-   * time it finds, so "standup tomorrow 3pm monday 9am" reduces to "standup monday 9am" — and
-   * committing again would read *that* and quietly move the event to Monday. Both the sentence
-   * consumed and the title left behind are remembered, because only one of the two is on screen
-   * afterwards and which one depends on the caller having applied the change.
+   * **A sentence is read once.** Committing again must not read what it left behind as a second
+   * sentence on top of the first, nor read a sentence that was taken back. Both the sentence consumed and the
+   * title left behind are remembered, because only one of the two is on screen afterwards and
+   * which one depends on the caller having applied the change.
+   *
+   * The locale's clock and date order come from `Intl`, the week from the caller (#765).
    */
   const commitTitle = () => {
     const last = consumed.current;
     if (last !== null && (draft.title === last.from || draft.title === last.to)) return;
-    const applied = applyParsedText(draft, parseEventText(draft.title, { now: now(), timeZone }));
+    const parsed = parseEventText(draft.title, {
+      now: now(),
+      timeZone,
+      weekStartsOn,
+      ...sentenceLocale(locale),
+    });
+    const applied = applyParsedText(draft, parsed);
     consumed.current = { from: draft.title, to: applied.title };
     // Identity, not equality: `applyParsedText` hands back the draft itself when the sentence
     // had no start in it, which is the whole of "a partial parse changes nothing".
