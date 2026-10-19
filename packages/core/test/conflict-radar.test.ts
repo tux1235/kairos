@@ -139,6 +139,15 @@ describe('detectTightTravel', () => {
     ).toEqual([[['a', 'b'], 45]]);
   });
 
+  it('still flags a trip across midnight — free time starts each day afresh, the radar does not (#549)', () => {
+    expect(
+      detectTightTravel(
+        [event('late', 23, 23.75, 'Ilica 1'), event('after', 24, 25, 'Vukovarska 58')],
+        30,
+      ).map((alert) => alert.events.map((e) => e.eventId)),
+    ).toEqual([['late', 'after']]);
+  });
+
   it('refuses a travel time that is not positive', () => {
     expect(() => detectTightTravel([], 0)).toThrow(RangeError);
   });
