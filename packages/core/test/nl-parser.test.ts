@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseEventText } from '../src/index.js';
+import { InvalidTimeZoneError, parseEventText } from '../src/index.js';
 
 const timeZone = 'Europe/Zagreb';
 // 2026-01-05 is a Monday.
@@ -112,14 +112,30 @@ describe('parseEventText', () => {
     expect(draft.title).toBe('Standup');
   });
 
-  it('only recognises a location as a trailing "at <text>" once date, time and duration are stripped', () => {
-    // "at" appears mid-sentence and is not the calendar-entry location pattern this v0 supports —
-    // a documented limitation (module docstring), not a bug: it still gets swept up as "location"
-    // since nothing later in the string disambiguates it. Exercised here so the behaviour is
-    // pinned rather than accidentally changed.
+  it('reads no place from a sentence it could not read a start from', () => {
     const draft = parseEventText('look at the calendar', { now: monday, timeZone });
-    expect(draft.location).toBe('the calendar');
-    expect(draft.title).toBe('look');
+    expect(draft).toEqual({ title: 'look at the calendar' });
+  });
+
+  it('returns an unread sentence exactly as typed, whitespace and all', () => {
+    expect(parseEventText('  lunch  thursday ', { now: monday, timeZone })).toEqual({
+      title: '  lunch  thursday ',
+    });
+  });
+
+  it('defaults to a Monday week and a 12-hour clock, which reads no H:MM without am/pm', () => {
+    expect(parseEventText('plan next friday 10am', { now: monday, timeZone }).startMs).toBe(
+      Date.UTC(2026, 0, 16, 9, 0, 0),
+    );
+    expect(parseEventText('review friday 9:30', { now: monday, timeZone })).toEqual({
+      title: 'review friday 9:30',
+    });
+  });
+
+  it('never throws, whatever it is given', () => {
+    for (const text of ['', '   ', '@', 'at', 'for', 'the 99th 3pm', 'feb 0 3pm', '0/0 3pm']) {
+      expect(() => parseEventText(text, { now: monday, timeZone, dateOrder: 'dmy' })).not.toThrow();
+    }
   });
 
   it('has no location when nothing trails an "at"', () => {
@@ -135,6 +151,12 @@ describe('parseEventText', () => {
   it('returns an empty title when the whole input is consumed by recognised tokens', () => {
     const draft = parseEventText('thursday 3pm for 30m', { now: monday, timeZone });
     expect(draft.title).toBe('');
+  });
+
+  it('throws on a zone that does not exist — a caller bug, not a sentence to leave unread', () => {
+    expect(() =>
+      parseEventText('gym friday 7am', { now: monday, timeZone: 'Mars/Olympus' }),
+    ).toThrow(InvalidTimeZoneError);
   });
 
   it('ignores a duration of zero rather than producing a zero-length event silently', () => {

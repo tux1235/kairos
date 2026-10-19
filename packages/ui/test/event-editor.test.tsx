@@ -476,16 +476,17 @@ describe('typing an event as a sentence', () => {
   });
 
   it('reads a sentence once, however many times the field is committed', () => {
-    // The parser takes the *first* date and time, so this reduces to "standup monday 9am" —
-    // which a second parse would happily read again and move the event to Monday.
-    const { onChange, title } = titled('standup tomorrow 3pm monday 9am');
+    // A second commit of the same sentence must not apply it again on top of the first.
+    // (A sentence with two days and times, which once reduced to a readable one, is now left
+    // unread altogether, #725.)
+    const { onChange, title } = titled('standup tomorrow 3pm');
     onChange.mockClear();
 
     fireEvent.blur(title);
     fireEvent.blur(title);
 
     expect(onChange).toHaveBeenCalledTimes(1);
-    expect((onChange.mock.calls[0]![0] as EventDraft).title).toBe('standup monday 9am');
+    expect((onChange.mock.calls[0]![0] as EventDraft).title).toBe('standup');
   });
 
   it('turns all-day off rather than hiding the time it was just given', () => {
