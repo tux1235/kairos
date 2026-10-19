@@ -45,8 +45,15 @@ import {
   type StoredEvent,
   type UserStore,
   type SubscriptionStore,
+  type ActiveSubscription,
 } from '@kairos/db';
-import { entitlementsFor } from './entitlements.js';
+import {
+  entitlementsFor,
+  exceeds,
+  limitDetail,
+  participantCount,
+  type Limit,
+} from './entitlements.js';
 import {
   calendarToIcs,
   icsToEvents,
@@ -136,6 +143,12 @@ export interface BuildOptions {
   supabaseServiceRoleKey?: string;
   /** #459: invitation emails one coordinator may send in a day. */
   invitationDailyLimit?: number;
+  /** #712: refuse writes past the caller's plan. Off unless `KAIROS_PLAN_LIMITS=on`, until
+   * `0027` is live and the paywall (#717) can offer what lifts each limit. */
+  planLimits?: boolean;
+  /** #712: dev mode's subscriptions (the seed user is Free without one). Read on every request,
+   * so a test can change the plan in place. */
+  subscriptions?: ActiveSubscription[];
   logger?: boolean;
 }
 
@@ -144,7 +157,12 @@ export const API_VERSION = '0.1.0';
 /** Only where one status covers more than one cause a client must handle differently — see the
  * `code` property's description in `openapi.yaml` (Dev A's #17 review finding 3). */
 type ProblemCode =
-  'validation_error' | 'invalid_calendar' | 'invalid_range' | 'reauth_required' | 'invalid_roster';
+  | 'validation_error'
+  | 'invalid_calendar'
+  | 'invalid_range'
+  | 'reauth_required'
+  | 'invalid_roster'
+  | `plan_limit_${Limit}`;
 
 function problem(title: string, status: number, detail?: string, code?: ProblemCode) {
   return {
@@ -684,14 +702,71 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     return createSupabaseUserStore(supabaseUrl, supabaseAnonKey, token);
   }
 
-  const devSubscriptionStore = createInMemorySubscriptionStore();
+  const devSubscriptionStore = createInMemorySubscriptionStore(options.subscriptions);
+  const planLimits = options.planLimits ?? process.env.KAIROS_PLAN_LIMITS === 'on';
 
   // Same selection rule as userStoreFor: `my_subscriptions()` (0027) reads the caller's token.
   function subscriptionStoreFor(request: FastifyRequest): SubscriptionStore | undefined {
-    if (supabaseUrl === undefined || supabaseAnonKey === undefined) return devSubscriptionStore;
-    const token = bearerToken(request.headers.authorization);
+    const token = callerToken(request);
     if (token === undefined) return undefined;
-    return createSupabaseSubscriptionStore(supabaseUrl, supabaseAnonKey, token);
+    return subscriptionStoreForToken(token);
+  }
+
+  // The OAuth callbacks' counterpart, like `connectionStoreForToken`.
+  function subscriptionStoreForToken(accessToken: string): SubscriptionStore {
+    if (supabaseUrl === undefined || supabaseAnonKey === undefined) return devSubscriptionStore;
+    return createSupabaseSubscriptionStore(supabaseUrl, supabaseAnonKey, accessToken);
+  }
+
+  // #712: §9.2's limits, read from the caller's plan on every write that could pass one
+  // (ADR-034), whatever the device's cached entitlements say. Each refusal is a 403 whose `code`
+  // names the limit. A downgrade deletes nothing: what is already over stays readable, and is
+  // refused only where a write would keep it over. Nothing is read or refused while `planLimits`
+  // is off.
+  async function planFor(subscriptions: SubscriptionStore) {
+    return entitlementsFor(await subscriptions.listActiveSubscriptions());
+  }
+
+  function planLimit(plan: Awaited<ReturnType<typeof planFor>>, limit: Limit) {
+    return problem('Plan limit', 403, limitDetail(plan, limit), `plan_limit_${limit}`);
+  }
+
+  /** A new account past the plan's `connected_accounts`. Reconnecting one the caller has is never
+   * refused, and a disconnected (`revoked`) one doesn't count. */
+  async function accountRefusal(
+    store: ConnectionStore,
+    subscriptions: SubscriptionStore,
+    provider: AccountConnection['provider'],
+    account: string,
+  ) {
+    if (!planLimits) return;
+    const connected = (await store.listConnections()).filter((c) => c.status !== 'revoked');
+    if (connected.some((c) => c.provider === provider && c.account_email === account)) return;
+    const plan = await planFor(subscriptions);
+    if (exceeds(plan, 'connected_accounts', connected.length + 1)) {
+      return planLimit(plan, 'connected_accounts');
+    }
+  }
+
+  /** A job whose request is past the plan's people, or, when `solve` is set, a solve past the
+   * plan's `active_jobs`: the caller's jobs `queued` or `running`, other than `jobId` itself. */
+  async function jobRefusal(
+    store: ScheduleJobStore,
+    subscriptions: SubscriptionStore,
+    spec: unknown,
+    solve: boolean,
+    jobId?: string,
+  ) {
+    if (!planLimits) return;
+    const plan = await planFor(subscriptions);
+    if (exceeds(plan, 'participants_per_job', participantCount(spec))) {
+      return planLimit(plan, 'participants_per_job');
+    }
+    if (!solve) return;
+    const active = (await store.listJobs()).filter(
+      (job) => job.id !== jobId && (job.status === 'queued' || job.status === 'running'),
+    );
+    if (exceeds(plan, 'active_jobs', active.length + 1)) return planLimit(plan, 'active_jobs');
   }
 
   const devConnectionStore = createInMemoryConnectionStore();
@@ -1454,9 +1529,9 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       // on — a phone's `openAuthSessionAsync` only closes itself once the browser reaches that
       // target, so every remaining exit from this handler goes through `finish` instead of a
       // plain JSON reply.
-      function finish(outcome: 'connected' | 'failed', body: unknown, status = 200) {
+      function finish(outcome: 'connected' | 'failed', body: unknown, status = 200, code?: string) {
         if (redirectTo === undefined) return reply.code(status).send(body);
-        return reply.redirect(`${redirectTo}?status=${outcome}`);
+        return reply.redirect(`${redirectTo}?status=${outcome}${code ? `&code=${code}` : ''}`);
       }
       const connectionStore = connectionStoreForToken(accessToken);
       if (!connectionStore) {
@@ -1482,6 +1557,13 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
         if (!primaryCalendar) {
           throw new Error('Google calendarList had no primary calendar to identify the account by');
         }
+        const refused = await accountRefusal(
+          connectionStore,
+          subscriptionStoreForToken(accessToken),
+          'google',
+          primaryCalendar.id,
+        );
+        if (refused) return finish('failed', refused, 403, refused.code);
         const connection = await connectionStore.upsertConnection(
           'google',
           tokens,
@@ -1567,9 +1649,9 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
           .send(problem('Invalid callback', 400, 'Unknown or expired state', 'validation_error'));
       }
       const { accessToken, redirectTo } = pending;
-      function finish(outcome: 'connected' | 'failed', body: unknown, status = 200) {
+      function finish(outcome: 'connected' | 'failed', body: unknown, status = 200, code?: string) {
         if (redirectTo === undefined) return reply.code(status).send(body);
-        return reply.redirect(`${redirectTo}?status=${outcome}`);
+        return reply.redirect(`${redirectTo}?status=${outcome}${code ? `&code=${code}` : ''}`);
       }
       const connectionStore = connectionStoreForToken(accessToken);
       if (!connectionStore) {
@@ -1582,6 +1664,13 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
       try {
         const tokens = await exchangeMicrosoftCode(microsoftOAuth, code);
         const account = await getMicrosoftAccount(tokens.accessToken);
+        const refused = await accountRefusal(
+          connectionStore,
+          subscriptionStoreForToken(accessToken),
+          'microsoft',
+          account,
+        );
+        if (refused) return finish('failed', refused, 403, refused.code);
         const connection = await connectionStore.upsertConnection('microsoft', tokens, account);
         await discoverMicrosoftCalendars(connectionStore, connection.id, tokens.accessToken);
         const eventStore =
@@ -1612,7 +1701,8 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
   app.post<{ Body: unknown }>('/v1/connections/caldav', async (request, reply) => {
     const store = connectionStoreFor(request);
     const eventStore = storeFor(request);
-    if (!store || !eventStore) {
+    const subscriptions = subscriptionStoreFor(request);
+    if (!store || !eventStore || !subscriptions) {
       return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
     }
     const body = (request.body ?? {}) as Record<string, unknown>;
@@ -1657,6 +1747,8 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     }
 
     try {
+      const refused = await accountRefusal(store, subscriptions, 'caldav', creds.username);
+      if (refused) return reply.code(403).send(refused);
       const connection = await store.upsertConnection(
         'caldav',
         { accessToken: creds.password, refreshToken: '', expiresAt: '9999-12-31T23:59:59.000Z' },
@@ -1816,7 +1908,10 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     '/v1/schedule-jobs',
     async (request, reply) => {
       const store = scheduleJobStoreFor(request);
-      if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+      const subscriptions = subscriptionStoreFor(request);
+      if (!store || !subscriptions) {
+        return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+      }
       const spec = request.body;
       // The solver judges the request itself and says why in the job's `error`; the API checks
       // only that there is a request to store (SSD §6.5, as for `/validate` above).
@@ -1832,6 +1927,8 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
 
       let job: ScheduleJob;
       try {
+        const refused = await jobRefusal(store, subscriptions, spec, solve);
+        if (refused) return reply.code(403).send(refused);
         job = await store.createJob(spec as Record<string, unknown>, solve);
       } catch (err) {
         return databaseFailure(request, reply, err);
@@ -1862,7 +1959,8 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     '/v1/schedule-jobs/:id',
     async (request, reply) => {
       const store = scheduleJobStoreFor(request);
-      if (!store) {
+      const subscriptions = subscriptionStoreFor(request);
+      if (!store || !subscriptions) {
         return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
       }
       if (!UUID.test(request.params.id)) return reply.code(404).send(problem('Not found', 404));
@@ -1875,6 +1973,8 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
           );
       }
       try {
+        const refused = await jobRefusal(store, subscriptions, spec, false);
+        if (refused) return reply.code(403).send(refused);
         const job = await store.editJob(request.params.id, spec as Record<string, unknown>);
         if (job === undefined) return reply.code(404).send(problem('Not found', 404));
         if (job === 'busy') return jobBeingSolved(reply);
@@ -1889,9 +1989,16 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
   // stay with it. Answers like `POST /v1/schedule-jobs`.
   app.post<{ Params: { id: string } }>('/v1/schedule-jobs/:id/solve', async (request, reply) => {
     const store = scheduleJobStoreFor(request);
-    if (!store) return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+    const subscriptions = subscriptionStoreFor(request);
+    if (!store || !subscriptions) {
+      return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+    }
     if (!UUID.test(request.params.id)) return reply.code(404).send(problem('Not found', 404));
     try {
+      const saved = await store.getJob(request.params.id);
+      if (!saved) return reply.code(404).send(problem('Not found', 404));
+      const refused = await jobRefusal(store, subscriptions, saved.spec, true, saved.id);
+      if (refused) return reply.code(403).send(refused);
       const job = await store.solveJob(request.params.id);
       if (job === undefined) return reply.code(404).send(problem('Not found', 404));
       if (job === 'busy') return jobBeingSolved(reply);

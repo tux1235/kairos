@@ -400,6 +400,10 @@ paths:
         With `solve=false` (#469) the job is saved as a `draft` and answered `201`: nothing runs
         until `POST /v1/schedule-jobs/{id}/solve`. A draft has an id, so availability links can
         be made on it before it is ever solved.
+
+        #712: refused with `403` past the caller's plan: more `participants` than
+        `participants_per_job`, or, when solving, more jobs `queued` or `running` than
+        `active_jobs` (`GET /v1/me/entitlements`). A draft is never counted as active.
       parameters:
         - name: solve
           in: query
@@ -432,6 +436,7 @@ paths:
                   data: { $ref: '#/components/schemas/ScheduleJob' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/PlanLimit' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
 
   /v1/schedule-jobs/{id}:
@@ -465,7 +470,9 @@ paths:
         A job stays editable after it is solved (the owner's decision on #469, ADR-029). The
         new `spec` replaces the old one whole and the job becomes a `draft`. Its last solve's
         solutions stay readable on `GET` until it is solved again, so a client can show them as
-        out of date. Refused with `409` while the job is `queued` or `running`.
+        out of date. Refused with `409` while the job is `queued` or `running`, and with `403`
+        (#712) when the new `spec` has more people than the caller's plan allows; a job saved on
+        a bigger plan stays readable after a downgrade, and editable once it fits.
       parameters:
         - name: id
           in: path
@@ -493,6 +500,7 @@ paths:
                   data: { $ref: '#/components/schemas/ScheduleJob' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/PlanLimit' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/JobBeingSolved' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
@@ -508,7 +516,8 @@ paths:
         follow it with `GET /v1/schedule-jobs/{id}` as after `POST /v1/schedule-jobs`. Earlier
         revisions' solutions are kept for the versions published from them, which go on being
         served until the coordinator publishes again. Refused with `409` while the job is
-        `queued` or `running`.
+        `queued` or `running`, and with `403` past the caller's plan, as `POST
+        /v1/schedule-jobs` is (#712).
       parameters:
         - name: id
           in: path
@@ -525,6 +534,7 @@ paths:
                 properties:
                   data: { $ref: '#/components/schemas/ScheduleJob' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/PlanLimit' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/JobBeingSolved' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
@@ -1431,7 +1441,11 @@ paths:
                 properties:
                   data: { $ref: '#/components/schemas/AccountConnection' }
         '302':
-          description: Redirects to `{redirect_to}?status=connected|failed` (#212)
+          description: |
+            Redirects to `{redirect_to}?status=connected|failed` (#212). A new account past the
+            caller's plan (#712) is `?status=failed&code=plan_limit_connected_accounts`, and is
+            not stored; without `redirect_to` it is the `403` below.
+        '403': { $ref: '#/components/responses/PlanLimit' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
@@ -1514,7 +1528,11 @@ paths:
                 properties:
                   data: { $ref: '#/components/schemas/AccountConnection' }
         '302':
-          description: Redirects to `{redirect_to}?status=connected|failed` (#212)
+          description: |
+            Redirects to `{redirect_to}?status=connected|failed` (#212). A new account past the
+            caller's plan (#712) is `?status=failed&code=plan_limit_connected_accounts`, and is
+            not stored; without `redirect_to` it is the `403` below.
+        '403': { $ref: '#/components/responses/PlanLimit' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
@@ -1531,7 +1549,8 @@ paths:
         and answers `400` with `code: reauth_required`. On success the account's calendars are
         mirrored and synced, and `services/api` keeps them in sync like a Google account's.
         iCloud only for now: there is no `server_url`, so this endpoint never contacts a server
-        the caller chose.
+        the caller chose. A new account past the caller's plan is refused with `403` (#712);
+        reconnecting one already connected never is.
       requestBody:
         required: true
         content:
@@ -1554,6 +1573,7 @@ paths:
                   data: { $ref: '#/components/schemas/AccountConnection' }
         '400': { $ref: '#/components/responses/BadRequest' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/PlanLimit' }
         '502': { $ref: '#/components/responses/UpstreamUnavailable' }
 
   /v1/connections/{id}:
@@ -1642,6 +1662,13 @@ components:
       content:
         application/json:
           schema: { $ref: '#/components/schemas/Problem' }
+    PlanLimit:
+      description: |
+        Past a limit of the caller's plan (#712, SSD §9.2); `code` names which, and `detail`
+        says it, e.g. "Free plan: 10 people a job".
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Problem' }
     BadRequest:
       description: Malformed request
       content:
@@ -1705,7 +1732,18 @@ components:
             refused the password, as against a malformed body (`validation_error`). `detail` carries the underlying message for logs, never for display.
             `invalid_roster` (#360) is `POST /v1/groups/{id}/roster`'s `400` for a file that is
             not a roster (the user chose the wrong file), as against a malformed body.
-          enum: [validation_error, invalid_calendar, invalid_range, reauth_required, invalid_roster]
+            `plan_limit_connected_accounts`, `plan_limit_active_jobs` and
+            `plan_limit_participants_per_job` (#712) are the `403`s past the caller's plan, one
+            for each of `Entitlements.limits`, so a client can offer the plan that lifts it.
+          enum:
+            - validation_error
+            - invalid_calendar
+            - invalid_range
+            - reauth_required
+            - invalid_roster
+            - plan_limit_connected_accounts
+            - plan_limit_active_jobs
+            - plan_limit_participants_per_job
 
     User:
       description: |

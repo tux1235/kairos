@@ -100,3 +100,38 @@ export function entitlementsFor(subscriptions: ActiveSubscription[]): Entitlemen
     ...PLANS[best.plan],
   };
 }
+
+export type Limit = keyof PlanEntitlements['limits'];
+
+/** #712: whether `count` goes past the plan's `limit` (`null` never does). */
+export function exceeds(entitlements: PlanEntitlements, limit: Limit, count: number): boolean {
+  const most = entitlements.limits[limit];
+  return most !== null && count > most;
+}
+
+const TIER_NAMES: Record<Tier, string> = {
+  free: 'Free',
+  personal: 'Personal',
+  lifetime: 'Lifetime',
+  organisation: 'Organisation',
+  institution: 'Institution',
+};
+
+const LIMIT_NAMES: Record<Limit, (most: number) => string> = {
+  connected_accounts: (most) => `${most} connected accounts`,
+  active_jobs: (most) => `${most} job${most === 1 ? '' : 's'} solved at a time`,
+  participants_per_job: (most) => `${most} people a job`,
+};
+
+/** #712: the refusal's sentence, e.g. "Free plan: 10 people a job". Only for a limit that has a
+ * number, which is the only kind that refuses. */
+export function limitDetail(entitlements: Entitlements, limit: Limit): string {
+  return `${TIER_NAMES[entitlements.tier]} plan: ${LIMIT_NAMES[limit](entitlements.limits[limit] ?? 0)}`;
+}
+
+/** #712: the people a job's request names. Its `participants` lists everyone a session invites,
+ * optional or not; anything else the solver refuses on its own (SSD §6.5). */
+export function participantCount(spec: unknown): number {
+  const participants = (spec as { participants?: unknown } | null)?.participants;
+  return Array.isArray(participants) ? participants.length : 0;
+}
