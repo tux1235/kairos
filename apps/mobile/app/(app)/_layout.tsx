@@ -14,6 +14,7 @@ import { RemindersProvider } from '../../src/reminder-scheduler';
 import { HomeTimeZoneProvider } from '../../src/home-time-zone';
 import { AuthProvider } from '../../src/auth/session';
 import { AccountsProvider } from '../../src/accounts';
+import { EntitlementsProvider } from '../../src/entitlements-store';
 import { NoticeHost, NoticeProvider } from '../../src/notices';
 import { pageTitle } from '../../src/page-title';
 import { TabBar } from '../../src/tab-bar';
@@ -82,6 +83,10 @@ import { TutorialProvider } from '../../src/tutorials';
  * for Settings' Show tutorials again. Like `RemindersProvider` it **gates nothing**: until the
  * device answers, no tutorial is due, and the board is drawn as it always was.
  *
+ * `EntitlementsProvider` (#717) holds the caller's plan for the board's free time and radar, the
+ * offers at a limit, and Settings › Plans. It **gates nothing** either: until it answers nothing
+ * is known, and nothing known locks nothing (ADR-034).
+ *
  * The paper's grain is laid over the whole shell, above every tab and below every sheet.
  */
 export default function RootLayout() {
@@ -95,11 +100,13 @@ export default function RootLayout() {
                 <CalendarStoreProvider>
                   <TaskStoreProvider>
                     <AccountsProvider>
-                      <RemindersProvider>
-                        <TutorialProvider>
-                          <Shell />
-                        </TutorialProvider>
-                      </RemindersProvider>
+                      <EntitlementsProvider>
+                        <RemindersProvider>
+                          <TutorialProvider>
+                            <Shell />
+                          </TutorialProvider>
+                        </RemindersProvider>
+                      </EntitlementsProvider>
                     </AccountsProvider>
                   </TaskStoreProvider>
                 </CalendarStoreProvider>

@@ -87,12 +87,13 @@ Activity, intents, the share extension) all needs new builds: batch them.
 
 **Client (Dev A)**: every look through Impeccable, `shape` first (CLAUDE.md §5).
 
-1. **#717, the paywall**, the part that needs no build (no new builds can be made yet,
-   2026-10-17): `shape` it first, then read `GET /v1/me/entitlements` (ADR-034) and cache it for
-   offline, plans in Settings, an offer where a limit is met, and none on a link, a feed or an
-   export (§9.3). Develop against a local API until `0027` is live. Buy and restore wait for #713
-   (RevenueCat, a native module, so a build) and #714 (Stripe), both Dev B's; the limits' numbers
-   follow #712.
+1. **#717, the paywall: its no-build part is built, switched off** (2026-10-19; the owner's
+   `shape` decisions are on #717 and in DESIGN.md › Plans and offers). The entitlements are read
+   and cached (`src/entitlements*.ts`), Settings › Plans exists, and offers appear at a third
+   account, a roster past the limit, the radar and free time. **Nothing locks unless
+   `EXPO_PUBLIC_PAYWALL=on`**, and an unknown plan locks nothing. **Left on #717:** buy, restore
+   and manage, with #713 (RevenueCat, a build) and #714 (Stripe), both Dev B's. Then switch the
+   flag on, once `0027` is live and the numbers follow #712.
 2. **The device pass, once builds can be made:** #722's 200% type checklist (the web pass is done,
    and there's no screen-reader pass under ADR-035), which also sees #732's faint past and #735's
    dot, and #609's tutorials at 200% type; then #722 and #609 close. **#609 is built**
@@ -314,6 +315,11 @@ entry, or confirmation it's the identical root cause.
   `/v1/availability/*`, keyed by the last `x-forwarded-for` entry). Fine for one API instance; a
   second needs a shared store. Nothing stops one person answering a link twice (no email, by
   design); the coordinator sees both labels.
+
+- **The plans list's numbers are written twice (#717).** `packages/ui/src/plans/plans.ts`
+  describes plans the caller isn't on, which the server doesn't send, so it repeats
+  `services/api/src/entitlements.ts`'s `PLANS` in words. Change both together. Free's
+  one-active-job limit has no offer yet: it waits for #712 to say how the server refuses it.
 
 - **#722's web pass left the 2.4.11 check open (2026-10-16).** The New button can sit over an event the board's own scroll brings into view. #733 keeps it off the masthead's stops only. (Its three screen-reader-only items were dropped with ADR-035.)
 

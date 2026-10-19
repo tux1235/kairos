@@ -919,6 +919,31 @@ broke mid-word (#647).
 and a failure said in `danger` words in place of the reading. A removable calendar or account
 ends in a `danger`-outlined close.
 
+### Plans and offers (#717)
+
+Owner through `shape`, 2026-10-19. All of it waits behind `EXPO_PUBLIC_PAYWALL=on`, which no
+build sets until buying works (#713, #714).
+
+**Settings › Plans** (`app/(app)/settings/plans.tsx`) is the index's sixth row, above Account,
+reading the plan (`Free`, `Personal · renews 3 Nov`). The page puts **Your plan** in a Field only
+when it says more than the list's own mark does (when it renews or ends, or that it comes through a
+group). Otherwise the list starts under the masthead's rod with no hairline of its own
+(`underRule`, as on the index). Then comes
+**PlanList** (`plans/PlanList.tsx`): Free, Personal and Organisation printed straight on the
+paper between hairlines, the name in `heading` and each thing it adds on its own muted `body`
+line. The caller's row says **Your plan** in words at its trailing end. Lifetime is Personal's
+row, Institution Organisation's. There are no cards, badges, prices or pink. Prices and Buy come
+with the stores. Organisation is described and never offered on a phone (§9.4). Only what is
+built is listed (`plans/plans.ts`).
+
+**OfferSheet** (`plans/Offer.tsx`) rises where a limit is met: a third account, a roster past the
+plan's people, the radar. Its title says what was met (`More than 2 accounts`), and one sentence
+says which plan lifts it. The footer has a quiet **Not now** and a primary **See plans**, which
+opens Settings › Plans. It only ever opens from a press, never on launch, and it undoes nothing.
+**OfferPlane** is the same offer on a pop-up inside a sheet: free time on Show. Its head names
+the row (`Free time`) with Not now as the way out, and See plans sits at the trailing end under
+the sentence. Answering a link, subscribing to a feed and exporting never meet either (§9.3).
+
 ### Scheduling (#362, #364, #365) and availability (#468)
 
 **The Schedule tab** (`app/(app)/schedule/index.tsx`). Five steps, one at a time: When,

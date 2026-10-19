@@ -110,5 +110,8 @@ export * from './schedule/AnswerMatchSheet';
 export * from './availability/ShareCalendarSheet';
 export * from './availability/availability-grid';
 export * from './availability/AvailabilityGrid';
+export * from './plans/Offer';
+export * from './plans/PlanList';
+export * from './plans/plans';
 export * from './tutorial/TutorialSheet';
 export * from './tutorial/tab-tutorials';

@@ -1,15 +1,26 @@
 import { View } from 'react-native';
 import { router } from 'expo-router';
-import { LinkList, accountsReading, formatWorkingHours, spacing, useTheme } from '@kairos/ui';
+import {
+  LinkList,
+  accountsReading,
+  formatWorkingHours,
+  planReading,
+  spacing,
+  useTheme,
+} from '@kairos/ui';
 import { useSettings } from '../../../src/calendar-settings';
 import { useReminders } from '../../../src/reminder-scheduler';
 import { useHomeTimeZone } from '../../../src/home-time-zone';
 import { useAuth } from '../../../src/auth/session';
 import { useAccounts, type AccountsState } from '../../../src/accounts';
+import { paywallOn } from '../../../src/entitlements';
+import { useEntitlements, type EntitlementsStore } from '../../../src/entitlements-store';
 import { PERMISSION_READING, SettingsPage, WEEK_START_OPTIONS } from '../../../src/settings-page';
 
 /**
- * The second destination of the shell: five sections, each a way in that reads where it stands.
+ * The second destination of the shell: five sections, each a way in that reads where it stands,
+ * and a sixth, Plans, once the paywall is switched on (#717). It sits above Account because a
+ * plan is about what Kairos does, and Account stays last for the reason below.
  *
  * **Settings outgrew one screen** (owner, 2026-09-16). Fourteen rows in six groups, with the
  * calendars list about to join them, is a screen nobody scans. So the rows are split by what they
@@ -29,6 +40,7 @@ export default function SettingsIndex() {
   const homeTimeZone = useHomeTimeZone();
   const auth = useAuth();
   const accounts = useAccounts();
+  const plans = useEntitlements();
 
   const weekStart = WEEK_START_OPTIONS.find((it) => it.value === settings.weekStartsOn)?.label;
 
@@ -63,6 +75,15 @@ export default function SettingsIndex() {
               reading: `${scheme === 'dark' ? 'Dark' : 'Light'} · ${homeTimeZone}`,
               onPress: () => router.push('/settings/system'),
             },
+            ...(paywallOn()
+              ? [
+                  {
+                    label: 'Plans',
+                    reading: plansReading(plans, homeTimeZone),
+                    onPress: () => router.push('/settings/plans'),
+                  },
+                ]
+              : []),
             {
               label: 'Account',
               reading: accountReading(auth.status, auth.email),
@@ -73,6 +94,22 @@ export default function SettingsIndex() {
       </View>
     </SettingsPage>
   );
+}
+
+/** The caller's plan in one reading, the kept one while the server can't be asked. */
+function plansReading({ state, entitlements }: EntitlementsStore, timeZone: string) {
+  if (entitlements !== null) return planReading(entitlements, timeZone);
+  switch (state) {
+    case 'signed-out':
+      return 'Sign in first';
+    case 'unreachable':
+    case 'unconfigured':
+      return 'Can’t check right now';
+    case 'off':
+    case 'loading':
+    case 'ready':
+      return '';
+  }
 }
 
 /** The account in one reading: the address it is signed in as, or why there is none. */

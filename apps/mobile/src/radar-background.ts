@@ -29,6 +29,7 @@ import * as TaskManager from 'expo-task-manager';
 import { SyncStreamConnectionMethod } from '@powersync/react-native';
 import { supabaseClient } from './auth/supabase';
 import { deviceTimeZone } from './device-time-zone';
+import { locks, readCachedEntitlements } from './entitlements';
 import { readEvents } from './event-storage';
 import { notifications } from './notifications';
 import { noticeStoredCalendar, type StoredCalendar } from './radar-notices';
@@ -69,6 +70,8 @@ export async function registerRadarTask(): Promise<void> {
 }
 
 async function scanInBackground(): Promise<void> {
+  // The radar is Personal (#717): on a plan without it the background stays as quiet as the board.
+  if (locks(await readCachedEntitlements(), 'conflict_radar')) return;
   const timeZone = deviceTimeZone();
   const [settings, permission, calendar] = await Promise.all([
     readSettings(),

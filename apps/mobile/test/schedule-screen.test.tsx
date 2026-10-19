@@ -12,6 +12,8 @@ import type { SolveRequest, ValidateResult } from '@kairos/contracts';
 import ScheduleScreen from '../app/(app)/schedule/index';
 import { encodeSlots } from '@kairos/ui';
 import { ScheduleRunProvider, useScheduleRun, type ScheduleRun } from '../src/schedule-run';
+import { EntitlementsProvider } from '../src/entitlements-store';
+import type { Entitlements } from '../src/entitlements';
 import { clipboardState } from './expo-clipboard';
 import { navigation, resetNavigation } from './expo-router';
 import { renderScreen } from './screen';
@@ -192,12 +194,15 @@ afterEach(() => {
   delete process.env.EXPO_PUBLIC_API_URL;
 });
 
-async function renderSchedule(signedIn = true) {
-  renderScreen(
+async function renderSchedule(signedIn = true, plan?: Entitlements) {
+  const tab = (
     <ScheduleRunProvider>
       <ScheduleScreen />
       <RunProbe />
-    </ScheduleRunProvider>,
+    </ScheduleRunProvider>
+  );
+  renderScreen(
+    plan === undefined ? tab : <EntitlementsProvider initial={plan}>{tab}</EntitlementsProvider>,
     390,
     undefined,
     undefined,
@@ -355,6 +360,42 @@ describe('the Schedule tab', { timeout: 15_000 }, () => {
       },
       solve: expect.any(Number),
     });
+  });
+
+  it('offers a plan in place of sending a roster past the plan’s limit (#717)', async () => {
+    process.env.EXPO_PUBLIC_PAYWALL = 'on';
+    try {
+      // Free's limit taken down to 2, so the small job's three people meet it.
+      await renderSchedule(true, {
+        tier: 'free',
+        source: null,
+        group_id: null,
+        renews_at: null,
+        ends_at: null,
+        limits: { connected_accounts: 2, active_jobs: 1, participants_per_job: 2 },
+        features: {
+          true_free_time: false,
+          conflict_radar: false,
+          custom_widgets: false,
+          groups: false,
+          published_feeds: false,
+          admin_console: false,
+          priority_queue: false,
+        },
+      });
+      buildSmallJob();
+      fireEvent.click(checkButton());
+      await screen.findByText(/^Feasible/);
+      fireEvent.click(screen.getByRole('button', { name: 'Make the schedule' }));
+
+      expect(await screen.findByText('More than 2 people')).toBeTruthy();
+      expect(server.submitted).toEqual([]);
+      fireEvent.click(screen.getByRole('button', { name: 'Not now' }));
+      // Nothing is undone: the job is still there to make once the plan allows it.
+      expect(await screen.findByRole('button', { name: 'Make the schedule' })).toBeTruthy();
+    } finally {
+      delete process.env.EXPO_PUBLIC_PAYWALL;
+    }
   });
 
   it('hands the job’s name to its result, for the published calendar (#688)', async () => {
