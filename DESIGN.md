@@ -1088,6 +1088,37 @@ draws the mark at 0.7 on a paper background, inside the 66dp safe circle, and it
 key K alone. The splash is the mark at 160 wide on paper, or on the black stock at night. The favicon
 is the light icon at 48. There's no grain: at 60px it reads as dirt. The source is `assets/icon.svg`.
 
+### The Today widget (#718)
+
+The home-screen widget answers "what am I doing next" (owner's `shape`, 2026-10-19). It's printed
+on the paper, Overprint by day and Black Stock by night, following the phone, with no grain.
+`src/widget-day.ts` works out every word; the widgets only draw (`src/widgets/`).
+
+- **Small** leads with one event. `NOW` or `NEXT` in 11/heavy caps, tracking 0.8, in `textMuted`.
+  Under it, a 3dp rod in the event's calendar ink beside its start, a 34 heavy figure in riso blue
+  (`inkFor`'s Blue), tracking −size/24. Then the title in key ink on two lines at most, and a
+  muted `then 16:30` when another event follows.
+- **Medium** sets today's date as a figure, 44 heavy in pink (today, as the Spot Colour Rule has
+  it), with the weekday in caps under it. A 2dp key rule stands between that column and the day.
+  The day is three rows, each a 16dp ink rod, the start at 15 heavy and a one-line title, both in
+  key ink. Riso blue holds AA only as large type (4.4:1 on paper), so no figure under 18 is blue.
+  `+2 more today` in caps closes the rows.
+- **All-day events** are one line on medium, `ALL DAY ·` in caps and the title as written
+  (`+1` for more). They're never "next", and small leaves them out.
+- **States.** Once today's events have ended: `Nothing else today`. With nothing at all today:
+  `Nothing on`. Either way, tomorrow's first event follows under `TOMORROW`, timed before
+  all-day. Before Kairos has laid a timeline down: `Open Kairos to see your day`.
+- **Taps.** An event opens that occurrence on the board (`kairos://widget?event=…&at=…`), and
+  anywhere else opens the board on today. Small opens what it leads with.
+- **Type.** Android prints Bricolage, copied into the app by the widget plugin. The iOS extension
+  can't load the app's fonts, so iOS sets the widget in San Francisco, heavy and tightly
+  tracked. It's the one place Kairos prints in the system face.
+- **Time.** iOS gets a timeline that changes at every start and end and at the next two
+  midnights. Android has no timeline: its widget is drawn again every 30 minutes, Android's
+  shortest period. Opening Kairos, or a change to the calendar, lays both down again.
+- Hidden calendars and overlays are left out, as the board leaves them out. Tasks aren't shown.
+  Custom widgets (Personal) are deferred to P8+ (#718).
+
 ## 8. Do's and Don'ts
 
 ### Do

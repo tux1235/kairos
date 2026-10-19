@@ -19,6 +19,7 @@ import { NoticeHost, NoticeProvider } from '../../src/notices';
 import { pageTitle } from '../../src/page-title';
 import { TabBar } from '../../src/tab-bar';
 import { TutorialProvider } from '../../src/tutorials';
+import { WidgetUpdates } from '../../src/widget-updates';
 
 /**
  * The navigation shell (P1, restyled P2). Two destinations is the smallest structure that is
@@ -87,6 +88,9 @@ import { TutorialProvider } from '../../src/tutorials';
  * offers at a limit, and Settings › Plans. It **gates nothing** either: until it answers nothing
  * is known, and nothing known locks nothing (ADR-034).
  *
+ * `WidgetUpdates` (#718) keeps the home-screen widgets on the calendar. It draws nothing and gates
+ * nothing: a widget a little behind is still today's.
+ *
  * The paper's grain is laid over the whole shell, above every tab and below every sheet.
  */
 export default function RootLayout() {
@@ -103,6 +107,7 @@ export default function RootLayout() {
                       <EntitlementsProvider>
                         <RemindersProvider>
                           <TutorialProvider>
+                            <WidgetUpdates />
                             <Shell />
                           </TutorialProvider>
                         </RemindersProvider>

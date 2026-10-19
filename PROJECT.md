@@ -69,7 +69,10 @@ ran on them** (2026-10-15; results on #507). **The next builds carry, unseen on 
 #694, #697, #699, #700, #701 and #702. Builds before #548 crash on `main`. Always confirm the
 current builds with `eas build:list` from `apps/mobile`. `ITSAppUsesNonExemptEncryption: false`
 skips TestFlight's compliance step. P6's native work (RevenueCat's SDK, widgets, the Live
-Activity, intents, the share extension) all needs new builds: batch them.
+Activity, intents, the share extension) all needs new builds: batch them. **#718's widgets are
+the first:** the next iOS build adds the `ExpoWidgetsTarget` extension
+(`app.kairos.client.ExpoWidgetsTarget`, App Group `group.app.kairos.client`). EAS may need an
+interactive `eas build` or `eas credentials` once to make its profile.
 
 ---
 
@@ -100,7 +103,8 @@ Activity, intents, the share extension) all needs new builds: batch them.
    (2026-10-17; the decisions are on #609, DESIGN.md › Tutorials). Calendar's "type a sentence"
    slide waits for #720.
 3. **#507's sightings on the next builds**: #693, #694, #697 and #699–#702, then close #507.
-   Batch them with P6's first native work (#718–#721, FR-11).
+   Batch them with P6's first native work: **#718's widgets are built** (2026-10-19; DESIGN.md ›
+   The Today widget), unseen on a phone. Then #719–#721 (FR-11).
    #594: its Google sign-in waits on the owner's redirect URL; its web sync is P8+.
 
 **Platform (Dev B)**
@@ -127,6 +131,8 @@ Activity, intents, the share extension) all needs new builds: batch them.
   has no `busy_status`); their settings are per device. Working hours too (#704, P8+).
 - **Tasks (ADR-022):** moving or shortening a whole series doesn't release the tasks on its
   occurrences. A linked task made offline is refused if its event was deleted meanwhile.
+- **The widgets (#718)** keep their last reading past the second midnight until Kairos opens, and
+  Android's drops an ended event within 30 minutes, not on time.
 - **#486's replies go to a whole series only.** iCloud replies and Google counter-proposals are
   written to `participant.reply_error`. COUNTER's accept/decline UI isn't built (#357).
 - Not built from #360: `schedule_job.group_id`, editing or removing a member or room, filling a

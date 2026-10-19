@@ -10,14 +10,18 @@
  */
 import { File } from 'expo-file-system';
 import type { PickedFile } from './ics-files';
+import { widgetPath } from './widget-day';
 
 const CALENDAR = '/settings/calendar';
 
-/** Where an incoming address goes: Import, Subscribe, or wherever it was going anyway. */
+/**
+ * Where an incoming address goes: Import, Subscribe, the board for a widget's tap (#718), or
+ * wherever it was going anyway.
+ */
 export function openedPath(path: string): string {
   if (/^webcal:\/\//i.test(path)) return `${CALENDAR}?subscribe=${encodeURIComponent(path)}`;
   if (/^(file|content):\/\//i.test(path)) return `${CALENDAR}?import=${encodeURIComponent(path)}`;
-  return path;
+  return widgetPath(path) ?? path;
 }
 
 /** The file's own name from its address. A content URI rarely carries one, so it gets a plain one. */
