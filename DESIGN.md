@@ -864,7 +864,9 @@ bare figures five across at 320dp: travel (`None 15 30 45 60`), buffer (`None 5 
 slop to the floor) so ticking never opens the task. The title is `heading`, two lines at most,
 faint and struck through when done. The detail line in `caption` 12.5/16 `textMuted` reads the
 due date, or the event and its start with a 9dp dot in the event's ink. An overdue task's line
-and square are `danger`. Hairline top, 48dp tall.
+and square are `danger`. Hairline top, 48dp tall. A task with notes (#762, owner through `shape`,
+2026-10-19) ends that line in the editor's `note` glyph, 13dp in `textMuted` after a `·`, or has the
+glyph alone on the line when there's nothing else to say, and `has notes` ends its spoken name.
 
 **The Tasks tab** (`apps/mobile/app/(app)/tasks.tsx`). The masthead "Tasks" with "N open" beside
 it. Groups in the order a person asks: **Overdue** (its head in `danger`, the word carrying it as
@@ -908,7 +910,10 @@ group` field on top, `None` closed off with the rod, then the groups as radios w
 empty (#591). A typed group is chosen by `Make`, by leaving the field, or by the sheet's Save, which
 makes a name still in the field: before, a Save pressed straight from it lost the name. A chosen
 new group is drawn as the last row, and it is made only when the task is saved. A name a group
-already has picks that group.
+already has picks that group. The last row is **Notes** (#762): the event editor's Notes tile as
+a Disclosure. It reads up to three lines of the note, or a muted `Add notes`, and opens the same
+`Notes` pop-up, one boxed multi-line field, focused and kept as typed. Line breaks are kept, so a
+shopping list stays a list, and a note of nothing but space is no note.
 
 ### Overlays (#470)
 

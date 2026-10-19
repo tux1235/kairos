@@ -21,6 +21,7 @@ import {
   taskDayKey,
   taskDueLabel,
   taskDueTime,
+  taskNotes,
 } from '../src/calendar/tasks';
 import type { GridTask } from '../src/calendar/tasks';
 import { buildAgenda } from '../src/calendar/agenda';
@@ -39,6 +40,17 @@ function task(overrides: Partial<GridTask> & { id: string }): GridTask {
 function zagrebMidnight(year: number, month: number, day: number, offsetHours: number): number {
   return Date.UTC(year, month - 1, day) - offsetHours * HOUR;
 }
+
+describe('a task’s notes (#762)', () => {
+  it('keeps them as typed, and nothing but space as none', () => {
+    expect(taskNotes('milk\neggs')).toBe('milk\neggs');
+    expect(taskNotes('  milk ')).toBe('  milk ');
+    expect(taskNotes(' \n ')).toBeUndefined();
+    expect(taskNotes('')).toBeUndefined();
+    expect(taskNotes(null)).toBeUndefined();
+    expect(taskNotes(undefined)).toBeUndefined();
+  });
+});
 
 describe('which day a task lands on', () => {
   it('reads a timed due in the home zone, not in UTC', () => {

@@ -21,7 +21,7 @@ export async function readSyncedTasks(
 ): Promise<StoredTask[]> {
   const rows = await db.getAll<TaskRow>(
     'SELECT id, title, due_utc, due_tz, due_all_day, event_id, occurrence_start_utc, ' +
-      'completed_at, group_id FROM task',
+      'completed_at, group_id, notes FROM task',
   );
   return rows.flatMap((row) => toStoredTask(row, homeZone) ?? []);
 }
