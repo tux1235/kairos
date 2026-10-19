@@ -127,10 +127,13 @@ school-200-students-60-exams.json` (NFR-4's own 60 events), then post the number
    (`solve job=… first_feasible_s=…`). Locally, pinned to 2 cores, first feasible took
    2.2–2.6 s and optimised 40.4 s. Tune `SEARCH_WORKERS` only if Railway misses. #603 and #511 were
    fixed by #639 and are closed.
-2. **#724, the priority queue**, after #711, agreed with Dev B (the queue is in `services/api`).
-3. **#549** still asks whether core's travel rule should carry a place across days. **#725 is
-   merged**: `parseEventText` has its golden file (`test/golden/nl-parser-cases.json`), which
-   #720 and #721 build on. FR-12's model-assisted fallback is filed as P8+ (#766).
+2. **#724, the priority queue: waiting on Dev B.** Dev C proposed (on #724) that the priority goes
+   in `claimNextQueued`'s order in `packages/db`: paid first, with a Free job promoted after about
+   2 minutes. That makes it Dev B's PR, and Dev C supplies the mixed-tier test.
+3. **Nothing else is filed for Dev C in P6.** #725 gave `parseEventText` its golden file
+   (`test/golden/nl-parser-cases.json`); add cases there when #720 or #721 needs a phrase read.
+   FR-12's model fallback is P8+ (#766). #549 is fixed: free time's travel starts each local
+   day afresh, while the radar's tight-travel check still crosses midnight.
 
 **Known limits, kept until they're acted on:**
 

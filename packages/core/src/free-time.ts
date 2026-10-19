@@ -11,7 +11,8 @@
  *
  * **Travel is a fixed buffer, not a route** (`travelBasis: 'fixed'`): `travelMinutes` before an
  * event whose place differs from the last event that had one. There is no geocoder yet, and the
- * first event of a day has no trip, because there is no home location. Places compare trimmed,
+ * first event of a day (in `timeZone`) has no trip, because there is no home location: the last
+ * place is forgotten at each local midnight (#549). Places compare trimmed,
  * case- and spacing-insensitive; an event with no place neither starts nor ends a trip.
  *
  * **Recovery** rests `restMinutes` after a continuous run of busy time at least
@@ -130,8 +131,16 @@ function place(event: LocatedEvent): string {
  * Each timed `busy` event whose place differs from the last such event's that had one, paired
  * with that earlier event: the trips travel time is reserved for (here and in #466's radar).
  * Ordered by start.
+ *
+ * With `timeZone`, only events starting on the same local day pair up, so a day's first event
+ * has no trip (#549): free time's rule. Without it, any two consecutive events do. The radar
+ * leaves it out, since 23:00 in one place and 00:15 in another is a tight trip all the same.
  */
-export function placeChanges<E extends LocatedEvent>(events: readonly E[]): Array<[E, E]> {
+export function placeChanges<E extends LocatedEvent>(
+  events: readonly E[],
+  timeZone?: string,
+): Array<[E, E]> {
+  const day = (event: E) => (timeZone === undefined ? 0 : localDayNumber(event.startMs, timeZone));
   const changes: Array<[E, E]> = [];
   let last: E | undefined;
   for (const event of events
@@ -139,7 +148,7 @@ export function placeChanges<E extends LocatedEvent>(events: readonly E[]): Arra
     .sort((a, b) => a.startMs - b.startMs)) {
     const here = place(event);
     if (!here) continue;
-    if (last && here !== place(last)) changes.push([last, event]);
+    if (last && here !== place(last) && day(last) === day(event)) changes.push([last, event]);
     last = event;
   }
   return changes;
@@ -176,7 +185,7 @@ export function computeTrueFreeTime(
       ? computeFreeIntervals(workingTime(hours, range, options.timeZone), range)
       : [];
 
-  const trips = placeChanges(timed).map(([, to]) => ({
+  const trips = placeChanges(timed, options.timeZone).map(([, to]) => ({
     startMs: to.startMs - travel,
     endMs: to.startMs,
   }));

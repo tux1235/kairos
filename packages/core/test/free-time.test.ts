@@ -197,6 +197,54 @@ describe('computeTrueFreeTime', () => {
       ]);
     });
 
+    // #549: there is no home location, so a day's first event has no trip, whatever the last
+    // place was the day before. Days are the person's own (`timeZone`), not UTC's.
+    describe("a day's first event (#549)", () => {
+      const zagreb: FreeTimeOptions = { timeZone: 'Europe/Zagreb', travelMinutes: 30 };
+      const trips = (events: LocatedEvent[], range: { rangeStart: number; rangeEnd: number }) =>
+        computeTrueFreeTime(events, range, zagreb).removed.filter((x) => x.reason === 'travel');
+
+      it('has no trip after an evening somewhere else', () => {
+        // Office 19:00–21:00 Monday, Gym 07:00 Tuesday (CEST, UTC+2).
+        const office = event('office', at(17), at(19), 'Office');
+        const gym = event('gym', at(29), at(30), 'Gym');
+        expect(trips([office, gym], { rangeStart: MON, rangeEnd: MON + 2 * DAY })).toEqual([]);
+      });
+
+      it('has no trip a week later either', () => {
+        const gym = event('gym', at(16), at(17), 'Gym');
+        const home = event('home', at(7 * 24 + 8), at(7 * 24 + 9), 'Home');
+        expect(trips([gym, home], { rangeStart: MON, rangeEnd: MON + 8 * DAY })).toEqual([]);
+      });
+
+      it("counts the day in the person's zone: 23:30 and 00:30 local are different days", () => {
+        // 21:30Z and 22:30Z on Monday: one UTC day, but Zagreb's midnight falls between them.
+        const late = event('late', at(21.5), at(21.75), 'Office');
+        const after = event('after', at(22.5), at(23), 'Gym');
+        expect(trips([late, after], { rangeStart: MON, rangeEnd: MON + 2 * DAY })).toEqual([]);
+      });
+
+      it('has no trip across the DST night, and trips again later that day', () => {
+        // Saturday 28 March 2026, 21:00 CET; Sunday 29 March, 09:00 and 11:00 CEST.
+        const saturday = event(
+          'sat',
+          Date.UTC(2026, 2, 28, 20),
+          Date.UTC(2026, 2, 28, 21),
+          'Office',
+        );
+        const morning = event('am', Date.UTC(2026, 2, 29, 7), Date.UTC(2026, 2, 29, 8), 'Gym');
+        const noon = event('noon', Date.UTC(2026, 2, 29, 9), Date.UTC(2026, 2, 29, 10), 'Office');
+        const range = { rangeStart: Date.UTC(2026, 2, 28), rangeEnd: Date.UTC(2026, 2, 30) };
+        expect(trips([saturday, morning, noon], range)).toEqual([
+          {
+            startMs: Date.UTC(2026, 2, 29, 8, 30),
+            endMs: Date.UTC(2026, 2, 29, 9),
+            reason: 'travel',
+          },
+        ]);
+      });
+    });
+
     it('takes the whole gap when the gap is shorter than the trip, never the meeting', () => {
       const { removed, free } = computeTrueFreeTime(
         [event('a', at(10), at(11), 'Ilica 1'), event('b', at(11.25), at(12), 'Vukovarska 58')],
