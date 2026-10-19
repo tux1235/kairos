@@ -20,7 +20,8 @@ purchase completes on iOS, Android and web, entitlements are honoured across dev
 accessibility audit passes. **P6 is filed** (2026-10-16): #711–#725, with #609 (onboarding).
 **#711 is merged** (ADR-034): `subscription` (`0027`, **not yet applied live**) and
 `GET /v1/me/entitlements`, read by the tier limits (#712), both stores (#713, #714), the paywall
-(#717) and the priority queue (#724).
+(#717) and the priority queue (#724). **#712's limits are built, switched off** (2026-10-19):
+nothing is refused unless the API has `KAIROS_PLAN_LIMITS=on`, which needs `0027` live first.
 **The owner's store setup starts now**, since agreements take days (#713): Apple's Paid Apps
 agreement with banking and tax, a Play merchant account, a RevenueCat project and a Stripe account.
 
@@ -99,7 +100,10 @@ login, a new profile for the extension). After that one run, iOS builds go non-i
    account, a roster past the limit, the radar and free time. **Nothing locks unless
    `EXPO_PUBLIC_PAYWALL=on`**, and an unknown plan locks nothing. **Left on #717:** buy, restore
    and manage, with #713 (RevenueCat, a build) and #714 (Stripe), both Dev B's. Then switch the
-   flag on, once `0027` is live and the numbers follow #712.
+   flag on, once `0027` is live, with the API's `KAIROS_PLAN_LIMITS=on` (#712). #712's refusals
+   are `403`s whose `code` is `plan_limit_<limit>`; a refused Google or Outlook connect redirects
+   with `?status=failed&code=plan_limit_connected_accounts`. Free's one-job offer can read
+   `plan_limit_active_jobs`.
 2. **The device pass, once builds can be made:** #722's 200% type checklist (the web pass is done,
    and there's no screen-reader pass under ADR-035), which also sees #732's faint past and #735's
    dot, and #609's tutorials at 200% type; then #722 and #609 close. **#609 is built**
@@ -113,8 +117,11 @@ login, a new profile for the extension). After that one run, iOS builds go non-i
 
 **Platform (Dev B)**
 
-1. **Apply `0027` live**, then deploy. Then **#712, the limits**, against `entitlements.ts`'s
-   `PLANS`, once the owner answers the open decision on groups and feeds below.
+1. **Apply `0027` live** (needs `DATABASE_URL`). **#712's limits are built, behind
+   `KAIROS_PLAN_LIMITS`**: Free's two accounts, one job solved at a time (`queued` or `running`;
+   drafts don't count, since a job can't be deleted) and ten people; Personal's 25. Close #712
+   once the flag is on and its manual check passes. **Groups and publishing aren't enforced**
+   until the owner answers the open decision below.
 2. **#713 RevenueCat and #714 Stripe**, once the owner's accounts exist: each writes
    `subscription` as the service role (ADR-034).
 3. **#715, the organisation console** (its pages are Dev A's) and **#716, the funnel** (§9.4:
@@ -173,7 +180,8 @@ school-200-students-60-exams.json` (NFR-4's own 60 events), then post the number
 ## Open decisions needing all three
 
 - **⚠️ Do Free and Personal lose groups and publishing?** §9.2 lists both under Organisation, and
-  `PLANS` follows it (ADR-034), but both are open to every user today. #712 waits on the owner.
+  `PLANS` follows it (ADR-034), but both are open to every user today. #712 enforces the
+  limits only; these two wait on the owner.
 - **⚠️ Enforce the frozen-surface rule or drop it.** Merges have skipped the all-three check
   (`0002`, #17, #63, #70, #446; `0026`'s was waived by the owner). Branch protection needs a paid
   GitHub plan; the other fix is recording every sign-off on the PR itself.
@@ -193,7 +201,9 @@ school-200-students-60-exams.json` (NFR-4's own 60 events), then post the number
 ## Contract changes since last phase boundary
 
 **P6:** `0027_subscription` and `GET /v1/me/entitlements` with its `Entitlements` schema;
-`User.tier` deprecated (#711, ADR-034; all three signed, relayed by Dev B). Additive. #712–#716
+`User.tier` deprecated (#711, ADR-034; all three signed, relayed by Dev B). Additive. #712's
+`PlanLimit` `403` and its three `plan_limit_*` codes on the job and connection writes (all three
+signed, relayed by Dev B). Additive. #713–#716
 and #723 may each touch the frozen surfaces (#723 didn't: its timings are a log line); all three sign each.
 
 P5's were pruned at its close and live in git: migrations `0015`–`0026` (tasks, feeds, links,
@@ -338,7 +348,7 @@ entry, or confirmation it's the identical root cause.
 - **The plans list's numbers are written twice (#717).** `packages/ui/src/plans/plans.ts`
   describes plans the caller isn't on, which the server doesn't send, so it repeats
   `services/api/src/entitlements.ts`'s `PLANS` in words. Change both together. Free's
-  one-active-job limit has no offer yet: it waits for #712 to say how the server refuses it.
+  one-active-job limit has no offer yet; #712 refuses it with `plan_limit_active_jobs`.
 
 - **#722's web pass left the 2.4.11 check open (2026-10-16).** The New button can sit over an event the board's own scroll brings into view. #733 keeps it off the masthead's stops only. (Its three screen-reader-only items were dropped with ADR-035.)
 
