@@ -32,8 +32,9 @@ Calendar, republished, moved by Google without duplicates, withdrawn to 404. **C
 #507 (the redesign, ADR-024; it closes once #693, #694, #697 and #699–#702 are seen on the next
 builds), #549 and #594.
 
-**P4 closed 2026-10-03** (ADR-020). **When the owner moves Railway to Hobby (8 vCPU), re-run
-#364's job four times** (`r442.mjs`; compare on #442). **P3 closed 2026-09-28** (ADR-016). **A
+**P4 closed 2026-10-03** (ADR-020). **Railway is on Hobby now, so #364's job is due its four
+re-runs** (Dev A): resubmit `094a79af…`'s spec from the signed-in web target, recount rank 1
+from `assignments` (`r442.mjs` is gone with its scratchpad) and compare on #442. **P3 closed 2026-09-28** (ADR-016). **A
 duplicate or lost event found in use comes ahead of phase work** in its stream (ADR-009 first).
 
 **Migrations.** Everything through **`0026` is applied live** (2026-10-12); **`0027` waits to be
@@ -54,8 +55,8 @@ app. Its `EXPO_PUBLIC_*` are read at build time, so a change needs a redeploy. T
 the `web` domain, `KAIROS_API_BASE_URL` and the Google and Microsoft redirect URIs the API
 domain. Settings live in the dashboard, not `railway.json` (`infra/README.md`). A variable edit
 waits for **Deploy**. **If a merge doesn't show up live, check the Deployments tab first**
-(automatic deploys have stuck). The laptop API and ngrok are retired. **The solver's container
-reports 8 CPUs** (`cgroup_cpus`, #723, 2026-10-19), not the trial's 2. Email is Resend on `justkairos.com` (ADR-030, verified); Android pushes go through
+(automatic deploys have stuck). The laptop API and ngrok are retired. **Railway is on the Hobby
+plan** (the owner, 2026-10-19): the solver's container reports 8 CPUs (`cgroup_cpus`, #723). Email is Resend on `justkairos.com` (ADR-030, verified); Android pushes go through
 Firebase `kairos-a7107`; **iOS pushes need EAS's APNs key** (`eas credentials`).
 
 **Google OAuth stays in Testing** (publishing needs a privacy policy and terms; #620 is P7's):
