@@ -73,6 +73,20 @@ def test_school_fixture_halls_seat_every_subject() -> None:
     assert largest_subject <= largest_hall
 
 
+def test_nfr4_school_is_nfr4s_size_and_sound() -> None:
+    # NFR-4: "a schedule of 60 events / 200 participants" (#723). The D-1 school, more subjects.
+    request = load_benchmark_fixture("school-200-students-60-exams.json")
+    assert schema_errors(request) == []
+    assert len(request["sessions"]) == 60
+    assert len(request["participants"]) == 200
+    assert all(p.get("max_per_day") == 1 for p in request["participants"])
+    assert _span_days(request["horizon"]) == 14
+    assert_referentially_sound(request)
+    largest_hall = max(r["capacity"] for r in request["resources"])
+    assert max(len(s["participants"]) for s in request["sessions"]) <= largest_hall
+    assert len({len(s["participants"]) for s in request["sessions"]}) > 1
+
+
 def test_club_fixture_is_schema_valid() -> None:
     assert schema_errors(load_benchmark_fixture("club-6-coaches.json")) == []
 

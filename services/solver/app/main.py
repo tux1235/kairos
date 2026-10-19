@@ -10,6 +10,8 @@ execution are Dev B's P4 work; this shape exists now so the API can be written a
 
 from __future__ import annotations
 
+import logging
+
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
@@ -18,6 +20,12 @@ from .solve import solve
 from .validate import validate
 
 app = FastAPI(title="Kairos solver", version=SERVICE_VERSION)
+
+# Each job's timings (#723) go to stdout, where the host keeps logs. Uvicorn configures only its
+# own loggers, so without this the line would be dropped.
+_solve_log = logging.getLogger("kairos.solver")
+_solve_log.setLevel(logging.INFO)
+_solve_log.addHandler(logging.StreamHandler())
 
 _jobs: dict[str, dict] = {}
 
