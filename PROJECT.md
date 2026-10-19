@@ -53,8 +53,8 @@ app. Its `EXPO_PUBLIC_*` are read at build time, so a change needs a redeploy. T
 the `web` domain, `KAIROS_API_BASE_URL` and the Google and Microsoft redirect URIs the API
 domain. Settings live in the dashboard, not `railway.json` (`infra/README.md`). A variable edit
 waits for **Deploy**. **If a merge doesn't show up live, check the Deployments tab first**
-(automatic deploys have stuck). The laptop API and ngrok are retired. **Trial plan: 2 vCPU per
-service.** Email is Resend on `justkairos.com` (ADR-030, verified); Android pushes go through
+(automatic deploys have stuck). The laptop API and ngrok are retired. **The solver's container
+reports 8 CPUs** (`cgroup_cpus`, #723, 2026-10-19), not the trial's 2. Email is Resend on `justkairos.com` (ADR-030, verified); Android pushes go through
 Firebase `kairos-a7107`; **iOS pushes need EAS's APNs key** (`eas credentials`).
 
 **Google OAuth stays in Testing** (publishing needs a privacy policy and terms; #620 is P7's):
@@ -122,13 +122,10 @@ login, a new profile for the extension). After that one run, iOS builds go non-i
 
 **Scheduling (Dev C)**
 
-1. **#723: only the Railway runs are left** (Dev A, or whoever has `railway ssh`). In the solver
-   service, run `python benchmarks/measure.py --runs 4` and the same with `--fixture
-school-200-students-60-exams.json` (NFR-4's own 60 events), then post the numbers on #723.
-   Repeat once Railway moves to Hobby. Every job now logs its first-feasible time
-   (`solve job=… first_feasible_s=…`). Locally, pinned to 2 cores, first feasible took
-   2.2–2.6 s and optimised 40.4 s. Tune `SEARCH_WORKERS` only if Railway misses. #603 and #511 were
-   fixed by #639 and are closed.
+1. **#723: the Railway runs are done; review and close it** (2026-10-19, numbers on #723). Both
+   schools, 25 and 60 sessions: first feasible 1.0 s at most, optimised 40.3 s, on a container
+   that reports 8 CPUs. NFR-4 holds with margin, so `SEARCH_WORKERS` stays. Every job logs its
+   first-feasible time (`solve job=… first_feasible_s=…`). #603 and #511 were fixed by #639.
 2. **#724, the priority queue: waiting on Dev B.** Dev C proposed (on #724) that the priority goes
    in `claimNextQueued`'s order in `packages/db`: paid first, with a Free job promoted after about
    2 minutes. That makes it Dev B's PR, and Dev C supplies the mixed-tier test.
