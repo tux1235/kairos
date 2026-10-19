@@ -82,7 +82,7 @@ interactive `eas build` or `eas credentials` once to make its profile.
 | ---------- | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Client     | A   | **P2–P5 done.** P5: tasks and task groups (FR-14), the link page (D-2, #468), the Schedule tab's five steps with answers, optional people and preferred times (#469, #489, #383), publishing and the Published list (#365, #542), overlays (#470, #655), free time and the radar with background notifications (#471, #548), replies (#583), group emails (#580), pushes (#581), and the Overprint / Black Stock redesign (#507, ADR-024; `DESIGN.md`). Every look went through Impeccable. |
 | Platform   | B   | **P2–P5 done.** P5: tasks (`0015`, `0020`), feeds (#456), links and shared free/busy (#457, #458), draft jobs (#469), avoid-times (#571), invitation email (#459), telling subscribers (#460), replies (#486), overlays (`0026`). All live.                                                                                                                                                                                                                                                 |
-| Scheduling | C   | **P2–P5 done.** P5: availability aggregation (#462), true free time (#464), task suggestions (#465), the radar's detectors and diff (#466), `max_attendance` on contract `1.3.0` (#463). Solver `0.7.0`; its wall-clock tests run in CI's weekly `benchmark` job (#639).                                                                                                                                                                                                                    |
+| Scheduling | C   | **P2–P5 done.** P5: availability aggregation (#462), true free time (#464), task suggestions (#465), the radar's detectors and diff (#466), `max_attendance` on contract `1.3.0` (#463). Solver `0.7.0`; its wall-clock tests run in CI's weekly `benchmark` job (#639). P6: the sentence parser's 227-phrase golden file (#725).                                                                                                                                                           |
 
 ---
 
@@ -105,6 +105,8 @@ interactive `eas build` or `eas credentials` once to make its profile.
 3. **#507's sightings on the next builds**: #693, #694, #697 and #699–#702, then close #507.
    Batch them with P6's first native work: **#718's widgets are built** (2026-10-19; DESIGN.md ›
    The Today widget), unseen on a phone. Then #719–#721 (FR-11).
+   **#765, no build:** hand the editor's sentence parser the locale's week start, clock and date
+   order. Until then a 24-hour device's "friday 9:30" isn't read (#725 never guesses a half-day).
    #594: its Google sign-in waits on the owner's redirect URL; its web sync is P8+.
 
 **Platform (Dev B)**
@@ -118,11 +120,12 @@ interactive `eas build` or `eas credentials` once to make its profile.
 
 **Scheduling (Dev C)**
 
-1. **#725, the NL parser's golden file** (core, test first). #720 and #721 build on it.
-2. **#723, NFR-4 on Railway**, with #603 and #511 (the flaky timing tests) and the first feasible
+1. **#723, NFR-4 on Railway**, with #603 and #511 (the flaky timing tests) and the first feasible
    answer's own time.
-3. **#724, the priority queue**, after #711, agreed with Dev B (the queue is in `services/api`).
-   **#549** still asks whether core's travel rule should carry a place across days.
+2. **#724, the priority queue**, after #711, agreed with Dev B (the queue is in `services/api`).
+3. **#549** still asks whether core's travel rule should carry a place across days. **#725 is
+   merged**: `parseEventText` has its golden file (`test/golden/nl-parser-cases.json`), which
+   #720 and #721 build on. FR-12's model-assisted fallback is filed as P8+ (#766).
 
 **Known limits, kept until they're acted on:**
 

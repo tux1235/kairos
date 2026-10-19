@@ -1,0 +1,1109 @@
+{
+  "$comment": [
+    "Golden file for parseEventText (FR-12, #725): real phrases and the draft each must produce.",
+    "'now' is the device's wall clock in 'tz' (both default from 'defaults'); 'options' are the",
+    "locale's first day of the week and clock (NFR-7) and, when it writes numeric dates, their order.",
+    "'start'/'end' are wall-clock times in 'tz'. Cases at a DST change give 'start_utc'/'end_utc'",
+    "instead, since the wall clock there can't name the instant. An 'unparsed' case must come back",
+    "as exactly { title: input }: what can't be read stays in the title, and a wrong time is worse",
+    "than no time."
+  ],
+  "defaults": {
+    "tz": "Europe/Zagreb",
+    "now": "2026-01-05T09:00",
+    "options": { "weekStartsOn": 1, "hourCycle": 12 }
+  },
+  "cases": [
+    {
+      "id": "fr12-spec-example",
+      "input": "coffee with Ana thursday 3pm at Kaffeine for 45m",
+      "expect": {
+        "title": "coffee with Ana",
+        "start": "2026-01-08T15:00",
+        "end": "2026-01-08T15:45",
+        "location": "Kaffeine"
+      }
+    },
+    {
+      "id": "today",
+      "input": "call mom today 6pm",
+      "expect": { "title": "call mom", "start": "2026-01-05T18:00" }
+    },
+    {
+      "id": "tomorrow",
+      "input": "gym tomorrow 7am",
+      "expect": { "title": "gym", "start": "2026-01-06T07:00" }
+    },
+    {
+      "id": "tomorrow-capitalised",
+      "input": "Gym Tomorrow 7AM",
+      "expect": { "title": "Gym", "start": "2026-01-06T07:00" }
+    },
+    {
+      "id": "tomorrow-at-minutes",
+      "input": "dentist tomorrow at 8:30am",
+      "expect": { "title": "dentist", "start": "2026-01-06T08:30" }
+    },
+    {
+      "id": "today-at-minutes",
+      "input": "standup today at 9:15am",
+      "expect": { "title": "standup", "start": "2026-01-05T09:15" }
+    },
+    {
+      "id": "tonight",
+      "input": "dinner tonight 8pm",
+      "expect": { "title": "dinner", "start": "2026-01-05T20:00" }
+    },
+    {
+      "id": "tonight-with-place",
+      "input": "drinks tonight at 9:30pm at The Bar",
+      "expect": { "title": "drinks", "start": "2026-01-05T21:30", "location": "The Bar" }
+    },
+    { "id": "tonight-in-the-morning", "input": "tonight 9am breakfast", "unparsed": true },
+    {
+      "id": "the-day-after-tomorrow",
+      "input": "review the day after tomorrow 2pm",
+      "expect": { "title": "review", "start": "2026-01-07T14:00" }
+    },
+    {
+      "id": "day-after-tomorrow-leading",
+      "input": "day after tomorrow 10am haircut",
+      "expect": { "title": "haircut", "start": "2026-01-07T10:00" }
+    },
+    {
+      "id": "in-n-days",
+      "input": "in 3 days 4pm check-in",
+      "expect": { "title": "check-in", "start": "2026-01-08T16:00" }
+    },
+    {
+      "id": "in-a-week",
+      "input": "follow up in a week 11am",
+      "expect": { "title": "follow up", "start": "2026-01-12T11:00" }
+    },
+    {
+      "id": "in-n-weeks",
+      "input": "retro in 2 weeks 3pm",
+      "expect": { "title": "retro", "start": "2026-01-19T15:00" }
+    },
+    {
+      "id": "in-one-day",
+      "input": "coffee in 1 day 10am",
+      "expect": { "title": "coffee", "start": "2026-01-06T10:00" }
+    },
+    {
+      "id": "possessive-today-is-not-a-date",
+      "input": "Review today's numbers friday 3pm",
+      "expect": { "title": "Review today's numbers", "start": "2026-01-09T15:00" }
+    },
+    {
+      "id": "this-morning",
+      "input": "report this morning 11am",
+      "expect": { "title": "report", "start": "2026-01-05T11:00" }
+    },
+    {
+      "id": "this-afternoon",
+      "input": "call this afternoon 3pm",
+      "expect": { "title": "call", "start": "2026-01-05T15:00" }
+    },
+    {
+      "id": "tomorrow-morning",
+      "input": "standup tomorrow morning 9am",
+      "expect": { "title": "standup", "start": "2026-01-06T09:00" }
+    },
+    { "id": "tomorrow-morning-at-3pm", "input": "standup tomorrow morning 3pm", "unparsed": true },
+    {
+      "id": "weekday-evening",
+      "input": "drinks friday evening 7pm",
+      "expect": { "title": "drinks", "start": "2026-01-09T19:00" }
+    },
+    {
+      "id": "weekday-night",
+      "input": "movie saturday night 9pm",
+      "expect": { "title": "movie", "start": "2026-01-10T21:00" }
+    },
+
+    {
+      "id": "weekday-is-today",
+      "input": "standup monday 9am",
+      "expect": { "title": "standup", "start": "2026-01-05T09:00" }
+    },
+    {
+      "id": "next-weekday-on-that-day",
+      "input": "standup next monday 9am",
+      "expect": { "title": "standup", "start": "2026-01-12T09:00" }
+    },
+    {
+      "id": "tuesday-noon",
+      "input": "lunch tuesday noon",
+      "expect": { "title": "lunch", "start": "2026-01-06T12:00" }
+    },
+    {
+      "id": "wednesday-half-past-noon",
+      "input": "lunch wednesday 12:30pm",
+      "expect": { "title": "lunch", "start": "2026-01-07T12:30" }
+    },
+    {
+      "id": "thursday",
+      "input": "sync thursday 10am",
+      "expect": { "title": "sync", "start": "2026-01-08T10:00" }
+    },
+    {
+      "id": "friday",
+      "input": "drinks friday 6pm",
+      "expect": { "title": "drinks", "start": "2026-01-09T18:00" }
+    },
+    {
+      "id": "saturday",
+      "input": "hike saturday 8am",
+      "expect": { "title": "hike", "start": "2026-01-10T08:00" }
+    },
+    {
+      "id": "sunday",
+      "input": "brunch sunday 11am",
+      "expect": { "title": "brunch", "start": "2026-01-11T11:00" }
+    },
+    {
+      "id": "abbrev-mon",
+      "input": "call mon 4pm",
+      "expect": { "title": "call", "start": "2026-01-05T16:00" }
+    },
+    {
+      "id": "abbrev-tue",
+      "input": "call tue 4pm",
+      "expect": { "title": "call", "start": "2026-01-06T16:00" }
+    },
+    {
+      "id": "abbrev-tues",
+      "input": "call tues 4pm",
+      "expect": { "title": "call", "start": "2026-01-06T16:00" }
+    },
+    {
+      "id": "abbrev-wed",
+      "input": "call wed 4pm",
+      "expect": { "title": "call", "start": "2026-01-07T16:00" }
+    },
+    {
+      "id": "abbrev-thu",
+      "input": "call thu 4pm",
+      "expect": { "title": "call", "start": "2026-01-08T16:00" }
+    },
+    {
+      "id": "abbrev-thur",
+      "input": "call thur 4pm",
+      "expect": { "title": "call", "start": "2026-01-08T16:00" }
+    },
+    {
+      "id": "abbrev-thurs",
+      "input": "call thurs 4pm",
+      "expect": { "title": "call", "start": "2026-01-08T16:00" }
+    },
+    {
+      "id": "abbrev-fri",
+      "input": "call fri 4pm",
+      "expect": { "title": "call", "start": "2026-01-09T16:00" }
+    },
+    {
+      "id": "abbrev-sat",
+      "input": "call sat 4pm",
+      "expect": { "title": "call", "start": "2026-01-10T16:00" }
+    },
+    {
+      "id": "abbrev-sun",
+      "input": "call sun 4pm",
+      "expect": { "title": "call", "start": "2026-01-11T16:00" }
+    },
+    {
+      "id": "abbrev-with-dot",
+      "input": "lunch Fri. 1pm",
+      "expect": { "title": "lunch", "start": "2026-01-09T13:00" }
+    },
+    {
+      "id": "abbrev-inside-a-word-is-not-a-day",
+      "input": "wedding planning sunday 2pm",
+      "expect": { "title": "wedding planning", "start": "2026-01-11T14:00" }
+    },
+    {
+      "id": "one-on-one-is-not-a-time",
+      "input": "1:1 on friday at 2pm",
+      "expect": { "title": "1:1", "start": "2026-01-09T14:00" }
+    },
+    {
+      "id": "next-friday-is-next-weeks",
+      "input": "planning next friday 10am",
+      "expect": { "title": "planning", "start": "2026-01-16T10:00" }
+    },
+    {
+      "id": "this-friday",
+      "input": "planning this friday 10am",
+      "expect": { "title": "planning", "start": "2026-01-09T10:00" }
+    },
+    {
+      "id": "friday-next-week",
+      "input": "planning friday next week 10am",
+      "expect": { "title": "planning", "start": "2026-01-16T10:00" }
+    },
+    {
+      "id": "this-monday-is-today",
+      "input": "planning this monday 10am",
+      "expect": { "title": "planning", "start": "2026-01-05T10:00" }
+    },
+    { "id": "last-weekday", "input": "standup last monday 9am", "unparsed": true },
+    { "id": "every-weekday-is-a-series", "input": "every monday 9am standup", "unparsed": true },
+    { "id": "each-weekday-is-a-series", "input": "yoga each wednesday 7pm", "unparsed": true },
+    {
+      "id": "on-weekday-at-time",
+      "input": "Coffee on Thursday at 3pm",
+      "expect": { "title": "Coffee", "start": "2026-01-08T15:00" }
+    },
+    {
+      "id": "on-sunday-at-noon",
+      "input": "Meet on sunday at noon",
+      "expect": { "title": "Meet", "start": "2026-01-11T12:00" }
+    },
+
+    {
+      "id": "week-start-monday-next-monday-from-sunday",
+      "now": "2026-01-11T10:00",
+      "input": "review next monday 9am",
+      "expect": { "title": "review", "start": "2026-01-12T09:00" }
+    },
+    {
+      "id": "week-start-sunday-next-monday-from-sunday",
+      "now": "2026-01-11T10:00",
+      "options": { "weekStartsOn": 0 },
+      "input": "review next monday 9am",
+      "expect": { "title": "review", "start": "2026-01-19T09:00" }
+    },
+    {
+      "id": "week-start-sunday-bare-monday-from-sunday",
+      "now": "2026-01-11T10:00",
+      "options": { "weekStartsOn": 0 },
+      "input": "review monday 9am",
+      "expect": { "title": "review", "start": "2026-01-12T09:00" }
+    },
+    {
+      "id": "week-start-monday-next-sunday-from-sunday",
+      "now": "2026-01-11T10:00",
+      "input": "brunch next sunday 11am",
+      "expect": { "title": "brunch", "start": "2026-01-18T11:00" }
+    },
+    {
+      "id": "week-start-sunday-next-sunday-from-sunday",
+      "now": "2026-01-11T10:00",
+      "options": { "weekStartsOn": 0 },
+      "input": "brunch next sunday 11am",
+      "expect": { "title": "brunch", "start": "2026-01-18T11:00" }
+    },
+    {
+      "id": "week-start-sunday-next-saturday-from-saturday",
+      "now": "2026-01-10T10:00",
+      "options": { "weekStartsOn": 0 },
+      "input": "party next saturday 8pm",
+      "expect": { "title": "party", "start": "2026-01-17T20:00" }
+    },
+    {
+      "id": "week-start-saturday-next-friday-from-saturday",
+      "now": "2026-01-10T10:00",
+      "options": { "weekStartsOn": 6 },
+      "input": "prayer next friday 1pm",
+      "expect": { "title": "prayer", "start": "2026-01-23T13:00" }
+    },
+    {
+      "id": "week-start-monday-next-friday-from-saturday",
+      "now": "2026-01-10T10:00",
+      "input": "prayer next friday 1pm",
+      "expect": { "title": "prayer", "start": "2026-01-16T13:00" }
+    },
+    {
+      "id": "bare-weekday-on-that-day",
+      "now": "2026-01-09T10:00",
+      "input": "drinks friday 6pm",
+      "expect": { "title": "drinks", "start": "2026-01-09T18:00" }
+    },
+    {
+      "id": "next-weekday-on-that-day-friday",
+      "now": "2026-01-09T10:00",
+      "input": "drinks next friday 6pm",
+      "expect": { "title": "drinks", "start": "2026-01-16T18:00" }
+    },
+    {
+      "id": "next-monday-midweek",
+      "now": "2026-01-07T10:00",
+      "input": "sync next monday 9am",
+      "expect": { "title": "sync", "start": "2026-01-12T09:00" }
+    },
+
+    {
+      "id": "space-before-pm",
+      "input": "meet thursday 3 pm",
+      "expect": { "title": "meet", "start": "2026-01-08T15:00" }
+    },
+    {
+      "id": "space-before-pm-with-minutes",
+      "input": "meet thursday 3:45 pm",
+      "expect": { "title": "meet", "start": "2026-01-08T15:45" }
+    },
+    {
+      "id": "upper-pm",
+      "input": "meet thursday 3PM",
+      "expect": { "title": "meet", "start": "2026-01-08T15:00" }
+    },
+    {
+      "id": "dotted-pm",
+      "input": "meet thursday 3p.m.",
+      "expect": { "title": "meet", "start": "2026-01-08T15:00" }
+    },
+    {
+      "id": "dotted-am-spaced",
+      "input": "meet thursday 9 a.m.",
+      "expect": { "title": "meet", "start": "2026-01-08T09:00" }
+    },
+    {
+      "id": "twelve-am-is-midnight-starting-the-day",
+      "input": "meet thursday 12am",
+      "expect": { "title": "meet", "start": "2026-01-08T00:00" }
+    },
+    {
+      "id": "twelve-pm-is-noon",
+      "input": "meet thursday 12pm",
+      "expect": { "title": "meet", "start": "2026-01-08T12:00" }
+    },
+    {
+      "id": "twelve-thirty-am",
+      "input": "meet thursday 12:30am",
+      "expect": { "title": "meet", "start": "2026-01-08T00:30" }
+    },
+    {
+      "id": "noon",
+      "input": "meet thursday noon",
+      "expect": { "title": "meet", "start": "2026-01-08T12:00" }
+    },
+    {
+      "id": "twelve-noon",
+      "input": "meet thursday 12 noon",
+      "expect": { "title": "meet", "start": "2026-01-08T12:00" }
+    },
+    { "id": "midnight-alone-is-ambiguous", "input": "release thursday midnight", "unparsed": true },
+    {
+      "id": "zero-padded-12-hour",
+      "input": "meet thursday 09:30am",
+      "expect": { "title": "meet", "start": "2026-01-08T09:30" }
+    },
+    { "id": "thirteen-pm", "input": "meet thursday 13pm", "unparsed": true },
+    { "id": "sixty-minutes", "input": "meet thursday 3:60pm", "unparsed": true },
+    {
+      "id": "shouted-place",
+      "input": "Standup THURSDAY 9AM AT The Office",
+      "expect": { "title": "Standup", "start": "2026-01-08T09:00", "location": "The Office" }
+    },
+    {
+      "id": "at-sign-before-time",
+      "input": "meet thursday @ 3pm",
+      "expect": { "title": "meet", "start": "2026-01-08T15:00" }
+    },
+    {
+      "id": "at-time-then-at-place",
+      "input": "meet thursday at 3pm at the office",
+      "expect": { "title": "meet", "start": "2026-01-08T15:00", "location": "the office" }
+    },
+
+    {
+      "id": "24h",
+      "input": "review friday 15:30",
+      "expect": { "title": "review", "start": "2026-01-09T15:30" }
+    },
+    {
+      "id": "24h-zero-padded-morning-on-a-12h-clock",
+      "input": "review friday 09:30",
+      "expect": { "title": "review", "start": "2026-01-09T09:30" }
+    },
+    { "id": "h-mm-on-a-12h-clock-is-ambiguous", "input": "review friday 9:30", "unparsed": true },
+    {
+      "id": "h-mm-on-a-24h-clock",
+      "options": { "hourCycle": 24 },
+      "input": "review friday 9:30",
+      "expect": { "title": "review", "start": "2026-01-09T09:30" }
+    },
+    {
+      "id": "hour-zero-is-unambiguous",
+      "input": "review friday 0:15",
+      "expect": { "title": "review", "start": "2026-01-09T00:15" }
+    },
+    {
+      "id": "last-minute-of-the-day",
+      "input": "review friday 23:59",
+      "expect": { "title": "review", "start": "2026-01-09T23:59" }
+    },
+    { "id": "twenty-four-hundred", "input": "review friday 24:00", "unparsed": true },
+    { "id": "twelve-thirty-on-a-12h-clock", "input": "review friday 12:30", "unparsed": true },
+    {
+      "id": "twelve-thirty-on-a-24h-clock",
+      "options": { "hourCycle": 24 },
+      "input": "review friday 12:30",
+      "expect": { "title": "review", "start": "2026-01-09T12:30" }
+    },
+    {
+      "id": "pm-on-a-24h-clock",
+      "options": { "hourCycle": 24 },
+      "input": "review friday 3:30pm",
+      "expect": { "title": "review", "start": "2026-01-09T15:30" }
+    },
+    { "id": "dotted-24h-is-not-read", "input": "review friday 15.30", "unparsed": true },
+    { "id": "four-digit-time-is-not-read", "input": "review friday 1530", "unparsed": true },
+
+    {
+      "id": "month-day",
+      "input": "dentist march 5 10am",
+      "expect": { "title": "dentist", "start": "2026-03-05T10:00" }
+    },
+    {
+      "id": "month-ordinal",
+      "input": "dentist March 5th 10am",
+      "expect": { "title": "dentist", "start": "2026-03-05T10:00" }
+    },
+    {
+      "id": "day-month",
+      "input": "dentist 5 March 10am",
+      "expect": { "title": "dentist", "start": "2026-03-05T10:00" }
+    },
+    {
+      "id": "ordinal-of-month",
+      "input": "dentist 5th of March 10am",
+      "expect": { "title": "dentist", "start": "2026-03-05T10:00" }
+    },
+    {
+      "id": "the-ordinal-of-month",
+      "input": "dentist on the 5th of March at 10am",
+      "expect": { "title": "dentist", "start": "2026-03-05T10:00" }
+    },
+    {
+      "id": "short-month",
+      "input": "dentist Mar 5 10am",
+      "expect": { "title": "dentist", "start": "2026-03-05T10:00" }
+    },
+    {
+      "id": "short-month-dotted",
+      "input": "dentist mar. 5 10am",
+      "expect": { "title": "dentist", "start": "2026-03-05T10:00" }
+    },
+    {
+      "id": "on-month-day-at",
+      "input": "dentist on March 5 at 10am",
+      "expect": { "title": "dentist", "start": "2026-03-05T10:00" }
+    },
+    {
+      "id": "month-day-comma-year",
+      "input": "dentist march 5, 2027 10am",
+      "expect": { "title": "dentist", "start": "2027-03-05T10:00" }
+    },
+    {
+      "id": "month-day-year",
+      "input": "dentist march 5 2027 10am",
+      "expect": { "title": "dentist", "start": "2027-03-05T10:00" }
+    },
+    {
+      "id": "day-month-year",
+      "input": "dentist 5 march 2027 10am",
+      "expect": { "title": "dentist", "start": "2027-03-05T10:00" }
+    },
+    {
+      "id": "month-day-is-today",
+      "input": "concert jan 5 8pm",
+      "expect": { "title": "concert", "start": "2026-01-05T20:00" }
+    },
+    {
+      "id": "month-day-passed-is-next-year",
+      "input": "concert jan 4 8pm",
+      "expect": { "title": "concert", "start": "2027-01-04T20:00" }
+    },
+    {
+      "id": "new-years-eve",
+      "input": "party december 31 10pm",
+      "expect": { "title": "party", "start": "2026-12-31T22:00" }
+    },
+    {
+      "id": "short-month-ordinal-at",
+      "input": "party Dec 31st at 10pm",
+      "expect": { "title": "party", "start": "2026-12-31T22:00" }
+    },
+    { "id": "leap-day-without-a-leap-year-ahead", "input": "trip feb 29 9am", "unparsed": true },
+    {
+      "id": "leap-day-with-its-year",
+      "input": "trip feb 29 2028 9am",
+      "expect": { "title": "trip", "start": "2028-02-29T09:00" }
+    },
+    { "id": "february-thirtieth", "input": "trip feb 30 9am", "unparsed": true },
+    { "id": "april-thirty-first", "input": "trip april 31 9am", "unparsed": true },
+    {
+      "id": "sept",
+      "input": "Sept 15 2pm kickoff",
+      "expect": { "title": "kickoff", "start": "2026-09-15T14:00" }
+    },
+    {
+      "id": "sep",
+      "input": "kickoff sep 15 2pm",
+      "expect": { "title": "kickoff", "start": "2026-09-15T14:00" }
+    },
+    {
+      "id": "summer-date",
+      "input": "standup june 1 9am",
+      "expect": { "title": "standup", "start": "2026-06-01T09:00" }
+    },
+    {
+      "id": "may-the-month",
+      "input": "may 5 3pm lunch",
+      "expect": { "title": "lunch", "start": "2026-05-05T15:00" }
+    },
+    {
+      "id": "may-the-verb",
+      "input": "We may meet friday 3pm",
+      "expect": { "title": "We may meet", "start": "2026-01-09T15:00" }
+    },
+    {
+      "id": "month-day-at-time-at-place",
+      "input": "August 3 at 5pm BBQ at the park",
+      "expect": { "title": "BBQ", "start": "2026-08-03T17:00", "location": "the park" }
+    },
+    {
+      "id": "month-ordinal-leading",
+      "input": "july 4th 7pm fireworks",
+      "expect": { "title": "fireworks", "start": "2026-07-04T19:00" }
+    },
+
+    {
+      "id": "iso-date",
+      "input": "board meeting 2026-03-12 14:00",
+      "expect": { "title": "board meeting", "start": "2026-03-12T14:00" }
+    },
+    { "id": "iso-date-invalid", "input": "board meeting 2026-02-30 14:00", "unparsed": true },
+    {
+      "id": "numeric-day-first",
+      "options": { "dateOrder": "dmy" },
+      "input": "pay rent 3/2 9am",
+      "expect": { "title": "pay rent", "start": "2026-02-03T09:00" }
+    },
+    {
+      "id": "numeric-month-first",
+      "options": { "dateOrder": "mdy" },
+      "input": "pay rent 3/2 9am",
+      "expect": { "title": "pay rent", "start": "2026-03-02T09:00" }
+    },
+    { "id": "numeric-without-a-locale-order", "input": "pay rent 3/2 9am", "unparsed": true },
+    {
+      "id": "numeric-day-first-with-year",
+      "options": { "dateOrder": "dmy" },
+      "input": "exam 15/6/2026 8am",
+      "expect": { "title": "exam", "start": "2026-06-15T08:00" }
+    },
+    {
+      "id": "numeric-month-first-with-year",
+      "options": { "dateOrder": "mdy" },
+      "input": "exam 6/15/2026 8am",
+      "expect": { "title": "exam", "start": "2026-06-15T08:00" }
+    },
+    {
+      "id": "numeric-month-first-month-fifteen",
+      "options": { "dateOrder": "mdy" },
+      "input": "exam 15/6/2026 8am",
+      "unparsed": true
+    },
+    {
+      "id": "numeric-two-digit-year",
+      "options": { "dateOrder": "dmy" },
+      "input": "exam 15/6/27 8am",
+      "expect": { "title": "exam", "start": "2027-06-15T08:00" }
+    },
+    {
+      "id": "numeric-new-years-eve",
+      "options": { "dateOrder": "dmy" },
+      "input": "party 31/12 9pm",
+      "expect": { "title": "party", "start": "2026-12-31T21:00" }
+    },
+    {
+      "id": "numeric-passed-is-next-year",
+      "options": { "dateOrder": "dmy" },
+      "input": "trip 4/1 9am",
+      "expect": { "title": "trip", "start": "2027-01-04T09:00" }
+    },
+    {
+      "id": "numeric-and-a-weekday",
+      "options": { "dateOrder": "dmy" },
+      "input": "24/7 support review friday 3pm",
+      "unparsed": true
+    },
+    {
+      "id": "the-ordinal",
+      "input": "rent due the 15th 9am",
+      "expect": { "title": "rent due", "start": "2026-01-15T09:00" }
+    },
+    {
+      "id": "on-the-ordinal-is-today",
+      "input": "dinner on the 5th 7pm",
+      "expect": { "title": "dinner", "start": "2026-01-05T19:00" }
+    },
+    {
+      "id": "on-the-ordinal-passed-is-next-month",
+      "input": "dinner on the 4th 7pm",
+      "expect": { "title": "dinner", "start": "2026-02-04T19:00" }
+    },
+    {
+      "id": "the-thirty-first-this-month",
+      "input": "report on the 31st 5pm",
+      "expect": { "title": "report", "start": "2026-01-31T17:00" }
+    },
+    {
+      "id": "the-thirty-first-skips-february",
+      "now": "2026-02-10T09:00",
+      "input": "report on the 31st 5pm",
+      "expect": { "title": "report", "start": "2026-03-31T17:00" }
+    },
+    {
+      "id": "the-thirtieth-skips-february",
+      "now": "2026-02-10T09:00",
+      "input": "report on the 30th 5pm",
+      "expect": { "title": "report", "start": "2026-03-30T17:00" }
+    },
+
+    {
+      "id": "range-shared-pm",
+      "input": "meeting friday 3-4pm",
+      "expect": { "title": "meeting", "start": "2026-01-09T15:00", "end": "2026-01-09T16:00" }
+    },
+    {
+      "id": "range-both-pm",
+      "input": "meeting friday 3pm-4pm",
+      "expect": { "title": "meeting", "start": "2026-01-09T15:00", "end": "2026-01-09T16:00" }
+    },
+    {
+      "id": "range-spaced-dash",
+      "input": "meeting friday 3pm - 4pm",
+      "expect": { "title": "meeting", "start": "2026-01-09T15:00", "end": "2026-01-09T16:00" }
+    },
+    {
+      "id": "range-spaced-dash-spaced-pm",
+      "input": "meeting friday 3 - 4 pm",
+      "expect": { "title": "meeting", "start": "2026-01-09T15:00", "end": "2026-01-09T16:00" }
+    },
+    {
+      "id": "range-to",
+      "input": "meeting friday 3 to 4pm",
+      "expect": { "title": "meeting", "start": "2026-01-09T15:00", "end": "2026-01-09T16:00" }
+    },
+    {
+      "id": "range-from-to",
+      "input": "meeting friday from 3 to 4pm",
+      "expect": { "title": "meeting", "start": "2026-01-09T15:00", "end": "2026-01-09T16:00" }
+    },
+    {
+      "id": "range-from-to-minutes",
+      "input": "meeting friday from 3pm to 4:30pm",
+      "expect": { "title": "meeting", "start": "2026-01-09T15:00", "end": "2026-01-09T16:30" }
+    },
+    {
+      "id": "range-en-dash",
+      "input": "meeting friday 3–4pm",
+      "expect": { "title": "meeting", "start": "2026-01-09T15:00", "end": "2026-01-09T16:00" }
+    },
+    {
+      "id": "range-across-noon",
+      "input": "meeting friday 11-1pm",
+      "expect": { "title": "meeting", "start": "2026-01-09T11:00", "end": "2026-01-09T13:00" }
+    },
+    {
+      "id": "range-across-noon-both-marked",
+      "input": "meeting friday 11am-1pm",
+      "expect": { "title": "meeting", "start": "2026-01-09T11:00", "end": "2026-01-09T13:00" }
+    },
+    {
+      "id": "range-workday",
+      "input": "meeting friday 9am-5",
+      "expect": { "title": "meeting", "start": "2026-01-09T09:00", "end": "2026-01-09T17:00" }
+    },
+    {
+      "id": "range-to-noon",
+      "input": "workshop friday 10am-noon",
+      "expect": { "title": "workshop", "start": "2026-01-09T10:00", "end": "2026-01-09T12:00" }
+    },
+    {
+      "id": "range-24h",
+      "input": "workshop friday 15:00-16:30",
+      "expect": { "title": "workshop", "start": "2026-01-09T15:00", "end": "2026-01-09T16:30" }
+    },
+    {
+      "id": "range-24h-zero-padded",
+      "input": "workshop friday 09:00-17:00",
+      "expect": { "title": "workshop", "start": "2026-01-09T09:00", "end": "2026-01-09T17:00" }
+    },
+    {
+      "id": "range-24h-afternoon-end-settles-it",
+      "input": "workshop friday 9:00-17:00",
+      "expect": { "title": "workshop", "start": "2026-01-09T09:00", "end": "2026-01-09T17:00" }
+    },
+    {
+      "id": "range-24h-ambiguous-on-a-12h-clock",
+      "input": "workshop friday 9:00-11:00",
+      "unparsed": true
+    },
+    {
+      "id": "range-24h-on-a-24h-clock",
+      "options": { "hourCycle": 24 },
+      "input": "workshop friday 9:00-11:00",
+      "expect": { "title": "workshop", "start": "2026-01-09T09:00", "end": "2026-01-09T11:00" }
+    },
+    {
+      "id": "range-past-midnight",
+      "input": "party saturday 10pm-2am",
+      "expect": { "title": "party", "start": "2026-01-10T22:00", "end": "2026-01-11T02:00" }
+    },
+    {
+      "id": "range-to-midnight",
+      "input": "party saturday 10pm-midnight",
+      "expect": { "title": "party", "start": "2026-01-10T22:00", "end": "2026-01-11T00:00" }
+    },
+    {
+      "id": "range-to-midnight-unmarked-start",
+      "input": "party saturday 10-midnight",
+      "unparsed": true
+    },
+    {
+      "id": "range-24h-past-midnight",
+      "input": "workshop friday 22:00-02:00",
+      "expect": { "title": "workshop", "start": "2026-01-09T22:00", "end": "2026-01-10T02:00" }
+    },
+    {
+      "id": "range-between-and",
+      "input": "call friday between 2 and 3pm",
+      "expect": { "title": "call", "start": "2026-01-09T14:00", "end": "2026-01-09T15:00" }
+    },
+    {
+      "id": "range-between-and-both-marked",
+      "input": "call friday between 2pm and 3pm",
+      "expect": { "title": "call", "start": "2026-01-09T14:00", "end": "2026-01-09T15:00" }
+    },
+    {
+      "id": "range-half-past",
+      "input": "meeting friday 10:30-11am",
+      "expect": { "title": "meeting", "start": "2026-01-09T10:30", "end": "2026-01-09T11:00" }
+    },
+    { "id": "bare-numbers-are-not-a-range", "input": "shift friday 3-4", "unparsed": true },
+    {
+      "id": "range-and-duration-disagree",
+      "input": "meeting friday 3-4pm for 30m",
+      "unparsed": true
+    },
+    { "id": "range-ending-before-it-starts", "input": "meeting friday 4pm-3pm", "unparsed": true },
+    { "id": "range-of-no-length", "input": "meeting friday 3pm to 3pm", "unparsed": true },
+    {
+      "id": "range-24h-ending-before-it-starts",
+      "input": "meeting friday 16:00-15:00",
+      "unparsed": true
+    },
+    { "id": "range-without-a-day", "input": "meeting 3-4pm", "unparsed": true },
+
+    {
+      "id": "duration-minutes",
+      "input": "sync friday 10am for 30m",
+      "expect": { "title": "sync", "start": "2026-01-09T10:00", "end": "2026-01-09T10:30" }
+    },
+    {
+      "id": "duration-ninety-minutes",
+      "input": "sync friday 10am for 90 minutes",
+      "expect": { "title": "sync", "start": "2026-01-09T10:00", "end": "2026-01-09T11:30" }
+    },
+    {
+      "id": "duration-h-and-bare-minutes",
+      "input": "sync friday 10am for 1h30",
+      "expect": { "title": "sync", "start": "2026-01-09T10:00", "end": "2026-01-09T11:30" }
+    },
+    {
+      "id": "duration-h-and-m",
+      "input": "sync friday 10am for 1h 30m",
+      "expect": { "title": "sync", "start": "2026-01-09T10:00", "end": "2026-01-09T11:30" }
+    },
+    {
+      "id": "duration-hour-and-minutes-in-words",
+      "input": "sync friday 10am for 1 hour 30 minutes",
+      "expect": { "title": "sync", "start": "2026-01-09T10:00", "end": "2026-01-09T11:30" }
+    },
+    {
+      "id": "duration-hours-and-minutes",
+      "input": "sync friday 10am for 2 hours and 15 minutes",
+      "expect": { "title": "sync", "start": "2026-01-09T10:00", "end": "2026-01-09T12:15" }
+    },
+    {
+      "id": "duration-decimal-hours",
+      "input": "sync friday 10am for 1.5 hours",
+      "expect": { "title": "sync", "start": "2026-01-09T10:00", "end": "2026-01-09T11:30" }
+    },
+    {
+      "id": "duration-an-hour",
+      "input": "sync friday 10am for an hour",
+      "expect": { "title": "sync", "start": "2026-01-09T10:00", "end": "2026-01-09T11:00" }
+    },
+    {
+      "id": "duration-one-hour",
+      "input": "sync friday 10am for one hour",
+      "expect": { "title": "sync", "start": "2026-01-09T10:00", "end": "2026-01-09T11:00" }
+    },
+    {
+      "id": "duration-half-an-hour",
+      "input": "sync friday 10am for half an hour",
+      "expect": { "title": "sync", "start": "2026-01-09T10:00", "end": "2026-01-09T10:30" }
+    },
+    {
+      "id": "duration-an-hour-and-a-half",
+      "input": "sync friday 10am for an hour and a half",
+      "expect": { "title": "sync", "start": "2026-01-09T10:00", "end": "2026-01-09T11:30" }
+    },
+    {
+      "id": "duration-hrs",
+      "input": "sync friday 10am for 2 hrs",
+      "expect": { "title": "sync", "start": "2026-01-09T10:00", "end": "2026-01-09T12:00" }
+    },
+    {
+      "id": "duration-mins",
+      "input": "sync friday 10am for 45 mins",
+      "expect": { "title": "sync", "start": "2026-01-09T10:00", "end": "2026-01-09T10:45" }
+    },
+    {
+      "id": "duration-first",
+      "input": "sync for 1h friday 10am",
+      "expect": { "title": "sync", "start": "2026-01-09T10:00", "end": "2026-01-09T11:00" }
+    },
+    {
+      "id": "duration-zero-stays-in-the-title",
+      "input": "sync friday 10am for 0m",
+      "expect": { "title": "sync for 0m", "start": "2026-01-09T10:00" }
+    },
+    {
+      "id": "duration-in-days-stays-in-the-title",
+      "input": "sync friday 10am for 3 days",
+      "expect": { "title": "sync for 3 days", "start": "2026-01-09T10:00" }
+    },
+    {
+      "id": "duration-of-a-fraction-of-a-minute-stays-in-the-title",
+      "input": "sync friday 10am for 1.33 hours",
+      "expect": { "title": "sync for 1.33 hours", "start": "2026-01-09T10:00" }
+    },
+    { "id": "two-durations", "input": "sync friday 10am for 1h for 2h", "unparsed": true },
+    { "id": "duration-without-a-day", "input": "for 1h lunch", "unparsed": true },
+
+    {
+      "id": "place-trailing",
+      "input": "lunch friday 1pm at Nopa",
+      "expect": { "title": "lunch", "start": "2026-01-09T13:00", "location": "Nopa" }
+    },
+    {
+      "id": "place-before-the-day",
+      "input": "lunch at Nopa friday 1pm",
+      "expect": { "title": "lunch", "start": "2026-01-09T13:00", "location": "Nopa" }
+    },
+    {
+      "id": "place-after-at-sign",
+      "input": "lunch friday 1pm @ Nopa",
+      "expect": { "title": "lunch", "start": "2026-01-09T13:00", "location": "Nopa" }
+    },
+    { "id": "at-without-a-time-is-not-a-place", "input": "look at the calendar", "unparsed": true },
+    {
+      "id": "at-with-a-time-reads-as-a-place",
+      "input": "look at the calendar friday 3pm",
+      "expect": { "title": "look", "start": "2026-01-09T15:00", "location": "the calendar" }
+    },
+    {
+      "id": "commas-left-by-the-day-and-time",
+      "input": "Dinner, friday 7pm, at Nopa",
+      "expect": { "title": "Dinner", "start": "2026-01-09T19:00", "location": "Nopa" }
+    },
+    {
+      "id": "at-a-time-is-not-a-place",
+      "input": "meet at 3pm friday",
+      "expect": { "title": "meet", "start": "2026-01-09T15:00" }
+    },
+    {
+      "id": "place-with-a-comma",
+      "input": "coffee thursday 3pm at Kaffeine, 2nd floor",
+      "expect": {
+        "title": "coffee",
+        "start": "2026-01-08T15:00",
+        "location": "Kaffeine, 2nd floor"
+      }
+    },
+    {
+      "id": "place-day-time-and-length",
+      "input": "Team offsite at Hotel Esplanade march 12 9am for 8h",
+      "expect": {
+        "title": "Team offsite",
+        "start": "2026-03-12T09:00",
+        "end": "2026-03-12T17:00",
+        "location": "Hotel Esplanade"
+      }
+    },
+
+    {
+      "id": "two-days-and-two-times",
+      "input": "standup tomorrow 3pm monday 9am",
+      "unparsed": true
+    },
+    { "id": "two-times", "input": "call 3pm or 4pm friday", "unparsed": true },
+    { "id": "two-days", "input": "call tomorrow or friday 3pm", "unparsed": true },
+    { "id": "a-day-alone", "input": "lunch thursday", "unparsed": true },
+    { "id": "a-time-alone", "input": "standup 9am", "unparsed": true },
+    { "id": "a-bare-hour-is-not-a-time", "input": "meet at 3 thursday", "unparsed": true },
+    { "id": "tonight-at-a-bare-hour", "input": "tonight at 8", "unparsed": true },
+    { "id": "until-a-time-is-an-end", "input": "work until 5pm friday", "unparsed": true },
+    { "id": "after-a-time-is-not-a-start", "input": "call after 5pm friday", "unparsed": true },
+    {
+      "id": "before-a-time-is-not-a-start",
+      "input": "submit before noon friday",
+      "unparsed": true
+    },
+    { "id": "no-day-no-time", "input": "Buy milk", "unparsed": true },
+    { "id": "next-week-is-not-a-day", "input": "meeting next week 3pm", "unparsed": true },
+    {
+      "id": "a-phone-number-is-not-a-time",
+      "input": "call 555-1234 friday 3pm",
+      "expect": { "title": "call 555-1234", "start": "2026-01-09T15:00" }
+    },
+    {
+      "id": "a-room-number-is-not-a-time",
+      "input": "Room 101 friday 3pm",
+      "expect": { "title": "Room 101", "start": "2026-01-09T15:00" }
+    },
+    {
+      "id": "everything-recognised",
+      "input": "thursday 3pm for 30m",
+      "expect": { "title": "", "start": "2026-01-08T15:00", "end": "2026-01-08T15:30" }
+    },
+    {
+      "id": "extra-whitespace",
+      "input": "  coffee   thursday   3pm  ",
+      "expect": { "title": "coffee", "start": "2026-01-08T15:00" }
+    },
+
+    {
+      "id": "dst-zagreb-spring-after-the-change",
+      "now": "2026-03-27T09:00",
+      "input": "brunch sunday 11am",
+      "expect": { "title": "brunch", "start_utc": "2026-03-29T09:00:00.000Z" }
+    },
+    {
+      "id": "dst-zagreb-spring-gap",
+      "now": "2026-03-27T09:00",
+      "input": "night shift sunday 2:30am",
+      "unparsed": true
+    },
+    {
+      "id": "dst-zagreb-spring-first-hour",
+      "now": "2026-03-27T09:00",
+      "input": "early run sunday 3am",
+      "expect": { "title": "early run", "start_utc": "2026-03-29T01:00:00.000Z" }
+    },
+    {
+      "id": "dst-zagreb-spring-duration-is-elapsed-time",
+      "now": "2026-03-27T09:00",
+      "input": "night shift saturday 11pm for 4h",
+      "expect": {
+        "title": "night shift",
+        "start_utc": "2026-03-28T22:00:00.000Z",
+        "end_utc": "2026-03-29T02:00:00.000Z"
+      }
+    },
+    {
+      "id": "dst-zagreb-spring-range-is-wall-clock",
+      "now": "2026-03-27T09:00",
+      "input": "night shift saturday 11pm-3am",
+      "expect": {
+        "title": "night shift",
+        "start_utc": "2026-03-28T22:00:00.000Z",
+        "end_utc": "2026-03-29T01:00:00.000Z"
+      }
+    },
+    {
+      "id": "dst-zagreb-autumn-repeated-hour",
+      "now": "2026-10-23T09:00",
+      "input": "night shift sunday 2:30am",
+      "unparsed": true
+    },
+    {
+      "id": "dst-zagreb-autumn-after-the-change",
+      "now": "2026-10-23T09:00",
+      "input": "brunch sunday 11am",
+      "expect": { "title": "brunch", "start_utc": "2026-10-25T10:00:00.000Z" }
+    },
+    {
+      "id": "dst-zagreb-autumn-duration-is-elapsed-time",
+      "now": "2026-10-23T09:00",
+      "input": "night shift saturday 11pm for 4h",
+      "expect": {
+        "title": "night shift",
+        "start_utc": "2026-10-24T21:00:00.000Z",
+        "end_utc": "2026-10-25T01:00:00.000Z"
+      }
+    },
+    {
+      "id": "dst-zagreb-autumn-range-is-wall-clock",
+      "now": "2026-10-23T09:00",
+      "input": "night shift saturday 11pm-3am",
+      "expect": {
+        "title": "night shift",
+        "start_utc": "2026-10-24T21:00:00.000Z",
+        "end_utc": "2026-10-25T02:00:00.000Z"
+      }
+    },
+    {
+      "id": "dst-new-york-spring-after-the-change",
+      "tz": "America/New_York",
+      "now": "2026-03-06T09:00",
+      "input": "brunch sunday 11am",
+      "expect": { "title": "brunch", "start_utc": "2026-03-08T15:00:00.000Z" }
+    },
+    {
+      "id": "dst-new-york-spring-gap",
+      "tz": "America/New_York",
+      "now": "2026-03-06T09:00",
+      "input": "night shift sunday 2:15am",
+      "unparsed": true
+    },
+    {
+      "id": "dst-new-york-autumn-repeated-hour",
+      "tz": "America/New_York",
+      "now": "2026-10-30T09:00",
+      "input": "night shift sunday 1:30am",
+      "unparsed": true
+    },
+    {
+      "id": "dst-new-york-autumn-after-the-change",
+      "tz": "America/New_York",
+      "now": "2026-10-30T09:00",
+      "input": "game sunday 1pm",
+      "expect": { "title": "game", "start_utc": "2026-11-01T18:00:00.000Z" }
+    },
+    {
+      "id": "zone-half-hour-offset",
+      "tz": "Asia/Kolkata",
+      "input": "call friday 9:30am",
+      "expect": { "title": "call", "start_utc": "2026-01-09T04:00:00.000Z" }
+    },
+    {
+      "id": "zone-ahead-of-utc-tomorrow-is-local",
+      "tz": "Pacific/Auckland",
+      "now": "2026-01-06T01:00",
+      "input": "gym tomorrow 7am",
+      "expect": { "title": "gym", "start": "2026-01-07T07:00" }
+    },
+    {
+      "id": "zone-behind-utc-tomorrow-is-local",
+      "tz": "America/Los_Angeles",
+      "now": "2026-01-05T23:30",
+      "input": "breakfast tomorrow 8am",
+      "expect": { "title": "breakfast", "start": "2026-01-06T08:00" }
+    },
+    {
+      "id": "zone-behind-utc-today-is-local",
+      "tz": "America/Los_Angeles",
+      "now": "2026-01-05T23:30",
+      "input": "late call today 11:45pm",
+      "expect": { "title": "late call", "start": "2026-01-05T23:45" }
+    }
+  ]
+}
