@@ -7,6 +7,7 @@ import { DEFAULT_SETTINGS } from '../src/settings-storage';
 import { CalendarStoreProvider } from '../src/calendar-store';
 import { TaskStoreProvider } from '../src/task-store';
 import { AccountsProvider } from '../src/accounts';
+import { EntitlementsProvider } from '../src/entitlements-store';
 import { RemindersProvider } from '../src/reminder-scheduler';
 import { NoticeHost, NoticeProvider } from '../src/notices';
 import { HomeTimeZoneProvider } from '../src/home-time-zone';
@@ -91,18 +92,20 @@ export function renderScreen(
                 <CalendarStoreProvider>
                   <TaskStoreProvider>
                     <AccountsProvider>
-                      <RemindersProvider
-                        initialPermission={permission}
-                        canOpenAlarmSettings={canOpenAlarmSettings}
-                        deliversAlarms={deliversAlarms}
-                      >
-                        {ui}
-                        {/* The shell draws it below every route, and it draws nothing until
+                      <EntitlementsProvider>
+                        <RemindersProvider
+                          initialPermission={permission}
+                          canOpenAlarmSettings={canOpenAlarmSettings}
+                          deliversAlarms={deliversAlarms}
+                        >
+                          {ui}
+                          {/* The shell draws it below every route, and it draws nothing until
                             something is reported or said — so every screen gets it, the way
                             every screen has it, and no test that is not about the strip sees a
                             change. */}
-                        <NoticeHost />
-                      </RemindersProvider>
+                          <NoticeHost />
+                        </RemindersProvider>
+                      </EntitlementsProvider>
                     </AccountsProvider>
                   </TaskStoreProvider>
                 </CalendarStoreProvider>

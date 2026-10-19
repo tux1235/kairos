@@ -1,9 +1,12 @@
+import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Field } from '../components/Field';
 import { Segmented } from '../components/Segmented';
 import { Sheet } from '../components/Sheet';
 import { Switch } from '../components/Switch';
 import { Text } from '../components/Text';
+import { OfferPlane } from '../plans/Offer';
+import { FREE_TIME_OFFER } from '../plans/plans';
 import { OverlayBar } from './OverlayBar';
 import type { OverlayToggle } from './OverlayBar';
 import type { MonthDensity } from './MonthView';
@@ -29,6 +32,13 @@ export interface DisplaySheetProps {
   /** Whether the day and week views screen the time that isn't free (D-4, #471). */
   freeTime: boolean;
   onFreeTimeChange: (shown: boolean) => void;
+  /**
+   * Free time isn't on the caller's plan (#717, ADR-034): turning it on offers Personal on a
+   * pop-up instead, and nothing changes.
+   */
+  freeTimeLocked?: boolean;
+  /** Opens Settings › Plans, from that offer. */
+  onSeePlans?: () => void;
   /** How much of a day the month shows (FR-15). */
   density: MonthDensity;
   onDensityChange: (density: MonthDensity) => void;
@@ -54,6 +64,8 @@ export function DisplaySheet({
   onToggleOverlay,
   freeTime,
   onFreeTimeChange,
+  freeTimeLocked = false,
+  onSeePlans,
   density,
   onDensityChange,
   doneTasks,
@@ -61,10 +73,30 @@ export function DisplaySheet({
   onDismiss,
   bottomInset,
 }: DisplaySheetProps) {
+  const [offering, setOffering] = useState(false);
   if (!visible) return null;
 
   return (
-    <Sheet visible title="Show" onDismiss={onDismiss} bottomInset={bottomInset}>
+    <Sheet
+      visible
+      title="Show"
+      onDismiss={onDismiss}
+      bottomInset={bottomInset}
+      plane={
+        offering ? (
+          <OfferPlane
+            title="Free time"
+            offer={FREE_TIME_OFFER}
+            onDismiss={() => setOffering(false)}
+            onSeePlans={() => {
+              setOffering(false);
+              onSeePlans?.();
+            }}
+          />
+        ) : undefined
+      }
+      onPlaneClose={() => setOffering(false)}
+    >
       {overlays.length === 0 ? null : (
         <Field label="Overlays">
           <View style={styles.control}>
@@ -81,7 +113,13 @@ export function DisplaySheet({
           </Text>
         }
       >
-        <Switch label="Free time" value={freeTime} onChange={onFreeTimeChange} />
+        <Switch
+          label="Free time"
+          value={freeTime}
+          onChange={(shown) =>
+            freeTimeLocked && shown ? setOffering(true) : onFreeTimeChange(shown)
+          }
+        />
       </Field>
       <Field
         label="Month"

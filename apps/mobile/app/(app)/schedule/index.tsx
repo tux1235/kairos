@@ -69,6 +69,7 @@ import {
   Field,
   LinkList,
   MIN_TARGET,
+  OfferSheet,
   RULES_OFF,
   RoomSheet,
   RuleList,
@@ -78,6 +79,7 @@ import {
   civilDayLabel,
   coverOf,
   coverSentence,
+  peopleOffer,
   rulesOn,
   spacing,
   timeOfDayLabel,
@@ -146,6 +148,8 @@ import {
   submitJob,
 } from '../../../src/schedule-result';
 import { useScheduleRun } from '../../../src/schedule-run';
+import { exceeds } from '../../../src/entitlements';
+import { useEntitlements } from '../../../src/entitlements-store';
 import { useRosterEmail } from '../../../src/roster-email-sheet';
 import { SettingsPage, settingsStyles } from '../../../src/settings-page';
 import { useTabTutorial } from '../../../src/tutorials';
@@ -497,6 +501,9 @@ function linkValueOf(job: JobState): AvailabilityLinkValue {
 export default function ScheduleScreen() {
   const colour = useColour();
   const insets = useSafeAreaInsets();
+  const { entitlements } = useEntitlements();
+  // #717: a roster past the plan's limit is offered a plan in place of being sent.
+  const [offeringPeople, setOfferingPeople] = useState(false);
   const auth = useAuth();
   const timeZone = useHomeTimeZone();
   const { weekStartsOn } = useSettings();
@@ -771,6 +778,10 @@ export default function ScheduleScreen() {
    */
   const make = async () => {
     if (!built.ok) return;
+    if (exceeds(entitlements, 'participants_per_job', roster.length)) {
+      setOfferingPeople(true);
+      return;
+    }
     const request = withAnswers(built.request);
     const sent = version.current;
     setOutcome({ kind: 'submitting' });
@@ -1102,6 +1113,20 @@ export default function ScheduleScreen() {
           <EmailRosterSheet
             {...rosterEmail.sheet}
             title="Email the link"
+            bottomInset={insets.bottom}
+            topInset={insets.top}
+          />
+          <OfferSheet
+            visible={offeringPeople}
+            offer={peopleOffer(
+              entitlements?.tier ?? 'free',
+              entitlements?.limits.participants_per_job ?? 0,
+            )}
+            onSeePlans={() => {
+              setOfferingPeople(false);
+              router.push('/settings/plans');
+            }}
+            onDismiss={() => setOfferingPeople(false)}
             bottomInset={insets.bottom}
             topInset={insets.top}
           />

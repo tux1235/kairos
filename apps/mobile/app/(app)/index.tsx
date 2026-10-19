@@ -20,6 +20,7 @@ import {
   Masthead,
   MonthView,
   NewFab,
+  OfferSheet,
   PosterHeader,
   RadarSheet,
   SwipePager,
@@ -27,6 +28,7 @@ import {
   UpButton,
   ViewPills,
   YearView,
+  RADAR_OFFER,
   buildAgenda,
   buildMonthGrid,
   buildTimeGrid,
@@ -88,6 +90,8 @@ import { freeSlots, notFreeTime, whyNotFree } from '../../src/free-time';
 import type { FreeTimeInput } from '../../src/free-time';
 import { RADAR_DAYS, scanBoardAlerts } from '../../src/radar';
 import { noticeRadar } from '../../src/radar-notices';
+import { locks } from '../../src/entitlements';
+import { useEntitlements } from '../../src/entitlements-store';
 import { notifications } from '../../src/notifications';
 
 /**
@@ -178,6 +182,14 @@ export default function CalendarScreen() {
   const [density, setDensity] = useState<MonthDensity>('compact');
   // The free-time layer (D-4, #471): off until asked for, like the board's other layers.
   const [freeTimeShown, setFreeTimeShown] = useState(false);
+  // #717: free time and the radar run on this device, so the plan is honoured here (ADR-034).
+  // Locked, the board neither screens free time nor finds a time, and the radar is empty and
+  // quiet; turning free time on (on Show) or opening the radar offers Personal instead.
+  const { entitlements } = useEntitlements();
+  const freeLocked = locks(entitlements, 'true_free_time');
+  const radarLocked = locks(entitlements, 'conflict_radar');
+  const freeTimeOn = freeTimeShown && !freeLocked;
+  const [offeringRadar, setOfferingRadar] = useState(false);
   // The radar's list (D-5, #471), and whether the editor opens on its free slots (its Move).
   const [showingRadar, setShowingRadar] = useState(false);
   const [findOnOpen, setFindOnOpen] = useState(false);
@@ -243,12 +255,15 @@ export default function CalendarScreen() {
   // The editor's "Find a time" and its sentence about the hour, for the draft on screen. Not on
   // a record, which cannot be moved.
   const slots = useMemo(
-    () => (draft === null || readOnly ? undefined : freeSlots(draft, freeInput, Date.now())),
-    [draft, readOnly, freeInput],
+    () =>
+      draft === null || readOnly || freeLocked
+        ? undefined
+        : freeSlots(draft, freeInput, Date.now()),
+    [draft, readOnly, freeLocked, freeInput],
   );
   const notFreeReason = useMemo(
-    () => (draft === null || !freeTimeShown ? null : whyNotFree(draft, freeInput)),
-    [draft, freeTimeShown, freeInput],
+    () => (draft === null || !freeTimeOn ? null : whyNotFree(draft, freeInput)),
+    [draft, freeTimeOn, freeInput],
   );
   // The radar (D-5, #471): rescanned when the events or the travel time change, and each quarter
   // of an hour, so a problem that has passed leaves the list.
@@ -279,20 +294,20 @@ export default function CalendarScreen() {
       scanQuarter,
     ],
   );
-  const radar = scan.items;
+  const radar = radarLocked ? NO_ALERTS : scan.items;
   // What is new since the last scan is told as a notification, and what has gone is taken back
   // (#548). The background task does the same while the app is closed, against the same list.
   // Not before the calendar has loaded: a scan of nothing would take every notification back,
   // and the next would tell them all again.
   useEffect(() => {
-    if (!store.ready) return;
+    if (!store.ready || radarLocked) return;
     void noticeRadar(
       scan,
       { timeZone: homeTimeZone },
       notifications,
       reminders.permission === 'granted',
     );
-  }, [store.ready, scan, homeTimeZone, reminders.permission]);
+  }, [store.ready, radarLocked, scan, homeTimeZone, reminders.permission]);
   // A radar notification opens the radar, on this board.
   useEffect(() => notifications.onRadarOpened(() => setShowingRadar(true)), []);
   // A push saying a subscribed schedule changed (#581) opens the calendar it changed in.
@@ -414,10 +429,10 @@ export default function CalendarScreen() {
   const lastColumn = timeGrid.columns[timeGrid.columns.length - 1];
   const notFree = useMemo(
     () =>
-      freeTimeShown && firstColumn !== undefined && lastColumn !== undefined
+      freeTimeOn && firstColumn !== undefined && lastColumn !== undefined
         ? notFreeTime(freeInput, firstColumn.startMs, lastColumn.endMs)
         : undefined,
-    [freeTimeShown, freeInput, firstColumn?.startMs, lastColumn?.endMs],
+    [freeTimeOn, freeInput, firstColumn?.startMs, lastColumn?.endMs],
   );
 
   const todayColumn = timeGrid.columns.find((column) => column.key === todayKey);
@@ -516,7 +531,7 @@ export default function CalendarScreen() {
         icon="radar"
         count={radar.length}
         variant="quiet"
-        onPress={() => setShowingRadar(true)}
+        onPress={() => (radarLocked ? setOfferingRadar(true) : setShowingRadar(true))}
       />
     </>
   );
@@ -750,8 +765,13 @@ export default function CalendarScreen() {
         visible={showingDisplay}
         overlays={overlays}
         onToggleOverlay={(id, next) => store.updateCalendar(id, { visible: next })}
-        freeTime={freeTimeShown}
+        freeTime={freeTimeOn}
         onFreeTimeChange={setFreeTimeShown}
+        freeTimeLocked={freeLocked}
+        onSeePlans={() => {
+          setShowingDisplay(false);
+          router.push('/settings/plans');
+        }}
         density={density}
         onDensityChange={(next) => {
           setDensity(next);
@@ -764,6 +784,18 @@ export default function CalendarScreen() {
         }}
         onDismiss={() => setShowingDisplay(false)}
         bottomInset={insets.bottom}
+      />
+
+      <OfferSheet
+        visible={offeringRadar}
+        offer={RADAR_OFFER}
+        onSeePlans={() => {
+          setOfferingRadar(false);
+          router.push('/settings/plans');
+        }}
+        onDismiss={() => setOfferingRadar(false)}
+        bottomInset={insets.bottom}
+        topInset={insets.top}
       />
 
       <RadarSheet
@@ -1106,6 +1138,9 @@ const DAYS_IN_THREE_DAY = 3;
 const MONTH_CELLS = 42;
 
 const DAY_MS = 86_400_000;
+
+/** The radar's list while it is locked (#717): one empty list, so nothing downstream reruns. */
+const NO_ALERTS: ReturnType<typeof scanBoardAlerts>['items'] = [];
 
 /** The radar rescans on the quarter-hour, not on every minute of the now line. */
 const QUARTER_MS = 15 * 60_000;

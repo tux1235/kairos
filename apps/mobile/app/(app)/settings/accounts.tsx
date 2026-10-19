@@ -8,13 +8,17 @@ import {
   Button,
   DisconnectSheet,
   ICloudSheet,
+  OfferSheet,
   PROVIDER_NAME,
   Text,
+  accountsOffer,
   spacing,
   useColour,
   type AccountProvider,
 } from '@kairos/ui';
 import { useAccounts } from '../../../src/accounts';
+import { exceeds } from '../../../src/entitlements';
+import { useEntitlements } from '../../../src/entitlements-store';
 import { SettingsPage, settingsStyles } from '../../../src/settings-page';
 
 /** The providers, in the order they are offered. */
@@ -47,6 +51,10 @@ const APPLE_ACCOUNT_PAGE = 'https://account.apple.com/account/manage';
  * **Reconnecting goes the way the account came in.** Google and Outlook go back through their
  * sign-in page; iCloud reopens its sheet with the Apple ID filled in, since only the password
  * can have gone wrong.
+ *
+ * **An account past the plan's limit is offered a plan instead** (#717): Free's third. The press
+ * opens the offer rather than the provider; reconnecting is never limited, since the account is
+ * already counted.
  */
 export default function AccountsSettings() {
   const colour = useColour();
@@ -57,6 +65,8 @@ export default function AccountsSettings() {
   /** The iCloud sheet: closed, open for a new account, or open to reconnect one Apple ID. */
   const [icloud, setICloud] = useState<{ appleId: string | null } | null>(null);
   const [icloudError, setICloudError] = useState<string | null>(null);
+  const [offering, setOffering] = useState(false);
+  const { entitlements } = useEntitlements();
   const none = accounts.accounts.length === 0;
 
   const openICloud = (appleId: string | null) => {
@@ -65,7 +75,9 @@ export default function AccountsSettings() {
   };
 
   const add = (provider: AccountProvider) => {
-    if (provider === 'caldav') openICloud(null);
+    if (exceeds(entitlements, 'connected_accounts', accounts.accounts.length + 1)) {
+      setOffering(true);
+    } else if (provider === 'caldav') openICloud(null);
     else void accounts.connect(provider);
   };
 
@@ -95,6 +107,17 @@ export default function AccountsSettings() {
             }}
             onGetPassword={() => void WebBrowser.openBrowserAsync(APPLE_ACCOUNT_PAGE)}
             onDismiss={() => setICloud(null)}
+            bottomInset={insets.bottom}
+            topInset={insets.top}
+          />
+          <OfferSheet
+            visible={offering}
+            offer={accountsOffer(entitlements?.limits.connected_accounts ?? 0)}
+            onSeePlans={() => {
+              setOffering(false);
+              router.push('/settings/plans');
+            }}
+            onDismiss={() => setOffering(false)}
             bottomInset={insets.bottom}
             topInset={insets.top}
           />
