@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { router, useFocusEffect } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
   BackHandler,
   Platform,
@@ -93,6 +93,7 @@ import { noticeRadar } from '../../src/radar-notices';
 import { locks } from '../../src/entitlements';
 import { useEntitlements } from '../../src/entitlements-store';
 import { notifications } from '../../src/notifications';
+import { widgetLinkTarget } from '../../src/widget-day';
 
 /**
  * The calendar screen (P2, FR-4): the six views over the same fixture data, set as a standing
@@ -312,6 +313,29 @@ export default function CalendarScreen() {
   useEffect(() => notifications.onRadarOpened(() => setShowingRadar(true)), []);
   // A push saying a subscribed schedule changed (#581) opens the calendar it changed in.
   useEffect(() => notifications.onScheduleChanged(() => router.navigate('/')), []);
+  // A tap on a home-screen widget (#718): an event opens that occurrence, on its day, and the
+  // widget itself opens today. Once the calendar has loaded, and once per tap: the query is
+  // cleared, so the same event tapped again opens again.
+  const widgetLink = useLocalSearchParams<{ event?: string; at?: string; today?: string }>();
+  useEffect(() => {
+    if (!store.ready) return;
+    const target = widgetLinkTarget(widgetLink);
+    if (target === null && widgetLink.today === undefined) return;
+    router.setParams({ event: undefined, at: undefined, today: undefined });
+    if (target === null) {
+      goToday();
+      return;
+    }
+    const day = instantToZoned(target.startMs, homeTimeZone);
+    setAnchorKey(snapTo(view, dayKey(day.year, day.month, day.day), settings.weekStartsOn));
+    const occurrence = occurrencesIn(
+      own,
+      target.startMs - DAY_MS,
+      target.startMs + DAY_MS,
+      homeTimeZone,
+    ).find((event) => event.id === target.eventId);
+    if (occurrence !== undefined) open(occurrence);
+  }, [store.ready, widgetLink.event, widgetLink.at, widgetLink.today]);
   // A trip there is no time for marks the block of the event it can't reach.
   const warnings = useMemo(
     () =>
