@@ -20,8 +20,8 @@ purchase completes on iOS, Android and web, entitlements are honoured across dev
 accessibility audit passes. **P6 is filed** (2026-10-16): #711–#725, with #609 (onboarding).
 **#711 is merged** (ADR-034): `subscription` (`0027`, **applied live 2026-10-20**) and
 `GET /v1/me/entitlements`, read by the tier limits (#712), both stores (#713, #714), the paywall
-(#717) and the priority queue (#724). **#712's limits are built, switched off** (2026-10-19):
-nothing is refused unless the API has `KAIROS_PLAN_LIMITS=on`; `0027` is live, so it can be switched on.
+(#717) and the priority queue (#724). **#712's limits are on live** (`KAIROS_PLAN_LIMITS=on`,
+2026-10-20): every account without a `subscription` row is Free, the owner's included.
 **The owner's store setup starts now**, since agreements take days (#713): Apple's Paid Apps
 agreement with banking and tax, a Play merchant account, a RevenueCat project and a Stripe account.
 
@@ -52,7 +52,7 @@ app. Its `EXPO_PUBLIC_*` are read at build time, so a change needs a redeploy. T
 `*.up.railway.app` addresses stay attached for builds 21–22 and links already sent. On the API:
 `KAIROS_WEB_ORIGINS` is `http://localhost:8082` and both `web` origins, `KAIROS_LINK_BASE_URL`
 the `web` domain, `KAIROS_API_BASE_URL` and the Google and Microsoft redirect URIs the API
-domain. Settings live in the dashboard, not `railway.json` (`infra/README.md`). A variable edit
+domain, and `KAIROS_PLAN_LIMITS` is `on` (#712). Settings live in the dashboard, not `railway.json` (`infra/README.md`). A variable edit
 waits for **Deploy**. **If a merge doesn't show up live, check the Deployments tab first**
 (automatic deploys have stuck). The laptop API and ngrok are retired. **Railway is on the Hobby
 plan** (the owner, 2026-10-19): the solver's container reports 8 CPUs (`cgroup_cpus`, #723). Email is Resend on `justkairos.com` (ADR-030, verified); Android pushes go through
@@ -100,13 +100,14 @@ login, a new profile for the extension). After that one run, iOS builds go non-i
    account, a roster past the limit, the radar and free time. **Nothing locks unless
    `EXPO_PUBLIC_PAYWALL=on`**, and an unknown plan locks nothing. **Left on #717:** buy, restore
    and manage, with #713 (RevenueCat, a build) and #714 (Stripe), both Dev B's. Then switch the
-   flag on (`0027` is live), with the API's `KAIROS_PLAN_LIMITS=on` (#712). #712's refusals
+   flag on; the API's `KAIROS_PLAN_LIMITS` already is (#712). #712's refusals
    are `403`s whose `code` is `plan_limit_<limit>`; a refused Google or Outlook connect redirects
    with `?status=failed&code=plan_limit_connected_accounts`. Free's one-job offer can read
    `plan_limit_active_jobs`.
 2. **The device pass, once builds can be made:** #722's 200% type checklist (the web pass is done,
    and there's no screen-reader pass under ADR-035), which also sees #732's faint past and #735's
-   dot, and #609's tutorials at 200% type; then #722 and #609 close. **#609 is built**
+   dot, and #609's tutorials at 200% type; then #722 and #609 close. Add #712's three account
+   checks (on #712; the web can't connect accounts), on a Free test account; then #712 closes. **#609 is built**
    (2026-10-17; the decisions are on #609, DESIGN.md › Tutorials). Calendar's "type a sentence"
    slide waits for #720.
 3. **#507's sightings on the next builds**: #693, #694, #697 and #699–#702, then close #507.
@@ -117,10 +118,10 @@ login, a new profile for the extension). After that one run, iOS builds go non-i
 
 **Platform (Dev B)**
 
-1. **`0027` is live** (2026-10-20). **#712's limits are built, behind
-   `KAIROS_PLAN_LIMITS`**: Free's two accounts, one job solved at a time (`queued` or `running`;
-   drafts don't count, since a job can't be deleted) and ten people; Personal's 25. Close #712
-   once the flag is on and its manual check passes. **Groups and publishing aren't enforced**
+1. **#712's limits are on live** (2026-10-20, `0027` applied the same day): Free's two accounts,
+   one job solved at a time (`queued` or `running`; drafts don't count, since a job can't be
+   deleted) and ten people; Personal's 25. Its live check passed on the web (results on #712)
+   except the account limit, which Dev A's device pass checks. **Groups and publishing aren't enforced**
    until the owner answers the open decision below.
 2. **#713 RevenueCat and #714 Stripe**, once the owner's accounts exist: each writes
    `subscription` as the service role (ADR-034).
