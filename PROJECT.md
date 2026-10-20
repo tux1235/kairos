@@ -58,11 +58,11 @@ waits for **Deploy**. **If a merge doesn't show up live, check the Deployments t
 plan** (the owner, 2026-10-19): the solver's container reports 8 CPUs (`cgroup_cpus`, #723). Email is Resend on `justkairos.com` (ADR-030, verified); Android pushes go through
 Firebase `kairos-a7107`; **iOS pushes need EAS's APNs key** (`eas credentials`).
 
-**⚠️ Supabase is on Free and over quota** (seen 2026-10-20): egress 6.3 of 5 GB, log ingestion
-7.9 of 1 GB. After its grace period Supabase may restrict the project (every API call `402`).
-Likely cause: the API's polling, not users (the job worker's two calls every 2 s, the sync loop
-and notifier every 30 s, `services/api/src/main.ts`); unconfirmed, see Logs › API Gateway by
-path. **The owner decides:** Pro now, and/or an issue for Dev B to poll less (not filed yet).
+**Supabase is on Pro** (the owner, 2026-10-20), after Free's quotas were passed (egress 6.3 of
+5 GB, log ingestion 7.9 of 1 GB); `/health` reported `database: ok` after the upgrade. Likely
+cause of the usage: the API's polling, not users (the job worker's two calls every 2 s, the sync
+loop and notifier every 30 s, `services/api/src/main.ts`); unconfirmed, see Logs › API Gateway by
+path. **Open (the owner):** whether Dev B gets an issue to poll less (not filed).
 
 **Google OAuth stays in Testing** (publishing needs a privacy policy and terms; #620 is P7's):
 refresh tokens expire after 7 days. When Settings offers **Reconnect**, use it. Never
