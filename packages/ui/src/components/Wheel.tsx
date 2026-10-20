@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import { Animated, Pressable, StyleSheet, View } from 'react-native';
 import type { ReactNode } from 'react';
 import type { NativeScrollEvent, NativeSyntheticEvent, ScrollView } from 'react-native';
@@ -19,12 +19,12 @@ import {
 import type { WheelOption } from './wheel-geometry';
 
 /**
- * How long the wheel has to be still before its resting row is taken as the answer.
+ * How long the wheel has to be still before it is snapped onto its row.
  *
  * The web target has no momentum event to listen for — `react-native-web` never emits
  * `onMomentumScrollEnd`, because the DOM has nothing to emit it from — so quiet is the only
- * signal both targets share. Long enough not to fire mid-flick, short enough that the value
- * follows the finger rather than arriving after it.
+ * signal both targets share. Long enough not to fire mid-flick. The value does not wait for it
+ * (#782): the row in the band is reported as it arrives there.
  */
 const SETTLE_MS = 140;
 
@@ -101,27 +101,53 @@ export function Wheel({
   const rows = repeats === 1 ? options : Array.from({ length: repeats }, () => options).flat();
   const index = home + indexOfValue(options, value);
 
+  // The row in the band while a spin is under way, and `null` at rest.
+  const spun = useRef<number | null>(null);
+
   // The wheel follows the value it is given, not only the value it was spun to: choosing
-  // February moves a day wheel resting on the 31st, and it has to be seen to move.
+  // February moves a day wheel resting on the 31st, and it has to be seen to move. Not while it
+  // spins, though: the value is then the one it just reported, a row or two behind the finger,
+  // and scrolling to it would drag the spin back. `commit` puts it right once it rests.
   useEffect(() => {
+    if (spun.current !== null) return;
     scroller.current?.scrollTo({ y: offsetForIndex(index), animated: false });
   }, [index]);
 
-  // Where a spin last was, while its settle is still to come. Closing the wheel's pop-up unmounts
-  // it, and a spin still coasting, or within its settle, was dropped with the timer (#701): the
-  // row in the band as it goes is the answer, as a tap outside promises (#657).
-  const spun = useRef<number | null>(null);
-  const flush = useRef(() => {});
-  flush.current = () => {
-    if (spun.current !== null) take(spun.current);
+  useEffect(() => () => clearSettle(settle), []);
+
+  // The scroll event is made once, so it is not re-attached to the native list on every row a
+  // spin reports; what it does is the latest render's, which knows the value the form holds now.
+  const scrolled = useRef((_y: number) => {});
+  scrolled.current = (y) => {
+    clearSettle(settle);
+    // Every row that reaches the band is the answer the moment it does (#782). Done, a tap
+    // outside and Save all read the form, and a flick coasts for a second before it rests: the
+    // form has to hold what the band shows, not what it showed when the wheel last stopped.
+    const at = indexAtOffset(y, rows.length);
+    if (at !== spun.current) {
+      spun.current = at;
+      const next = rows[at];
+      if (next !== undefined && next.value !== value) onChange(next.value);
+    }
+    settle.current = setTimeout(() => settled.current(y), SETTLE_MS);
   };
-  useEffect(
-    () => () => {
-      clearSettle(settle);
-      flush.current();
-    },
-    [],
+  const settled = useRef((_y: number) => {});
+  settled.current = commit;
+  const onScroll = useMemo(
+    () =>
+      Animated.event([{ nativeEvent: { contentOffset: { y: offset } } }], {
+        useNativeDriver: true,
+        listener: (event: NativeSyntheticEvent<NativeScrollEvent>) =>
+          scrolled.current(event.nativeEvent.contentOffset.y),
+      }),
+    [offset],
   );
+
+  // A row is pressed through this, which never changes, so a value reported mid-spin re-renders
+  // the two rows whose selection moved rather than every row in every copy.
+  const report = useRef(onChange);
+  report.current = onChange;
+  const pick = useCallback((next: number) => report.current(next), []);
 
   return (
     <View style={styles.column}>
@@ -146,60 +172,26 @@ export function Wheel({
         showsVerticalScrollIndicator={false}
         scrollEventThrottle={16}
         contentContainerStyle={styles.list}
-        onScroll={Animated.event([{ nativeEvent: { contentOffset: { y: offset } } }], {
-          useNativeDriver: true,
-          listener: (event: NativeSyntheticEvent<NativeScrollEvent>) => {
-            const y = event.nativeEvent.contentOffset.y;
-            clearSettle(settle);
-            spun.current = y;
-            settle.current = setTimeout(() => commit(y), SETTLE_MS);
-          },
-        })}
+        onScroll={onScroll}
       >
         {rows.map((option, position) => {
-          // Distance from the band, in scroll offsets: the row is centred when the wheel rests
-          // on its own index, and falls away either side of that.
-          const rest = offsetForIndex(position);
-          const range = {
-            inputRange: [rest - FADE_DISTANCE, rest, rest + FADE_DISTANCE],
-            extrapolate: 'clamp' as const,
-          };
           // Run-up rows are for the finger alone. They are the same values the resting copy
           // carries, so naming them would give a screen reader thirty-three ways to say `09`.
           const runUp = position < home || position >= home + count;
 
           return (
-            <Animated.View
+            <WheelRow
               key={position}
-              style={{
-                opacity: offset.interpolate({
-                  ...range,
-                  outputRange: [WHEEL_EDGE_OPACITY, 1, WHEEL_EDGE_OPACITY],
-                }),
-                transform: [
-                  {
-                    scale: offset.interpolate({
-                      ...range,
-                      outputRange: [EDGE_SCALE, 1, EDGE_SCALE],
-                    }),
-                  },
-                ],
-              }}
-            >
-              <Pressable
-                {...(runUp ? HIDDEN_ROW : namedRow(label, option, value))}
-                onPress={() => onChange(option.value)}
-                style={[styles.item, ALIGNMENT[align]]}
-              >
-                <Text
-                  variant={!runUp && option.value === value ? 'heading' : 'body'}
-                  numeric
-                  numberOfLines={1}
-                >
-                  {option.label}
-                </Text>
-              </Pressable>
-            </Animated.View>
+              offset={offset}
+              position={position}
+              label={label}
+              text={option.label}
+              value={option.value}
+              selected={!runUp && option.value === value}
+              runUp={runUp}
+              align={align}
+              onPick={pick}
+            />
           );
         })}
       </Animated.ScrollView>
@@ -225,32 +217,88 @@ export function Wheel({
   );
 
   function commit(y: number) {
+    spun.current = null;
     const at = indexAtOffset(y, rows.length);
     if (rows[at] === undefined) return;
     // Back to the resting copy, so the next spin has its run-up again. Within that copy the snap
     // is the short animated one it always was; a spin that crossed into the run-up is put back
     // with no animation, because the rows there are these rows and the jump cannot be seen —
-    // where animating it would be a two-thousand-dp flight past everything.
-    const rest = home + (at % count);
+    // where animating it would be a two-thousand-dp flight past everything. A row the form did
+    // not take (a time a DST gap skips comes back an hour on) rests on what the form holds.
+    const rest = rows[at].value === value ? home + (at % count) : index;
     scroller.current?.scrollTo({ y: offsetForIndex(rest), animated: rest === at });
-    take(y);
-  }
-
-  /** The value at a resting offset, reported if it is new. */
-  function take(y: number) {
-    spun.current = null;
-    const next = rows[indexAtOffset(y, rows.length)];
-    if (next !== undefined && next.value !== value) onChange(next.value);
   }
 }
 
+interface WheelRowProps {
+  offset: Animated.Value;
+  position: number;
+  /** The column's accessible name. */
+  label: string;
+  text: string;
+  value: number;
+  selected: boolean;
+  runUp: boolean;
+  align: 'start' | 'center' | 'end';
+  onPick: (value: number) => void;
+}
+
+/**
+ * One row, re-rendered only when its own selection changes: a spin reports every row it passes,
+ * and rebuilding a column's hundred-odd rows and their fades for each was a stutter on Android.
+ */
+const WheelRow = memo(function WheelRow({
+  offset,
+  position,
+  label,
+  text,
+  value,
+  selected,
+  runUp,
+  align,
+  onPick,
+}: WheelRowProps) {
+  // Distance from the band, in scroll offsets: the row is centred when the wheel rests on its own
+  // index, and falls away either side of that.
+  const fade = useMemo(() => {
+    const rest = offsetForIndex(position);
+    const range = {
+      inputRange: [rest - FADE_DISTANCE, rest, rest + FADE_DISTANCE],
+      extrapolate: 'clamp' as const,
+    };
+    return {
+      opacity: offset.interpolate({
+        ...range,
+        outputRange: [WHEEL_EDGE_OPACITY, 1, WHEEL_EDGE_OPACITY],
+      }),
+      transform: [
+        { scale: offset.interpolate({ ...range, outputRange: [EDGE_SCALE, 1, EDGE_SCALE] }) },
+      ],
+    };
+  }, [offset, position]);
+
+  return (
+    <Animated.View style={fade}>
+      <Pressable
+        {...(runUp ? HIDDEN_ROW : namedRow(label, text, selected))}
+        onPress={() => onPick(value)}
+        style={[styles.item, ALIGNMENT[align]]}
+      >
+        <Text variant={selected ? 'heading' : 'body'} numeric numberOfLines={1}>
+          {text}
+        </Text>
+      </Pressable>
+    </Animated.View>
+  );
+});
+
 /** A row the wheel can be asked for by name. */
-function namedRow(label: string, option: WheelOption, value: number) {
+function namedRow(label: string, text: string, selected: boolean) {
   return {
     accessibilityRole: 'button' as const,
-    accessibilityLabel: `${label}, ${option.label}`,
-    accessibilityState: { selected: option.value === value },
-    'aria-selected': option.value === value,
+    accessibilityLabel: `${label}, ${text}`,
+    accessibilityState: { selected },
+    'aria-selected': selected,
   };
 }
 

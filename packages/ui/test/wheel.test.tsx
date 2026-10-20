@@ -7,7 +7,7 @@
  * a date that stops existing when the month changes is carried back rather than left standing.
  * The geometry the spin depends on is asserted in `wheel-options.test.ts`.
  */
-import { cleanup, fireEvent, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderBoard } from './board';
@@ -22,6 +22,21 @@ const OPTIONS = [
   { value: 2, label: 'Two' },
   { value: 3, label: 'Three' },
 ];
+
+/** The scroller a row sits in: row → its animated view → the content → the list. */
+function listOf(row: string): HTMLElement {
+  return screen.getByRole('button', { name: row }).parentElement!.parentElement!.parentElement!;
+}
+
+/**
+ * A spin, as far as jsdom has one: the list moved, and its scroll event. A frame passes first,
+ * since `react-native-web` passes on one scroll event per `scrollEventThrottle` and drops the rest.
+ */
+function spinTo(list: HTMLElement, y: number) {
+  if (vi.isFakeTimers()) act(() => vi.advanceTimersByTime(20));
+  list.scrollTop = y;
+  fireEvent.scroll(list);
+}
 
 describe('Wheel', () => {
   it('is a named button per row, because a spin is not reachable without a pointer', () => {
@@ -47,21 +62,89 @@ describe('Wheel', () => {
     expect(onChange).toHaveBeenCalledWith(3);
   });
 
-  it('keeps a spin still settling when it is closed (#701)', () => {
-    // A tap outside the pop-up unmounts the wheel. A flick still coasting, or inside its settle,
-    // used to be dropped with the timer; the row in the band as it closes is the answer.
-    const onChange = vi.fn();
-    const { unmount } = renderBoard(
-      <Wheel label="Start time hour" options={OPTIONS} value={1} onChange={onChange} />,
-    );
-    const list = screen.getByRole('button', { name: 'Start time hour, One' }).parentElement!
-      .parentElement!.parentElement!;
-    list.scrollTop = offsetForIndex(2);
-    fireEvent.scroll(list);
-    expect(onChange).not.toHaveBeenCalled();
+  it('reports the row in the band as it spins, not once it settles (#782)', () => {
+    // Done, a tap outside and Save all read the form, so the form has to hold what the band shows
+    // the moment it shows it. A flick coasts for a second; waiting for it to stop lost the date.
+    vi.useFakeTimers();
+    try {
+      const onChange = vi.fn();
+      const { unmount } = renderBoard(
+        <Wheel label="Start time hour" options={OPTIONS} value={1} onChange={onChange} />,
+      );
+      const list = listOf('Start time hour, One');
 
-    unmount();
-    expect(onChange.mock.calls).toEqual([[3]]);
+      spinTo(list, offsetForIndex(1) + 5);
+      spinTo(list, offsetForIndex(1) - 5);
+      expect(onChange.mock.calls).toEqual([[2]]);
+
+      spinTo(list, offsetForIndex(2));
+      expect(onChange.mock.calls).toEqual([[2], [3]]);
+
+      // Closing it mid-spin has nothing left to report (#701): the form already has it.
+      unmount();
+      expect(onChange.mock.calls).toEqual([[2], [3]]);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('is not pulled back by its own reports while it spins, and rests on the row', () => {
+    vi.useFakeTimers();
+    try {
+      function Held() {
+        const [value, setValue] = useState(2);
+        return (
+          <Wheel label="Start time hour" options={OPTIONS} value={value} onChange={setValue} loop />
+        );
+      }
+      renderBoard(<Held />);
+      const list = listOf('Start time hour, Two');
+      const scroll = vi.fn();
+      list.scroll = scroll;
+
+      // The first row of the run-up: `One`, a whole copy above the one the wheel rests in.
+      spinTo(list, offsetForIndex(3));
+      expect(
+        screen.getByRole('button', { name: 'Start time hour, One' }).getAttribute('aria-selected'),
+      ).toBe('true');
+      expect(scroll).not.toHaveBeenCalled();
+
+      act(() => vi.advanceTimersByTime(500));
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect(scroll.mock.calls[0]?.[0]).toMatchObject({ top: offsetForIndex(48 + 0) });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('rests on the value the form kept when the form did not take the row', () => {
+    // A time a DST gap skips comes back an hour on; the wheel says what the form holds.
+    vi.useFakeTimers();
+    try {
+      function Held() {
+        const [value, setValue] = useState(1);
+        return (
+          <Wheel
+            label="Start time hour"
+            options={OPTIONS}
+            value={value}
+            onChange={(next) => setValue(next === 3 ? 2 : next)}
+          />
+        );
+      }
+      renderBoard(<Held />);
+      const list = listOf('Start time hour, One');
+      const scroll = vi.fn();
+      list.scroll = scroll;
+
+      spinTo(list, offsetForIndex(2));
+      expect(scroll).not.toHaveBeenCalled();
+
+      act(() => vi.advanceTimersByTime(500));
+      expect(scroll.mock.calls.at(-1)?.[0]).toMatchObject({ top: offsetForIndex(1) });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('reports nothing when it is closed without a spin', () => {
@@ -148,6 +231,32 @@ describe('DateWheel', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Day month, Feb' }));
     expect(onChange).toHaveBeenCalledWith({ year: 2028, month: 2, day: 29 });
+  });
+
+  it('carries the day back only for the month it rests in, not one passed on the way (#782)', () => {
+    // The month reports each row it passes, so a spin from January to March crosses February.
+    // The 31st it started on is still the day asked for once March is reached.
+    function Picker() {
+      const [value, setValue] = useState({ year: 2026, month: 1, day: 31 });
+      return <DateWheel label="Day" value={value} onChange={setValue} locale="en-GB" />;
+    }
+    renderBoard(<Picker />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Day month, Feb' }));
+    expect(screen.getByRole('button', { name: 'Day day, 28' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Day month, Mar' }));
+    expect(screen.getByRole('button', { name: 'Day day, 31' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
+
+    // A day chosen by hand is the new day to keep.
+    fireEvent.click(screen.getByRole('button', { name: 'Day day, 15' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Day month, Apr' }));
+    expect(screen.getByRole('button', { name: 'Day day, 15' }).getAttribute('aria-selected')).toBe(
+      'true',
+    );
   });
 
   it('offers only the days the shown month has', () => {

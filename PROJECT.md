@@ -73,7 +73,8 @@ app's `auth/callback` (#594, the owner's).
 **Builds.** iOS **build 24** (EAS `1d5abdd7`, TestFlight) and Android preview APK **`f3971c72`**
 (a release build talking to `api.justkairos.com`), both at `28d739d` (2026-10-14). **Device pass 4
 ran on them** (2026-10-15; results on #507). **The next builds carry, unseen on a phone:** #693,
-#694, #697, #699, #700, #701 and #702. Builds before #548 crash on `main`. Always confirm the
+#694, #697, #699, #700, #701, #702 and #782 (a wheel's value reaches its pop-up's form as it
+spins, so Done, a tap outside or Save mid-spin keeps it). Builds before #548 crash on `main`. Always confirm the
 current builds with `eas build:list` from `apps/mobile`. `ITSAppUsesNonExemptEncryption: false`
 skips TestFlight's compliance step. P6's native work (RevenueCat's SDK, widgets, the Live
 Activity, intents, the share extension) all needs new builds: batch them. **#718's widgets are
@@ -119,6 +120,8 @@ login, a new profile for the extension). After that one run, iOS builds go non-i
 3. **#507's sightings on the next builds**: #693, #694, #697 and #699–#702, then close #507.
    Batch them with P6's first native work: **#718's widgets are built** (2026-10-19; DESIGN.md ›
    The Today widget), unseen on a phone. Then #719–#721 (FR-11).
+   **#782 is built** (2026-10-20): flick a due date, then Done, a tap outside and Save while it
+   still coasts; flick the minute wheel hard on the Android for stutter.
    **#765 is built** (2026-10-19): the editor hands the parser the calendar's week start and the
    locale's clock and date order (`sentence-locale.ts`); the device pass checks it on a phone. #594: its Google sign-in waits on the owner's redirect URL; its web sync is P8+.
 
