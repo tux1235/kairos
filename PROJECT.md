@@ -18,10 +18,10 @@
 **P6 — Monetisation & polish** (SSD §10), **opened 2026-10-16** when P5 closed. **Exit:** a
 purchase completes on iOS, Android and web, entitlements are honoured across devices, and a full
 accessibility audit passes. **P6 is filed** (2026-10-16): #711–#725, with #609 (onboarding).
-**#711 is merged** (ADR-034): `subscription` (`0027`, **not yet applied live**) and
+**#711 is merged** (ADR-034): `subscription` (`0027`, **applied live 2026-10-20**) and
 `GET /v1/me/entitlements`, read by the tier limits (#712), both stores (#713, #714), the paywall
 (#717) and the priority queue (#724). **#712's limits are built, switched off** (2026-10-19):
-nothing is refused unless the API has `KAIROS_PLAN_LIMITS=on`, which needs `0027` live first.
+nothing is refused unless the API has `KAIROS_PLAN_LIMITS=on`; `0027` is live, so it can be switched on.
 **The owner's store setup starts now**, since agreements take days (#713): Apple's Paid Apps
 agreement with banking and tax, a Play merchant account, a RevenueCat project and a Stripe account.
 
@@ -37,8 +37,7 @@ re-runs** (Dev A): resubmit `094a79af…`'s spec from the signed-in web target, 
 from `assignments` (`r442.mjs` is gone with its scratchpad) and compare on #442. **P3 closed 2026-09-28** (ADR-016). **A
 duplicate or lost event found in use comes ahead of phase work** in its stream (ADR-009 first).
 
-**Migrations.** Everything through **`0026` is applied live** (2026-10-12); **`0027` waits to be
-applied** (Dev B, before the API that reads it deploys). A stream change that
+**Migrations.** Everything through **`0027` is applied live** (2026-10-20, by the owner). A stream change that
 reads a new column goes **after** its migration. Without corepack: from `packages/db`, `npx tsc -p
 tsconfig.build.json`, then `node dist/migrate-cli.js status|apply` with `DATABASE_URL` set.
 **Contracts:** `solver.schema.json` is at `1.3.0`. The solver reads it from `packages/contracts`
@@ -101,7 +100,7 @@ login, a new profile for the extension). After that one run, iOS builds go non-i
    account, a roster past the limit, the radar and free time. **Nothing locks unless
    `EXPO_PUBLIC_PAYWALL=on`**, and an unknown plan locks nothing. **Left on #717:** buy, restore
    and manage, with #713 (RevenueCat, a build) and #714 (Stripe), both Dev B's. Then switch the
-   flag on, once `0027` is live, with the API's `KAIROS_PLAN_LIMITS=on` (#712). #712's refusals
+   flag on (`0027` is live), with the API's `KAIROS_PLAN_LIMITS=on` (#712). #712's refusals
    are `403`s whose `code` is `plan_limit_<limit>`; a refused Google or Outlook connect redirects
    with `?status=failed&code=plan_limit_connected_accounts`. Free's one-job offer can read
    `plan_limit_active_jobs`.
@@ -118,7 +117,7 @@ login, a new profile for the extension). After that one run, iOS builds go non-i
 
 **Platform (Dev B)**
 
-1. **Apply `0027` live** (needs `DATABASE_URL`). **#712's limits are built, behind
+1. **`0027` is live** (2026-10-20). **#712's limits are built, behind
    `KAIROS_PLAN_LIMITS`**: Free's two accounts, one job solved at a time (`queued` or `running`;
    drafts don't count, since a job can't be deleted) and ten people; Personal's 25. Close #712
    once the flag is on and its manual check passes. **Groups and publishing aren't enforced**
