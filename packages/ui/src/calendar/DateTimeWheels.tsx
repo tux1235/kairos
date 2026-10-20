@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Wheel, WheelGroup, WheelSeparator } from '../components/Wheel';
 import {
   dateFieldOrder,
@@ -80,6 +80,10 @@ export interface DateWheelProps {
 export function DateWheel({ label, value, onChange, locale }: DateWheelProps) {
   // Anchored on the year it opened on and never moved, so the rows stay put while they are spun.
   const [years] = useState(() => yearOptions(value.year, locale));
+  // The day asked for, which a short month only borrows (#782): a spun month reports every month
+  // it passes, and the 31st carried back to the 28th on the way through February would still be
+  // the 28th by March.
+  const wanted = useRef(value.day);
 
   const columns = {
     day: (
@@ -88,7 +92,10 @@ export function DateWheel({ label, value, onChange, locale }: DateWheelProps) {
         label={`${label} day`}
         options={dayOptions(value.year, value.month, locale)}
         value={value.day}
-        onChange={(day) => onChange({ ...value, day })}
+        onChange={(day) => {
+          wanted.current = day;
+          onChange({ ...value, day });
+        }}
       />
     ),
     month: (
@@ -97,7 +104,7 @@ export function DateWheel({ label, value, onChange, locale }: DateWheelProps) {
         label={`${label} month`}
         options={monthOptions(locale)}
         value={value.month}
-        onChange={(month) => onChange(clampDay({ ...value, month }))}
+        onChange={(month) => onChange(clampDay({ ...value, month }, wanted.current))}
       />
     ),
     year: (
@@ -106,7 +113,7 @@ export function DateWheel({ label, value, onChange, locale }: DateWheelProps) {
         label={`${label} year`}
         options={years}
         value={value.year}
-        onChange={(year) => onChange(clampDay({ ...value, year }))}
+        onChange={(year) => onChange(clampDay({ ...value, year }, wanted.current))}
       />
     ),
   };
@@ -114,7 +121,7 @@ export function DateWheel({ label, value, onChange, locale }: DateWheelProps) {
   return <WheelGroup>{dateFieldOrder(locale).map((field) => columns[field])}</WheelGroup>;
 }
 
-/** The last day of the month it landed in, when the day it came from is past the end of it. */
-function clampDay(date: CivilDate): CivilDate {
-  return { ...date, day: Math.min(date.day, daysInMonth(date.year, date.month)) };
+/** The day asked for, or the last day of the month it landed in when that is past its end. */
+function clampDay(date: CivilDate, day: number): CivilDate {
+  return { ...date, day: Math.min(day, daysInMonth(date.year, date.month)) };
 }

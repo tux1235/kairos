@@ -21,7 +21,8 @@ import { DisplaySheet } from '../src/calendar/DisplaySheet';
 import { buildAgenda } from '../src/calendar/agenda';
 import { buildMonthGrid } from '../src/calendar/month-grid';
 import { buildTimeGrid } from '../src/calendar/time-grid';
-import { newTaskDraft } from '../src/calendar/tasks';
+import { newTaskDraft, taskDueDate } from '../src/calendar/tasks';
+import { WHEEL_ITEM_HEIGHT } from '../src/components/wheel-geometry';
 import type { GridTask, TaskDraft } from '../src/calendar/tasks';
 
 afterEach(cleanup);
@@ -405,6 +406,28 @@ describe('the task sheet', () => {
     expect(screen.getByTestId('sheet-plane').textContent).toContain('Due time');
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(screen.getByRole('button', { name: 'Due time, 09:00' })).toBeTruthy();
+  });
+
+  it('saves the day in the band, straight from the open pop-up mid-spin (#782)', () => {
+    const { onSave } = sheet({ ...task({ id: 'a' }), id: 'a' });
+    fireEvent.click(screen.getByRole('button', { name: /^Due date, / }));
+
+    // The day column, flicked to the 20th and still coasting: no settle has come.
+    const list = screen.getByRole('button', { name: 'Due date day, 1' }).parentElement!
+      .parentElement!.parentElement!;
+    list.scrollTop = 19 * WHEEL_ITEM_HEIGHT;
+    fireEvent.scroll(list);
+    // The reading behind the pop-up (hidden from a reader while it is open) has already moved.
+    expect(
+      screen.getByRole('button', { name: /^Due date, .*20 October/, hidden: true }),
+    ).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save', hidden: true }));
+    expect(taskDueDate(onSave.mock.calls[0]?.[0], ZAGREB)).toEqual({
+      year: 2026,
+      month: 10,
+      day: 20,
+    });
   });
 
   it('offers Delete only on a task that exists', () => {
