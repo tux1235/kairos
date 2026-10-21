@@ -1173,6 +1173,19 @@ already opens, and a sentence is read the way its Title reads one (FR-12).
 - **What the sentence fills:** the title, and the day, times and place when the parser can read
   a day and a time. Otherwise only the title, at the working day's start, today.
 
+### Share-sheet capture (#721)
+
+Text or a link shared to Kairos from another app opens the same **new-event editor, filled in**,
+and Save is the confirmation (owner's `shape`, 2026-10-21). There's no screen of its own: the
+iOS share extension hands the share straight to Kairos.
+
+- **The first line** is read as the sentence: title, day, time, place and length where they
+  parse.
+- **Every later line goes into Notes**, as it was, and then **every link**, one a line. The
+  editor has no URL field.
+- **A link on its own** has no sentence, so the editor opens with the Title focused and the link
+  in Notes.
+
 ## 8. Do's and Don'ts
 
 ### Do

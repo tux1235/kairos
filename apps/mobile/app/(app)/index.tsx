@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import {
+  AppState,
   BackHandler,
   Platform,
   ScrollView,
@@ -94,6 +95,8 @@ import { locks } from '../../src/entitlements';
 import { useEntitlements } from '../../src/entitlements-store';
 import { notifications } from '../../src/notifications';
 import { draftFromSentence } from '../../src/new-event-link';
+import { takeSharedPayloads } from '../../src/incoming-share';
+import { readShare } from '../../src/shared-event';
 import { widgetLinkTarget } from '../../src/widget-day';
 
 /**
@@ -348,6 +351,22 @@ export default function CalendarScreen() {
     router.setParams({ new: undefined, text: undefined });
     openNewEventFrom(newEventLink.text);
   }, [store.ready, newEventLink.new, newEventLink.text]);
+  // Share-sheet capture (#721): what another app shared opens a new event the same way, its first
+  // line read as the sentence and the rest in Notes. Looked for at launch and on every return to
+  // the front, since a share brings Kairos forward without always remounting the board.
+  const [shareLook, setShareLook] = useState(0);
+  useEffect(() => {
+    const subscription = AppState.addEventListener('change', (state) => {
+      if (state === 'active') setShareLook((look) => look + 1);
+    });
+    return () => subscription.remove();
+  }, []);
+  useEffect(() => {
+    if (!store.ready) return;
+    const share = readShare(takeSharedPayloads());
+    if (share === null) return;
+    openNewEventFrom(share.sentence === '' ? undefined : share.sentence, share.notes);
+  }, [store.ready, shareLook]);
   // A trip there is no time for marks the block of the event it can't reach.
   const warnings = useMemo(
     () =>
@@ -1063,8 +1082,11 @@ export default function CalendarScreen() {
     });
   }
 
-  /** A new event from a link (#720): today's working-day start, unless the sentence says when. */
-  function openNewEventFrom(text: string | undefined) {
+  /**
+   * A new event from a link (#720) or a share (#721): today's working-day start, unless the
+   * sentence says when.
+   */
+  function openNewEventFrom(text: string | undefined, notes = '') {
     const midnight = zonedToInstant({ ...today, hour: 0, minute: 0, second: 0 }, homeTimeZone);
     const blank = draftAtSlot(
       midnight,
@@ -1072,10 +1094,11 @@ export default function CalendarScreen() {
       NEW_EVENT_COLOUR,
       settings.defaultAlerts.timed,
     );
+    const noted = { ...blank, notes };
     const draft =
       text === undefined
-        ? blank
-        : draftFromSentence(blank, text, {
+        ? noted
+        : draftFromSentence(noted, text, {
             now: Date.now(),
             timeZone: homeTimeZone,
             weekStartsOn: settings.weekStartsOn,
