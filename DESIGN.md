@@ -1158,6 +1158,21 @@ for the Today widget's reason.
     cap ends it.
   - Swiping it away is respected for that event, until Kairos is next launched.
 
+### Add an event by voice (#720)
+
+"Add an event in Kairos" opens the **new-event editor, filled in**, and Save is the
+confirmation (owner's `shape`, 2026-10-21). No new surface: the editor is the one the board
+already opens, and a sentence is read the way its Title reads one (FR-12).
+
+- **iOS:** an App Shortcut, "Add an event in Kairos" or "New event in Kairos". Siri asks "What's
+  the event?", then opens Kairos on `kairos://new?text=…`. A phrase can't carry the sentence
+  itself, so it's two steps.
+- **Android:** a launcher shortcut, **New event**, on Kairos's long-press menu, with the app's
+  own icon. It opens the editor with the Title focused, so the keyboard's mic can take the
+  sentence. Android has no voice route for a third-party app to create an event.
+- **What the sentence fills:** the title, and the day, times and place when the parser can read
+  a day and a time. Otherwise only the title, at the working day's start, today.
+
 ## 8. Do's and Don'ts
 
 ### Do

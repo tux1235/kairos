@@ -74,7 +74,9 @@ app's `auth/callback` (#594, the owner's).
 (a release build talking to `api.justkairos.com`), both at `28d739d` (2026-10-14). **Device pass 4
 ran on them** (2026-10-15; results on #507). **The next builds carry, unseen on a phone:** #693,
 #694, #697, #699, #700, #701, #702, #782 (a wheel's value reaches its pop-up's form as it
-spins, so Done, a tap outside or Save mid-spin keeps it) and #719 (the Live Activity, iOS). Builds before #548 crash on `main`. Always confirm the
+spins, so Done, a tap outside or Save mid-spin keeps it), #719 (the Live Activity, iOS) and
+#720 (Siri's "Add an event in Kairos"; Android's New event shortcut). Builds before #548 crash
+on `main`. Always confirm the
 current builds with `eas build:list` from `apps/mobile`. `ITSAppUsesNonExemptEncryption: false`
 skips TestFlight's compliance step. P6's native work (RevenueCat's SDK, widgets, the Live
 Activity, intents, the share extension) all needs new builds: batch them. **#718's widgets are
@@ -123,7 +125,11 @@ login, a new profile for the extension). After that one run, iOS builds go non-i
    › The Live Activity), unseen on a phone: the issue's check, an event 20 minutes ahead with
    Kairos open, then a lock to see it count down, read `NOW` at the start and go after the end;
    also the switch on Settings › Notifications. No `app.json` change: the widget extension
-   already carries ActivityKit. Then #720 and #721 (FR-11).
+   already carries ActivityKit. **#720 is built** (2026-10-21; DESIGN.md › Add an event by
+   voice), unseen on a phone: "Add an event in Kairos" to Siri, with Kairos closed and open, then
+   "coffee with Ana Monday 3pm"; the editor should open filled in. On Android, long-press the
+   icon for New event. `plugins/with-add-event-shortcut.js` adds the App Intent's Swift to the
+   app target; it first compiles on that build. Then #721 (FR-11).
    **#782 is built** (2026-10-20): flick a due date, then Done, a tap outside and Save while it
    still coasts; flick the minute wheel hard on the Android for stutter.
    **#765 is built** (2026-10-19): the editor hands the parser the calendar's week start and the
@@ -167,6 +173,9 @@ login, a new profile for the extension). After that one run, iOS builds go non-i
 - **The Live Activity (#719)** starts only with Kairos open (push-to-start waits on the APNs key).
   Once running, it's moved on by Kairos or the background task, and otherwise holds `NOW` at 0:00
   after its event until one of them runs or iOS's eight-hour cap ends it.
+- **Add an event by voice (#720)** is two steps on iOS (the phrase, then Siri's "What's the
+  event?") and nothing on Android but a launcher shortcut: App Actions has no create-event
+  intent, Assistant left Android phones in September 2026, and AppFunctions is a private preview.
 - **#486's replies go to a whole series only.** iCloud replies and Google counter-proposals are
   written to `participant.reply_error`. COUNTER's accept/decline UI isn't built (#357).
 - Not built from #360: `schedule_job.group_id`, editing or removing a member or room, filling a

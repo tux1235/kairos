@@ -301,6 +301,11 @@ export interface EventEditorProps {
   /** Open with Find a time already open: the radar's `Move` (#471). Read when the sheet opens. */
   findOnOpen?: boolean;
   /**
+   * Open with the Title focused, to type or dictate a sentence into: Android's New event
+   * shortcut (#720). Read when the sheet opens.
+   */
+  focusTitle?: boolean;
+  /**
    * This account's row when the event is an invitation it can answer (#583): the Your reply strip
    * under When, and no Find a time, since somebody else's meeting isn't this person's to move.
    */
@@ -396,6 +401,7 @@ export function EventEditor({
   freeSlots,
   freeSlotDays = 14,
   findOnOpen = false,
+  focusTitle = false,
   reply,
   onReply,
   proposeOnOpen = false,
@@ -994,6 +1000,7 @@ export function EventEditor({
           onCommit={commitTitle}
           placeholder="Untitled"
           appearance="title"
+          autoFocus={focusTitle}
         />
       </View>
 
