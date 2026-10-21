@@ -74,9 +74,9 @@ app's `auth/callback` (#594, the owner's).
 (a release build talking to `api.justkairos.com`), both at `28d739d` (2026-10-14). **Device pass 4
 ran on them** (2026-10-15; results on #507). **The next builds carry, unseen on a phone:** #693,
 #694, #697, #699, #700, #701, #702, #782 (a wheel's value reaches its pop-up's form as it
-spins, so Done, a tap outside or Save mid-spin keeps it), #719 (the Live Activity, iOS) and
-#720 (Siri's "Add an event in Kairos"; Android's New event shortcut). Builds before #548 crash
-on `main`. Always confirm the
+spins, so Done, a tap outside or Save mid-spin keeps it), #719 (the Live Activity, iOS), #720
+(Siri's "Add an event in Kairos"; Android's New event shortcut) and #721 (share-sheet capture).
+Builds before #548 crash on `main`. Always confirm the
 current builds with `eas build:list` from `apps/mobile`. `ITSAppUsesNonExemptEncryption: false`
 skips TestFlight's compliance step. P6's native work (RevenueCat's SDK, widgets, the Live
 Activity, intents, the share extension) all needs new builds: batch them. **#718's widgets are
@@ -86,6 +86,8 @@ the first:** the next iOS build adds the `ExpoWidgetsTarget` extension
 non-interactively for want of the extension's profile, and **Dev B is running it interactively**
 (`eas build --platform ios --profile production --auto-submit` from `apps/mobile`, Apple
 login, a new profile for the extension). After that one run, iOS builds go non-interactive again.
+**#721 adds a second extension** (`app.kairos.client.expo-sharing-extension`, the same App
+Group), so the next iOS build needs one more interactive run for its profile.
 
 ---
 
@@ -118,7 +120,7 @@ login, a new profile for the extension). After that one run, iOS builds go non-i
    dot, and #609's tutorials at 200% type; then #722 and #609 close. Add #712's three account
    checks (on #712; the web can't connect accounts), on a Free test account; then #712 closes. **#609 is built**
    (2026-10-17; the decisions are on #609, DESIGN.md › Tutorials). Calendar's "type a sentence"
-   slide waits for #720.
+   slide waited for #720, which is merged, so it can be made now.
 3. **#507's sightings on the next builds**: #693, #694, #697 and #699–#702, then close #507.
    Batch them with P6's first native work: **#718's widgets are built** (2026-10-19; DESIGN.md ›
    The Today widget), unseen on a phone. **#719's Live Activity is built** (2026-10-21; DESIGN.md
@@ -129,7 +131,9 @@ login, a new profile for the extension). After that one run, iOS builds go non-i
    voice), unseen on a phone: "Add an event in Kairos" to Siri, with Kairos closed and open, then
    "coffee with Ana Monday 3pm"; the editor should open filled in. On Android, long-press the
    icon for New event. `plugins/with-add-event-shortcut.js` adds the App Intent's Swift to the
-   app target; it first compiles on that build. Then #721 (FR-11).
+   app target; it first compiles on that build. **#721 is built** (2026-10-21; DESIGN.md ›
+   Share-sheet capture): share "Dinner at Pod Gričem Friday 8pm" from Notes and a link from the
+   browser, on both phones, and see each draft before saving. FR-11 is then complete.
    **#782 is built** (2026-10-20): flick a due date, then Done, a tap outside and Save while it
    still coasts; flick the minute wheel hard on the Android for stutter.
    **#765 is built** (2026-10-19): the editor hands the parser the calendar's week start and the
@@ -176,6 +180,8 @@ login, a new profile for the extension). After that one run, iOS builds go non-i
 - **Add an event by voice (#720)** is two steps on iOS (the phrase, then Siri's "What's the
   event?") and nothing on Android but a launcher shortcut: App Actions has no create-event
   intent, Assistant left Android phones in September 2026, and AppFunctions is a private preview.
+- **A shared link (#721) goes into Notes**, as the editor has no URL field and the app doesn't
+  write `event.url` (`sync/event-store.ts`). A URL field would be its own issue.
 - **#486's replies go to a whole series only.** iCloud replies and Google counter-proposals are
   written to `participant.reply_error`. COUNTER's accept/decline UI isn't built (#357).
 - Not built from #360: `schedule_job.group_id`, editing or removing a member or room, filling a

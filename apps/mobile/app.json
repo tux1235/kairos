@@ -87,7 +87,20 @@
       "expo-secure-store",
       "expo-web-browser",
       "expo-apple-authentication",
-      "expo-sharing",
+      [
+        "expo-sharing",
+        {
+          "ios": {
+            "enabled": true,
+            "appGroupId": "group.app.kairos.client",
+            "activationRule": { "supportsText": true, "supportsWebUrlWithMaxCount": 1 }
+          },
+          "android": {
+            "enabled": true,
+            "singleShareMimeTypes": ["text/plain"]
+          }
+        }
+      ],
       "expo-background-task",
       [
         "expo-splash-screen",
