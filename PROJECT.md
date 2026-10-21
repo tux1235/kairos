@@ -73,8 +73,8 @@ app's `auth/callback` (#594, the owner's).
 **Builds.** iOS **build 24** (EAS `1d5abdd7`, TestFlight) and Android preview APK **`f3971c72`**
 (a release build talking to `api.justkairos.com`), both at `28d739d` (2026-10-14). **Device pass 4
 ran on them** (2026-10-15; results on #507). **The next builds carry, unseen on a phone:** #693,
-#694, #697, #699, #700, #701, #702 and #782 (a wheel's value reaches its pop-up's form as it
-spins, so Done, a tap outside or Save mid-spin keeps it). Builds before #548 crash on `main`. Always confirm the
+#694, #697, #699, #700, #701, #702, #782 (a wheel's value reaches its pop-up's form as it
+spins, so Done, a tap outside or Save mid-spin keeps it) and #719 (the Live Activity, iOS). Builds before #548 crash on `main`. Always confirm the
 current builds with `eas build:list` from `apps/mobile`. `ITSAppUsesNonExemptEncryption: false`
 skips TestFlight's compliance step. P6's native work (RevenueCat's SDK, widgets, the Live
 Activity, intents, the share extension) all needs new builds: batch them. **#718's widgets are
@@ -119,7 +119,11 @@ login, a new profile for the extension). After that one run, iOS builds go non-i
    slide waits for #720.
 3. **#507's sightings on the next builds**: #693, #694, #697 and #699–#702, then close #507.
    Batch them with P6's first native work: **#718's widgets are built** (2026-10-19; DESIGN.md ›
-   The Today widget), unseen on a phone. Then #719–#721 (FR-11).
+   The Today widget), unseen on a phone. **#719's Live Activity is built** (2026-10-21; DESIGN.md
+   › The Live Activity), unseen on a phone: the issue's check, an event 20 minutes ahead with
+   Kairos open, then a lock to see it count down, read `NOW` at the start and go after the end;
+   also the switch on Settings › Notifications. No `app.json` change: the widget extension
+   already carries ActivityKit. Then #720 and #721 (FR-11).
    **#782 is built** (2026-10-20): flick a due date, then Done, a tap outside and Save while it
    still coasts; flick the minute wheel hard on the Android for stutter.
    **#765 is built** (2026-10-19): the editor hands the parser the calendar's week start and the
@@ -160,6 +164,9 @@ login, a new profile for the extension). After that one run, iOS builds go non-i
   occurrences. A linked task made offline is refused if its event was deleted meanwhile.
 - **The widgets (#718)** keep their last reading past the second midnight until Kairos opens, and
   Android's drops an ended event within 30 minutes, not on time.
+- **The Live Activity (#719)** starts only with Kairos open (push-to-start waits on the APNs key).
+  Once running, it's moved on by Kairos or the background task, and otherwise holds `NOW` at 0:00
+  after its event until one of them runs or iOS's eight-hour cap ends it.
 - **#486's replies go to a whole series only.** iCloud replies and Google counter-proposals are
   written to `participant.reply_error`. COUNTER's accept/decline UI isn't built (#357).
 - Not built from #360: `schedule_job.group_id`, editing or removing a member or room, filling a

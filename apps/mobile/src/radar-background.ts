@@ -16,6 +16,10 @@
  * A device that has never had an account reads its local calendar, and one signed out reads the
  * SQLite it kept, as the board does (`calendar-events.ts`).
  *
+ * **It also moves the Live Activity on** (#719): onto the next event, or ended, as iOS allows
+ * from the background. On a plan without the radar that part still runs, on the calendar as the
+ * device holds it, without a sync.
+ *
  * The zone is the phone's. The account's is read with the profile, which needs the network and
  * the app's providers; for a person whose phone and account agree, that is the same zone.
  *
@@ -30,7 +34,10 @@ import { SyncStreamConnectionMethod } from '@powersync/react-native';
 import { supabaseClient } from './auth/supabase';
 import { deviceTimeZone } from './device-time-zone';
 import { locks, readCachedEntitlements } from './entitlements';
+import { ownEvents, shownEvents, withOverlays } from './calendar-store';
 import { readEvents } from './event-storage';
+import { liveActivityAt } from './live-activity';
+import { feedLiveActivity, liveActivitySupported } from './live-activity-feed';
 import { notifications } from './notifications';
 import { noticeStoredCalendar, type StoredCalendar } from './radar-notices';
 import { readSettings } from './settings-storage';
@@ -71,16 +78,26 @@ export async function registerRadarTask(): Promise<void> {
 
 async function scanInBackground(): Promise<void> {
   // The radar is Personal (#717): on a plan without it the background stays as quiet as the board.
-  if (locks(await readCachedEntitlements(), 'conflict_radar')) return;
+  const radar = !locks(await readCachedEntitlements(), 'conflict_radar');
+  const settings = await readSettings();
+  // The Live Activity (#719) is moved on here too, with Kairos closed. It reads the calendar on
+  // the device but doesn't sync: a sync is the radar's, and the radar is a plan's.
+  const live = liveActivitySupported && settings.liveActivity;
+  if (!radar && !live) return;
   const timeZone = deviceTimeZone();
-  const [settings, permission, calendar] = await Promise.all([
-    readSettings(),
+  const [permission, calendar] = await Promise.all([
     notifications.readPermission(),
-    readStoredCalendar(timeZone),
+    readStoredCalendar(timeZone, radar),
   ]);
   // A calendar that couldn't be read is not an empty one: scanning it would take every
   // notification back, and the next run would tell them all again.
   if (calendar === null) return;
+  if (live) {
+    const { events, calendars } = calendar;
+    const own = ownEvents(withOverlays(shownEvents(events, calendars), calendars));
+    await feedLiveActivity(liveActivityAt(own, Date.now(), { timeZone }), false);
+  }
+  if (!radar) return;
   await noticeStoredCalendar(
     calendar,
     settings.freeTime.travelMinutes,
@@ -91,12 +108,13 @@ async function scanInBackground(): Promise<void> {
   );
 }
 
-async function readStoredCalendar(timeZone: string): Promise<StoredCalendar | null> {
+async function readStoredCalendar(timeZone: string, sync: boolean): Promise<StoredCalendar | null> {
   const client = supabaseClient();
   if (client !== null && syncEndpoint() !== undefined) {
     const db = powerSync();
     const session = (await client.auth.getSession()).data.session;
-    const ours = session !== null && !db.currentStatus.connected && !db.currentStatus.connecting;
+    const ours =
+      sync && session !== null && !db.currentStatus.connected && !db.currentStatus.connecting;
     try {
       if (ours) {
         const since = Date.now();

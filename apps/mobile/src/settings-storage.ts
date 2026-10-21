@@ -58,6 +58,11 @@ export interface CalendarSettings {
    * to another one.
    */
   freeTime: FreeTimeSettings;
+  /**
+   * Whether the next event shows as a Live Activity (#719, iOS only). On this device, like the
+   * widget it sits beside; iOS has its own switch for it too.
+   */
+  liveActivity: boolean;
 }
 
 /**
@@ -81,6 +86,9 @@ export const DEFAULT_SETTINGS: CalendarSettings = {
   // time somebody has. Travel is on, because the radar's second question (D-5) needs a figure,
   // and half an hour across town is the honest guess with no geocoder behind it.
   freeTime: { bufferMinutes: 0, travelMinutes: 30, recovery: null },
+  // On, as the widget is there to add (owner's `shape`, 2026-10-21): off, most people would never
+  // find it.
+  liveActivity: true,
 };
 
 /** The stored settings, with a default in place of anything missing or unreadable. */
@@ -136,6 +144,10 @@ export function parseSettings(raw: string | null): CalendarSettings {
         : DEFAULT_SETTINGS.workingHoursOn,
     defaultAlerts: parseDefaultAlerts(stored.defaultAlerts),
     freeTime: parseFreeTime(stored.freeTime),
+    liveActivity:
+      typeof stored.liveActivity === 'boolean'
+        ? stored.liveActivity
+        : DEFAULT_SETTINGS.liveActivity,
   };
 }
 

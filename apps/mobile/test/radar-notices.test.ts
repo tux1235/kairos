@@ -4,7 +4,9 @@
  * taken back, the list of what was told outlives the app, and the background task does the same
  * over the calendar as stored.
  */
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ENTITLEMENTS_KEY } from '../src/entitlements';
+import { feedLiveActivity } from '../src/live-activity-feed';
 import { notifications } from '../src/notifications';
 import { RADAR_TASK, registerRadarTask, settled } from '../src/radar-background';
 import {
@@ -67,8 +69,15 @@ const scanOf = (events: StoredEvent[]) =>
 
 const READING = { timeZone: ZAGREB, locale: 'en-GB' };
 
+// The task moves the Live Activity on as an iPhone's would (#719).
+vi.mock('../src/live-activity-feed', () => ({
+  liveActivitySupported: true,
+  feedLiveActivity: vi.fn(async () => {}),
+}));
+
 beforeEach(() => {
   notificationState.permission = { granted: true, canAskAgain: false };
+  vi.mocked(feedLiveActivity).mockClear();
 });
 
 describe('planRadarNotices', () => {
@@ -238,6 +247,57 @@ describe('the background task', () => {
     expect(notificationState.presented.map((it) => it.content.title)).toEqual([
       'Weekly sync overlaps Dentist',
     ]);
+  });
+
+  it('moves the Live Activity onto the next event, and never starts one (#719)', async () => {
+    localStorage.setItem(EVENTS_KEY, JSON.stringify([SYNC, DENTIST]));
+    const realNow = Date.now;
+    Date.now = () => THU + 9.5 * HOUR;
+    try {
+      await taskState.tasks[RADAR_TASK]!();
+    } finally {
+      Date.now = realNow;
+    }
+    const [next, canStart] = vi.mocked(feedLiveActivity).mock.calls.at(-1)!;
+    expect(next?.title).toBe('Weekly sync');
+    expect(canStart).toBe(false);
+  });
+
+  it('moves it on a plan without the radar, and tells nothing there', async () => {
+    const paywall = process.env.EXPO_PUBLIC_PAYWALL;
+    process.env.EXPO_PUBLIC_PAYWALL = 'on';
+    localStorage.setItem(
+      ENTITLEMENTS_KEY,
+      JSON.stringify({
+        tier: 'free',
+        source: null,
+        group_id: null,
+        renews_at: null,
+        ends_at: null,
+        limits: { connected_accounts: 2, active_jobs: 1, participants_per_job: 10 },
+        features: {
+          true_free_time: false,
+          conflict_radar: false,
+          custom_widgets: false,
+          groups: false,
+          published_feeds: false,
+          admin_console: false,
+          priority_queue: false,
+        },
+      }),
+    );
+    localStorage.setItem(RADAR_SEEN_KEY, '[]');
+    localStorage.setItem(EVENTS_KEY, JSON.stringify([SYNC, DENTIST]));
+    const realNow = Date.now;
+    Date.now = () => THU + 9.5 * HOUR;
+    try {
+      await taskState.tasks[RADAR_TASK]!();
+    } finally {
+      Date.now = realNow;
+      process.env.EXPO_PUBLIC_PAYWALL = paywall;
+    }
+    expect(vi.mocked(feedLiveActivity).mock.calls.at(-1)?.[0]?.title).toBe('Weekly sync');
+    expect(notificationState.presented).toEqual([]);
   });
 
   it('scans only once a sync has finished since it connected, not when the socket opens', async () => {
