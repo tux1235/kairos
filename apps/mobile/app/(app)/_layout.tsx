@@ -19,6 +19,7 @@ import { NoticeHost, NoticeProvider } from '../../src/notices';
 import { pageTitle } from '../../src/page-title';
 import { TabBar } from '../../src/tab-bar';
 import { TutorialProvider } from '../../src/tutorials';
+import { LiveActivityUpdates } from '../../src/live-activity-updates';
 import { WidgetUpdates } from '../../src/widget-updates';
 
 /**
@@ -89,7 +90,8 @@ import { WidgetUpdates } from '../../src/widget-updates';
  * is known, and nothing known locks nothing (ADR-034).
  *
  * `WidgetUpdates` (#718) keeps the home-screen widgets on the calendar. It draws nothing and gates
- * nothing: a widget a little behind is still today's.
+ * nothing: a widget a little behind is still today's. `LiveActivityUpdates` (#719) does the same
+ * for the Live Activity on an iPhone.
  *
  * The paper's grain is laid over the whole shell, above every tab and below every sheet.
  */
@@ -108,6 +110,7 @@ export default function RootLayout() {
                         <RemindersProvider>
                           <TutorialProvider>
                             <WidgetUpdates />
+                            <LiveActivityUpdates />
                             <Shell />
                           </TutorialProvider>
                         </RemindersProvider>

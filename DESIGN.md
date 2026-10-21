@@ -1119,6 +1119,45 @@ on the paper, Overprint by day and Black Stock by night, following the phone, wi
 - Hidden calendars and overlays are left out, as the board leaves them out. Tasks aren't shown.
   Custom widgets (Personal) are deferred to P8+ (#718).
 
+### The Live Activity (#719)
+
+The next event on the iPhone's Lock Screen and in the Dynamic Island (owner's `shape`,
+2026-10-21). `src/live-activity.ts` picks it and works out every word, and
+`src/widgets/live-activity.ios.tsx` draws it. The type is San Francisco, heavy and tightly set,
+for the Today widget's reason.
+
+- **Which event.** The small widget's lead: the earliest-starting timed event, not yet ended, on
+  your own shown calendars. Never an all-day event or an overlay's. Not bound to today, so at
+  23:30 a train at 00:15 is next.
+- **When.** From **an hour** before it starts until it ends. It's **on by default**, with a switch
+  on Settings › Notifications (iPhone only).
+- **Two phases in one activity.** `NEXT`, in 11/heavy caps in `textMuted`, counts down to the
+  start. From the start, `NOW` in pink (the spot colour's "now") counts down to the end. The
+  event's start is the activity's `staleDate`, so iOS makes the switch with Kairos closed. Both
+  countdowns are SwiftUI timers and tick on their own. There's no progress bar.
+- **The banner** is printed on the paper, Overprint by day and Black Stock by night. On the left:
+  the phase, then a 3pt rod in the calendar's ink beside the start in a 34 heavy figure in riso
+  blue, the title in key ink on two lines at most, and one muted line with the location and
+  `then 16:30` joined by `·`. Each part is left out when there's none, and "then" is the same
+  day's only. On the right: `STARTS IN` or `ENDS IN` in muted caps over a 22 heavy countdown in
+  key ink.
+- **The Dynamic Island** is always black, so it's printed in Black Stock's inks.
+  - **Compact:** the rod and the start at 14, or `NOW` in pink once it's on, with the countdown
+    trailing.
+  - **Minimal:** the rod alone.
+  - **Expanded:** the phase, rod and start at 22 leading, the countdown trailing, and the title
+    and the muted line along the bottom. The bottom, not the centre, because the centre is the
+    narrow strip under the camera.
+- **Taps** open that occurrence on the board, by the widget's link.
+- **What iOS allows without push** (no APNs key yet):
+  - Starting needs Kairos in front, so an activity appears when Kairos is open in the hour
+    before an event.
+  - Once running, it's **updated** onto the next event rather than ended and started again, by
+    Kairos or by the radar's background task with Kairos closed.
+  - A `NOW` countdown nobody moves on stops at 0:00 until Kairos, that task or iOS's eight-hour
+    cap ends it.
+  - Swiping it away is respected for that event, until Kairos is next launched.
+
 ## 8. Do's and Don'ts
 
 ### Do

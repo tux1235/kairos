@@ -30,6 +30,12 @@ import { AuthProvider } from '../src/auth/session';
 import { SETTINGS_KEY } from '../src/settings-storage';
 import { shownDayKeys } from './screen';
 
+// The Live Activity's switch is an iPhone's alone (#719); here it is shown, as on one.
+vi.mock('../src/live-activity-feed', () => ({
+  liveActivitySupported: true,
+  feedLiveActivity: async () => {},
+}));
+
 /** The zone `test/fixtures/calendar.ts` writes its instants against — see `test/screen.tsx`. */
 const FIXTURE_TIME_ZONE = 'Europe/Zagreb';
 
@@ -214,6 +220,17 @@ describe('across a relaunch', () => {
     expect(screen.queryByRole('button', { name: /^Working hours,/ })).toBeNull();
     fireEvent.click(workingHoursSwitch());
     expect(workingHoursRow().textContent).toBe('09:00 – 15:00');
+  });
+
+  it('keeps the Live Activity off, which starts on (#719)', async () => {
+    await launch();
+    const live = () => screen.getByRole('switch', { name: 'Live Activity' });
+    expect(live().getAttribute('aria-checked')).toBe('true');
+    fireEvent.click(live());
+
+    await relaunch();
+
+    expect(live().getAttribute('aria-checked')).toBe('false');
   });
 
   it('keeps the default alerts, for both kinds of event', async () => {

@@ -26,6 +26,7 @@ export interface SettingsStore extends CalendarSettings {
   setWorkingHoursOn: (workingHoursOn: boolean) => void;
   setDefaultAlerts: (defaultAlerts: DefaultAlerts) => void;
   setFreeTime: (freeTime: FreeTimeSettings) => void;
+  setLiveActivity: (liveActivity: boolean) => void;
 }
 
 const SettingsContext = createContext<SettingsStore | null>(null);
@@ -101,6 +102,10 @@ export function SettingsProvider({ children, initial }: SettingsProviderProps) {
   );
 
   const setFreeTime = useCallback((freeTime: FreeTimeSettings) => change({ freeTime }), [change]);
+  const setLiveActivity = useCallback(
+    (liveActivity: boolean) => change({ liveActivity }),
+    [change],
+  );
 
   if (settings === null) return null;
 
@@ -114,6 +119,7 @@ export function SettingsProvider({ children, initial }: SettingsProviderProps) {
         setWorkingHoursOn,
         setDefaultAlerts,
         setFreeTime,
+        setLiveActivity,
       }}
     >
       {children}

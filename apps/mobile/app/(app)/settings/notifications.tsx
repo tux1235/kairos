@@ -1,8 +1,17 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Button, DefaultAlertsPicker, Field, Text, summariseAlerts } from '@kairos/ui';
+import {
+  Button,
+  DefaultAlertsPicker,
+  Field,
+  Switch,
+  Text,
+  summariseAlerts,
+  useColour,
+} from '@kairos/ui';
 import { useSettings } from '../../../src/calendar-settings';
+import { liveActivitySupported } from '../../../src/live-activity-feed';
 import { useReminders } from '../../../src/reminder-scheduler';
 import { PERMISSION_READING, SettingsPage, settingsStyles } from '../../../src/settings-page';
 
@@ -24,6 +33,7 @@ export default function NotificationSettings() {
   const insets = useSafeAreaInsets();
   const settings = useSettings();
   const reminders = useReminders();
+  const colour = useColour();
   // Which of the two default-alert lists is open, if either. One at a time: they are read on
   // different rows and are twelve 44dp rows together, which is a sheet nobody reaches the end of.
   const [pickingAlerts, setPickingAlerts] = useState<'timed' | 'allDay' | null>(null);
@@ -107,6 +117,24 @@ export default function NotificationSettings() {
             : PERMISSION_NOTE[reminders.permission]}
         </Text>
       </View>
+
+      {/* #719: an iPhone's alone, so the group is only there. Not a notification, so a group of
+          its own, after the alerts. */}
+      {liveActivitySupported ? (
+        <View style={[settingsStyles.group, { borderTopColor: colour.border }]}>
+          <Field label="Live Activity" last>
+            <Switch
+              label="Live Activity"
+              value={settings.liveActivity}
+              onChange={settings.setLiveActivity}
+            />
+          </Field>
+          <Text variant="note" tone="muted" style={settingsStyles.note}>
+            The next event on the Lock Screen and in the Dynamic Island, from an hour before it
+            starts until it ends. It appears when Kairos is open in that hour.
+          </Text>
+        </View>
+      ) : null}
     </SettingsPage>
   );
 }
