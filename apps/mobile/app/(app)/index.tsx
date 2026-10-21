@@ -9,7 +9,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { instantToZoned } from '@kairos/core';
+import { instantToZoned, zonedToInstant } from '@kairos/core';
 import {
   AgendaView,
   Button,
@@ -93,6 +93,7 @@ import { noticeRadar } from '../../src/radar-notices';
 import { locks } from '../../src/entitlements';
 import { useEntitlements } from '../../src/entitlements-store';
 import { notifications } from '../../src/notifications';
+import { draftFromSentence } from '../../src/new-event-link';
 import { widgetLinkTarget } from '../../src/widget-day';
 
 /**
@@ -194,6 +195,8 @@ export default function CalendarScreen() {
   // The radar's list (D-5, #471), and whether the editor opens on its free slots (its Move).
   const [showingRadar, setShowingRadar] = useState(false);
   const [findOnOpen, setFindOnOpen] = useState(false);
+  // And whether it opens with the Title focused (#720): Android's New event shortcut.
+  const [focusTitle, setFocusTitle] = useState(false);
   // And whether it opens on the free times to propose (#583): the radar's Propose.
   const [proposeOnOpen, setProposeOnOpen] = useState(false);
   // The first day on screen for the day and week views, and any day of the shown month for the
@@ -336,6 +339,15 @@ export default function CalendarScreen() {
     ).find((event) => event.id === target.eventId);
     if (occurrence !== undefined) open(occurrence);
   }, [store.ready, widgetLink.event, widgetLink.at, widgetLink.today]);
+  // "Add an event in Kairos" (#720): Siri's sentence fills a new event, on its own day, for Save
+  // to confirm; Android's shortcut brings no sentence, so the Title is focused to take one. Once
+  // the calendar has loaded, and once per link, as the widget's.
+  const newEventLink = useLocalSearchParams<{ new?: string; text?: string }>();
+  useEffect(() => {
+    if (!store.ready || newEventLink.new === undefined) return;
+    router.setParams({ new: undefined, text: undefined });
+    openNewEventFrom(newEventLink.text);
+  }, [store.ready, newEventLink.new, newEventLink.text]);
   // A trip there is no time for marks the block of the event it can't reach.
   const warnings = useMemo(
     () =>
@@ -767,6 +779,7 @@ export default function CalendarScreen() {
         clashes={clashes}
         freeSlots={slots}
         findOnOpen={findOnOpen}
+        focusTitle={focusTitle}
         // #583: Your reply, on somebody else's meeting this account can answer. A reply goes at
         // once, to the whole series for now.
         reply={invitation ?? undefined}
@@ -1050,6 +1063,29 @@ export default function CalendarScreen() {
     });
   }
 
+  /** A new event from a link (#720): today's working-day start, unless the sentence says when. */
+  function openNewEventFrom(text: string | undefined) {
+    const midnight = zonedToInstant({ ...today, hour: 0, minute: 0, second: 0 }, homeTimeZone);
+    const blank = draftAtSlot(
+      midnight,
+      settings.workingHours.startHour * 60,
+      NEW_EVENT_COLOUR,
+      settings.defaultAlerts.timed,
+    );
+    const draft =
+      text === undefined
+        ? blank
+        : draftFromSentence(blank, text, {
+            now: Date.now(),
+            timeZone: homeTimeZone,
+            weekStartsOn: settings.weekStartsOn,
+          });
+    const day = instantToZoned(draft.startMs, homeTimeZone);
+    setAnchorKey(snapTo(view, dayKey(day.year, day.month, day.day), settings.weekStartsOn));
+    setFocusTitle(text === undefined);
+    edit({ draft, occurrenceStartMs: null });
+  }
+
   function saveDraft(scope: OccurrenceScope = 'all') {
     if (opened === null) return;
     const series = opened.draft.id === null ? null : (store.find(opened.draft.id) ?? null);
@@ -1084,6 +1120,7 @@ export default function CalendarScreen() {
 
   function closeEditor() {
     setFindOnOpen(false);
+    setFocusTitle(false);
     setProposeOnOpen(false);
     setDraft(null);
     setOpenedDraft(null);

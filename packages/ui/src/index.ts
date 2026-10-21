@@ -42,6 +42,7 @@ export * from './calendar/time-grid-hit';
 export * from './calendar/free-time';
 export * from './calendar/radar';
 export * from './calendar/event-draft';
+export * from './calendar/sentence-locale';
 export * from './calendar/search';
 export * from './calendar/EventRow';
 export * from './calendar/TaskRow';
