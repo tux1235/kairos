@@ -9,7 +9,14 @@
  */
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
-import type { EventInput, EventPatch, EventStore, FeedCalendar, StoredException } from '@kairos/db';
+import type {
+  EventInput,
+  EventPatch,
+  EventStore,
+  FeedCalendar,
+  StoredEvent,
+  StoredException,
+} from '@kairos/db';
 import { icsToEvents, type ImportResult, type ImportedException } from './ics-import.js';
 
 export interface IcsFeedFetchResult {
@@ -161,6 +168,26 @@ function withoutCalendar({ calendar_id: _calendarId, ...patch }: EventInput): Ev
   return patch;
 }
 
+/** #779: whether writing `patch` would change `stored` at all. Postgres spells an instant its own
+ * way (`+00:00`), so instants compare as instants; arrays compare element by element. */
+function changesNothing(stored: StoredEvent, patch: EventPatch): boolean {
+  return Object.entries(patch).every(([key, value]) => {
+    if (value === undefined) return true;
+    const current = stored[key as keyof StoredEvent];
+    if (key === 'start_utc' || key === 'end_utc') {
+      return Date.parse(value as string) === Date.parse(current as string);
+    }
+    if (Array.isArray(value)) {
+      return (
+        Array.isArray(current) &&
+        current.length === value.length &&
+        value.every((item, i) => item === current[i])
+      );
+    }
+    return value === (current ?? null);
+  });
+}
+
 // The same stand-in for "every event" as google-sync.ts and app.ts's ICS export.
 const ALL_EVENTS_RANGE = { from: '1900-01-01T00:00:00.000Z', to: '2200-01-01T00:00:00.000Z' };
 
@@ -238,9 +265,10 @@ async function refreshOnce(
   }
 
   const local = await eventStore.listEvents({ ...ALL_EVENTS_RANGE, calendarId: feed.id });
-  const idByUid = new Map(
-    local.filter((event) => event.uid != null).map((event) => [event.uid as string, event.id]),
+  const byUid = new Map(
+    local.filter((event) => event.uid != null).map((event) => [event.uid as string, event]),
   );
+  const idByUid = new Map([...byUid].map(([uid, event]) => [uid, event.id]));
   const diff = diffIcsFeed(new Set(idByUid.keys()), body, feed.id, feed.home_tz);
 
   let created = 0;
@@ -256,7 +284,10 @@ async function refreshOnce(
     deleted++;
   }
   for (const { uid, input } of diff.toUpdate) {
-    const saved = await eventStore.updateEvent(idByUid.get(uid) as string, withoutCalendar(input));
+    // #779: an event the feed didn't change is not rewritten (each write bumps `updated_at`).
+    const patch = withoutCalendar(input);
+    if (changesNothing(byUid.get(uid) as StoredEvent, patch)) continue;
+    const saved = await eventStore.updateEvent(idByUid.get(uid) as string, patch);
     if (saved.ok) updated++;
   }
   for (const input of diff.toCreate) {

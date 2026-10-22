@@ -279,6 +279,42 @@ describe('refreshIcsFeed', () => {
     expect(await titles()).toEqual(['Autumn break (moved)', 'No UID']);
   });
 
+  it('#779: rewrites no event the feed did not change, and only the one it did', async () => {
+    const events = (sports: string) => [
+      vevent('a@feed', 'Autumn break', '20261102', ['CATEGORIES:School', 'LOCATION:Zagreb']),
+      vevent('b@feed', sports, '20261010'),
+      vevent('w@feed', 'Weekly assembly', '20261005', ['RRULE:FREQ=WEEKLY']),
+    ];
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValueOnce(textResponse(200, feedBody(events('Sports day'))))
+        .mockResolvedValueOnce(textResponse(200, feedBody(events('Sports day'))))
+        .mockResolvedValueOnce(textResponse(200, feedBody(events('Sports day (indoors)')))),
+    );
+    const { store, feed, titles } = await subscribed();
+    // Postgres hands instants back as `+00:00`, not ISO's `Z`.
+    const listEvents = store.listEvents.bind(store);
+    store.listEvents = async (query) =>
+      (await listEvents(query)).map((event) => ({
+        ...event,
+        start_utc: event.start_utc.replace('.000Z', '+00:00'),
+        end_utc: event.end_utc.replace('.000Z', '+00:00'),
+      }));
+    const updateEvent = vi.spyOn(store, 'updateEvent');
+
+    await refreshIcsFeed(await feed(), store, NOW);
+    const unchanged = await refreshIcsFeed(await feed(), store, NOW);
+    expect(unchanged).toMatchObject({ status: 'ok', created: 0, updated: 0, deleted: 0 });
+    expect(updateEvent).not.toHaveBeenCalled();
+
+    const changed = await refreshIcsFeed(await feed(), store, NOW);
+    expect(changed).toMatchObject({ status: 'ok', created: 0, updated: 1, deleted: 0 });
+    expect(updateEvent).toHaveBeenCalledTimes(1);
+    expect(await titles()).toEqual(['Autumn break', 'Sports day (indoors)', 'Weekly assembly']);
+  });
+
   it('changes nothing on a 304 and sends the stored validators', async () => {
     const fetchMock = vi
       .fn()

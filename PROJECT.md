@@ -60,9 +60,12 @@ Firebase `kairos-a7107`; **iOS pushes need EAS's APNs key** (`eas credentials`).
 
 **Supabase is on Pro** (the owner, 2026-10-20), after Free's quotas were passed (egress 6.3 of
 5 GB, log ingestion 7.9 of 1 GB); `/health` reported `database: ok` after the upgrade. **The
-main cause is #779 (Dev B):** each 15-minute refresh of the subscribed feed "SFZG - Raspored"
-rewrites all 508 of its events, changed or not (seen in the API Gateway log, 2026-10-20). The job
-worker's idle polling (two calls every 2 s) adds log lines too; its share is unmeasured.
+main cause, #779, is fixed (2026-10-22):** a feed refresh rewrote every event (all 508 of "SFZG -
+Raspored"'s, every 15 minutes); now it writes only the events whose fields changed. **After the
+deploy, check it live** (#779's manual steps: no ~508-`PATCH` burst in the API Gateway log, and
+the feed's `max(updated_at)` stops moving), then close #779. A feed's UID-less events and its
+occurrence rows are still rewritten each refresh (few in practice). The job worker's idle
+polling (two calls every 2 s) adds log lines too; its share is unmeasured.
 
 **Google OAuth stays in Testing** (publishing needs a privacy policy and terms; #620 is P7's):
 refresh tokens expire after 7 days. When Settings offers **Reconnect**, use it. Never
