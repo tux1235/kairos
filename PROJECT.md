@@ -15,6 +15,15 @@
 
 ## Current phase
 
+**Down since 2026-10-22: the Railway incident (#792).** Railway reported a third party may have
+read customer environment variables (status.railway.com, QH8L8B3E). Supabase's legacy keys are
+disabled, so **the API, the web app and builds 21–22 can't reach Supabase** until the staged
+values deploy. **Hobby builds are paused at Railway**, and Pro's run now. Done: new
+`sb_publishable_`/`sb_secret_` keys (the secret key answers 200 sent the way `packages/db` sends
+it, so no code change), and the stored provider tokens re-encrypted under a new
+`KAIROS_TOKEN_ENCRYPTION_KEY`. Left on #792: deploy, check, revoke the old Google, Microsoft,
+Resend and Expo values, and review the logs. New store builds on the publishable key: #788.
+
 **P6 — Monetisation & polish** (SSD §10), **opened 2026-10-16** when P5 closed. **Exit:** a
 purchase completes on iOS, Android and web, entitlements are honoured across devices, and a full
 accessibility audit passes. **P6 is filed** (2026-10-16): #711–#725, with #609 (onboarding).
@@ -105,6 +114,9 @@ Group), so the next iOS build needs one more interactive run for its profile.
 
 **Client (Dev A)**: every look through Impeccable, `shape` first (CLAUDE.md §5).
 
+0. **#792, then #788, before anything else** (the Railway incident, above): deploy and revoke
+   once Railway builds again; store builds on the publishable key, which EAS can do now. #789
+   (over-the-air updates, SSD §8.4) and #791 (the incident runbook, SSD §12.2) are P7.
 1. **#717, the paywall: its no-build part is built, switched off** (2026-10-19; the owner's
    `shape` decisions are on #717 and in DESIGN.md › Plans and offers). The entitlements are read
    and cached (`src/entitlements*.ts`), Settings › Plans exists, and offers appear at a third
@@ -471,7 +483,9 @@ entry, or confirmation it's the identical root cause.
     the fix and its one stated remaining gap: `eventType` isn't persisted, so a read-only event's
     skip only holds within the sync cycle that saw it). Verified live 2026-09-19.
   - Token encryption (`token-crypto.ts`, AES-256-GCM keyed by `KAIROS_TOKEN_ENCRYPTION_KEY`) is a
-    stated stand-in for SSD §12.2's "managed KMS key" — no KMS exists in `infra/` yet.
+    stated stand-in for SSD §12.2's "managed KMS key" — no KMS exists in `infra/` yet. One key
+    and no rotation path: on 2026-10-22 it was rotated only because the outage stopped all writes
+    (#790, P7).
   - The automatic sync loop (`sync-loop.ts`) is a plain `setInterval` inside `services/api`'s own
     process under the Supabase service-role key — single-process, no distributed lock (only an in-process
     per-connection one, #420), a stand-in
