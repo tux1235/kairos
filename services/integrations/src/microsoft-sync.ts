@@ -768,13 +768,8 @@ export async function pushMicrosoftCalendar(
 
   // #486: the user's replies to invitations, through Graph's accept, tentativelyAccept and
   // decline, which Outlook sends the organiser. A new time goes only with Maybe or Decline.
-  for (const { event, self } of pendingReplies(
-    local,
-    participants,
-    calendar.pushed_at,
-    pulledIds,
-    selfEmail,
-  )) {
+  const replies = pendingReplies(local, participants, calendar.pushed_at, pulledIds, selfEmail);
+  for (const { event, self } of replies) {
     const response =
       self.rsvp_status === 'accepted'
         ? 'accept'
@@ -804,7 +799,14 @@ export async function pushMicrosoftCalendar(
     }
   }
 
-  await onPushed(now().toISOString());
+  // #798: as Google's: nothing pulled and nothing to push leaves `pushed_at` where it is.
+  if (
+    pulledIds.size > 0 ||
+    changed.length > 0 ||
+    changedExceptions.length > 0 ||
+    replies.length > 0
+  )
+    await onPushed(now().toISOString());
   return summary;
 }
 

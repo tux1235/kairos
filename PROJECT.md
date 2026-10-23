@@ -72,10 +72,10 @@ Firebase `kairos-a7107`; **iOS pushes need EAS's APNs key** (`eas credentials`).
 5 GB, log ingestion 7.9 of 1 GB); `/health` reported `database: ok` after the upgrade. **The
 main cause, #779, is fixed and verified live (closed 2026-10-23):** a feed refresh no longer
 rewrites unchanged events (no `PATCH /rest/v1/event` in an hour of gateway logs; "SFZG -
-Raspored"'s `max(updated_at)` holds), and #795 lets a 508-event feed finish its refresh. **Still
-open, #798:** every 30-second sweep writes `sync_token` and `pushed_at` on each provider calendar,
-and PowerSync's `SELECT * FROM calendar` replicates each write (about 11,500 a day for the owner's
-two Google calendars). **The job worker's idle polling is 57% of gateway requests** (3,591 of
+Raspored"'s `max(updated_at)` holds), and #795 lets a 508-event feed finish its refresh. **#798
+is merged, not yet verified live:** a sweep that pulls nothing and has nothing to push writes no
+`sync_token` or `pushed_at` (each was a `calendar` write PowerSync replicated, about 11,500 a day
+for the owner's two Google calendars), and a quiet Google pull reads no events. **The job worker's idle polling is 57% of gateway requests** (3,591 of
 6,287 in an hour, 2026-10-23): log volume, but its `PATCH` matches no rows, so nothing replicates.
 
 **Google OAuth stays in Testing** (publishing needs a privacy policy and terms; #620 is P7's):
@@ -161,10 +161,9 @@ login and team id. After that one run, iOS builds go non-interactive again.
 
 **Platform (Dev B)**
 
-0. **#798 first:** a sync sweep that finds nothing new should write no `calendar` row (each write
-   is a PowerSync operation). Mind `pushed_at`: it must still pass what the sweep pulled. #795
-   (2026-10-23, by Dev A with the owner's go-ahead) is live and verified: `listExceptions` and
-   `listParticipants` now read 200 ids per request.
+0. **#798's live check:** once deployed, Supabase › Logs should show no `PATCH /rest/v1/calendar`
+   in a quiet 5 minutes (it was 40–41), then close #798. Not done: narrowing PowerSync's
+   `SELECT * FROM calendar` (no longer needed for quiet sweeps).
 1. **#712's limits are on live** (2026-10-20, `0027` applied the same day): Free's two accounts,
    one job solved at a time (`queued` or `running`; drafts don't count, since a job can't be
    deleted) and ten people; Personal's 25. Its live check passed on the web (results on #712)

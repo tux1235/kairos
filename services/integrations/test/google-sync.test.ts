@@ -506,6 +506,49 @@ describe('pullCalendar', () => {
     expect(summary.created).toBe(2);
     expect(summary.readOnlyProviderEventIds).toEqual(new Set(['g-gmail']));
   });
+
+  // #798: each `calendar` write is a PowerSync operation on every device the owner has.
+  it('writes no sync token when an incremental sync brings nothing new (#798)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(jsonResponse(200, { items: [], nextSyncToken: 'sync-2' })),
+    );
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    const onSyncToken = vi.fn().mockResolvedValue(undefined);
+
+    const summary = await pullCalendar(
+      'access-1',
+      { ...syncCalendar, sync_token: 'sync-1' },
+      CAL_TZ,
+      eventStore,
+      onSyncToken,
+    );
+    expect(summary).toMatchObject({ created: 0, updated: 0, deleted: 0, exceptions: 0 });
+    expect(summary.pulledIds.size).toBe(0);
+    expect(onSyncToken).not.toHaveBeenCalled();
+  });
+
+  it('does not rewrite a sync token Google handed back unchanged (#798)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi
+        .fn()
+        .mockResolvedValue(
+          jsonResponse(200, { items: [timedGoogleEvent], nextSyncToken: 'sync-1' }),
+        ),
+    );
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    const onSyncToken = vi.fn().mockResolvedValue(undefined);
+
+    await pullCalendar(
+      'access-1',
+      { ...syncCalendar, sync_token: 'sync-1' },
+      CAL_TZ,
+      eventStore,
+      onSyncToken,
+    );
+    expect(onSyncToken).not.toHaveBeenCalled();
+  });
 });
 
 describe('pushCalendar', () => {
@@ -809,6 +852,22 @@ describe('pushCalendar', () => {
     expect(console.error).toHaveBeenCalledWith(expect.stringContaining('local-refused'));
     vi.restoreAllMocks();
   });
+
+  it('leaves pushed_at alone when nothing changed and nothing was pulled (#798)', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    const onPushed = vi.fn().mockResolvedValue(undefined);
+
+    await pushCalendar(
+      'access-1',
+      { ...syncCalendar, pushed_at: new Date(Date.now() - 60_000).toISOString() },
+      eventStore,
+      onPushed,
+    );
+    expect(onPushed).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });
 
 // #205: a Google single-occurrence exception (an instance carrying `recurringEventId`) maps onto
@@ -1050,11 +1109,12 @@ describe('push skips what the same sync just pulled', () => {
 
     const pushFetch = vi.fn();
     vi.stubGlobal('fetch', pushFetch);
+    const onPushed = vi.fn().mockResolvedValue(undefined);
     const summary = await pushCalendar(
       'access-1',
       { ...syncCalendar, pushed_at: new Date(Date.now() - 60_000).toISOString() },
       eventStore,
-      vi.fn(),
+      onPushed,
       pulled.readOnlyProviderEventIds,
       undefined,
       undefined,
@@ -1062,6 +1122,8 @@ describe('push skips what the same sync just pulled', () => {
     );
     expect(summary.pushed).toBe(0);
     expect(pushFetch).not.toHaveBeenCalled();
+    // #798: pushed_at still moves past what was pulled, or the next sweep pushes it back.
+    expect(onPushed).toHaveBeenCalled();
   });
 });
 

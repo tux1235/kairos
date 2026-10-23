@@ -320,7 +320,9 @@ export interface PullSummary {
  * `410` mid-sync forces one. Matches an incoming event first by `provider_event_id` (already
  * linked from an earlier sync), then by `uid` via `groupByUid` against every local, unlinked
  * event in this calendar (adopts a row an earlier ICS import created instead of duplicating it),
- * and only then creates a new row. Persists the new `nextSyncToken` either way.
+ * and only then creates a new row. Persists a new `nextSyncToken` — but an incremental sync that
+ * brings nothing returns before reading or writing anything (#798: each `calendar` write is a
+ * PowerSync operation, and an old token stays valid).
  */
 export async function pullCalendar(
   accessToken: string,
@@ -332,6 +334,7 @@ export async function pullCalendar(
 ): Promise<PullSummary> {
   let events: GoogleEvent[];
   let nextSyncToken: string;
+  let full = calendar.sync_token === null;
   try {
     const result = await listGoogleEvents(accessToken, calendar.provider_calendar_id, {
       syncToken: calendar.sync_token ?? undefined,
@@ -340,9 +343,22 @@ export async function pullCalendar(
     nextSyncToken = result.nextSyncToken;
   } catch (err) {
     if (!(err instanceof SyncTokenExpiredError)) throw err;
+    full = true;
     const result = await listGoogleEvents(accessToken, calendar.provider_calendar_id);
     events = result.events;
     nextSyncToken = result.nextSyncToken;
+  }
+  if (events.length === 0 && !full) {
+    return {
+      created: 0,
+      updated: 0,
+      deleted: 0,
+      skippedInstances: 0,
+      exceptions: 0,
+      providerWon: 0,
+      readOnlyProviderEventIds: new Set(),
+      pulledIds: new Set(),
+    };
   }
 
   const localEvents = await eventStore.listEvents({ ...ALL_EVENTS_RANGE, calendarId: calendar.id });
@@ -527,7 +543,7 @@ export async function pullCalendar(
     exceptions++;
   }
 
-  await onSyncToken(nextSyncToken);
+  if (nextSyncToken !== calendar.sync_token) await onSyncToken(nextSyncToken);
   return {
     created,
     updated,
@@ -775,7 +791,15 @@ export async function pushCalendar(
     }
   }
 
-  await onPushed(now().toISOString());
+  // #798: with nothing pulled and nothing to push, no row is newer than `pushed_at`, so moving it
+  // would only write the `calendar` row (a PowerSync operation) for nothing.
+  if (
+    pulledIds.size > 0 ||
+    changed.length > 0 ||
+    changedExceptions.length > 0 ||
+    replies.length > 0
+  )
+    await onPushed(now().toISOString());
   return { pushed, providerWon, skippedReadOnly, failed };
 }
 
