@@ -20,11 +20,10 @@ customer environment variables (status.railway.com, QH8L8B3E). Supabase's legacy
 disabled, and new `sb_publishable_`/`sb_secret_` keys and a new `KAIROS_TOKEN_ENCRYPTION_KEY`
 (stored tokens re-encrypted) **are live since 2026-10-23**: `/health` reports `database: ok`,
 and `web` was rebuilt on the publishable key (a plain redeploy kept the old one built in).
-**Builds 21–22 still can't reach Supabase** until #788's builds. Left on #792: the owner's
-Google connection is `reauth_required`, and Reconnect from the web app needs
-`KAIROS_OAUTH_REDIRECT_ALLOWLIST` (below); that reconnect is the check on the new Google secret
-and encryption key. Then revoke the old Google, Microsoft, Resend and Expo values and review the
-logs; the invitation email check waits for #788.
+**Installed builds (21–24) can't reach Supabase** until #788's builds. Google is verified (a
+reconnect from the web app stayed `active`), and the old Google, Microsoft, Resend and Expo
+values are revoked (the owner, 2026-10-23). Left on #792: the log review (not yet confirmed)
+and the invitation email check, which waits for #788.
 
 **P6 — Monetisation & polish** (SSD §10), **opened 2026-10-16** when P5 closed. **Exit:** a
 purchase completes on iOS, Android and web, entitlements are honoured across devices, and a full
@@ -97,13 +96,14 @@ current builds with `eas build:list` from `apps/mobile`. `ITSAppUsesNonExemptEnc
 skips TestFlight's compliance step. P6's native work (RevenueCat's SDK, widgets, the Live
 Activity, intents, the share extension) all needs new builds: batch them. **#718's widgets are
 the first:** the next iOS build adds the `ExpoWidgetsTarget` extension
-(`app.kairos.client.ExpoWidgetsTarget`, App Group `group.app.kairos.client`). **Under way
-(2026-10-19), both at `89cdba2`:** Android preview APK `9b2ac959`, finished. The iOS build failed
-non-interactively for want of the extension's profile, and **Dev B is running it interactively**
-(`eas build --platform ios --profile production --auto-submit` from `apps/mobile`, Apple
-login, a new profile for the extension). After that one run, iOS builds go non-interactive again.
-**#721 adds a second extension** (`app.kairos.client.expo-sharing-extension`, the same App
-Group), so the next iOS build needs one more interactive run for its profile.
+(`app.kairos.client.ExpoWidgetsTarget`, App Group `group.app.kairos.client`). **#788's builds,
+under way (2026-10-23, at `255fa86`, on the publishable key in both EAS environments):** Android
+preview APK **`9018fd74`**, building. **iOS waits on the owner's interactive run** (Dev B's from
+2026-10-19 never happened): non-interactive fails for want of the extensions' profiles
+(`app.kairos.client.ExpoWidgetsTarget` from #718, `app.kairos.client.expo-sharing-extension` from
+#721, both in App Group `group.app.kairos.client`). From `apps/mobile`, in a real terminal:
+`npx eas-cli@latest build --platform ios --profile production --auto-submit`, with the Apple
+login and team id. After that one run, iOS builds go non-interactive again.
 
 ---
 
@@ -121,8 +121,9 @@ Group), so the next iOS build needs one more interactive run for its profile.
 
 **Client (Dev A)**: every look through Impeccable, `shape` first (CLAUDE.md §5).
 
-0. **#792, then #788, before anything else** (the Railway incident, above): deployed; Reconnect
-   Google from the web app, then revoke; store builds on the publishable key (#788). #789
+0. **#788, before anything else:** the iOS build's interactive run (Builds, above), then sign
+   in, sync and an invitation email on both phones; that email and the log review are what's
+   left on #792 (deployed, Google verified, old secrets revoked). #789
    (over-the-air updates, SSD §8.4) and #791 (the incident runbook, SSD §12.2) are P7.
 1. **#717, the paywall: its no-build part is built, switched off** (2026-10-19; the owner's
    `shape` decisions are on #717 and in DESIGN.md › Plans and offers). The entitlements are read
