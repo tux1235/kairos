@@ -200,6 +200,41 @@ describe('createSupabaseEventStore exceptions (#205)', () => {
   });
 });
 
+describe('createSupabaseEventStore reads by a long list of event ids (#795)', () => {
+  // PostgREST echoes the query in `Content-Location`, and Node refuses a response whose headers
+  // pass 16 KB: ~390 ids in one `in.(…)`. The fake is a Node server, so it has the same limit.
+  async function setUpMany(count: number) {
+    await setUp();
+    const ids = Array.from({ length: count }, (_, i) => `${crypto.randomUUID()}-${i}`);
+    for (const id of ids) {
+      fake!.events.push({ ...fake!.events[0]!, id });
+      fake!.exceptions.push({
+        id: `ex-${id}`,
+        event_id: id,
+        recurrence_id: '2026-09-17T10:00:00+00:00',
+        cancelled: true,
+        override_payload: null,
+      });
+      fake!.participants.push({ id: `p-${id}`, event_id: id, email: 'ana@example.com' });
+    }
+    return ids;
+  }
+
+  it('lists the exceptions of 500 events', async () => {
+    const ids = await setUpMany(500);
+    const store = createSupabaseEventStore(fake!.url, 'anon-key', makeTestToken(userA));
+
+    expect(await store.listExceptions(ids)).toHaveLength(500);
+  });
+
+  it('lists the participants of 500 events', async () => {
+    const ids = await setUpMany(500);
+    const store = createSupabaseEventStore(fake!.url, 'anon-key', makeTestToken(userA));
+
+    expect(await store.listParticipants(ids)).toHaveLength(500);
+  });
+});
+
 describe('createSupabaseEventStore feed calendars (#160)', () => {
   it('inserts an ics calendar owned by the caller and reads feeds back with the owner zone', async () => {
     await setUp();

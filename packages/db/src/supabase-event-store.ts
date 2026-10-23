@@ -29,6 +29,21 @@ const TOMBSTONE_COLUMNS =
 const EXCEPTION_COLUMNS =
   'id, event_id, recurrence_id, cancelled, override_payload, provider_event_id, etag, updated_at';
 
+/**
+ * #795: how many ids one `in.(…)` filter carries. PostgREST echoes the query back in
+ * `Content-Location`, and Node refuses a response whose headers pass 16 KB, which a list of
+ * ~390 UUIDs reaches. 200 keeps each request near 8 KB.
+ */
+const IN_LIST_BATCH = 200;
+
+function inBatches(ids: string[]): string[][] {
+  const batches = [];
+  for (let start = 0; start < ids.length; start += IN_LIST_BATCH) {
+    batches.push(ids.slice(start, start + IN_LIST_BATCH));
+  }
+  return batches;
+}
+
 /** Postgres spells a `timestamptz` `2026-09-17T10:00:00+00:00`; everything else here uses ISO. */
 function normaliseException(row: StoredException): StoredException {
   return { ...row, recurrence_id: new Date(Date.parse(row.recurrence_id)).toISOString() };
@@ -72,13 +87,16 @@ export function createSupabaseEventStore(
   });
 
   async function listParticipants(eventIds: string[]): Promise<StoredParticipant[]> {
-    if (eventIds.length === 0) return [];
-    const { data, error } = await client
-      .from('participant')
-      .select(PARTICIPANT_COLUMNS)
-      .in('event_id', eventIds);
-    if (error) throw new Error(error.message);
-    return (data ?? []) as StoredParticipant[];
+    const participants: StoredParticipant[] = [];
+    for (const batch of inBatches(eventIds)) {
+      const { data, error } = await client
+        .from('participant')
+        .select(PARTICIPANT_COLUMNS)
+        .in('event_id', batch);
+      if (error) throw new Error(error.message);
+      participants.push(...((data ?? []) as StoredParticipant[]));
+    }
+    return participants;
   }
 
   /** #285: 0012's `delete_mirrored_*`, which delete without leaving a tombstone. */
@@ -92,13 +110,16 @@ export function createSupabaseEventStore(
   }
 
   async function listExceptions(eventIds: string[]): Promise<StoredException[]> {
-    if (eventIds.length === 0) return [];
-    const { data, error } = await client
-      .from('event_exception')
-      .select(EXCEPTION_COLUMNS)
-      .in('event_id', eventIds);
-    if (error) throw new Error(error.message);
-    return ((data ?? []) as StoredException[]).map(normaliseException);
+    const exceptions: StoredException[] = [];
+    for (const batch of inBatches(eventIds)) {
+      const { data, error } = await client
+        .from('event_exception')
+        .select(EXCEPTION_COLUMNS)
+        .in('event_id', batch);
+      if (error) throw new Error(error.message);
+      exceptions.push(...((data ?? []) as StoredException[]).map(normaliseException));
+    }
+    return exceptions;
   }
 
   return {
