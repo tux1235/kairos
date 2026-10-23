@@ -71,13 +71,13 @@ Firebase `kairos-a7107`; **iOS pushes need EAS's APNs key** (`eas credentials`).
 
 **Supabase is on Pro** (the owner, 2026-10-20), after Free's quotas were passed (egress 6.3 of
 5 GB, log ingestion 7.9 of 1 GB); `/health` reported `database: ok` after the upgrade. **The
-main cause, #779, is fixed (2026-10-22):** a feed refresh rewrote every event (all 508 of "SFZG -
-Raspored"'s, every 15 minutes); now it writes only the events whose fields changed. **#795 blocked
-its live check** (a feed past ~390 events never finished a refresh, so it was refetched and
-reread every 30 s; fixed 2026-10-23). After #795's deploy, run #779's manual steps (no ~508-`PATCH` burst in the API Gateway log, and the feed's
-`max(updated_at)` stops moving), then close #779. A feed's UID-less events and its
-occurrence rows are still rewritten each refresh (few in practice). The job worker's idle
-polling (two calls every 2 s) adds log lines too; its share is unmeasured.
+main cause, #779, is fixed and verified live (closed 2026-10-23):** a feed refresh no longer
+rewrites unchanged events (no `PATCH /rest/v1/event` in an hour of gateway logs; "SFZG -
+Raspored"'s `max(updated_at)` holds), and #795 lets a 508-event feed finish its refresh. **Still
+open, #798:** every 30-second sweep writes `sync_token` and `pushed_at` on each provider calendar,
+and PowerSync's `SELECT * FROM calendar` replicates each write (about 11,500 a day for the owner's
+two Google calendars). **The job worker's idle polling is 57% of gateway requests** (3,591 of
+6,287 in an hour, 2026-10-23): log volume, but its `PATCH` matches no rows, so nothing replicates.
 
 **Google OAuth stays in Testing** (publishing needs a privacy policy and terms; #620 is P7's):
 refresh tokens expire after 7 days. When Settings offers **Reconnect**, use it. Never
@@ -160,11 +160,10 @@ Group), so the next iOS build needs one more interactive run for its profile.
 
 **Platform (Dev B)**
 
-0. **#795 is fixed** (2026-10-23, by Dev A with the owner's go-ahead): `listExceptions` and
-   `listParticipants` read 200 ids per request, since a ~390-id `in.(…)` came back with response
-   headers past Node's 16 KB. The "SFZG - Raspored" feed had failed every 30-second sweep. After
-   the deploy, check its `feed_refreshed_at` advances, then run #779's live check. If
-   `NODE_OPTIONS=--max-http-header-size=65536` was set on the API as a stopgap, remove it.
+0. **#798 first:** a sync sweep that finds nothing new should write no `calendar` row (each write
+   is a PowerSync operation). Mind `pushed_at`: it must still pass what the sweep pulled. #795
+   (2026-10-23, by Dev A with the owner's go-ahead) is live and verified: `listExceptions` and
+   `listParticipants` now read 200 ids per request.
 1. **#712's limits are on live** (2026-10-20, `0027` applied the same day): Free's two accounts,
    one job solved at a time (`queued` or `running`; drafts don't count, since a job can't be
    deleted) and ten people; Personal's 25. Its live check passed on the web (results on #712)
