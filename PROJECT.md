@@ -15,14 +15,16 @@
 
 ## Current phase
 
-**Down since 2026-10-22: the Railway incident (#792).** Railway reported a third party may have
-read customer environment variables (status.railway.com, QH8L8B3E). Supabase's legacy keys are
-disabled, so **the API, the web app and builds 21–22 can't reach Supabase** until the staged
-values deploy. **Hobby builds are paused at Railway**, and Pro's run now. Done: new
-`sb_publishable_`/`sb_secret_` keys (the secret key answers 200 sent the way `packages/db` sends
-it, so no code change), and the stored provider tokens re-encrypted under a new
-`KAIROS_TOKEN_ENCRYPTION_KEY`. Left on #792: deploy, check, revoke the old Google, Microsoft,
-Resend and Expo values, and review the logs. New store builds on the publishable key: #788.
+**The Railway incident (#792), 2026-10-22.** Railway reported a third party may have read
+customer environment variables (status.railway.com, QH8L8B3E). Supabase's legacy keys are
+disabled, and new `sb_publishable_`/`sb_secret_` keys and a new `KAIROS_TOKEN_ENCRYPTION_KEY`
+(stored tokens re-encrypted) **are live since 2026-10-23**: `/health` reports `database: ok`,
+and `web` was rebuilt on the publishable key (a plain redeploy kept the old one built in).
+**Builds 21–22 still can't reach Supabase** until #788's builds. Left on #792: the owner's
+Google connection is `reauth_required`, and Reconnect from the web app needs
+`KAIROS_OAUTH_REDIRECT_ALLOWLIST` (below); that reconnect is the check on the new Google secret
+and encryption key. Then revoke the old Google, Microsoft, Resend and Expo values and review the
+logs; the invitation email check waits for #788.
 
 **P6 — Monetisation & polish** (SSD §10), **opened 2026-10-16** when P5 closed. **Exit:** a
 purchase completes on iOS, Android and web, entitlements are honoured across devices, and a full
@@ -78,8 +80,9 @@ polling (two calls every 2 s) adds log lines too; its share is unmeasured.
 
 **Google OAuth stays in Testing** (publishing needs a privacy policy and terms; #620 is P7's):
 refresh tokens expire after 7 days. When Settings offers **Reconnect**, use it. Never
-disconnect, which deletes the mirrored calendars. `KAIROS_OAUTH_REDIRECT_ALLOWLIST` must include
-`kairos://`. Supabase's redirect URLs list `app.justkairos.com/availability/*`, but not the web
+disconnect, which deletes the mirrored calendars. `KAIROS_OAUTH_REDIRECT_ALLOWLIST` is
+`kairos://,exp://,https://app.justkairos.com/`: unset means only the first two, which refuses
+the web app's connect with "The server doesn't recognise it". Supabase's redirect URLs list `app.justkairos.com/availability/*`, but not the web
 app's `auth/callback` (#594, the owner's).
 
 **Builds.** iOS **build 24** (EAS `1d5abdd7`, TestFlight) and Android preview APK **`f3971c72`**
@@ -117,8 +120,8 @@ Group), so the next iOS build needs one more interactive run for its profile.
 
 **Client (Dev A)**: every look through Impeccable, `shape` first (CLAUDE.md §5).
 
-0. **#792, then #788, before anything else** (the Railway incident, above): deploy and revoke
-   once Railway builds again; store builds on the publishable key, which EAS can do now. #789
+0. **#792, then #788, before anything else** (the Railway incident, above): deployed; Reconnect
+   Google from the web app, then revoke; store builds on the publishable key (#788). #789
    (over-the-air updates, SSD §8.4) and #791 (the incident runbook, SSD §12.2) are P7.
 1. **#717, the paywall: its no-build part is built, switched off** (2026-10-19; the owner's
    `shape` decisions are on #717 and in DESIGN.md › Plans and offers). The entitlements are read
@@ -152,7 +155,7 @@ Group), so the next iOS build needs one more interactive run for its profile.
    **#782 is built** (2026-10-20): flick a due date, then Done, a tap outside and Save while it
    still coasts; flick the minute wheel hard on the Android for stutter.
    **#765 is built** (2026-10-19): the editor hands the parser the calendar's week start and the
-   locale's clock and date order (`sentence-locale.ts`); the device pass checks it on a phone. #594: its Google sign-in waits on the owner's redirect URL; its web sync is P8+.
+   locale's clock and date order (`sentence-locale.ts`); the device pass checks it on a phone. #594: its Google sign-in waits on the owner's redirect URL; its web sync is P7's (`@powersync/web`, SSD §10).
 
 **Platform (Dev B)**
 
@@ -182,7 +185,8 @@ Group), so the next iOS build needs one more interactive run for its profile.
 
 **Known limits, kept until they're acted on:**
 
-- **The signed-in web app doesn't sync** (`calendar-events.web.ts`, ADR-021; #594, P8+).
+- **The signed-in web app doesn't sync** (`calendar-events.web.ts`, ADR-021). P7 adds it with
+  `@powersync/web` (#594, the owner, 2026-10-23).
 - **Free time and the radar** count every timed event as busy and no all-day one (`StoredEvent`
   has no `busy_status`); their settings are per device. Working hours too (#704, P8+).
 - **Tasks (ADR-022):** moving or shortening a whole series doesn't release the tasks on its
