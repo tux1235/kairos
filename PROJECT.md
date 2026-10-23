@@ -72,9 +72,11 @@ Firebase `kairos-a7107`; **iOS pushes need EAS's APNs key** (`eas credentials`).
 **Supabase is on Pro** (the owner, 2026-10-20), after Free's quotas were passed (egress 6.3 of
 5 GB, log ingestion 7.9 of 1 GB); `/health` reported `database: ok` after the upgrade. **The
 main cause, #779, is fixed (2026-10-22):** a feed refresh rewrote every event (all 508 of "SFZG -
-Raspored"'s, every 15 minutes); now it writes only the events whose fields changed. **After the
-deploy, check it live** (#779's manual steps: no ~508-`PATCH` burst in the API Gateway log, and
-the feed's `max(updated_at)` stops moving), then close #779. A feed's UID-less events and its
+Raspored"'s, every 15 minutes); now it writes only the events whose fields changed. **But #795
+blocks its live check:** a feed past ~390 events never finishes a refresh (`listExceptions`'
+response headers pass Node's 16 KB), so that feed is refetched and reread every 30 s. After
+#795, run #779's manual steps (no ~508-`PATCH` burst in the API Gateway log, and the feed's
+`max(updated_at)` stops moving), then close #779. A feed's UID-less events and its
 occurrence rows are still rewritten each refresh (few in practice). The job worker's idle
 polling (two calls every 2 s) adds log lines too; its share is unmeasured.
 
@@ -159,6 +161,9 @@ Group), so the next iOS build needs one more interactive run for its profile.
 
 **Platform (Dev B)**
 
+0. **#795 first** (found 2026-10-23, root cause on the issue): the "SFZG - Raspored" feed fails
+   every 30-second sweep and is reread from Supabase each time, the egress #779 was meant to end.
+   Query exceptions by the feed's calendar, not by an `in.(…)` list of ids.
 1. **#712's limits are on live** (2026-10-20, `0027` applied the same day): Free's two accounts,
    one job solved at a time (`queued` or `running`; drafts don't count, since a job can't be
    deleted) and ten people; Personal's 25. Its live check passed on the web (results on #712)
