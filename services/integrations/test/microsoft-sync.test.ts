@@ -477,6 +477,22 @@ describe('pushMicrosoftCalendar', () => {
     const deleted = fetchMock.mock.calls.find(([, init]) => init?.method === 'DELETE');
     expect(deleted![0]).toBe('https://graph.microsoft.com/v1.0/me/events/ms-standup-1');
   });
+
+  it('leaves pushed_at alone when nothing changed and nothing was pulled (#798)', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    const onPushed = vi.fn();
+
+    await pushMicrosoftCalendar(
+      'a1',
+      { ...calendar, pushed_at: new Date(Date.now() - 60_000).toISOString() },
+      eventStore,
+      onPushed,
+    );
+    expect(onPushed).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
 });
 
 // #284 / ADR-010 decision 4: tags are Outlook's categories; an event with no Kairos colour takes

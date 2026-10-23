@@ -238,6 +238,24 @@ describe('pullCalDavCalendar', () => {
     expect(onProviderWon).toHaveBeenCalledWith(event!.id);
     expect((await all(eventStore))[0]!.title).toBe('Lunch (iCloud)');
   });
+
+  it('writes no sync token when an incremental sync brings nothing new (#798)', async () => {
+    vi.stubGlobal(
+      'fetch',
+      vi.fn().mockResolvedValue(multistatus('<d:sync-token>tok-2</d:sync-token>')),
+    );
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    const onSyncToken = vi.fn();
+
+    await pullCalDavCalendar(
+      creds,
+      { ...calendar, sync_token: 'tok-1' },
+      TZ,
+      eventStore,
+      onSyncToken,
+    );
+    expect(onSyncToken).not.toHaveBeenCalled();
+  });
 });
 
 describe('pushCalDavCalendar', () => {
@@ -364,6 +382,22 @@ describe('pushCalDavCalendar', () => {
       pulled.pulledIds,
     );
     expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('leaves pushed_at alone when nothing changed and nothing was pulled (#798)', async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const eventStore = createInMemoryEventStore(seedCalendars, []);
+    const onPushed = vi.fn();
+
+    await pushCalDavCalendar(
+      creds,
+      { ...calendar, pushed_at: new Date(Date.now() - 60_000).toISOString() },
+      eventStore,
+      onPushed,
+    );
+    expect(onPushed).not.toHaveBeenCalled();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
 

@@ -209,7 +209,12 @@ export async function pullCalDavCalendar(
     await writer.write(resource, onProviderWon ?? (async () => undefined));
   }
 
-  await onSyncToken(listing.syncToken);
+  // #798: a quiet incremental sync keeps the old token, which stays valid, rather than write the
+  // `calendar` row (a PowerSync operation) for nothing.
+  const listed = listing.changed.length > 0 || listing.deleted.length > 0;
+  if (listing.syncToken !== calendar.sync_token && (full || listed)) {
+    await onSyncToken(listing.syncToken);
+  }
   return {
     created: counts.created,
     updated: counts.updated,
@@ -312,7 +317,10 @@ export async function pushCalDavCalendar(
   );
   for (const { self } of replies) await settleReply(eventStore, self, CALDAV_NO_REPLY);
 
-  await onPushed(now().toISOString());
+  // #798: as Google's: nothing pulled and nothing to push leaves `pushed_at` where it is.
+  if (pulledIds.size > 0 || changed.length > 0 || replies.length > 0) {
+    await onPushed(now().toISOString());
+  }
   return summary;
 }
 
