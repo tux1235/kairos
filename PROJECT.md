@@ -98,7 +98,7 @@ Activity, intents, the share extension) all needs new builds: batch them. **#718
 the first:** the next iOS build adds the `ExpoWidgetsTarget` extension
 (`app.kairos.client.ExpoWidgetsTarget`, App Group `group.app.kairos.client`). **#788's builds,
 under way (2026-10-23, at `255fa86`, on the publishable key in both EAS environments):** Android
-preview APK **`9018fd74`**, building. **iOS waits on the owner's interactive run** (Dev B's from
+preview APK **`9018fd74`**, finished (not yet installed or checked). **iOS waits on the owner's interactive run** (Dev B's from
 2026-10-19 never happened): non-interactive fails for want of the extensions' profiles
 (`app.kairos.client.ExpoWidgetsTarget` from #718, `app.kairos.client.expo-sharing-extension` from
 #721, both in App Group `group.app.kairos.client`). From `apps/mobile`, in a real terminal:
