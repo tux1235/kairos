@@ -32,8 +32,9 @@ accessibility audit passes. **P6 is filed** (2026-10-16): #711–#725, with #609
 `GET /v1/me/entitlements`, read by the tier limits (#712), both stores (#713, #714), the paywall
 (#717) and the priority queue (#724). **#712's limits are on live** (`KAIROS_PLAN_LIMITS=on`,
 2026-10-20): every account without a `subscription` row is Free, the owner's included.
-**The owner's store setup starts now**, since agreements take days (#713): Apple's Paid Apps
-agreement with banking and tax, a Play merchant account, a RevenueCat project and a Stripe account.
+**The store setup starts now**, since agreements take days (#713): Apple's Paid Apps agreement
+with banking and tax (Dev B's, who alone holds the Apple account), a Play merchant account, a
+RevenueCat project and a Stripe account.
 
 **P5 closed 2026-10-16** (the owner): both halves of its exit were met. **A link answered:**
 #468's timed test, three people new to the page on the mid-range Android, 41, 20 and 30 s, each
@@ -98,8 +99,8 @@ Activity, intents, the share extension) all needs new builds: batch them. **#718
 the first:** the next iOS build adds the `ExpoWidgetsTarget` extension
 (`app.kairos.client.ExpoWidgetsTarget`, App Group `group.app.kairos.client`). **#788's builds,
 under way (2026-10-23, at `255fa86`, on the publishable key in both EAS environments):** Android
-preview APK **`9018fd74`**, finished (not yet installed or checked). **iOS waits on the owner's interactive run** (Dev B's from
-2026-10-19 never happened): non-interactive fails for want of the extensions' profiles
+preview APK **`9018fd74`**, finished (not yet installed or checked). **iOS waits on Dev B's interactive run** (only Dev B holds
+the Apple account; the run planned for 2026-10-19 never happened): non-interactive fails for want of the extensions' profiles
 (`app.kairos.client.ExpoWidgetsTarget` from #718, `app.kairos.client.expo-sharing-extension` from
 #721, both in App Group `group.app.kairos.client`). From `apps/mobile`, in a real terminal:
 `npx eas-cli@latest build --platform ios --profile production --auto-submit`, with the Apple
@@ -121,8 +122,8 @@ login and team id. After that one run, iOS builds go non-interactive again.
 
 **Client (Dev A)**: every look through Impeccable, `shape` first (CLAUDE.md §5).
 
-0. **#788, before anything else:** the iOS build's interactive run (Builds, above), then sign
-   in, sync and an invitation email on both phones; that email and the log review are what's
+0. **#788, before anything else:** install the Android APK `9018fd74`, then sign in, sync and
+   an invitation email; the same on the iPhone once Dev B's iOS build lands; that email and the log review are what's
    left on #792 (deployed, Google verified, old secrets revoked). #789
    (over-the-air updates, SSD §8.4) and #791 (the incident runbook, SSD §12.2) are P7.
 1. **#717, the paywall: its no-build part is built, switched off** (2026-10-19; the owner's
@@ -161,7 +162,9 @@ login and team id. After that one run, iOS builds go non-interactive again.
 
 **Platform (Dev B)**
 
-0. **#798's live check:** once deployed, Supabase › Logs should show no `PATCH /rest/v1/calendar`
+0. **#788's iOS build, first** (only Dev B holds the Apple account): the interactive run in
+   Builds, above; the iPhone can't reach Supabase until it lands.
+   **#798's live check:** once deployed, Supabase › Logs should show no `PATCH /rest/v1/calendar`
    in a quiet 5 minutes (it was 40–41), then close #798. Not done: narrowing PowerSync's
    `SELECT * FROM calendar` (no longer needed for quiet sweeps).
 1. **#712's limits are on live** (2026-10-20, `0027` applied the same day): Free's two accounts,
