@@ -43,9 +43,7 @@ Calendar, republished, moved by Google without duplicates, withdrawn to 404. **C
 #507 (the redesign, ADR-024; it closes once #693, #694, #697 and #699–#702 are seen on the next
 builds), #549 and #594.
 
-**P4 closed 2026-10-03** (ADR-020). **Railway is on Hobby now, so #364's job is due its four
-re-runs** (Dev A): resubmit `094a79af…`'s spec from the signed-in web target, recount rank 1
-from `assignments` (`r442.mjs` is gone with its scratchpad) and compare on #442. **P3 closed 2026-09-28** (ADR-016). **A
+**P4 closed 2026-10-03** (ADR-020). **P3 closed 2026-09-28** (ADR-016). **A
 duplicate or lost event found in use comes ahead of phase work** in its stream (ADR-009 first).
 
 **Migrations.** Everything through **`0027` is applied live** (2026-10-20, by the owner). A stream change that
