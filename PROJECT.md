@@ -74,8 +74,9 @@ rewrites unchanged events (no `PATCH /rest/v1/event` in an hour of gateway logs;
 Raspored"'s `max(updated_at)` holds), and #795 lets a 508-event feed finish its refresh. **#798
 is merged, not yet verified live:** a sweep that pulls nothing and has nothing to push writes no
 `sync_token` or `pushed_at` (each was a `calendar` write PowerSync replicated, about 11,500 a day
-for the owner's two Google calendars), and a quiet Google pull reads no events. **The job worker's idle polling is 57% of gateway requests** (3,591 of
-6,287 in an hour, 2026-10-23): log volume, but its `PATCH` matches no rows, so nothing replicates.
+for the owner's two Google calendars), and a quiet Google pull reads no events. **The job worker's idle polling is about 80% of gateway requests** (3,580 `schedule_job`
+`GET`s and `PATCH`es in an hour, 2026-10-27; `PATCH /rest/v1/calendar` was 15): log volume, but
+its `PATCH` matches no rows, so nothing replicates. **#807**, Dev B's.
 
 **Google OAuth stays in Testing** (publishing needs a privacy policy and terms; #620 is P7's):
 refresh tokens expire after 7 days. When Settings offers **Reconnect**, use it. Never
@@ -107,7 +108,9 @@ Apple's 2FA (2026-10-27), so meanwhile iOS build 29** (EAS `27baf63b`, auto-subm
 from branch `mt/p6-788-ios-no-extensions` (`e91cd0d`, never to merge): `main` without the widget
 extension (#718, #719) or the share extension (#721), so no App Group and no new profiles, plus
 a guarded share read. It is for everything else in the device pass; the widgets, the Live
-Activity and share-sheet capture still wait on the interactive run.
+Activity and share-sheet capture still wait on the interactive run. **Build 29 alerts "Expo Head:
+Add the handoff origin…" on every render** (#727's `<Head>`, read by iOS's Handoff): #806
+renders it on the web only, so the next iOS build is from that branch rebased on it.
 
 ---
 
@@ -167,6 +170,7 @@ Activity and share-sheet capture still wait on the interactive run.
 
 0. **#788's iOS build, first** (only Dev B holds the Apple account): the interactive run in
    Builds, above, once Apple's 2FA works; build 29 covers everything but the extensions.
+   **#807:** the idle job worker's 2 s poll is about 80% of Supabase's gateway requests.
    **#798's live check:** once deployed, Supabase › Logs should show no `PATCH /rest/v1/calendar`
    in a quiet 5 minutes (it was 40–41), then close #798. Not done: narrowing PowerSync's
    `SELECT * FROM calendar` (no longer needed for quiet sweeps).
