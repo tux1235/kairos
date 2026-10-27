@@ -12,7 +12,9 @@ import { startSyncLoop } from './sync-loop.js';
 const port = Number(process.env.PORT ?? 3001);
 const host = process.env.HOST ?? '127.0.0.1';
 
-const app = buildApp({ logger: true });
+// #807: the job worker, started below, is woken by a submit rather than polling every 2 s.
+let wakeScheduleWorker = (): void => {};
+const app = buildApp({ logger: true, onJobQueued: () => wakeScheduleWorker() });
 
 // #157's automatic sync loop — every provider's connections (#158) and every subscribed feed
 // (#160). It needs the service-role key and the token key; Google's OAuth client is needed only for
@@ -60,7 +62,7 @@ if (supabaseUrl && supabaseServiceRoleKey && tokenEncryptionKey) {
 // #360's schedule job worker: runs queued solves against the solver, as the service role so it
 // sees every caller's queued jobs. Dev mode (no Supabase) runs a job in-process instead (app.ts).
 if (supabaseUrl && supabaseServiceRoleKey) {
-  startScheduleWorker({
+  wakeScheduleWorker = startScheduleWorker({
     store: createSupabaseScheduleJobStore(
       supabaseUrl,
       supabaseServiceRoleKey,
@@ -68,8 +70,8 @@ if (supabaseUrl && supabaseServiceRoleKey) {
     ),
     solverUrl: process.env.KAIROS_SOLVER_URL ?? 'http://127.0.0.1:8000',
     onError: (err) => app.log.error(err, 'schedule job worker'),
-  });
-  app.log.info('schedule job worker started (2s interval)');
+  }).wake;
+  app.log.info('schedule job worker started (woken on submit, 30s interval)');
 
   // #457: expired availability responses are deleted on a schedule (NFR-5), as the service role,
   // the only role `0018`'s sweep is granted to.

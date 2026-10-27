@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-import { createInMemoryScheduleJobStore } from '@kairos/db';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+import { createInMemoryScheduleJobStore, type ScheduleJobStore } from '@kairos/db';
 import { loadFixture, type SolveRequest, type SolveResult } from '@kairos/contracts';
 import { buildApp, toPublicJob } from '../src/app.js';
 import {
@@ -8,6 +8,7 @@ import {
   SOLVER_UNREACHABLE_ERROR,
   STALE_RUNNING_MS,
   runQueuedScheduleJobs,
+  startScheduleWorker,
 } from '../src/schedule-worker.js';
 
 // #360: a job is queued by the API and run by the worker against the solver's SSD §6.5 surface.
@@ -376,5 +377,77 @@ describe('runQueuedScheduleJobs (#360)', () => {
       error: INTERRUPTED_ERROR,
     });
     expect((await store.getJob(queued.id))?.status).toBe('succeeded');
+  });
+});
+
+describe('the worker, woken on submit (#807)', () => {
+  it('is told when a job is queued, not when a draft is saved', async () => {
+    let queued = 0;
+    const app = buildApp({ solverUrl, onJobQueued: () => (queued += 1) });
+    try {
+      const draft = await app.inject({
+        method: 'POST',
+        url: '/v1/schedule-jobs?solve=false',
+        payload: request,
+      });
+      expect(queued).toBe(0);
+      await app.inject({ method: 'POST', url: `/v1/schedule-jobs/${draft.json().data.id}/solve` });
+      expect(queued).toBe(1);
+      await app.inject({ method: 'POST', url: '/v1/schedule-jobs', payload: request });
+      expect(queued).toBe(2);
+    } finally {
+      await app.close();
+    }
+  });
+
+  it('runs a pass when woken, and otherwise only every interval', async () => {
+    vi.useFakeTimers();
+    let passes = 0;
+    const store = {
+      failStaleRunning: async () => 0,
+      claimNextQueued: async () => {
+        passes += 1;
+        return undefined;
+      },
+    } as unknown as ScheduleJobStore;
+    const worker = startScheduleWorker({ store, solverUrl, intervalMs: 30_000 });
+    try {
+      await vi.advanceTimersByTimeAsync(29_000);
+      expect(passes).toBe(0);
+      worker.wake();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(passes).toBe(1);
+      await vi.advanceTimersByTimeAsync(1_000);
+      expect(passes).toBe(2);
+    } finally {
+      worker.stop();
+      vi.useRealTimers();
+    }
+  });
+
+  it('runs one more pass for a wake that comes during a pass', async () => {
+    let release = () => {};
+    let passes = 0;
+    const store = {
+      failStaleRunning: async () => 0,
+      claimNextQueued: async () => {
+        passes += 1;
+        if (passes === 1) await new Promise<void>((resolve) => (release = resolve));
+        return undefined;
+      },
+    } as unknown as ScheduleJobStore;
+    const worker = startScheduleWorker({ store, solverUrl, intervalMs: 60_000 });
+    try {
+      worker.wake();
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      worker.wake();
+      worker.wake();
+      expect(passes).toBe(1);
+      release();
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      expect(passes).toBe(2);
+    } finally {
+      worker.stop();
+    }
   });
 });
