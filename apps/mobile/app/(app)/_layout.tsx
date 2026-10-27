@@ -135,10 +135,13 @@ function Shell() {
 
   return (
     <>
-      {/* The browser tab names the page (WCAG 2.4.2, #727); nothing on native reads it. */}
-      <Head>
-        <title>{pageTitle(pathname)}</title>
-      </Head>
+      {/* The browser tab names the page (WCAG 2.4.2, #727). Not on native: iOS's Head hands
+          each page to Handoff, which alerts on every render without an origin. */}
+      {Platform.OS === 'web' && (
+        <Head>
+          <title>{pageTitle(pathname)}</title>
+        </Head>
+      )}
       <StatusBar style={scheme === 'dark' ? 'light' : 'dark'} />
       {measurer}
       <Tabs
