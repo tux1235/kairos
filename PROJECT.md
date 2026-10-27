@@ -102,7 +102,12 @@ the Apple account; the run planned for 2026-10-19 never happened): non-interacti
 (`app.kairos.client.ExpoWidgetsTarget` from #718, `app.kairos.client.expo-sharing-extension` from
 #721, both in App Group `group.app.kairos.client`). From `apps/mobile`, in a real terminal:
 `npx eas-cli@latest build --platform ios --profile production --auto-submit`, with the Apple
-login and team id. After that one run, iOS builds go non-interactive again.
+login and team id. After that one run, iOS builds go non-interactive again. **Dev B can't pass
+Apple's 2FA (2026-10-27), so meanwhile iOS build 29** (EAS `27baf63b`, auto-submitted) is made
+from branch `mt/p6-788-ios-no-extensions` (`e91cd0d`, never to merge): `main` without the widget
+extension (#718, #719) or the share extension (#721), so no App Group and no new profiles, plus
+a guarded share read. It is for everything else in the device pass; the widgets, the Live
+Activity and share-sheet capture still wait on the interactive run.
 
 ---
 
@@ -121,7 +126,7 @@ login and team id. After that one run, iOS builds go non-interactive again.
 **Client (Dev A)**: every look through Impeccable, `shape` first (CLAUDE.md §5).
 
 0. **#788, before anything else:** install the Android APK `9018fd74`, then sign in, sync and
-   an invitation email; the same on the iPhone once Dev B's iOS build lands; that email and the log review are what's
+   an invitation email; the same on the iPhone on build 29 (no extensions, see Builds); that email and the log review are what's
    left on #792 (deployed, Google verified, old secrets revoked). #789
    (over-the-air updates, SSD §8.4) and #791 (the incident runbook, SSD §12.2) are P7.
 1. **#717, the paywall: its no-build part is built, switched off** (2026-10-19; the owner's
@@ -161,7 +166,7 @@ login and team id. After that one run, iOS builds go non-interactive again.
 **Platform (Dev B)**
 
 0. **#788's iOS build, first** (only Dev B holds the Apple account): the interactive run in
-   Builds, above; the iPhone can't reach Supabase until it lands.
+   Builds, above, once Apple's 2FA works; build 29 covers everything but the extensions.
    **#798's live check:** once deployed, Supabase › Logs should show no `PATCH /rest/v1/calendar`
    in a quiet 5 minutes (it was 40–41), then close #798. Not done: narrowing PowerSync's
    `SELECT * FROM calendar` (no longer needed for quiet sweeps).
