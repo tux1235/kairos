@@ -91,9 +91,7 @@
         "expo-sharing",
         {
           "ios": {
-            "enabled": true,
-            "appGroupId": "group.app.kairos.client",
-            "activationRule": { "supportsText": true, "supportsWebUrlWithMaxCount": 1 }
+            "enabled": false
           },
           "android": {
             "enabled": true,
@@ -113,21 +111,6 @@
             "image": "./assets/splash-icon-dark.png",
             "backgroundColor": "#0A0A0B"
           }
-        }
-      ],
-      [
-        "expo-widgets",
-        {
-          "bundleIdentifier": "app.kairos.client.ExpoWidgetsTarget",
-          "groupIdentifier": "group.app.kairos.client",
-          "widgets": [
-            {
-              "name": "KairosDay",
-              "displayName": "Today",
-              "description": "What is on now and next today.",
-              "supportedFamilies": ["systemSmall", "systemMedium"]
-            }
-          ]
         }
       ],
       [
