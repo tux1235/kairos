@@ -103,6 +103,8 @@ import {
 export interface BuildOptions {
   /** Base URL of the solver service. Requests are proxied, never re-implemented here. */
   solverUrl?: string;
+  /** #807: called once a job is queued, so `main.ts`'s worker runs it now, not at its next tick. */
+  onJobQueued?: () => void;
   /** Supabase project URL, e.g. https://xyz.supabase.co. Backs the calendar/event data layer;
    * unset means fall back to the in-memory dev store (see `buildApp`). */
   supabaseUrl?: string;
@@ -1939,8 +1941,10 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
     },
   );
 
-  /** Dev mode has no worker: a job queued there runs in this process at once. */
+  /** A job was queued: the worker is woken (#807). Dev mode has no worker, so a job queued there
+   * runs in this process at once. */
   function runInDevMode(store: ScheduleJobStore): void {
+    options.onJobQueued?.();
     if (store !== devScheduleJobStore) return;
     void runQueuedScheduleJobs(devScheduleJobStore, solverUrl, (err) =>
       app.log.error(err, 'schedule job failed to reach the solver'),

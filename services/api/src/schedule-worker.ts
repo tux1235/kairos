@@ -91,17 +91,36 @@ export interface ScheduleWorkerOptions {
   onError?: (error: unknown) => void;
 }
 
-/** Polls every `intervalMs` (2 s by default); a pass still running skips the next tick. */
-export function startScheduleWorker(options: ScheduleWorkerOptions): () => void {
+export interface ScheduleWorker {
+  /** Runs a pass now: a job was just queued. */
+  wake(): void;
+  stop(): void;
+}
+
+/**
+ * Runs a pass when woken and every `intervalMs` (30 s by default), for a job queued while this
+ * process was down. Polling every 2 s was most of Supabase's gateway traffic when idle (#807).
+ * A wake or tick during a pass runs one more pass after it, so a job queued meanwhile isn't left.
+ */
+export function startScheduleWorker(options: ScheduleWorkerOptions): ScheduleWorker {
   let busy = false;
-  const timer = setInterval(() => {
-    if (busy) return;
+  let again = false;
+  const pass = (): void => {
+    if (busy) {
+      again = true;
+      return;
+    }
     busy = true;
     runQueuedScheduleJobs(options.store, options.solverUrl, options.onError)
       .catch((error: unknown) => options.onError?.(error))
       .finally(() => {
         busy = false;
+        if (again) {
+          again = false;
+          pass();
+        }
       });
-  }, options.intervalMs ?? 2_000);
-  return () => clearInterval(timer);
+  };
+  const timer = setInterval(pass, options.intervalMs ?? 30_000);
+  return { wake: pass, stop: () => clearInterval(timer) };
 }
