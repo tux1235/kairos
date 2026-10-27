@@ -75,9 +75,8 @@ Raspored"'s `max(updated_at)` holds), and #795 lets a 508-event feed finish its 
 is merged, not yet verified live:** a sweep that pulls nothing and has nothing to push writes no
 `sync_token` or `pushed_at` (each was a `calendar` write PowerSync replicated, about 11,500 a day
 for the owner's two Google calendars), and a quiet Google pull reads no events. **The job worker's idle polling was about 80% of gateway requests** (3,580 `schedule_job`
-`GET`s and `PATCH`es in an hour, 2026-10-27; `PATCH /rest/v1/calendar` was 15). **#807, merged,
-not yet verified live:** a submit wakes the worker, and its timer is 30 s, so idle is about 240 an
-hour (made by Dev A at the owner's request, in Dev B's `services/api`).
+`GET`s and `PATCH`es in an hour, 2026-10-27; `PATCH /rest/v1/calendar` was 15). **#807 is live
+(2026-10-27):** a submit wakes the worker, and its timer is 30 s; idle fell from 60 a minute to 4 (made by Dev A at the owner's request, in Dev B's `services/api`).
 
 **Google OAuth stays in Testing** (publishing needs a privacy policy and terms; #620 is P7's):
 refresh tokens expire after 7 days. When Settings offers **Reconnect**, use it. Never
@@ -171,8 +170,8 @@ renders it on the web only, so the next iOS build is from that branch rebased on
 
 0. **#788's iOS build, first** (only Dev B holds the Apple account): the interactive run in
    Builds, above, once Apple's 2FA works; build 29 covers everything but the extensions.
-   **#807's live check:** once deployed, an idle hour shows about 240 `schedule_job` requests
-   (it was ~3,580), and a job from the Schedule tab still starts at once; then close #807.
+   **#807:** idle is down to 4 `schedule_job` requests a minute (from 60). Left: a job from the
+   Schedule tab still starts at once; then close #807.
    **#798's live check:** once deployed, Supabase › Logs should show no `PATCH /rest/v1/calendar`
    in a quiet 5 minutes (it was 40–41), then close #798. Not done: narrowing PowerSync's
    `SELECT * FROM calendar` (no longer needed for quiet sweeps).
