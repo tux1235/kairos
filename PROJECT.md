@@ -144,11 +144,12 @@ Activity and share-sheet capture still wait on the interactive run. Build 29, be
    `plan_limit_active_jobs`.
    **#812** (small, no look): the link page's share sends its answer's `respondent_token`
    (#716's funnel).
-2. **Device pass 5's findings (2026-10-29), each through Impeccable:** #815 (at 200%, the
-   editor's Starts and Ends cut to `09:…`), #816 (at 200%, Schedule's `Next` and `Check the job`
-   clipped), #700 reopened (`Tasks` still touches its count; this alone holds #507 open) and #817
-   (a connect refused by the plan limit says "Try again"; read `code=plan_limit_connected_accounts`).
-   #722 closes once these and Android's 200% pass are done. **#609 and #712 closed** after the
+2. **Device pass 5's findings (2026-10-29).** **Merged, unseen on a phone:** #815 (the editor's
+   time figures capped at 1.4× and shrunk to fit), #816 (Schedule's action goes under `Back`
+   when the two don't fit) and #817 (a plan-refused connect names the plan). Check them on the
+   next build. **#700 is open:** two fixes reasoned without seeing iOS's drawing failed, so it
+   waits for the owner's iPhone screenshot of the Tasks masthead; it alone holds #507 open. #722
+   closes once these pass and Android's 200% pass is done. **#609 and #712 closed** after the
    pass. Calendar's "type a sentence" tutorial slide can be made now that #720 is merged.
 3. **The extensions' sightings, on Dev B's interactive build:** **#718's widgets are built** (2026-10-19; DESIGN.md ›
    The Today widget), unseen on a phone. **#719's Live Activity is built** (2026-10-21; DESIGN.md
