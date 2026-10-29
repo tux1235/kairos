@@ -2498,12 +2498,21 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
   // #458: a Kairos user shares their free/busy with the job behind a link, signed in, instead of
   // answering the grid by hand (D-2). The owner then reads busy intervals only, computed here
   // from the sharer's events' times (`0019`): never a title, place or calendar.
-  app.put<{ Params: { token: string } }>(
+  //
+  // #716: a sharer who answered the grid on this page first hands back that answer's
+  // `respondent_token`, which joins the answer to their account for §9.4's funnel (`0028`).
+  app.put<{ Params: { token: string }; Body: unknown }>(
     '/v1/availability/:token/free-busy',
     async (request, reply) => {
       const store = availabilityStoreFor(request);
       if (!store) {
         return reply.code(401).send(problem('Unauthorized', 401, 'Missing bearer token'));
+      }
+      const respondentToken = (request.body as { respondent_token?: unknown } | undefined)
+        ?.respondent_token;
+      if (respondentToken !== undefined && typeof respondentToken !== 'string') {
+        const detail = '`respondent_token`, when given, must be a string';
+        return reply.code(400).send(problem('Bad request', 400, detail, 'validation_error'));
       }
       const live = await liveLinkOrReply(request.params.token, request, reply);
       if (!live) return reply;
@@ -2511,6 +2520,12 @@ export function buildApp(options: BuildOptions = {}): FastifyInstance {
         const sharedAt = await store.shareFreeBusy(request.params.token);
         if (sharedAt === undefined) {
           return reply.code(410).send(problem('Gone', 410, 'This link has closed'));
+        }
+        // The funnel is measurement: a failure to record it never fails the share.
+        if (respondentToken !== undefined) {
+          await store.joinFunnelAnswer(respondentToken).catch((err: unknown) => {
+            request.log.warn({ err }, 'funnel join failed (#716)');
+          });
         }
         return { data: { shared_at: sharedAt } };
       } catch (err) {

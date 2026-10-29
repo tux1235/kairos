@@ -952,8 +952,22 @@ paths:
         busy: busy intervals over the job's horizon from all their calendars, Kairos and mirrored,
         except overlays (`Calendar.overlay`, #655). Never a title, place, note or calendar name
         (D-2). Consent is per job; sharing again changes nothing. Revoke it with `DELETE`.
+
+        #716: a sharer who answered the grid on the same page first passes that answer's
+        `respondent_token`, which joins the answer to their account for SSD §9.4's funnel. An
+        unknown token changes nothing, and the share never fails for it.
       parameters:
         - $ref: '#/components/parameters/LinkToken'
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                respondent_token:
+                  type: string
+                  description: The `respondent_token` this page's answer was given (#716).
       responses:
         '200':
           description: Shared

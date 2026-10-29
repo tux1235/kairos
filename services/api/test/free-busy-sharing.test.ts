@@ -105,6 +105,29 @@ describe('sharing free/busy through a link (#458)', () => {
     }
   });
 
+  it('takes the answer this page made, for the funnel (#716), and refuses a non-string', async () => {
+    const server = app();
+    const { token } = await jobWithLink(server);
+    const answered = await server.inject({
+      method: 'POST',
+      url: `/v1/availability/${token}/responses`,
+      payload: { respondent_label: 'Ana', slots: '' },
+    });
+    const respondent = answered.json().data?.respondent_token as string | undefined;
+    const shared = await server.inject({
+      method: 'PUT',
+      url: `/v1/availability/${token}/free-busy`,
+      payload: { respondent_token: respondent ?? 'unknown' },
+    });
+    expect(shared.statusCode).toBe(200);
+    const refused = await server.inject({
+      method: 'PUT',
+      url: `/v1/availability/${token}/free-busy`,
+      payload: { respondent_token: 42 },
+    });
+    expect(refused.statusCode).toBe(400);
+  });
+
   it('stops sharing when revoked', async () => {
     const server = app();
     const { jobId, token } = await jobWithLink(server);

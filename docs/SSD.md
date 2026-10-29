@@ -299,6 +299,7 @@ Simplified; the authoritative schema lives in `packages/db/migrations`. **Times 
 | `schedule_solution` | `id, job_id, rank, assignments (jsonb), score, explanation (jsonb)` | Multiple candidates per job. *(Amended 2026-10-08, ADR-029: adds `revision`, the job's revision that produced it; kept after a re-solve for the versions published from it.)* |
 | `published_schedule` | `id, solution_id, ics_feed_token, version, published_at` | Backs the subscribable ICS feed (D-3). *(Amended 2026-10-04, ADR-023, #456: adds `job_id`, the line versions count along, so a republish is version n+1 behind the same token; `names`, the schedule's, sessions' and rooms' names sent at publish time, since the solver contract carries only keys; and `revoked_at`, a withdrawn feed. A feed is the whole schedule.)* |
 | `subscription` | `id, subject_id, plan, source, entitlements, renews_at` | `subject` is a user or a group. *(Amended 2026-10-17, ADR-034, #711: `subject_id` is `user_id` and `group_id`, exactly one set, each a foreign key; a group's plan is Organisation or Institution and covers its members and creator. No `entitlements` column: what a plan grants is one table in the API's code. Adds `ends_at`, when access ends. Free is no row; only the service role writes.)* |
+| `funnel_answer` | `respondent_hash, answered_at, user_id, joined_at` | *(Added 2026-10-29, ADR-036, #716.)* One row per link answer, kept after the answer is deleted: the SHA-256 of its respondent token, and the account that later joined it. Nothing else of the answer. Read by `funnel_weekly()` (§9.4). |
 
 ### 6.5 The solver contract
 
@@ -464,7 +465,7 @@ Kairos therefore prices the individual tier defensively and puts the real margin
 - Mobile purchases must use App Store and Play in-app purchase (15–30% commission), so RevenueCat abstracts entitlements across stores. Web checkout uses Stripe at full margin; the pricing page may direct users there where store rules permit.
 - Organisation and Institution tiers are sold through the web only — never through IAP — which avoids commission on the highest-value contracts entirely.
 - Entitlements are evaluated **server-side** against the `subscription` table and cached on the client. Never gate a feature purely in client code. *(Amended 2026-10-17, ADR-034, #711: this holds for every feature the server runs. D-4 and D-5 run only on the device over the person's own data, so they are gated there by the server's entitlement, cached on the device, accepting that a modified client can bypass them.)*
-- Instrument the funnel from day one: link-response → account creation → first Schedule Job → paid conversion. That chain is the business model, and it must be measurable before launch, not after.
+- Instrument the funnel from day one: link-response → account creation → first Schedule Job → paid conversion. That chain is the business model, and it must be measurable before launch, not after. *(Amended 2026-10-29, ADR-036, #716: measured in Postgres with no tracker; `funnel_answer` keeps each answer's hashed token, the link page's share joins it to the account, and `funnel_weekly()` reports by week.)*
 
 ---
 

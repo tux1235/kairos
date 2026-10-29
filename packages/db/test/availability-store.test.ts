@@ -166,6 +166,27 @@ describe('createSupabaseAvailabilityStore — RLS and expiry', () => {
   });
 });
 
+describe('createSupabaseAvailabilityStore — the funnel (#716)', () => {
+  it('joins an answer to the first account that hands its token back, signed in only', async () => {
+    fake = await startFakePostgrest([], []);
+    const ana = makeTestToken('user-a');
+    const jobs = createSupabaseScheduleJobStore(fake.url, 'anon-key', ana);
+    const owner = createSupabaseAvailabilityStore(fake.url, 'anon-key', ana);
+    const signedOut = createSupabaseAvailabilityStore(fake.url, 'anon-key', 'anon-key');
+    const bo = createSupabaseAvailabilityStore(fake.url, 'anon-key', makeTestToken('user-b'));
+    const job = await jobs.createJob(spec);
+    const { token } = (await owner.createLink(job.id, link()))!;
+    const respondent = (await signedOut.submitResponse(token, answer))!;
+    expect(fake.funnelAnswers).toEqual([expect.objectContaining({ user_id: null })]);
+
+    await expect(signedOut.joinFunnelAnswer(respondent)).rejects.toThrow();
+    await bo.joinFunnelAnswer(respondent);
+    await owner.joinFunnelAnswer(respondent);
+    await bo.joinFunnelAnswer('unknown');
+    expect(fake.funnelAnswers).toEqual([expect.objectContaining({ user_id: 'user-b' })]);
+  });
+});
+
 describe('createInMemoryAvailabilityStore — expiry', () => {
   it('stops serving an answer once its link expires, and the sweep deletes it', async () => {
     let now = Date.parse('2026-10-10T12:00:00Z');
