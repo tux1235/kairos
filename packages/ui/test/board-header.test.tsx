@@ -218,6 +218,14 @@ describe('the masthead’s name when it gives way (#629)', () => {
     expect(style.paddingRight).toBe('3px');
     expect(style.marginRight).not.toBe('-3px');
   });
+
+  it('sets its kicker on the name’s baseline, at every Text Size (#700)', () => {
+    // A fixed 6dp lift put `8 open` 2.7dp below the name's baseline on the iPhone: the name's
+    // line is shorter than its face and loses the difference from the top, the kicker's isn't.
+    renderBoard(<Masthead title="Tasks" kicker="8 open" />);
+    expect(getComputedStyle(screen.getByTestId('today')).alignItems).toBe('baseline');
+    expect(getComputedStyle(screen.getByText('8 open')).paddingBottom).not.toBe('6px');
+  });
 });
 
 describe('the masthead', () => {

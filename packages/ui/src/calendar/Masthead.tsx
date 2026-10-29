@@ -248,7 +248,10 @@ const styles = StyleSheet.create({
   // Shrink-wrapped at the trailing edge, so its width is the controls' own, as beside the name.
   above: { flexDirection: 'row', marginLeft: 'auto', gap: 2 },
   row: { flexDirection: 'row', alignItems: 'flex-end', gap: GAP },
-  words: { flexDirection: 'row', alignItems: 'flex-end', gap: GAP, flex: 1, minWidth: 0 },
+  // The kicker on the name's baseline, wrapped on its first line's. A fixed lift from the bottom
+  // set it 2.7dp low on the iPhone, where the name's line is shorter than its face and loses the
+  // difference from the top, and high on the web, which shares it out (#700).
+  words: { flexDirection: 'row', alignItems: 'baseline', gap: GAP, flex: 1, minWidth: 0 },
   // The web's heading around `words`, taking the room they took in the row.
   heading: { flex: 1, minWidth: 0 },
   titleRoom: { flexShrink: 1, minWidth: 0, overflow: 'hidden', flexDirection: 'row' },
@@ -262,6 +265,6 @@ const styles = StyleSheet.create({
   },
   title: { flexShrink: 0 },
   titleWrapped: { flexShrink: 1, minWidth: 0 },
-  kicker: { fontSize: 20, letterSpacing: -0.5, paddingBottom: 6, flexShrink: 0 },
+  kicker: { fontSize: 20, letterSpacing: -0.5, flexShrink: 0 },
   actions: { flexDirection: 'row', gap: 2, flexShrink: 0, alignSelf: 'flex-start', marginTop: 6 },
 });

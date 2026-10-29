@@ -146,9 +146,10 @@ Activity and share-sheet capture still wait on the interactive run. Build 29, be
    (#716's funnel).
 2. **Device pass 5's findings (2026-10-29).** **Merged, unseen on a phone:** #815 (the editor's
    time figures capped at 1.4× and shrunk to fit), #816 (Schedule's action goes under `Back`
-   when the two don't fit) and #817 (a plan-refused connect names the plan). Check them on the
-   next build. **#700 is open:** two fixes reasoned without seeing iOS's drawing failed, so it
-   waits for the owner's iPhone screenshot of the Tasks masthead; it alone holds #507 open. #722
+   when the two don't fit), #817 (a plan-refused connect names the plan) and #700 (the owner's
+   screenshot showed `Tasks` and `N open` 14pt apart but the count 2.7dp below the name's
+   baseline; it is now baseline-aligned). Check them on the next build; #700 alone holds #507
+   open. #722
    closes once these pass and Android's 200% pass is done. **#609 and #712 closed** after the
    pass. Calendar's "type a sentence" tutorial slide can be made now that #720 is merged.
 3. **The extensions' sightings, on Dev B's interactive build:** **#718's widgets are built** (2026-10-19; DESIGN.md ›

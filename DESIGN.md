@@ -641,7 +641,10 @@ at a 200% Text Size) is set smaller until it is whole (#586). The name is measur
 where nothing constrains it, since in its room it can never measure wider than the room. Beside it, an optional figure in `title` at 20dp in pink:
 the year on the month and agenda, the count of open tasks on Tasks. It stands at least 10dp clear of the
 name's last letter: the name's room keeps the 3dp its −3 tracking leaves past its print, so the
-`s` of `Tasks` is neither cut (#673) nor touching the figure (#700). The figure is a reading (a
+`s` of `Tasks` is neither cut (#673) nor touching the figure (#700). It sits on the name's
+baseline (a wrapped name's first line), set by baseline alignment rather than a lift from the
+bottom: the name's line is shorter than its face, which each platform takes up differently, so
+a fixed 6dp lift set the figure 2.7dp low on the iPhone (#700). The figure is a reading (a
 number about the page), never a category label. Pressing the name goes to today. `actionsAbove`
 puts the page's controls on their own row above the name when they don't fit beside it (the
 month, owner decision 2026-10-06, for a 390dp phone). Where the name at full size, its figure and
