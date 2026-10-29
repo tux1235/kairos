@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
-import { createClient } from '@supabase/supabase-js';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import type { Plan } from './subscription-store.js';
 
 /**
  * Mirrors `schedule_job` and `schedule_solution` (`0013_schedule_job.sql`, #360).
@@ -44,6 +45,14 @@ export interface ScheduleJobOutcome {
   solver_version: string | null;
   error: string | null;
   solutions: ScheduleSolution[];
+}
+
+/** #724: a job waiting to be claimed, with the plans in force that cover its creator (their own
+ * and their groups', as `0027`'s `my_subscriptions()` reads them). Free has none. */
+export interface QueuedJob {
+  id: string;
+  created_at: string;
+  plans: Plan[];
 }
 
 /** What the coordinator called the schedule, its sessions and its rooms, by the request's keys
@@ -115,9 +124,12 @@ export interface ScheduleJobStore {
   /** The feed behind a live token: its newest version, or `version`. Read signed out. */
   readFeed(token: string, version?: number): Promise<PublishedFeed | undefined>;
 
-  /** Moves the oldest `queued` job to `running`. `undefined` when none is queued, or when
-   * another worker claimed it first. */
-  claimNextQueued(): Promise<{ id: string; spec: Record<string, unknown> } | undefined>;
+  /** Moves a `queued` job to `running`: the one `next` picks from the queue (given oldest first),
+   * or the oldest. `undefined` when none is queued, or when another worker claimed it first.
+   * The queue's plans are read only when `next` has more than one job to pick from (#724). */
+  claimNextQueued(
+    next?: (queued: QueuedJob[]) => QueuedJob,
+  ): Promise<{ id: string; spec: Record<string, unknown> } | undefined>;
   /** Writes the solutions, as the job's current revision, then its terminal status, in that
    * order. */
   finishJob(id: string, outcome: ScheduleJobOutcome): Promise<void>;
@@ -320,9 +332,15 @@ export function createInMemoryScheduleJobStore(): ScheduleJobStore {
       };
     },
 
-    async claimNextQueued() {
-      const job = jobs.find((candidate) => candidate.status === 'queued');
-      if (job === undefined) return undefined;
+    async claimNextQueued(next) {
+      // Dev mode has one user, on Free (`createInMemorySubscriptionStore`'s default).
+      const queued = jobs.filter((candidate) => candidate.status === 'queued');
+      if (queued.length === 0) return undefined;
+      const picked =
+        next && queued.length > 1
+          ? next(queued.map(({ id, created_at }) => ({ id, created_at, plans: [] })))
+          : queued[0]!;
+      const job = queued.find((candidate) => candidate.id === picked.id)!;
       job.status = 'running';
       job.started_at = new Date().toISOString();
       return { id: job.id, spec: job.spec };
@@ -358,6 +376,59 @@ export function createInMemoryScheduleJobStore(): ScheduleJobStore {
       return stale.length;
     },
   };
+}
+
+/** #724: how many of the oldest queued jobs a claim chooses among. One solve takes about 40 s
+ * (#723), so a queue this long is far past anything seen. */
+const QUEUE_READ = 100;
+
+/**
+ * #724: the plans in force covering each of `userIds`, as `0027`'s `my_subscriptions()` reads them
+ * for one caller: their own subscriptions, and those of every group they are a member of or
+ * created. The worker's service role reads all three tables; a user's token would see none of
+ * `subscription`.
+ */
+async function plansCovering(
+  client: SupabaseClient,
+  userIds: string[],
+): Promise<Map<string, Plan[]>> {
+  const now = Date.now();
+  const inForce = (row: { ends_at: string | null }) =>
+    row.ends_at === null || Date.parse(row.ends_at) > now;
+  const [own, members, creators] = await Promise.all([
+    client.from('subscription').select('user_id, plan, ends_at').in('user_id', userIds),
+    client.from('membership').select('group_id, user_id').in('user_id', userIds),
+    client.from('app_group').select('id, created_by').in('created_by', userIds),
+  ]);
+  for (const { error } of [own, members, creators]) if (error) throw new Error(error.message);
+  const groupsOf = new Map<string, Set<string>>();
+  const addGroup = (userId: string, groupId: string) =>
+    groupsOf.set(userId, (groupsOf.get(userId) ?? new Set()).add(groupId));
+  for (const row of (members.data ?? []) as { group_id: string; user_id: string }[])
+    addGroup(row.user_id, row.group_id);
+  for (const row of (creators.data ?? []) as { id: string; created_by: string }[])
+    addGroup(row.created_by, row.id);
+
+  const groupIds = [...new Set([...groupsOf.values()].flatMap((ids) => [...ids]))];
+  const groupPlans = new Map<string, Plan[]>();
+  if (groupIds.length > 0) {
+    const { data, error } = await client
+      .from('subscription')
+      .select('group_id, plan, ends_at')
+      .in('group_id', groupIds);
+    if (error) throw new Error(error.message);
+    for (const row of (data ?? []) as { group_id: string; plan: Plan; ends_at: string | null }[])
+      if (inForce(row))
+        groupPlans.set(row.group_id, [...(groupPlans.get(row.group_id) ?? []), row.plan]);
+  }
+
+  const plans = new Map<string, Plan[]>();
+  for (const row of (own.data ?? []) as { user_id: string; plan: Plan; ends_at: string | null }[])
+    if (inForce(row)) plans.set(row.user_id, [...(plans.get(row.user_id) ?? []), row.plan]);
+  for (const [userId, ids] of groupsOf)
+    for (const groupId of ids)
+      plans.set(userId, [...(plans.get(userId) ?? []), ...(groupPlans.get(groupId) ?? [])]);
+  return plans;
 }
 
 /**
@@ -501,21 +572,34 @@ export function createSupabaseScheduleJobStore(
       return ((data ?? []) as PublishedFeed[])[0];
     },
 
-    async claimNextQueued() {
-      const { data: next, error } = await client
+    async claimNextQueued(next) {
+      const { data, error } = await client
         .from('schedule_job')
-        .select('id')
+        .select('id, created_by, created_at')
         .eq('status', 'queued')
         .order('created_at', { ascending: true })
-        .limit(1)
-        .maybeSingle();
+        .limit(QUEUE_READ);
       if (error) throw new Error(error.message);
-      if (!next) return undefined;
+      const queued = (data ?? []) as (Omit<QueuedJob, 'plans'> & { created_by: string })[];
+      if (queued.length === 0) return undefined;
+      let picked: { id: string } = queued[0]!;
+      if (next && queued.length > 1) {
+        const plans = await plansCovering(client, [
+          ...new Set(queued.map((job) => job.created_by)),
+        ]);
+        picked = next(
+          queued.map(({ id, created_at, created_by }) => ({
+            id,
+            created_at,
+            plans: plans.get(created_by) ?? [],
+          })),
+        );
+      }
       // Conditional on still being `queued`: of two workers, one update matches and one doesn't.
       const { data: claimed, error: claimError } = await client
         .from('schedule_job')
         .update({ status: 'running', started_at: new Date().toISOString() })
-        .eq('id', (next as { id: string }).id)
+        .eq('id', picked.id)
         .eq('status', 'queued')
         .select('id, spec');
       if (claimError) throw new Error(claimError.message);

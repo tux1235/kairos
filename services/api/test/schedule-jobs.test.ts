@@ -1,12 +1,14 @@
 import { createServer, type Server } from 'node:http';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-import { createInMemoryScheduleJobStore, type ScheduleJobStore } from '@kairos/db';
+import { createInMemoryScheduleJobStore, type QueuedJob, type ScheduleJobStore } from '@kairos/db';
 import { loadFixture, type SolveRequest, type SolveResult } from '@kairos/contracts';
 import { buildApp, toPublicJob } from '../src/app.js';
 import {
   INTERRUPTED_ERROR,
+  MAX_FREE_WAIT_MS,
   SOLVER_UNREACHABLE_ERROR,
   STALE_RUNNING_MS,
+  nextJob,
   runQueuedScheduleJobs,
   startScheduleWorker,
 } from '../src/schedule-worker.js';
@@ -377,6 +379,47 @@ describe('runQueuedScheduleJobs (#360)', () => {
       error: INTERRUPTED_ERROR,
     });
     expect((await store.getJob(queued.id))?.status).toBe('succeeded');
+  });
+});
+
+describe('the priority queue (#724, SSD §9.2)', () => {
+  const now = Date.parse('2026-10-29T12:00:00Z');
+  const queuedAt = (secondsAgo: number) => new Date(now - secondsAgo * 1000).toISOString();
+  const job = (id: string, secondsAgo: number, plans: QueuedJob['plans'] = []): QueuedJob => ({
+    id,
+    created_at: queuedAt(secondsAgo),
+    plans,
+  });
+
+  it('claims an Organisation job ahead of three Free ones queued before it', () => {
+    const queue = [
+      job('free-1', 30),
+      job('free-2', 20),
+      job('free-3', 10),
+      job('org', 5, ['organisation']),
+    ];
+    expect(nextJob(queue, now).id).toBe('org');
+  });
+
+  it('serves each tier first come, first served', () => {
+    expect(nextJob([job('free-1', 30), job('free-2', 20)], now).id).toBe('free-1');
+    const paid = [job('inst', 30, ['institution']), job('org', 20, ['organisation'])];
+    expect(nextJob(paid, now).id).toBe('inst');
+  });
+
+  it('gives Personal and Lifetime no priority: §9.2 lists it under Organisation', () => {
+    const queue = [
+      job('free', 30),
+      job('personal', 20, ['personal']),
+      job('lifetime', 10, ['lifetime']),
+    ];
+    expect(nextJob(queue, now).id).toBe('free');
+  });
+
+  it('lets a Free job past the longest wait go ahead of a paid one', () => {
+    const waited = MAX_FREE_WAIT_MS / 1000 + 1;
+    const queue = [job('free-old', waited), job('free', 30), job('org', 5, ['organisation'])];
+    expect(nextJob(queue, now).id).toBe('free-old');
   });
 });
 

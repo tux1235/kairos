@@ -1,5 +1,6 @@
-import type { ScheduleJobStore } from '@kairos/db';
+import type { QueuedJob, ScheduleJobStore } from '@kairos/db';
 import type { SolveAccepted, SolveResult } from '@kairos/contracts';
+import { PLANS } from './entitlements.js';
 
 /**
  * #360's job worker: takes `queued` schedule jobs off `schedule_job` one at a time, hands each to
@@ -18,6 +19,22 @@ const SOLVER_TIMEOUT_MS = 120_000;
 export const INTERRUPTED_ERROR =
   'The job was interrupted before the solver answered. Submit it again.';
 export const SOLVER_UNREACHABLE_ERROR = 'The solver could not be reached. Submit the job again.';
+
+/** #724: a job without the priority queue goes ahead of the ones that have it once it has waited
+ * this long, so it is never starved. One optimised solve takes about 40 s (#723). */
+export const MAX_FREE_WAIT_MS = 2 * 60_000;
+
+/**
+ * #724, SSD §9.2: the next job to claim from `queued` (oldest first). A job whose creator's plan
+ * has `priority_queue` goes first, and so does any job past `MAX_FREE_WAIT_MS`; among those, and
+ * otherwise, first come, first served.
+ */
+export function nextJob(queued: QueuedJob[], now: number): QueuedJob {
+  const first = (job: QueuedJob) =>
+    job.plans.some((plan) => PLANS[plan].features.priority_queue) ||
+    now - Date.parse(job.created_at) > MAX_FREE_WAIT_MS;
+  return queued.find(first) ?? queued[0]!;
+}
 
 async function solveWith(solverUrl: string, spec: Record<string, unknown>): Promise<SolveResult> {
   const accepted = await fetch(new URL('/solve', solverUrl), {
@@ -68,7 +85,7 @@ async function runJob(
 }
 
 /**
- * One pass: fail what a restart left `running`, then run every queued job, oldest first. A
+ * One pass: fail what a restart left `running`, then run every queued job, in `nextJob`'s order. A
  * failure to read or write the store propagates; a solver failure fails only its job.
  */
 export async function runQueuedScheduleJobs(
@@ -79,7 +96,8 @@ export async function runQueuedScheduleJobs(
 ): Promise<void> {
   const stale = new Date(now() - STALE_RUNNING_MS).toISOString();
   await store.failStaleRunning(stale, INTERRUPTED_ERROR);
-  for (let job = await store.claimNextQueued(); job; job = await store.claimNextQueued()) {
+  const next = (queued: QueuedJob[]) => nextJob(queued, now());
+  for (let job = await store.claimNextQueued(next); job; job = await store.claimNextQueued(next)) {
     await runJob(store, solverUrl, job, onError);
   }
 }

@@ -681,7 +681,9 @@ export async function startFakePostgrest(
                                           ? pushTokens
                                           : table === 'publish_notification'
                                             ? publishNotifications
-                                            : events;
+                                            : table === 'subscription'
+                                              ? subscriptions
+                                              : events;
       // The service role bypasses row ownership entirely — real Postgres RLS grants it that way
       // (`0002_rls_policies.sql`'s policies all key off `auth.uid()`, which service-role calls
       // never carry), and it's exactly what the background sync loop needs to see every user's
@@ -735,9 +737,11 @@ export async function startFakePostgrest(
                                                 job.id === row.job_id && job.created_by === sub,
                                             ),
                                           )
-                                        : events.filter((row) =>
-                                            ownsCalendar(row.calendar_id, sub ?? ''),
-                                          );
+                                        : table === 'subscription'
+                                          ? [] // 0027: RLS on, no policy
+                                          : events.filter((row) =>
+                                              ownsCalendar(row.calendar_id, sub ?? ''),
+                                            );
       const matching = (candidates: Row[]) => {
         const matched = candidates.filter(
           (row) =>
