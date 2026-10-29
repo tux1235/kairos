@@ -385,7 +385,10 @@ iPhone, #585, so the has-events rule is now exactly as wide as the figures). Pas
 date no longer fits a seventh of a phone and was cut to `1…`. The box grows with the same capped
 scale: the month's disc is its 22dp line at that scale plus 8 (30 at 1×, 39 at 1.4×), and the
 week row is the disc plus 24. Events and tasks are content and follow Text Size in full; a timed
-task's grid mark is the chip's 14dp line at the full scale plus 4, never under 18.
+task's grid mark is the chip's 14dp line at the full scale plus 4, never under 18. The editor's
+Starts and Ends figures stop at 1.4× too, and past what their half of the row holds (a 375dp
+phone at 1.4×, a 12-hour `11:45 PM`) they are set smaller until whole, on one line (#815). Their
+`STARTS` and `ENDS` keys follow Text Size in full.
 
 On Android a cap holds the line and the tracking too (#646). React Native caps the font size
 alone there: the line and the tracking went on growing with the full Text Size, and the capped
