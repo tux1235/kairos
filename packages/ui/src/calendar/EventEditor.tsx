@@ -1297,6 +1297,17 @@ function CalendarLine({
   );
 }
 
+/**
+ * The most the Starts and Ends figures grow with Text Size (#815), as the board's hour readings
+ * stop (#533). Two 40dp figures and the arrow share a phone's width: at 2x each was 80dp and was
+ * cut to `09:…`. At 1.4x a 24-hour figure is about 147dp, still the largest type in the sheet,
+ * which fits a 390dp phone's 156 but not a 375dp phone's 148 or a 320dp phone's 121. So past
+ * what its room holds, a figure is also set smaller until it is whole (`adjustsFontSizeToFit`,
+ * one line), which a 12-hour `11:45 PM` needs at any size.
+ */
+const FIGURE_MAX_SCALE = 1.4;
+const FIGURE_MIN_FIT = 0.5;
+
 interface TimeBlockProps {
   day: string;
   allDay: boolean;
@@ -1372,7 +1383,14 @@ function TimeBlock({
             <Text variant="caption" tone="faint" caps style={styles.key}>
               Starts
             </Text>
-            <Text numeric numberOfLines={1} style={figure}>
+            <Text
+              numeric
+              numberOfLines={1}
+              maxScale={FIGURE_MAX_SCALE}
+              adjustsFontSizeToFit
+              minimumFontScale={FIGURE_MIN_FIT}
+              style={figure}
+            >
               {start}
             </Text>
           </Reader>
@@ -1388,7 +1406,14 @@ function TimeBlock({
             <Text variant="caption" tone="faint" caps style={styles.key}>
               {endDay === undefined ? 'Ends' : `Ends ${endDay}`}
             </Text>
-            <Text numeric numberOfLines={1} style={figure}>
+            <Text
+              numeric
+              numberOfLines={1}
+              maxScale={FIGURE_MAX_SCALE}
+              adjustsFontSizeToFit
+              minimumFontScale={FIGURE_MIN_FIT}
+              style={figure}
+            >
               {end}
             </Text>
           </Reader>
