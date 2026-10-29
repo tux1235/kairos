@@ -147,8 +147,17 @@ const AccountsContext = createContext<AccountsStore | null>(null);
  * query, and this is one parameter on a link Kairos asked for itself.
  */
 function returnedStatus(result: { type: string; url?: string }): string | null {
+  return returnedParam(result, 'status');
+}
+
+/** Why the callback refused, when it says: `plan_limit_connected_accounts` (#712, #817). */
+function returnedCode(result: { type: string; url?: string }): string | null {
+  return returnedParam(result, 'code');
+}
+
+function returnedParam(result: { type: string; url?: string }, name: string): string | null {
   if (result.type !== 'success' || result.url === undefined) return null;
-  return /[?&]status=([^&#]+)/.exec(result.url)?.[1] ?? null;
+  return new RegExp(`[?&]${name}=([^&#]+)`).exec(result.url)?.[1] ?? null;
 }
 
 export function AccountsProvider({ children }: { children: ReactNode }) {
@@ -268,7 +277,13 @@ export function AccountsProvider({ children }: { children: ReactNode }) {
         );
         if (connected) notices.say(`${name} connected. Its calendars will appear shortly.`);
         else if (returnedStatus(result) === 'failed') {
-          setFailure(`${name} didn’t finish connecting. Try again in a moment.`);
+          // The plan's refusal says so: a retry meets the same limit (#817). No count, since an
+          // account kept past a downgrade makes "you have N" and the limit differ.
+          setFailure(
+            returnedCode(result) === 'plan_limit_connected_accounts'
+              ? `${name} wasn’t connected. Your plan has no room for another calendar account.`
+              : `${name} didn’t finish connecting. Try again in a moment.`,
+          );
         }
       } finally {
         setBusy(null);

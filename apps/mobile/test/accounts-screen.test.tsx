@@ -262,6 +262,23 @@ describe('Settings → Accounts', () => {
     ).toBeTruthy();
   });
 
+  it('says a connection the plan refused is the plan, not a moment to wait (#817)', async () => {
+    webBrowserState.answer = {
+      type: 'success',
+      url: 'kairos://settings/accounts?status=failed&code=plan_limit_connected_accounts',
+    };
+    await renderAccounts();
+
+    await act(async () => fireEvent.click(button('Add a Google account')));
+
+    expect(
+      screen.getByText(
+        'Google wasn’t connected. Your plan has no room for another calendar account.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByText(/Try again/)).toBeNull();
+  });
+
   it('tells a refused redirect apart from Google being unreachable', async () => {
     server.startStatus = 400;
     await renderAccounts();
