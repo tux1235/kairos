@@ -943,6 +943,9 @@ opens Settings › Plans. It only ever opens from a press, never on launch, and 
 **OfferPlane** is the same offer on a pop-up inside a sheet: free time on Show. Its head names
 the row (`Free time`) with Not now as the way out, and See plans sits at the trailing end under
 the sentence. Answering a link, subscribing to a feed and exporting never meet either (§9.3).
+With the paywall off, the API's own refusal of a third account is stated on Settings › Accounts
+as the plan, not as a moment to wait: `Google wasn’t connected. Your plan has no room for another
+calendar account.` (#817). It names no count, since accounts kept past a downgrade outnumber it.
 
 ### Scheduling (#362, #364, #365) and availability (#468)
 
