@@ -40,6 +40,7 @@ export interface FakePostgrest {
   pushTokens: Row[];
   publishNotifications: Row[];
   subscriptions: Row[];
+  funnelAnswers: Row[];
   close(): Promise<void>;
 }
 
@@ -110,6 +111,8 @@ export async function startFakePostgrest(
   const pushTokens: Row[] = [];
   const publishNotifications: Row[] = [];
   const subscriptions: Row[] = [];
+  // 0028 keeps a hash; the fake keeps the token itself, which is what the tests can name.
+  const funnelAnswers: Row[] = [];
   const isLive = (row: Row | undefined) =>
     row !== undefined && Date.parse(String(row.expires_at)) > Date.now();
   // 0014: members and resources are scoped through their group's creator.
@@ -220,6 +223,13 @@ export async function startFakePostgrest(
           expires_at: link!.expires_at,
           created_at: stamp,
           updated_at: stamp,
+        });
+        // 0028's trigger: every answer leaves a funnel row.
+        funnelAnswers.push({
+          id: `funnel-${funnelAnswers.length + 1}`,
+          respondent_token: respondent,
+          answered_at: stamp,
+          user_id: null,
         });
         return respond(200, respondent);
       }
@@ -526,6 +536,14 @@ export async function startFakePostgrest(
       if (table === 'rpc/free_busy_shared_at' && req.method === 'POST') {
         const { link_token } = body as { link_token: string };
         return respond(200, sharesByLink(link_token)[0]?.created_at ?? null);
+      }
+      // 0028's `join_funnel_answer`: the first signed-in account to hand a token back keeps it.
+      if (table === 'rpc/join_funnel_answer' && req.method === 'POST') {
+        if (!sub) return respond(403, { code: '42501', message: 'signed in only' });
+        const { respondent } = body as { respondent: string };
+        const answer = funnelAnswers.find((row) => row.respondent_token === respondent);
+        if (answer && answer.user_id === null) answer.user_id = sub;
+        return respond(200, null);
       }
       if (table === 'rpc/unshare_free_busy' && req.method === 'POST') {
         const { link_token } = body as { link_token: string };
@@ -907,6 +925,7 @@ export async function startFakePostgrest(
     pushTokens,
     publishNotifications,
     subscriptions,
+    funnelAnswers,
     close: () => new Promise((resolve, reject) => server.close((e) => (e ? reject(e) : resolve()))),
   };
 }

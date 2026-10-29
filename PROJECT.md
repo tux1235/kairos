@@ -46,7 +46,7 @@ builds), #549 and #594.
 **P4 closed 2026-10-03** (ADR-020). **P3 closed 2026-09-28** (ADR-016). **A
 duplicate or lost event found in use comes ahead of phase work** in its stream (ADR-009 first).
 
-**Migrations.** Everything through **`0027` is applied live** (2026-10-20, by the owner). A stream change that
+**Migrations.** Everything through **`0027` is applied live** (2026-10-20, by the owner). **`0028_funnel` (#716) is merged, not yet applied live:** the owner applies it. A stream change that
 reads a new column goes **after** its migration. Without corepack: from `packages/db`, `npx tsc -p
 tsconfig.build.json`, then `node dist/migrate-cli.js status|apply` with `DATABASE_URL` set.
 **Contracts:** `solver.schema.json` is at `1.3.0`. The solver reads it from `packages/contracts`
@@ -141,6 +141,8 @@ Activity and share-sheet capture still wait on the interactive run. Build 29, be
    are `403`s whose `code` is `plan_limit_<limit>`; a refused Google or Outlook connect redirects
    with `?status=failed&code=plan_limit_connected_accounts`. Free's one-job offer can read
    `plan_limit_active_jobs`.
+   **#812** (small, no look): the link page's share sends its answer's `respondent_token`
+   (#716's funnel).
 2. **The device pass, once builds can be made:** #722's 200% type checklist (the web pass is done,
    and there's no screen-reader pass under ADR-035), which also sees #732's faint past and #735's
    dot, and #609's tutorials at 200% type; then #722 and #609 close. Add #712's three account
@@ -181,8 +183,11 @@ Activity and share-sheet capture still wait on the interactive run. Build 29, be
    until the owner answers the open decision below.
 2. **#713 RevenueCat and #714 Stripe**, once the owner's accounts exist: each writes
    `subscription` as the service role (ADR-034).
-3. **#715, the organisation console** (its pages are Dev A's) and **#716, the funnel** (§9.4:
-   measurable before launch).
+3. **#715, the organisation console** (its pages are Dev A's). **#716, the funnel, is merged**
+   (2026-10-29, ADR-036): `0028`'s `funnel_answer` keeps each link answer's hashed token, the
+   share joins it to the account (#812 is Dev A's half: the link page sends the token), and
+   `select * from funnel_weekly();` reports by week. Left: `0028` applied live, #812, then
+   #716's manual check, whose payment step waits on #714.
    **#724's priority queue is merged** (2026-10-29, no migration): the worker claims a job whose
    creator has `priority_queue` (Organisation, Institution: own or a group's, as
    `my_subscriptions()` reads them) ahead of the rest, and any job queued over 2 minutes goes
@@ -273,7 +278,8 @@ Activity and share-sheet capture still wait on the interactive run. Build 29, be
 **P6:** `0027_subscription` and `GET /v1/me/entitlements` with its `Entitlements` schema;
 `User.tier` deprecated (#711, ADR-034; all three signed, relayed by Dev B). Additive. #712's
 `PlanLimit` `403` and its three `plan_limit_*` codes on the job and connection writes (all three
-signed, relayed by Dev B). Additive. #713–#716
+signed, relayed by Dev B). Additive. #716: `0028_funnel` and `shareFreeBusy`'s optional
+`respondent_token` body (ADR-036; all three signed, relayed by Dev B). Additive. #713–#716
 and #723 may each touch the frozen surfaces (#723 didn't: its timings are a log line); all three sign each.
 
 P5's were pruned at its close and live in git: migrations `0015`–`0026` (tasks, feeds, links,

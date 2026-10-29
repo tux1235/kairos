@@ -1093,3 +1093,44 @@ describe('what a person or a group has paid for (0027, #711, ADR-034)', () => {
     expect(sql).toMatch(/grant execute on function my_subscriptions\(\) to authenticated;/);
   });
 });
+
+describe('the conversion funnel (0028, #716, SSD §9.4)', () => {
+  const sql = read('0028_funnel.sql')
+    .split('\n')
+    .filter((line) => !line.trim().startsWith('--'))
+    .join('\n')
+    .toLowerCase();
+
+  it("keeps a hash of an answer's token, never the answer, and nothing a client can read", () => {
+    expect(sql).toMatch(/create table funnel_answer \(/);
+    expect(sql).toMatch(/respondent_hash\s+text primary key/);
+    expect(sql).toMatch(/user_id\s+uuid references app_user \(id\) on delete set null/);
+    const table = /create table funnel_answer \([\s\S]*?\);/.exec(sql)![0];
+    expect(table).not.toMatch(/label|slots|job_id|link_id|email/);
+    expect(sql).toMatch(/encode\(sha256\(convert_to\(respondent, 'utf8'\)\), 'hex'\)/);
+    expect(sql).toMatch(/alter table funnel_answer enable row level security/);
+    expect(sql).not.toMatch(/create policy/);
+  });
+
+  it('records every answer as it is made', () => {
+    expect(sql).toMatch(/after insert on availability_response\s+for each row/);
+    const fn = /create function record_funnel_answer\(\)[\s\S]*?\$\$;/.exec(sql)![0];
+    expect(fn).toMatch(/security definer set search_path = public/);
+  });
+
+  it('joins an answer only to a signed-in caller, and only once', () => {
+    const fn = /create function join_funnel_answer\(respondent text\)[\s\S]*?\$\$;/.exec(sql)![0];
+    expect(fn).toMatch(/security definer set search_path = public/);
+    expect(fn).toMatch(/auth\.uid\(\) is null/);
+    expect(fn).toMatch(/user_id is null/);
+    expect(sql).toMatch(/revoke execute on function join_funnel_answer\(text\) from public, anon;/);
+    expect(sql).toMatch(/grant execute on function join_funnel_answer\(text\) to authenticated;/);
+  });
+
+  it('reports by week to the service role alone', () => {
+    expect(sql).toMatch(/create function funnel_weekly\(\)/);
+    expect(sql).toMatch(
+      /revoke execute on function funnel_weekly\(\) from public, anon, authenticated;/,
+    );
+  });
+});

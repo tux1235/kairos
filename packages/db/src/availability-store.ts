@@ -138,6 +138,9 @@ export interface AvailabilityStore {
   freeBusySharedAt(token: string): Promise<string | null>;
   /** Withdraws the caller's consent for that job. */
   unshareFreeBusy(token: string): Promise<void>;
+  /** #716, signed in: joins the caller's account to the link answer behind `respondentToken`,
+   * for §9.4's funnel (`0028`). An unknown token, or one already joined, changes nothing. */
+  joinFunnelAnswer(respondentToken: string): Promise<void>;
   /** The owner's read: each sharer of the job, with their events' times only. */
   listFreeBusy(jobId: string): Promise<FreeBusySharer[]>;
 
@@ -314,6 +317,9 @@ export function createInMemoryAvailabilityStore(
       if (link) shares.delete(link.job_id);
     },
 
+    // Dev mode keeps no funnel: §9.4 is measured in Postgres alone (`0028`).
+    async joinFunnelAnswer() {},
+
     async listFreeBusy(jobId) {
       const sharedAt = shares.get(jobId);
       const job = await jobs.getJob(jobId);
@@ -459,6 +465,11 @@ export function createSupabaseAvailabilityStore(
 
     async unshareFreeBusy(token) {
       const { error } = await client.rpc('unshare_free_busy', { link_token: token });
+      if (error) throw new Error(error.message);
+    },
+
+    async joinFunnelAnswer(respondentToken) {
+      const { error } = await client.rpc('join_funnel_answer', { respondent: respondentToken });
       if (error) throw new Error(error.message);
     },
 
