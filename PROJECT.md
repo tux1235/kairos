@@ -22,8 +22,9 @@ disabled, and new `sb_publishable_`/`sb_secret_` keys and a new `KAIROS_TOKEN_EN
 and `web` was rebuilt on the publishable key (a plain redeploy kept the old one built in).
 **Installed builds (21–24) can't reach Supabase** until #788's builds. Google is verified (a
 reconnect from the web app stayed `active`), and the old Google, Microsoft, Resend and Expo
-values are revoked (the owner, 2026-10-23). Left on #792: the log review (not yet confirmed)
-and the invitation email check, which waits for #788.
+values are revoked (the owner, 2026-10-23). The invitation email passed on iOS build 30
+(2026-10-29: delivered, both Resend webhooks signed and answered `204`). Left on #792: the log
+review (not yet confirmed).
 
 **P6 — Monetisation & polish** (SSD §10), **opened 2026-10-16** when P5 closed. **Exit:** a
 purchase completes on iOS, Android and web, entitlements are honoured across devices, and a full
@@ -87,11 +88,11 @@ app's `auth/callback` (#594, the owner's).
 
 **Builds.** iOS **build 24** (EAS `1d5abdd7`, TestFlight) and Android preview APK **`f3971c72`**
 (a release build talking to `api.justkairos.com`), both at `28d739d` (2026-10-14). **Device pass 4
-ran on them** (2026-10-15; results on #507). **The next builds carry, unseen on a phone:** #693,
-#694, #697, #699, #700, #701, #702, #782 (a wheel's value reaches its pop-up's form as it
-spins, so Done, a tap outside or Save mid-spin keeps it), #719 (the Live Activity, iOS), #720
-(Siri's "Add an event in Kairos"; Android's New event shortcut) and #721 (share-sheet capture).
-Builds before #548 crash on `main`. Always confirm the
+ran on them** (2026-10-15; results on #507). **Device pass 5 ran on iOS build 30** (2026-10-29,
+iPhone only; results on #507, #712, #722, #788, #792): 28 of 32 passed, findings #815, #816, #817
+and #700 (reopened). **Still unseen on a phone:** #719 (the Live Activity), #721 (share-sheet
+capture) and #718 (widgets), which wait on the extensions, plus everything on Android (Android's
+New event shortcut for #720, #782's minute-wheel stutter). Builds before #548 crash on `main`. Always confirm the
 current builds with `eas build:list` from `apps/mobile`. `ITSAppUsesNonExemptEncryption: false`
 skips TestFlight's compliance step. P6's native work (RevenueCat's SDK, widgets, the Live
 Activity, intents, the share extension) all needs new builds: batch them. **#718's widgets are
@@ -127,9 +128,9 @@ Activity and share-sheet capture still wait on the interactive run. Build 29, be
 
 **Client (Dev A)**: every look through Impeccable, `shape` first (CLAUDE.md §5).
 
-0. **#788, before anything else:** install the Android APK `9018fd74`, then sign in, sync and
-   an invitation email; the same on the iPhone on build 30 (no extensions, see Builds); that email and the log review are what's
-   left on #792 (deployed, Google verified, old secrets revoked). #789
+0. **#788, before anything else:** iOS passed on build 30 (sign-in, Google sync). Left: install
+   the Android APK `9018fd74`, then sign in and sync; with it, the 200% Text Size pass on
+   Android for #722. #792 has only its log review left. #789
    (over-the-air updates, SSD §8.4) and #791 (the incident runbook, SSD §12.2) are P7.
 1. **#717, the paywall: its no-build part is built, switched off** (2026-10-19; the owner's
    `shape` decisions are on #717 and in DESIGN.md › Plans and offers). The entitlements are read
@@ -143,38 +144,31 @@ Activity and share-sheet capture still wait on the interactive run. Build 29, be
    `plan_limit_active_jobs`.
    **#812** (small, no look): the link page's share sends its answer's `respondent_token`
    (#716's funnel).
-2. **The device pass, once builds can be made:** #722's 200% type checklist (the web pass is done,
-   and there's no screen-reader pass under ADR-035), which also sees #732's faint past and #735's
-   dot, and #609's tutorials at 200% type; then #722 and #609 close. Add #712's three account
-   checks (on #712; the web can't connect accounts), on a Free test account; then #712 closes. **#609 is built**
-   (2026-10-17; the decisions are on #609, DESIGN.md › Tutorials). Calendar's "type a sentence"
-   slide waited for #720, which is merged, so it can be made now.
-3. **#507's sightings on the next builds**: #693, #694, #697 and #699–#702, then close #507.
-   Batch them with P6's first native work: **#718's widgets are built** (2026-10-19; DESIGN.md ›
+2. **Device pass 5's findings (2026-10-29), each through Impeccable:** #815 (at 200%, the
+   editor's Starts and Ends cut to `09:…`), #816 (at 200%, Schedule's `Next` and `Check the job`
+   clipped), #700 reopened (`Tasks` still touches its count; this alone holds #507 open) and #817
+   (a connect refused by the plan limit says "Try again"; read `code=plan_limit_connected_accounts`).
+   #722 closes once these and Android's 200% pass are done. **#609 and #712 closed** after the
+   pass. Calendar's "type a sentence" tutorial slide can be made now that #720 is merged.
+3. **The extensions' sightings, on Dev B's interactive build:** **#718's widgets are built** (2026-10-19; DESIGN.md ›
    The Today widget), unseen on a phone. **#719's Live Activity is built** (2026-10-21; DESIGN.md
    › The Live Activity), unseen on a phone: the issue's check, an event 20 minutes ahead with
    Kairos open, then a lock to see it count down, read `NOW` at the start and go after the end;
    also the switch on Settings › Notifications. No `app.json` change: the widget extension
-   already carries ActivityKit. **#720 is built** (2026-10-21; DESIGN.md › Add an event by
-   voice), unseen on a phone: "Add an event in Kairos" to Siri, with Kairos closed and open, then
-   "coffee with Ana Monday 3pm"; the editor should open filled in. On Android, long-press the
-   icon for New event. `plugins/with-add-event-shortcut.js` adds the App Intent's Swift to the
-   app target; it first compiles on that build. **#721 is built** (2026-10-21; DESIGN.md ›
+   already carries ActivityKit. **#721 is built** (2026-10-21; DESIGN.md ›
    Share-sheet capture): share "Dinner at Pod Gričem Friday 8pm" from Notes and a link from the
-   browser, on both phones, and see each draft before saving. FR-11 is then complete.
-   **#782 is built** (2026-10-20): flick a due date, then Done, a tap outside and Save while it
-   still coasts; flick the minute wheel hard on the Android for stutter.
-   **#765 is built** (2026-10-19): the editor hands the parser the calendar's week start and the
-   locale's clock and date order (`sentence-locale.ts`); the device pass checks it on a phone. #594: its Google sign-in waits on the owner's redirect URL; its web sync is P7's (`@powersync/web`, SSD §10).
+   browser, on both phones, and see each draft before saving. FR-11 is then complete. #720
+   (Siri), #765 (the parser's locale) and #782 passed on the iPhone; on Android, long-press the
+   icon for New event and flick the minute wheel hard for stutter. #594: its Google sign-in waits on the owner's redirect URL; its web sync is P7's (`@powersync/web`, SSD §10); the device pass saw the web app show no synced events, as expected.
 
 **Platform (Dev B)**
 
 0. **#788's iOS build, first** (only Dev B holds the Apple account): the interactive run in
    Builds, above, once Apple's 2FA works; build 30 covers everything but the extensions.
-1. **#712's limits are on live** (2026-10-20, `0027` applied the same day): Free's two accounts,
-   one job solved at a time (`queued` or `running`; drafts don't count, since a job can't be
-   deleted) and ten people; Personal's 25. Its live check passed on the web (results on #712)
-   except the account limit, which Dev A's device pass checks. **Groups and publishing aren't enforced**
+1. **#712 is closed** (2026-10-29): its limits are on live (Free's two accounts, one job solved
+   at a time (`queued` or `running`; drafts don't count, since a job can't be deleted) and ten
+   people; Personal's 25). Every check passed, the account limit on iOS build 30 in device pass 5.
+   **Groups and publishing aren't enforced**
    until the owner answers the open decision below.
 2. **#713 RevenueCat and #714 Stripe**, once the owner's accounts exist: each writes
    `subscription` as the service role (ADR-034).
