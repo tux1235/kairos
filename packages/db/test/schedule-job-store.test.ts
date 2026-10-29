@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   createInMemoryScheduleJobStore,
   createSupabaseScheduleJobStore,
+  type QueuedJob,
   type ScheduleJobOutcome,
   type ScheduleJobStore,
 } from '../src/schedule-job-store.js';
@@ -99,6 +100,30 @@ describe.each(stores)('%s schedule job store (#360)', (_name, make) => {
     expect((await caller.getJob(first.id))?.started_at).not.toBeNull();
     expect(await worker.claimNextQueued()).toEqual({ id: second.id, spec });
     expect(await worker.claimNextQueued()).toBeUndefined();
+  });
+
+  it('claims the job `next` picks, given the queue oldest first (#724)', async () => {
+    const { caller, worker } = await make();
+    const first = await caller.createJob(spec);
+    const second = await caller.createJob(spec);
+    let seen: QueuedJob[] = [];
+    const claimed = await worker.claimNextQueued((queued) => {
+      seen = queued;
+      return queued[1]!;
+    });
+    expect(claimed).toEqual({ id: second.id, spec });
+    expect(seen.map((job) => job.id)).toEqual([first.id, second.id]);
+    expect(seen[0]?.plans).toEqual([]);
+    expect((await caller.getJob(first.id))?.status).toBe('queued');
+  });
+
+  it('asks `next` nothing when one job is queued (#724)', async () => {
+    const { caller, worker } = await make();
+    const only = await caller.createJob(spec);
+    const claimed = await worker.claimNextQueued(() => {
+      throw new Error('asked');
+    });
+    expect(claimed).toEqual({ id: only.id, spec });
   });
 
   it('finishes a job with its solutions ranked best first', async () => {
@@ -354,5 +379,58 @@ describe('createSupabaseScheduleJobStore — RLS, not a client-side filter', () 
     expect(await theirs.listLiveFeeds()).toEqual([]);
     expect(await theirs.revokeFeed(job.id)).toBe(0);
     expect(await mine.listPublished(job.id)).toHaveLength(1);
+  });
+});
+
+describe("createSupabaseScheduleJobStore — the queue's plans (#724)", () => {
+  it("reads each creator's plans in force: their own and their groups'", async () => {
+    fake = await startFakePostgrest([], []);
+    const service = makeServiceRoleToken();
+    const worker = createSupabaseScheduleJobStore(fake.url, service, service);
+    const jobOf = async (user: string) =>
+      (
+        await createSupabaseScheduleJobStore(fake!.url, 'anon-key', makeTestToken(user)).createJob(
+          spec,
+        )
+      ).id;
+    const free = await jobOf('user-free');
+    const own = await jobOf('user-own');
+    const member = await jobOf('user-member');
+    const creator = await jobOf('user-creator');
+    const ended = await jobOf('user-ended');
+    fake.groups.push({ id: 'group-1', created_by: 'user-creator', name: 'School' });
+    fake.memberships.push({ id: 'm-1', group_id: 'group-1', user_id: 'user-member', name: 'M' });
+    const row = { source: 'manual', renews_at: null, created_at: '2026-10-01T00:00:00Z' };
+    fake.subscriptions.push(
+      { ...row, id: 's-1', user_id: 'user-own', group_id: null, plan: 'personal', ends_at: null },
+      {
+        ...row,
+        id: 's-2',
+        user_id: null,
+        group_id: 'group-1',
+        plan: 'organisation',
+        ends_at: null,
+      },
+      {
+        ...row,
+        id: 's-3',
+        user_id: 'user-ended',
+        group_id: null,
+        plan: 'organisation',
+        ends_at: '2026-01-01T00:00:00Z',
+      },
+    );
+
+    let seen: QueuedJob[] = [];
+    await worker.claimNextQueued((queued) => {
+      seen = queued;
+      return queued[0]!;
+    });
+    const plansOf = new Map(seen.map((job) => [job.id, job.plans]));
+    expect(plansOf.get(free)).toEqual([]);
+    expect(plansOf.get(own)).toEqual(['personal']);
+    expect(plansOf.get(member)).toEqual(['organisation']);
+    expect(plansOf.get(creator)).toEqual(['organisation']);
+    expect(plansOf.get(ended)).toEqual([]);
   });
 });

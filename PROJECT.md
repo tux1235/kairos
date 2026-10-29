@@ -183,6 +183,13 @@ Activity and share-sheet capture still wait on the interactive run. Build 29, be
    `subscription` as the service role (ADR-034).
 3. **#715, the organisation console** (its pages are Dev A's) and **#716, the funnel** (§9.4:
    measurable before launch).
+   **#724's priority queue is merged** (2026-10-29, no migration): the worker claims a job whose
+   creator has `priority_queue` (Organisation, Institution: own or a group's, as
+   `my_subscriptions()` reads them) ahead of the rest, and any job queued over 2 minutes goes
+   ahead too; otherwise oldest first. The plans are read only when two or more jobs wait, so idle
+   costs nothing new. **Known limit:** the wait counts from `created_at`, so a job solved again
+   counts as long waited (a `queued_at` column would be a migration). Its manual check (three
+   Free jobs, then an Organisation one) needs a `manual` `subscription` row on a test account.
 
 **Scheduling (Dev C)**
 
@@ -190,9 +197,9 @@ Activity and share-sheet capture still wait on the interactive run. Build 29, be
    schools, 25 and 60 sessions: first feasible 1.0 s at most, optimised 40.3 s, on a container
    that reports 8 CPUs. NFR-4 holds with margin, so `SEARCH_WORKERS` stays. Every job logs its
    first-feasible time (`solve job=… first_feasible_s=…`). #603 and #511 were fixed by #639.
-2. **#724, the priority queue: waiting on Dev B.** Dev C proposed (on #724) that the priority goes
-   in `claimNextQueued`'s order in `packages/db`: paid first, with a Free job promoted after about
-   2 minutes. That makes it Dev B's PR, and Dev C supplies the mixed-tier test.
+2. **#724, the priority queue, is Dev B's PR** (merged 2026-10-29; see Platform). Dev C: review
+   its mixed-tier test (`services/api/test/schedule-jobs.test.ts`) and close #724 once it's seen
+   live.
 3. **Nothing else is filed for Dev C in P6.** #725 gave `parseEventText` its golden file
    (`test/golden/nl-parser-cases.json`); add cases there when #720 or #721 needs a phrase read.
    FR-12's model fallback is P8+ (#766). #549 is fixed: free time's travel starts each local
