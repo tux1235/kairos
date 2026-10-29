@@ -1022,24 +1022,27 @@ export default function ScheduleScreen() {
                 />
               </View>
             )}
-            <View style={styles.push} />
-            {after !== undefined ? (
-              <Button label={`Next: ${after.title}`} onPress={() => go(after.step)} />
-            ) : outcome.kind === 'feasible' ||
-              outcome.kind === 'submitting' ||
-              outcome.kind === 'solving' ? (
-              <Button
-                label={outcome.kind === 'submitting' ? 'Sending…' : 'Make the schedule'}
-                disabled={outcome.kind === 'submitting'}
-                onPress={() => void make()}
-              />
-            ) : (
-              <Button
-                label={outcome.kind === 'checking' ? 'Checking…' : 'Check the job'}
-                disabled={job.sessions.length === 0 || outcome.kind === 'checking'}
-                onPress={() => void check()}
-              />
-            )}
+            {/* The action keeps the trailing end, on a line of its own under Back when the two
+                don't fit one (a 200% Text Size, #816), as a sheet's footer does (#647). */}
+            <View style={styles.action}>
+              {after !== undefined ? (
+                <Button label={`Next: ${after.title}`} onPress={() => go(after.step)} />
+              ) : outcome.kind === 'feasible' ||
+                outcome.kind === 'submitting' ||
+                outcome.kind === 'solving' ? (
+                <Button
+                  label={outcome.kind === 'submitting' ? 'Sending…' : 'Make the schedule'}
+                  disabled={outcome.kind === 'submitting'}
+                  onPress={() => void make()}
+                />
+              ) : (
+                <Button
+                  label={outcome.kind === 'checking' ? 'Checking…' : 'Check the job'}
+                  disabled={job.sessions.length === 0 || outcome.kind === 'checking'}
+                  onPress={() => void check()}
+                />
+              )}
+            </View>
           </View>
         </View>
       }
@@ -1636,8 +1639,14 @@ const styles = StyleSheet.create({
   ask: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm, paddingBottom: spacing.sm },
   // The sentence over the row, so Back, the sentence and Check never share a phone's width.
   foot: { gap: spacing.xs },
-  strip: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
-  push: { flex: 1 },
+  strip: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: spacing.md,
+    rowGap: spacing.xs,
+  },
+  action: { marginLeft: 'auto', maxWidth: '100%' },
   back: { marginLeft: -spacing.md },
   rule: { flexDirection: 'row', gap: 5, paddingHorizontal: spacing.md },
   ruleCell: { flex: 1, minWidth: 0, minHeight: MIN_TARGET, paddingTop: spacing.sm, gap: 5 },

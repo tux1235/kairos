@@ -286,6 +286,18 @@ describe('the Schedule tab', { timeout: 15_000 }, () => {
     expect(screen.getByRole('switch', { name: 'Rooms open only at set hours' })).toBeTruthy();
   });
 
+  it('puts Next under Back at the trailing end when the two don’t fit a line (#816)', async () => {
+    await renderSchedule();
+    goTo('Rooms');
+    const next = screen.getByRole('button', { name: 'Next: Rules' });
+    const slot = next.parentElement as HTMLElement;
+    const strip = slot.parentElement as HTMLElement;
+    // At 200% Text Size, Back and Next: Rules are wider than a phone together: the row wraps
+    // rather than squeezing the words, and the action keeps the trailing end on its own line.
+    expect(getComputedStyle(strip).flexWrap).toBe('wrap');
+    expect(getComputedStyle(slot).marginLeft).toBe('auto');
+  });
+
   it('recaps the job on Check, each row opening its step', async () => {
     await renderSchedule();
     buildSmallJob();

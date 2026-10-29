@@ -952,7 +952,9 @@ scroll. Each step is a 3dp bar over its name, set at the tab bar's 11.5/700 and 
 Bars are key ink up to the current step and hairline after it. A step with something to fix is
 `danger`, and its spoken name says the count. Each bar is a tab with a target at least 44dp tall.
 The footer is closed by the 2dp rod. It holds a plain `Back` and a primary `Next: Rooms`. On
-Check it holds Check the job, with the last check's sentence above the row. Check recaps the
+Check it holds Check the job, with the last check's sentence above the row. When `Back` and the
+action don't fit one line (a 200% Text Size), the action goes under `Back` at the trailing end,
+as a sheet's footer does (#647, #816). Check recaps the
 steps as a LinkList over the People roster. When opens on `Job name` (#688), a boxed field like a
 room's Name, over the first and last day. It is kept on this device with the job, and the link's
 name and the published calendar's start from it. Naming the job is not an edit: a check holds.
