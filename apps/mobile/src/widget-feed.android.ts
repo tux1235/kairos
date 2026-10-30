@@ -3,7 +3,7 @@
  *
  * Android has no timeline to hand over, so it is kept on the device and the widget is drawn from
  * it: now, by Kairos, and every half hour by the launcher (`app.json`'s `updatePeriodMillis`,
- * Android's shortest), when `widget-task.android.tsx` reads the reading for that moment. So an
+ * Android's shortest), when `widget-task.android.ts` reads the reading for that moment. So an
  * event that has ended drops off within half an hour with Kairos closed.
  */
 import AsyncStorage from '@react-native-async-storage/async-storage';

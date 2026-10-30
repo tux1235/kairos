@@ -132,8 +132,11 @@ Activity and share-sheet capture still wait on the interactive run. Build 29, be
 
 0. **Device pass 6's findings (2026-10-30, S24, APK `9eee6389`), before anything else:** #824 (an
    alert didn't arrive with Kairos swiped away), #825–#827 (the Android widget doesn't redraw on
-   resize, in Dark mode or as time passes; check first that the launcher reaches
-   `widget-task.android.tsx` with Kairos closed), #831 (at One UI's largest font, Tasks, the
+   resize, in Dark mode or as time passes). **#825's cause is fixed:** Metro resolved the empty
+   `widget-task.ts` ahead of `widget-task.android.tsx`, so the launcher's handler never
+   registered. It is `.android.ts` now, and `test/platform-files.test.ts` fails on any such pair.
+   That should also fix #827. #826 may be separate (the library's `layout-night` should flip it
+   without JS). All three need a new APK to check. #831 (at One UI's largest font, Tasks, the
    board and Settings are cut off; ask for screenshots), #830 (When's day wheels cover the next
    button), #829 (the wheel's stop, through Impeccable), #828 (P8+). Not marked: Schedule at the
    largest font (#816 on Android), the tutorials, the push (#581), #817's refusal on Android.
