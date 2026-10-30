@@ -201,13 +201,12 @@ Activity and share-sheet capture still wait on the interactive run. Build 29, be
 
 **Scheduling (Dev C)**
 
-1. **#723: the Railway runs are done; review and close it** (2026-10-19, numbers on #723). Both
-   schools, 25 and 60 sessions: first feasible 1.0 s at most, optimised 40.3 s, on a container
-   that reports 8 CPUs. NFR-4 holds with margin, so `SEARCH_WORKERS` stays. Every job logs its
-   first-feasible time (`solve job=… first_feasible_s=…`). #603 and #511 were fixed by #639.
-2. **#724, the priority queue, is Dev B's PR** (merged 2026-10-29; see Platform). Dev C: review
-   its mixed-tier test (`services/api/test/schedule-jobs.test.ts`) and close #724 once it's seen
-   live.
+1. **#724, the priority queue, is Dev B's PR** (merged 2026-10-29; see Platform). Dev C reviewed
+   its mixed-tier tests and approved them (2026-10-31, on #724). Close #724 once its manual check
+   is seen live (three Free jobs, then an Organisation one).
+2. **#723 is closed** (2026-10-31): NFR-4 holds on Railway (first feasible 1.0 s at most,
+   optimised 40.3 s, 8 CPUs), so `SEARCH_WORKERS` stays. The 40.3 s is the budget (20 s for
+   rank 1, 10 s for each alternative), not the search stalling.
 3. **Nothing else is filed for Dev C in P6.** #725 gave `parseEventText` its golden file
    (`test/golden/nl-parser-cases.json`); add cases there when #720 or #721 needs a phrase read.
    FR-12's model fallback is P8+ (#766). #549 is fixed: free time's travel starts each local
