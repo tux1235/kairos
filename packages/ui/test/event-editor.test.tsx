@@ -996,6 +996,35 @@ describe('being told, and the permission the phone holds (#97)', () => {
     expect(onAskedToBeTold).not.toHaveBeenCalled();
   });
 
+  it('asks on Save for an event that opened with its alerts, if the phone never was (#824)', () => {
+    // The finding: a new event opens with the default alerts already set, so no change crosses
+    // from none to one, the phone was never asked, and the alert never arrived.
+    const onAskedToBeTold = vi.fn();
+    const props = open(
+      { ...newDraft(), alerts: [0] },
+      { notifying: 'undetermined', onAskedToBeTold },
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onAskedToBeTold).toHaveBeenCalledTimes(1);
+    expect(props.onSave).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not ask on Save once the phone has answered, or for an event with nothing to tell', () => {
+    const onAskedToBeTold = vi.fn();
+    open({ ...newDraft(), alerts: [0] }, { notifying: 'granted', onAskedToBeTold });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    cleanup();
+    open({ ...newDraft(), alerts: [0] }, { notifying: 'denied', onAskedToBeTold });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    cleanup();
+    open(newDraft(), { notifying: 'undetermined', onAskedToBeTold });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(onAskedToBeTold).not.toHaveBeenCalled();
+  });
+
   it('says so where the phone will not be asked again, and offers the one way out', () => {
     const onOpenNotificationSettings = vi.fn();
     open({ ...newDraft(), alerts: [10] }, { notifying: 'denied', onOpenNotificationSettings });

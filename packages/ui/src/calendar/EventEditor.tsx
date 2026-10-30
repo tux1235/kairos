@@ -203,7 +203,8 @@ export interface EventEditorProps {
   notifying?: 'granted' | 'undetermined' | 'denied' | 'unsupported';
   /**
    * Called the moment this event starts asking to be told — the first alert on an empty set, or
-   * the alarm going on. The caller asks the OS; the sheet does not know how.
+   * the alarm going on — and on Save while the phone is still `undetermined` (#824). The caller
+   * asks the OS; the sheet does not know how.
    *
    * It fires on the crossing rather than on every change, because the reader is answering a
    * system prompt and a second alert is not a second question. It fires whatever `notifying`
@@ -794,6 +795,16 @@ export function EventEditor({
    */
   const undeliverable = notifying === 'denied' && asksToBeTold;
 
+  /**
+   * Save, asking the phone first if it never was (#824). A new event opens with the default
+   * alerts already set, so no change crosses from none to one, and without this the phone was
+   * never asked and the alert never arrived.
+   */
+  const save = () => {
+    if (asksToBeTold && notifying === 'undetermined') onAskedToBeTold?.();
+    commit('save', saveScopes, onSave);
+  };
+
   /** What this event overlaps, as the strip says it (`clashes.ts`). `null` for nothing. */
   const clash = describeClashes(clashes, { timeZone, locale });
 
@@ -819,7 +830,7 @@ export function EventEditor({
       header={
         <View style={styles.bar}>
           <Button label="Cancel" variant="quiet" onPress={onDismiss} />
-          <Button label="Save" onPress={() => commit('save', saveScopes, onSave)} />
+          <Button label="Save" onPress={save} />
         </View>
       }
       onDismiss={onDismiss}

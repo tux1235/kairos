@@ -131,7 +131,9 @@ Activity and share-sheet capture still wait on the interactive run. Build 29, be
 **Client (Dev A)**: every look through Impeccable, `shape` first (CLAUDE.md §5).
 
 0. **Device pass 6's findings (2026-10-30, S24, APK `9eee6389`), before anything else:** #824 (an
-   alert didn't arrive with Kairos swiped away), #825–#827 (the Android widget doesn't redraw on
+   alert didn't arrive with Kairos swiped away; **likely cause fixed:** a new event opens with
+   its default alerts, so the editor never asked for permission and nothing was scheduled. Save
+   now asks while the phone is `undetermined`), #825–#827 (the Android widget doesn't redraw on
    resize, in Dark mode or as time passes). **#825's cause is fixed:** Metro resolved the empty
    `widget-task.ts` ahead of `widget-task.android.tsx`, so the launcher's handler never
    registered. It is `.android.ts` now, and `test/platform-files.test.ts` fails on any such pair.
