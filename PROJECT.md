@@ -90,9 +90,10 @@ app's `auth/callback` (#594, the owner's).
 (a release build talking to `api.justkairos.com`), both at `28d739d` (2026-10-14). **Device pass 4
 ran on them** (2026-10-15; results on #507). **Device pass 5 ran on iOS build 30** (2026-10-29,
 iPhone only; results on #507, #712, #722, #788, #792): 28 of 32 passed, findings #815, #816, #817
-and #700 (reopened). **Android preview APK `9eee6389`** (at `513b415`, 2026-10-30) is the
-current Android build. **Device pass 6 ran on it** (Samsung S24, 2026-10-30): 26 of 36 passed,
-findings #824–#831. The widget, share-sheet capture and the New event shortcut were seen there
+and #700 (reopened). **Device pass 6 ran on Android APK `9eee6389`** (at `513b415`, Samsung
+S24, 2026-10-30): 26 of 36 passed, findings #824–#831. **Android preview APK `b9a39c3b`** (at
+`f9871c6`, 2026-10-31) is the current Android build, with the fixes for #824, #825, #830 and
+#831; it is for checking those, #826, #827, #816, #817 and #700. The widget, share-sheet capture and the New event shortcut were seen there
 first. **Still unseen on a phone:** #719 (the Live Activity), plus the iOS widget and share
 extension, which wait on the extensions. Builds before #548 crash on `main`. Always confirm the
 current builds with `eas build:list` from `apps/mobile`. `ITSAppUsesNonExemptEncryption: false`
