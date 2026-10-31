@@ -47,7 +47,7 @@ builds), #549 and #594.
 **P4 closed 2026-10-03** (ADR-020). **P3 closed 2026-09-28** (ADR-016). **A
 duplicate or lost event found in use comes ahead of phase work** in its stream (ADR-009 first).
 
-**Migrations.** Everything through **`0027` is applied live** (2026-10-20, by the owner). **`0028_funnel` (#716) is merged, not yet applied live:** the owner applies it. A stream change that
+**Migrations.** Everything through **`0028` is applied live** (`0028_funnel` 2026-10-31, by the owner). A stream change that
 reads a new column goes **after** its migration. Without corepack: from `packages/db`, `npx tsc -p
 tsconfig.build.json`, then `node dist/migrate-cli.js status|apply` with `DATABASE_URL` set.
 **Contracts:** `solver.schema.json` is at `1.3.0`. The solver reads it from `packages/contracts`
@@ -157,7 +157,8 @@ Activity and share-sheet capture still wait on the interactive run. Build 29, be
    with `?status=failed&code=plan_limit_connected_accounts`. Free's one-job offer can read
    `plan_limit_active_jobs`.
    **#812 is merged:** the link page's share sends its answer's `respondent_token` (#716's
-   funnel). Its manual check waits on `0028` applied live.
+   funnel). `0028` is live, so its manual check can run: answer a test link in a private
+   window, share with a new account, and `funnel_weekly()`'s `answers_to_accounts` goes up one.
 2. **Device pass 5's findings (2026-10-29).** **Merged:** #815 (the editor's time figures capped
    at 1.4× and shrunk to fit; **passed on Android**), #816 (Schedule's action goes under `Back`),
    #817 (a plan-refused connect names the plan) and #700 (the count on the name's baseline). The
@@ -189,8 +190,8 @@ Activity and share-sheet capture still wait on the interactive run. Build 29, be
 3. **#715, the organisation console** (its pages are Dev A's). **#716, the funnel, is merged**
    (2026-10-29, ADR-036): `0028`'s `funnel_answer` keeps each link answer's hashed token, the
    share joins it to the account (#812, merged, is Dev A's half: the link page sends the token),
-   and `select * from funnel_weekly();` reports by week. Left: `0028` applied live, then #716's
-   and #812's manual checks; #716's payment step waits on #714.
+   and `select * from funnel_weekly();` reports by week. `0028` is applied live (2026-10-31).
+   Left: #716's and #812's manual checks; #716's payment step waits on #714.
    **#724's priority queue is merged** (2026-10-29, no migration): the worker claims a job whose
    creator has `priority_queue` (Organisation, Institution: own or a group's, as
    `my_subscriptions()` reads them) ahead of the rest, and any job queued over 2 minutes goes
