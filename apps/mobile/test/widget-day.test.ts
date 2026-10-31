@@ -11,6 +11,7 @@ import { openedPath } from '../src/open-with';
 import {
   WIDGET_TODAY_LINK,
   currentWidgetDay,
+  nextWidgetChange,
   widgetDay,
   widgetEventLink,
   widgetLinkTarget,
@@ -247,6 +248,26 @@ describe('currentWidgetDay', () => {
   it('is the first reading before the timeline starts, and nothing without one', () => {
     expect(currentWidgetDay(entries, at(SEP_10, 7))?.lead?.title).toBe('Standup');
     expect(currentWidgetDay([], at(SEP_10, 7))).toBeNull();
+  });
+});
+
+describe('nextWidgetChange', () => {
+  // Standup 09:00–09:30, lunch 12:30 on: Android sets its one alarm for the next of these (#827).
+  const entries = widgetTimeline([standup, lunch], at(SEP_10, 8), options);
+
+  it('is the next start or end after the moment it is asked at', () => {
+    expect(nextWidgetChange(entries, at(SEP_10, 8))).toBe(at(SEP_10, 9));
+    expect(nextWidgetChange(entries, at(SEP_10, 9))).toBe(at(SEP_10, 9, 30));
+    expect(nextWidgetChange(entries, at(SEP_10, 10))).toBe(at(SEP_10, 12, 30));
+  });
+
+  it('is the midnight once today has nothing left to start or end', () => {
+    expect(nextWidgetChange(entries, at(SEP_10, 22))).toBe(SEP_11);
+  });
+
+  it('is nothing once the timeline has run out, or without one', () => {
+    expect(nextWidgetChange(entries, SEP_12 + 5 * HOUR)).toBeNull();
+    expect(nextWidgetChange([], at(SEP_10, 7))).toBeNull();
   });
 });
 

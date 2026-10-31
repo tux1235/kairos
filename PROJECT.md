@@ -131,11 +131,11 @@ Activity and share-sheet capture still wait on the interactive run. Build 29, be
 
 **Client (Dev A)**: every look through Impeccable, `shape` first (CLAUDE.md §5).
 
-0. **#827 first, reopened by device pass 7** (2026-10-31, S24, APK `b9a39c3b`): with Kairos
-   closed, the small widget didn't move on to the next event until Kairos opened. The mark came
-   minutes after the check began, inside Android's 30-minute redraw (Known limits), so it may be
-   that limit; the issue's fallback, a redraw at each event's start and end, is the fix either
-   way. **Pass 7 passed the rest of pass 6's fixes:** #824 (the alert, now that Save asks for
+0. **#827 is built, not yet seen** (PR on #827): with Kairos closed, the Android widget is now
+   redrawn by an alarm at each start, end and midnight of its timeline (`modules/widget-clock`,
+   a new native module, so it needs a new APK). Verify on the next APK: two short events, Kairos
+   swiped away, the widget moves on at each change (`adb shell dumpsys alarm | grep kairos` shows
+   the one alarm). **Pass 7 passed the rest of pass 6's fixes:** #824 (the alert, now that Save asks for
    permission), #825 (resize, once the launcher's handler registered), #826 (Dark mode), #830
    (the day wheels scroll into view) and #831 (Android text set at the system scale by hand:
    board, Tasks, Schedule and the editor whole at One UI's largest size; Settings went
@@ -222,8 +222,9 @@ Activity and share-sheet capture still wait on the interactive run. Build 29, be
   has no `busy_status`); their settings are per device. Working hours too (#704, P8+).
 - **Tasks (ADR-022):** moving or shortening a whole series doesn't release the tasks on its
   occurrences. A linked task made offline is refused if its event was deleted meanwhile.
-- **The widgets (#718)** keep their last reading past the second midnight until Kairos opens, and
-  Android's drops an ended event within 30 minutes, not on time.
+- **The widgets (#718)** keep their last reading past the second midnight until Kairos opens.
+  Android's moves on at each start and end by an alarm (#827); on Android 12 and 12L, if the
+  owner refuses exact alarms, Android may hold it a few minutes.
 - **The Live Activity (#719)** starts only with Kairos open (push-to-start waits on the APNs key).
   Once running, it's moved on by Kairos or the background task, and otherwise holds `NOW` at 0:00
   after its event until one of them runs or iOS's eight-hour cap ends it.

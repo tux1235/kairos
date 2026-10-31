@@ -187,6 +187,14 @@ export function currentWidgetDay(entries: readonly WidgetEntry[], nowMs: number)
   return current;
 }
 
+/**
+ * When the reading next changes after `nowMs`: the next start, end or midnight, or `null` once the
+ * timeline has run out. Android, which has no timeline, sets an alarm for it (#827).
+ */
+export function nextWidgetChange(entries: readonly WidgetEntry[], nowMs: number): number | null {
+  return entries.find((entry) => entry.atMs > nowMs)?.atMs ?? null;
+}
+
 function startOfDay(ms: number, timeZone: string): number {
   const at = instantToZoned(ms, timeZone);
   return zonedToInstant({ ...at, hour: 0, minute: 0, second: 0 }, timeZone);
