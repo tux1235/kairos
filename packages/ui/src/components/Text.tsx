@@ -93,13 +93,31 @@ function useFontScale(): number {
 }
 
 /**
- * Capped text on Android, set at the cap by hand and drawn with font scaling off (#646).
+ * The scale Android text is set at by hand, or `null` at 100%, where Android's own is the same.
+ *
+ * Android 14 and later grow type along a curve: the larger a size, the less it grows. React Native
+ * 0.86 sends the font size and the line height through that curve apart, so a line set tight came
+ * out shorter than its letters, and Android cut them through (#831, One UI's largest Text Size).
+ * Set by hand, every text grows by the same straight Text Size as on iOS, its cap included. Text
+ * that turns scaling off sizes itself (the poster numeral, the view pills) and is left alone.
+ */
+export function androidScale(
+  fontScale: number,
+  maxScale?: number,
+  allowFontScaling = true,
+): number | null {
+  if (fontScale === 1 || !allowFontScaling) return null;
+  return maxScale !== undefined && fontScale > maxScale ? maxScale : fontScale;
+}
+
+/**
+ * Text on Android set at its scale by hand and drawn with font scaling off (#646, #831).
  *
  * React Native 0.86's Android text takes `maxFontSizeMultiplier` for the font size alone: the line
  * height and the tracking keep growing with the full Text Size, and the capped size is rounded up
  * to a whole pixel, past the cap. So a box sized for the cap was outgrown there: Year's dates read
  * `1..` at 125%, and the now flag `16:3.` at 200% (#647). Here the size is rounded down instead,
- * and the line and the tracking grow by the cap and no more, as they do on iOS.
+ * and the line and the tracking grow by the scale and no more, as they do on iOS.
  */
 export function cappedOnAndroid(style: TextStyle, cap: number, density: number): TextStyle {
   const pinned: TextStyle = {};
@@ -159,10 +177,10 @@ export function Text({
     numeric && TABULAR,
     style,
   ];
+  const scale =
+    Platform.OS === 'android' ? androidScale(fontScale, maxScale, rest.allowFontScaling) : null;
   const pinned =
-    Platform.OS === 'android' && maxScale !== undefined && fontScale > maxScale
-      ? cappedOnAndroid(StyleSheet.flatten(set), maxScale, PixelRatio.get())
-      : null;
+    scale === null ? null : cappedOnAndroid(StyleSheet.flatten(set), scale, PixelRatio.get());
 
   return (
     <RNText
