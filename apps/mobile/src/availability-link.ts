@@ -173,9 +173,17 @@ async function freeBusy(
 ): Promise<SharingResult> {
   if (apiUrl() === undefined) return { ok: false, reason: 'unavailable' };
   try {
+    // #716: a share after answering the grid here hands back that answer, for §9.4's funnel.
+    const respondentToken = method === 'PUT' ? await readRespondentToken(token) : null;
     const response = await fetch(url(`/v1/availability/${encodeURIComponent(token)}/free-busy`), {
       method,
-      headers: { Authorization: `Bearer ${bearer}` },
+      headers: {
+        Authorization: `Bearer ${bearer}`,
+        ...(respondentToken === null ? {} : { 'Content-Type': 'application/json' }),
+      },
+      ...(respondentToken === null
+        ? {}
+        : { body: JSON.stringify({ respondent_token: respondentToken }) }),
     });
     if (response.status === 401) return { ok: false, reason: 'signed-out' };
     if (response.status === 404 || response.status === 410) return { ok: false, reason: 'closed' };
