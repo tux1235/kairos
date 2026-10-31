@@ -352,6 +352,32 @@ describe('sharing a calendar instead (#525)', () => {
     ).toBeTruthy();
   });
 
+  it('hands the share this page’s answer, so the funnel can join them (#812, #716)', async () => {
+    localStorage.setItem('kairos.availability.v1.t1', 'r1');
+    auth.available = true;
+    auth.finished = { kind: 'signed-in' };
+    auth.session = SIGNED_IN;
+    await open();
+    fireEvent.click(button('Share busy times'));
+    await act(async () => {});
+    expect(server.requests.at(-1)).toMatchObject({
+      method: 'PUT',
+      path: '/v1/availability/t1/free-busy',
+      body: { respondent_token: 'r1' },
+      bearer: 'Bearer bearer-1',
+    });
+  });
+
+  it('shares with no body when this page has no answer (#812)', async () => {
+    auth.available = true;
+    auth.finished = { kind: 'signed-in' };
+    auth.session = SIGNED_IN;
+    await open();
+    fireEvent.click(button('Share busy times'));
+    await act(async () => {});
+    expect(server.requests.at(-1)).toMatchObject({ method: 'PUT', body: undefined });
+  });
+
   it('opens on the confirm when it comes back signed in from Google', async () => {
     auth.available = true;
     auth.finished = { kind: 'signed-in' };
