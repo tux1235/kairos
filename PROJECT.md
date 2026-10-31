@@ -91,10 +91,10 @@ web app's `auth/callback` (#594, the owner).
 ran on them** (2026-10-15; results on #507). **Device pass 5 ran on iOS build 30** (2026-10-29,
 iPhone only; results on #507, #712, #722, #788, #792): 28 of 32 passed, findings #815, #816, #817
 and #700 (reopened). **Device pass 6 ran on Android APK `9eee6389`** (at `513b415`, Samsung
-S24, 2026-10-30): 26 of 36 passed, findings #824–#831. **Android preview APK `b9a39c3b`** (at
-`f9871c6`, 2026-10-31) is the current Android build, with the fixes for #824, #825, #830 and
-#831; it is for checking those, #826, #827, #816, #817 and #700. The widget, share-sheet capture and the New event shortcut were seen there
-first. **Still unseen on a phone:** #719 (the Live Activity), plus the iOS widget and share
+S24, 2026-10-30): 26 of 36 passed, findings #824–#831; the widget, share-sheet capture and the
+New event shortcut were seen there first. **Device pass 7 ran on Android APK `b9a39c3b`** (at
+`f9871c6`, the current Android build; S24 and the web, 2026-10-31; results on #788): 13 of 17
+passed, 2 skipped, 1 unmarked, #827 reopened. **Still unseen on a phone:** #719 (the Live Activity), plus the iOS widget and share
 extension, which wait on the extensions. Builds before #548 crash on `main`. Always confirm the
 current builds with `eas build:list` from `apps/mobile`. `ITSAppUsesNonExemptEncryption: false`
 skips TestFlight's compliance step. P6's native work (RevenueCat's SDK, widgets, the Live
@@ -131,22 +131,16 @@ Activity and share-sheet capture still wait on the interactive run. Build 29, be
 
 **Client (Dev A)**: every look through Impeccable, `shape` first (CLAUDE.md §5).
 
-0. **Device pass 6's findings (2026-10-30, S24, APK `9eee6389`), before anything else:** #824 (an
-   alert didn't arrive with Kairos swiped away; **likely cause fixed:** a new event opens with
-   its default alerts, so the editor never asked for permission and nothing was scheduled. Save
-   now asks while the phone is `undetermined`), #825–#827 (the Android widget doesn't redraw on
-   resize, in Dark mode or as time passes). **#825's cause is fixed:** Metro resolved the empty
-   `widget-task.ts` ahead of `widget-task.android.tsx`, so the launcher's handler never
-   registered. It is `.android.ts` now, and `test/platform-files.test.ts` fails on any such pair.
-   That should also fix #827. #826 may be separate (the library's `layout-night` should flip it
-   without JS). **#830 is fixed:** the wheels never covered the button, they opened under the
-   pinned footer, out of sight (seen on the emulator). Opening one now scrolls its row to the
-   top, as the editor does. **#831 is fixed:** Android's non-linear font scaling squeezed each
-   line below its letters, so every Text on Android is now set at the system scale by hand, as
-   on iOS (DESIGN.md › Typography; seen whole on the emulator at 2.0 with dev build `33a832e5`).
-   All five need a new APK to check, #831 on the S24 at its largest size. #829 (the wheel's
-   stop, through Impeccable), #828 (P8+). Not marked: Schedule at the
-   largest font (#816 on Android), the tutorials, the push (#581), #817's refusal on Android.
+0. **#827 first, reopened by device pass 7** (2026-10-31, S24, APK `b9a39c3b`): with Kairos
+   closed, the small widget didn't move on to the next event until Kairos opened. The mark came
+   minutes after the check began, inside Android's 30-minute redraw (Known limits), so it may be
+   that limit; the issue's fallback, a redraw at each event's start and end, is the fix either
+   way. **Pass 7 passed the rest of pass 6's fixes:** #824 (the alert, now that Save asks for
+   permission), #825 (resize, once the launcher's handler registered), #826 (Dark mode), #830
+   (the day wheels scroll into view) and #831 (Android text set at the system scale by hand:
+   board, Tasks, Schedule and the editor whole at One UI's largest size; Settings went
+   unmarked). #829 (the wheel's stop, through Impeccable), #828 (P8+). Not marked yet: Settings
+   at the largest font, the tutorials, the push (#581).
    **#788:** both platforms sign in and sync (iOS build 30, Android `9eee6389`). Left: confirm
    no `eyJ…` key in the EAS dashboard (the CLI hides it) and tell testers on 21–22 to update.
    #792 has only its log review left. #789
@@ -163,23 +157,24 @@ Activity and share-sheet capture still wait on the interactive run. Build 29, be
    `plan_limit_active_jobs`.
    **#812 is merged:** the link page's share sends its answer's `respondent_token` (#716's
    funnel). `0028` is live, so its manual check can run: answer a test link in a private
-   window, share with a new account, and `funnel_weekly()`'s `answers_to_accounts` goes up one.
+   window, share with a new account, and `funnel_weekly()`'s `answers_to_accounts` goes up one
+   (skipped on pass 7: it needs an account new to Kairos).
 2. **Device pass 5's findings (2026-10-29).** **Merged:** #815 (the editor's time figures capped
    at 1.4× and shrunk to fit; **passed on Android**), #816 (Schedule's action goes under `Back`),
    #817 (a plan-refused connect names the plan) and #700 (the count on the name's baseline). The
-   last three are in `9eee6389` but unconfirmed: #816 and #817 went unmarked, and at the largest
-   font the masthead was cut off (#831, fixed). None of them is on an iOS build yet. #700 alone holds
-   #507 open (#507's other fixes passed on Android too). #722 closes once these and #831 pass.
+   last three **passed on Android** (pass 7), as did #831. None of them is on an iOS build yet.
+   #700 alone holds #507 open until an iPhone sees it (#507's other fixes passed on Android
+   too). #722 closes once these and #831 pass there.
    Calendar's "type a sentence" tutorial slide can be made now that #720 is merged.
 3. **The extensions' sightings, on Dev B's interactive build:** **#718's widgets are built** (2026-10-19; DESIGN.md ›
-   The Today widget): seen on Android with three findings (#825–#827), not yet seen on iOS. **#719's Live Activity is built** (2026-10-21; DESIGN.md
+   The Today widget): seen on Android (#825 and #826 passed, #827 reopened), not yet seen on iOS. **#719's Live Activity is built** (2026-10-21; DESIGN.md
    › The Live Activity), unseen on a phone: the issue's check, an event 20 minutes ahead with
    Kairos open, then a lock to see it count down, read `NOW` at the start and go after the end;
    also the switch on Settings › Notifications. No `app.json` change: the widget extension
    already carries ActivityKit. **#721 is built** (2026-10-21; DESIGN.md ›
    Share-sheet capture): share "Dinner at Pod Gričem Friday 8pm" from Notes and a link from the
    browser, and see each draft before saving (passed on Android). FR-11 is then complete. #720
-   (Siri, and Android's shortcut), #765 (the parser's locale) and #782 passed. #594: its Google sign-in's redirect URL was added 2026-10-31, to be seen on pass 7; its web sync is P7's (`@powersync/web`, SSD §10); the device pass saw the web app show no synced events, as expected.
+   (Siri, and Android's shortcut), #765 (the parser's locale) and #782 passed. #594: its Google sign-in works on the web app (pass 7, 2026-10-31); its web sync is P7's (`@powersync/web`, SSD §10); the device pass saw the web app show no synced events, as expected.
 
 **Platform (Dev B)**
 
