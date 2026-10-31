@@ -83,8 +83,8 @@ closed:** a submit wakes the worker, and its timer is 30 s; idle fell from 60 a 
 refresh tokens expire after 7 days. When Settings offers **Reconnect**, use it. Never
 disconnect, which deletes the mirrored calendars. `KAIROS_OAUTH_REDIRECT_ALLOWLIST` is
 `kairos://,exp://,https://app.justkairos.com/`: unset means only the first two, which refuses
-the web app's connect with "The server doesn't recognise it". Supabase's redirect URLs list `app.justkairos.com/availability/*`, but not the web
-app's `auth/callback` (#594, the owner's).
+the web app's connect with "The server doesn't recognise it". Supabase's redirect URLs list `app.justkairos.com/availability/*` and, since 2026-10-31, the
+web app's `auth/callback` (#594, the owner).
 
 **Builds.** iOS **build 24** (EAS `1d5abdd7`, TestFlight) and Android preview APK **`f3971c72`**
 (a release build talking to `api.justkairos.com`), both at `28d739d` (2026-10-14). **Device pass 4
@@ -179,7 +179,7 @@ Activity and share-sheet capture still wait on the interactive run. Build 29, be
    already carries ActivityKit. **#721 is built** (2026-10-21; DESIGN.md ›
    Share-sheet capture): share "Dinner at Pod Gričem Friday 8pm" from Notes and a link from the
    browser, and see each draft before saving (passed on Android). FR-11 is then complete. #720
-   (Siri, and Android's shortcut), #765 (the parser's locale) and #782 passed. #594: its Google sign-in waits on the owner's redirect URL; its web sync is P7's (`@powersync/web`, SSD §10); the device pass saw the web app show no synced events, as expected.
+   (Siri, and Android's shortcut), #765 (the parser's locale) and #782 passed. #594: its Google sign-in's redirect URL was added 2026-10-31, to be seen on pass 7; its web sync is P7's (`@powersync/web`, SSD §10); the device pass saw the web app show no synced events, as expected.
 
 **Platform (Dev B)**
 
