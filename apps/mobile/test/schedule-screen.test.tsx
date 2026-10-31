@@ -541,6 +541,32 @@ describe('the Schedule tab', { timeout: 15_000 }, () => {
     expect(server.sent).toHaveLength(0);
   });
 
+  it('brings an opened day wheel into view, clear of the footer (#830)', async () => {
+    // jsdom lays nothing out: the Last day row stands 300 below the list's top, the rest at 0.
+    const offsetTop = vi
+      .spyOn(HTMLElement.prototype, 'offsetTop', 'get')
+      .mockImplementation(function (this: HTMLElement) {
+        return this.textContent?.startsWith('Last day') === true ? 300 : 0;
+      });
+    const scrolled: number[] = [];
+    Object.defineProperty(Element.prototype, 'scroll', {
+      configurable: true,
+      value: (options: ScrollToOptions) => scrolled.push(options.top ?? 0),
+    });
+    try {
+      await renderSchedule();
+      goTo('When');
+      fireEvent.click(screen.getByRole('button', { name: /^Last day, / }));
+      await act(async () => {
+        await new Promise((resolve) => setTimeout(resolve, 0));
+      });
+      expect(scrolled).toContain(300);
+    } finally {
+      offsetTop.mockRestore();
+      delete (Element.prototype as { scroll?: unknown }).scroll;
+    }
+  });
+
   it('says that Kairos, not the coordinator, got it wrong when the solver cannot read the job', async () => {
     await renderSchedule();
     buildSmallJob();

@@ -541,6 +541,7 @@ export default function ScheduleScreen() {
   // A check answers for the job as it was sent. Any edit since makes its answer stale.
   const version = useRef(0);
   const scroll = useRef<ScrollView>(null);
+  const dayRows = useRef<Partial<Record<'first' | 'last', View | null>>>({});
 
   const draft = useMemo(() => toDraft(job, timeZone), [job, timeZone]);
   const roster = useMemo(() => rosterOf(draft), [draft]);
@@ -627,6 +628,18 @@ export default function ScheduleScreen() {
     setPicking(null);
     scroll.current?.scrollTo({ y: 0, animated: false });
   };
+
+  // An opened day wheel comes up to the top of the list, as the editor's lists do: left where it
+  // docked, the last day's opened under the pinned footer, out of sight (#830).
+  useEffect(() => {
+    if (picking === null) return;
+    const row = dayRows.current[picking];
+    const list = scroll.current;
+    // Public on React Native's ScrollView but missing from its types.
+    const content = (list as { getInnerViewRef?: () => View | null } | null)?.getInnerViewRef?.();
+    if (row == null || list == null || content == null) return;
+    row.measureLayout(content, (_x, y) => list.scrollTo({ y, animated: true }));
+  }, [picking]);
 
   /** What to fix, and the first step it is on. A mark on the job as a whole stays on Check. */
   const mark = (marks: Mark[], checked: boolean) => {
@@ -936,30 +949,32 @@ export default function ScheduleScreen() {
   const dayRow = (which: 'first' | 'last', label: string, last = false) => {
     const value = which === 'first' ? job.firstDay : job.lastDay;
     return (
-      <Field
-        label={label}
-        last={last}
-        below={
-          picking === which ? (
-            <DateWheel
-              label={label}
-              value={value}
-              onChange={(day) =>
-                edit((it) =>
-                  which === 'first' ? { ...it, firstDay: day } : { ...it, lastDay: day },
-                )
-              }
-            />
-          ) : undefined
-        }
-      >
-        <Disclosure
-          name={label}
-          value={civilDayLabel(value)}
-          open={picking === which}
-          onPress={() => setPicking((open) => (open === which ? null : which))}
-        />
-      </Field>
+      <View ref={(node) => void (dayRows.current[which] = node)}>
+        <Field
+          label={label}
+          last={last}
+          below={
+            picking === which ? (
+              <DateWheel
+                label={label}
+                value={value}
+                onChange={(day) =>
+                  edit((it) =>
+                    which === 'first' ? { ...it, firstDay: day } : { ...it, lastDay: day },
+                  )
+                }
+              />
+            ) : undefined
+          }
+        >
+          <Disclosure
+            name={label}
+            value={civilDayLabel(value)}
+            open={picking === which}
+            onPress={() => setPicking((open) => (open === which ? null : which))}
+          />
+        </Field>
+      </View>
     );
   };
 
