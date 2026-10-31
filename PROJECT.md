@@ -139,7 +139,7 @@ Activity and share-sheet capture still wait on the interactive run. Build 29, be
    permission), #825 (resize, once the launcher's handler registered), #826 (Dark mode), #830
    (the day wheels scroll into view) and #831 (Android text set at the system scale by hand:
    board, Tasks, Schedule and the editor whole at One UI's largest size; Settings went
-   unmarked). #829 (the wheel's stop, through Impeccable), #828 (P8+). Not marked yet: Settings
+   unmarked). **#829 is built, not yet seen:** on Android the wheel's coast now runs out and glides into its row (the owner's choice, through Impeccable); flick the minute wheel hard on the next APK. #828 (P8+). Not marked yet: Settings
    at the largest font, the tutorials, the push (#581).
    **#788:** both platforms sign in and sync (iOS build 30, Android `9eee6389`). Left: confirm
    no `eyJ…` key in the EAS dashboard (the CLI hides it) and tell testers on 21–22 to update.
