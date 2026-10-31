@@ -1136,8 +1136,10 @@ on the paper, Overprint by day and Black Stock by night, following the phone, wi
   can't load the app's fonts, so iOS sets the widget in San Francisco, heavy and tightly
   tracked. It's the one place Kairos prints in the system face.
 - **Time.** iOS gets a timeline that changes at every start and end and at the next two
-  midnights. Android has no timeline: its widget is drawn again every 30 minutes, Android's
-  shortest period. Opening Kairos, or a change to the calendar, lays both down again.
+  midnights. Android has no timeline, so Kairos keeps one on the phone and sets an alarm for
+  its next change: the widget is drawn again at every start and end and at the next two
+  midnights, with Kairos closed (#827), and every 30 minutes besides. Opening Kairos, or a
+  change to the calendar, lays both down again.
 - Hidden calendars and overlays are left out, as the board leaves them out. Tasks aren't shown.
   Custom widgets (Personal) are deferred to P8+ (#718).
 
