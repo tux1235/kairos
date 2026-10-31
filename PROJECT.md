@@ -138,9 +138,11 @@ Activity and share-sheet capture still wait on the interactive run. Build 29, be
    `widget-task.ts` ahead of `widget-task.android.tsx`, so the launcher's handler never
    registered. It is `.android.ts` now, and `test/platform-files.test.ts` fails on any such pair.
    That should also fix #827. #826 may be separate (the library's `layout-night` should flip it
-   without JS). All three need a new APK to check. #831 (at One UI's largest font, Tasks, the
-   board and Settings are cut off; ask for screenshots), #830 (When's day wheels cover the next
-   button), #829 (the wheel's stop, through Impeccable), #828 (P8+). Not marked: Schedule at the
+   without JS). **#830 is fixed:** the wheels never covered the button, they opened under the
+   pinned footer, out of sight (seen on the emulator). Opening one now scrolls its row to the
+   top, as the editor does. All four need a new APK to check. #831 (at One UI's largest font,
+   Tasks, the board and Settings are cut off; ask for screenshots), #829 (the wheel's stop,
+   through Impeccable), #828 (P8+). Not marked: Schedule at the
    largest font (#816 on Android), the tutorials, the push (#581), #817's refusal on Android.
    **#788:** both platforms sign in and sync (iOS build 30, Android `9eee6389`). Left: confirm
    no `eyJ…` key in the EAS dashboard (the CLI hides it) and tell testers on 21–22 to update.
