@@ -140,9 +140,11 @@ Activity and share-sheet capture still wait on the interactive run. Build 29, be
    That should also fix #827. #826 may be separate (the library's `layout-night` should flip it
    without JS). **#830 is fixed:** the wheels never covered the button, they opened under the
    pinned footer, out of sight (seen on the emulator). Opening one now scrolls its row to the
-   top, as the editor does. All four need a new APK to check. #831 (at One UI's largest font,
-   Tasks, the board and Settings are cut off; ask for screenshots), #829 (the wheel's stop,
-   through Impeccable), #828 (P8+). Not marked: Schedule at the
+   top, as the editor does. **#831 is fixed:** Android's non-linear font scaling squeezed each
+   line below its letters, so every Text on Android is now set at the system scale by hand, as
+   on iOS (DESIGN.md › Typography; seen whole on the emulator at 2.0 with dev build `33a832e5`).
+   All five need a new APK to check, #831 on the S24 at its largest size. #829 (the wheel's
+   stop, through Impeccable), #828 (P8+). Not marked: Schedule at the
    largest font (#816 on Android), the tutorials, the push (#581), #817's refusal on Android.
    **#788:** both platforms sign in and sync (iOS build 30, Android `9eee6389`). Left: confirm
    no `eyJ…` key in the EAS dashboard (the CLI hides it) and tell testers on 21–22 to update.
@@ -165,7 +167,7 @@ Activity and share-sheet capture still wait on the interactive run. Build 29, be
    at 1.4× and shrunk to fit; **passed on Android**), #816 (Schedule's action goes under `Back`),
    #817 (a plan-refused connect names the plan) and #700 (the count on the name's baseline). The
    last three are in `9eee6389` but unconfirmed: #816 and #817 went unmarked, and at the largest
-   font the masthead is cut off (#831). None of them is on an iOS build yet. #700 alone holds
+   font the masthead was cut off (#831, fixed). None of them is on an iOS build yet. #700 alone holds
    #507 open (#507's other fixes passed on Android too). #722 closes once these and #831 pass.
    Calendar's "type a sentence" tutorial slide can be made now that #720 is merged.
 3. **The extensions' sightings, on Dev B's interactive build:** **#718's widgets are built** (2026-10-19; DESIGN.md ›

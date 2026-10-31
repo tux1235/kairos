@@ -8,7 +8,7 @@
 import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { renderBoard } from './board';
-import { cappedOnAndroid } from '../src/components/Text';
+import { androidScale, cappedOnAndroid } from '../src/components/Text';
 import { unbrokenParts } from '../src/calendar/PosterHeader';
 import { addressesWhole } from '../src/components/Notice';
 import { UpButton } from '../src/calendar/UpButton';
@@ -35,6 +35,28 @@ describe('a capped style on Android (#646)', () => {
 
   it('leaves what the style does not set unset', () => {
     expect(cappedOnAndroid({ fontSize: 13 }, 1.2, 2)).toEqual({ fontSize: 30.99 / 2 });
+  });
+});
+
+describe('text on Android at a large Text Size (#831)', () => {
+  it('is set at the full Text Size by hand, as iOS draws it, not by Android’s curve', () => {
+    expect(androidScale(2)).toBe(2);
+    expect(androidScale(1.3)).toBe(1.3);
+  });
+
+  it('stops at its cap, and below the cap follows Text Size by hand too', () => {
+    expect(androidScale(2, 1.4)).toBe(1.4);
+    expect(androidScale(1.2, 1.4)).toBe(1.2);
+  });
+
+  it('leaves text that sizes itself alone: the poster numeral, the view pills', () => {
+    expect(androidScale(2, undefined, false)).toBeNull();
+    expect(androidScale(2, 1.4, false)).toBeNull();
+  });
+
+  it('is left to Android at 100%, where there is nothing to scale', () => {
+    expect(androidScale(1)).toBeNull();
+    expect(androidScale(1, 1.4)).toBeNull();
   });
 });
 

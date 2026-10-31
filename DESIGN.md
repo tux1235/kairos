@@ -397,6 +397,17 @@ size was rounded up a pixel past the cap, so the year's `11` read `1..` at 125% 
 (`cappedOnAndroid`), its size a hair under a whole pixel so the round up lands on it. The tab
 labels are capped the same way (`Schedule`, whole at 200%).
 
+**On Android, Text Size is a straight line, as on iOS (#831).** Android 14 and later grow type
+along a curve, the larger a size the less, and React Native sends a size and its line through
+that curve apart. Our lines are set tight (the title 22 on 24, the display 56 on 58), so at One
+UI's largest Text Size a line came out shorter than its letters and Android cut them through:
+event titles word by word, the weekday, the meta, the tab labels. So every Text on Android is set
+by hand at the system's scale, size, line and tracking alike, with Android's own scaling off
+(`androidScale`, then `cappedOnAndroid`), capped Text at its cap. Large type is therefore larger
+on Android than the platform's curve would make it, and the same as on the iPhone, where these
+screens passed at 200%. The setting is still followed in full; only the curve is not. Text
+fields keep Android's own scaling: they were whole at the largest size.
+
 ## 4. Layout
 
 **Spacing** is a 4dp ladder: `xs` 4, `sm` 8, `md` 16, `lg` 24, `xl` 32. Page gutters are 16dp.
