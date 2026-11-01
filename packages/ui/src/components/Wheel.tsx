@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
-import { Animated, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Platform, Pressable, StyleSheet, View } from 'react-native';
 import type { ReactNode } from 'react';
 import type { NativeScrollEvent, NativeSyntheticEvent, ScrollView } from 'react-native';
 import { Text } from './Text';
@@ -23,8 +23,9 @@ import type { WheelOption } from './wheel-geometry';
  *
  * The web target has no momentum event to listen for — `react-native-web` never emits
  * `onMomentumScrollEnd`, because the DOM has nothing to emit it from — so quiet is the only
- * signal both targets share. Long enough not to fire mid-flick. The value does not wait for it
- * (#782): the row in the band is reported as it arrives there.
+ * signal both targets share. Long enough not to fire mid-flick, and a native coast is waited out
+ * by its momentum events instead, since its slow tail can outlast it (#829). The value does not
+ * wait for it (#782): the row in the band is reported as it arrives there.
  */
 const SETTLE_MS = 140;
 
@@ -90,6 +91,8 @@ export function Wheel({
   const colour = useColour();
   const scroller = useRef<ScrollView>(null);
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // A native coast under way: the wheel is not settled until it ends, however slow its tail.
+  const coasting = useRef(false);
   const offset = useRef(new Animated.Value(0)).current;
 
   // A looping wheel is the same options laid end to end: the middle copy is the one it rests in
@@ -129,7 +132,7 @@ export function Wheel({
       const next = rows[at];
       if (next !== undefined && next.value !== value) onChange(next.value);
     }
-    settle.current = setTimeout(() => settled.current(y), SETTLE_MS);
+    if (!coasting.current) settle.current = setTimeout(() => settled.current(y), SETTLE_MS);
   };
   const settled = useRef((_y: number) => {});
   settled.current = commit;
@@ -153,10 +156,13 @@ export function Wheel({
     <View style={styles.column}>
       <Animated.ScrollView
         ref={scroller}
-        // Native snapping. The web target ignores both and is snapped by `commit` below, which
-        // is the same code path that reads the value, so the two cannot disagree about where
-        // the wheel came to rest.
-        snapToInterval={WHEEL_ITEM_HEIGHT}
+        // Native snapping on iOS, which bends a coast's deceleration to end on a row. Not on
+        // Android, whose snap clamps the fling at the row it predicts, with a boost to reach it,
+        // so a hard flick stopped dead with speed still in it (#829). There, as on the web target
+        // (which ignores both), the coast runs out on its own and `commit` glides the nearest
+        // row into the band: Android's own pickers end that way. `commit` is the code path that
+        // reads the value, so the two cannot disagree about where the wheel came to rest.
+        snapToInterval={Platform.OS === 'android' ? undefined : WHEEL_ITEM_HEIGHT}
         // On Android a nested `ScrollView` does not receive a drag at all unless it says so: the
         // parent claims the gesture, the wheel never moves, and the rows underneath are left as
         // the only way to change a value — a wheel you can only tap, one row at a time. The
@@ -173,6 +179,18 @@ export function Wheel({
         scrollEventThrottle={16}
         contentContainerStyle={styles.list}
         onScroll={onScroll}
+        onScrollBeginDrag={() => {
+          coasting.current = false;
+        }}
+        onMomentumScrollBegin={() => {
+          coasting.current = true;
+          clearSettle(settle);
+        }}
+        onMomentumScrollEnd={(event) => {
+          coasting.current = false;
+          clearSettle(settle);
+          settled.current(event.nativeEvent.contentOffset.y);
+        }}
       >
         {rows.map((option, position) => {
           // Run-up rows are for the finger alone. They are the same values the resting copy
@@ -220,6 +238,12 @@ export function Wheel({
     spun.current = null;
     const at = indexAtOffset(y, rows.length);
     if (rows[at] === undefined) return;
+    // A coast that came to rest between rows glides the nearest one into the band first (#829);
+    // the glide's own scroll settles it again, on the row, and brings it here a second time.
+    if (Math.abs(y - offsetForIndex(at)) > 0.5) {
+      scroller.current?.scrollTo({ y: offsetForIndex(at), animated: true });
+      return;
+    }
     // Back to the resting copy, so the next spin has its run-up again. Within that copy the snap
     // is the short animated one it always was; a spin that crossed into the run-up is put back
     // with no animation, because the rows there are these rows and the jump cannot be seen —

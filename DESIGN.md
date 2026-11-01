@@ -568,6 +568,10 @@ the value row under it, an optional `below` line, and a hairline underneath unle
 **Wheel** (`components/Wheel.tsx`). Five rows of `MIN_TARGET` each. The live row sits between
 two 1dp `text` rules. The top and bottom fade into the sheet through `wash` masks, which are the
 only gradients in the system. `DateTimeWheels` puts the date, hour and minute wheels together.
+A flick coasts as far as `decelerationRate="normal"` carries it and runs out on its own. iOS bends
+the coast to end on a row. Android and the web let it come to rest, then glide the nearest row
+into the band (at most half a row, the platform's own short scroll), as Android's own pickers do.
+Android's native snap is off: it stopped the coast dead on the row it predicted (#829).
 
 **Notice** (`components/Notice.tsx`). A strip on `surface` closed by a 2dp `borderStrong` rod on
 top. A `body` message (`danger` tone for a failure) and an optional quiet Button. A failure is

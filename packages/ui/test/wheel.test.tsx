@@ -117,6 +117,42 @@ describe('Wheel', () => {
     }
   });
 
+  it('glides into the row it coasted to a stop beside before it moves to the resting copy (#829)', () => {
+    // Android coasts freely and comes to rest between rows, as the web target always has: the
+    // nearest row glides into the band, and only a wheel resting on a row jumps copies unseen.
+    vi.useFakeTimers();
+    try {
+      function Held() {
+        const [value, setValue] = useState(2);
+        return (
+          <Wheel label="Start time hour" options={OPTIONS} value={value} onChange={setValue} loop />
+        );
+      }
+      renderBoard(<Held />);
+      const list = listOf('Start time hour, Two');
+      const scroll = vi.fn();
+      list.scroll = scroll;
+
+      // A third of a row past `One`'s first run-up row.
+      spinTo(list, offsetForIndex(3) + 15);
+      act(() => vi.advanceTimersByTime(500));
+      expect(scroll).toHaveBeenCalledTimes(1);
+      expect(scroll.mock.calls[0]?.[0]).toMatchObject({
+        top: offsetForIndex(3),
+        behavior: 'smooth',
+      });
+
+      // The glide arrives, and the wheel is put back on the resting copy with no animation.
+      spinTo(list, offsetForIndex(3));
+      act(() => vi.advanceTimersByTime(500));
+      expect(scroll).toHaveBeenCalledTimes(2);
+      expect(scroll.mock.calls[1]?.[0]).toMatchObject({ top: offsetForIndex(48 + 0) });
+      expect(scroll.mock.calls[1]?.[0]).not.toMatchObject({ behavior: 'smooth' });
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   it('rests on the value the form kept when the form did not take the row', () => {
     // A time a DST gap skips comes back an hour on; the wheel says what the form holds.
     vi.useFakeTimers();
