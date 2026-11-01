@@ -93,8 +93,9 @@ iPhone only; results on #507, #712, #722, #788, #792): 28 of 32 passed, findings
 and #700 (reopened). **Device pass 6 ran on Android APK `9eee6389`** (at `513b415`, Samsung
 S24, 2026-10-30): 26 of 36 passed, findings #824–#831; the widget, share-sheet capture and the
 New event shortcut were seen there first. **Device pass 7 ran on Android APK `b9a39c3b`** (at
-`f9871c6`, the current Android build; S24 and the web, 2026-10-31; results on #788): 13 of 17
-passed, 2 skipped, 1 unmarked, #827 reopened. **Still unseen on a phone:** #719 (the Live Activity), plus the iOS widget and share
+`f9871c6`; S24 and the web, 2026-10-31; results on #788): 13 of 17
+passed, 2 skipped, 1 unmarked, #827 reopened. **The current Android build is preview APK
+`d61ed136`** (at `d78ae00`, 2026-11-01, carrying #827 and #829), not yet seen on a phone. **Still unseen on a phone:** #719 (the Live Activity), plus the iOS widget and share
 extension, which wait on the extensions. Builds before #548 crash on `main`. Always confirm the
 current builds with `eas build:list` from `apps/mobile`. `ITSAppUsesNonExemptEncryption: false`
 skips TestFlight's compliance step. P6's native work (RevenueCat's SDK, widgets, the Live
@@ -133,13 +134,13 @@ Activity and share-sheet capture still wait on the interactive run. Build 29, be
 
 0. **#827 is built, not yet seen** (PR on #827): with Kairos closed, the Android widget is now
    redrawn by an alarm at each start, end and midnight of its timeline (`modules/widget-clock`,
-   a new native module, so it needs a new APK). Verify on the next APK: two short events, Kairos
+   a new native module, so it needs a new APK). Verify on APK `d61ed136`: two short events, Kairos
    swiped away, the widget moves on at each change (`adb shell dumpsys alarm | grep kairos` shows
    the one alarm). **Pass 7 passed the rest of pass 6's fixes:** #824 (the alert, now that Save asks for
    permission), #825 (resize, once the launcher's handler registered), #826 (Dark mode), #830
    (the day wheels scroll into view) and #831 (Android text set at the system scale by hand:
    board, Tasks, Schedule and the editor whole at One UI's largest size; Settings went
-   unmarked). **#829 is built, not yet seen:** on Android the wheel's coast now runs out and glides into its row (the owner's choice, through Impeccable); flick the minute wheel hard on the next APK. #828 (P8+). Not marked yet: Settings
+   unmarked). **#829 is built, not yet seen:** on Android the wheel's coast now runs out and glides into its row (the owner's choice, through Impeccable); flick the minute wheel hard on APK `d61ed136`. #828 (P8+). Not marked yet: Settings
    at the largest font, the tutorials, the push (#581).
    **#788:** both platforms sign in and sync (iOS build 30, Android `9eee6389`). Left: confirm
    no `eyJ…` key in the EAS dashboard (the CLI hides it) and tell testers on 21–22 to update.
