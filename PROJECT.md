@@ -18,11 +18,14 @@
 **Paused, 2026-12-12.** Development stopped (#846; the runbook is `docs/WRAP-UP.md`). **P0–P5
 are closed. P6 (Monetisation & polish) is partway:** entitlements (#711, `0027`), the tier limits
 (#712, on live), the paywall built but switched off (#717, `EXPO_PUBLIC_PAYWALL`), the priority
-queue (#724), widgets, share-sheet capture, the Siri and Android shortcuts (#718, #720, #721),
-and task notes (#762). **Store purchases (#713 RevenueCat, #714 Stripe) were never started**, so
-P6's exit (a purchase on iOS, Android and web, plus the accessibility audit #722) is not met.
-Open issues are labelled `status:paused`. The `v0.6-paused` release carries the last Android
-APK (`d61ed136`, at `d78ae00`); the demo is in `docs/wrap-up/media/`.
+queue (#724), widgets, share-sheet capture, and the Siri and Android shortcuts (#718, #720,
+#721). **Store purchases (#713 RevenueCat, #714 Stripe) were never started**, so P6's exit (a
+purchase on iOS, Android and web, plus the accessibility audit #722) is not met. **Task notes
+(#762) are built but not on `main`:** #763 was merged and reverted (#849), because #761's
+`task.notes` migration was never made. Make that migration (all three sign), then revert #849.
+Open issues are labelled `status:paused`. The tag `v0.6-paused` marks the pause; the last
+Android build was preview APK `d61ed136` (at `d78ae00`), whose EAS artifact has expired. The
+demo is in `docs/wrap-up/media/`.
 
 **What runs where now: nothing (shut down, decided 2026-12-12).** Each account's holder switches
 theirs off, using `docs/WRAP-UP.md` step 7 as the checklist: Railway's `api`, `solver` and `web`

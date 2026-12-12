@@ -9,9 +9,8 @@ constraint solver behind it.
 
 > **Status: development paused (2026-12-12).** Six of eight planned phases shipped; the seventh
 > (purchases and polish) was partway done. Nothing is hosted any more: the demo below shows it
-> running on a phone, and the last Android build is attached to the
-> [`v0.6-paused` release](../../releases/tag/v0.6-paused). The spec, the decisions and the state
-> at the pause are all in the repo, so the work can be picked up again.
+> running on a phone. The spec, the decisions and the state at the pause are all in the repo, so
+> the work can be picked up again.
 
 **[Watch the demo (video, 7 MB)](docs/wrap-up/media/demo.mp4)**
 
