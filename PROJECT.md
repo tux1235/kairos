@@ -15,6 +15,12 @@
 
 ## Current phase
 
+**Development is stopping (2026-12-10).** The wrap-up is prepared, not run (#846):
+**`docs/WRAP-UP.md`** is the runbook (what an assistant runs, what each dev does with their own
+login, keep online or shut down, the CV text). The visitor README and an MIT license wait in
+`docs/wrap-up/`. Nothing is shut down or published until all three decide. The git history's
+secret scan was clean on 2026-12-10.
+
 **The Railway incident (#792), 2026-10-22.** Railway reported a third party may have read
 customer environment variables (status.railway.com, QH8L8B3E). Supabase's legacy keys are
 disabled, and new `sb_publishable_`/`sb_secret_` keys and a new `KAIROS_TOKEN_ENCRYPTION_KEY`
