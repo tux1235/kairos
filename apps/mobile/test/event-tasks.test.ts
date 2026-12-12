@@ -302,15 +302,6 @@ describe('what a delete leaves behind', () => {
     ]);
   });
 
-  it('keeps a task’s notes when its occurrence goes (#762)', () => {
-    const noted = resolveTasks(
-      [linked('next-week', TUE_27_OCT_1400, { notes: 'Goggles\nLab coat' })],
-      [weekly],
-      ZAGREB,
-    );
-    expect(leftByDelete(noted, opened, 'this')[0]?.notes).toBe('Goggles\nLab coat');
-  });
-
   it('leaves every occurrence’s tasks when the whole event goes', () => {
     expect(leftByDelete(tasks, opened, 'all').map((it) => it.id)).toEqual([
       'this-week',

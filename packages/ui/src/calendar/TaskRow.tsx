@@ -1,6 +1,5 @@
 import { Pressable, StyleSheet, View } from 'react-native';
 import { ChoiceMark } from '../components/ChoiceMark';
-import { Icon } from '../components/Icon';
 import { Text } from '../components/Text';
 import { useTheme } from '../theme';
 import { MIN_TARGET, inkFor, radius } from '../tokens';
@@ -36,10 +35,6 @@ export interface TaskRowProps {
  * task sheet. **Done is said three ways**: the filled square with its tick, the title struck
  * through in faint ink, and `done` in what a screen reader hears. Overdue is the square and the
  * detail in red, and `overdue` in the name (NFR-6).
- *
- * **A task with notes ends its muted line in the editor's note mark** (#762, owner through
- * `shape`, 2026-10-19), and `has notes` in its name: there is something inside, without the list
- * growing to show it. One with no date has the mark alone on the line.
  */
 export function TaskRow({
   task,
@@ -53,15 +48,7 @@ export function TaskRow({
   const { colour, scheme } = useTheme();
   const line = [detail, time].filter((part) => part !== undefined && part !== '').join(' · ');
   const late = overdue && !task.done;
-  const hasNotes = task.notes !== undefined;
-  const spoken = [
-    task.title,
-    detail,
-    time,
-    late ? 'overdue' : null,
-    task.done ? 'done' : null,
-    hasNotes ? 'has notes' : null,
-  ]
+  const spoken = [task.title, detail, time, late ? 'overdue' : null, task.done ? 'done' : null]
     .filter(Boolean)
     .join(', ');
 
@@ -96,23 +83,20 @@ export function TaskRow({
         >
           {task.title}
         </Text>
-        {line === '' && !hasNotes ? null : (
+        {line === '' ? null : (
           <View style={styles.detailLine}>
             {eventColour === undefined ? null : (
               <View style={[styles.dot, { backgroundColor: inkFor(eventColour, scheme) }]} />
             )}
-            {line === '' ? null : (
-              <Text
-                variant="caption"
-                tone={late ? 'danger' : 'muted'}
-                numeric
-                numberOfLines={1}
-                style={styles.detail}
-              >
-                {hasNotes ? `${line} ·` : line}
-              </Text>
-            )}
-            {hasNotes ? <Icon name="note" ink={colour.textMuted} size={13} weight={2.2} /> : null}
+            <Text
+              variant="caption"
+              tone={late ? 'danger' : 'muted'}
+              numeric
+              numberOfLines={1}
+              style={styles.detail}
+            >
+              {line}
+            </Text>
           </View>
         )}
       </Pressable>
@@ -135,6 +119,5 @@ const styles = StyleSheet.create({
   struck: { textDecorationLine: 'line-through' },
   detailLine: { flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 },
   dot: { width: 9, height: 9, borderRadius: radius.pill },
-  // It gives way to the note mark after it, never the other way round.
-  detail: { flexShrink: 1, fontSize: 12.5, lineHeight: 16 },
+  detail: { fontSize: 12.5, lineHeight: 16 },
 });

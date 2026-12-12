@@ -8,7 +8,7 @@
  * rather than something only a device can prove.
  */
 import { instantToZoned, zonedToInstant } from '@kairos/core';
-import { normaliseTags, taskNotes } from '@kairos/ui';
+import { normaliseTags } from '@kairos/ui';
 import type { OccurrenceOverride, OccurrencePatch, StoredEvent } from '../calendar-store';
 import type { NamedTaskGroup } from '@kairos/ui';
 import type { StoredTask } from '../task-store';
@@ -354,8 +354,6 @@ export interface TaskRow {
   completed_at: string | null;
   /** `0020`'s group (#537), or null. */
   group_id: string | null;
-  /** `0028`'s notes (#762), or null. */
-  notes: string | null;
 }
 
 /**
@@ -396,7 +394,6 @@ export function toStoredTask(row: TaskRow, homeZone: string): StoredTask | null 
     done: row.completed_at !== null,
     ...(linked && due !== null ? { eventId: row.event_id!, occurrenceStartMs: due } : {}),
     ...(row.group_id === null ? {} : { groupId: row.group_id }),
-    ...(taskNotes(row.notes) === undefined ? {} : { notes: row.notes! }),
   };
 }
 
@@ -421,7 +418,6 @@ export interface TaskWrite {
   due_all_day?: number;
   event_id?: string | null;
   occurrence_start_utc?: string | null;
-  notes: string | null;
 }
 
 /**
@@ -429,16 +425,14 @@ export interface TaskWrite {
  *
  * The due is written in the home zone, which is what setting it in the app means — the zone
  * `toEventWrite` is handed for an event. Instant and zone come together or not at all (`0015`'s
- * `task_due_whole`). **A linked task writes its title and notes alone**: its due is its event's, and
+ * `task_due_whole`). **A linked task writes its title alone**: its due is its event's, and
  * `task_linked_has_no_due` refuses one of its own. A standalone one clears the link, so a task
  * whose event could not be found becomes standalone when it is saved with a due.
  */
 export function toTaskWrite(task: StoredTask, tz: string): TaskWrite {
-  const notes = taskNotes(task.notes) ?? null;
-  if (task.eventId !== undefined) return { title: task.title, notes };
+  if (task.eventId !== undefined) return { title: task.title };
   return {
     title: task.title,
-    notes,
     due_utc: task.dueMs === null ? null : formatInstant(task.dueMs),
     due_tz: task.dueMs === null ? null : tz,
     due_all_day: task.dueMs !== null && task.allDay ? 1 : 0,
@@ -457,7 +451,6 @@ export function toTaskPut(task: StoredTask, tz: string): TaskWrite {
   }
   return {
     title: task.title,
-    notes: taskNotes(task.notes) ?? null,
     due_utc: null,
     due_tz: null,
     due_all_day: 0,

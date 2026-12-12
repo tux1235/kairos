@@ -7,7 +7,7 @@
  * drawn, a chip on the board opens the sheet and never ticks in place, a row's checkbox is a target
  * of its own, and the sheet sets a due through the editor's rows.
  */
-import { cleanup, fireEvent, screen, within } from '@testing-library/react';
+import { cleanup, fireEvent, screen } from '@testing-library/react';
 import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { day, renderBoard, rgb } from './board';
@@ -342,33 +342,6 @@ describe('a task row', () => {
     expect(getComputedStyle(screen.getByText('Lab report')).textDecoration).toBe('line-through');
     expect(screen.getByRole('button', { name: 'Lab report, Tue 6 Oct, done' })).toBeTruthy();
   });
-
-  it('marks a task with notes at the end of its line, and says so (#762)', () => {
-    renderBoard(
-      <>
-        <TaskRow
-          task={task({ id: 'a', title: 'Get groceries', notes: 'milk\neggs' })}
-          detail="Tue 6 Oct"
-          onToggle={vi.fn()}
-          onPress={vi.fn()}
-        />
-        <TaskRow
-          task={task({ id: 'b', title: 'Call the dentist', notes: 'Ask about Friday' })}
-          onToggle={vi.fn()}
-          onPress={vi.fn()}
-        />
-        <TaskRow task={task({ id: 'c' })} detail="Tue 6 Oct" onToggle={vi.fn()} onPress={vi.fn()} />
-      </>,
-    );
-
-    expect(
-      screen.getByRole('button', { name: 'Get groceries, Tue 6 Oct, has notes' }),
-    ).toBeTruthy();
-    expect(screen.getByText('Tue 6 Oct ·')).toBeTruthy();
-    // No date: the mark alone on the line.
-    expect(screen.getByRole('button', { name: 'Call the dentist, has notes' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Lab report, Tue 6 Oct' })).toBeTruthy();
-  });
 });
 
 describe('the task sheet', () => {
@@ -396,28 +369,6 @@ describe('the task sheet', () => {
     renderBoard(<Held />);
     return { onSave, current: () => draft };
   }
-
-  it('writes notes on their pop-up, line breaks kept, and Done keeps them (#762)', () => {
-    const { current, onSave } = sheet({ ...newTaskDraft(), title: 'Get groceries' });
-
-    fireEvent.click(screen.getByRole('button', { name: 'Notes, None' }));
-    const plane = screen.getByTestId('sheet-plane');
-    fireEvent.change(within(plane).getByLabelText('Notes'), {
-      target: { value: 'milk\neggs\nbread' },
-    });
-    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
-
-    expect(current().notes).toBe('milk\neggs\nbread');
-    expect(screen.getByRole('button', { name: 'Notes, milk\neggs\nbread' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    expect(onSave).toHaveBeenCalledWith(expect.objectContaining({ notes: 'milk\neggs\nbread' }));
-  });
-
-  it('reads Add notes for a task with none, or with only spaces', () => {
-    sheet({ ...newTaskDraft(), title: 'Get groceries', notes: ' \n ' });
-    expect(screen.getByRole('button', { name: 'Notes, None' })).toBeTruthy();
-    expect(screen.getByText('Add notes')).toBeTruthy();
-  });
 
   it('holds Save back until there is a title', () => {
     const { onSave } = sheet(newTaskDraft());

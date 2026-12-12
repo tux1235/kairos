@@ -1854,10 +1854,6 @@ export interface DisclosureProps {
    * the reading beside it says the colour in words (NFR-6).
    */
   swatch?: string;
-  /** How many lines the reading may take: one, but a task's notes take three (#762). */
-  lines?: number;
-  /** The reading is a prompt, not a value (`Add notes`), so it is muted. */
-  quiet?: boolean;
   open: boolean;
   onPress: () => void;
 }
@@ -1877,16 +1873,7 @@ export interface DisclosureProps {
  * Open is then carried by the chevron's turn, by weight, and by `expanded` for a screen reader —
  * none of them colour on its own (NFR-6).
  */
-export function Disclosure({
-  name,
-  value,
-  spokenValue,
-  swatch,
-  lines = 1,
-  quiet = false,
-  open,
-  onPress,
-}: DisclosureProps) {
+export function Disclosure({ name, value, spokenValue, swatch, open, onPress }: DisclosureProps) {
   const colour = useColour();
   return (
     <Pressable
@@ -1903,9 +1890,9 @@ export function Disclosure({
         )}
         <Text
           variant="body"
-          tone={quiet ? 'muted' : 'default'}
+          tone="default"
           numeric
-          numberOfLines={lines}
+          numberOfLines={1}
           style={[styles.reading, open ? styles.disclosureOpen : null]}
         >
           {value}
