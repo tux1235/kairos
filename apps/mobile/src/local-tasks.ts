@@ -9,7 +9,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { randomUUID } from 'expo-crypto';
-import { groupNamed, nextGroupPosition } from '@kairos/ui';
+import { groupNamed, nextGroupPosition, taskNotes } from '@kairos/ui';
 import type { NamedTaskGroup, TaskDraft } from '@kairos/ui';
 import { useNotices } from './notices';
 import type { StoredTask, TaskStore } from './task-store';
@@ -108,6 +108,7 @@ function isStoredTask(value: unknown): value is StoredTask {
     typeof task.allDay === 'boolean' &&
     typeof task.done === 'boolean' &&
     (task.groupId === undefined || typeof task.groupId === 'string') &&
+    (task.notes === undefined || typeof task.notes === 'string') &&
     // An event's task (ADR-022) carries its link whole, or not at all.
     (task.eventId === undefined
       ? task.occurrenceStartMs === undefined
@@ -125,11 +126,24 @@ function isStoredTask(value: unknown): value is StoredTask {
 export function taskFromDraft(draft: TaskDraft, id: string, before?: StoredTask): StoredTask {
   const title = draft.title.trim();
   const done = before?.done ?? draft.done;
+  const notes = taskNotes(draft.notes);
   if (draft.event !== undefined && before !== undefined && before.eventId !== undefined) {
-    return withGroup({ ...withoutTitle(before), title, done }, draft.groupId);
+    const kept = withoutTitle(before);
+    delete kept.notes;
+    return withGroup(
+      { ...kept, title, done, ...(notes === undefined ? {} : { notes }) },
+      draft.groupId,
+    );
   }
   return withGroup(
-    { id, title, dueMs: draft.dueMs, allDay: draft.dueMs !== null && draft.allDay, done },
+    {
+      id,
+      title,
+      dueMs: draft.dueMs,
+      allDay: draft.dueMs !== null && draft.allDay,
+      done,
+      ...(notes === undefined ? {} : { notes }),
+    },
     draft.groupId,
   );
 }

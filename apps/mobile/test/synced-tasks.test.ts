@@ -178,6 +178,23 @@ describe('writing an event’s tasks whole (#467)', () => {
   });
 });
 
+describe('a task’s notes (#762)', () => {
+  it('saves them as typed, line breaks and all, and clears them', async () => {
+    await saveSyncedTask(db, task({ notes: 'milk\neggs\nbread' }), HOME);
+    expect(await readSyncedTasks(db, HOME)).toEqual([task({ notes: 'milk\neggs\nbread' })]);
+
+    await saveSyncedTask(db, task(), HOME);
+    expect(await readSyncedTasks(db, HOME)).toEqual([task()]);
+  });
+
+  it('keeps them on an event’s task written whole', async () => {
+    const at = Date.UTC(2026, 9, 6, 12);
+    const linked = task({ dueMs: at, eventId: 'event-1', occurrenceStartMs: at, notes: 'Goggles' });
+    await putSyncedTasks(db, [linked], HOME);
+    expect((await readSyncedTasks(db, HOME))[0]?.notes).toBe('Goggles');
+  });
+});
+
 describe('task groups (#537, ADR-028)', () => {
   const work = { id: 'group-1', name: 'Work', position: 0 };
 

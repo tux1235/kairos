@@ -164,6 +164,8 @@ const task = new Table({
   completed_at: column.text,
   /** The `task_group` it is in (`0020`, #537), or null. A group this device lacks reads as none. */
   group_id: column.text,
+  /** Its notes as typed (#762, `0028`), or null for none. */
+  notes: column.text,
   created_at: column.text,
   updated_at: column.text,
 });

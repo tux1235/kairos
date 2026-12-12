@@ -63,6 +63,26 @@ describe('the Tasks tab', () => {
     expect(stored).toMatchObject([{ title: 'Lab report', dueMs: TOMORROW, allDay: true }]);
   });
 
+  it('writes notes on a task and keeps them, line breaks and all (#762)', async () => {
+    renderScreen(<TasksScreen />);
+    await screen.findByText('Nothing to do yet.');
+
+    fireEvent.click(screen.getByRole('button', { name: 'New task' }));
+    fireEvent.change(await screen.findByLabelText('Title'), { target: { value: 'Get groceries' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Notes, None' }));
+    fireEvent.change(within(screen.getByTestId('sheet-plane')).getByLabelText('Notes'), {
+      target: { value: 'milk\neggs\nbread' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Done' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+
+    expect(
+      await screen.findByRole('button', { name: /^Get groceries, .*has notes$/ }),
+    ).toBeTruthy();
+    const stored = JSON.parse((await AsyncStorage.getItem(TASKS_KEY))!) as unknown[];
+    expect(stored).toMatchObject([{ title: 'Get groceries', notes: 'milk\neggs\nbread' }]);
+  });
+
   it('groups by Overdue, Today, a date and No date, and keeps done ones under Done', async () => {
     await seed([
       { id: 'a', title: 'Late essay', dueMs: TOMORROW - 3 * 86_400_000, allDay: true, done: false },

@@ -178,7 +178,8 @@ export function carriedBySave(
 
 /**
  * A task as stored on `link`: due at its key until it is read from the event again. It keeps its
- * group (#537), which has nothing to do with its event.
+ * group (#537) and its notes (#762), which have nothing to do with its event: this is a whole
+ * write, so what it leaves out is cleared.
  */
 function relinked(task: StoredTask, link: TaskLink): StoredTask {
   return {
@@ -190,6 +191,7 @@ function relinked(task: StoredTask, link: TaskLink): StoredTask {
     eventId: link.eventId,
     occurrenceStartMs: link.occurrenceStartMs,
     ...(task.groupId === undefined ? {} : { groupId: task.groupId }),
+    ...(task.notes === undefined ? {} : { notes: task.notes }),
   };
 }
 
@@ -261,7 +263,7 @@ export function leftByDelete(
     .map(standalone);
 }
 
-/** A task as it is once its event has gone: its due as last read, no link, and its group. */
+/** A task as it is once its event has gone: its due as last read, no link, its group and notes. */
 export function standalone(task: StoredTask): StoredTask {
   return {
     id: task.id,
@@ -270,6 +272,7 @@ export function standalone(task: StoredTask): StoredTask {
     allDay: task.allDay,
     done: task.done,
     ...(task.groupId === undefined ? {} : { groupId: task.groupId }),
+    ...(task.notes === undefined ? {} : { notes: task.notes }),
   };
 }
 
