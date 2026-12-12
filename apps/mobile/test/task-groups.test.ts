@@ -120,7 +120,6 @@ describe('a replicated row', () => {
     event_id: null,
     occurrence_start_utc: null,
     completed_at: null,
-    notes: null,
   };
 
   it('reads a task’s group', () => {

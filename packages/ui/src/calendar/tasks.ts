@@ -30,8 +30,6 @@ export interface GridTask {
   eventId?: string;
   /** The group it is in (#537, ADR-028), or absent for none. */
   groupId?: string;
-  /** Its notes as typed, line breaks kept (#762), or absent for none. */
-  notes?: string;
 }
 
 /**
@@ -230,8 +228,6 @@ export interface TaskDraft {
   event?: string;
   /** The group it is in (#537), or absent for none. */
   groupId?: string;
-  /** Its notes as typed (#762), or absent for none. */
-  notes?: string;
   /**
    * A group typed in the sheet that does not exist yet, made when the task is saved, so a sheet
    * dismissed leaves no group behind. Never set beside `groupId`.
@@ -267,11 +263,6 @@ export interface EventTaskDraft {
   id: string | null;
   title: string;
   done: boolean;
-}
-
-/** Notes as a task keeps them (#762): as typed, or absent when there is nothing but space. */
-export function taskNotes(text: string | null | undefined): string | undefined {
-  return text === null || text === undefined || text.trim() === '' ? undefined : text;
 }
 
 /** A new task: no title, no due, open. */

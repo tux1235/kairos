@@ -24,20 +24,11 @@ function row(overrides: Partial<TaskRow> = {}): TaskRow {
     occurrence_start_utc: null,
     completed_at: null,
     group_id: null,
-    notes: null,
     ...overrides,
   };
 }
 
 describe('toStoredTask', () => {
-  it('reads notes as typed, line breaks kept, and blank ones as none (#762)', () => {
-    expect(toStoredTask(row({ notes: 'milk\neggs\nbread' }), HOME)?.notes).toBe(
-      'milk\neggs\nbread',
-    );
-    expect(toStoredTask(row({ notes: '  ' }), HOME)).not.toHaveProperty('notes');
-    expect(toStoredTask(row(), HOME)).not.toHaveProperty('notes');
-  });
-
   it('reads an undated open task', () => {
     expect(toStoredTask(row(), HOME)).toEqual({
       id: 'task-1',
@@ -106,7 +97,6 @@ describe('toTaskWrite', () => {
   it('writes no due as no instant and no zone, both or neither', () => {
     expect(toTaskWrite(task(), HOME)).toEqual({
       title: 'Lab report',
-      notes: null,
       due_utc: null,
       due_tz: null,
       due_all_day: 0,
@@ -119,7 +109,6 @@ describe('toTaskWrite', () => {
     const midnight = Date.UTC(2026, 9, 5, 22);
     expect(toTaskWrite(task({ dueMs: midnight, allDay: true }), HOME)).toEqual({
       title: 'Lab report',
-      notes: null,
       due_utc: '2026-10-05T22:00:00.000Z',
       due_tz: HOME,
       due_all_day: 1,
@@ -129,19 +118,10 @@ describe('toTaskWrite', () => {
     expect(toTaskWrite(task({ dueMs: midnight + 15 * HOUR }), HOME).due_all_day).toBe(0);
   });
 
-  it('writes only the title and notes of a linked task, whose due is its event’s', () => {
+  it('writes only the title of a linked task, whose due is its event’s', () => {
     expect(
       toTaskWrite(task({ dueMs: Date.UTC(2026, 9, 6, 12), eventId: 'event-1' }), HOME),
-    ).toEqual({ title: 'Lab report', notes: null });
-  });
-
-  it('writes notes as typed, and blank ones as none (#762)', () => {
-    expect(toTaskWrite(task({ notes: 'milk\neggs\nbread' }), HOME).notes).toBe('milk\neggs\nbread');
-    expect(toTaskWrite(task({ notes: ' \n ' }), HOME).notes).toBeNull();
-    expect(toTaskWrite(task({ notes: 'milk', eventId: 'event-1' }), HOME)).toEqual({
-      title: 'Lab report',
-      notes: 'milk',
-    });
+    ).toEqual({ title: 'Lab report' });
   });
 });
 
@@ -159,7 +139,6 @@ describe('toTaskPut', () => {
       toTaskPut({ ...task, eventId: 'event-1', occurrenceStartMs: Date.UTC(2026, 9, 6, 12) }, HOME),
     ).toEqual({
       title: 'Bring lab coat',
-      notes: null,
       due_utc: null,
       due_tz: null,
       due_all_day: 0,
@@ -171,7 +150,6 @@ describe('toTaskPut', () => {
   it('writes a task its event left as a due and no link', () => {
     expect(toTaskPut(task, HOME)).toEqual({
       title: 'Bring lab coat',
-      notes: null,
       due_utc: '2026-10-06T12:00:00.000Z',
       due_tz: HOME,
       due_all_day: 0,

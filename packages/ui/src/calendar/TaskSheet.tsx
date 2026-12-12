@@ -20,14 +20,13 @@ import {
   taskDueDate,
   taskDueLabel,
   taskDueTime,
-  taskNotes,
 } from './tasks';
 import type { NamedTaskGroup, TaskDraft } from './tasks';
 import { MIN_TARGET, spacing } from '../tokens';
 
 /** What the pop-up is setting (#657), and the name its reading and its wheel carry. */
-type Plane = 'day' | 'time' | 'notes';
-const PLANE_NAME: Record<Plane, string> = { day: 'Due date', time: 'Due time', notes: 'Notes' };
+type Plane = 'day' | 'time';
+const PLANE_NAME: Record<Plane, string> = { day: 'Due date', time: 'Due time' };
 
 export interface TaskSheetProps {
   /** The task being edited, or `null` for no sheet. */
@@ -76,11 +75,6 @@ export interface TaskSheetProps {
  * **The Group row** (#537, ADR-028) reads the task's group, or `None`, and opens `TaskGroupList`
  * under itself: a choice list with a field to type a new group in, so it stays in the form.
  * An event's task can be in a group too; the two are independent.
- *
- * **The Notes row** (#762, owner through `shape`, 2026-10-19) is the event editor's Notes tile
- * (#697) as a row: up to three lines of the note, or a quiet `Add notes`, opening the `Notes`
- * pop-up's one multi-line field. What is typed is the draft's as it is typed, so Done, a tap
- * outside and Back all keep it; Save saves it with the rest. A shopping list stays a list.
  */
 export function TaskSheet({
   draft,
@@ -126,7 +120,6 @@ export function TaskSheet({
   const groupName = draft.newGroup ?? group?.name ?? 'None';
   const hasDue = draft.dueMs !== null;
   const timed = hasDue && !draft.allDay;
-  const notes = taskNotes(draft.notes);
 
   return (
     <Sheet
@@ -137,18 +130,9 @@ export function TaskSheet({
       topInset={topInset}
       onPlaneClose={close}
       plane={
-        showing === null || (showing !== 'notes' && !hasDue) ? undefined : (
+        showing === null || !hasDue ? undefined : (
           <PickerPlane title={PLANE_NAME[showing]} onDone={close}>
-            {showing === 'notes' ? (
-              <TextField
-                label={PLANE_NAME.notes}
-                value={draft.notes ?? ''}
-                onChange={(notes) => onChange({ ...draft, notes })}
-                placeholder="Add notes"
-                multiline
-                autoFocus
-              />
-            ) : showing === 'day' ? (
+            {showing === 'day' ? (
               <DateWheel
                 label={PLANE_NAME.day}
                 value={taskDueDate(draft, timeZone)}
@@ -228,7 +212,7 @@ export function TaskSheet({
       )}
 
       {draft.event !== undefined ? (
-        <Field label="Due">
+        <Field label="Due" last>
           <View accessible style={styles.with}>
             <Text variant="body" numberOfLines={2}>
               With {draft.event}
@@ -240,7 +224,7 @@ export function TaskSheet({
         </Field>
       ) : (
         <>
-          <Field label="Due">
+          <Field label="Due" last={!hasDue}>
             <Switch
               label="Due"
               value={hasDue}
@@ -264,7 +248,7 @@ export function TaskSheet({
                 />
               </Field>
 
-              <Field label="Time">
+              <Field label="Time" last={!timed}>
                 <Switch
                   label="Time"
                   value={timed}
@@ -276,7 +260,7 @@ export function TaskSheet({
               </Field>
 
               {timed ? (
-                <Field label="At">
+                <Field label="At" last>
                   <Disclosure
                     name={PLANE_NAME.time}
                     value={clock.format(new Date(draft.dueMs!))}
@@ -289,18 +273,6 @@ export function TaskSheet({
           ) : null}
         </>
       )}
-
-      <Field label="Notes" last>
-        <Disclosure
-          name={PLANE_NAME.notes}
-          value={notes ?? 'Add notes'}
-          spokenValue={notes ?? 'None'}
-          lines={3}
-          quiet={notes === undefined}
-          open={showing === 'notes'}
-          onPress={() => toggle('notes')}
-        />
-      </Field>
     </Sheet>
   );
 }
