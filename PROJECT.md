@@ -15,112 +15,38 @@
 
 ## Current phase
 
-**Development is stopping (2026-12-10).** The wrap-up is prepared, not run (#846):
-**`docs/WRAP-UP.md`** is the runbook (what an assistant runs, what each dev does with their own
-login, keep online or shut down, the CV text). The visitor README and an MIT license wait in
-`docs/wrap-up/`. Nothing is shut down or published until all three decide. The git history's
-secret scan was clean on 2026-12-10.
+**Paused, 2026-12-12.** Development stopped (#846; the runbook is `docs/WRAP-UP.md`). **P0–P5
+are closed. P6 (Monetisation & polish) is partway:** entitlements (#711, `0027`), the tier limits
+(#712, on live), the paywall built but switched off (#717, `EXPO_PUBLIC_PAYWALL`), the priority
+queue (#724), widgets, share-sheet capture, the Siri and Android shortcuts (#718, #720, #721),
+and task notes (#762). **Store purchases (#713 RevenueCat, #714 Stripe) were never started**, so
+P6's exit (a purchase on iOS, Android and web, plus the accessibility audit #722) is not met.
+Open issues are labelled `status:paused`. The `v0.6-paused` release carries the last Android
+APK (`d61ed136`, at `d78ae00`); the demo is in `docs/wrap-up/media/`.
 
-**The Railway incident (#792), 2026-10-22.** Railway reported a third party may have read
-customer environment variables (status.railway.com, QH8L8B3E). Supabase's legacy keys are
-disabled, and new `sb_publishable_`/`sb_secret_` keys and a new `KAIROS_TOKEN_ENCRYPTION_KEY`
-(stored tokens re-encrypted) **are live since 2026-10-23**: `/health` reports `database: ok`,
-and `web` was rebuilt on the publishable key (a plain redeploy kept the old one built in).
-**Installed builds (21–24) can't reach Supabase** until #788's builds. Google is verified (a
-reconnect from the web app stayed `active`), and the old Google, Microsoft, Resend and Expo
-values are revoked (the owner, 2026-10-23). The invitation email passed on iOS build 30
-(2026-10-29: delivered, both Resend webhooks signed and answered `204`). Left on #792: the log
-review (not yet confirmed).
+**What runs where now: nothing (shut down, decided 2026-12-12).** Each account's holder switches
+theirs off, using `docs/WRAP-UP.md` step 7 as the checklist: Railway's `api`, `solver` and `web`
+are deleted (so `api.justkairos.com` and `app.justkairos.com` stop answering); Supabase is
+backed up, then paused or deleted; the Google OAuth client, the Entra secret, the Resend key and
+webhook and the Expo token are revoked; TestFlight testing stops; and `justkairos.com` doesn't
+auto-renew. **The last live state:** migrations through `0028`, `solver.schema.json` `1.3.0`,
+solver `0.7.0`.
 
-**P6 — Monetisation & polish** (SSD §10), **opened 2026-10-16** when P5 closed. **Exit:** a
-purchase completes on iOS, Android and web, entitlements are honoured across devices, and a full
-accessibility audit passes. **P6 is filed** (2026-10-16): #711–#725, with #609 (onboarding).
-**#711 is merged** (ADR-034): `subscription` (`0027`, **applied live 2026-10-20**) and
-`GET /v1/me/entitlements`, read by the tier limits (#712), both stores (#713, #714), the paywall
-(#717) and the priority queue (#724). **#712's limits are on live** (`KAIROS_PLAN_LIMITS=on`,
-2026-10-20): every account without a `subscription` row is Free, the owner's included.
-**The store setup starts now**, since agreements take days (#713): Apple's Paid Apps agreement
-with banking and tax (Dev B's, who alone holds the Apple account), a Play merchant account, a
-RevenueCat project and a Stripe account.
+**To restart:**
 
-**P5 closed 2026-10-16** (the owner): both halves of its exit were met. **A link answered:**
-#468's timed test, three people new to the page on the mid-range Android, 41, 20 and 30 s, each
-answer matching its card. **A feed subscribed:** #365, 2026-10-05, published, subscribed in Google
-Calendar, republished, moved by Google without duplicates, withdrawn to 404. **Carried into P6:**
-#507 (the redesign, ADR-024; it closes once #693, #694, #697 and #699–#702 are seen on the next
-builds), #549 and #594.
+1. **Hosting (about a day).** A new Supabase project with migrations `0001`–`0028` applied (from
+   `packages/db`: `npx tsc -p tsconfig.build.json`, then `node dist/migrate-cli.js apply` with
+   `DATABASE_URL` set), then Railway's three services with the variables listed in
+   `infra/README.md`. New Google and Microsoft OAuth clients, a Resend key and an Expo token.
+   Google OAuth was still in Testing (refresh tokens last 7 days) until #620.
+2. **Dev B: #788's iOS build**, the oldest blocker. It needs the interactive EAS run with the Apple
+   account to create the extensions' profiles. From `apps/mobile`:
+   `npx eas-cli@latest build --platform ios --profile production --auto-submit`. It gates the iOS widget, Live Activity
+   and share extension (#718, #719, #721), and the iPhone checks that hold #507 and #722 open.
+3. **Dev B and Dev A: #713 and #714, the store purchases**, then switch the paywall on (#717).
+   That is P6's exit. Dev C has nothing blocked: #724 closes once its manual check is seen live.
 
-**P4 closed 2026-10-03** (ADR-020). **P3 closed 2026-09-28** (ADR-016). **A
-duplicate or lost event found in use comes ahead of phase work** in its stream (ADR-009 first).
-
-**Migrations.** Everything through **`0028` is applied live** (`0028_funnel` 2026-10-31, by the owner). A stream change that
-reads a new column goes **after** its migration. Without corepack: from `packages/db`, `npx tsc -p
-tsconfig.build.json`, then `node dist/migrate-cli.js status|apply` with `DATABASE_URL` set.
-**Contracts:** `solver.schema.json` is at `1.3.0`. The solver reads it from `packages/contracts`
-at run time, so **a deploy must carry both**; the version is pinned on every job as
-`solver_version`.
-
-**Hosting (Railway, Dev A's since ADR-017).** The API is **`https://api.justkairos.com`** (one
-always-on instance with the sync loop, the job worker and the notification sweep; `/health`
-reports `database` and `solver`). The solver is its own private service (#367). The `web` service
-is **`https://app.justkairos.com`**: the link pages, `/unsubscribe/{token}` and the signed-in web
-app. Its `EXPO_PUBLIC_*` are read at build time, so a change needs a redeploy. The old
-`*.up.railway.app` addresses stay attached for builds 21–22 and links already sent. On the API:
-`KAIROS_WEB_ORIGINS` is `http://localhost:8082` and both `web` origins, `KAIROS_LINK_BASE_URL`
-the `web` domain, `KAIROS_API_BASE_URL` and the Google and Microsoft redirect URIs the API
-domain, and `KAIROS_PLAN_LIMITS` is `on` (#712). Settings live in the dashboard, not `railway.json` (`infra/README.md`). A variable edit
-waits for **Deploy**. **If a merge doesn't show up live, check the Deployments tab first**
-(automatic deploys have stuck). The laptop API and ngrok are retired. **Railway is on the Hobby
-plan** (the owner, 2026-10-19): the solver's container reports 8 CPUs (`cgroup_cpus`, #723). Email is Resend on `justkairos.com` (ADR-030, verified); Android pushes go through
-Firebase `kairos-a7107`; **iOS pushes need EAS's APNs key** (`eas credentials`).
-
-**Supabase is on Pro** (the owner, 2026-10-20), after Free's quotas were passed (egress 6.3 of
-5 GB, log ingestion 7.9 of 1 GB); `/health` reported `database: ok` after the upgrade. **The
-main cause, #779, is fixed and verified live (closed 2026-10-23):** a feed refresh no longer
-rewrites unchanged events (no `PATCH /rest/v1/event` in an hour of gateway logs; "SFZG -
-Raspored"'s `max(updated_at)` holds), and #795 lets a 508-event feed finish its refresh. **#798
-is verified live (closed 2026-10-29):** a sweep that pulls nothing and has nothing to push writes no
-`sync_token` or `pushed_at` (each was a `calendar` write PowerSync replicated, about 11,500 a day
-for the owner's two Google calendars), and a quiet Google pull reads no events. **The job worker's idle polling was about 80% of gateway requests** (3,580 `schedule_job`
-`GET`s and `PATCH`es in an hour, 2026-10-27; `PATCH /rest/v1/calendar` was 15). **#807 is live and
-closed:** a submit wakes the worker, and its timer is 30 s; idle fell from 60 a minute to 4 (made by Dev A at the owner's request, in Dev B's `services/api`).
-
-**Google OAuth stays in Testing** (publishing needs a privacy policy and terms; #620 is P7's):
-refresh tokens expire after 7 days. When Settings offers **Reconnect**, use it. Never
-disconnect, which deletes the mirrored calendars. `KAIROS_OAUTH_REDIRECT_ALLOWLIST` is
-`kairos://,exp://,https://app.justkairos.com/`: unset means only the first two, which refuses
-the web app's connect with "The server doesn't recognise it". Supabase's redirect URLs list `app.justkairos.com/availability/*` and, since 2026-10-31, the
-web app's `auth/callback` (#594, the owner).
-
-**Builds.** iOS **build 24** (EAS `1d5abdd7`, TestFlight) and Android preview APK **`f3971c72`**
-(a release build talking to `api.justkairos.com`), both at `28d739d` (2026-10-14). **Device pass 4
-ran on them** (2026-10-15; results on #507). **Device pass 5 ran on iOS build 30** (2026-10-29,
-iPhone only; results on #507, #712, #722, #788, #792): 28 of 32 passed, findings #815, #816, #817
-and #700 (reopened). **Device pass 6 ran on Android APK `9eee6389`** (at `513b415`, Samsung
-S24, 2026-10-30): 26 of 36 passed, findings #824–#831; the widget, share-sheet capture and the
-New event shortcut were seen there first. **Device pass 7 ran on Android APK `b9a39c3b`** (at
-`f9871c6`; S24 and the web, 2026-10-31; results on #788): 13 of 17
-passed, 2 skipped, 1 unmarked, #827 reopened. **The current Android build is preview APK
-`d61ed136`** (at `d78ae00`, 2026-11-01, carrying #827 and #829), not yet seen on a phone. **Still unseen on a phone:** #719 (the Live Activity), plus the iOS widget and share
-extension, which wait on the extensions. Builds before #548 crash on `main`. Always confirm the
-current builds with `eas build:list` from `apps/mobile`. `ITSAppUsesNonExemptEncryption: false`
-skips TestFlight's compliance step. P6's native work (RevenueCat's SDK, widgets, the Live
-Activity, intents, the share extension) all needs new builds: batch them. **#718's widgets are
-the first:** the next iOS build adds the `ExpoWidgetsTarget` extension
-(`app.kairos.client.ExpoWidgetsTarget`, App Group `group.app.kairos.client`). **#788's builds,
-on the publishable key in both EAS environments:** Android passed on `9eee6389` (device pass 6).
-**iOS's full build waits on Dev B's interactive run** (only Dev B holds
-the Apple account; the run planned for 2026-10-19 never happened): non-interactive fails for want of the extensions' profiles
-(`app.kairos.client.ExpoWidgetsTarget` from #718, `app.kairos.client.expo-sharing-extension` from
-#721, both in App Group `group.app.kairos.client`). From `apps/mobile`, in a real terminal:
-`npx eas-cli@latest build --platform ios --profile production --auto-submit`, with the Apple
-login and team id. After that one run, iOS builds go non-interactive again. **Dev B can't pass
-Apple's 2FA (2026-10-27), so meanwhile iOS build 30** (EAS `ee6aaa25`, auto-submitted) is made
-from branch `mt/p6-788-ios-no-extensions` (`8c41192`, rebased on `0309ccb`, never to merge): `main` without the widget
-extension (#718, #719) or the share extension (#721), so no App Group and no new profiles, plus
-a guarded share read. It is for everything else in the device pass; the widgets, the Live
-Activity and share-sheet capture still wait on the interactive run. Build 29, before #806, alerts
-"Expo Head: Add the handoff origin…" on every render: skip it.
+Everything below is the record of where each stream stood at the pause.
 
 ---
 

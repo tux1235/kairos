@@ -2,7 +2,7 @@
 
 Development stopped in December 2026. This is the runbook for pausing the project so it can be
 picked up again later, and shown on a CV in the meantime. It was prepared ahead of the decision
-(#846), so **nothing here has been run yet**: nothing is shut down, published or deleted.
+(#846), and **run from 2026-12-12**, with the choice to shut down.
 
 **How to use it.** When the team decides to go ahead, open a session with an assistant and say
 _"run docs/WRAP-UP.md"_. It does every step marked **[assistant]**. The steps marked with a dev
