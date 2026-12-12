@@ -27,12 +27,13 @@ Open issues are labelled `status:paused`. The tag `v0.6-paused` marks the pause;
 Android build was preview APK `d61ed136` (at `d78ae00`), whose EAS artifact has expired. The
 demo is in `docs/wrap-up/media/`.
 
-**What runs where now: nothing (shut down, decided 2026-12-12).** Each account's holder switches
-theirs off, using `docs/WRAP-UP.md` step 7 as the checklist: Railway's `api`, `solver` and `web`
-are deleted (so `api.justkairos.com` and `app.justkairos.com` stop answering); Supabase is
-backed up, then paused or deleted; the Google OAuth client, the Entra secret, the Resend key and
-webhook and the Expo token are revoked; TestFlight testing stops; and `justkairos.com` doesn't
-auto-renew. **The last live state:** migrations through `0028`, `solver.schema.json` `1.3.0`,
+**What runs where now: nothing (shut down 2026-12-12,** `docs/WRAP-UP.md` step 7). Railway's
+`api`, `solver` and `web` and the project are deleted, and Hobby is cancelled
+(`api.justkairos.com` and `app.justkairos.com` no longer answer). The Supabase project is
+deleted, with no backup (it held no data worth keeping), and so is Firebase `kairos-a7107`. The
+Google OAuth client, the Entra secret, the Resend key and webhook and the Expo token are
+revoked. Apple's TestFlight testing is stopped and the membership won't renew (Dev B).
+`justkairos.com` doesn't auto-renew. **The last live state:** migrations through `0028`, `solver.schema.json` `1.3.0`,
 solver `0.7.0`.
 
 **To restart:**
@@ -40,7 +41,7 @@ solver `0.7.0`.
 1. **Hosting (about a day).** A new Supabase project with migrations `0001`–`0028` applied (from
    `packages/db`: `npx tsc -p tsconfig.build.json`, then `node dist/migrate-cli.js apply` with
    `DATABASE_URL` set), then Railway's three services with the variables listed in
-   `infra/README.md`. New Google and Microsoft OAuth clients, a Resend key and an Expo token.
+   `infra/README.md`. New Google and Microsoft OAuth clients, a Resend key, an Expo token, and a new Firebase project for Android pushes (replace `apps/mobile/google-services.json`).
    Google OAuth was still in Testing (refresh tokens last 7 days) until #620.
 2. **Dev B: #788's iOS build**, the oldest blocker. It needs the interactive EAS run with the Apple
    account to create the extensions' profiles. From `apps/mobile`:
